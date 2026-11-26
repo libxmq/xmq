@@ -107,6 +107,7 @@ export function parse<D = Document>(xmq: string, options: ParseOptions & { dom?:
  * nodes that parse created for entities are printed as entities. A DOM that parse did not
  * make, eg the page of a browser, is printed trimmed like xmq trims the xml and html it
  * reads (see PrintOptions.trim), the elements of html with their lower case localName.
+ * A cdata section is text, one text with the text and cdata nodes next to it.
  * @param node The document, fragment, element or other node.
  * @param options The indentation and the escapes, as the to-xmq options of xmq.
  * @returns The xmq text, without a final newline.

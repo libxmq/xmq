@@ -3,7 +3,8 @@
 // the text. The xmq inputs of test_005_print are few and small, this test reaches the
 // quoting, the compounds, the entities, the alignment and the comment printing with
 // random text: quotes, newlines, CR, tabs, spaces at the ends of lines, nbsp and the other
-// unicode spaces, braces, & = / *, non-ascii and characters outside of the BMP.
+// unicode spaces, braces, & = / *, non-ascii and characters outside of the BMP, and cdata
+// sections (one text with the text around them, like C reads them).
 // A random document is written as xml (the text escaped as xml), read by the xmldom
 // DOMParser into the DOM that javascript prints, and read by C. Every case is compared
 // twice: untrimmed, print(doc, { trim: false }) against xmq --trim=none FILE.xml to-xmq
@@ -89,6 +90,15 @@ function esc_attr(s)
 const NAMES = ["a", "bb", "ccc", "dddddd", "e1", "f-g", "h.i"];
 
 /** A random case: the xml of an element with random content. */
+/**
+ * A random cdata section, it cannot contain ]]>. C reads it as text (NOCDATA). Not empty:
+ * xmldom drops an empty cdata section (a browser keeps it).
+ */
+function random_cdata()
+{
+    return "<![CDATA[" + (random_text(4).replace(/\]\]>/g, "]]") || "c") + "]]>";
+}
+
 function random_case(depth)
 {
     const name = pick(NAMES);
@@ -109,8 +119,9 @@ function random_case(depth)
     let content = "";
     if (r < 0.45)
     {
-        // A key = value element.
+        // A key = value element, sometimes with a cdata section in the text.
         content = esc_text(random_text(7));
+        if (random() < 0.15) content += random_cdata() + esc_text(random_text(3));
     }
     else if (r < 0.6 || depth > 2)
     {
@@ -125,7 +136,8 @@ function random_case(depth)
         {
             const k = random();
             if (k < 0.5) content += random_case(depth + 1);
-            else if (k < 0.8) content += esc_text(random_text(5));
+            else if (k < 0.72) content += esc_text(random_text(5));
+            else if (k < 0.8) content += random_cdata();
             else content += "<!--" + random_comment() + "-->";
         }
     }

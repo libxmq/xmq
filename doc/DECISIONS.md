@@ -59,6 +59,10 @@ xmq (not the compact form yet) and convert a DOM to json.
 - **The DOM is printed as it is.** The printer does not emulate the html parser of C, eg
   a browser's `disabled=""` prints as `disabled`, not as C's `disabled = disabled`. Such
   differences come from the parsers and are listed as known differences.
+- **A cdata section is text.** print and toJson treat a cdata section as text, merged with
+  the adjacent text and cdata nodes into one text (the DOM is not changed), like C, which
+  reads xml with NOCDATA and merges adjacent text. xmq has no cdata, so nothing is lost,
+  and an xml file read by a browser prints like `xmq file.xml`.
 - **toJson builds javascript values, no json text.** The json conversion gives the
   objects and arrays directly (the owner: "build real javascript objects, do not print
   json"); there is no function that prints json text. The value is the one of the json

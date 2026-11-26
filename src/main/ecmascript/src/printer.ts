@@ -124,12 +124,33 @@ export function write(ps: XMQPrintState, s: string | null): void
  */
 export function trimmed_text(ps: XMQPrintState, n: Node): string | null
 {
-    const data = (n as CharacterData).data;
+    const data = merged_data(n);
     if (!ps.trim || entityName(n) !== null) return data;
     const cached = ps.trimmed.get(n);
     if (cached !== undefined) return cached;
     const t = trim_content(data, n.nodeType === 8);
     ps.trimmed.set(n, t);
+    return t;
+}
+
+/** A text or cdata node that is not the text node of an entity. */
+function is_plain_text(n: Node | null): boolean
+{
+    return n !== null && (n.nodeType === 3 || n.nodeType === 4) && entityName(n) === null;
+}
+
+/**
+ * The data of a node. Adjacent text and cdata nodes are one text, like in the DOM of C
+ * (libxml2 merges adjacent text, and xml is read with NOCDATA, a cdata section is text):
+ * the first node of such a run has the text of the whole run, the others are skipped.
+ * xmq has no cdata, so nothing is lost.
+ */
+function merged_data(n: Node): string
+{
+    const data = (n as CharacterData).data;
+    if (!is_plain_text(n) || !is_plain_text(n.nextSibling)) return data;
+    let t = data;
+    for (let c = n.nextSibling; is_plain_text(c); c = c!.nextSibling) t += (c as CharacterData).data;
     return t;
 }
 
@@ -152,14 +173,16 @@ function trim_content(data: string, is_comment: boolean): string | null
 }
 
 /**
- * True if the node is not printed: it is removed by the trimming, or it is whitespace
- * directly in a document. A W3C Document cannot have text (xmldom keeps the whitespace
+ * True if the node is not printed: it is removed by the trimming, it is merged into the
+ * text before it (see merged_data), or it is whitespace directly in a document. A W3C Document cannot have text (xmldom keeps the whitespace
  * between the top level nodes as text, a browser does not), C has none either.
  */
 export function skipped(ps: XMQPrintState, n: Node): boolean
 {
     const k = n.nodeType;
     if (k !== 3 && k !== 4 && k !== 8) return false;
+    // Merged into the text of a previous text or cdata node.
+    if (is_plain_text(n) && is_plain_text(n.previousSibling)) return true;
     if (k !== 8 && n.parentNode !== null && n.parentNode.nodeType === 9 && /^[ \t\n\r]*$/.test((n as CharacterData).data)) return true;
     return ps.trim && trimmed_text(ps, n) === null;
 }
@@ -1683,7 +1706,7 @@ function is_key_value_node(ps: XMQPrintState, node: Node): boolean
     // Multiple text or entity nodes.
     for (let i: Node | null = from; i !== null; i = next_sibling(ps, i))
     {
-        if (i.nodeType !== 3) return false;
+        if (i.nodeType !== 3 && i.nodeType !== 4) return false;
     }
     return true;
 }
