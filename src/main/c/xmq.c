@@ -5103,6 +5103,10 @@ bool xmqParseBufferWithType(XMQDoc *doq,
                 case XMQ_CONTENT_JSON: doq->errno_ = XMQ_ERROR_EXPECTED_JSON; break;
                 default: break;
                 }
+                // The content does not look like the forced type, eg --xmq on xml.
+                free((void*)doq->error_);
+                if (doq->source_name_) doq->error_ = build_error_message("xmq: %s: %s\n", doq->source_name_, xmqParseErrorToString((XMQStatus)doq->errno_));
+                else doq->error_ = build_error_message("xmq: %s\n", xmqParseErrorToString((XMQStatus)doq->errno_));
                 ok = false;
                 goto exit;
             }

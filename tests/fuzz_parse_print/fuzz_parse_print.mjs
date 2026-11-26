@@ -14,8 +14,8 @@
 //   C_JS_PRINT    javascript print with every option set (not compact): the same text as
 //                 to-xmq of C.
 //   ROUNDTRIP     javascript print(parse(print(doc))) is print(doc): printing is stable.
-// Skipped, counted: C_SILENT (C fails without a message, a known C bug in doc/TODO.md,
-// then C cannot be compared), JS_NO_DOM (javascript cannot hold the content in a W3C
+// Skipped, counted: C_NOT_XMQ (the content looks like xml or json, xmq --xmq rejects it
+// with "expected xmq source", javascript parse has no content detection), JS_NO_DOM (javascript cannot hold the content in a W3C
 // Document, also not with the implicit root), C_XML_UNREADABLE (xmldom cannot read the xml
 // of C, eg an undeclared namespace prefix), JS_DOCTYPE_NOT_CHECKED (C rejects the doctype, javascript does not check it, a
 // known limitation in the README). The DOMs are compared
@@ -416,12 +416,6 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
         const per = 1 + PRINT_OPTIONS.length + C_JAVA_ONLY.length;
         const cb = cres.slice(c.base, c.base + per);
         const jb = jres.slice(c.base, c.base + per);
-        // C silently failing: the known C bug, nothing to compare C with.
-        if (cb[0].rc !== 0 && cb[0].err === "")
-        {
-            count("C_SILENT");
-            continue;
-        }
         // C and Java.
         for (let k = 0; k < per; k++)
         {
@@ -431,7 +425,13 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
         if (found.length === 0) count("C_JAVA_SAME");
         // C and javascript.
         const cc = c.js.root ? croot.slice(c.rootk, c.rootk + 1 + PRINT_OPTIONS.length) : cb;
-        if (c.js.no_dom)
+        if (cc[0].rc !== 0 && / expected xmq source\n*$/.test(cc[0].err))
+        {
+            // The content looks like xml or json, C --xmq rejects it, javascript has no
+            // content detection.
+            count("C_NOT_XMQ");
+        }
+        else if (c.js.no_dom)
         {
             count("JS_NO_DOM");
         }

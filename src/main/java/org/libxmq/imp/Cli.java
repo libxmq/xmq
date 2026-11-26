@@ -654,7 +654,7 @@ final class Cli
         }
         try
         {
-            String format = "json".equals(in_format) || "yaml".equals(in_format) ? in_format : null;
+            String format = in_format;
             // A file with a .yml or .yaml extension is yaml, like in C.
             if (in_format == null && in != null && !in_is_content)
             {

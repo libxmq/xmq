@@ -2,15 +2,6 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
-## xmq --xmq fails silently on input that looks like xml or json
-
-`printf '<b>x</b>\n' | xmq --xmq - to-xml` exits with 1 and prints nothing. It should
-parse the input as xmq (an embedded xml element) or print why it cannot. The same
-happens with the START section of `tests/format_049_json.test`. On that input Java
-(`xmqj --xmq`) prints the xmq error `3:16: error: unexpected character ":"`. The javascript
-test `tests/libxmq_js/test_003_parse.mjs` skips 44 such inputs (SKIP_C_NO_MESSAGE), since
-it has no C result to compare with.
-
 ## The implicit root is lost after a comment or a quote
 
 With `--root=NAME` (and the `root` option of libxmq for javascript), the implicit root

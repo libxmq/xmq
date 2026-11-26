@@ -18,13 +18,14 @@
 //                 a first element named root. C does the same, it prints the same top level
 //                 nodes with --root=root, so this is not a difference (see doc/TODO.md).
 //   DIFF, REJECT_DIFF, ONLY_C_REJECTS, ONLY_JS_REJECTS
+//   C_NOT_XMQ     the content looks like xml or json, xmq --xmq rejects it with the error
+//                 "xmq: FILE: expected xmq source" (a forced type must match the detected
+//                 one). parse has no content detection, it reads any text as xmq, so there
+//                 is no C result to compare with; only the message of C is checked.
 // Skipped, with the reason:
-//   SKIP_C_NO_MESSAGE  C fails without a message: xmq --xmq on input that C detects as
-//                      xml or json exits with 1 and prints nothing, there is nothing to
-//                      compare with (a C bug, the message expected xmq source is missing).
 //   SKIP_C_XML_UNREADABLE  the xml that C prints cannot be read by the xmldom DOMParser,
 //                      eg a namespace prefix that is never declared, so there is no C DOM.
-// The test fails on any case that is not SAME, REJECT_SAME, ROOT_SAME, ROOT_NOT_ENOUGH or skipped,
+// The test fails on any case that is not SAME, REJECT_SAME, ROOT_SAME, ROOT_NOT_ENOUGH, C_NOT_XMQ or skipped,
 // unless it is listed with the reason in tests/libxmq_js/parse_expected_differences.txt
 // (name|class|reason).
 //   node tests/libxmq_js/test_003_parse.mjs build/libxmq_js/package OUTPUT_DIR
@@ -104,9 +105,10 @@ for (const [name, text] of xmq_inputs())
         else js_error = e;
     }
     let cls, detail = "";
-    if (c.status !== 0 && c.stderr === "")
+    if (c.status !== 0 && / expected xmq source$/.test(c.stderr.replace(/\n+$/, "")))
     {
-        cls = "SKIP_C_NO_MESSAGE";
+        cls = c.stderr.replace(/\n+$/, "") === "xmq: " + file + ": expected xmq source" ? "C_NOT_XMQ" : "DIFF";
+        if (cls === "DIFF") detail = "C:\n" + c.stderr;
     }
     else if (c.status !== 0)
     {
@@ -162,7 +164,7 @@ for (const [name, text] of xmq_inputs())
     }
     counts[cls] = (counts[cls] ?? 0) + 1;
     results.push(cls + " " + name);
-    const ok = cls === "SAME" || cls === "REJECT_SAME" || cls === "ROOT_SAME" || cls === "ROOT_NOT_ENOUGH" || cls.startsWith("SKIP_") ||
+    const ok = cls === "SAME" || cls === "REJECT_SAME" || cls === "ROOT_SAME" || cls === "ROOT_NOT_ENOUGH" || cls === "C_NOT_XMQ" || cls.startsWith("SKIP_") ||
         expected_diffs.get(name) === cls;
     if (!ok)
     {

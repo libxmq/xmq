@@ -254,7 +254,7 @@ public class Main
      * @param file The source file name, used in error messages.
      * @param trim_none True to keep all whitespace, ie --trim=none.
      * @param no_merge True to not merge text and character entities, ie --no-merge.
-     * @param format The format: null to detect, or json.
+     * @param format The format: null to detect, or xmq, xml, html, json or yaml (forced).
      * @return The document or null.
      * @throws ParseException If the content cannot be parsed.
      */
@@ -276,33 +276,20 @@ public class Main
             yp.parseYaml(content, file);
             return yp.doc();
         }
-        if ("json".equals(format))
-        {
-            checkUtf8(raw, file);
-            JsonParser jp = new JsonParser();
-            jp.parseJson(content, file);
-            return jp.doc();
-        }
         if (content.startsWith("\uFEFF")) content = content.substring(1);
-        int i = 0;
-        while (i < content.length())
+        // Like C xmqParseBufferWithType: a forced type must be the detected one, except
+        // html content that is detected as xml (a fragment of html).
+        String detected = detect_content_type(content);
+        String ct = format == null ? detected : format;
+        if (!ct.equals(detected) && !(detected.equals("xml") && ct.equals("html")))
         {
-            char c = content.charAt(i);
-            if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
-            {
-                i++;
-                continue;
-            }
-            break;
+            System.err.print("xmq: " + file + ": expected " + ct + " source\n\n");
+            return null;
         }
-
-        // Xmq input can never start with a less than char, so if the input
-        // starts with a less than char (after leading whitespace), then it
-        // is xml or html.
-        if (i < content.length() && content.charAt(i) == '<')
+        if (ct.equals("html") || ct.equals("xml"))
         {
             XmlDocument doc;
-            if (is_html(content))
+            if (ct.equals("html"))
             {
                 // Like C, HTML_PARSE_NOBLANKS is only used with an explicit --trim=heuristic.
                 // The parser works on the bytes, like C, invalid UTF-8 becomes U+FFFD there.
@@ -338,7 +325,7 @@ public class Main
             return doc;
         }
 
-        if (format == null && is_json(content, i))
+        if (ct.equals("json"))
         {
             checkUtf8(raw, file);
             JsonParser jp = new JsonParser();
@@ -411,46 +398,72 @@ public class Main
         return new ParseException(org.libxmq.ParseErrorCode.XMQ_ERROR_INVALID_UTF8, text, line, col, source, info.toString(), k - line_start);
     }
 
+    static boolean is_xml_whitespace(char c)
+    {
+        return c == ' ' || c == '\n' || c == '\t' || c == '\r';
+    }
+
     /**
-     * Detect html content like the C xmqDetectContentType (find_word_ignore_case):
-     * the first word after a less than char (or after a less than !doctype) is html.
-     * @param content The source text.
-     * @return True if the content is recognized as html.
+     * Like the C find_word_ignore_case: after whitespace, the word in any case, followed by
+     * the end, whitespace or a character that is not alphanumeric.
+     * @return The position after the word, or -1.
      */
-    static boolean is_html(String content)
+    static int find_word_ignore_case(String s, int i, String word)
     {
-        int i = skip_ws(content, 0);
-        if (i >= content.length() || content.charAt(i) != '<')
+        int len = word.length();
+        while (i < s.length() && is_xml_whitespace(s.charAt(i))) i++;
+        if (i < s.length() && s.length() - i >= len && s.regionMatches(true, i, word, 0, len))
         {
-            return false;
+            int next = i + len;
+            if (next == s.length()) return next;
+            char c = s.charAt(next);
+            boolean alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+            if (is_xml_whitespace(c) || c == 0 || !alnum) return next;
         }
-        String lower = content.toLowerCase(java.util.Locale.ROOT);
-        if (lower.startsWith("<!doctype", i))
-        {
-            return first_word(lower, i + "<!doctype".length()).equalsIgnoreCase("html");
-        }
-        return first_word(lower, i + 1).equalsIgnoreCase("html");
+        return -1;
     }
 
-    static int skip_ws(String s, int i)
+    /**
+     * Like the C xmqDetectContentType: xml, html, json or xmq (the default, also for empty
+     * content). The content is after a byte order mark.
+     * @param s The content.
+     * @return "xml", "html", "json" or "xmq".
+     */
+    static String detect_content_type(String s)
     {
-        while (i < s.length() && (s.charAt(i) == ' ' || s.charAt(i) == '\t' || s.charAt(i) == '\n' || s.charAt(i) == '\r')) i++;
-        return i;
-    }
-
-    static String first_word(String s, int i)
-    {
-        int start = skip_ws(s, i);
-        int e = start;
-        while (e < s.length())
+        int stop = s.length();
+        int i = 0;
+        while (i < stop)
         {
-            char c = s.charAt(e);
-            boolean name = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                || c == '_' || c == '.' || c == '-' || c == ':';
-            if (!name) break;
-            e++;
+            char c = s.charAt(i);
+            if (!is_xml_whitespace(c))
+            {
+                if (c == '<')
+                {
+                    if (i + 4 < stop && s.startsWith("?xml", i + 1)) return "xml";
+                    if (i + 3 < stop && s.startsWith("!--", i + 1))
+                    {
+                        // A comment, zip past it.
+                        while (i + 2 < stop && !(s.charAt(i) == '-' && s.charAt(i + 1) == '-' && s.charAt(i + 2) == '>')) i++;
+                        i += 3;
+                        // No closing comment, return as xml.
+                        if (i >= stop) return "xml";
+                    }
+                    // Starts with <html or < html, like C also right after a comment
+                    // (the character after the comment is skipped).
+                    if (find_word_ignore_case(s, i + 1, "html") >= 0) return "html";
+                    // Starts with <!doctype html
+                    int doctype = find_word_ignore_case(s, i, "<!doctype");
+                    if (doctype >= 0 && find_word_ignore_case(s, doctype, "html") >= 0) return "html";
+                    // Otherwise it is assumed to be xml.
+                    return "xml";
+                }
+                if (is_json(s, i)) return "json";
+                return "xmq";
+            }
+            i++;
         }
-        return s.substring(start, e);
+        return "xmq";
     }
 
     static void startServer(InputStream in, OutputStream out) throws InterruptedException, ExecutionException
