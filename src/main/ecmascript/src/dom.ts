@@ -33,6 +33,15 @@ export interface XmlTextParser
     parseFromString(text: string, mimeType: "text/xml"): object;
 }
 
+/** The namespaces of the parsererror element of a browser, firefox and chrome/safari. */
+const PARSERERROR_NS = ["http://www.mozilla.org/newlayout/xml/parsererror.xml", "http://www.w3.org/1999/xhtml"];
+
+/** True if the DOMParser of a browser reported an error in the document. */
+function has_parsererror(doc: Document): boolean
+{
+    return PARSERERROR_NS.some(ns => doc.getElementsByTagNameNS(ns, "parsererror").length > 0);
+}
+
 /**
  * C strtol(s + start, NULL, base) for base 10 or 16: an optional sign, for base 16 an
  * optional 0x, the digits as far as they go, 0 if there are none. A value that does not
@@ -228,8 +237,10 @@ export class XMQParseIntoDOM extends XMQParser
             {
                 const fdoc = this.xml_parser.parseFromString(this.buffer_.substring(start, stop), "text/xml") as Document;
                 node = fdoc.documentElement;
-                // A browser reports the error in the document.
-                if (node !== null && node.getElementsByTagName("parsererror").length > 0) node = null;
+                // A browser does not throw, it reports the error with a parsererror element
+                // in the document: firefox as the document element, in a namespace of its
+                // own, chrome and safari inside it, in the xhtml namespace.
+                if (node !== null && has_parsererror(fdoc)) node = null;
             }
             catch
             {
