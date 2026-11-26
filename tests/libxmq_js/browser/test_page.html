@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<!-- The page that tests/libxmq_js/test_010_browser.mjs loads in firefox: it runs the
+     cases of /cases.json with the DOM of the browser and posts the results to /result. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>libxmq browser test</title>
+<script type="importmap">
+{ "imports": { "libxmq": "/libxmq/esm/index.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import { parse, print, toJson, XMQParseError, XMQDomError } from "libxmq";
+
+/** Load the url in a new iframe, scripts off, and wait for its document. */
+function load_frame(url)
+{
+    return new Promise((resolve, reject) =>
+    {
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-same-origin");
+        f.onload = () => resolve(f);
+        f.onerror = () => reject(new Error("cannot load " + url));
+        f.src = url;
+        document.body.appendChild(f);
+    });
+}
+
+/** Wait until the element of the frame has content, the example fills it in. */
+async function wait_for(doc, id)
+{
+    for (let i = 0; i < 100; i++)
+    {
+        const e = doc.getElementById(id);
+        if (e !== null && e.textContent !== "") return e;
+        await new Promise(r => setTimeout(r, 50));
+    }
+    return doc.getElementById(id);
+}
+
+/** The result of parse, print and toJson of an xmq case, like the node side computes it. */
+function run_xmq(c)
+{
+    const r = {};
+    let doc;
+    try
+    {
+        doc = parse(c.text, { source: c.source, root: c.root ? "root" : undefined });
+    }
+    catch (e)
+    {
+        r.error = e instanceof XMQParseError ? e.message : e instanceof XMQDomError ? "XMQDomError" : "EXCEPTION " + e;
+        return r;
+    }
+    try
+    {
+        r.print = print(doc);
+        r.print_indent_2 = print(doc, { indent: 2, escapeNewlines: true });
+        r.json = JSON.stringify(toJson(doc));
+    }
+    catch (e)
+    {
+        r.error = "EXCEPTION " + e + "\n" + e.stack;
+    }
+    return r;
+}
+
+async function main()
+{
+    const cases = await (await fetch("/cases.json")).json();
+    const out = { userAgent: navigator.userAgent, xmq: {}, html: {}, example: {} };
+    for (const c of cases.xmq) out.xmq[c.name] = run_xmq(c);
+    for (const name of cases.html)
+    {
+        try
+        {
+            const f = await load_frame("/file/" + name);
+            out.html[name] = { print: print(f.contentDocument) };
+            f.remove();
+        }
+        catch (e)
+        {
+            out.html[name] = { error: "EXCEPTION " + e };
+        }
+    }
+    // The example page, with its scripts.
+    const ex = document.createElement("iframe");
+    await new Promise(resolve => { ex.onload = resolve; ex.src = "/example/index.html"; document.body.appendChild(ex); });
+    const d = ex.contentDocument;
+    for (const id of ["printed", "xml", "json", "page"])
+    {
+        const e = await wait_for(d, id);
+        out.example[id] = e === null ? null : { text: e.textContent, error: e.className === "error" };
+    }
+    out.example.xmq = d.getElementById("xmq").value;
+    await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+}
+
+main().catch(e => fetch("/result", { method: "POST", body: JSON.stringify({ fatal: String(e) + "\n" + e.stack }) }));
+</script>
+</body>
+</html>

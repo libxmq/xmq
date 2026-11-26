@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>libxmq for javascript</title>
+<!-- The page imports the package as "libxmq", serve.mjs serves it at ./libxmq/. -->
+<script type="importmap">
+{ "imports": { "libxmq": "./libxmq/esm/index.js" } }
+</script>
+<style>
+body { font-family: sans-serif; margin: 1em; max-width: 60em; }
+textarea, pre { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.9em; }
+pre { background: #f4f4f4; padding: 0.5em; overflow-x: auto; min-height: 1.5em; }
+pre.error { background: #fde8e8; }
+</style>
+</head>
+<body>
+<h1>libxmq for javascript</h1>
+<p>Edit the xmq, it is parsed into a DOM of the browser as you type.</p>
+<textarea id="xmq" rows="12" spellcheck="false">// A car, with an embedded xml fragment.
+car(id = 1)
+{
+    model = Volvo
+    year  = 1999
+    owners {
+        name = 'Anna Andersson'
+        name = 'Bertil Berg'
+    }
+    note  = <b>Very</b>
+}
+</textarea>
+
+<h2>Parsed and printed as xmq again, indented by 2</h2>
+<pre id="printed"></pre>
+
+<h2>The DOM as xml (XMLSerializer)</h2>
+<pre id="xml"></pre>
+
+<h2>As json (toJson)</h2>
+<pre id="json"></pre>
+
+<h2>This page as xmq</h2>
+<p>The DOM that the browser built from the html of this page, printed with
+<code>print(document)</code>.</p>
+<pre id="page"></pre>
+
+<script type="module">
+import { parse, print, toJson, XMQParseError } from "libxmq";
+
+const xmq = document.getElementById("xmq");
+
+function show(id, text, error)
+{
+    const e = document.getElementById(id);
+    e.textContent = text;
+    e.className = error ? "error" : "";
+}
+
+function update()
+{
+    try
+    {
+        // The DOM of the browser, and its DOMParser for the embedded xml.
+        const doc = parse(xmq.value, { source: "example.xmq" });
+        show("printed", print(doc, { indent: 2 }), false);
+        show("xml", new XMLSerializer().serializeToString(doc), false);
+        show("json", JSON.stringify(toJson(doc), null, 2), false);
+    }
+    catch (e)
+    {
+        // A syntax error has the same message as the xmq command line.
+        const msg = e instanceof XMQParseError ? e.message : String(e);
+        for (const id of ["printed", "xml", "json"]) show(id, msg, true);
+    }
+}
+
+// The page as the browser loaded it, before the outputs are filled in.
+document.getElementById("page").textContent = print(document);
+xmq.addEventListener("input", update);
+update();
+</script>
+</body>
+</html>

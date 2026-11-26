@@ -1,0 +1,13 @@
+# The xmq inputs that libxmq for javascript parses differently in firefox than in node
+# with xmldom (name|reason), see tests/libxmq_js/test_010_browser.mjs. They are all xml
+# or html text, that C rejects as xmq (expected xmq source, test_003 C_NOT_XMQ), so there
+# is no C result. parse reads them as embedded xml with the DOMParser it is given: the
+# one of firefox is a strict xml parser that knows a DTD, the one of xmldom is lenient.
+format_008_xml_single_line_quote|firefox knows the entities of the xhtml doctype, &copy; is ©; xmldom keeps &copy;
+format_013_entity_value|firefox expands the entity &yes; of the internal subset; xmldom keeps &yes;
+format_031_attr_no_value|firefox rejects the attributes without value of html (<main a b>), error parsing xml; xmldom accepts them
+format_033_doctype_fixed_xmlns|firefox adds the #FIXED default attribute xmlns='' of the internal subset; xmldom does not
+format_034_nabla_no_escape|firefox rejects the undeclared entity &nabla;, error parsing xml; xmldom keeps it
+format_035_nabla_escape|firefox rejects the undeclared entity &nabla;, error parsing xml; xmldom keeps it
+format_036_trim_none|firefox rejects the undeclared entity &nabla;, error parsing xml; xmldom keeps it
+format_062_7bit|firefox rejects the undeclared entity &nabla;, error parsing xml; xmldom keeps it
