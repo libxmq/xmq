@@ -94,7 +94,8 @@ Build:
   xmqjs               Build build/xmqjs, the xmq command line in wasm for node (needs emcc).
   test_xmqjs          The test suite with xmqjs as xmq (node). FILTER=pattern selects tests.
   libxmq_js           Build libxmq for javascript/typescript into build/libxmq_js/package (needs npm).
-  test_libxmq_js      The tests of libxmq for javascript (node).
+  test_libxmq_js      The tests of libxmq for javascript (node, and firefox if installed).
+  libxmq_js_package   Pack libxmq for javascript into build/libxmq_js/libxmq-<version>.tgz.
   xmq_node_package    Pack xmqjs and the grammar library into build/xmq_node_package/xmqjs-<version>.tgz.
   java                mvn package (unsigned).
   java_sign           mvn package, signed.
@@ -570,7 +571,7 @@ clean:
 	@rm -rf xmq_browsing*
 	@rm -f build/xmqj
 	@rm -rf build/classes
-	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_js/package build/libxmq_js/test_output
+	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_js/package build/libxmq_js/test_output build/libxmq_js/libxmq-*.tgz
 
 clean-all:
 	@echo "Removing build directory containing configuration and artifacts."
@@ -630,7 +631,7 @@ pom.xml: pom.xmq jproject.settings
 
 xmqj: build/xmqj
 
-.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_js test_libxmq_js fuzz_parse_print
+.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_js test_libxmq_js libxmq_js_package fuzz_parse_print
 
 # make/java/Makefile knows the java sources and only runs maven when build/xmqj is
 # older than them (or pom.xml, scripts/run.sh), so always ask it.
@@ -702,6 +703,10 @@ LIBXMQ_JS:=build/libxmq_js
 
 libxmq_js:
 	@./scripts/build_libxmq_js.sh $(LIBXMQ_JS) $(DIST_VERSION)
+
+# The npm package of libxmq for javascript, build/libxmq_js/libxmq-<version>.tgz.
+libxmq_js_package: libxmq_js
+	@./scripts/build_libxmq_js_package.sh $(LIBXMQ_JS)/package $(LIBXMQ_JS)
 
 # The tests of libxmq for javascript in tests/libxmq_js, see tests/test_libxmq_js.sh.
 test_libxmq_js: libxmq_js

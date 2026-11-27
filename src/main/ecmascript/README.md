@@ -52,6 +52,39 @@ catch (e)
 }
 ```
 
+## Install
+
+The package is built from the libxmq sources (needs node and npm):
+
+```sh
+make libxmq_js_package                              # build/libxmq_js/libxmq-<version>.tgz
+npm install /path/to/xmq/build/libxmq_js/libxmq-<version>.tgz
+```
+
+It is an es module package with a commonjs build next to it (`import` and `require`
+both work), and the typescript types. It needs node 18 or a browser with es modules.
+
+## In a browser
+
+The library uses the DOM of the browser: `parse` creates the document with
+`document.implementation` and parses embedded xml with the `DOMParser` of the browser.
+With a bundler, import `libxmq` as usual. Without one, serve the package files and map
+the name with an import map:
+
+```html
+<script type="importmap">
+{ "imports": { "libxmq": "./libxmq/esm/index.js" } }
+</script>
+<script type="module">
+import { parse, print } from "libxmq";
+console.log(print(document));
+</script>
+```
+
+`examples/javascript` in the libxmq sources is a page that parses xmq as you type,
+shows it as xmq, xml and json, and prints itself (`node examples/javascript/serve.mjs`).
+The tests run it in firefox.
+
 ## Api
 
 - `parse(xmq, options?)`: a new Document. Options: `dom` (the DOM implementation, the
@@ -119,3 +152,22 @@ integer loses precision like any javascript number.
   `body` and `tbody`, it gives `<input disabled>` an empty value (printed `disabled`, C
   prints `disabled = disabled`), and C adds a doctype when there is none. The printer
   prints the DOM it gets, the same as C prints the same DOM.
+- A cdata section is text: print and toJson merge it with the text next to it, like C
+  reads xml (xmq has no cdata).
+- Embedded xml is parsed by the DOMParser that parse uses, so the result depends on it:
+  the one of a browser is a strict xml parser that knows the entities of the doctype (eg
+  `&copy;` with an xhtml doctype), the one of @xmldom/xmldom keeps an undeclared entity
+  such as `&nbsp;` as text. A browser reports a bad fragment with a `parsererror`
+  document, parse then throws the error of C (`error parsing xml`).
+- `parse` reads any text as xmq. The command line `xmq --xmq` first checks that the text
+  looks like xmq and rejects xml or json (`expected xmq source`); parse reads `<b>x</b>`
+  as an embedded xml element.
+
+## Not included
+
+- The compact form of xmq (`xmq to-xmq --compact`).
+- Colors, themes and rendering (`tokenize --type=terminal|html|tex`, `render-html`...).
+- Reading xml, html, json, yaml or clines text: give parse xmq, or let the browser (or a
+  DOM library) read the xml or html and print or convert that DOM.
+- `--no-merge` (character entities are always merged into the text), expanding the
+  entities of the doctype, ixml, xslt, xsd and the command line itself.
