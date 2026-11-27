@@ -2,7 +2,9 @@
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
 # Build libxmq for javascript (src/main/ecmascript, typescript) with tsc:
-#   scripts/build_libxmq_js.sh build/libxmq_js 4.2.0
+#   scripts/build_libxmq_js.sh build/libxmq_js
+# The package has a version of its own, in src/main/ecmascript/package.json: 0.x until it
+# covers the api of the C and Java libxmq (doc/DECISIONS.md).
 # OUTPUT/package is the npm package: esm/ (es modules) and cjs/ (commonjs), both with
 # .d.ts files, package.json, README.md and LICENSE. The dev tools (typescript, and
 # @xmldom/xmldom for the tests) are installed with npm into OUTPUT/tools, pinned below.
@@ -12,14 +14,13 @@ set -e
 TYPESCRIPT=typescript@7.0.2
 XMLDOM=@xmldom/xmldom@0.9.12
 
-if [ -z "$1" ] || [ -z "$2" ]
+if [ -z "$1" ]
 then
-    echo "Usage: build_libxmq_js.sh output_dir version"
+    echo "Usage: build_libxmq_js.sh output_dir"
     exit 1
 fi
 
 OUTPUT="$1"
-VERSION="$2"
 SRC=src/main/ecmascript
 TOOLS="$OUTPUT/tools"
 PKG="$OUTPUT/package"
@@ -47,7 +48,7 @@ mkdir -p "$PKG"
 # The package is "type": "module", the commonjs files say so themselves.
 echo '{"type":"commonjs"}' > "$PKG/cjs/package.json"
 
-sed "s/@VERSION@/$VERSION/" "$SRC/package.json" > "$PKG/package.json"
+cp "$SRC/package.json" "$PKG/package.json"
 cp "$SRC/README.md" LICENSE "$PKG/"
 
 echo "Built $PKG ($(find "$PKG" -name '*.js' | wc -l) javascript files)"

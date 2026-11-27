@@ -15,6 +15,9 @@ wrong is not resolved by making the others the reference, nor by leaving C behin
 A small subset of libxmq in javascript: parse xmq into a W3C DOM, pretty print a DOM as
 xmq (not the compact form yet) and convert a DOM to json.
 
+- **A version of its own.** The npm package libxmq has its own version, in
+  `src/main/ecmascript/package.json`, not the version of xmq: 0.x (0.1.0 first) while it
+  is a small part of the api of the C and Java libxmq.
 - **Typescript source.** The library is written in typescript and compiled with tsc into
   javascript (esm and commonjs) and .d.ts files, so the types always match the code.
 - **The caller passes the DOM.** Node has no DOM: parse takes an optional

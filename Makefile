@@ -702,7 +702,7 @@ test_xmqjs: $(XMQJS)
 LIBXMQ_JS:=build/libxmq_js
 
 libxmq_js:
-	@./scripts/build_libxmq_js.sh $(LIBXMQ_JS) $(DIST_VERSION)
+	@./scripts/build_libxmq_js.sh $(LIBXMQ_JS)
 
 # The npm package of libxmq for javascript, build/libxmq_js/libxmq-<version>.tgz.
 libxmq_js_package: libxmq_js

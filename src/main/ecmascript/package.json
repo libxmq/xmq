@@ -1,6 +1,6 @@
 {
     "name": "libxmq",
-    "version": "@VERSION@",
+    "version": "0.1.0",
     "description": "Parse xmq into a W3C DOM, print a DOM as xmq and convert it to json, in the browser and in node.",
     "type": "module",
     "main": "./cjs/index.js",

@@ -54,12 +54,19 @@ catch (e)
 
 ## Install
 
-The package is built from the libxmq sources (needs node and npm):
+```sh
+npm install libxmq
+```
+
+Or build the package from the libxmq sources (needs node and npm):
 
 ```sh
 make libxmq_js_package                              # build/libxmq_js/libxmq-<version>.tgz
 npm install /path/to/xmq/build/libxmq_js/libxmq-<version>.tgz
 ```
+
+The package has a version of its own, 0.x while it covers only a part of the api of the
+C and Java libxmq.
 
 It is an es module package with a commonjs build next to it (`import` and `require`
 both work), and the typescript types. It needs node 18 or a browser with es modules.
