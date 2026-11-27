@@ -9,7 +9,7 @@ import { parse, print, toJson, xmqToJson, tokenize, entityName, renderHtml, rend
 const dom = new DOMImplementation();
 // parse gives the document type of the DOM implementation.
 const doc: XDocument = parse("car { model = Volvo nbsp = &nbsp; }", { dom, xmlParser: new DOMParser(), source: "car.xmq" });
-const options: PrintOptions = { indent: 2, escapeNon7bit: true, trim: false };
+const options: PrintOptions = { indent: 2, escapeNon7bit: true, trim: false, compact: false };
 const text: string = print(doc, options);
 const value: JsonValue | undefined = toJson(doc, { trim: false, onWarning: (m: string) => console.log(m) });
 const value2 = xmqToJson("a = 1", { dom });

@@ -173,7 +173,7 @@ else if (cmd === "to-xmq")
         else if (args[i] === "--escape-non-7bit") options.escapeNon7bit = true;
         else if (args[i] === "--escape-tabs") options.escapeTabs = true;
         else if (args[i] === "--prefer-double-quotes") options.preferDoubleQuotes = true;
-        else if (args[i] === "--compact") unsupported("compact printing");
+        else if (args[i] === "--compact") options.compact = true;
         else unsupported("to-xmq " + args[i]);
     }
     const doc = load();

@@ -44,9 +44,10 @@ const OPTION_SETS = [
     [["--theme=" + THEME], { page: true, theme: THEME }],
     [["--nostyle", "--indent=2", "--escape-newlines"], { indent: 2, escapeNewlines: true }],
     [["--nostyle", "--escape-non-7bit", "--escape-tabs", "--prefer-double-quotes"], { escapeNon7bit: true, escapeTabs: true, preferDoubleQuotes: true }],
+    [["--nostyle", "--compact"], { compact: true }],
 ];
 // The xml and html files are rendered with fewer option sets, they are many.
-const DOM_OPTION_SETS = [OPTION_SETS[0], OPTION_SETS[1]];
+const DOM_OPTION_SETS = [OPTION_SETS[0], OPTION_SETS[1], OPTION_SETS[8]];
 const STYLE_THEMES = [undefined, THEME, "dark+C=#123456_U", "AKV=#abcdef:XSL=#000000_B"];
 
 // The xml parser for embedded xml in xmq, like test_005_print.

@@ -9,8 +9,9 @@
 // DOMParser into the DOM that javascript prints, and read by C. Every case is compared
 // twice: untrimmed, print(doc, { trim: false }) against xmq --trim=none FILE.xml to-xmq
 // OPTIONS, and trimmed (the default for a DOM that parse did not make) against
-// xmq FILE.xml to-xmq OPTIONS. One option set renders html instead, renderHtml against
-// xmq FILE.xml render-html --nostyle (the escapes of html, the colored parts). Many cases are
+// xmq FILE.xml to-xmq OPTIONS. Two option sets render html instead, renderHtml against
+// xmq FILE.xml render-html --nostyle, also --compact (the escapes of html, the colored
+// parts). Many cases are
 // one document, the children of the root element; when the document differs every case
 // of it is compared alone, to name the cases that differ. The cases are the same every
 // run (a fixed seed). Writes OUTPUT/print_fuzz/*.xml of the cases that differ.
@@ -36,8 +37,10 @@ const OPTION_SETS = [
     [["--escape-non-7bit"], { escapeNon7bit: true }],
     [["--escape-tabs"], { escapeTabs: true }],
     [["--prefer-double-quotes"], { preferDoubleQuotes: true }],
+    [["--compact"], { compact: true }],
     // The html rendering, renderHtml against render-html --nostyle.
     [["render-html", "--nostyle"], { render: true }],
+    [["render-html", "--nostyle", "--compact"], { render: true, compact: true }],
 ];
 const PER_DOCUMENT = 100;
 

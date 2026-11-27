@@ -4,8 +4,9 @@ A small part of [libxmq](https://libxmq.org) in javascript, with typescript type
 the browser and node:
 
 - parse xmq into a W3C DOM document,
-- print a DOM as xmq, also the DOM of the page that a browser loaded from html (not yet
-  the compact form),
+- print a DOM as xmq, pretty or compact, also the DOM of the page that a browser loaded
+  from html,
+- syntax color xmq as html, pretty printed from a DOM or the text as it was written,
 - convert a DOM to a javascript value with the json conventions of xmq.
 
 It is a port of the Java implementation of libxmq and gives the same result as the
@@ -112,7 +113,9 @@ The tests run it in firefox.
   embedded xml), `root` (the implicit root element). Throws `XMQParseError` (with `code`,
   `line`, `column`, `source` and the message of the C xmq) or `XMQDomError`.
 - `print(node, options?)`: the node as xmq, without a final newline. Options: `indent`,
-  `escapeNewlines`, `escapeNon7bit`, `escapeTabs`, `preferDoubleQuotes`, `trim`.
+  `escapeNewlines`, `escapeNon7bit`, `escapeTabs`, `preferDoubleQuotes`, `trim`, and
+  `compact` for the compact form on one line, eg `car{model=Volvo year=1999}` (`xmq
+  to-xmq --compact`).
 - `renderHtml(node, options?)`: the node as syntax colored xmq in html, the same as `xmq
   FILE render-html --nostyle`: a `<pre class="xmq xmq_auto">` with every part in an
   element of its kind (`<xmqEN>` element name, `<xmqEK>` key, `<xmqEKV>` value, `<xmqAK>`
@@ -200,7 +203,6 @@ integer loses precision like any javascript number.
 
 ## Not included
 
-- The compact form of xmq (`xmq to-xmq --compact`).
 - Coloring for a terminal (ansi) or tex (`render-terminal`, `render-tex`,
   `tokenize --type=terminal|tex`). The html coloring is included.
 - Reading xml, html, json, yaml or clines text: give parse xmq, or let the browser (or a

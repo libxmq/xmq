@@ -42,6 +42,8 @@ const OPTION_SETS = [
     [["--escape-non-7bit"], { escapeNon7bit: true }],
     [["--escape-tabs"], { escapeTabs: true }],
     [["--prefer-double-quotes"], { preferDoubleQuotes: true }],
+    [["--compact"], { compact: true }],
+    [["--compact", "--escape-non-7bit", "--escape-tabs", "--prefer-double-quotes"], { compact: true, escapeNon7bit: true, escapeTabs: true, preferDoubleQuotes: true }],
 ];
 
 // The xml parser for embedded xml in xmq: unknown entities are kept as the text &name;

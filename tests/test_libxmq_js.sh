@@ -9,9 +9,8 @@
 #   tests/test_single.sh, tests/test_pipes.sh  tokenize --type=debugtokens and debugcontent
 #                 of tests/[0-9][0-9][0-9]_*.test and tests/pipe_*.test
 #   tests/test_error.sh  the parse errors of tests/error_*.test
-#   tests/test_formatting.sh  the XMQ section of tests/format_*.test (pretty printing),
-#                 the COMPACT section is not checked (no compact printing yet, the
-#                 test runs on a copy where it is IGNORE)
+#   tests/test_formatting.sh  the XMQ and COMPACT sections of tests/format_*.test
+#                 (pretty and compact printing, and the round trips between them)
 # A test that needs something outside the subset of the cli (it prints "libxmq_js_cli: not
 # supported: REASON") is not run: it is listed with the reason in OUTPUT/not_run.txt. Not
 # supported, so not run at all:
@@ -119,14 +118,7 @@ run_suite tests/test_single.sh tests/[0-9][0-9][0-9]_*.test
 run_suite tests/test_pipes.sh tests/pipe_*.test
 run_suite tests/test_error.sh tests/error_*.test
 
-# The format tests without their COMPACT section.
-FORMAT="$OUTPUT/format_tests"
-mkdir -p "$FORMAT"
-for t in tests/format_*.test
-do
-    awk '/^COMPACT$/ { print; print "IGNORE"; skip = 1; next } /^XMQ$/ { skip = 0 } !skip { print }' "$t" > "$FORMAT/$(basename "$t")"
-done
-run_suite tests/test_formatting.sh "$FORMAT"/format_*.test
+run_suite tests/test_formatting.sh tests/format_*.test
 
 echo "Not run: $(wc -l < "$NOT_RUN") tests, see $NOT_RUN"
 

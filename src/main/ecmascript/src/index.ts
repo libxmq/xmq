@@ -105,13 +105,14 @@ export function parse<D = Document>(xmq: string, options: ParseOptions & { dom?:
 
 /**
  * Print a DOM node as xmq, like xmq FILE to-xmq: a document or a fragment with all its
- * nodes, or a single node with its descendants. Not the compact form (yet). The text
- * nodes that parse created for entities are printed as entities. A DOM that parse did not
+ * nodes, or a single node with its descendants, with compact: true in the compact form on
+ * one line. The text nodes that parse created for entities are printed as entities. A DOM
+ * that parse did not
  * make, eg the page of a browser, is printed trimmed like xmq trims the xml and html it
  * reads (see PrintOptions.trim), the elements of html with their lower case localName.
  * A cdata section is text, one text with the text and cdata nodes next to it.
  * @param node The document, fragment, element or other node.
- * @param options The indentation and the escapes, as the to-xmq options of xmq.
+ * @param options The indentation, the escapes and compact, as the to-xmq options of xmq.
  * @returns The xmq text, without a final newline.
  */
 export function print(node: DOMNodeLike, options: PrintOptions = {}): string

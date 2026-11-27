@@ -3,6 +3,7 @@
 // javascript and compare with what the C xmq prints after reading the same html or xml:
 //   xmq --html|--xml FILE to-xmq             the default trimming, javascript print(doc)
 //   xmq --trim=none --html|--xml FILE to-xmq  javascript print(doc, { trim: false })
+//   xmq --html|--xml FILE to-xmq --compact   javascript print(doc, { compact: true })
 // The DOM is the one of C, so that only the printing is compared, not two parsers: the
 // untrimmed DOM of xmq --trim=none --html|--xml FILE to-xml is read with the xmldom
 // DOMParser. For html it is then rebuilt as an html document like a browser builds it:
@@ -12,7 +13,7 @@
 // is not tested here.
 // The inputs are every tracked .html and .htm file (html) and .xml file (xml), also the
 // copied libxml2/libxslt suites. Every case is classified into OUTPUT/print_dom_results.txt:
-//   SAME          the same xmq text, both with and without trimming
+//   SAME          the same xmq text, with and without trimming and compact
 //   DIFF          a different text, see OUTPUT/print_dom/*.c and *.js
 // Skipped, with the reason:
 //   SKIP_C_REJECTS         C cannot read the file (many of the libxml2 tests are invalid).
@@ -67,7 +68,8 @@ for (const file of files)
     {
             cls = "SAME";
             for (const [args, options, what] of [[[type, file, "to-xmq"], {}, "trim"],
-                                                 [["--trim=none", type, file, "to-xmq"], { trim: false }, "notrim"]])
+                                                 [["--trim=none", type, file, "to-xmq"], { trim: false }, "notrim"],
+                                                 [[type, file, "to-xmq", "--compact"], { compact: true }, "compact"]])
             {
                 const c = run(args);
                 if (c.status !== 0)

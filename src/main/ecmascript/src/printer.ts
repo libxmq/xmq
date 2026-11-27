@@ -8,8 +8,6 @@
  *   theme.ts), not the terminal (ansi) and tex rendering. The Java printer wraps every
  *   printed part in the pre and post strings of its color; without a theme there are
  *   none.
- * - The compact form is not printed yet, but the compact branches are kept so that it
- *   can be enabled later (the compact setting is always false).
  * - print_nodes does not recurse into the elements, it keeps its own stack, since the
  *   stack of node and the browsers is too small for 10000 nested elements.
  * A DOM that was not parsed from xmq, eg the DOM of a browser page, is printed trimmed,
@@ -39,6 +37,11 @@ export interface PrintOptions
     escapeNewlines?: boolean;
     /** Print the characters above 126 as character references (--escape-non-7bit). */
     escapeNon7bit?: boolean;
+    /**
+     * Print the compact form, on one line with as few spaces as possible, eg
+     * car{model=Volvo year=1999} (--compact). Newlines are always escaped as &#10;.
+     */
+    compact?: boolean;
     /** Print tabs as &#9; (--escape-tabs). */
     escapeTabs?: boolean;
     /** Use double quotes when single and double quotes are equally good (--prefer-double-quotes). */
@@ -84,7 +87,7 @@ export class XMQPrintState
     explicit_nl = "\n";
     buffer = "";
     // The output settings.
-    compact = false;
+    compact: boolean;
     indent_amount: number;
     escape_newlines: boolean;
     escape_non_7bit: boolean;
@@ -97,8 +100,10 @@ export class XMQPrintState
     constructor(o: PrintOptions, trim: boolean)
     {
         this.trim = trim;
+        this.compact = o.compact ?? false;
         this.indent_amount = o.indent ?? 4;
-        this.escape_newlines = o.escapeNewlines ?? false;
+        // Like the C xmq, the compact form always escapes the newlines.
+        this.escape_newlines = (o.escapeNewlines ?? false) || this.compact;
         this.escape_non_7bit = o.escapeNon7bit ?? false;
         this.escape_tabs = o.escapeTabs ?? false;
         this.prefer_double_quotes = o.preferDoubleQuotes ?? false;
@@ -1514,6 +1519,12 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
     {
         // key = 123 or color=blue, no quoting needed.
         print_utf8(ps, qc, v);
+        // A last ; / or = means that an entity, a comment or an equals sign was printed,
+        // which needs no space before the next key or entity in compact mode. After a
+        // text value, eg url=http://x/ x=a; or x=a= a space is needed, like after any
+        // other text.
+        const c = ps.last_char;
+        if (c === ";" || c === "/" || c === "=") ps.last_char = "a";
         return;
     }
 
@@ -2042,7 +2053,12 @@ function print_comment_node(ps: XMQPrintState, comment: Comment): void
     const has_newline = content.indexOf("\n") >= 0;
     if (!has_newline)
     {
-        if (ps.compact)
+        if (ps.compact && count_necessary_slashes(content) > 1)
+        {
+            // The comment contains */ and needs more slashes, eg //*x */ y*//.
+            print_comment_lines(ps, content, true);
+        }
+        else if (ps.compact)
         {
             print_utf8(ps, XMQColor.COLOR_comment, "/*", content, "*/");
             ps.last_char = "/";
