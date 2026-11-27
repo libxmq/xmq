@@ -123,37 +123,6 @@ Most of the ROUNDTRIP findings of `make fuzz_parse_print` (print, parse and prin
 gives another text) are comments with leading or ending whitespace and newlines; the
 printer of Java and javascript does the same as C.
 
-## Compact printing of a comment that contains */ gives invalid xmq
-
-In compact output a comment is always printed as `/* text */`, also when the text contains
-`*/`, which then ends the comment early. The normal printer uses a longer delimiter, like
-`/*/ text /*/`, for such a comment. C and Java print the same:
-
-```sh
-printf 'a { // x */ y\nb = 1 }\n' | xmq --xmq - to-xmq --compact    # a{/*x */ y*/b=1}
-printf 'a { // x */ y\nb = 1 }\n' | xmq --xmq - to-xmq --compact | xmq --xmq - to-xml
-# error: unexpected character "*" U+2A
-```
-
-Found by `tests/libxmq_js/test_013_tokenize_html.mjs`, which tokenizes the compact output
-of every input: `fuzz_testcases/xmq/039_single_line_comments.xmq`, `web/resources/languages.xmq`
-and `tests/xmqixml_003_comments.test` give compact output that does not parse.
-
-## Compact printing drops the space after a value that ends with /
-
-In compact output an unquoted element value that ends with `/` is followed by the next
-element without a space, so the next element becomes part of the value. The attributes
-are printed right. C and Java print the same:
-
-```sh
-xmq -i 'r { u = a/ b = 1 }' to-xmq --compact                    # r{u=a/b=1}
-xmq -i 'r { u = a/ b = 1 }' to-xmq --compact | xmq --xmq - to-xml   # <r><u>a/b=1</u></r>
-xmq -i 'r(u = a/ b = 1)' to-xmq --compact                       # r(u=a/ b=1), right
-```
-
-Found by `tests/libxmq_js/test_013_tokenize_html.mjs` in the compact output of
-`web/resources/languages.xmq` (`url=https://haml.info/example=...`).
-
 ## libxmq for javascript: limitations
 
 - **The doctype is not checked.** C and Java report `doctype could not be parsed`, the

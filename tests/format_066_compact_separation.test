@@ -1,0 +1,23 @@
+START
+r {
+    url  = https://a.b/
+    next = 1
+    semi = a;
+    eq   = a=
+    &nbsp;
+    // A comment with */ inside.
+    last = x
+}
+COMPACT
+r{url=https://a.b/ next=1 semi=a; eq=a= &nbsp;//*A comment with */ inside.*//last=x}
+XMQ
+r {
+    url  = https://a.b/
+    next = 1
+    semi = a;
+    eq   = a=
+    &nbsp;
+    // A comment with */ inside.
+    last = x
+}
+END

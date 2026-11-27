@@ -418,7 +418,12 @@ void print_comment_node(XMQPrintState *ps, XMQNode *node)
     bool has_newline = has_newlines(start, stop);
     if (!has_newline)
     {
-        if (ps->output_settings->compact)
+        if (ps->output_settings->compact && count_necessary_slashes(start, stop) > 1)
+        {
+            // The comment contains */ and needs more slashes, eg //*x */ y*//.
+            print_comment_lines(ps, start, stop, true);
+        }
+        else if (ps->output_settings->compact)
         {
             print_utf8(ps, COLOR_comment, 3, "/*", NULL, start, stop, "*/", NULL);
             ps->last_char = '/';
@@ -1541,6 +1546,12 @@ void print_value_internal_text(XMQPrintState *ps,
     {
         // This is a key_node text value or an attribute text value, ie key = 123 or color=blue, ie no quoting needed.
         print_utf8(ps, level_to_quote_color(level), 1, start, stop);
+        // A last ; / or = means that an entity, a comment or an equals sign was printed,
+        // which needs no space before the next key or entity in compact mode. After a
+        // text value, eg url=http://x/ x=a; or x=a= a space is needed, like after any
+        // other text.
+        char c = ps->last_char;
+        if (c == ';' || c == '/' || c == '=') ps->last_char = 'a';
         return;
     }
 

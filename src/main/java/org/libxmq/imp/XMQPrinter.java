@@ -1384,6 +1384,12 @@ public class XMQPrinter
         {
             // key = 123 or color=blue, no quoting needed.
             print_utf8(ps, qc, v);
+            // A last ; / or = means that an entity, a comment or an equals sign was printed,
+            // which needs no space before the next key or entity in compact mode. After a
+            // text value, eg url=http://x/ x=a; or x=a= a space is needed, like after any
+            // other text.
+            char c = ps.last_char;
+            if (c == ';' || c == '/' || c == '=') ps.last_char = 'a';
             return;
         }
 
@@ -1937,7 +1943,12 @@ public class XMQPrinter
         boolean has_newline = content.indexOf('\n') >= 0;
         if (!has_newline)
         {
-            if (ps.output_settings.compact())
+            if (ps.output_settings.compact() && count_necessary_slashes(content) > 1)
+            {
+                // The comment contains */ and needs more slashes, eg //*x */ y*//.
+                print_comment_lines(ps, content, true);
+            }
+            else if (ps.output_settings.compact())
             {
                 print_utf8(ps, XMQColor.COLOR_comment, "/*", content, "*/");
                 ps.last_char = '/';
