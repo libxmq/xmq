@@ -35,3 +35,20 @@ first nodes of the sibling lists still to visit on a stack on the heap in C, and
 `ArrayDeque` in Java (a leaf, eg an appended text, takes a fast path). Java now also sets
 the document of the notations of a dtd, like C. `test_deep_dom` in `parts/testinternals.c`
 and `TestInternals.java` moves and frees such deep trees.
+
+## IC-3 2026-11-26 A forced input type that does not match the content is an error with a message
+
+**Problem:** `xmq --xmq FILE` on a file that looks like xml or json (it starts with `<`,
+`{`, `[`...) exited with 1 and printed nothing, also `--xml`, `--html` and `--json` on
+content of another type. `xmqParseBufferWithType` set the error code
+`XMQ_ERROR_EXPECTED_XMQ` (and the others) but no message. The Java command line
+ignored the forced type: it always detected the type, so `xmqj --html` on html that
+looks like xml (`<p>a<br>b</p>`) failed in the xml parser where C parses it as html, and
+`xmqj --xml` or `--json` on xmq parsed it as xmq.
+
+**Solution:** C sets the message, `xmq: FILE: expected xmq source` (xml, html, json
+likewise), and the command line prints it. The rule is unchanged: a forced type must be
+the detected one, except html content that is detected as xml. Java has a port of
+`xmqDetectContentType` (`Main.detect_content_type`, also the comment skipping before
+`<html`) and the forced type selects the parser, so Java gives the same output and
+messages as C. `tests/cmd_009_forced_type_mismatch.test`.
