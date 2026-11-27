@@ -6,11 +6,12 @@
  * render-html).
  */
 
+import { color_tokens, is_xmq_content } from "./colortokens.js";
 import { print_rendered, type PrintOptions } from "./printer.js";
 import { XMQTheme } from "./theme.js";
 
-/** The options of renderHtml and renderHtmlStyle, the render-html options of xmq. */
-export interface RenderHtmlOptions extends PrintOptions
+/** The colors of the html: the options of renderHtml, renderHtmlStyle and tokenizeHtml. */
+export interface HtmlColorOptions
 {
     /**
      * The colors, like --theme= of xmq: a list of NAME=#rrggbb separated by colons, with
@@ -33,11 +34,22 @@ export interface RenderHtmlOptions extends PrintOptions
     id?: string;
     /** An extra class of the pre element (--class=). */
     class?: string;
-    /**
+}
+
+/** The options of renderHtml and renderHtmlStyle, the render-html options of xmq. */
+export interface RenderHtmlOptions extends PrintOptions, HtmlColorOptions
+{    /**
      * Render a whole html page with the style sheet, like render-html without --nostyle.
      * The default is only the pre element (--nostyle).
      */
     page?: boolean;
+}
+
+/** The options of tokenizeHtml. */
+export interface TokenizeHtmlOptions extends HtmlColorOptions
+{
+    /** Where the xmq comes from, eg a file name, used in the error messages. Default "-". */
+    source?: string;
 }
 
 /** The theme of the options, set up for html like xmq render-html. */
@@ -66,4 +78,15 @@ export function render_html_style(options: RenderHtmlOptions): string
 {
     const theme = html_theme({ ...options, page: true });
     return theme.style?.pre ?? "";
+}
+
+/** The xmq text with its tokens colored as html, see tokenizeHtml. */
+export function tokenize_html(xmq: string, options: TokenizeHtmlOptions): string
+{
+    if (!is_xmq_content(xmq))
+    {
+        // Like xmq tokenize, xml, html and json are not tokenized.
+        throw new Error("libxmq: you can only tokenize the xmq format");
+    }
+    return color_tokens(xmq, options.source ?? "-", html_theme({ ...options, page: false }));
 }

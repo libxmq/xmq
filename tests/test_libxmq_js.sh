@@ -15,8 +15,9 @@
 # A test that needs something outside the subset of the cli (it prints "libxmq_js_cli: not
 # supported: REASON") is not run: it is listed with the reason in OUTPUT/not_run.txt. Not
 # supported, so not run at all:
-#   tests/test_special_011_tokenize.sh  tokenize --type=html, tex and terminal: colors and
-#                 rendering are not part of libxmq for javascript.
+#   tests/test_special_011_tokenize.sh  tokenize --type=tex and terminal, the colors of tex
+#                 and terminals are not part of libxmq for javascript (the html part is
+#                 compared with C by test_013_tokenize_html).
 #   The other runners (backforth_*, cmd_*, json_*, yaml_*, ixml_*, xslt_*, xsd_*...):
 #                 they convert between formats, change the document or need parsers that
 #                 the library does not have (xml/html/json/yaml text, ixml, xslt, xsd).
@@ -68,7 +69,7 @@ chmod +x "$PROG"
 
 NOT_RUN="$OUTPUT/not_run.txt"
 : > "$NOT_RUN"
-echo "tests/test_special_011_tokenize.sh|tokenize --type=html, tex and terminal (colors and rendering)" >> "$NOT_RUN"
+echo "tests/test_special_011_tokenize.sh|tokenize --type=tex and terminal (the html part is test_013_tokenize_html)" >> "$NOT_RUN"
 
 # run_suite runner test_files...: prints the failures and one summary line. A test that
 # fails since the cli does not support what it needs is listed in not_run.txt.

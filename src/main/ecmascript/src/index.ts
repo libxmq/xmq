@@ -8,7 +8,7 @@
 
 import { tree_to_document, XMQParseIntoDOM, type XmlTextParser } from "./dom.js";
 import { print_xmq, type PrintOptions } from "./printer.js";
-import { render_html, render_html_style, type RenderHtmlOptions } from "./render.js";
+import { render_html, render_html_style, tokenize_html, type RenderHtmlOptions, type TokenizeHtmlOptions } from "./render.js";
 import { json_value, type JsonOptions, type JsonValue } from "./json.js";
 
 export { ParseErrorCode, parseErrorToString, XMQParseError } from "./errors.js";
@@ -16,7 +16,7 @@ export { tokenize, type TokenizeType } from "./tokens.js";
 export { XMQDomError, type XmlTextParser } from "./dom.js";
 export { entityName, attrParts, doctypeText, type AttrPart } from "./marks.js";
 export { type PrintOptions } from "./printer.js";
-export { type RenderHtmlOptions } from "./render.js";
+export { type HtmlColorOptions, type RenderHtmlOptions, type TokenizeHtmlOptions } from "./render.js";
 export { type JsonOptions, type JsonValue } from "./json.js";
 
 /**
@@ -149,6 +149,24 @@ export function renderHtml(node: DOMNodeLike, options: RenderHtmlOptions = {}): 
 export function renderHtmlStyle(options: RenderHtmlOptions = {}): string
 {
     return render_html_style(options);
+}
+
+/**
+ * Syntax color an xmq text without pretty printing it, like xmq FILE tokenize --type=html:
+ * the text exactly as it is (its whitespace, comments and quoting), every token in an
+ * element of its kind inside a `<pre class="xmq xmq_auto">`, the same elements as
+ * renderHtml. The colors come from the style sheet of renderHtmlStyle, add it once to the
+ * page. The text is only tokenized, not built into a DOM, so it needs no DOM and embedded
+ * xml is not parsed (it is colored as a value).
+ * @param xmq The xmq text.
+ * @param options The source for the error messages, and theme, bg, id and class.
+ * @returns The html.
+ * @throws XMQParseError If the xmq cannot be tokenized, the same message as xmq.
+ * @throws Error If the text is xml, html or json, or the theme is not valid.
+ */
+export function tokenizeHtml(xmq: string, options: TokenizeHtmlOptions = {}): string
+{
+    return tokenize_html(xmq, options);
 }
 
 /**

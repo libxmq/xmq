@@ -91,12 +91,14 @@ console.log(print(document));
 Syntax colored xmq in a page, with the colors of xmq for a light or dark background:
 
 ```js
-import { parse, renderHtml, renderHtmlStyle } from "libxmq";
+import { parse, renderHtml, renderHtmlStyle, tokenizeHtml } from "libxmq";
 
 const style = document.createElement("style");
 style.textContent = renderHtmlStyle();
 document.head.appendChild(style);
 document.getElementById("code").innerHTML = renderHtml(parse("car { model = Volvo }"));
+// Or the text as it was written, colored, eg for an editor:
+document.getElementById("source").innerHTML = tokenizeHtml("car { model = Volvo } // A car.");
 ```
 
 `examples/javascript` in the libxmq sources is a page that parses xmq as you type,
@@ -118,8 +120,14 @@ The tests run it in firefox.
   `print`, `theme` (the colors, like `--theme=`, eg `"EN=#ff0000:EK=#00ff00_B"`), `bg`
   (`"auto"` follows the browser, `"dark"`, `"light"`), `id` and `class` of the pre, and
   `page: true` for a whole html page with the style sheet, like `xmq FILE render-html`.
-- `renderHtmlStyle(options?)`: the css of the colors for `renderHtml` (`render-html
-  --onlystyle`), for the dark and the light background. Add it once to the page.
+- `renderHtmlStyle(options?)`: the css of the colors for `renderHtml` and
+  `tokenizeHtml` (`render-html --onlystyle`), for the dark and the light background. Add
+  it once to the page.
+- `tokenizeHtml(xmq, options?)`: the xmq text syntax colored without pretty printing, the
+  same as `xmq FILE tokenize --type=html`: the text exactly as it was written, its tokens in
+  the elements of `renderHtml`. It needs no DOM, embedded xml is colored as a value.
+  Options: `source` (the name in error messages), `theme`, `bg`, `id` and `class`. Throws
+  `XMQParseError` for a syntax error, and `Error` for xml, html or json text.
 - `toJson(node, options?)`: the node as a javascript value. Options: `trim`, `onWarning`.
 - `xmqToJson(xmq, options?)`: `toJson(parse(xmq, options), options)`.
 - `tokenize(xmq, "debugtokens" | "debugcontent", source?)`: the same text as `xmq
@@ -193,8 +201,8 @@ integer loses precision like any javascript number.
 ## Not included
 
 - The compact form of xmq (`xmq to-xmq --compact`).
-- Coloring for a terminal (ansi) or tex (`render-terminal`, `render-tex`), and the colored
-  tokens of `tokenize --type=terminal|html|tex`. The html rendering is included.
+- Coloring for a terminal (ansi) or tex (`render-terminal`, `render-tex`,
+  `tokenize --type=terminal|tex`). The html coloring is included.
 - Reading xml, html, json, yaml or clines text: give parse xmq, or let the browser (or a
   DOM library) read the xml or html and print or convert that DOM.
 - `--no-merge` (character entities are always merged into the text), expanding the

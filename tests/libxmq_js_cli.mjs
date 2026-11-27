@@ -5,7 +5,7 @@
 // that these tests use:
 //   [--xmq|--xml] [--trim=none] FILE|- [to-xmq [--indent=n] [--escape-newlines]
 //       [--escape-non-7bit] [--escape-tabs] [--prefer-double-quotes]]
-//   FILE|- tokenize --type=debugtokens|debugcontent
+//   FILE|- tokenize --type=debugtokens|debugcontent|html
 //   -i CONTENT tokenize --type=...
 //   tokenize --type=...   (reads stdin)
 // The input type is detected like xmq does (xmqDetectContentType): xmq is parsed with
@@ -149,11 +149,11 @@ if (cmd === "tokenize")
 {
     if (forced !== null || trim_none) unsupported("tokenize with input options");
     const opt = args[i++];
-    const type = opt === "--type=debugtokens" ? "debugtokens" : opt === "--type=debugcontent" ? "debugcontent" : null;
+    const type = opt === "--type=debugtokens" ? "debugtokens" : opt === "--type=debugcontent" ? "debugcontent" : opt === "--type=html" ? "html" : null;
     if (type === null || i < args.length) unsupported("tokenize " + args.slice(i - 1).join(" "));
     try
     {
-        process.stdout.write(lib.tokenize(content, type, source));
+        process.stdout.write(type === "html" ? lib.tokenizeHtml(content, { source }) : lib.tokenize(content, type, source));
     }
     catch (e)
     {
