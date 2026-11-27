@@ -31,8 +31,8 @@ car(id = 1)
 }
 </textarea>
 
-<h2>Parsed and printed as xmq again, indented by 2</h2>
-<pre id="printed"></pre>
+<h2>Parsed and printed as xmq again, indented by 2, syntax colored (renderHtml)</h2>
+<div id="printed"></div>
 
 <h2>The DOM as xml (XMLSerializer)</h2>
 <pre id="xml"></pre>
@@ -46,7 +46,12 @@ car(id = 1)
 <pre id="page"></pre>
 
 <script type="module">
-import { parse, print, toJson, XMQParseError } from "libxmq";
+import { parse, print, renderHtml, renderHtmlStyle, toJson, XMQParseError } from "libxmq";
+
+// The colors of renderHtml, once for the page.
+const style = document.createElement("style");
+style.textContent = renderHtmlStyle();
+document.head.appendChild(style);
 
 const xmq = document.getElementById("xmq");
 
@@ -63,7 +68,9 @@ function update()
     {
         // The DOM of the browser, and its DOMParser for the embedded xml.
         const doc = parse(xmq.value, { source: "example.xmq" });
-        show("printed", print(doc, { indent: 2 }), false);
+        const printed = document.getElementById("printed");
+        printed.innerHTML = renderHtml(doc, { indent: 2 });
+        printed.className = "";
         show("xml", new XMLSerializer().serializeToString(doc), false);
         show("json", JSON.stringify(toJson(doc), null, 2), false);
     }
@@ -71,11 +78,16 @@ function update()
     {
         // A syntax error has the same message as the xmq command line.
         const msg = e instanceof XMQParseError ? e.message : String(e);
-        for (const id of ["printed", "xml", "json"]) show(id, msg, true);
+        for (const id of ["xml", "json"]) show(id, msg, true);
+        const printed = document.getElementById("printed");
+        printed.innerHTML = "<pre class=\"error\"></pre>";
+        printed.firstChild.textContent = msg;
+        printed.className = "error";
     }
 }
 
-// The page as the browser loaded it, before the outputs are filled in.
+// The page as the browser loaded it, before the outputs are filled in (the style of the
+// colors is already added).
 document.getElementById("page").textContent = print(document);
 xmq.addEventListener("input", update);
 update();

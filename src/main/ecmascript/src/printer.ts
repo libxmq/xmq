@@ -4,9 +4,10 @@
  * Printing a W3C DOM as xmq. A port of the Java XMQPrinter and XMQPrintState (a port of
  * the printer of the C xmq.c), with a `// Java name` comment on every function. It is
  * not a complete port:
- * - Colors, themes and rendering (html, tex, terminal) are left out. The Java printer
- *   wraps every printed part in the pre and post strings of its color; without a theme
- *   these are empty, so print_utf8 here just prints the parts.
+ * - Of the colors and the rendering only the html rendering is ported (print_rendered,
+ *   theme.ts), not the terminal (ansi) and tex rendering. The Java printer wraps every
+ *   printed part in the pre and post strings of its color; without a theme there are
+ *   none.
  * - The compact form is not printed yet, but the compact branches are kept so that it
  *   can be enabled later (the compact setting is always false).
  * - print_nodes does not recurse into the elements, it keeps its own stack, since the
@@ -23,6 +24,7 @@
 
 import { potentially_add_leading_ending_space } from "./dom.js";
 import { attrParts, doctypeText, entityName, isXmqDocument } from "./marks.js";
+import { XMQColor, XMQTheme } from "./theme.js";
 import { unQuote } from "./trim.js";
 
 const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
@@ -71,6 +73,10 @@ export class XMQPrintState
     line_indent = 0;
     last_char = ""; // "" is the C 0, nothing printed yet on this line.
     restart_line: string | null = null;
+    // The colors of the tokens, null when printing without colors, and html rendering.
+    theme: XMQTheme | null = null;
+    render_html = false;
+    replay_active_color_pre: string | null = null;
     // The strings printed for indentation and explicit whitespace, the defaults of C.
     indentation_space = " ";
     explicit_space = " ";
@@ -229,19 +235,76 @@ export function element_name(e: Element): string
     return e.namespaceURI === XHTML_NS && e.prefix === null && e.localName !== null ? e.localName : e.nodeName;
 }
 
+/**
+ * The namespace prefix and the local name of an element or attribute, as C has them: the
+ * prefix of the W3C DOM, or in a document that parse made, the prefix of a name with an
+ * undeclared prefix (p:a without xmlns:p, no namespace in the W3C DOM).
+ */
+function split_name(n: Element | Attr): [string | null, string]
+{
+    const name = n.nodeType === 1 ? element_name(n as Element) : n.nodeName;
+    if (n.prefix !== null && n.localName !== null) return [n.prefix, n.localName];
+    const colon = name.indexOf(":");
+    if (colon > 0 && n.ownerDocument !== null && isXmqDocument(n.ownerDocument)) return [name.substring(0, colon), name.substring(colon + 1)];
+    return [null, name];
+}
+
 /** Java XMQPrinter.is_unicode_whitespace: nbsp and the en/em quads and spaces. */
 function is_unicode_whitespace(c: number): boolean
 {
     return c === 0xa0 || (c >= 0x2000 && c <= 0x2003);
 }
 
+/** Java XMQPrinter.color_pre, C getThemeStrings: the pre string of the color, or null. */
+function color_pre(ps: XMQPrintState, color: XMQColor | null): string | null
+{
+    if (color === null || ps.theme === null) return null;
+    const ts = ps.theme.getStringsFor(color);
+    return ts === null ? null : ts.pre;
+}
+
+/** Java XMQPrinter.color_post, C getThemeStrings: the post string of the color, or null. */
+function color_post(ps: XMQPrintState, color: XMQColor | null): string | null
+{
+    if (color === null || ps.theme === null) return null;
+    const ts = ps.theme.getStringsFor(color);
+    return ts === null ? null : ts.post;
+}
+
+/** Java XMQPrinter.print_color_pre: the pre string of the color, if any. */
+function print_color_pre(ps: XMQPrintState, color: XMQColor): void
+{
+    write(ps, color_pre(ps, color));
+}
+
+/** Java XMQPrinter.print_color_post: the post string of the color, else the active color again (ansi). */
+function print_color_post(ps: XMQPrintState, color: XMQColor): void
+{
+    const post = color_post(ps, color);
+    if (post !== null) write(ps, post);
+    else write(ps, ps.replay_active_color_pre);
+}
+
+/** Java XMQPrinter.needs_escape: the escape of a character when rendering html, or null. */
+function needs_escape(ps: XMQPrintState, c: number): string | null
+{
+    if (!ps.render_html) return null;
+    if (c === 0x26) return "&amp;";
+    if (c === 0x3c) return "&lt;";
+    if (c === 0x3e) return "&gt;";
+    return null;
+}
+
 /** Java XMQPrinter.print_utf8_char: print the character at i, returns the number of code units used. */
 function print_utf8_char(ps: XMQPrintState, s: string, i: number): number
 {
     const c = s.codePointAt(i)!;
+    const uw = is_unicode_whitespace(c);
+    if (uw) print_color_pre(ps, XMQColor.COLOR_unicode_whitespace);
     if (c === 0x20) write(ps, ps.explicit_space);
     else if (c === 0x09) write(ps, ps.explicit_tab);
-    else ps.buffer += String.fromCodePoint(c);
+    else ps.buffer += needs_escape(ps, c) ?? String.fromCodePoint(c);
+    if (uw) print_color_post(ps, XMQColor.COLOR_unicode_whitespace);
     ps.last_char = s.charAt(i);
     ps.current_indent++;
     return char_count(c);
@@ -255,9 +318,12 @@ function print_utf8_internal(ps: XMQPrintState, s: string | null): void
     for (let i = 0; i < s.length; )
     {
         const c = s.codePointAt(i)!;
+        const uw = is_unicode_whitespace(c);
+        if (uw) print_color_pre(ps, XMQColor.COLOR_unicode_whitespace);
         if (c === 0x20) write(ps, ps.explicit_space);
         else if (c === 0x09) write(ps, ps.explicit_tab);
-        else ps.buffer += String.fromCodePoint(c);
+        else ps.buffer += needs_escape(ps, c) ?? String.fromCodePoint(c);
+        if (uw) print_color_post(ps, XMQColor.COLOR_unicode_whitespace);
         u_len++;
         i += char_count(c);
     }
@@ -265,10 +331,25 @@ function print_utf8_internal(ps: XMQPrintState, s: string | null): void
     ps.current_indent += u_len;
 }
 
-/** Java XMQPrinter.print_utf8, without the color. */
-function print_utf8(ps: XMQPrintState, ...parts: string[]): void
+/**
+ * Java XMQPrinter.print_utf8: print the parts wrapped in the color. While printing, the
+ * pre string of the color is the active color that a nested color without a post
+ * string replays (ansi).
+ */
+function print_utf8(ps: XMQPrintState, color: XMQColor | null, ...parts: string[]): void
 {
+    const pre = color_pre(ps, color);
+    const post = color_post(ps, color);
+    let previous_color: string | null = null;
+    if (pre !== null)
+    {
+        write(ps, pre);
+        previous_color = ps.replay_active_color_pre;
+        ps.replay_active_color_pre = pre;
+    }
     for (const p of parts) print_utf8_internal(ps, p);
+    if (post !== null) write(ps, post);
+    if (previous_color !== null) ps.replay_active_color_pre = previous_color;
 }
 
 /** Java XMQPrinter.check_space_before_entity_node */
@@ -538,17 +619,21 @@ function print_attribute(ps: XMQPrintState, a: Attr, align: number): void
 {
     check_space_before_attribute(ps);
 
-    // The qualified name, prefix:key.
-    const key = a.name;
-    const total_u_len = u_len(key);
+    const [prefix, key] = split_name(a);
+    const total_u_len = u_len(key) + (prefix !== null ? u_len(prefix) + 1 : 0);
 
-    print_utf8(ps, key);
+    if (prefix !== null)
+    {
+        print_utf8(ps, XMQColor.COLOR_attr_ns, prefix);
+        print_utf8(ps, XMQColor.COLOR_ns_colon, ":");
+    }
+    print_utf8(ps, XMQColor.COLOR_attr_key, key);
 
     const parts = attr_value_parts(a);
     if (parts.length > 0 && !is_single_empty_text_node(parts[0]))
     {
         if (!ps.compact) print_white_spaces(ps, 1 + align - total_u_len);
-        print_utf8(ps, "=");
+        print_utf8(ps, XMQColor.COLOR_equals, "=");
         if (!ps.compact) print_white_spaces(ps, 1);
         print_value(ps, parts, Level.ATTR_VALUE);
     }
@@ -562,17 +647,18 @@ function print_namespace_declaration(ps: XMQPrintState, ns: Attr, align: number)
     const prefix = ns_prefix(ns);
     const total_u_len = 5 + (prefix !== null ? u_len(prefix) + 1 : 0);
 
-    print_utf8(ps, "xmlns");
+    print_utf8(ps, XMQColor.COLOR_ns_declaration, "xmlns");
 
     if (prefix !== null)
     {
-        print_utf8(ps, ":");
-        print_utf8(ps, prefix);
+        print_utf8(ps, XMQColor.COLOR_ns_colon, ":");
+        const ns_color = prefix === "xsl" ? XMQColor.COLOR_ns_override_xsl : XMQColor.COLOR_attr_ns;
+        print_utf8(ps, ns_color, prefix);
     }
 
     const v = ns.value;
     if (!ps.compact) print_white_spaces(ps, 1 + align - total_u_len);
-    print_utf8(ps, "=");
+    print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
     print_value_string(ps, v, Level.ATTR_VALUE, false);
 }
@@ -589,9 +675,11 @@ function print_content_node(ps: XMQPrintState, node: CharacterData): void
 function print_entity_node(ps: XMQPrintState, name: string): void
 {
     check_space_before_entity_node(ps);
-    print_utf8(ps, "&");
-    print_utf8(ps, name);
-    print_utf8(ps, ";");
+    let c = XMQColor.COLOR_entity;
+    if (name === "" || name.charAt(0) === "_") c = XMQColor.COLOR_quote;
+    print_utf8(ps, c, "&");
+    print_utf8(ps, c, name);
+    print_utf8(ps, c, ";");
 }
 
 /** Java XMQPrinter.is_safe_value_char: true if the character does not need quoting. */
@@ -740,32 +828,67 @@ function enter_compound_level(l: Level): Level
     return l;
 }
 
+/** Java XMQPrinter.level_quote_color: the color of a quote at the level. */
+function level_quote_color(level: Level): XMQColor
+{
+    switch (level)
+    {
+    case Level.ELEMENT_VALUE: return XMQColor.COLOR_element_value_quote;
+    case Level.ATTR_VALUE: return XMQColor.COLOR_attr_value_quote;
+    case Level.ELEMENT_VALUE_COMPOUND: return XMQColor.COLOR_element_value_compound_quote;
+    case Level.ATTR_VALUE_COMPOUND: return XMQColor.COLOR_attr_value_compound_quote;
+    default: return XMQColor.COLOR_quote;
+    }
+}
+
+/** Java XMQPrinter.level_entity_color: the color of an entity at the level. */
+function level_entity_color(level: Level): XMQColor
+{
+    switch (level)
+    {
+    case Level.ELEMENT_VALUE: return XMQColor.COLOR_element_value_entity;
+    case Level.ATTR_VALUE: return XMQColor.COLOR_attr_value_entity;
+    case Level.ELEMENT_VALUE_COMPOUND: return XMQColor.COLOR_element_value_compound_entity;
+    case Level.ATTR_VALUE_COMPOUND: return XMQColor.COLOR_attr_value_compound_entity;
+    default: return XMQColor.COLOR_entity;
+    }
+}
+
 /** Java XMQPrinter.print_quotes: prints num quotes of the chosen kind. */
-function print_quotes(ps: XMQPrintState, num: number, use_double_quotes: boolean): void
+function print_quotes(ps: XMQPrintState, num: number, color: XMQColor | null, use_double_quotes: boolean): void
 {
     // Raw writes of the quotes, like C print_quotes.
     const q = use_double_quotes ? "\"" : "'";
+    write(ps, color_pre(ps, color));
     write(ps, q.repeat(num));
     ps.current_indent += num;
     ps.last_char = q;
+    write(ps, color_post(ps, color));
 }
 
 /** Java XMQPrinter.print_quoted_spaces: prints '...spaces...' */
-function print_quoted_spaces(ps: XMQPrintState, num: number): void
+function print_quoted_spaces(ps: XMQPrintState, _color: XMQColor, num: number): void
 {
+    // Like C print_quoted_spaces this always uses the quote color.
+    const q = ps.theme === null ? null : ps.theme.getStringsFor(XMQColor.COLOR_quote);
+    if (q !== null) write(ps, q.pre);
     write(ps, "'");
     if (num > 0) write(ps, ps.explicit_space.repeat(num));
     ps.current_indent += num;
     ps.last_char = "'";
     write(ps, "'");
+    if (q !== null) write(ps, q.post);
 }
 
 /** Java XMQPrinter.print_char_entity for a single character. */
-function print_char_entity(ps: XMQPrintState, c: number): void
+function print_char_entity(ps: XMQPrintState, color: XMQColor | null, c: number): void
 {
     // The html entity names of --escape-non-7bit are only used for htmq, not printed here.
     const buf = "&#" + c + ";";
-    print_utf8(ps, buf);
+    // Like C print_char_entity, the entity text is printed (and escaped) without a color of its own.
+    write(ps, color_pre(ps, color));
+    print_utf8(ps, null, buf);
+    write(ps, color_post(ps, color));
     ps.last_char = ";";
     ps.current_indent += buf.length;
 }
@@ -773,6 +896,8 @@ function print_char_entity(ps: XMQPrintState, c: number): void
 /** Java XMQPrinter.print_all_whitespace: spaces are printed as '...', other whitespace as entities. */
 function print_all_whitespace(ps: XMQPrintState, s: string, level: Level): void
 {
+    const qc = level_quote_color(level);
+    const ec = level_entity_color(level);
     let i = 0;
     while (i < s.length)
     {
@@ -784,13 +909,13 @@ function print_all_whitespace(ps: XMQPrintState, s: string, level: Level): void
                 j++;
             }
             check_space_before_quote(ps, level);
-            print_quoted_spaces(ps, j - i);
+            print_quoted_spaces(ps, qc, j - i);
             i = j;
         }
         else
         {
             check_space_before_entity_node(ps);
-            print_char_entity(ps, cu(s, i));
+            print_char_entity(ps, ec, cu(s, i));
             i++;
         }
     }
@@ -1150,7 +1275,7 @@ function find_next_char_that_needs_escape(ps: XMQPrintState, v: string, from: nu
 }
 
 /** Java XMQPrinter.print_safe_leaf_quote: prints one quoted leaf, possibly multiline. */
-function print_safe_leaf_quote(ps: XMQPrintState, v: string): void
+function print_safe_leaf_quote(ps: XMQPrintState, v: string, color: XMQColor | null): void
 {
     const compact = ps.compact;
     const qc = count_necessary_quotes(v, ps.prefer_double_quotes);
@@ -1180,7 +1305,7 @@ function print_safe_leaf_quote(ps: XMQPrintState, v: string): void
         ps.line_indent = ps.current_indent;
     }
 
-    print_quotes(ps, numq, qc.use_double_quotes);
+    print_quotes(ps, numq, color, qc.use_double_quotes);
 
     if (!add_nls)
     {
@@ -1193,7 +1318,7 @@ function print_safe_leaf_quote(ps: XMQPrintState, v: string): void
         print_nl_and_indent(ps, null, null);
     }
 
-    print_quote_lines_and_color_uwhitespace(ps, v);
+    print_quote_lines_and_color_uwhitespace(ps, color, v);
 
     if (!add_nls)
     {
@@ -1205,7 +1330,7 @@ function print_safe_leaf_quote(ps: XMQPrintState, v: string): void
         print_nl_and_indent(ps, null, null);
     }
 
-    print_quotes(ps, numq, qc.use_double_quotes);
+    print_quotes(ps, numq, color, qc.use_double_quotes);
 
     if (add_nls)
     {
@@ -1262,13 +1387,16 @@ function all_lines_indented(v: string, start: number, stop: number): boolean
 }
 
 /** Java XMQPrinter.print_quote_lines_and_color_uwhitespace: prints the content of a quote. */
-function print_quote_lines_and_color_uwhitespace(ps: XMQPrintState, v: string): void
+function print_quote_lines_and_color_uwhitespace(ps: XMQPrintState, color: XMQColor | null, v: string): void
 {
-    const pre: string | null = null;
-    const post: string | null = null;
+    const pre = color_pre(ps, color);
+    const post = color_post(ps, color);
+
+    write(ps, pre);
 
     const old_restart_line = ps.restart_line;
-    ps.restart_line = null;
+    if (post === null) ps.restart_line = pre;
+    else ps.restart_line = null;
 
     // The parser removes the incidental indentation, the smallest indentation of the lines
     // after the first. If every such line with content starts with a space, eg 'x\n y',
@@ -1340,10 +1468,13 @@ function print_quote_lines_and_color_uwhitespace(ps: XMQPrintState, v: string): 
 /** Java XMQPrinter.print_value_internal_text */
 function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, using_dquotes: boolean, already: boolean): void
 {
+    const qc = level_quote_color(level);
+    const ec = level_entity_color(level);
+
     if (v.length === 0)
     {
         check_space_before_quote(ps, level);
-        print_utf8(ps, "''");
+        print_utf8(ps, qc, "''");
         return;
     }
 
@@ -1352,9 +1483,9 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
         // A text with all single quotes or all double quotes.
         check_space_before_quote(ps, level);
         const is_dq = v.charAt(0) === "\"";
-        print_quotes(ps, 1, !is_dq);
-        print_quotes(ps, v.length, is_dq);
-        print_quotes(ps, 1, !is_dq);
+        print_quotes(ps, 1, qc, !is_dq);
+        print_quotes(ps, v.length, qc, is_dq);
+        print_quotes(ps, 1, qc, !is_dq);
         return;
     }
 
@@ -1363,7 +1494,7 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
     {
         // All normal spaces: '     '
         check_space_before_quote(ps, level);
-        print_quoted_spaces(ps, v.length);
+        print_quoted_spaces(ps, qc, v.length);
         return;
     }
     if (ws[0])
@@ -1382,7 +1513,7 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
     if (is_xmq_text_value(v) && (level === Level.ELEMENT_VALUE || level === Level.ATTR_VALUE))
     {
         // key = 123 or color=blue, no quoting needed.
-        print_utf8(ps, v);
+        print_utf8(ps, qc, v);
         return;
     }
 
@@ -1417,7 +1548,7 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
         {
             check_space_before_entity_node(ps);
             const c = v.codePointAt(from)!;
-            print_char_entity(ps, c);
+            print_char_entity(ps, ec, c);
             let from1 = from + char_count(c);
             // C checks the byte after the escaped char, which is never a newline
             // after a multi byte utf8 char. So only ascii chars (eg CR) escape
@@ -1427,18 +1558,18 @@ function print_value_internal_text(ps: XMQPrintState, v: string, level: Level, u
                 // Special case, eg CR LF: escape the newline(s) as well.
                 from1++;
                 check_space_before_entity_node(ps);
-                print_char_entity(ps, 0x0a);
+                print_char_entity(ps, ec, 0x0a);
             }
             from = from1;
         }
         else
         {
             const seg = v.substring(from, to);
-            const qc = count_necessary_quotes(seg, ps.prefer_double_quotes);
-            if (!qc.add_compound && (!qc.add_nls || !ps.compact))
+            const nq = count_necessary_quotes(seg, ps.prefer_double_quotes);
+            if (!nq.add_compound && (!nq.add_nls || !ps.compact))
             {
                 check_space_before_quote(ps, level);
-                print_safe_leaf_quote(ps, seg);
+                print_safe_leaf_quote(ps, seg, qc);
             }
             else
             {
@@ -1467,7 +1598,7 @@ function print_value_string(ps: XMQPrintState, v: string, level: Level, already_
     if (is_compound && !already_compounded)
     {
         level = enter_compound_level(level);
-        print_utf8(ps, "(");
+        print_utf8(ps, XMQColor.COLOR_cpar_left, "(");
         if (!ps.compact)
         {
             print_white_spaces(ps, 1);
@@ -1483,7 +1614,7 @@ function print_value_string(ps: XMQPrintState, v: string, level: Level, already_
         {
             print_white_spaces(ps, 1);
         }
-        print_utf8(ps, ")");
+        print_utf8(ps, XMQColor.COLOR_cpar_right, ")");
     }
 
     ps.line_indent = old_line_indent;
@@ -1508,7 +1639,7 @@ function print_value(ps: XMQPrintState, parts: ValuePart[], level: Level): void
     if (is_compound)
     {
         level = enter_compound_level(level);
-        print_utf8(ps, "(");
+        print_utf8(ps, XMQColor.COLOR_cpar_left, "(");
         if (!ps.compact)
         {
             print_white_spaces(ps, 1);
@@ -1538,7 +1669,7 @@ function print_value(ps: XMQPrintState, parts: ValuePart[], level: Level): void
         {
             print_white_spaces(ps, 1);
         }
-        print_utf8(ps, ")");
+        print_utf8(ps, XMQColor.COLOR_cpar_right, ")");
     }
 
     ps.line_indent = old_line_indent;
@@ -1547,19 +1678,35 @@ function print_value(ps: XMQPrintState, parts: ValuePart[], level: Level): void
 /** Java XMQPrinter.print_element_name_and_attributes */
 function print_element_name_and_attributes(ps: XMQPrintState, node: Element): number
 {
+    const ns_color = XMQColor.COLOR_element_ns;
+    let key_color = XMQColor.COLOR_element_key;
+    let name_color = XMQColor.COLOR_element_name;
+
     check_space_before_key(ps);
 
-    // The qualified name, prefix:name, also for an undeclared prefix.
-    const name = element_name(node);
-    const total_u_len = u_len(name);
+    // The prefix and name, also for an undeclared prefix.
+    const [prefix, name] = split_name(node);
+    const total_u_len = u_len(name) + (prefix !== null ? u_len(prefix) + 1 : 0);
 
-    print_utf8(ps, name);
+    if (prefix !== null)
+    {
+        if (prefix === "xsl")
+        {
+            key_color = XMQColor.COLOR_ns_override_xsl;
+            name_color = XMQColor.COLOR_ns_override_xsl;
+        }
+        print_utf8(ps, ns_color, prefix);
+        print_utf8(ps, XMQColor.COLOR_ns_colon, ":");
+    }
+
+    const c = is_key_value_node(ps, node) && attributes(node).length === 0 ? key_color : name_color;
+    print_utf8(ps, c, name);
 
     if (attributes(node).length > 0 || has_printable_namespace_defs(node))
     {
-        print_utf8(ps, "(");
+        print_utf8(ps, XMQColor.COLOR_apar_left, "(");
         print_attributes(ps, node);
-        print_utf8(ps, ")");
+        print_utf8(ps, XMQColor.COLOR_apar_right, ")");
     }
     return total_u_len;
 }
@@ -1589,7 +1736,7 @@ function print_key_node(ps: XMQPrintState, node: Element, align: number): void
         if (len < align) pad = 1 + align - len;
         print_white_spaces(ps, pad);
     }
-    print_utf8(ps, "=");
+    print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
     print_value(ps, child_value_parts(ps, node), Level.ELEMENT_VALUE);
@@ -1648,7 +1795,7 @@ function print_nodes(ps: XMQPrintState, from: Node | null, only_first = false): 
             // The end of print_element_with_children.
             ps.line_indent = f.old_line_indent;
             check_space_before_closing_brace(ps);
-            print_utf8(ps, "}");
+            print_utf8(ps, XMQColor.COLOR_brace_right, "}");
             i = f.next;
             restart_find_at_node = f.restart_find_at_node;
             max = f.max;
@@ -1668,7 +1815,7 @@ function print_nodes(ps: XMQPrintState, from: Node | null, only_first = false): 
             print_element_name_and_attributes(ps, element);
 
             check_space_before_opening_brace(ps);
-            print_utf8(ps, "{");
+            print_utf8(ps, XMQColor.COLOR_brace_left, "{");
 
             stack.push({ next: last ? null : next_sibling(ps, i), restart_find_at_node, max, old_line_indent: ps.line_indent });
             ps.line_indent += ps.indent_amount;
@@ -1792,9 +1939,18 @@ function count_necessary_slashes(content: string): number
 /** Java XMQPrinter.print_slashes: pre + '/'*n + post, the indentation is not updated. */
 function print_slashes(ps: XMQPrintState, pre: string | null, post: string | null, n: number): void
 {
+    // Raw writes, the indentation is not updated, like C print_slashes.
+    write(ps, color_pre(ps, XMQColor.COLOR_comment));
     write(ps, pre);
     write(ps, "/".repeat(n));
     write(ps, post);
+    write(ps, color_post(ps, XMQColor.COLOR_comment));
+}
+
+/** Java XMQPrinter.print_comment_line_span, C print_comment_line: a line of a comment, colored. */
+function print_comment_line_span(ps: XMQPrintState, line: string): void
+{
+    print_utf8(ps, XMQColor.COLOR_comment, line);
 }
 
 /** Java XMQPrinter.print_comment_lines */
@@ -1840,7 +1996,7 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
                     print_nl_and_indent(ps, null, null);
                 }
             }
-            print_utf8(ps, content.substring(line_start, i));
+            print_comment_line_span(ps, content.substring(line_start, i));
             line_start = i + 1;
         }
     }
@@ -1848,7 +2004,7 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
     if (line_start === 0)
     {
         // No newlines found.
-        print_utf8(ps, content);
+        print_comment_line_span(ps, content);
     }
     else if (line_start < content.length)
     {
@@ -1864,7 +2020,7 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
                 print_nl_and_indent(ps, null, null);
             }
         }
-        print_utf8(ps, content.substring(line_start));
+        print_comment_line_span(ps, content.substring(line_start));
     }
 
     if (!compact)
@@ -1888,12 +2044,12 @@ function print_comment_node(ps: XMQPrintState, comment: Comment): void
     {
         if (ps.compact)
         {
-            print_utf8(ps, "/*", content, "*/");
+            print_utf8(ps, XMQColor.COLOR_comment, "/*", content, "*/");
             ps.last_char = "/";
         }
         else
         {
-            print_utf8(ps, "// ", content);
+            print_utf8(ps, XMQColor.COLOR_comment, "// ", content);
             ps.last_char = "\u0001";
         }
     }
@@ -1938,9 +2094,9 @@ function check_space_before_comment(ps: XMQPrintState): void
 function print_pi_node(ps: XMQPrintState, node: ProcessingInstruction): void
 {
     check_space_before_key(ps);
-    print_utf8(ps, "?" + node.target);
+    print_utf8(ps, XMQColor.COLOR_element_key, "?" + node.target);
     if (!ps.compact) print_white_spaces(ps, 1);
-    print_utf8(ps, "=");
+    print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
     // Java dumps the pi as xml and takes the text between <?target and ?>, that is the data.
@@ -2085,9 +2241,9 @@ export function doctype_content(ps: XMQPrintState, node: DocumentType): string
 function print_doctype(ps: XMQPrintState, node: DocumentType): void
 {
     check_space_before_key(ps);
-    print_utf8(ps, "!DOCTYPE");
+    print_utf8(ps, XMQColor.COLOR_element_key, "!DOCTYPE");
     if (!ps.compact) print_white_spaces(ps, 1);
-    print_utf8(ps, "=");
+    print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
     let c = doctype_content(ps, node);
@@ -2103,6 +2259,40 @@ export function print_xmq(node: Node, options: PrintOptions): string
 {
     const doc = node.nodeType === 9 ? node as Document : node.ownerDocument;
     const ps = new XMQPrintState(options, options.trim ?? !isXmqDocument(doc));
+    print_top(ps, node);
+    return ps.buffer;
+}
+
+/**
+ * Java XMQPrinter.print_rendered, C xmq_print_xmq with a theme: the node printed inside
+ * the document, header, style, body and content strings of the theme, the html
+ * rendering of render-html.
+ */
+export function print_rendered(node: Node, options: PrintOptions, theme: XMQTheme): string
+{
+    const doc = node.nodeType === 9 ? node as Document : node.ownerDocument;
+    const ps = new XMQPrintState(options, options.trim ?? !isXmqDocument(doc));
+    ps.theme = theme;
+    ps.render_html = true;
+    // Like C xmq_print_xmq, a document without nodes renders nothing, not even the page or
+    // the pre element.
+    if ((node.nodeType === 9 || node.nodeType === 11) && first_child(ps, node) === null) return "";
+    write(ps, theme.document?.pre ?? null);
+    write(ps, theme.header?.pre ?? null);
+    write(ps, theme.style?.pre ?? null);
+    write(ps, theme.header?.post ?? null);
+    write(ps, theme.body?.pre ?? null);
+    write(ps, theme.content?.pre ?? null);
+    print_top(ps, node);
+    write(ps, theme.content?.post ?? null);
+    write(ps, theme.body?.post ?? null);
+    write(ps, theme.document?.post ?? null);
+    return ps.buffer;
+}
+
+/** Print a document or fragment with all its nodes, or a single node. */
+function print_top(ps: XMQPrintState, node: Node): void
+{
     if (node.nodeType === 9 || node.nodeType === 11)
     {
         print_nodes(ps, first_child(ps, node));
@@ -2116,5 +2306,4 @@ export function print_xmq(node: Node, options: PrintOptions): string
         // Only this node, not its following siblings, like Java print_node(ps, node, 0).
         print_nodes(ps, node, true);
     }
-    return ps.buffer;
 }

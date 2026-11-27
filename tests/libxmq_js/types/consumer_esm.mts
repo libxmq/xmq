@@ -2,8 +2,9 @@
 // A typescript user of libxmq as an es module in node, with @xmldom/xmldom as the DOM.
 // Compiled and run by tests/libxmq_js/test_009_types.mjs.
 import { DOMImplementation, DOMParser, type Document as XDocument } from "@xmldom/xmldom";
-import { parse, print, toJson, xmqToJson, tokenize, entityName, XMQParseError, XMQDomError, ParseErrorCode,
-         type JsonValue, type PrintOptions, type ParseOptions, type JsonOptions } from "libxmq";
+import { parse, print, toJson, xmqToJson, tokenize, entityName, renderHtml, renderHtmlStyle, XMQParseError, XMQDomError,
+         ParseErrorCode, type JsonValue, type PrintOptions, type ParseOptions, type JsonOptions,
+         type RenderHtmlOptions } from "libxmq";
 
 const dom = new DOMImplementation();
 // parse gives the document type of the DOM implementation.
@@ -17,6 +18,9 @@ const j: JsonOptions = {};
 const tokens: string = tokenize("a = 1", "debugtokens");
 const nbsp = doc.documentElement!.lastChild!.firstChild!;
 const name: string | null = entityName(nbsp);
+const ro: RenderHtmlOptions = { theme: "EN=#ff0000", bg: "dark", id: "x", class: "c", page: false, indent: 2 };
+const html: string = renderHtml(doc, ro);
+const css: string = renderHtmlStyle({ theme: "dark+C=#00ff00" });
 
 // @ts-expect-error the indentation is a number
 print(doc, { indent: "2" });
@@ -24,6 +28,8 @@ print(doc, { indent: "2" });
 tokenize("a = 1", "tokens");
 // @ts-expect-error toJson has no pretty option, it gives values
 toJson(doc, { pretty: true });
+// @ts-expect-error the background is auto, dark or light
+renderHtml(doc, { bg: "blue" });
 
 let code: ParseErrorCode | null = null;
 try

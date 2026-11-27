@@ -94,6 +94,14 @@ async function main()
         const e = await wait_for(d, id);
         out.example[id] = e === null ? null : { text: e.textContent, error: e.className === "error" };
     }
+    // The printed xmq is colored: the elements of the colors, and the color of an element
+    // name as the browser computes it from the style.
+    const colored = d.querySelector("#printed pre");
+    const en = d.querySelector("#printed xmqEN");
+    out.example.colored = colored === null ? null : {
+        tags: [...new Set([...colored.querySelectorAll("*")].map(e => e.localName))].sort(),
+        en_color: en === null ? null : ex.contentWindow.getComputedStyle(en).color,
+    };
     out.example.xmq = d.getElementById("xmq").value;
     await fetch("/result", { method: "POST", body: JSON.stringify(out) });
 }

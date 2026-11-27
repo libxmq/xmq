@@ -8,6 +8,7 @@
 
 import { tree_to_document, XMQParseIntoDOM, type XmlTextParser } from "./dom.js";
 import { print_xmq, type PrintOptions } from "./printer.js";
+import { render_html, render_html_style, type RenderHtmlOptions } from "./render.js";
 import { json_value, type JsonOptions, type JsonValue } from "./json.js";
 
 export { ParseErrorCode, parseErrorToString, XMQParseError } from "./errors.js";
@@ -15,6 +16,7 @@ export { tokenize, type TokenizeType } from "./tokens.js";
 export { XMQDomError, type XmlTextParser } from "./dom.js";
 export { entityName, attrParts, doctypeText, type AttrPart } from "./marks.js";
 export { type PrintOptions } from "./printer.js";
+export { type RenderHtmlOptions } from "./render.js";
 export { type JsonOptions, type JsonValue } from "./json.js";
 
 /**
@@ -115,6 +117,38 @@ export function parse<D = Document>(xmq: string, options: ParseOptions & { dom?:
 export function print(node: DOMNodeLike, options: PrintOptions = {}): string
 {
     return print_xmq(node as Node, options);
+}
+
+/**
+ * Render a DOM node as syntax colored xmq in html, like xmq FILE render-html --nostyle:
+ * the xmq that print gives (the same options), inside a
+ * `<pre class="xmq xmq_auto">`, every part in an element of its kind, eg
+ * `<xmqEN>car</xmqEN>` for an element name, `<xmqC>` a comment, `<xmqQ>` a quote. The
+ * colors come from the style sheet of renderHtmlStyle, add it once to the page. With the
+ * option page: true the result is a whole html page with the style sheet, like
+ * xmq FILE render-html.
+ * @param node The document, fragment, element or other node.
+ * @param options The options of print, and theme, bg, id, class and page.
+ * @returns The html, without a final newline.
+ * @throws Error If the theme is not valid.
+ */
+export function renderHtml(node: DOMNodeLike, options: RenderHtmlOptions = {}): string
+{
+    return render_html(node as Node, options);
+}
+
+/**
+ * The css of the html rendering, like xmq render-html --onlystyle: the colors of the
+ * theme for the dark and the light background, following the preference of the browser
+ * (prefers-color-scheme) for the class xmq_auto, forced for xmq_dark and xmq_light. Put
+ * it in a `<style>` element of the page that shows the result of renderHtml.
+ * @param options The theme.
+ * @returns The css.
+ * @throws Error If the theme is not valid.
+ */
+export function renderHtmlStyle(options: RenderHtmlOptions = {}): string
+{
+    return render_html_style(options);
 }
 
 /**

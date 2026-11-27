@@ -66,6 +66,13 @@ xmq (not the compact form yet) and convert a DOM to json.
   the adjacent text and cdata nodes into one text (the DOM is not changed), like C, which
   reads xml with NOCDATA and merges adjacent text. xmq has no cdata, so nothing is lost,
   and an xml file read by a browser prints like `xmq file.xml`.
+- **Html rendering: a fragment and a style.** `renderHtml(node, options)` gives the
+  syntax colored `<pre>` (like `render-html --nostyle`) to put into a page,
+  `renderHtmlStyle(options)` the css (like `--onlystyle`) to add once, and the option
+  `page: true` the whole page (like `render-html`). Options: theme, bg, id, class and
+  the print options. Only html is rendered, with all themes (theme specs) and
+  backgrounds; terminal and tex coloring are left out. A theme that is not valid throws
+  an Error (xmq ignores it).
 - **toJson builds javascript values, no json text.** The json conversion gives the
   objects and arrays directly (the owner: "build real javascript objects, do not print
   json"); there is no function that prints json text. The value is the one of the json

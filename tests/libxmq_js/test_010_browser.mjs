@@ -15,7 +15,8 @@
 //            after </body> moved into body), so HTML_DIFF is reported, not failed
 //            (decision: the DOM is printed as it is). HTML_ERROR, print throws, fails.
 //   example  examples/javascript/index.html: the printed xmq, json and xml of its xmq
-//            are the ones of node, the page prints itself, no errors.
+//            are the ones of node, the printed xmq is colored (renderHtml, its parts in
+//            color elements that the style colors), the page prints itself, no errors.
 // Every case is classified into OUTPUT/browser_results.txt (SAME, DIFF, HTML_SAME,
 // HTML_DIFF, HTML_ERROR), the differences are in OUTPUT/browser/. The test fails on a DIFF that is not
 // listed in tests/libxmq_js/browser_expected_differences.txt (name|reason), on HTML_ERROR
@@ -231,6 +232,15 @@ if (example_errors.length === 0)
 {
     if (ex.printed.text !== lib.print(lib.parse(ex.xmq, { dom, xmlParser: xml_parser() }), { indent: 2 })) example_errors.push("#printed is not the print of node");
     if (JSON.stringify(JSON.parse(ex.json.text)) !== exp.json) example_errors.push("#json is not the toJson of node");
+    // The printed xmq has its parts in color elements, and the style colors the element
+    // name (the light or dark color of xmq, the browser decides).
+    const col = ex.colored;
+    if (col === null || col === undefined) example_errors.push("#printed has no pre");
+    else
+    {
+        for (const t of ["xmqc", "xmqek", "xmqekv", "xmqen"]) if (!col.tags.includes(t)) example_errors.push("#printed has no " + t + ": " + col.tags.join(" "));
+        if (col.en_color !== "rgb(168, 108, 0)" && col.en_color !== "rgb(255, 140, 0)") example_errors.push("#printed element name color " + col.en_color);
+    }
     if (!ex.xml.text.includes("<car id=\"1\">")) example_errors.push("#xml has no <car id=\"1\">: " + ex.xml.text.substring(0, 60));
     if (!/^!DOCTYPE = html\n[^]*\nhtml\(lang = en\)\n\{/.test(ex.page.text)) example_errors.push("#page does not print the page: " + ex.page.text.substring(0, 60));
 }
