@@ -418,8 +418,12 @@ static void append_pre_html_coloring(MemBuffer *style_pre, XMQTheme *theme, bool
 
     for (int i=0; i<NUM_XMQ_COLOR_NAMES; ++i)
     {
+        XMQColorDef *cdef = dark_mode?&theme->colors_darkbg[i]:&theme->colors_lightbg[i];
+        // A color that the theme does not set (eg FG and BG, used for the pre above) has
+        // no rule, its r, g and b are -1.
+        if (cdef->r == -1) continue;
         char buf[128];
-        generate_html_color(buf, 128, dark_mode?&theme->colors_darkbg[i]:&theme->colors_lightbg[i], colorName(i));
+        generate_html_color(buf, 128, cdef, colorName(i));
         membuffer_append(style_pre, "pre.");
         membuffer_append(style_pre, clazz);
         membuffer_append(style_pre, " ");

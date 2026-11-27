@@ -1,0 +1,7 @@
+INPUT
+
+OUTPUT
+0
+END
+ARGS
+CMDS render-html | wc -c

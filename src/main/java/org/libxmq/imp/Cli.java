@@ -1348,6 +1348,9 @@ final class Cli
                 System.out.flush();
                 System.exit(0);
             }
+            // Like C xmq_print_xmq, a document without nodes renders nothing, not even the
+            // page or the pre element.
+            if (doc.firstChild() == null) return "";
             new XMQPrinter().print_rendered(ps, doc);
             return ps.buffer + nl;
         }

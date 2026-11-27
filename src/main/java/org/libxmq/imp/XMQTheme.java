@@ -376,6 +376,9 @@ public class XMQTheme
         for (int i = 0; i < NUM_XMQ_COLOR_NAMES; ++i)
         {
             def = colors[i];
+            // A color that the theme does not set (eg FG and BG, used for the pre above)
+            // has no rule, like C.
+            if (def.r == -1) continue;
             sb.append("pre.").append(clazz).append(' ')
               .append(XMQ_COLOR_NAMES[i])
               .append("{color:#").append(hex(def.r, def.g, def.b)).append(";");
