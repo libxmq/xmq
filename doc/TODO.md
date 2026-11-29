@@ -198,3 +198,61 @@ values.
   adds `head`, `body` and `tbody`, C adds a doctype (HTML 4.0 Transitional) when there is
   none, lowercases the svg names (`foreignobject`), and gives a boolean attribute its name
   as value (`<input disabled>` is `disabled = disabled` in C, `disabled` from a browser).
+
+## Windows: what make test_wine_32 and test_wine_64 skip
+
+`make test_wine_32` and `make test_wine_64` run the tests on the windows builds with wine
+(configure them with `./configure --host=i686-w64-mingw32` or `--host=x86_64-w64-mingw32`).
+Both pass, 708 OK, but these parts are skipped (a `SKIP:` line in the output), since xmq
+cannot start other programs on windows: `invoke_shell`, `invoke_cmd` and `run_xmq` in
+`src/main/c/xmq-cli.c` only have a posix implementation (fork and exec). They could use
+`CreateProcess`, with the output read through a pipe.
+
+- **for-each --shell** prints `Not implemented invoke_shell on windows.` and exits.
+  Skipped by `tests/test.sh` for `cmd_003_for_each`, `cmd_004_for_each_dot` and
+  `cmd_005_for_each_dotdot`.
+  ```sh
+  wine xmq.exe -i 'r{t{name=a}}' for-each /r/t --shell='echo ${name}'
+  ```
+- **An external ixml engine** (`XMQ_IXML_ENGINE`, eg markup-blitz) prints
+  `Invoke cmd not implemented on windows.` and exits. `tests/test_ixml_engine.sh` is
+  skipped.
+  ```sh
+  printf 's: "a".' > g.ixml
+  XMQ_IXML_ENGINE=markup-blitz wine xmq.exe g.ixml -i a
+  ```
+- **--traceixml=terminal and --traceixml=br** run xmq again to render the trace, and print
+  `xmq: running xmq again is not yet implemented on Windows.` The trace file is still
+  written. Skipped in `tests/test_traceixml.sh`.
+  ```sh
+  printf 's: "a".' > g.ixml
+  wine xmq.exe --traceixml=terminal g.ixml -i a
+  ```
+- **Downloading the library** runs `curl.exe`, which windows 10 and later has but wine does
+  not. `tests/test_library_refresh.sh` is skipped, so the library download is not tested
+  on windows at all.
+- **tokenize --type=terminal** (and the colors when printing to a terminal) uses the 16
+  colors of the old windows console (`ansiWin` in `add_color`, `src/main/c/xmq.c`), not the
+  256 colors or true colors of the theme. The windows terminal of windows 10 and later
+  supports them. The terminal part of `tests/test_special_011_tokenize.sh` is skipped.
+
+Other limitations of the windows builds:
+
+- **Printing deeply nested xmq on 32 bit runs out of memory.** The xmq output is indented 4
+  spaces per level, so a document nested 10000 deep (the maximum) is 400-800MB as xmq.
+  The 32 bit build prints `libxmq: Out of memory!`. `tests/test_max_depth_parsers.sh`
+  checks `to-xmq` with 1000 levels on 32 bit (`XMQ_TEST_32BIT`). The 64 bit build and
+  linux manage it, and `to-xml` and `to-json` are fine everywhere.
+  ```sh
+  python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
+  wine build/i686-w64-mingw32/release/xmq.exe deep.xmq to-xmq > /dev/null
+  ```
+- **The msi installer of the 32 bit build is broken.** `scripts/windows-installer-wixl.wxs`
+  names the 64 bit runtime `libgcc_s_seh-1.dll`, the 32 bit build has
+  `libgcc_s_dw2-1.dll`. In a clean `build/i686-w64-mingw32` wixl cannot find the file;
+  in an old one the msi packages a stale 64 bit dll. Since `xmq.exe` is linked statically
+  (it imports only `KERNEL32.dll`, `msvcrt.dll` and `SHELL32.dll`, see
+  `i686-w64-mingw32-objdump -p xmq.exe | grep "DLL Name"`), the installer could leave out
+  the three dlls altogether.
+- **The windows build relinks on every make.** `xmq` and `testinternals` are relinked each
+  time, probably because the make targets lack the `.exe` suffix of the files.
