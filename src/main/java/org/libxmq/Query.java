@@ -95,7 +95,7 @@ public class Query
        @return The nodes matching the xpath.
        @throws NotFoundException on xpath errors.
     */
-    private List<XmlNode> select(String xpath) throws NotFoundException
+    private List<XmlNode> selectList(String xpath) throws NotFoundException
     {
         try
         {
@@ -108,31 +108,55 @@ public class Query
     }
 
     /**
-       Perform a callback for each node matching the xpath expression.
+       Select the nodes matching the xpath expression, evaluated from the query node.
+       Like xmqSelect in the C api. Iterate over them with a for loop:
+       <pre>
+       for (XmlNode book : query.select("//book")) { ... }
+       </pre>
        @param xpath An xpath, for example: //book
-       @param cb The callback function.
-       @return The number of nodes matched.
+       @return The selected nodes in document order. An xpath that is not a node set,
+               for example count(//book), selects no nodes.
+       @throws NotFoundException if the xpath cannot be compiled or evaluated.
     */
-    public int forEach(String xpath, NodeCallback cb)
+    public Selection select(String xpath) throws NotFoundException
     {
         try
         {
-            List<XmlNode> nodes = select(xpath);
-            int matched = 0;
-            for (XmlNode c : nodes)
-            {
-                matched++;
-                if (cb.invoke(c) == Proceed.STOP)
-                {
-                    break;
-                }
-            }
-            return matched;
+            Object o = getPath(xpath).evaluate((XmlNode)node_, null);
+            @SuppressWarnings("unchecked")
+            List<XmlNode> nodes = (o instanceof List) ? (List<XmlNode>)o : null;
+            return new Selection(nodes);
+        }
+        catch (XPathException e)
+        {
+            throw new NotFoundException("XPath error for "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
+        }
+    }
+
+    /**
+       Perform a callback for each node matching the xpath expression.
+       Prefer select, which needs no callback.
+       @param xpath An xpath, for example: //book
+       @param cb The callback function.
+       @return The number of nodes matched, also when the callback stopped early (like
+               xmqForeach), 0 for a wrong xpath.
+    */
+    public int forEach(String xpath, NodeCallback cb)
+    {
+        Selection sel;
+        try
+        {
+            sel = select(xpath);
         }
         catch (NotFoundException e)
         {
             return 0;
         }
+        for (XmlNode c : sel)
+        {
+            if (cb.invoke(c) == Proceed.STOP) break;
+        }
+        return sel.count();
     }
 
     /**
@@ -143,7 +167,7 @@ public class Query
     */
     public void expect(String xpath, NodeCallback cb) throws NotFoundException
     {
-        List<XmlNode> nodes = select(xpath);
+        List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
         {
             throw new NotFoundException("Could not find "+xpath+" below node "+Util.getXPath(node()));
@@ -160,7 +184,7 @@ public class Query
     */
     public XmlElement element(String xpath) throws NotFoundException, TooManyException
     {
-        List<XmlNode> nodes = select(xpath);
+        List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
         {
             throw new NotFoundException("Could not find "+xpath+" below node "+Util.getXPath(node()));
@@ -451,7 +475,7 @@ public class Query
     */
     public String getString(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException
     {
-        List<XmlNode> nodes = select(xpath);
+        List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
         {
             throw new NotFoundException("Could not find "+xpath+" below node "+Util.getXPath(node()));
