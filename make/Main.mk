@@ -82,8 +82,11 @@ WINAPI_OBJS:=\
     $(patsubst %.c,%.o,$(subst $(SRC_ROOT)/src/main/c,$(OUTPUT_ROOT)/$(TYPE),$(WINAPI_SOURCES))) $(patsubst %.c,%.o,$(subst $(SRC_ROOT)/src/main/c,$(OUTPUT_ROOT)/$(TYPE),$(WINAPI_PARTS_SOURCES)))
 WINAPI_LIBXMQ_OBJS:=$(filter-out %xmq-cli.o, $(filter-out %parts/testinternals.o, $(filter-out %testinternals.o,$(WINAPI_OBJS))))
 WINAPI_TESTINTERNALS_OBJS:=$(filter-out %xmq-cli.o,$(WINAPI_LIBXMQ_OBJS))
+# The runtime dlls of the mingw compiler, a 32 bit (i686) compiler has libgcc_s_dw2-1.dll
+# and a 64 bit (x86_64) compiler has libgcc_s_seh-1.dll.
+WINAPI_LIBGCC_DLL:=$(if $(findstring /,$(shell $(CC) -print-file-name=libgcc_s_dw2-1.dll 2>/dev/null)),libgcc_s_dw2-1.dll,libgcc_s_seh-1.dll)
 WINAPI_LIBS := \
-$(OUTPUT_ROOT)/$(TYPE)/libgcc_s_seh-1.dll \
+$(OUTPUT_ROOT)/$(TYPE)/$(WINAPI_LIBGCC_DLL) \
 $(OUTPUT_ROOT)/$(TYPE)/libstdc++-6.dll \
 $(OUTPUT_ROOT)/$(TYPE)/libwinpthread-1.dll
 WINAPI_SUFFIX:=.exe
@@ -178,17 +181,11 @@ $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals: $(OUTPUT_ROOT)/$(TYPE)/parts/testint
             $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
 	$(AT)$(STRIP_COMMAND) $@$(SUFFIX)
 
-$(OUTPUT_ROOT)/$(TYPE)/libgcc_s_seh-1.dll:
-	$(AT)if [ -d /usr ]; then cp "$$(find /usr -name libgcc_s_seh-1.dll | grep -m 1 32)" $@ ;fi
-	@echo "Installed $@"
-
-$(OUTPUT_ROOT)/$(TYPE)/libstdc++-6.dll:
-	$(AT)if [ -d /usr ]; then cp "$$(find /usr -name libstdc++-6.dll | grep -m 1 32)" $@ ; fi
-	@echo "Installed $@"
-
-$(OUTPUT_ROOT)/$(TYPE)/libwinpthread-1.dll:
-	$(AT)cp "$$(find /usr -name libwinpthread-1.dll | grep -m 1 x86_64)" $@
-	@echo "Installed $@"
+# Copy a runtime dll of the compiler, the compiler knows where its own (32 or 64 bit) dlls are.
+$(OUTPUT_ROOT)/$(TYPE)/$(WINAPI_LIBGCC_DLL) $(OUTPUT_ROOT)/$(TYPE)/libstdc++-6.dll $(OUTPUT_ROOT)/$(TYPE)/libwinpthread-1.dll:
+	$(AT)dll="$$($(CC) -print-file-name=$(notdir $@))"; \
+	if [ -f "$$dll" ]; then cp "$$dll" $@ && echo "Installed $@"; \
+	else echo "Could not find $(notdir $@) for $(CC)"; exit 1; fi
 
 BINARIES:=$(OUTPUT_ROOT)/$(TYPE)/libxmq.a \
           $(OUTPUT_ROOT)/$(TYPE)/libxmq.so \

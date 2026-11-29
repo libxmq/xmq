@@ -223,6 +223,10 @@ ifeq (arm32,$(findstring arm32,$(MAKECMDGOALS)))
 BUILDDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring arm-unknown-linux-gnueabihf,$(d)),$(d)))
 endif
 
+# The build dirs whose binaries can be run by the tests, ie not the windows builds
+# (eg x86_64-w64-mingw32 or i686-w64-mingw32), they are built but not tested.
+TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
+
 release:
 	@echo Building release for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
@@ -386,7 +390,7 @@ library_index:
 # Run it with another ixml processor: make test_ixml_standard PROCESSOR=coffeepot (or markup-blitz)
 # Only some tests: make test_ixml_standard FILTER=ambiguous
 test_ixml_standard: release
-	@for x in $(BUILDDIRS); do XMQ=$${x}release/xmq FILTER="$(FILTER)" ./tests/test_ixml_standard.sh $(or $(PROCESSOR),xmq) $${x}release/test_output/ixml_standard/$(or $(PROCESSOR),xmq) || exit 1 ; done
+	@for x in $(TESTDIRS); do XMQ=$${x}release/xmq FILTER="$(FILTER)" ./tests/test_ixml_standard.sh $(or $(PROCESSOR),xmq) $${x}release/test_output/ixml_standard/$(or $(PROCESSOR),xmq) || exit 1 ; done
 
 # The same test suite run with coffeepot or markup-blitz (found in PATH or ~/bin), xmq
 # still makes the plan and verifies the results. Each starts a JVM per test, so these
@@ -403,7 +407,7 @@ test_ixml_standard_markup_blitz:
 # The results are compared by meaning, see tests/test_ixml_external_engine.sh.
 # Only some tests: make test_markup_blitz FILTER=ixml_not
 test_markup_blitz: release
-	@for x in $(BUILDDIRS); do FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/markup_blitz markup-blitz || exit 1 ; done
+	@for x in $(TESTDIRS); do FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/markup_blitz markup-blitz || exit 1 ; done
 
 # The same with kaffepot, a script around coffeepot with the same command line as
 # markup-blitz (kaffepot grammar.ixml input.txt). If the coffeepot used does not support
@@ -411,35 +415,35 @@ test_markup_blitz: release
 # coffeepot counts the position of a failure differently (eg column 2 for the ! in hi!,
 # where xmq and markup-blitz say column 3), so only that both fail is compared.
 test_kaffepot: release
-	@for x in $(BUILDDIRS); do XMQ_IXML_ENGINE_COMPARE_POSITION=no FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/kaffepot kaffepot || exit 1 ; done
+	@for x in $(TESTDIRS); do XMQ_IXML_ENGINE_COMPARE_POSITION=no FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/kaffepot kaffepot || exit 1 ; done
 
 # Parse all of xmq's own preprocessed C source (the .o.source files created by the build)
 # using the C grammar library/lang/c.ixml. Takes a few minutes, therefore not part of make test.
 # Only test some files: make test_c_parse_myself FILTER=ixml.c or FILTER=ixml.c,xmq.c
 test_c_parse_myself: release
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself $${x}release || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself $${x}release || exit 1 ; done
 
 # The same as test_c_parse_myself, but with a C parser generated from c.ixml
 # (xmqj generate-parser --c) instead of the ixml engine. Takes seconds
 # instead of minutes, but cannot detect ambiguities. Needs make xmqj.
 test_c_parse_myself_fast: build/xmqj release
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself_fast $${x}release || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself_fast $${x}release || exit 1 ; done
 
 # Parse all of xmq's own Java source (the .java files tracked by git) using the Java
 # grammar library/lang/java.ixml. Only test some files: make test_java_parse_myself FILTER=Main.java
 test_java_parse_myself: release
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself || exit 1 ; done
 
 # The same as test_java_parse_myself, but with a C parser generated from java.ixml
 # (xmqj generate-parser --c) instead of the ixml engine, and every tree is also cleaned
 # with library/lang/java.xslq. Takes seconds, but cannot detect ambiguities. Needs make xmqj.
 test_java_parse_myself_fast: build/xmqj release
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself_fast || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself_fast || exit 1 ; done
 
 # Generate C parsers (xmqj generate-parser --c) for all LL(*) grammars with
 # test inputs and compare their output with the ixml engine. Needs make xmqj.
 test_generate_parser: build/xmqj release
-	@for x in $(BUILDDIRS); do ./tests/test_generate_parser.sh $${x}release/xmq build/xmqj $${x}release/test_output/generate_parser || exit 1 ; done
+	@for x in $(TESTDIRS); do ./tests/test_generate_parser.sh $${x}release/xmq build/xmqj $${x}release/test_output/generate_parser || exit 1 ; done
 
 # Regenerate the committed generated parsers, needs build/xmqj (make xmqj).
 generate_parsers: build/xmqj
@@ -454,7 +458,7 @@ generate_parsers: build/xmqj
 # engine, generated C parser if build/xmqj exists, and the xmq.xslq round trip).
 # Part of make test.
 test_xmq_grammar: release
-	@for x in $(BUILDDIRS); do ./tests/test_xmq_grammar.sh $${x}release/xmq build/xmqj $${x}release/test_output/xmq_grammar || exit 1 ; done
+	@for x in $(TESTDIRS); do ./tests/test_xmq_grammar.sh $${x}release/xmq build/xmqj $${x}release/test_output/xmq_grammar || exit 1 ; done
 
 # Build and run the C and Java examples in examples and compare their output,
 # the Java examples are skipped unless make xmqj has been run.
@@ -474,7 +478,7 @@ run_benchmarks: release
 # expected to fail. All three are run, the target fails if any of them fails.
 test_library: release
 	@status=0; \
-	for x in $(BUILDDIRS); do \
+	for x in $(TESTDIRS); do \
 	    ./tests/test_library.sh $${x}release/xmq $${x}release/test_output/library || status=1; \
 	    FILTER=library ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/library_markup_blitz markup-blitz || status=1; \
 	    XMQ_IXML_ENGINE_COMPARE_POSITION=no FILTER=library ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/library_kaffepot kaffepot || status=1; \
@@ -498,7 +502,7 @@ testdiff:
 # on all xml files of the repository and the libxml2 test suite. JOBS=n parallel jobs (default 8).
 testcj: build/xmqj release
 	@echo "Comparing the C and Java command lines"
-	@for x in $(BUILDDIRS); do JOBS="$(JOBS)" ./tests/test_cj.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj || exit 1 ; done
+	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_cj.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj || exit 1 ; done
 
 # Build xmq with parts excluded and run tests/test.sh on it, the tests that need an
 # excluded part are skipped (xmq --features). WITHOUT is one or more of
@@ -517,18 +521,18 @@ test_excluded:
 # The test targets first build what they test, so that tests never run on old binaries.
 test_release: release
 	@echo "Running release tests"
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/testinternals ]; then echo "Run make first. $${x}release/testinternals not found."; exit 1; fi ; $${x}release/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}release/parts/testinternals ]; then echo "Run make first. $${x}release/parts/testinternals not found."; exit 1; fi ; $${x}release/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}release $${x}release/test_output $(FILTER) $(SILENCER) || exit 1 ; done
-	@for x in $(BUILDDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
-	@for x in $(BUILDDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
-	@for x in $(BUILDDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/testinternals ]; then echo "Run make first. $${x}release/testinternals not found."; exit 1; fi ; $${x}release/testinternals $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/parts/testinternals ]; then echo "Run make first. $${x}release/parts/testinternals not found."; exit 1; fi ; $${x}release/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}release $${x}release/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
+	@for x in $(TESTDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
+	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
 	@$(MAKE) --no-print-directory test_xmq_grammar
 	@$(MAKE) --no-print-directory test_examples
 
 test_debug: debug
 	@echo "Running debug tests"
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $${x}debug/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $${x}debug/testinternals $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
 
 # libasan needs address randomization disabled. When it is enabled system wide, the tests
 # are run with "setarch -R", which disables it for them (and their children) without root.
@@ -537,8 +541,8 @@ NO_ASLR:=$(shell if [ "$$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null)" 
 test_asan: asan
 	@echo "Running asan tests"
 	@if [ "$$(cat /proc/sys/kernel/randomize_va_space)" != "0" ] && [ -z "$(NO_ASLR)" ]; then echo "Please disable address randomization for libasan to work! make disable_address_randomization"; exit 1; fi
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}asan/testinternals ]; then echo "Run make first. $${x}asan/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}asan/parts/testinternals ]; then echo "Run make first. $${x}asan/parts/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/parts/testinternals $(SILENCER) || exit 1 ; $(NO_ASLR) ./tests/test.sh $${x}asan $${x}asan/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}asan/testinternals ]; then echo "Run make first. $${x}asan/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/testinternals $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}asan/parts/testinternals ]; then echo "Run make first. $${x}asan/parts/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/parts/testinternals $(SILENCER) || exit 1 ; $(NO_ASLR) ./tests/test.sh $${x}asan $${x}asan/test_output $(FILTER) $(SILENCER) || exit 1 ; done
 
 define USE_VALGRIND
 valgrind -q --tool=memcheck --leak-check=full
@@ -547,8 +551,8 @@ endef
 #--show-leak-kinds=all
 test_valgrind: debug
 	@echo "Running valgrind tests"
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(BUILDDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; USE_VALGRIND="$(USE_VALGRIND)" ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/testinternals $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; USE_VALGRIND="$(USE_VALGRIND)" ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
 
 test_eclipse:
 	@echo "Running eclipse xmq tests"

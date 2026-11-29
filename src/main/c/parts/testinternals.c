@@ -176,7 +176,7 @@ void test_stack()
     Stack *stack = stack_create();
     stack_push(stack, (void*)42);
     assert(stack->size == 1);
-    int64_t v = (int64_t)stack_pop(stack);
+    intptr_t v = (intptr_t)stack_pop(stack);
     if (v != 42) {
         printf("BAD STACK\n");
         all_ok_ = false;
