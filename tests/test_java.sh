@@ -21,12 +21,15 @@ fi
 
 mkdir -p $OUTPUT
 
-javac -d $OUTPUT -cp $OUTPUT:$JAR $TEST_FILE
-java -cp $OUTPUT:$JAR $TEST_NAME > /dev/null
+javac -d $OUTPUT -cp $OUTPUT:$JAR $TEST_FILE || { echo "ERROR: java $TEST_NAME does not compile"; exit 1; }
+java -cp $OUTPUT:$JAR $TEST_NAME > $OUTPUT/$TEST_NAME.out 2>&1
 
 if [ "$?" = "0" ]
 then
     echo "OK: java $TEST_NAME"
 else
+    # Show what failed, the test prints an ERROR line for each failed check.
+    cat $OUTPUT/$TEST_NAME.out
     echo "ERROR: java $TEST_NAME"
+    exit 1
 fi

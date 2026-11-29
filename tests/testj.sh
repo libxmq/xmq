@@ -30,6 +30,7 @@ then
     do
         if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
         tests/test_java.sh $LIB "$OUTPUT" "$i"
+        if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
     done
 fi
 
