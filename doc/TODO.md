@@ -228,9 +228,9 @@ cannot start other programs on windows: `invoke_shell`, `invoke_cmd` and `run_xm
   printf 's: "a".' > g.ixml
   wine xmq.exe --traceixml=terminal g.ixml -i a
   ```
-- **Downloading the library** runs `curl.exe`, which windows 10 and later has but wine does
-  not. `tests/test_library_refresh.sh` is skipped, so the library download is not tested
-  on windows at all.
+- **Downloading the library** runs `curl.exe`, which wine does not have, so
+  `tests/test_library_refresh.sh` is skipped, see "Windows: download the library without
+  curl.exe" below.
 
 Other limitations of the windows builds:
 
@@ -243,3 +243,42 @@ Other limitations of the windows builds:
   python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
   wine build/i686-w64-mingw32/release/xmq.exe deep.xmq to-xmq > /dev/null
   ```
+
+## Windows: download the library without curl.exe
+
+The grammar library (`xmq ixml:data/csv ...`, `check-library`, the library refresh) is
+downloaded by `curl_fetch` in `src/main/c/xmq-cli.c`, which runs
+`curl -s --fail [-R] --create-dirs -o "file" "url"` with `system`. On windows this needs
+`curl.exe` on the path, which windows 10 (1803) and later has, but older windows and wine
+do not. Under wine the download fails, cmd.exe cannot find curl:
+
+```sh
+./configure --host=x86_64-w64-mingw32 && make -C build/x86_64-w64-mingw32 release
+wine build/x86_64-w64-mingw32/release/xmq.exe check-library
+# 'curl -s --fail --create-dirs -o "C:\users\ci\AppData\Local/xmq/library/index.xmq.download"
+#  "https://libxmq.org/library/index.xmq"' is not recognized as an internal or external command
+# xmq: could not fetch the library index https://libxmq.org/library/index.xmq
+```
+
+(A grammar like `ixml:data/csv` can still work under wine, when it is found in a local
+library, eg the library of the source tree, without a download.)
+
+So `tests/test_library_refresh.sh` (which serves the library from a local directory with
+`XMQ_LIBRARY_URL=file://...`) is skipped in `make test_wine_32` and `make test_wine_64`, and
+the library download is never tested on windows.
+
+Fix: on windows, download with the windows api instead of running curl, eg WinHTTP
+(`WinHttpOpen`, `WinHttpSendRequest`, `WinHttpReadData`) or `URLDownloadToFileA` (urlmon),
+both are implemented by wine. `curl_fetch` must keep what the curl options do:
+
+- `--fail`: an http error (eg 404) is a failure, and no file is written.
+- `--create-dirs`: the directories of `local_file` are created.
+- `-R` (keep_time): the file gets the modification time of the server, from the
+  `Last-Modified` header (`SetFileTime`), the cache refresh compares it.
+- `file://` urls must work too, the test uses them, eg by copying the file when the url
+  starts with `file://`.
+
+Then remove the skip in `tests/test_library_refresh.sh` and check that it passes with
+`make test_wine_64`. The local paths are built with mixed separators
+(`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
+but check it in the test.
