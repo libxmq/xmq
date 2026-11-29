@@ -12,7 +12,7 @@
 </head>
 <body>
 <script type="module">
-import { parse, print, toJson, XMQParseError, XMQDomError } from "libxmq";
+import { parse, print, toJson, expandEntities, XMQParseError, XMQDomError, XmlParseError } from "libxmq";
 
 /** Load the url in a new iframe, scripts off, and wait for its document. */
 function load_frame(url)
@@ -59,6 +59,21 @@ function run_xmq(c)
         r.print = print(doc);
         r.print_indent_2 = print(doc, { indent: 2, escapeNewlines: true });
         r.json = JSON.stringify(toJson(doc));
+        // Then the entities of the doctype expanded, in the DOM of the browser.
+        if (c.text.includes("!DOCTYPE"))
+        {
+            let warnings = "";
+            try
+            {
+                expandEntities(doc, { onWarning: m => { warnings += m; } });
+                r.expanded = warnings + print(doc);
+            }
+            catch (e)
+            {
+                if (!(e instanceof XmlParseError)) throw e;
+                r.expanded = warnings + "xmq: " + e.message;
+            }
+        }
     }
     catch (e)
     {

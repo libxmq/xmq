@@ -176,8 +176,11 @@ values.
 
 ## libxmq for javascript: limitations
 
-- **The doctype is not checked.** C and Java report `doctype could not be parsed`, the
-  javascript library takes the doctype text as it is.
+- **The doctype is not checked by parse.** C and Java report `doctype could not be
+  parsed`, the javascript library takes the doctype text as it is. Since expandEntities
+  ports the doctype parser of C (`src/main/ecmascript/src/xmlparser.ts`), parse could
+  check it too: then `parse` rejects the xmq that C rejects, and the messages that C
+  prints before the error go into the `XMQParseError`.
 - **Embedded xml needs a DOMParser.** Embedded xml (`<b>bold</b>`) is parsed with the
   browser's DOMParser, or with the `xmlParser` option. Without one it is an error.
 - **Undeclared namespace prefixes.** `p:a` without an `xmlns:p` declaration gives an
@@ -195,5 +198,3 @@ values.
   adds `head`, `body` and `tbody`, C adds a doctype (HTML 4.0 Transitional) when there is
   none, lowercases the svg names (`foreignobject`), and gives a boolean attribute its name
   as value (`<input disabled>` is `disabled = disabled` in C, `disabled` from a browser).
-- **Not implemented yet:** an `expandEntities` like the one of C. It is planned, the marks
-  of the entity text nodes and the attribute parts are what it needs.

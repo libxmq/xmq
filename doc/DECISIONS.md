@@ -79,3 +79,13 @@ xmq (not the compact form yet) and convert a DOM to json.
   that `xmq to-json` prints. Where that text is not one json value, a comment, text or
   entity at the top or in an array ("//":"c" without braces) is an object of its own,
   and several values at the top (eg a pi before the root element) are an array.
+- **expandEntities ports the xml parser, no DOMParser.** Expanding an entity parses its
+  replacement text as xml content (elements in the namespaces in scope at the reference,
+  comments, pis, cdata, character and nested entity references), and the declarations
+  come from the internal subset of the doctype. libxmq for javascript ports these parts
+  of the xml parser of Java (`XmlParser`, `XmlEntityExpander`, a port of libxml2) as they
+  are, so the result and the messages are the ones of C, and other parts of
+  libxml2/libxslt can be ported on top of it later. The DOMParser of the browser or
+  @xmldom/xmldom is not used: its results and messages differ from C, and between
+  browsers. parse does not check the doctype yet, the internal subset is parsed when
+  expandEntities is called.

@@ -7,7 +7,8 @@ the browser and node:
 - print a DOM as xmq, pretty or compact, also the DOM of the page that a browser loaded
   from html,
 - syntax color xmq as html, pretty printed from a DOM or the text as it was written,
-- convert a DOM to a javascript value with the json conventions of xmq.
+- convert a DOM to a javascript value with the json conventions of xmq,
+- expand the entities declared in the doctype of the xmq.
 
 It is a port of the Java implementation of libxmq and gives the same result as the
 `xmq` command line, also the same error messages. It has no runtime dependencies.
@@ -135,6 +136,19 @@ The tests run it in firefox.
 - `xmqToJson(xmq, options?)`: `toJson(parse(xmq, options), options)`.
 - `tokenize(xmq, "debugtokens" | "debugcontent", source?)`: the same text as `xmq
   tokenize --type=debugtokens` and `--type=debugcontent`.
+- `expandEntities(doc, options?)`: expand the entities declared in the doctype, like `xmq
+  FILE expand-entities`. The document is changed: a reference to an entity of the internal
+  subset (`!DOCTYPE = 'r [<!ENTITY logo "<b>xmq</b>">]'` and `&logo;`), also in an
+  attribute value, becomes its replacement text parsed as xml content, in the namespaces
+  in scope at the reference. References inside it are expanded too. Character references,
+  undeclared entities and external entities are kept. The limits of C (libxml2): a loop,
+  more than 19 nested entities or too much amplification is an error. Options: `source`
+  (the name in the messages, default the source of parse), `onWarning` (the warnings of
+  the xml parser, eg an undefined namespace prefix, as xmq prints them). Throws
+  `XmlParseError`, whose message is the one xmq prints after `xmq: `, eg `Detected an
+  entity reference loop`, and whose `context` is the full report with the line and a `^`.
+  The xml parser is a port of the one of C and Java (a fork of libxml2), so the result and
+  the messages are the same. A document without a doctype that `parse` read is not changed.
 - `entityName(node)`, `attrParts(attr)`, `doctypeText(doctype)`: what parse remembered
   that a W3C DOM cannot hold, see below.
 - `ParseErrorCode`, `parseErrorToString(code)`: the error codes and texts of C.
@@ -178,7 +192,9 @@ integer loses precision like any javascript number.
   quote, it still throws `XMQDomError`.
 - A namespace prefix that is never declared, eg `p:a` without `xmlns:p`, gives an element
   named `p:a` without a namespace.
-- The doctype is not checked (C and Java report "doctype could not be parsed").
+- `parse` does not check the doctype (C and Java report "doctype could not be parsed").
+  `expandEntities` parses it, a bad doctype is then an `XmlParseError` with the message
+  that C prints before "doctype could not be parsed".
 - Embedded xml (`<b>bold</b>` in xmq) is parsed with a DOMParser: the one of the browser,
   or the `xmlParser` option. Without one it is an error.
 - An element can only have an attribute once in a W3C DOM, the last one wins:
@@ -207,5 +223,5 @@ integer loses precision like any javascript number.
   `tokenize --type=terminal|tex`). The html coloring is included.
 - Reading xml, html, json, yaml or clines text: give parse xmq, or let the browser (or a
   DOM library) read the xml or html and print or convert that DOM.
-- `--no-merge` (character entities are always merged into the text), expanding the
-  entities of the doctype, ixml, xslt, xsd and the command line itself.
+- `--no-merge` (character entities are always merged into the text), `replace-entity`,
+  `substitute-entity`, ixml, xslt, xsd and the command line itself.

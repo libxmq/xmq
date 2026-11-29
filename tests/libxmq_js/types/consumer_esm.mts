@@ -4,7 +4,8 @@
 import { DOMImplementation, DOMParser, type Document as XDocument } from "@xmldom/xmldom";
 import { parse, print, toJson, xmqToJson, tokenize, entityName, renderHtml, renderHtmlStyle, tokenizeHtml, XMQParseError,
          XMQDomError, ParseErrorCode, type JsonValue, type PrintOptions, type ParseOptions, type JsonOptions,
-         type RenderHtmlOptions, type TokenizeHtmlOptions, type HtmlColorOptions } from "libxmq";
+         type RenderHtmlOptions, type TokenizeHtmlOptions, type HtmlColorOptions, expandEntities, XmlParseError,
+         type ExpandEntitiesOptions } from "libxmq";
 
 const dom = new DOMImplementation();
 // parse gives the document type of the DOM implementation.
@@ -24,6 +25,19 @@ const css: string = renderHtmlStyle({ theme: "dark+C=#00ff00" });
 const colors: HtmlColorOptions = { bg: "light" };
 const to: TokenizeHtmlOptions = { ...colors, source: "a.xmq", id: "y" };
 const colored: string = tokenizeHtml("a = 1 // c", to);
+const edoc = parse("!DOCTYPE = 'r [<!ENTITY e \"<b>x</b>\">]'\nr { &e; }", { dom });
+const eo: ExpandEntitiesOptions = { source: "e.xmq", onWarning: (m: string) => console.log(m) };
+expandEntities(edoc, eo);
+const expanded: string = print(edoc.documentElement!);
+let loop = "";
+try
+{
+    expandEntities(parse("!DOCTYPE = 'r [<!ENTITY a \"&a;\">]'\nr { &a; }", { dom }));
+}
+catch (e)
+{
+    if (e instanceof XmlParseError) loop = e.message;
+}
 
 // @ts-expect-error the indentation is a number
 print(doc, { indent: "2" });
@@ -49,5 +63,5 @@ catch (e)
 
 const ok = text === "car {\n  model = Volvo\n  nbsp  = &nbsp;\n}" && JSON.stringify(value) === JSON.stringify({ _: "car", model: "Volvo", nbsp: "\u00a0" })
     && value2 === 1 && tokens.startsWith("[element_key") && name === "nbsp" && code === ParseErrorCode.XMQ_ERROR_COMPOUND_MAY_NOT_CONTAIN
-    && p.root === "list" && j.trim === undefined;
-console.log(ok ? "OK: esm consumer" : "ERR: esm consumer " + JSON.stringify([text, value, value2, tokens, name, code]));
+    && p.root === "list" && j.trim === undefined && expanded === "r {\n    b = x\n}" && loop === "Detected an entity reference loop";
+console.log(ok ? "OK: esm consumer" : "ERR: esm consumer " + JSON.stringify([text, value, value2, tokens, name, code, expanded, loop]));

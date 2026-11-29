@@ -5,6 +5,7 @@
 // that these tests use:
 //   [--xmq|--xml] [--trim=none] FILE|- [to-xmq [--indent=n] [--escape-newlines]
 //       [--escape-non-7bit] [--escape-tabs] [--prefer-double-quotes]]
+//   [--xmq|--xml] FILE|- expand-entities [to-xmq ...]
 //   FILE|- tokenize --type=debugtokens|debugcontent|html
 //   -i CONTENT tokenize --type=...
 //   tokenize --type=...   (reads stdin)
@@ -143,8 +144,32 @@ function load()
     }
 }
 
-const cmd = args[i] === undefined ? "to-xmq" : args[i];
+let cmd = args[i] === undefined ? "to-xmq" : args[i];
 i++;
+// expand-entities before the print command, like xmq FILE expand-entities to-xmq.
+let expand = false;
+if (cmd === "expand-entities")
+{
+    expand = true;
+    cmd = args[i] === undefined ? "to-xmq" : args[i];
+    i++;
+    if (cmd !== "to-xmq") unsupported("expand-entities " + cmd);
+}
+
+/** Expand the entities of the document like xmq expand-entities, the messages to stderr. */
+function expand_entities(doc)
+{
+    try
+    {
+        lib.expandEntities(doc, { onWarning: m => process.stderr.write(m) });
+    }
+    catch (e)
+    {
+        if (!(e instanceof lib.XmlParseError)) throw e;
+        process.stderr.write("xmq: " + e.message + "\n");
+        process.exit(1);
+    }
+}
 if (cmd === "tokenize")
 {
     if (forced !== null || trim_none) unsupported("tokenize with input options");
@@ -177,6 +202,7 @@ else if (cmd === "to-xmq")
         else unsupported("to-xmq " + args[i]);
     }
     const doc = load();
+    if (expand) expand_entities(doc);
     if (trim_none) options.trim = false;
     const out = lib.print(doc, options);
     // Like xmq, a final newline after a non empty document.

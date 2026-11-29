@@ -7,7 +7,9 @@
 //            embedded xml), print, print with indent 2 and escapeNewlines, toJson, or the
 //            error message: the same as libxmq for javascript in node with xmldom, which
 //            test_003 to test_008 compare with the C xmq. With several roots both use the
-//            implicit root root: "root".
+//            implicit root root: "root". A document with a doctype is then printed with
+//            its entities expanded (expandEntities, compared with C by test_014), also
+//            for a few cases of expansions (expand_*).
 //   html     every tracked .html and .htm file (also the copied libxml2 suite), loaded
 //            by the browser in an iframe without scripts: print(the document) against
 //            xmq --html FILE to-xmq. The html parser of the browser (html5) builds another
@@ -83,6 +85,20 @@ function node_xmq(text, source, root)
     r.print = lib.print(doc);
     r.print_indent_2 = lib.print(doc, { indent: 2, escapeNewlines: true });
     r.json = JSON.stringify(lib.toJson(doc));
+    if (text.includes("!DOCTYPE"))
+    {
+        let warnings = "";
+        try
+        {
+            lib.expandEntities(doc, { onWarning: m => { warnings += m; } });
+            r.expanded = warnings + lib.print(doc);
+        }
+        catch (e)
+        {
+            if (!(e instanceof lib.XmlParseError)) throw e;
+            r.expanded = warnings + "xmq: " + e.message;
+        }
+    }
     return r;
 }
 
@@ -101,6 +117,20 @@ for (const [name, text] of xmq_inputs())
     }
     xmq_cases.push({ name, text, source, root });
     expected[name] = r;
+}
+// Entities to expand in the DOM of the browser (expandEntities), compared with node.
+const expand_cases = [
+    "!DOCTYPE = '''r [<!ENTITY a \"x<b>y &c;</b>z\"> <!ENTITY c \"C\">]'''\nr(t = ( 'q ' &c; )) { &a; v = &c; &nbsp; }\n",
+    "!DOCTYPE = '''r [<!ENTITY a \"<q:x/><y/>\">]'''\nr(xmlns:q = urn:q xmlns = urn:d) { a(xmlns:q = urn:other) { &a; } &a; }\n",
+    "!DOCTYPE = '''r [<!ENTITY a \"<b xmlns='rel'><p:c/></b>\">]'''\nr { &a; }\n",
+    "!DOCTYPE = '''r [<!ATTLIST b n NMTOKENS #IMPLIED> <!ENTITY a \"<b n='  x   y '/>\"> <!ENTITY s \" &#9;s \">]'''\nr { &a; b(n = ( &s; ' t ' )) }\n",
+    "!DOCTYPE = '''r [<!ENTITY a \"x&b;\"> <!ENTITY b \"y&a;\">]'''\nr { &a; }\n",
+];
+for (let k = 0; k < expand_cases.length; k++)
+{
+    const name = "expand_" + k;
+    xmq_cases.push({ name, text: expand_cases[k], source: name + ".xmq", root: false });
+    expected[name] = node_xmq(expand_cases[k], name + ".xmq", false);
 }
 const html_files = execFileSync("git", ["ls-files", "*.html", "*.htm"], { encoding: "utf8" }).split("\n").filter(f => f !== "");
 

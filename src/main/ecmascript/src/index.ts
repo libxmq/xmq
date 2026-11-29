@@ -10,6 +10,8 @@ import { tree_to_document, XMQParseIntoDOM, type XmlTextParser } from "./dom.js"
 import { print_xmq, type PrintOptions } from "./printer.js";
 import { render_html, render_html_style, tokenize_html, type RenderHtmlOptions, type TokenizeHtmlOptions } from "./render.js";
 import { json_value, type JsonOptions, type JsonValue } from "./json.js";
+import { markXmqSource } from "./marks.js";
+import { expand_entities, type ExpandEntitiesOptions } from "./xmlentities.js";
 
 export { ParseErrorCode, parseErrorToString, XMQParseError } from "./errors.js";
 export { tokenize, type TokenizeType } from "./tokens.js";
@@ -18,6 +20,8 @@ export { entityName, attrParts, doctypeText, type AttrPart } from "./marks.js";
 export { type PrintOptions } from "./printer.js";
 export { type HtmlColorOptions, type RenderHtmlOptions, type TokenizeHtmlOptions } from "./render.js";
 export { type JsonOptions, type JsonValue } from "./json.js";
+export { type ExpandEntitiesOptions } from "./xmlentities.js";
+export { XmlParseError } from "./xmlparser.js";
 
 /**
  * A DOM implementation, the methods that parse uses: document.implementation of a
@@ -99,8 +103,12 @@ export function parse<D = Document>(xmq: string, options: ParseOptions & { dom?:
 {
     // The syntax errors need no DOM.
     const p = new XMQParseIntoDOM(xml_parser(options), options.root ?? null);
-    p.parse(xmq, options.source ?? "-");
-    return tree_to_document(p.doc_, implementation(options)) as unknown as D;
+    const source = options.source ?? "-";
+    p.parse(xmq, source);
+    const doc = tree_to_document(p.doc_, implementation(options));
+    // For expandEntities: the source of the messages, the size for the amplification limit.
+    markXmqSource(doc, source, new TextEncoder().encode(xmq).length);
+    return doc as unknown as D;
 }
 
 /**
@@ -168,6 +176,30 @@ export function renderHtmlStyle(options: RenderHtmlOptions = {}): string
 export function tokenizeHtml(xmq: string, options: TokenizeHtmlOptions = {}): string
 {
     return tokenize_html(xmq, options);
+}
+
+/**
+ * Expand the entities declared in the doctype of a document that parse made, like xmq
+ * FILE expand-entities (xmqExpandEntities in C). The document is changed: every reference
+ * to an entity declared in the internal subset, eg &logo; for
+ * <!ENTITY logo "<b>xmq</b>">, also inside an attribute value, is replaced by its
+ * replacement text parsed as xml content (text, elements, comments...), at the place of
+ * the reference, so the namespaces in scope there are used. The references inside the
+ * replacement text are expanded too. Character references (&#65;), undeclared entities
+ * (eg &nbsp; without a declaration) and external entities are kept. Adjacent texts are
+ * merged. The limits are those of C (libxml2): an entity loop, more than 19 nested
+ * entities, or an expansion beyond 1MB and five times the size of the xmq is an error;
+ * the references expanded before the error stay expanded. A document without a doctype
+ * that parse read is not changed.
+ * @param doc The document.
+ * @param options The source name of the messages and a receiver of the warnings.
+ * @throws XmlParseError If the doctype cannot be parsed or an entity cannot be expanded,
+ *         the message is the one xmq prints after "xmq: ", eg "Detected an entity
+ *         reference loop".
+ */
+export function expandEntities(doc: DOMNodeLike, options: ExpandEntitiesOptions = {}): void
+{
+    expand_entities(doc as unknown as Document, options);
 }
 
 /**

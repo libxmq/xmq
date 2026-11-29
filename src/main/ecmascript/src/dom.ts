@@ -683,7 +683,7 @@ function qname(name: string, ns: TNs | null): string
  * the stack of node and the browsers is too small for 10000 nested elements: every node is
  * appended to its parent when it is created and its children are converted from a stack.
  */
-function to_w3c(root: TNode, doc: Document): Node
+export function to_w3c(root: TNode, doc: Document): Node
 {
     const top = to_w3c_node(root, doc);
     const stack: [TNode, Node][] = [[root, top]];

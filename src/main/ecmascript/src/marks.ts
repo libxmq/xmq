@@ -28,6 +28,12 @@ export function markEntity(t: Text): void
     entity_texts.add(t);
 }
 
+/** True if the node is a text node that the parser created for an entity reference. */
+export function isEntityText(n: object): boolean
+{
+    return entity_texts.has(n);
+}
+
 /**
  * The name of the entity (without & and ;) if the node is a text node that the parser
  * created for an entity reference, otherwise null.
@@ -52,6 +58,12 @@ export function markAttrParts(a: Attr, parts: AttrPart[] | null): void
 export function attrParts(a: object): AttrPart[] | null | undefined
 {
     return attr_parts.has(a) ? attr_parts.get(a) : undefined;
+}
+
+/** Forget the parts of an attribute value, its value is plain text again. */
+export function unmarkAttrParts(a: Attr): void
+{
+    attr_parts.delete(a);
 }
 
 /** Remember the full doctype text of a document type node. */
@@ -105,4 +117,25 @@ export function markNsDecls(e: Element, decls: NsDecl[]): void
 export function nsDecls(e: Element): NsDecl[] | undefined
 {
     return ns_decls.get(e);
+}
+
+/** Where a document that parse made comes from: its source name and its size in UTF-8 bytes. */
+export interface XmqSource
+{
+    source: string;
+    size: number;
+}
+
+const xmq_sources = new WeakMap<object, XmqSource>();
+
+/** Remember the source name and the size of the xmq that a document was parsed from. */
+export function markXmqSource(d: Document, source: string, size: number): void
+{
+    xmq_sources.set(d, { source, size });
+}
+
+/** The source name and the size of the xmq of a document that parse made, or undefined. */
+export function xmqSource(d: Document): XmqSource | undefined
+{
+    return xmq_sources.get(d);
 }

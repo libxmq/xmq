@@ -11,13 +11,14 @@
 #   tests/test_error.sh  the parse errors of tests/error_*.test
 #   tests/test_formatting.sh  the XMQ and COMPACT sections of tests/format_*.test
 #                 (pretty and compact printing, and the round trips between them)
+#   tests/test_cmd.sh  tests/cmd_*.test, the cli supports expand-entities to-xmq of them
 # A test that needs something outside the subset of the cli (it prints "libxmq_js_cli: not
 # supported: REASON") is not run: it is listed with the reason in OUTPUT/not_run.txt. Not
 # supported, so not run at all:
 #   tests/test_special_011_tokenize.sh  tokenize --type=tex and terminal, the colors of tex
 #                 and terminals are not part of libxmq for javascript (the html part is
 #                 compared with C by test_013_tokenize_html).
-#   The other runners (backforth_*, cmd_*, json_*, yaml_*, ixml_*, xslt_*, xsd_*...):
+#   The other runners (backforth_*, json_*, yaml_*, ixml_*, xslt_*, xsd_*...):
 #                 they convert between formats, change the document or need parsers that
 #                 the library does not have (xml/html/json/yaml text, ixml, xslt, xsd).
 # A test that fails as expected is listed with the reason in
@@ -96,10 +97,11 @@ run_suite()
         elif [ "$listed" != 0 ]
         then
             expected=$((expected+1))
-        elif reason=$(echo "$out" | grep -m 1 '^libxmq_js_cli: not supported: ')
+        elif reason=$(echo "$out" | grep -m 1 -E '^(> )?libxmq_js_cli: not supported: ')
         then
+            # A test that sends stderr to stdout shows it in the diff of the output (> ...).
             not_run=$((not_run+1))
-            echo "$(basename "$t")|${reason#libxmq_js_cli: not supported: }" >> "$NOT_RUN"
+            echo "$(basename "$t")|${reason#*libxmq_js_cli: not supported: }" >> "$NOT_RUN"
         else
             failed=$((failed+1))
             echo "$out"
@@ -119,6 +121,7 @@ run_suite tests/test_pipes.sh tests/pipe_*.test
 run_suite tests/test_error.sh tests/error_*.test
 
 run_suite tests/test_formatting.sh tests/format_*.test
+run_suite tests/test_cmd.sh tests/cmd_*.test
 
 echo "Not run: $(wc -l < "$NOT_RUN") tests, see $NOT_RUN"
 
