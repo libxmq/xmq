@@ -89,3 +89,11 @@ xmq (not the compact form yet) and convert a DOM to json.
   @xmldom/xmldom is not used: its results and messages differ from C, and between
   browsers. parse does not check the doctype yet, the internal subset is parsed when
   expandEntities is called.
+
+## 32 bit windows is soon deprecated
+
+The 32 bit windows build (`./configure --host=i686-w64-mingw32`) still builds and passes
+`make test_wine_32`, but it is soon deprecated. Its xmq.exe and libxmq.a are built, but
+no msi installer (`scripts/windows-installer-wixl.wxs` is for 64 bit windows), and its
+limitations, eg too little memory to print deeply nested xmq, are not worked on. 64 bit
+windows (`--host=x86_64-w64-mingw32`) is the supported windows build.

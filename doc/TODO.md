@@ -247,12 +247,5 @@ Other limitations of the windows builds:
   python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
   wine build/i686-w64-mingw32/release/xmq.exe deep.xmq to-xmq > /dev/null
   ```
-- **The msi installer of the 32 bit build is broken.** `scripts/windows-installer-wixl.wxs`
-  names the 64 bit runtime `libgcc_s_seh-1.dll`, the 32 bit build has
-  `libgcc_s_dw2-1.dll`. In a clean `build/i686-w64-mingw32` wixl cannot find the file;
-  in an old one the msi packages a stale 64 bit dll. Since `xmq.exe` is linked statically
-  (it imports only `KERNEL32.dll`, `msvcrt.dll` and `SHELL32.dll`, see
-  `i686-w64-mingw32-objdump -p xmq.exe | grep "DLL Name"`), the installer could leave out
-  the three dlls altogether.
 - **The windows build relinks on every make.** `xmq` and `testinternals` are relinked each
   time, probably because the make targets lack the `.exe` suffix of the files.

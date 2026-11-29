@@ -147,6 +147,10 @@ $(OUTPUT_ROOT)/$(TYPE)/libxmq.a: $(LIBXMQ_OBJS)
 	@echo Archiving libxmq.a
 	$(AT)ar rcs $@ $^
 
+# The windows installer is built only for 64 bit windows, 32 bit windows (eg
+# i686-w64-mingw32) is soon deprecated, see doc/DECISIONS.md.
+WINAPI_INSTALLER:=$(if $(filter WINAPI,$(PLATFORM)),$(if $(filter i%86-w64-mingw32,$(CONF_NAME)),,yes))
+
 ifeq ($(ENABLE_STATIC_XMQ),no)
 $(OUTPUT_ROOT)/$(TYPE)/xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
 	@echo Linking $(TYPE) $(CONF_MNEMONIC) $@
@@ -154,7 +158,7 @@ $(OUTPUT_ROOT)/$(TYPE)/xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EX
                       $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
 	$(AT)cp $@ $@.g
 	$(AT)$(STRIP_COMMAND) $@$(SUFFIX)
-ifeq ($(PLATFORM),WINAPI)
+ifeq ($(WINAPI_INSTALLER),yes)
 	$(AT)mkdir -p build/windows_installer
 	$(AT)cp $(OUTPUT_ROOT)/$(TYPE)/xmq.exe $(OUTPUT_ROOT)/$(TYPE)/*.dll build/windows_installer
 	$(AT)cp scripts/xmq.nsis build/windows_installer
@@ -165,7 +169,7 @@ $(OUTPUT_ROOT)/$(TYPE)/xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EX
 	@echo Linking static $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -static -o $@ $(LDFLAGS_$(TYPE)) $(LDFLAGS) $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) \
                       $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
-ifeq ($(PLATFORM),WINAPI)
+ifeq ($(WINAPI_INSTALLER),yes)
 	$(AT)mkdir -p $(OUTPUT_ROOT)/windows_installer
 	$(AT)cp $(OUTPUT_ROOT)/$(TYPE)/xmq.exe $(OUTPUT_ROOT)/$(TYPE)/*.dll $(OUTPUT_ROOT)/windows_installer
 	$(AT)cp $(SRC_ROOT)/scripts/windows-installer-wixl.wxs $(OUTPUT_ROOT)/windows_installer/xmq-windows-$(TYPE).wxs
