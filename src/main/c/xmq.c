@@ -4616,26 +4616,122 @@ int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_da
 
 int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative)
 {
-    if (!doq || !doq->dom_ || !xpath) return 0;
+    // Built on the selection, the nodes are taken one at a time and handed to the callback.
+    XMQSelection *sel = xmqSelectRel(doq, xpath, relative);
+    if (!sel) return 0;
+    int size = (int)xmqSelectionCount(sel);
+    if (cb)
+    {
+        XMQNode *node;
+        while (xmqSelectionNext(sel, &node))
+        {
+            if (cb(doq, node, user_data) == XMQ_STOP) break;
+        }
+    }
+    xmqFreeSelection(sel);
+    return size;
+}
+
+struct XMQSelection
+{
+    /** The xpath result, it also owns the namespace nodes it contains, so it is kept. NULL when the xpath failed. */
+    XmlXPathResult *result;
+    /** The number of nodes, 0 for a result that is not a node set. */
+    size_t count;
+    /** The position of the next node returned by xmqSelectionNext. */
+    size_t index;
+    XMQStatus status;
+    /** The error message, allocated, or NULL. */
+    char *error;
+};
+
+XMQSelection *xmqSelect(XMQDoc *doc, const char *xpath)
+{
+    return xmqSelectRel(doc, xpath, NULL);
+}
+
+XMQSelection *xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative)
+{
+    if (!doc || !xpath) return NULL;
+    XMQSelection *sel = (XMQSelection*)calloc(1, sizeof(XMQSelection));
+    if (!sel) return NULL;
+    sel->status = XMQ_OK;
+    if (!doc->dom_) return sel; // An empty document, nothing is selected.
+
     XmlXPathSettings settings;
     xml_xpath_settings_default(&settings);
     // Without a relative node there is no context node, only the document (like libxml2).
     settings.no_context_node = (relative == NULL);
-    XMQNode *context = relative ? relative : xml_dom_document(doq->dom_);
-    XmlXPathResult *r = xml_xpath_eval(xpath, context, &settings, NULL);
-    if (!r) return 0;
-
-    int size = (int)xml_xpath_result_size(r);
-    if (cb)
+    XMQNode *context = relative ? relative : xml_dom_document(doc->dom_);
+    XmlXPathError error;
+    memset(&error, 0, sizeof(error));
+    sel->result = xml_xpath_eval(xpath, context, &settings, &error);
+    if (!sel->result)
     {
-        for (int i = 0; i < size; i++)
+        sel->status = XMQ_ERROR_XPATH;
+        // The detailed message includes the static one, eg "Unregistered function: f".
+        const char *msg = error.detail[0] ? error.detail : error.message ? error.message : "Invalid expression";
+        // Like the libxml2 xpath error report: the message, the expression and a ^ at the error.
+        size_t len = strlen(msg) + strlen(xpath) + error.offset + 64;
+        sel->error = (char*)malloc(len);
+        if (sel->error)
         {
-            XMQProceed proceed = cb(doq, xml_xpath_result_node(r, i), user_data);
-            if (proceed == XMQ_STOP) break;
+            if (error.evaluating)
+            {
+                snprintf(sel->error, len, "XPath error : %s\n%s", msg, xpath);
+            }
+            else
+            {
+                snprintf(sel->error, len, "XPath error : %s\n%s\n%*s^", msg, xpath, (int)error.offset, "");
+            }
         }
+        return sel;
     }
-    xml_xpath_result_free(r);
-    return size;
+    sel->count = xml_xpath_result_size(sel->result);
+    return sel;
+}
+
+bool xmqSelectionNext(XMQSelection *selection, XMQNode **node)
+{
+    if (node) *node = NULL;
+    if (!selection || selection->index >= selection->count) return false;
+    XMQNode *n = xml_xpath_result_node(selection->result, selection->index++);
+    if (node) *node = n;
+    return true;
+}
+
+size_t xmqSelectionCount(XMQSelection *selection)
+{
+    return selection ? selection->count : 0;
+}
+
+XMQNode *xmqSelectionAt(XMQSelection *selection, size_t index)
+{
+    if (!selection || index >= selection->count) return NULL;
+    return xml_xpath_result_node(selection->result, index);
+}
+
+void xmqSelectionReset(XMQSelection *selection)
+{
+    if (selection) selection->index = 0;
+}
+
+XMQStatus xmqSelectionStatus(XMQSelection *selection)
+{
+    return selection ? selection->status : XMQ_ERROR_OOM;
+}
+
+const char *xmqSelectionError(XMQSelection *selection)
+{
+    return selection ? selection->error : NULL;
+}
+
+void xmqFreeSelection(XMQSelection *selection)
+{
+    if (!selection) return;
+    if (selection->result) xml_xpath_result_free(selection->result);
+    free(selection->error);
+    free(selection);
 }
 
 const char *xmqGetName(XMQNode *node)

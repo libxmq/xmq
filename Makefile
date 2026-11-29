@@ -369,7 +369,7 @@ dist:
 	@echo "$(DIST_VERSION)" > dist/VERSION
 	@rm -f dist/xmq.c dist/xmq.h
 	@$(MAKE) --no-print-directory -C $(FIRSTDIR) release $(shell pwd)/dist/xmq.c $(shell pwd)/dist/xmq.h
-	@(cd dist; make example; make examplecc)
+	@(cd dist; make example; make examplecc; make example_selection)
 
 java:
 	@mvn -B -q package -Dgpg.skip=true

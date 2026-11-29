@@ -19,3 +19,5 @@ AFLplusplus/
 # AFL++ findings (make run_fuzz_xmq / run_fuzz_yaml)
 fuzz_findings_*/
 fuzz_testcases/clang/
+dist/example_selection
+dist/example_selection_xmq.o
