@@ -64,7 +64,6 @@ typedef struct XMQTheme XMQTheme;
 */
 
 bool installTheme(XMQTheme *theme, const char *theme_spec);
-const char *ansiWin(int i);
 
 #define DEFAULT_THEMES_MODULE
 

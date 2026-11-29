@@ -91,14 +91,6 @@ No such tokenize --type=nosuch
 {comment "{\n}"}
 EOF
 
-# On windows --type=terminal uses the 16 colors of the windows console (ansiWin), not the
-# 256 colors of the theme, so the terminal part is not compared there.
-if [ "$XMQ_TEST_WINDOWS" = "true" ]
-then
-    sed -i '/^== terminal$/,/^\[rc=/d' $O/expected $O/out
-    echo "SKIP: test special 011 tokenize --type=terminal (16 colors on windows)"
-fi
-
 if ! diff $O/expected $O/out > /dev/null
 then
     echo "ERROR: test special 011 tokenize"

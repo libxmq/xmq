@@ -391,7 +391,6 @@ typedef struct XMQTheme XMQTheme;
 */
 
 bool installTheme(XMQTheme *theme, const char *theme_spec);
-const char *ansiWin(int i);
 
 #define DEFAULT_THEMES_MODULE
 
@@ -8518,16 +8517,8 @@ void xmqSetupDefaultColors(XMQOutputSettings *os)
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor);
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor)
 {
-#ifdef PLATFORM_WINAPI
-    const char *tmp = ansiWin((int)n);
-    char *p = *pp;
-    char *color = p;
-    strcpy(p, tmp);
-    p += strlen(tmp);
-    *p++ = 0;
-    *pp = p;
-    return color;
-#else
+    // Also on windows, the console understands the 256 and true colors of the theme since
+    // xmq enables the virtual terminal processing (windows 10 and later).
     XMQColorDef *def = &colors[n];
     char *p = *pp;
     // Remember where the color starts in the buffer.
@@ -8542,7 +8533,6 @@ const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truec
     *pp = p;
     // Return the color position;
     return color;
-#endif
 }
 void setup_terminal_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode, bool use_color, bool truecolor, bool render_raw)
 {
@@ -16761,24 +16751,6 @@ const char *default_darkbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "" // XMQ_COLOR_BG
 };
 
-const char *win_darkbg_ansi[NUM_XMQ_COLOR_NAMES] = {
-    "\033[96m\033[24m", // XMQ_COLOR_C --- CYAN
-    "\033[92m\033[24m", // XMQ_COLOR_Q --- GREEN
-    "\033[95m\033[24m", // XMQ_COLOR_E --- MAGENTA
-    "\033[37m\033[24m", // XMQ_COLOR_NS --- GRAY
-    "\033[93m\033[24m", // XMQ_COLOR_EN --- ORANGE
-    "\033[36m\033[24m", // XMQ_COLOR_EK --- LIGHT BLUE
-    "\033[92m\033[24m", // XMQ_COLOR_EKV --- GREEN
-    "\033[36m\033[24m", // XMQ_COLOR_AK --- LIGHT BLUE
-    "\033[94m\033[24m", // XMQ_COLOR_AKV --- BLUE
-    "\033[95m\033[24m", // XMQ_COLOR_CP --- MAGENTA
-    "\033[36m\033[24m", // XMQ_COLOR_NSD --- LIGHT BLUE
-    "\033[91m\033[4m", // XMQ_COLOR_UW --- RED UNDERLINE
-    "\033[95m\033[24m", // XMQ_COLOR_XSL -- MAGENTA
-    "", // XMQ_COLOR_FG
-    "" // XMQ_COLOR_BG
-};
-
 const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#2aa1b3", // XMQ_COLOR_C
     "#26a269_B", // XMQ_COLOR_Q
@@ -16796,11 +16768,6 @@ const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };
-
-const char *ansiWin(int i)
-{
-    return win_darkbg_ansi[i];
-}
 
 const char *default_color(int i, const char *theme_name)
 {

@@ -231,10 +231,6 @@ cannot start other programs on windows: `invoke_shell`, `invoke_cmd` and `run_xm
 - **Downloading the library** runs `curl.exe`, which windows 10 and later has but wine does
   not. `tests/test_library_refresh.sh` is skipped, so the library download is not tested
   on windows at all.
-- **tokenize --type=terminal** (and the colors when printing to a terminal) uses the 16
-  colors of the old windows console (`ansiWin` in `add_color`, `src/main/c/xmq.c`), not the
-  256 colors or true colors of the theme. The windows terminal of windows 10 and later
-  supports them. The terminal part of `tests/test_special_011_tokenize.sh` is skipped.
 
 Other limitations of the windows builds:
 

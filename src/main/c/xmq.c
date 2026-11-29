@@ -274,16 +274,8 @@ void xmqSetupDefaultColors(XMQOutputSettings *os)
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor);
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor)
 {
-#ifdef PLATFORM_WINAPI
-    const char *tmp = ansiWin((int)n);
-    char *p = *pp;
-    char *color = p;
-    strcpy(p, tmp);
-    p += strlen(tmp);
-    *p++ = 0;
-    *pp = p;
-    return color;
-#else
+    // Also on windows, the console understands the 256 and true colors of the theme since
+    // xmq enables the virtual terminal processing (windows 10 and later).
     XMQColorDef *def = &colors[n];
     char *p = *pp;
     // Remember where the color starts in the buffer.
@@ -298,7 +290,6 @@ const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truec
     *pp = p;
     // Return the color position;
     return color;
-#endif
 }
 void setup_terminal_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode, bool use_color, bool truecolor, bool render_raw)
 {
