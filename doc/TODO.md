@@ -282,3 +282,33 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 `make test_wine_64`. The local paths are built with mixed separators
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
+
+## libxmq for javascript: add XMQSelection
+
+C has `XMQSelection` (`xmqSelect`, `xmqSelectionNext`, ... in `src/main/c/xmq.h`) and Java
+has `Selection` (`Query.select(xpath)`, an `Iterable<XmlNode>`), to iterate over the nodes
+selected by an xpath without a callback. libxmq for javascript (`src/main/ecmascript`)
+should get the same, eg `select(node, xpath)` returning an iterable of DOM nodes with
+`count` and `at(i)`, so that `for (const book of select(doc, "//book"))` works.
+
+The library has no xpath engine, and the DOM comes from the caller. Browsers and jsdom
+have `document.evaluate`, but @xmldom/xmldom (used by the tests in `tests/libxmq_js`) has
+no xpath at all. A decision is needed first, how the xpath is evaluated:
+
+1. **Use the xpath of the DOM** (recommended): `document.evaluate` with
+   `XPathResult.ORDERED_NODE_SNAPSHOT_TYPE`, or an `evaluate` option for a DOM without it,
+   eg the `xpath` npm package with xmldom. Small, and keeps the decision that the library
+   has no runtime dependencies (doc/DECISIONS.md). But the result follows the xpath of the
+   DOM, not exactly C: namespace nodes, and the text nodes of the entities (a W3C DOM has
+   no entity references, see "Entities are text nodes" in doc/DECISIONS.md).
+2. **Port the xpath engine** of Java (`src/main/java/org/libxmq/imp/xml/XPath*.java`, about
+   5400 lines, ported from libxml2) to typescript, like the parser and printer. Works with
+   every DOM and gives the same nodes as C and Java, but it is a large port that needs its
+   own differential tests against C.
+3. **Depend on the `xpath` npm package** and always use it. Simple and works with every
+   DOM, but breaks the decision that the library has no runtime dependencies.
+
+Then follow C and Java: the nodes in document order, an xpath that is not a node set
+(eg `count(//book)`) selects no nodes, and a wrong xpath throws (like Java's
+`NotFoundException`, eg an `XMQXPathError`). Add a test in `tests/libxmq_js` like
+`tests/test_007_selection.c` and `tests/java/SelectionTests.java`.
