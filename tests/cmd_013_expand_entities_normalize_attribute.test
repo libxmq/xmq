@@ -1,0 +1,15 @@
+INPUT
+!DOCTYPE = '''r [<!ATTLIST b n NMTOKENS #IMPLIED> <!ATTLIST b d CDATA "dflt"> <!ENTITY a "<b n='  x   y '/>">]'''
+r { &a; }
+OUTPUT
+!DOCTYPE = '''r [
+              <!ATTLIST b n NMTOKENS #IMPLIED>
+              <!ATTLIST b d CDATA "dflt">
+              <!ENTITY a "<b n='  x   y '/>">
+              ]'''
+r {
+    b(n = 'x y')
+}
+END
+ARGS
+CMDS expand-entities to-xmq

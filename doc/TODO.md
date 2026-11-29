@@ -94,6 +94,32 @@ xmq ns.xmq to-xml      # <r><a xmlns="urn:x">1</a><b>2</b></r>, b is shown witho
 The xml that C prints loses the namespace of `b` (it is not declared where `b` is), so the
 DOM and its xml disagree. `make fuzz_parse_print` counts these as KNOWN_DEFAULT_NS_LEAK.
 
+## A redeclared namespace prefix changes the declaration of the ancestor
+
+Declaring a prefix again on an inner element changes the declaration where the prefix was
+first declared, instead of declaring it on the inner element. C, Java and javascript
+alike:
+
+```sh
+printf 'r(xmlns:q = urn:q) { a(xmlns:q = urn:other) { q:x } q:y }\n' > ns.xmq
+xmq ns.xmq to-xml    # <r xmlns:q="urn:other"><a><q:x/></a><q:y/></r>
+```
+
+Expected `<r xmlns:q="urn:q"><a xmlns:q="urn:other"><q:x/></a><q:y/></r>`. Probably the
+same cause as the default namespace that is used by the following siblings (above): the
+parser keeps the namespaces in its state, not per element.
+
+## xmq select of a string prints an unformatted message
+
+```sh
+printf 'r = 1\n' | xmq --xmq - select 'string(/r)'
+# (Unknown xpath select result type %d) (log) Unknown xpath select result type 4
+```
+
+`cmd_select` in `src/main/c/xmq-cli.c` handles node sets, numbers and booleans (`count(/r)`
+gives `'1'`) but not strings, and `error()` (xmqLineVPrintf) does not fill in `%d`. A
+string result should print the value, or give a clear error.
+
 ## A processing instruction with a compound value is parsed wrongly
 
 `?pi = ( 'a' )` gives the parts of the compound to whatever node was created last, not
@@ -122,6 +148,31 @@ xmq --xmq c.xmq to-xmq | xmq --xmq - to-xmq   # // a
 Most of the ROUNDTRIP findings of `make fuzz_parse_print` (print, parse and print again
 gives another text) are comments with leading or ending whitespace and newlines; the
 printer of Java and javascript does the same as C.
+
+## The xml parser differs from libxml2 in entity values
+
+Two differences of the entity values of the internal subset, found when porting the
+entity expansion to javascript. libxml2 2.16 (`xmllint`):
+
+```sh
+printf '<!DOCTYPE r [<!ENTITY %% p "PP"> <!ENTITY a "x%%p;y">]>\n<r>&a;</r>\n' > pe.xml
+xmllint --noent pe.xml        # PEReferences forbidden in internal subset (fatal)
+xmq pe.xml expand-entities to-xml    # <r>x%p;y</r>, the reference is kept as text
+xmqj pe.xml expand-entities to-xml   # <r>xPPy</r>, the parameter entity is expanded
+
+printf '<!DOCTYPE r [<!ENTITY a "x&#q;y">]>\n<r/>\n' > cr.xml
+xmllint cr.xml    # CharRef: invalid decimal value, at the reference
+xmq cr.xml to-xml # xmlParseCharRef: invalid decimal value, at the start of the value
+```
+
+A parameter entity reference inside a markup declaration of the internal subset is not
+allowed (XML 1.0, WFC: PEs in Internal Subset). The C version (`xml_decode_entity_value`
+in `src/main/c/parts/xml_parser.c`) keeps it as text, the Java version
+(`XmlParser.decode_entity_value`) expands it, libxml2 stops with a fatal error. The
+character references of an entity value are checked by libxml2 `xmlParseStringCharRef`
+with its own messages and positions. Port `xmlExpandPEsInEntityValue` from libxml2 to C,
+then to Java and javascript; `tests/xml_diff/xml_parse_diff.c` should then cover entity
+values.
 
 ## libxmq for javascript: limitations
 

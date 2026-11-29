@@ -1,0 +1,8 @@
+INPUT
+!DOCTYPE = '''r [<!ENTITY l0 "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"> <!ENTITY l1 "&l0;&l0;&l0;&l0;&l0;&l0;&l0;&l0;&l0;&l0;"> <!ENTITY l2 "&l1;&l1;&l1;&l1;&l1;&l1;&l1;&l1;&l1;&l1;"> <!ENTITY l3 "&l2;&l2;&l2;&l2;&l2;&l2;&l2;&l2;&l2;&l2;">]'''
+r { &l3; &l3; &l3; &l3; &l3; &l3; &l3; &l3; }
+OUTPUT
+xmq: Maximum entity amplification factor exceeded, see xmlCtxtSetMaxAmplification.
+END
+ARGS
+CMDS expand-entities to-xmq 2>&1

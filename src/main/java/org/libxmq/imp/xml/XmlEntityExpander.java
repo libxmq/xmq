@@ -39,7 +39,7 @@ import java.util.List;
  *
  * The limits of libxml2 are enforced: loops, 19 nested entities (20 inputs
  * counting the document) and the amplification factor 5 once more than 1MB
- * has been expanded. On an error the references expanded so far stay
+ * (UTF-8 bytes) has been expanded. On an error the references expanded so far stay
  * expanded, the one being expanded is kept.
  */
 public final class XmlEntityExpander
@@ -52,12 +52,15 @@ public final class XmlEntityExpander
     final String only_;
     final long input_size_;
     final int options_;
+    /** The source name of the messages, like settings.source_name in the C version. */
+    final String source_;
     final List<XmlEntityDecl> active_ = new ArrayList<>();
     long expanded_size_;
 
-    private XmlEntityExpander(XmlDocument doc, String only, long input_size, int options)
+    private XmlEntityExpander(XmlDocument doc, String only, long input_size, int options, String source)
     {
         doc_ = doc;
+        source_ = source;
         only_ = only;
         input_size_ = input_size;
         options_ = options;
@@ -73,8 +76,22 @@ public final class XmlEntityExpander
      */
     public static void expand(XmlDocument doc, String only, long input_size, int options) throws XmlParseException
     {
+        expand(doc, only, input_size, options, doc.url());
+    }
+
+    /**
+     * Expand the entities of a document, the messages name the source.
+     * @param doc The document.
+     * @param only Expand only references to this entity (and everything inside it), or null for all.
+     * @param input_size The size of the parsed source, for the amplification limit.
+     * @param options XmlParser options used when parsing the replacement text, eg NOCDATA.
+     * @param source The source name of the messages, eg the file that the document was read from.
+     * @throws XmlParseException If an entity cannot be expanded, the error field has the message.
+     */
+    public static void expand(XmlDocument doc, String only, long input_size, int options, String source) throws XmlParseException
+    {
         if (doc.intSubset() == null) return; // No declared entities.
-        XmlEntityExpander x = new XmlEntityExpander(doc, only, input_size, options);
+        XmlEntityExpander x = new XmlEntityExpander(doc, only, input_size, options, source);
         x.collectAttrTypes();
         x.expandChildren(doc);
         mergeText(doc);
@@ -88,7 +105,7 @@ public final class XmlEntityExpander
         field the message itself. */
     XmlParseException error(String msg)
     {
-        return new XmlParser(buf_, doc_.url(), options_).fatal(msg, 0);
+        return new XmlParser(buf_, source_, options_).fatal(msg, 0);
     }
 
     /** The internal general entity to expand for a reference, null if the reference is kept. */
@@ -100,6 +117,12 @@ public final class XmlEntityExpander
         if (decl == null) return null; // Undeclared, kept.
         if (decl.etype() != XmlEntityDecl.INTERNAL_GENERAL) return null; // External entities are never loaded.
         return decl;
+    }
+
+    /** The length of the text in UTF-8 bytes, the limits count bytes like the C version. */
+    static int utf8_length(String v)
+    {
+        return v.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
     }
 
     void enter(XmlEntityDecl decl, int value_len) throws XmlParseException
@@ -149,14 +172,16 @@ public final class XmlEntityExpander
     void expandRef(XmlNode ref, XmlEntityDecl decl) throws XmlParseException
     {
         String v = decl.content() == null ? "" : decl.content();
-        enter(decl, v.length());
+        enter(decl, utf8_length(v));
         // Parse into a temporary container at the position of the reference, so that
         // the namespaces in scope there are used.
         XmlElement container = new XmlElement("entity");
         ref.addPrevSibling(container);
         try
         {
-            XmlParser p = new XmlParser(v, doc_.url(), options_);
+            XmlParser p = new XmlParser(v, source_, options_);
+            // The attributes of the replacement text are normalized by their declared types too.
+            p.attr_cdata_.putAll(attr_cdata_);
             buf_ = v;
             p.parse_content_chunk(doc_, container);
             expandChildren(container);
@@ -283,9 +308,9 @@ public final class XmlEntityExpander
     {
         String v = decl.content() == null ? "" : decl.content();
         if (v.indexOf('<') >= 0) throw error("'<' in entity '" + decl.name() + "' is not allowed in attributes values");
-        enter(decl, v.length());
+        enter(decl, utf8_length(v));
         // Not an input of its own, the end of lines are not normalized (each becomes a space).
-        XmlParser p = XmlParser.prepared(v, doc_.url(), options_);
+        XmlParser p = XmlParser.prepared(v, source_, options_);
         p.doc_ = doc_;
         buf_ = v;
         {

@@ -2337,7 +2337,9 @@ static void xml_parse_entity_decl(XmlParser *p)
         const char *o = xml_tmp(p, 1, p->buf + vpos, end - vpos);
         p->i = end + 1;
         const char *c = xml_decode_entity_value(p, o, vpos);
-        xml_expect_decl_end(p, "xmlParseEntityDecl: entity not terminated");
+        xml_skip_blanks(p);
+        if (xml_cur(p) != '>') xml_parser_fatal(p, p->i, "xmlParseEntityDecl: entity %.*s not terminated", (int)name.len, name.s);
+        p->i++;
         orig = xml_parser_strdup(o);
         content = xml_parser_strdup(c);
         type = pe ? XML_ENTITY_INTERNAL_PARAMETER : XML_ENTITY_INTERNAL_GENERAL;
@@ -2375,7 +2377,8 @@ static void xml_parse_entity_decl(XmlParser *p)
         {
             free(pub); free(sys); free(ndata);
             p->i = save;
-            xml_expect_decl_end(p, "xmlParseEntityDecl: entity not terminated");
+            xml_skip_blanks(p);
+            xml_parser_fatal(p, p->i, "xmlParseEntityDecl: entity %.*s not terminated", (int)name.len, name.s);
         }
         p->i++;
     }

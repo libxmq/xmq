@@ -1,0 +1,10 @@
+INPUT
+<!DOCTYPE r [<!ENTITY a "x" x>]>
+<r/>
+OUTPUT
+.../cmd_011_entity_decl_not_terminated.input:1: parser error : xmlParseEntityDecl: entity a not terminated
+<!DOCTYPE r [<!ENTITY a "x" x>]>
+                            ^
+END
+ARGS
+CMDS to-xml 2>&1 | sed 's|^.*/|.../|'

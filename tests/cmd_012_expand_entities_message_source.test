@@ -1,0 +1,22 @@
+INPUT
+!DOCTYPE = '''r [<!ENTITY a "<b xmlns='rel'><p:c/></b>">]'''
+r { &a; }
+OUTPUT
+.../cmd_012_expand_entities_message_source.input:1: namespace warning : xmlns: URI rel is not absolute
+<b xmlns='rel'><p:c/></b>
+              ^
+.../cmd_012_expand_entities_message_source.input:1: namespace error : Namespace prefix p on c is not defined
+<b xmlns='rel'><p:c/></b>
+                   ^
+!DOCTYPE = '''r [
+              <!ENTITY a "<b xmlns='rel'><p:c/></b>">
+              ]'''
+r {
+    b(xmlns = rel)
+    {
+        p:c
+    }
+}
+END
+ARGS
+CMDS expand-entities to-xmq 2>&1 | sed 's|^[^ ]*/cmd_012|.../cmd_012|'

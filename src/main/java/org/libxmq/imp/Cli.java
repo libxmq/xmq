@@ -561,7 +561,7 @@ final class Cli
             case "add-root" -> doc = addRoot(doc, c.args.get(0));
             case "add" -> add(doc, c.args.get(0));
             case "replace-entity" -> replaceEntity(doc, c);
-            case "expand-entities" -> expandEntities(doc, content);
+            case "expand-entities" -> expandEntities(doc, content, source);
             case "quote-c", "unquote-c" -> doc = quote(doc, c);
             case "transform" -> doc = transform(doc, c, source);
             case "validate" -> { if (!validate(doc, c)) throw new Exit(1); }
@@ -1041,12 +1041,12 @@ final class Cli
     }
 
     /** Expand the entities declared in the doctype, like xmqExpandEntities. */
-    void expandEntities(XmlDocument doc, String content) throws Exit
+    void expandEntities(XmlDocument doc, String content, String source) throws Exit
     {
         long size = content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         try
         {
-            org.libxmq.imp.xml.XmlEntityExpander.expand(doc, null, size, org.libxmq.imp.xml.XmlParser.NOCDATA);
+            org.libxmq.imp.xml.XmlEntityExpander.expand(doc, null, size, org.libxmq.imp.xml.XmlParser.NOCDATA, source);
         }
         catch (org.libxmq.imp.xml.XmlParseException e)
         {
