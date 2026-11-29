@@ -117,6 +117,9 @@ Test:
   testa, test_asan    The tests with the asan build.
   testv, test_valgrind  The tests with the debug build under valgrind.
   teste, test_eclipse The tests with the eclipse cproject build.
+  test_wine_32        The tests with the 32 bit windows build, run with wine. Configure it first
+                      with ./configure --host=i686-w64-mingw32 (it points build/default to it).
+  test_wine_64        The same with the 64 bit windows build (--host=x86_64-w64-mingw32).
   testj               Java TestInternals and the jar tests.
   testjc              The same with build/xmqjc.
   testcj              Compare the C xmq and Java xmqj byte for byte (~10 min). JOBS=n.
@@ -519,6 +522,24 @@ test_excluded:
 	@JOBS="$(JOBS)" ./tests/test_excluded.sh build/test_excluded
 
 # The test targets first build what they test, so that tests never run on old binaries.
+# Run the tests on a windows build with wine: test_wine_32 for i686-w64-mingw32 and
+# test_wine_64 for x86_64-w64-mingw32, configure them first with
+# ./configure --host=i686-w64-mingw32 (or x86_64-w64-mingw32), which also points build/default
+# at the windows build. tests/test.sh runs xmq.exe with wine (or $$WINE) and skips what is not
+# implemented on windows (running other programs, eg for-each --shell).
+WINE_DIR_32:=build/i686-w64-mingw32/
+WINE_DIR_64:=build/x86_64-w64-mingw32/
+test_wine_32 test_wine_64: test_wine_%:
+	@d=$(WINE_DIR_$*); \
+	if [ ! -f $${d}spec.mk ]; then echo "No $$d, configure it first, eg ./configure --host=$$(basename $$d)"; exit 1; fi; \
+	if ! command -v $${WINE:-wine} > /dev/null; then echo "Cannot find wine, install it or set WINE"; exit 1; fi; \
+	$(MAKE) --no-print-directory -C $$d release || exit 1; \
+	echo "Running release tests with wine on $$(basename $$d)"; \
+	export WINEDEBUG=$${WINEDEBUG:--all}; \
+	$${WINE:-wine} $${d}release/testinternals.exe $(SILENCER) || exit 1; \
+	$${WINE:-wine} $${d}release/parts/testinternals.exe $(SILENCER) || exit 1; \
+	./tests/test.sh $${d}release $${d}release/test_output $(FILTER) $(SILENCER)
+
 test_release: release
 	@echo "Running release tests"
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/testinternals ]; then echo "Run make first. $${x}release/testinternals not found."; exit 1; fi ; $${x}release/testinternals $(SILENCER) || exit 1 ; done
@@ -624,7 +645,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
+.PHONY: all release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

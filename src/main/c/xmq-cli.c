@@ -56,6 +56,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef PLATFORM_WINAPI
 #include<windows.h>
 #include<conio.h>
+#include<io.h>
 //char *strndup(const char *s, size_t l);
 #else
 #include<signal.h>
@@ -6093,9 +6094,44 @@ static void free_all_cli_commands(XMQCliCommand *load_command)
     cli_free_kept();
 }
 
+#ifdef PLATFORM_WINAPI
+#include<shellapi.h>
+// The arguments of main are in the ansi code page on windows, eg é is one byte in cp1252.
+// Get the arguments as utf8 from the wide command line instead.
+static const char **utf8_argv(int *argc)
+{
+    int n = 0;
+    LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &n);
+    if (!wargv) return NULL;
+    const char **argv = (const char**)calloc(n+1, sizeof(char*));
+    for (int i = 0; i < n; ++i)
+    {
+        int len = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
+        char *a = (char*)malloc(len);
+        WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, a, len, NULL, NULL);
+        argv[i] = a;
+    }
+    LocalFree(wargv);
+    *argc = n;
+    return argv;
+}
+#endif
+
 int main(int argc, const char **argv)
 {
     int rc = 0;
+#ifdef PLATFORM_WINAPI
+    const char **uargv = utf8_argv(&argc);
+    if (uargv) argv = uargv;
+    // Read and write bytes as they are, ie \n and not \r\n, also for the messages printed
+    // with printf and fprintf(stderr, ...), like the content printed with WriteFile.
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+    // Messages on stderr are written immediately, like on posix, so that they are in order
+    // with the content printed to stdout with WriteFile.
+    setvbuf(stderr, NULL, _IONBF, 0);
+#endif
     if (argc < 2 && isatty(0)) cmd_help(NULL);
 
     verbose_enabled__ = has_verbose(argc, argv);

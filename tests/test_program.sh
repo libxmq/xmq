@@ -46,12 +46,20 @@ CC=$(sed -n 's/^CC:=//p' "$SPEC" 2>/dev/null)
 CC=${CC:-gcc}
 
 $CC $CFLAGS -c -I src/main/c -o $OUTPUT/test.o $TEST_FILE
+rm -f $OUTPUT/test $OUTPUT/test.exe
 $CC $LDFLAGS -o $OUTPUT/test $OUTPUT/test.o $LDLIBS $LIB -lm
+
+# A windows compiler (eg i686-w64-mingw32-gcc) writes test.exe, it is run with wine (or $WINE).
+RUN=./test
+if [ -f $OUTPUT/test.exe ]
+then
+    RUN="${WINE:-wine} ./test.exe"
+fi
 
 cp tests/${TEST_NAME}.* ${OUTPUT}
 rm -f ${OUTPUT}/test.gcda
 
-if (cd $OUTPUT; ./test ${TEST_NAME}.xmq)
+if (cd $OUTPUT; $RUN ${TEST_NAME}.xmq)
 then
     echo "OK: $TEST_NAME"
     exit 0

@@ -115,6 +115,12 @@ LIBXMQ_OBJS:=$($(PLATFORM)_LIBXMQ_OBJS)
 TESTINTERNALS_OBJS:=$($(PLATFORM)_TESTINTERNALS_OBJS)
 SUFFIX:=$($(PLATFORM)_SUFFIX)
 
+# The parsers and printers recurse once for every nesting level (at most 10000 levels).
+# Windows gives a program 1MB of stack, give the windows programs 8MB, the default on linux.
+ifeq ($(PLATFORM),WINAPI)
+LDFLAGS += -Wl,--stack,8388608
+endif
+
 $(OUTPUT_ROOT)/$(TYPE)/xmq_genautocomp.o: $(OUTPUT_ROOT)/generated_autocomplete.h
 $(OUTPUT_ROOT)/$(TYPE)/fileinfo.o: $(OUTPUT_ROOT)/generated_filetypes.h
 

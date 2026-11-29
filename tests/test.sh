@@ -23,6 +23,13 @@ fi
 PROG=$1/xmq
 LIB=$1/libxmq.so
 
+# A windows build (eg i686-w64-mingw32) has xmq.exe, it is run with wine (or $WINE), see below.
+WINDOWS=false
+if [ ! -f "$PROG" ] && [ -f "$1/xmq.exe" ]
+then
+    WINDOWS=true
+fi
+
 if [ -n "$USE_VALGRIND" ]
 then
     export PROG="$USE_VALGRIND $PROG"
@@ -36,6 +43,25 @@ fi
 
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT"
+
+# For a windows build PROG is a script that runs xmq.exe with wine, so that the tests can use
+# it as any xmq binary.
+if [ "$WINDOWS" = "true" ]
+then
+    EXE="$(cd "$1" && pwd)/xmq.exe"
+    mkdir -p "$OUTPUT/wine"
+    printf '#!/bin/sh\nexec %s "%s" "$@"\n' "${WINE:-wine}" "$EXE" > "$OUTPUT/wine/xmq"
+    chmod a+x "$OUTPUT/wine/xmq"
+    PROG="$OUTPUT/wine/xmq"
+    # libxmq.so is an empty placeholder on windows, the test programs link the static library.
+    LIB=$1/libxmq.a
+fi
+# The test scripts skip what is not implemented on windows, eg running other programs.
+export XMQ_TEST_WINDOWS=$WINDOWS
+# A 32 bit build (from the host of the configure, eg i686-w64-mingw32) has less memory,
+# some tests use smaller inputs there.
+case "$CONF_NAME" in i?86-*|armv7*|arm-*|wasm32-*) XMQ_TEST_32BIT=true ;; *) XMQ_TEST_32BIT=false ;; esac
+export XMQ_TEST_32BIT
 
 # The optional parts compiled into xmq (see xmq --features and the XMQ_NO_... defines in
 # xmq.h). Tests that need an excluded part are skipped.
@@ -56,7 +82,7 @@ for f in json yaml xslt xsd ixml html; do has_feature $f || FULL=false; done
 needs_features()
 {
     # Match the file name and the content.
-    uses() { echo "$1" | grep -q -i -E "$2" || grep -q -i -E "$2" "$1"; }
+    uses() { echo "$1" | grep -q -i -E -e "$2" || grep -q -i -E -e "$2" "$1"; }
     # json is also recognized by its content: a line starting with "key":
     if ! has_feature json && uses "$1" 'json|^[[:space:]]*"[^"]*"[[:space:]]*:'; then echo "SKIP: $1 (needs json)"; return 1; fi
     if ! has_feature yaml && uses "$1" 'yaml|\.yml'; then echo "SKIP: $1 (needs yaml)"; return 1; fi
@@ -65,6 +91,8 @@ needs_features()
     if ! has_feature ixml && uses "$1" 'ixml|^IXML'; then echo "SKIP: $1 (needs ixml)"; return 1; fi
     # html, not htmq or render-html (they are xmq).
     if ! has_feature html && uses "$1" 'to-html|--html|\.html?\b|<html|doctype html|method="html"|method=.html'; then echo "SKIP: $1 (needs html)"; return 1; fi
+    # Running a shell command (for-each --shell) is not implemented on windows.
+    if [ "$WINDOWS" = "true" ] && uses "$1" '--shell'; then echo "SKIP: $1 (--shell is not implemented on windows)"; return 1; fi
     return 0
 }
 
@@ -274,7 +302,10 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
-if has_feature ixml
+if [ "$WINDOWS" = "true" ]
+then
+    echo "SKIP: tests/test_ixml_engine.sh (running an external ixml engine is not implemented on windows)"
+elif has_feature ixml
 then
     tests/test_ixml_engine.sh "$PROG" "$OUTPUT"
 else

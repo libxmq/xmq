@@ -229,13 +229,16 @@ void test_objstack()
         all_ok_ = false;
     }
 
+    // One segment, the default length and the segment header (536 B on 64 bit, smaller on 32 bit).
     char *s = humanReadableTwoDecimals(objstack_memusage(&test_os));
-    if (strcmp(s, "536.00 B"))
+    char *expected = humanReadableTwoDecimals(OS_DEFAULT_SEGMENT_LENGTH + sizeof(struct _os_segment));
+    if (strcmp(s, expected))
     {
-        printf("BAD YAEP OBJSTACK SIZE\n");
+        printf("BAD YAEP OBJSTACK SIZE %s expected %s\n", s, expected);
         all_ok_ = false;
     }
     free(s);
+    free(expected);
     OS_DELETE(test_os);
     yaep_alloc_del(allocator);
 }

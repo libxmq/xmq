@@ -6,11 +6,17 @@
 # document nested 10000 deep is parsed and printed as xmq, xml and json, one
 # nested 10001 deep is an error (and not a stack overflow).
 #
+# The xmq output is indented 4 spaces per level, so printing 10000 levels as xmq is
+# 400-800MB. That does not fit in the memory of a 32 bit build (XMQ_TEST_32BIT=true from
+# tests/test.sh), there to-xmq is checked with a document nested 1000 deep.
+#
 # Usage: tests/test_max_depth_parsers.sh <xmq or xmqj binary> <output dir>
 
 PROG=$1
 OUTPUT=$2/max_depth_parsers
 MAX=10000
+XMQ_MAX=$MAX
+if [ "$XMQ_TEST_32BIT" = "true" ]; then XMQ_MAX=1000; fi
 
 if [ -z "$PROG" ] || [ -z "$2" ]
 then
@@ -69,8 +75,14 @@ check()
     local cmd=()
     local expect
 
+    local xmq_file=$file
     generate "$lang" $MAX "$file"
     generate "$lang" $((MAX+1)) "$over"
+    if [ "$XMQ_MAX" != "$MAX" ]
+    then
+        xmq_file=$OUTPUT/depth_$XMQ_MAX.$lang
+        generate "$lang" $XMQ_MAX "$xmq_file"
+    fi
 
     if [ "$lang" = "ixml" ]
     then
@@ -86,9 +98,11 @@ check()
     local ok=true
     for out in to-xml to-xmq to-json
     do
-        if ! "${cmd[@]}" "$file" $out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
+        local in=$file depth=$MAX
+        if [ "$out" = "to-xmq" ]; then in=$xmq_file; depth=$XMQ_MAX; fi
+        if ! "${cmd[@]}" "$in" $out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
         then
-            echo "ERR: max depth $lang $MAX $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
+            echo "ERR: max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
             ok=false
         fi
     done
@@ -175,7 +189,8 @@ fi
 
 if [ "$failed" = "0" ]
 then
-    echo "OK: max depth parsers ($passed languages accept $MAX and reject $((MAX+1)) nested elements)"
+    if [ "$XMQ_MAX" != "$MAX" ]; then note=", to-xmq with $XMQ_MAX on 32 bit"; else note=""; fi
+    echo "OK: max depth parsers ($passed languages accept $MAX and reject $((MAX+1)) nested elements$note)"
     exit 0
 fi
 echo "ERR: max depth parsers passed: $passed failed: $failed"

@@ -25,6 +25,13 @@ then
     exit 0
 fi
 
+# On windows xmq runs curl.exe (part of windows 10 and later), but wine has no curl.exe.
+if [ "$XMQ_TEST_WINDOWS" = "true" ]
+then
+    echo "SKIP: tests/test_library_refresh.sh (wine has no curl.exe)"
+    exit 0
+fi
+
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT/server" "$OUTPUT/home"
 cp -rp library/. "$OUTPUT/server/"
