@@ -247,5 +247,3 @@ Other limitations of the windows builds:
   python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
   wine build/i686-w64-mingw32/release/xmq.exe deep.xmq to-xmq > /dev/null
   ```
-- **The windows build relinks on every make.** `xmq` and `testinternals` are relinked each
-  time, probably because the make targets lack the `.exe` suffix of the files.

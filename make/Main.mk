@@ -152,12 +152,12 @@ $(OUTPUT_ROOT)/$(TYPE)/libxmq.a: $(LIBXMQ_OBJS)
 WINAPI_INSTALLER:=$(if $(filter WINAPI,$(PLATFORM)),$(if $(filter i%86-w64-mingw32,$(CONF_NAME)),,yes))
 
 ifeq ($(ENABLE_STATIC_XMQ),no)
-$(OUTPUT_ROOT)/$(TYPE)/xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
+$(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
 	@echo Linking $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) \
                       $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
 	$(AT)cp $@ $@.g
-	$(AT)$(STRIP_COMMAND) $@$(SUFFIX)
+	$(AT)$(STRIP_COMMAND) $@
 ifeq ($(WINAPI_INSTALLER),yes)
 	$(AT)mkdir -p build/windows_installer
 	$(AT)cp $(OUTPUT_ROOT)/$(TYPE)/xmq.exe $(OUTPUT_ROOT)/$(TYPE)/*.dll build/windows_installer
@@ -165,7 +165,7 @@ ifeq ($(WINAPI_INSTALLER),yes)
 	$(AT)(cd build/windows_installer; makensis xmq.nsis)
 endif
 else
-$(OUTPUT_ROOT)/$(TYPE)/xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
+$(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
 	@echo Linking static $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -static -o $@ $(LDFLAGS_$(TYPE)) $(LDFLAGS) $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) \
                       $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
@@ -177,19 +177,19 @@ ifeq ($(WINAPI_INSTALLER),yes)
 endif
 endif
 
-$(OUTPUT_ROOT)/$(TYPE)/testinternals: $(OUTPUT_ROOT)/$(TYPE)/testinternals.o $(TESTINTERNALS_OBJS)
+$(OUTPUT_ROOT)/$(TYPE)/testinternals$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/testinternals.o $(TESTINTERNALS_OBJS)
 	@echo Linking $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) \
 	    $(OUTPUT_ROOT)/$(TYPE)/testinternals.o $(TESTINTERNALS_OBJS) \
 	    $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
-	$(AT)$(STRIP_COMMAND) $@$(SUFFIX)
+	$(AT)$(STRIP_COMMAND) $@
 
-$(OUTPUT_ROOT)/$(TYPE)/parts/testinternals: $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals.o $(TESTINTERNALS_OBJS)
+$(OUTPUT_ROOT)/$(TYPE)/parts/testinternals$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals.o $(TESTINTERNALS_OBJS)
 	@echo Linking parts $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) \
 	    $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals.o $(TESTINTERNALS_OBJS) \
             $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
-	$(AT)$(STRIP_COMMAND) $@$(SUFFIX)
+	$(AT)$(STRIP_COMMAND) $@
 
 # Copy a runtime dll of the compiler, the compiler knows where its own (32 or 64 bit) dlls are.
 $(OUTPUT_ROOT)/$(TYPE)/$(WINAPI_LIBGCC_DLL) $(OUTPUT_ROOT)/$(TYPE)/libstdc++-6.dll $(OUTPUT_ROOT)/$(TYPE)/libwinpthread-1.dll:
@@ -199,9 +199,9 @@ $(OUTPUT_ROOT)/$(TYPE)/$(WINAPI_LIBGCC_DLL) $(OUTPUT_ROOT)/$(TYPE)/libstdc++-6.d
 
 BINARIES:=$(OUTPUT_ROOT)/$(TYPE)/libxmq.a \
           $(OUTPUT_ROOT)/$(TYPE)/libxmq.so \
-          $(OUTPUT_ROOT)/$(TYPE)/xmq \
-          $(OUTPUT_ROOT)/$(TYPE)/testinternals \
-          $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals
+          $(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX) \
+          $(OUTPUT_ROOT)/$(TYPE)/testinternals$(SUFFIX) \
+          $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals$(SUFFIX)
 
 $(SRC_ROOT)/dist/xmq.h: $(SRC_ROOT)/src/main/c/xmq.h
 	@cp $< $@
