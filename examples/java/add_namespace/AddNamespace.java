@@ -5,17 +5,19 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class AddNamespace
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
-        XmlElement flower = xmq.addRootElement(doc, "flower", NS.here("urn:power"));
+        XMQElement flower = xmq.addRootElement(doc, "flower", NS.here("urn:power"));
 
         xmq.addNamespace(flower, NS.here("{s}urn:soft"));
 

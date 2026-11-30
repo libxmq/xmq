@@ -8,7 +8,7 @@ import java.util.EnumSet;
 import java.nio.file.Paths;
 import java.io.IOException;
 import org.libxmq.*;
-import org.libxmq.imp.xml.XmlDocument;
+import org.libxmq.XMQDoc;
 import org.libxmq.imp.xml.XmlNode;
 
 /**
@@ -52,7 +52,7 @@ public class Test
     {
         XMQ xmq = new XMQ();
         InputSettings is = new InputSettings().setImplicitRoot("cars").setTrimNone(true);
-        XmlDocument doc = xmq.parseBuffer(cars, is);
+        XMQDoc doc = xmq.parseBuffer(cars, is);
         var q = new Query(doc);
         q.forEach("//car", this::loadCar);
     }

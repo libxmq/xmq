@@ -6,22 +6,24 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class CreateJson
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
-        XmlElement request = xmq.addRootElement(doc, "request", NS.NONE);
+        XMQElement request = xmq.addRootElement(doc, "request", NS.NONE);
 
         // Without S the value 123 would be printed as a json number.
         xmq.addKeyValueWithAttrs(request, "id", "123", NS.NONE, "S", "");
 
-        XmlElement names = xmq.addElementWithAttrs(request, "names", NS.NONE, "A", "");
+        XMQElement names = xmq.addElementWithAttrs(request, "names", NS.NONE, "A", "");
         xmq.addKeyValue(names, "_", "samuel", NS.NONE);
         xmq.addKeyValue(names, "_", "isildur", NS.NONE);
 

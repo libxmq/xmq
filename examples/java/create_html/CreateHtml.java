@@ -5,20 +5,22 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class CreateHtml
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
         xmq.setDocType(doc, "html");
 
-        XmlElement html = xmq.addRootElement(doc, "html", NS.NONE);
-        XmlElement body = xmq.addElement(html, "body", NS.PARENT);
+        XMQElement html = xmq.addRootElement(doc, "html", NS.NONE);
+        XMQElement body = xmq.addElement(html, "body", NS.PARENT);
 
         // The attributes are name, value pairs.
         xmq.addElementWithAttrs(body, "a", NS.PARENT, "href", "https://libxmq.org");

@@ -6,17 +6,19 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class GeneratedPrefixes
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
-        XmlElement box = xmq.addRootElement(doc, "box", NS.here("urn:blue"));
+        XMQElement box = xmq.addRootElement(doc, "box", NS.here("urn:blue"));
 
         xmq.addKeyValue(box, "flower", "many", NS.ancestor("urn:soft"));
 

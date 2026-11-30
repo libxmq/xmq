@@ -62,7 +62,7 @@ public class XMQ
        @throws IOException if file cannot be read.
        @throws ParseException if the parse failed.
      */
-    public XmlDocument parseFile(Path file, InputSettings is) throws IOException, ParseException
+    public XMQDoc parseFile(Path file, InputSettings is) throws IOException, ParseException
     {
         String buffer = Files.readString(file, StandardCharsets.UTF_8);
         return parseBuffer(buffer, is);
@@ -75,7 +75,7 @@ public class XMQ
        @return A DOM document.
        @throws ParseException if the parse failed.
      */
-    public XmlDocument parseBuffer(String buffer, InputSettings is) throws ParseException
+    public XMQDoc parseBuffer(String buffer, InputSettings is) throws ParseException
     {
         XMQParseIntoDOM pa = new XMQParseIntoDOM();
         pa.parse(buffer, "buffer");
@@ -111,7 +111,7 @@ public class XMQ
        Create a new empty document, like xmqNewDoc.
        @return The document.
      */
-    public XmlDocument newDoc()
+    public XMQDoc newDoc()
     {
         return XmlDomApi.domNew();
     }
@@ -133,9 +133,9 @@ public class XMQ
        @param doc The document.
        @param name The doctype name.
      */
-    public void setDocType(XmlDocument doc, String name)
+    public void setDocType(XMQDoc doc, String name)
     {
-        XmlDomApi.domSetDtd(doc, name, null, null);
+        XmlDomApi.domSetDtd((XmlDocument)doc, name, null, null);
     }
 
     /**
@@ -146,10 +146,11 @@ public class XMQ
        @return The root element.
        @throws IllegalArgumentException if the namespace is invalid.
      */
-    public XmlElement addRootElement(XmlDocument doc, String name, NS ns)
+    public XMQElement addRootElement(XMQDoc doc, String name, NS ns)
     {
-        XmlElement e = (XmlElement)XmlDomApi.nodeNewElement(doc, name, null);
-        XmlDomApi.domSetRootElement(doc, e);
+        XmlDocument d = (XmlDocument)doc;
+        XmlElement e = (XmlElement)XmlDomApi.nodeNewElement(d, name, null);
+        XmlDomApi.domSetRootElement(d, e);
         if (ns.action() != XmlDomApi.NS_PARENT) applyNs(e, ns);
         return e;
     }
@@ -162,19 +163,20 @@ public class XMQ
        @throws IllegalArgumentException if the namespace is not NS.here with a prefix,
                or if the prefix is already declared on the element for another uri.
      */
-    public void addNamespace(XmlElement element, NS ns)
+    public void addNamespace(XMQElement element, NS ns)
     {
+        XmlElement e = (XmlElement)element;
         String[] pu = ns.action() == XmlDomApi.NS_HERE ? XmlDomApi.nsSplitPuri(ns.uri()) : null;
         if (pu == null || pu[0] == null)
         {
             throw new IllegalArgumentException("addNamespace needs NS.here(\"{prefix}uri\")");
         }
-        XmlNs found = XmlDomApi.nsLookupPrefix(element, pu[0]);
+        XmlNs found = XmlDomApi.nsLookupPrefix(e, pu[0]);
         if (found == null || found.href() == null || !found.href().equals(pu[1]))
         {
-            if (XmlDomApi.nsDeclare(element, pu[0], pu[1]) == null)
+            if (XmlDomApi.nsDeclare(e, pu[0], pu[1]) == null)
             {
-                throw new IllegalArgumentException("The prefix " + pu[0] + " is already declared on " + element.name());
+                throw new IllegalArgumentException("The prefix " + pu[0] + " is already declared on " + e.name());
             }
         }
     }
@@ -187,11 +189,12 @@ public class XMQ
        @return The new element.
        @throws IllegalArgumentException if the namespace is invalid.
      */
-    public XmlElement addElement(XmlElement parent, String name, NS ns)
+    public XMQElement addElement(XMQElement parent, String name, NS ns)
     {
         // The new element is in the namespace of the parent, unless ns says otherwise.
-        XmlElement e = (XmlElement)XmlDomApi.nodeNewElement(parent.doc(), name, parent.ns());
-        XmlDomApi.nodeAppendChild(parent, e);
+        XmlElement p = (XmlElement)parent;
+        XmlElement e = (XmlElement)XmlDomApi.nodeNewElement(p.doc(), name, p.ns());
+        XmlDomApi.nodeAppendChild(p, e);
         if (ns.action() != XmlDomApi.NS_PARENT) applyNs(e, ns);
         return e;
     }
@@ -204,9 +207,9 @@ public class XMQ
        @param attrs The attributes as name, value pairs, eg "href", "https://libxmq.org".
        @return The new element.
      */
-    public XmlElement addElementWithAttrs(XmlElement parent, String name, NS ns, String... attrs)
+    public XMQElement addElementWithAttrs(XMQElement parent, String name, NS ns, String... attrs)
     {
-        XmlElement e = addElement(parent, name, ns);
+        XMQElement e = addElement(parent, name, ns);
         setAttrs(e, attrs);
         return e;
     }
@@ -219,10 +222,10 @@ public class XMQ
        @param ns The namespace, see addElement.
        @return The new element.
      */
-    public XmlElement addKeyValue(XmlElement parent, String key, String value, NS ns)
+    public XMQElement addKeyValue(XMQElement parent, String key, String value, NS ns)
     {
-        XmlElement e = addElement(parent, key, ns);
-        if (value != null && !value.isEmpty()) XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(parent.doc(), value));
+        XmlElement e = (XmlElement)addElement(parent, key, ns);
+        if (value != null && !value.isEmpty()) XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(e.doc(), value));
         return e;
     }
 
@@ -235,9 +238,9 @@ public class XMQ
        @param attrs The attributes as name, value pairs.
        @return The new element.
      */
-    public XmlElement addKeyValueWithAttrs(XmlElement parent, String key, String value, NS ns, String... attrs)
+    public XMQElement addKeyValueWithAttrs(XMQElement parent, String key, String value, NS ns, String... attrs)
     {
-        XmlElement e = addKeyValue(parent, key, value, ns);
+        XMQElement e = addKeyValue(parent, key, value, ns);
         setAttrs(e, attrs);
         return e;
     }
@@ -250,7 +253,7 @@ public class XMQ
         }
     }
 
-    private static void setAttrs(XmlElement e, String... attrs)
+    private static void setAttrs(XMQElement e, String... attrs)
     {
         if (attrs.length % 2 != 0) throw new IllegalArgumentException("The attributes must be name, value pairs.");
         for (int i = 0; i < attrs.length; i += 2)
@@ -278,7 +281,7 @@ public class XMQ
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar.
      */
-    public XmlDocument parseBufferWithIXML(String buffer, IXML ixml) throws ParseException
+    public XMQDoc parseBufferWithIXML(String buffer, IXML ixml) throws ParseException
     {
         return ixml.parse(buffer);
     }
@@ -291,7 +294,7 @@ public class XMQ
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar, or is not valid UTF-8.
      */
-    public XmlDocument parseBufferWithIXML(byte[] buffer, IXML ixml) throws ParseException
+    public XMQDoc parseBufferWithIXML(byte[] buffer, IXML ixml) throws ParseException
     {
         return ixml.parse(buffer);
     }
@@ -320,7 +323,7 @@ public class XMQ
        @param os  Settings for printing.
        @return A string with XMQ.
      */
-    public String toXMQ(Object doc, OutputSettings os)
+    public String toXMQ(XMQNode doc, OutputSettings os)
     {
         XMQPrintState ps = new XMQPrintState();
         ps.setOutputSettings(os != null ? os : new OutputSettings());
@@ -338,7 +341,7 @@ public class XMQ
        @param os  Settings for printing.
        @return A string with XML.
      */
-    public String toXML(Object doc, OutputSettings os)
+    public String toXML(XMQNode doc, OutputSettings os)
     {
         if (doc instanceof XmlDocument d)
         {
@@ -361,7 +364,7 @@ public class XMQ
        @param os  Settings for printing.
        @return A string with HTML.
      */
-    public String toHTML(Object doc, OutputSettings os)
+    public String toHTML(XMQDoc doc, OutputSettings os)
     {
         if (doc instanceof XmlDocument d)
         {
@@ -376,7 +379,7 @@ public class XMQ
        @param os  Settings for printing.
        @return A string with JSON.
      */
-    public String toJSON(Object doc, OutputSettings os)
+    public String toJSON(XMQDoc doc, OutputSettings os)
     {
         if (!(doc instanceof org.libxmq.imp.xml.XmlDocument d)) return "";
         return new org.libxmq.imp.JsonPrinter().toJson(d, os, true);
@@ -388,7 +391,7 @@ public class XMQ
        @param os  Settings for printing.
        @return A string with clines.
      */
-    public String toCLINES(Object doc, OutputSettings os)
+    public String toCLINES(XMQDoc doc, OutputSettings os)
     {
         return "lll";
     }
@@ -401,7 +404,7 @@ public class XMQ
        @param os  Settings for rendering
        @return A string with HTML.
      */
-    public String renderHTML(Object doc, OutputSettings os)
+    public String renderHTML(XMQDoc doc, OutputSettings os)
     {
         return "lll";
     }
@@ -414,7 +417,7 @@ public class XMQ
        @param os  Settings for rendering
        @return A string with TeX commands.
      */
-    public String renderTEX(Object doc, OutputSettings os)
+    public String renderTEX(XMQDoc doc, OutputSettings os)
     {
         return "lll";
     }

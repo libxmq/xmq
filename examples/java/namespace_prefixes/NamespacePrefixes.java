@@ -7,24 +7,26 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class NamespacePrefixes
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
-        XmlElement robot = xmq.addRootElement(doc, "robot", NS.here("{krf}urn:kraftwerk"));
+        XMQElement robot = xmq.addRootElement(doc, "robot", NS.here("{krf}urn:kraftwerk"));
         xmq.addKeyValue(robot, "who", "we are", NS.PARENT);
         xmq.addKeyValue(robot, "the", "robots", NS.PARENT);
 
-        XmlElement car = xmq.addElement(robot, "car", NS.here("{c}urn:cargo"));
+        XMQElement car = xmq.addElement(robot, "car", NS.here("{c}urn:cargo"));
         xmq.addKeyValue(car, "model", "escargo", NS.PARENT);
 
-        XmlElement box = xmq.addElement(robot, "box", NS.NONE);
+        XMQElement box = xmq.addElement(robot, "box", NS.NONE);
         xmq.addKeyValue(box, "color", "blue", NS.PARENT);
 
         OutputSettings os = new OutputSettings().setCompact(true).setEscapeNewlines(true);

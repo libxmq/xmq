@@ -5,18 +5,20 @@
 import org.libxmq.NS;
 import org.libxmq.OutputSettings;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+
+
 
 public class DefaultNamespace
 {
     public static void main(String[] args)
     {
         XMQ xmq = new XMQ();
-        XmlDocument doc = xmq.newDoc();
+        XMQDoc doc = xmq.newDoc();
 
         // NS.here declares the namespace on this element.
-        XmlElement car = xmq.addRootElement(doc, "car", NS.here("urn:cargo"));
+        XMQElement car = xmq.addRootElement(doc, "car", NS.here("urn:cargo"));
 
         // NS.PARENT uses the same namespace as the parent element.
         xmq.addKeyValue(car, "model", "escargo", NS.PARENT);

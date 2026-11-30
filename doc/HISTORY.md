@@ -185,3 +185,11 @@ When the examples were simplified to use XMQ.of, the fourth book
 lists Dune, Emma, Ulysses and Neuromancer, and make test failed because of
 it. The book was restored in the C and Java examples, and make test passes
 again.
+
+## 2026-11-30: Public API retyped to the interfaces
+
+The XMQ facade now has XMQDoc, XMQElement and XMQNode in all public signatures
+(parse*, newDoc, add*, to*, render*); the method bodies cast to the imp.xml
+implementation, which is free to use it internally. The examples and the test
+files that called the facade switch their locals to the public types, so they
+no longer import org.libxmq.imp.xml.

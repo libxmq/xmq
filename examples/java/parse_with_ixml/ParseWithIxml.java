@@ -6,7 +6,7 @@ import org.libxmq.IXML;
 import org.libxmq.Proceed;
 import org.libxmq.Query;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
+import org.libxmq.XMQDoc;
 
 public class ParseWithIxml
 {
@@ -24,7 +24,7 @@ public class ParseWithIxml
         int[] sum = new int[1];
         for (int i = 0; i < ROUNDS; ++i)
         {
-            XmlDocument decode = xmq.parseBufferWithIXML("a123,2,444", ixml);
+            XMQDoc decode = xmq.parseBufferWithIXML("a123,2,444", ixml);
 
             sum[0] = 0;
             // The callback is invoked for each node found by the xpath.
