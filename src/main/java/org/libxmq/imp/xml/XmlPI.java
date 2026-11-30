@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * A processing instruction, eg &lt;?target data?&gt;
  */
@@ -42,9 +44,9 @@ public class XmlPI extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.PI;
+        return XMQNodeType.PI;
     }
 
     @Override

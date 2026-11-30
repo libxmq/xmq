@@ -25,7 +25,7 @@ package org.libxmq.imp;
 
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 
 
 /**
@@ -227,9 +227,9 @@ public class Util {
 
     private static String name_of(XmlNode c)
     {
-        if (c.type() == XmlNodeType.ELEMENT) return c.fullName();
-        if (c.type() == XmlNodeType.PI) return c.name();
-        if (c.type() == XmlNodeType.COMMENT) return "comment";
+        if (c.type() == XMQNodeType.ELEMENT) return c.fullName();
+        if (c.type() == XMQNodeType.PI) return c.name();
+        if (c.type() == XMQNodeType.COMMENT) return "comment";
         return null; // text and other leaf content
     }
 
@@ -239,7 +239,7 @@ public class Util {
         for (XmlNode sibling = p.firstChild(); sibling != null; sibling = sibling.next())
         {
             if (sibling == node) break;
-            if (sibling.type() == XmlNodeType.ELEMENT && node.type() == XmlNodeType.ELEMENT
+            if (sibling.type() == XMQNodeType.ELEMENT && node.type() == XMQNodeType.ELEMENT
                 && sibling.fullName().equals(node.fullName()))
             {
                 index++;

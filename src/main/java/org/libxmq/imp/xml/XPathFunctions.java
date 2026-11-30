@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -435,7 +437,7 @@ final class XPathFunctions
     private static boolean lang(String lang, XmlNode node)
     {
         String the_lang = null;
-        if (node != null && node.type() != XmlNodeType.NAMESPACE)
+        if (node != null && node.type() != XMQNodeType.NAMESPACE)
         {
             for (XmlNode cur = node; cur != null; cur = cur.parent())
             {

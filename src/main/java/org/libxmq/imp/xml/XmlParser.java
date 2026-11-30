@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -1386,7 +1388,7 @@ public final class XmlParser
     {
         if (t.isEmpty()) return;
         XmlNode last = node_.lastChild();
-        boolean merge = last != null && last.type() == XmlNodeType.TEXT;
+        boolean merge = last != null && last.type() == XMQNodeType.TEXT;
         XmlText n = new XmlText(t);
         if (!merge) n.setLine(line_at(line_pos));
         node_.addChild(n);
@@ -1488,7 +1490,7 @@ public final class XmlParser
         {
             for (XmlNode d = dtd.firstChild(); d != null; d = d.next())
             {
-                if (d.type() == XmlNodeType.ELEMENT_DECL && d.name().equals(((XmlElement)node_).fullName()))
+                if (d.type() == XMQNodeType.ELEMENT_DECL && d.name().equals(((XmlElement)node_).fullName()))
                 {
                     String text = ((XmlDtdDecl)d).text();
                     boolean mixed = text.contains("#PCDATA") || text.contains(" ANY>");
@@ -1504,11 +1506,11 @@ public final class XmlParser
         {
             // The node is an element, the libxml2 check on content does not apply.
         }
-        else if (last.type() == XmlNodeType.TEXT)
+        else if (last.type() == XMQNodeType.TEXT)
         {
             return false;
         }
-        else if (node_.firstChild() != null && node_.firstChild().type() == XmlNodeType.TEXT)
+        else if (node_.firstChild() != null && node_.firstChild().type() == XMQNodeType.TEXT)
         {
             return false;
         }
@@ -1625,7 +1627,7 @@ public final class XmlParser
             // with the line where the section ends.
             XmlNode last = node_.lastChild();
             XmlText t = new XmlText(content);
-            if (last == null || last.type() != XmlNodeType.TEXT) t.setLine(line_at(i));
+            if (last == null || last.type() != XMQNodeType.TEXT) t.setLine(line_at(i));
             node_.addChild(t);
         }
         else
@@ -1767,7 +1769,7 @@ public final class XmlParser
                 has_pe_refs_ = true;
                 dtd.has_pe_refs_ = true;
                 // Kept as written, parameter entities are never expanded implicitly.
-                dtd.addDecl(new XmlDtdDecl(XmlNodeType.PE_REF, n, "%" + n + ";\n"));
+                dtd.addDecl(new XmlDtdDecl(XMQNodeType.PE_REF, n, "%" + n + ";\n"));
             }
             else
             {
@@ -1996,9 +1998,9 @@ public final class XmlParser
         expect_decl_end("expected '>' at the end of the element declaration");
         for (XmlNode d = dtd.firstChild(); d != null; d = d.next())
         {
-            if (d.type() == XmlNodeType.ELEMENT_DECL && d.name().equals(name)) return;
+            if (d.type() == XMQNodeType.ELEMENT_DECL && d.name().equals(name)) return;
         }
-        dtd.addDecl(new XmlDtdDecl(XmlNodeType.ELEMENT_DECL, name, "<!ELEMENT " + name + " " + spec + ">\n"));
+        dtd.addDecl(new XmlDtdDecl(XMQNodeType.ELEMENT_DECL, name, "<!ELEMENT " + name + " " + spec + ">\n"));
     }
 
     /**
@@ -2352,7 +2354,7 @@ public final class XmlParser
             boolean dup = false;
             for (XmlNode d = dtd.firstChild(); d != null; d = d.next())
             {
-                if (d.type() == XmlNodeType.ATTRIBUTE_DECL && d.name().equals(attr)
+                if (d.type() == XMQNodeType.ATTRIBUTE_DECL && d.name().equals(attr)
                     && ((XmlDtdDecl)d).text().startsWith("<!ATTLIST " + elem + " " + attr + " "))
                 {
                     dup = true;
@@ -2360,7 +2362,7 @@ public final class XmlParser
             }
             if (!dup)
             {
-                dtd.addDecl(new XmlDtdDecl(XmlNodeType.ATTRIBUTE_DECL, attr, decl.toString()));
+                dtd.addDecl(new XmlDtdDecl(XMQNodeType.ATTRIBUTE_DECL, attr, decl.toString()));
                 if (default_value != null)
                 {
                     List<String[]> l = att_defaults_.computeIfAbsent(elem, k -> new ArrayList<>());
@@ -2420,6 +2422,6 @@ public final class XmlParser
             XmlSave.write_quoted(sb, ids[1]);
         }
         sb.append(" >\n");
-        dtd.addNotation(new XmlDtdDecl(XmlNodeType.NOTATION_DECL, name, sb.toString()));
+        dtd.addNotation(new XmlDtdDecl(XMQNodeType.NOTATION_DECL, name, sb.toString()));
     }
 }

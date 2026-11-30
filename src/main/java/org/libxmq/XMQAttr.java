@@ -23,21 +23,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq;
 
-import org.libxmq.imp.xml.XmlNs;
-
 /**
-   An attribute like node. Like in libxml2 the value is stored as children,
-   text nodes and entity references, so that entity references in attribute
-   values survive parsing and printing.
+   An xml attribute, like xmqAttributeType. Its children are the raw value
+   split into text nodes and entity references, and the value is the
+   concatenation of the children.
 
    The implementation in org.libxmq.imp.xml, XmlAttr, implements this
-   interface. Until the node types are in org.libxmq, the node like arguments
-   use the imp.xml types, while the returns use the org.libxmq interfaces.
+   interface.
 */
 public interface XMQAttr extends XMQNode
 {
     /**
-       Returns the namespace of the attribute.
+       Returns the namespace of the attribute, like the XmlAttr ns.
        @return The namespace or null.
      */
     XMQNS ns();
@@ -46,31 +43,32 @@ public interface XMQAttr extends XMQNode
        Set the namespace of the attribute.
        @param ns The namespace or null.
      */
-    void setNs(XmlNs ns);
+    void setNs(XMQNS ns);
 
     /**
-       Returns the value of the attribute. Entities are never expanded
-       implicitly: an entity reference contributes nothing, a character
-       reference kept as a node contributes its character.
+       Returns the value of the attribute, the concatenation of the children.
+       Character references contribute their character.
        @return The value, never null.
      */
     String value();
 
     /**
-       Returns the value of the attribute where entity references are written
-       as &amp;name;, ie the raw value as it would be written in xmq.
-       @return The raw value, never null.
+       Returns the raw value as found in the file, or null for a parsed
+       attribute.
+       @return The raw value or null.
      */
     String rawValue();
 
     /**
-       Replace the value of the attribute with a text value.
-       @param value The new value.
+       Set the value of the attribute. If the value contains entities, then
+       the value is kept as-is in a single text child, and rawValue() returns
+       it, like for a raw attribute found in a file.
+       @param value The value.
      */
     void setValue(String value);
 
     /**
-       Returns the element owning this attribute.
+       Returns the element this attribute belongs to.
        @return The element or null.
      */
     XMQElement element();

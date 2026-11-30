@@ -24,114 +24,103 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 package org.libxmq;
 
 import java.util.List;
-import org.libxmq.imp.xml.XmlAttr;
-import org.libxmq.imp.xml.XmlElement;
-import org.libxmq.imp.xml.XmlNs;
 
 /**
-   An element like node. Attributes are kept in source order. Namespace
-   declarations (xmlns and xmlns:prefix) are not attributes, they are stored
-   in the nsDefs list, like in libxml2.
+   An xml element, like xmqElementType. Its name may be prefixed, its
+   namespace is found (or not) by searchNs, its attributes are kept in source
+   order, and the namespace declarations (xmlns and xmlns:prefix) are kept
+   separately from the attributes.
 
    The implementation in org.libxmq.imp.xml, XmlElement, implements this
-   interface. Until the node types are in org.libxmq, the node like arguments,
-   and the elements of the lists, use the imp.xml types, while the returns
-   use the org.libxmq interfaces.
+   interface.
 */
 public interface XMQElement extends XMQNode
 {
     /**
-       Returns the namespace of the element.
+       Returns the namespace this element belongs to.
        @return The namespace or null.
      */
     XMQNS ns();
 
     /**
-       Set the namespace of the element.
+       Set the namespace this element belongs to.
        @param ns The namespace or null.
      */
-    void setNs(XmlNs ns);
+    void setNs(XMQNS ns);
 
     /**
-       Returns the namespace declarations on this element, in source order.
-       @return The live list of declarations.
-     */
-    List<XmlNs> nsDefs();
-
-    /**
-       Declare a namespace on this element, like xmqAddNs. If the prefix is
-       already declared on this element, the existing declaration is returned.
-       @param prefix The prefix, null for the default namespace.
-       @param href The uri.
-       @return The declared namespace.
+       Declare a namespace on this element. If a namespace declaration with
+       the same prefix already exists, its href is updated.
+       @param prefix The prefix, or an empty string for the default
+        namespace.
+       @param href The namespace uri.
+       @return The namespace declaration.
      */
     XMQNS declareNs(String prefix, String href);
 
     /**
-       Search the namespace declared for the prefix on this element or its
-       ancestors, like xmqSearchNs.
-       @param prefix The prefix, null for the default namespace.
+       Find the namespace declaration for the element itself or a given
+       prefix, walking up to the root if needed, as in libxslt. A lookup of
+       the empty prefix gives the default namespace.
+       @param prefix The prefix to look up, or the empty string for the
+        default namespace.
        @return The namespace or null.
      */
     XMQNS searchNs(String prefix);
 
     /**
-       Returns the attributes, in source order.
-       @return The live list of attributes.
+       Returns the attribute with a given name.
+       @param name The name without prefix.
+       @return The attribute or null.
      */
-    List<XmlAttr> attributes();
+    XMQAttr attribute(String name);
 
     /**
-       Add an attribute last, like xmqAddAttribute.
-       @param a The attribute.
-       @return The attribute.
+       Returns the attribute with a given full name, ie including the prefix.
+       @param name The full name.
+       @return The attribute or null.
      */
-    XMQAttr addAttribute(XmlAttr a);
+    XMQAttr attributeByFullName(String name);
 
     /**
-       Add or replace an attribute with a text value.
-       @param name The attribute name.
+       Set an attribute on the element. If an attribute with the same name
+       already exists, its value is updated.
+       @param name The name without prefix.
        @param value The value.
        @return The attribute.
      */
     XMQAttr setAttribute(String name, String value);
 
     /**
-       Remove an attribute.
-       @param a The attribute to remove.
+       Add an attribute to the element.
+       @param a The attribute (without an element).
+       @return The attribute.
      */
-    void removeAttribute(XmlAttr a);
+    XMQAttr addAttribute(XMQAttr a);
 
     /**
-       Find an attribute without a namespace by its name.
-       @param name The name.
-       @return The attribute or null.
+       Remove an attribute by object identity.
+       @param a The attribute.
      */
-    XMQAttr attribute(String name);
+    void removeAttribute(XMQAttr a);
 
     /**
-       Find an attribute by its full name, ie prefix:name.
-       @param full_name The full name.
-       @return The attribute or null.
-     */
-    XMQAttr attributeByFullName(String full_name);
-
-    /**
-       Returns the value of an attribute.
-       @param name The attribute name.
-       @return The value or null if the attribute does not exist.
+       Returns the value of the attribute with a given name.
+       @param name The name without prefix.
+       @return The value or null.
      */
     String attributeValue(String name);
 
     /**
-       Returns the child elements.
-       @return A new list of the child elements.
+       Returns a new list with all element children of this element.
+       @return The elements, an empty list if none.
      */
-    List<XmlElement> elements();
+    List<XMQElement> elements();
 
     /**
-       Returns the first child element with the given name.
-       @param name The local name.
+       Returns the child element with a given name, without looking into
+       nested elements.
+       @param name The name without prefix.
        @return The element or null.
      */
     XMQElement element(String name);

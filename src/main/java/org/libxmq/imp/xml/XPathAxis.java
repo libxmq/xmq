@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -98,7 +100,7 @@ final class XPathAxis
         switch (col.step.axis)
         {
         case XPathExpr.AXIS_ATTRIBUTE:
-            if (c.type() == XmlNodeType.ELEMENT)
+            if (c.type() == XMQNodeType.ELEMENT)
             {
                 for (XmlAttr a : ((XmlElement)c).attributes())
                 {
@@ -107,7 +109,7 @@ final class XPathAxis
             }
             return;
         case XPathExpr.AXIS_NAMESPACE:
-            if (c.type() == XmlNodeType.ELEMENT)
+            if (c.type() == XMQNodeType.ELEMENT)
             {
                 for (XmlNode n : namespaceNodes((XmlElement)c))
                 {
@@ -177,7 +179,7 @@ final class XPathAxis
             while (cur != null)
             {
                 if (col.visit(cur)) return;
-                if (cur.prev() != null && cur.prev().type() == XmlNodeType.DTD) cur = cur.prev();
+                if (cur.prev() != null && cur.prev().type() == XMQNodeType.DTD) cur = cur.prev();
                 cur = cur.prev();
             }
             return;
@@ -195,14 +197,14 @@ final class XPathAxis
 
     private static boolean isAttrOrNs(XmlNode n)
     {
-        XmlNodeType t = n.type();
-        return t == XmlNodeType.ATTRIBUTE || t == XmlNodeType.NAMESPACE;
+        XMQNodeType t = n.type();
+        return t == XMQNodeType.ATTRIBUTE || t == XMQNodeType.NAMESPACE;
     }
 
     private static boolean isDocument(XmlNode n)
     {
-        XmlNodeType t = n.type();
-        return t == XmlNodeType.DOCUMENT || t == XmlNodeType.HTML_DOCUMENT;
+        XMQNodeType t = n.type();
+        return t == XMQNodeType.DOCUMENT || t == XMQNodeType.HTML_DOCUMENT;
     }
 
     /** First child, entity references and declarations have none (entities are not expanded). */
@@ -257,18 +259,18 @@ final class XPathAxis
             if (isAttrOrNs(c)) return null;
             return fc(c, ctx);
         }
-        if (cur.type() == XmlNodeType.NAMESPACE) return null;
+        if (cur.type() == XMQNodeType.NAMESPACE) return null;
         XmlNode ch = fc(cur, ctx);
-        if (ch != null && ch.type() != XmlNodeType.ENTITY_DECL)
+        if (ch != null && ch.type() != XMQNodeType.ENTITY_DECL)
         {
             cur = ch;
-            if (cur.type() != XmlNodeType.DTD) return cur;
+            if (cur.type() != XMQNodeType.DTD) return cur;
         }
         if (cur == c) return null;
         while (cur.next() != null)
         {
             cur = cur.next();
-            if (cur.type() != XmlNodeType.ENTITY_DECL && cur.type() != XmlNodeType.DTD) return cur;
+            if (cur.type() != XMQNodeType.ENTITY_DECL && cur.type() != XMQNodeType.DTD) return cur;
         }
         do
         {
@@ -363,8 +365,8 @@ final class XPathAxis
         XmlNode doc_children = ctx.doc == null ? null : ctx.doc.firstChild();
         for (;;)
         {
-            if (cur.type() == XmlNodeType.NAMESPACE) return;
-            if (cur.prev() != null && cur.prev().type() == XmlNodeType.DTD) cur = cur.prev();
+            if (cur.type() == XMQNodeType.NAMESPACE) return;
+            if (cur.prev() != null && cur.prev().type() == XMQNodeType.DTD) cur = cur.prev();
             boolean found = false;
             while (cur.prev() == null)
             {
@@ -397,7 +399,7 @@ final class XPathAxis
         List<XmlNs> list = new ArrayList<>();
         for (XmlNode n = e; n != null; n = n.parent())
         {
-            if (n.type() != XmlNodeType.ELEMENT) continue;
+            if (n.type() != XMQNodeType.ELEMENT) continue;
             for (XmlNs ns : ((XmlElement)n).nsDefs())
             {
                 boolean dup = false;

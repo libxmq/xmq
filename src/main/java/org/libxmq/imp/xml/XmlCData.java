@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * A cdata section.
  */
@@ -38,9 +40,9 @@ public class XmlCData extends XmlText
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.CDATA;
+        return XMQNodeType.CDATA;
     }
 
     @Override

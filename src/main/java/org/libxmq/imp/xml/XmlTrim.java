@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * Whitespace trimming of a DOM loaded from xml or html, exactly like the C
  * version of xmq does after reading xml/html (xmqTrimWhitespace and
@@ -54,17 +56,17 @@ public final class XmlTrim
 
     static void trim_node(XmlNode node)
     {
-        if (node.type() == XmlNodeType.TEXT || node.type() == XmlNodeType.CDATA)
+        if (node.type() == XMQNodeType.TEXT || node.type() == XMQNodeType.CDATA)
         {
             trim_text_node(node, false);
             return;
         }
-        if (node.type() == XmlNodeType.COMMENT)
+        if (node.type() == XMQNodeType.COMMENT)
         {
             trim_text_node(node, true);
             return;
         }
-        if (node.type() == XmlNodeType.ENTITY_DECL) return;
+        if (node.type() == XMQNodeType.ENTITY_DECL) return;
         XmlNode i = node.firstChild();
         while (i != null)
         {
@@ -128,7 +130,7 @@ public final class XmlTrim
 
     static void fixup_comments(XmlNode node)
     {
-        if (node.type() == XmlNodeType.COMMENT)
+        if (node.type() == XMQNodeType.COMMENT)
         {
             String c = node.content();
             if (c != null && c.contains("-\u2410"))
@@ -137,7 +139,7 @@ public final class XmlTrim
             }
             return;
         }
-        if (node.type() == XmlNodeType.ENTITY_DECL) return;
+        if (node.type() == XMQNodeType.ENTITY_DECL) return;
         XmlNode i = node.firstChild();
         while (i != null)
         {
@@ -167,7 +169,7 @@ public final class XmlTrim
 
     static void fixup_html(XmlDocument doc, XmlNode node, boolean inside_cdata_declared)
     {
-        if (node.type() == XmlNodeType.COMMENT)
+        if (node.type() == XMQNodeType.COMMENT)
         {
             String c = node.content();
             if (c != null)
@@ -177,13 +179,13 @@ public final class XmlTrim
             }
             return;
         }
-        else if (node.type() == XmlNodeType.CDATA)
+        else if (node.type() == XMQNodeType.CDATA)
         {
             XmlText t = new XmlText(node.content());
             node.replaceWith(t);
             node = t;
         }
-        else if (node.type() == XmlNodeType.ENTITY_REF && inside_cdata_declared)
+        else if (node.type() == XMQNodeType.ENTITY_REF && inside_cdata_declared)
         {
             // A character reference becomes its character, an entity reference is dropped.
             node.replaceWith(new XmlText(node.textContent()));

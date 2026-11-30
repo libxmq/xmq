@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -566,13 +568,13 @@ final class XPathStream
 
     private static boolean skipped(XmlNode n)
     {
-        return n.type() == XmlNodeType.ENTITY_DECL || n.type() == XmlNodeType.DTD;
+        return n.type() == XMQNodeType.ENTITY_DECL || n.type() == XMQNodeType.DTD;
     }
 
     /** The children, an entity reference has none (entities are not expanded). */
     private static XmlNode children(XmlNode n)
     {
-        if (n.type() == XmlNodeType.ENTITY_REF) return null;
+        if (n.type() == XMQNodeType.ENTITY_REF) return null;
         return n.firstChild();
     }
 
@@ -678,15 +680,15 @@ final class XPathStream
             }
             scan_children = false;
             // scan_children:
-            if (cur.type() == XmlNodeType.NAMESPACE) break;
+            if (cur.type() == XMQNodeType.NAMESPACE) break;
             XmlNode ch = children(cur);
             if (ch != null && depth < max_depth)
             {
-                if (ch.type() != XmlNodeType.ENTITY_DECL)
+                if (ch.type() != XMQNodeType.ENTITY_DECL)
                 {
                     cur = ch;
                     depth++;
-                    if (cur.type() != XmlNodeType.DTD)
+                    if (cur.type() != XMQNodeType.DTD)
                     {
                         if (depth < 0) break;
                         continue;
@@ -709,8 +711,8 @@ final class XPathStream
             {
                 cur = cur.parent();
                 depth--;
-                if (cur == null || cur == limit || cur.type() == XmlNodeType.DOCUMENT) break outer;
-                if (cur.type() == XmlNodeType.ELEMENT)
+                if (cur == null || cur == limit || cur.type() == XMQNodeType.DOCUMENT) break outer;
+                if (cur.type() == XMQNodeType.ELEMENT)
                 {
                     pop(streams);
                 }

@@ -6,7 +6,7 @@ import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 
 /**
  * Print the xmq DOM as block style yaml, a port of xmq_print_yaml in yaml.c.
@@ -37,8 +37,8 @@ final class YamlPrinter
         for (XmlNode r = doc.firstChild(); r != null; r = r.next())
         {
             // Yaml has no doctype, skip the dtd (and its entity declarations).
-            if (r.type() == XmlNodeType.DTD) continue;
-            if (r.type() == XmlNodeType.ELEMENT && r.name().equals("_") && !JsonPrinter.is_key_value_node(r))
+            if (r.type() == XMQNodeType.DTD) continue;
+            if (r.type() == XMQNodeType.ELEMENT && r.name().equals("_") && !JsonPrinter.is_key_value_node(r))
             {
                 // The standard root element: its children are the top level.
                 XmlNode first = r.firstChild();
@@ -207,7 +207,7 @@ final class YamlPrinter
 
     void child(int col, XmlNode node)
     {
-        if (node.type() == XmlNodeType.COMMENT)
+        if (node.type() == XMQNodeType.COMMENT)
         {
             comment(node);
             return;

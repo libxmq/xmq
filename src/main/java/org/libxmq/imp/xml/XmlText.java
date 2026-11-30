@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * A text node.
  */
@@ -41,9 +43,9 @@ public class XmlText extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.TEXT;
+        return XMQNodeType.TEXT;
     }
 
     @Override

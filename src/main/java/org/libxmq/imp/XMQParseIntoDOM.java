@@ -35,7 +35,7 @@ import org.libxmq.imp.xml.XmlDtd;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlEntityRef;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlPI;
 import org.libxmq.imp.xml.XmlParseException;

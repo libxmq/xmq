@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -632,7 +634,7 @@ abstract class XPathExpr
         /** The node test, like the test switch in libxml2 xmlXPathNodeCollectAndTest. */
         boolean matches(XmlNode cur, String uri)
         {
-            XmlNodeType t = cur.type();
+            XMQNodeType t = cur.type();
             switch (test)
             {
             case NODE_TEST_TYPE:
@@ -647,25 +649,25 @@ abstract class XPathExpr
                         return false;
                     }
                 }
-                if (type == NODE_TYPE_COMMENT) return t == XmlNodeType.COMMENT;
-                if (type == NODE_TYPE_PI) return t == XmlNodeType.PI;
-                if (type == NODE_TYPE_TEXT) return t == XmlNodeType.TEXT || t == XmlNodeType.CDATA;
+                if (type == NODE_TYPE_COMMENT) return t == XMQNodeType.COMMENT;
+                if (type == NODE_TYPE_PI) return t == XMQNodeType.PI;
+                if (type == NODE_TYPE_TEXT) return t == XMQNodeType.TEXT || t == XMQNodeType.CDATA;
                 return false;
             case NODE_TEST_PI:
-                return t == XmlNodeType.PI && (name == null || name.equals(cur.name()));
+                return t == XMQNodeType.PI && (name == null || name.equals(cur.name()));
             case NODE_TEST_ALL:
                 if (axis == AXIS_ATTRIBUTE)
                 {
-                    if (t != XmlNodeType.ATTRIBUTE) return false;
+                    if (t != XMQNodeType.ATTRIBUTE) return false;
                     if (prefix == null) return true;
                     XmlNs ns = ((XmlAttr)cur).ns();
                     return ns != null && uri.equals(ns.href());
                 }
                 if (axis == AXIS_NAMESPACE)
                 {
-                    return t == XmlNodeType.NAMESPACE;
+                    return t == XMQNodeType.NAMESPACE;
                 }
-                if (t != XmlNodeType.ELEMENT) return false;
+                if (t != XMQNodeType.ELEMENT) return false;
                 if (prefix == null) return true;
                 {
                     XmlNs ns = ((XmlElement)cur).ns();
@@ -674,7 +676,7 @@ abstract class XPathExpr
             case NODE_TEST_NAME:
                 if (axis == AXIS_ATTRIBUTE)
                 {
-                    if (t != XmlNodeType.ATTRIBUTE) return false;
+                    if (t != XMQNodeType.ATTRIBUTE) return false;
                     XmlAttr a = (XmlAttr)cur;
                     if (!name.equals(a.name())) return false;
                     XmlNs ns = a.ns();
@@ -683,11 +685,11 @@ abstract class XPathExpr
                 }
                 if (axis == AXIS_NAMESPACE)
                 {
-                    if (t != XmlNodeType.NAMESPACE) return false;
+                    if (t != XMQNodeType.NAMESPACE) return false;
                     String p = ((XPathNamespaceNode)cur).prefix();
                     return p != null && p.equals(name);
                 }
-                if (t != XmlNodeType.ELEMENT) return false;
+                if (t != XMQNodeType.ELEMENT) return false;
                 {
                     XmlElement e = (XmlElement)cur;
                     if (!name.equals(e.name())) return false;

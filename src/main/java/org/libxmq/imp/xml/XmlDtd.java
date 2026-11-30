@@ -23,15 +23,21 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
+import org.libxmq.XMQDtd;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.libxmq.XMQEntityDecl;
 
 /**
  * A document type definition, ie the &lt;!DOCTYPE name ...&gt; declaration
  * with its internal subset. The declarations of the internal subset are
  * the children of this node.
  */
-public class XmlDtd extends XmlNode
+public class XmlDtd extends XmlNode implements XMQDtd
 {
     String external_id_;
     String system_id_;
@@ -57,9 +63,9 @@ public class XmlDtd extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.DTD;
+        return XMQNodeType.DTD;
     }
 
     /**
@@ -86,15 +92,16 @@ public class XmlDtd extends XmlNode
      * @param e The declaration.
      * @return The declaration, or null if it was already declared.
      */
-    public XmlEntityDecl addEntity(XmlEntityDecl e)
+    public XmlEntityDecl addEntity(XMQEntityDecl e)
     {
-        Map<String, XmlEntityDecl> m = (e.etype() == XmlEntityDecl.INTERNAL_PARAMETER
-                                        || e.etype() == XmlEntityDecl.EXTERNAL_PARAMETER) ? pentities_ : entities_;
-        if (m.containsKey(e.name())) return null;
-        m.put(e.name(), e);
-        appendRaw(e);
+        XmlEntityDecl c = (XmlEntityDecl)e;
+        Map<String, XmlEntityDecl> m = (c.etype() == XmlEntityDecl.INTERNAL_PARAMETER
+                                        || c.etype() == XmlEntityDecl.EXTERNAL_PARAMETER) ? pentities_ : entities_;
+        if (m.containsKey(c.name())) return null;
+        m.put(c.name(), c);
+        appendRaw(c);
         num_decls_++;
-        return e;
+        return c;
     }
 
     /**

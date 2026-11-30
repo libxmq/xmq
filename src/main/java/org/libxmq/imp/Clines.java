@@ -5,7 +5,7 @@ package org.libxmq.imp;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 
 /**
  * Print the xmq DOM as clines, one /path/to/node="value" per line, a port of
@@ -38,7 +38,7 @@ final class Clines
             xpath(b, node.parent());
             b.append('/');
         }
-        if (node.type() == XmlNodeType.ELEMENT) b.append(node.name());
+        if (node.type() == XMQNodeType.ELEMENT) b.append(node.name());
     }
 
     static void node(StringBuilder b, XmlNode node)
@@ -47,7 +47,7 @@ final class Clines
         {
             for (XmlAttr a : e.attributes()) attr(b, e, a);
         }
-        if (node.type() == XmlNodeType.TEXT || node.type() == XmlNodeType.CDATA)
+        if (node.type() == XMQNodeType.TEXT || node.type() == XMQNodeType.CDATA)
         {
             xpath(b, node.parent());
             b.append("=\"").append(JsonPrinter.quote(node.content(), false)).append("\"\n");
@@ -56,7 +56,7 @@ final class Clines
         {
             for (XmlNode i = node.firstChild(); i != null; i = i.next()) node(b, i);
         }
-        else if (node.type() == XmlNodeType.ELEMENT)
+        else if (node.type() == XMQNodeType.ELEMENT)
         {
             xpath(b, node);
             b.append("=\"\"\n");

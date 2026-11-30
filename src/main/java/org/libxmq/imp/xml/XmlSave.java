@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * Serializes the xmq DOM as xml. This is a port of the libxml2
  * (Copyright (C) 1998-2012 Daniel Veillard, MIT license) xmlsave.c
@@ -156,8 +158,8 @@ public final class XmlSave
                     {
                         for (XmlNode t = cur.firstChild(); t != null; t = t.next())
                         {
-                            if (t.type() == XmlNodeType.TEXT || t.type() == XmlNodeType.CDATA
-                                || t.type() == XmlNodeType.ENTITY_REF)
+                            if (t.type() == XMQNodeType.TEXT || t.type() == XMQNodeType.CDATA
+                                || t.type() == XMQNodeType.ENTITY_REF)
                             {
                                 format = 0;
                                 unformatted = cur;
@@ -228,7 +230,7 @@ public final class XmlSave
                     break;
                 }
                 cur = cur.parent();
-                if (cur.type() == XmlNodeType.ELEMENT)
+                if (cur.type() == XMQNodeType.ELEMENT)
                 {
                     if (level > 0) level--;
                     if (format == 1) indent();
@@ -273,7 +275,7 @@ public final class XmlSave
     static int xhtml_is_empty(XmlNode node)
     {
         if (node == null) return -1;
-        if (node.type() != XmlNodeType.ELEMENT) return 0;
+        if (node.type() != XMQNodeType.ELEMENT) return 0;
         XmlNs ns = ((XmlElement)node).ns();
         if (ns != null && !XHTML_NS.equals(ns.href())) return 0;
         if (node.firstChild() != null) return 0;
@@ -292,8 +294,8 @@ public final class XmlSave
     {
         for (XmlNode c = a.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.TEXT) attr_serialize_text(buf, c.content());
-            else if (c.type() == XmlNodeType.ENTITY_REF) buf.append('&').append(c.name()).append(';');
+            if (c.type() == XMQNodeType.TEXT) attr_serialize_text(buf, c.content());
+            else if (c.type() == XMQNodeType.ENTITY_REF) buf.append('&').append(c.name()).append(';');
         }
     }
 
@@ -370,14 +372,14 @@ public final class XmlSave
                 }
                 if (!e.attributes().isEmpty()) xhtml_attrs(e);
                 XmlNode parent = cur.parent();
-                if (parent != null && parent.type() == XmlNodeType.ELEMENT && parent.parent() != null
-                    && (parent.parent().type() == XmlNodeType.DOCUMENT || parent.parent().type() == XmlNodeType.HTML_DOCUMENT)
+                if (parent != null && parent.type() == XMQNodeType.ELEMENT && parent.parent() != null
+                    && (parent.parent().type() == XMQNodeType.DOCUMENT || parent.parent().type() == XMQNodeType.HTML_DOCUMENT)
                     && "head".equals(e.name()) && "html".equals(parent.name()))
                 {
                     XmlNode tmp;
                     for (tmp = cur.firstChild(); tmp != null; tmp = tmp.next())
                     {
-                        if ("meta".equals(tmp.name()) && tmp.type() == XmlNodeType.ELEMENT)
+                        if ("meta".equals(tmp.name()) && tmp.type() == XMQNodeType.ELEMENT)
                         {
                             XmlAttr he = XmlParser.findAttr((XmlElement)tmp, "http-equiv", null);
                             if (he != null && he.value().equalsIgnoreCase("Content-Type")) break;
@@ -431,7 +433,7 @@ public final class XmlSave
                     {
                         for (XmlNode t = first; t != null; t = t.next())
                         {
-                            if (t.type() == XmlNodeType.TEXT || t.type() == XmlNodeType.ENTITY_REF)
+                            if (t.type() == XMQNodeType.TEXT || t.type() == XMQNodeType.ENTITY_REF)
                             {
                                 unformatted = cur;
                                 format = 0;
@@ -483,7 +485,7 @@ public final class XmlSave
                     break;
                 }
                 cur = cur.parent();
-                if (cur.type() == XmlNodeType.ELEMENT)
+                if (cur.type() == XMQNodeType.ELEMENT)
                 {
                     if (level > 0) level--;
                     if (format == 1) indent();
@@ -666,11 +668,11 @@ public final class XmlSave
         buf.append(' ').append(a.fullName()).append("=\"");
         for (XmlNode c = a.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.TEXT)
+            if (c.type() == XMQNodeType.TEXT)
             {
                 attr_serialize_text(buf, c.content());
             }
-            else if (c.type() == XmlNodeType.ENTITY_REF)
+            else if (c.type() == XMQNodeType.ENTITY_REF)
             {
                 buf.append('&').append(c.name()).append(';');
             }

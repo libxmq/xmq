@@ -23,7 +23,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import org.libxmq.XMQAttr;
+import org.libxmq.XMQNS;
 
 /**
  * An attribute. Like in libxml2 the value is stored as children, text nodes
@@ -46,9 +49,9 @@ public class XmlAttr extends XmlNode implements XMQAttr
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.ATTRIBUTE;
+        return XMQNodeType.ATTRIBUTE;
     }
 
     /**
@@ -64,9 +67,9 @@ public class XmlAttr extends XmlNode implements XMQAttr
      * Set the namespace of the attribute.
      * @param ns The namespace or null.
      */
-    public void setNs(XmlNs ns)
+    public void setNs(XMQNS ns)
     {
-        ns_ = ns;
+        ns_ = (XmlNs)ns;
     }
 
     /**
@@ -90,7 +93,7 @@ public class XmlAttr extends XmlNode implements XMQAttr
         StringBuilder sb = new StringBuilder();
         for (XmlNode i = children_; i != null; i = i.next_)
         {
-            if (i.type() == XmlNodeType.ENTITY_REF) sb.append('&').append(i.name()).append(';');
+            if (i.type() == XMQNodeType.ENTITY_REF) sb.append('&').append(i.name()).append(';');
             else if (i.content() != null) sb.append(i.content());
         }
         return sb.toString();

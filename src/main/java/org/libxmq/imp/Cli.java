@@ -12,6 +12,8 @@ import java.util.List;
 import org.libxmq.OutputSettings;
 import org.libxmq.ParseException;
 import org.libxmq.XMQ;
+import org.libxmq.XMQElement;
+import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLAnalyzer;
 import org.libxmq.imp.ixml.earley.Earley;
 import org.libxmq.imp.ixml.earley.EarleyTrace;
@@ -23,7 +25,7 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlEntityRef;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlSave;
 import org.libxmq.imp.xml.XmlText;
 import org.libxmq.imp.xml.XmlTrim;
@@ -160,7 +162,7 @@ final class Cli
             b.append("Try 'xmq --help' for more information");
             throw fail(b.toString());
         }
-        for (XmlElement e : tree.rootElement().elements())
+        for (XMQElement e : tree.rootElement().elements())
         {
             switch (e.name())
             {
@@ -175,10 +177,10 @@ final class Cli
     }
 
     // The value attribute, null if not present (an empty value is "").
-    static String value(XmlElement e)
+    static String value(XMQElement e)
     {
-        XmlAttr a = e.attribute("value");
-        return a == null ? null : e.attributeValue("value");
+        if (e.attribute("value") == null) return null;
+        return e.attributeValue("value");
     }
 
     static String optionString(String name, String value)
@@ -243,7 +245,7 @@ final class Cli
         }
     }
 
-    void command(XmlElement e) throws Exit
+    void command(XMQElement e) throws Exit
     {
         Command c = new Command();
         c.name = e.attributeValue("name");
@@ -258,7 +260,7 @@ final class Cli
         }
         if (c.name.equals("to-json")) { c.compact = true; c.indent = 0; }
         if (c.name.equals("to-yaml")) c.indent = 2; // The default yaml output indentation.
-        for (XmlElement p : e.elements())
+        for (XMQElement p : e.elements())
         {
             if (c.name.equals("validate"))
             {
@@ -1011,7 +1013,7 @@ final class Cli
         XmlDocument out = new XmlDocument();
         XmlElement root = new XmlElement(name);
         out.setRootElement(root);
-        for (XmlNode n : doc.children())
+        for (XMQNode n : doc.children())
         {
             n.unlink();
             root.appendRaw(n);
@@ -1033,7 +1035,7 @@ final class Cli
             throw new Exit(1);
         }
         if (a == null) throw new Exit(1);
-        for (XmlNode n : a.children())
+        for (XMQNode n : a.children())
         {
             n.unlink();
             doc.appendRaw(n);
@@ -1101,7 +1103,7 @@ final class Cli
         {
             XmlNode next = i.next();
             if (next != null && i instanceof XmlText a && next instanceof XmlText b
-                && a.type() == XmlNodeType.TEXT && b.type() == XmlNodeType.TEXT)
+                && a.type() == XMQNodeType.TEXT && b.type() == XMQNodeType.TEXT)
             {
                 a.setContent(a.content() + b.content());
                 b.unlink();
@@ -1526,6 +1528,6 @@ final class Cli
     {
         if (n instanceof XmlEntityRef) b.append("<ENTITY>").append(n.name());
         else if (n instanceof XmlElement) for (XmlNode c = n.firstChild(); c != null; c = c.next()) text(b, c);
-        else if (n.type() == XmlNodeType.TEXT || n.type() == XmlNodeType.CDATA) b.append(n.content());
+        else if (n.type() == XMQNodeType.TEXT || n.type() == XMQNodeType.CDATA) b.append(n.content());
     }
 }

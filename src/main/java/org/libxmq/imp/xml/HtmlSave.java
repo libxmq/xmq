@@ -30,6 +30,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -103,7 +105,7 @@ public final class HtmlSave
                 XmlDtd dtd = d.intSubset();
                 for (XmlNode c = cur.children_; dtd == null && c != null; c = c.next_)
                 {
-                    if (c.type() == XmlNodeType.DTD) dtd = (XmlDtd)c;
+                    if (c.type() == XMQNodeType.DTD) dtd = (XmlDtd)c;
                 }
                 if (dtd != null) dtdDumpOutput(out, dtd);
                 if (cur.children_ != null)
@@ -152,7 +154,7 @@ public final class HtmlSave
                 XmlNode parent = cur.parent_;
                 if (format && next != null && info != null && !info.isinline())
                 {
-                    if (!isTextOrRef(next) && parent != null && parent.type() == XmlNodeType.ELEMENT &&
+                    if (!isTextOrRef(next) && parent != null && parent.type() == XMQNodeType.ELEMENT &&
                         !nameStartsWithP(parent))
                     {
                         out.append('\n');
@@ -204,7 +206,7 @@ public final class HtmlSave
                 }
                 is_raw = false;
                 cur = cur.parent_;
-                if (cur.type() == XmlNodeType.HTML_DOCUMENT || cur.type() == XmlNodeType.DOCUMENT)
+                if (cur.type() == XMQNodeType.HTML_DOCUMENT || cur.type() == XMQNodeType.DOCUMENT)
                 {
                     out.append('\n');
                 }
@@ -227,7 +229,7 @@ public final class HtmlSave
                     XmlNode parent = cur.parent_;
                     if (format && info != null && !info.isinline() && cn != null)
                     {
-                        if (!isTextOrRef(cn) && parent != null && parent.type() == XmlNodeType.ELEMENT &&
+                        if (!isTextOrRef(cn) && parent != null && parent.type() == XMQNodeType.ELEMENT &&
                             !nameStartsWithP(parent))
                         {
                             out.append('\n');
@@ -240,7 +242,7 @@ public final class HtmlSave
 
     private static boolean isTextOrRef(XmlNode n)
     {
-        return n.type() == XmlNodeType.TEXT || n.type() == XmlNodeType.ENTITY_REF;
+        return n.type() == XMQNodeType.TEXT || n.type() == XMQNodeType.ENTITY_REF;
     }
 
     private static boolean nameStartsWithP(XmlNode n)
@@ -259,7 +261,7 @@ public final class HtmlSave
     {
         for (XmlNode c = parent.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.ELEMENT && name.equalsIgnoreCase(c.name())) return c;
+            if (c.type() == XMQNodeType.ELEMENT && name.equalsIgnoreCase(c.name())) return c;
         }
         return null;
     }
@@ -316,7 +318,7 @@ public final class HtmlSave
     private static String simpleAttrValue(XmlAttr a)
     {
         XmlNode c = a.firstChild();
-        if (c != null && c.type() == XmlNodeType.TEXT && c.next() == null && c.content() != null) return c.content();
+        if (c != null && c.type() == XMQNodeType.TEXT && c.next() == null && c.content() != null) return c.content();
         return null;
     }
 
@@ -336,7 +338,7 @@ public final class HtmlSave
         for (XmlNode meta = head.firstChild(); meta != null; meta = meta.next())
         {
             // htmlParseMetaEncoding and htmlFindMetaEncodingAttr.
-            if (meta.type() != XmlNodeType.ELEMENT || !"meta".equalsIgnoreCase(meta.name())) continue;
+            if (meta.type() != XMQNodeType.ELEMENT || !"meta".equalsIgnoreCase(meta.name())) continue;
             XmlAttr attr = null, content_attr = null;
             boolean ct = false, is_content_type = false;
             for (XmlAttr a : ((XmlElement)meta).attributes())
@@ -448,13 +450,13 @@ public final class HtmlSave
              (name.equalsIgnoreCase("name") && "a".equalsIgnoreCase(oe.name())));
         for (XmlNode c = first; c != null; c = c.next_)
         {
-            if (c.type() == XmlNodeType.TEXT)
+            if (c.type() == XMQNodeType.TEXT)
             {
                 if (c.content() == null) continue;
                 if (is_uri) serializeUri(out, c.content());
                 else escape(out, c.content(), true);
             }
-            else if (c.type() == XmlNodeType.ENTITY_REF)
+            else if (c.type() == XMQNodeType.ENTITY_REF)
             {
                 out.append('&').append(c.name()).append(';');
             }
@@ -557,7 +559,7 @@ public final class HtmlSave
     /** The element description of an html element without a namespace, else null (xml_html_info). */
     private static XmlHtml.Element info(XmlNode n)
     {
-        if (n.type() != XmlNodeType.ELEMENT || ((XmlElement)n).ns() != null) return null;
+        if (n.type() != XMQNodeType.ELEMENT || ((XmlElement)n).ns() != null) return null;
         return XmlHtml.element(n.name());
     }
 }

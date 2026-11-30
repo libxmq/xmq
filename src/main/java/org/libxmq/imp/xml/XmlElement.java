@@ -23,9 +23,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 import org.libxmq.XMQElement;
+import org.libxmq.XMQAttr;
+import org.libxmq.XMQNS;
 
 /**
  * An element. Attributes are kept in source order. Namespace declarations
@@ -48,9 +52,9 @@ public class XmlElement extends XmlNode implements XMQElement
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.ELEMENT;
+        return XMQNodeType.ELEMENT;
     }
 
     /**
@@ -66,9 +70,9 @@ public class XmlElement extends XmlNode implements XMQElement
      * Set the namespace of the element.
      * @param ns The namespace or null.
      */
-    public void setNs(XmlNs ns)
+    public void setNs(XMQNS ns)
     {
-        ns_ = ns;
+        ns_ = (XmlNs)ns;
     }
 
     /**
@@ -135,13 +139,14 @@ public class XmlElement extends XmlNode implements XMQElement
      * @param a The attribute.
      * @return The attribute.
      */
-    public XmlAttr addAttribute(XmlAttr a)
+    public XmlAttr addAttribute(XMQAttr a)
     {
-        if (a.parent_ instanceof XmlElement old) old.attributes_.remove(a);
-        a.parent_ = this;
-        a.setDocRecursive(doc_);
-        attributes_.add(a);
-        return a;
+        XmlAttr c = (XmlAttr)a;
+        if (c.parent_ instanceof XmlElement old) old.attributes_.remove(c);
+        c.parent_ = this;
+        c.setDocRecursive(doc_);
+        attributes_.add(c);
+        return c;
     }
 
     /**
@@ -165,9 +170,10 @@ public class XmlElement extends XmlNode implements XMQElement
      * Remove an attribute.
      * @param a The attribute to remove.
      */
-    public void removeAttribute(XmlAttr a)
+    public void removeAttribute(XMQAttr a)
     {
-        if (attributes_.remove(a)) a.parent_ = null;
+        XmlAttr c = (XmlAttr)a;
+        if (attributes_.remove(c)) c.parent_ = null;
     }
 
     /**
@@ -213,9 +219,9 @@ public class XmlElement extends XmlNode implements XMQElement
      * Returns the element children.
      * @return A new list of the child elements.
      */
-    public List<XmlElement> elements()
+    public List<XMQElement> elements()
     {
-        List<XmlElement> l = new ArrayList<>();
+        List<XMQElement> l = new ArrayList<>();
         for (XmlNode i = children_; i != null; i = i.next_)
         {
             if (i instanceof XmlElement e) l.add(e);

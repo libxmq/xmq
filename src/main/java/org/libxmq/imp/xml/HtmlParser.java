@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -276,7 +278,7 @@ public final class HtmlParser
 
     private static boolean isKind(XmlNode n, boolean cdata)
     {
-        return n.type() == (cdata ? XmlNodeType.CDATA : XmlNodeType.TEXT);
+        return n.type() == (cdata ? XMQNodeType.CDATA : XMQNodeType.TEXT);
     }
 
     /** xmlSAX2Text: append text or cdata to the current node, merging with the previous node of the same kind. */
@@ -461,16 +463,16 @@ public final class HtmlParser
         XmlElement node = current();
         if (node == null) return 0;
         // The last child as libxml2 sees it, pending text included, comments skipped.
-        XmlNodeType last;
+        XMQNodeType last;
         String last_name = null;
         if (has_text && text_parent == node)
         {
-            last = text_is_cdata ? XmlNodeType.CDATA : XmlNodeType.TEXT;
+            last = text_is_cdata ? XMQNodeType.CDATA : XMQNodeType.TEXT;
         }
         else
         {
             XmlNode l = node.lastChild();
-            while (l != null && l.type() == XmlNodeType.COMMENT) l = l.prev();
+            while (l != null && l.type() == XMQNodeType.COMMENT) l = l.prev();
             last = l == null ? null : l.type();
             if (l != null) last_name = l.name();
         }
@@ -479,7 +481,7 @@ public final class HtmlParser
             // Keep ws in constructs like ...<b> </b>... for all tags "b" allowing PCDATA.
             if (XmlHtml.allowsPcdata(cn)) return 0;
         }
-        else if (last == XmlNodeType.TEXT)
+        else if (last == XMQNodeType.TEXT)
         {
             return 0;
         }

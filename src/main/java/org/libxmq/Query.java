@@ -33,7 +33,7 @@ import org.libxmq.imp.xml.XPathException;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 
 import org.libxmq.imp.Util;
 
@@ -488,7 +488,7 @@ public class Query
             StringBuilder sb = new StringBuilder();
             for (XmlNode i = e.firstChild(); i != null; i = i.next())
             {
-                if (i.type() == XmlNodeType.TEXT || i.type() == XmlNodeType.CDATA) sb.append(i.content());
+                if (i.type() == XMQNodeType.TEXT || i.type() == XMQNodeType.CDATA) sb.append(i.content());
             }
             text = sb.toString();
         }

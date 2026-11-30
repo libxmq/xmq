@@ -28,7 +28,7 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDtd;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlSave;
 
@@ -464,7 +464,7 @@ public class XMQPrinter
     /** Mirrors C is_single_empty_text_node. */
     static boolean is_single_empty_text_node(XmlNode node)
     {
-        if (node.type() != XmlNodeType.TEXT) return false;
+        if (node.type() != XMQNodeType.TEXT) return false;
         String c = node.content();
         return c == null || c.isEmpty();
     }
@@ -1676,25 +1676,25 @@ public class XMQPrinter
     /** Mirrors C is_element_node. */
     static boolean is_element_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.ELEMENT;
+        return node.type() == XMQNodeType.ELEMENT;
     }
 
     /** Mirrors C is_content_node: a text or cdata node. */
     static boolean is_content_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.TEXT || node.type() == XmlNodeType.CDATA;
+        return node.type() == XMQNodeType.TEXT || node.type() == XMQNodeType.CDATA;
     }
 
     /** Mirrors C is_pi_node. */
     static boolean is_pi_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.PI;
+        return node.type() == XMQNodeType.PI;
     }
 
     /** Mirrors C is_doctype_node. */
     static boolean is_doctype_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.DTD;
+        return node.type() == XMQNodeType.DTD;
     }
 
     /** Mirrors C is_key_value_node.
@@ -1711,7 +1711,7 @@ public class XMQPrinter
         // Multiple text or entity nodes.
         for (XmlNode i = from; i != null; i = i.next())
         {
-            if (i.type() != XmlNodeType.TEXT && i.type() != XmlNodeType.ENTITY_REF) return false;
+            if (i.type() != XMQNodeType.TEXT && i.type() != XMQNodeType.ENTITY_REF) return false;
         }
         return true;
     }
@@ -1719,7 +1719,7 @@ public class XMQPrinter
     /** Mirrors C is_entity_node. */
     static boolean is_entity_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.ENTITY_REF;
+        return node.type() == XMQNodeType.ENTITY_REF;
     }
 
     /**
@@ -1794,7 +1794,7 @@ public class XMQPrinter
     /** Mirrors C is_comment_node. */
     static boolean is_comment_node(XmlNode node)
     {
-        return node.type() == XmlNodeType.COMMENT;
+        return node.type() == XMQNodeType.COMMENT;
     }
 
     /**

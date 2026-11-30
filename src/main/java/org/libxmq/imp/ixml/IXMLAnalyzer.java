@@ -8,6 +8,7 @@ import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlText;
+import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLGrammar.Rule;
 import org.libxmq.imp.ixml.IXMLGrammar.Term;
 import org.libxmq.imp.ixml.earley.Earley;
@@ -579,11 +580,11 @@ public final class IXMLAnalyzer {
     private static void wrap(Frame o, String name) {
         Element target = o.lr_target;
         Element w = new Element(name);
-        List<XmlNode> children = target.children();
+        List<XMQNode> children = target.children();
         int from = o.lr_children;
         if (o.lr_text_len >= 0 && from > 0) {
             // Text added after the mark may have been merged into the last text node.
-            XmlNode t = children.get(from - 1);
+            XMQNode t = children.get(from - 1);
             String c = t.content();
             if (c.length() > o.lr_text_len) {
                 t.setContent(c.substring(0, o.lr_text_len));
@@ -591,7 +592,7 @@ public final class IXMLAnalyzer {
             }
         }
         for (int i = from; i < children.size(); i++) {
-            XmlNode n = children.get(i);
+            XMQNode n = children.get(i);
             n.unlink();
             w.appendRaw(n);
         }

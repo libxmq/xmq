@@ -23,7 +23,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import org.libxmq.XMQDoc;
+import org.libxmq.XMQElement;
+import org.libxmq.XMQDtd;
 
 /**
  * A document. The children are the top level nodes: the dtd (if any),
@@ -60,9 +64,9 @@ public class XmlDocument extends XmlNode implements XMQDoc
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return html_ ? XmlNodeType.HTML_DOCUMENT : XmlNodeType.DOCUMENT;
+        return html_ ? XMQNodeType.HTML_DOCUMENT : XMQNodeType.DOCUMENT;
     }
 
     /**
@@ -101,7 +105,7 @@ public class XmlDocument extends XmlNode implements XMQDoc
      * libxml2 xmlDocSetRootElement.
      * @param e The new root.
      */
-    public void setRootElement(XmlElement e)
+    public void setRootElement(XMQElement e)
     {
         XmlElement old = rootElement();
         if (old == e) return;
@@ -130,34 +134,35 @@ public class XmlDocument extends XmlNode implements XMQDoc
      * the first element of an xml document (or last if there is no element).
      * @param dtd The dtd.
      */
-    public void setIntSubset(XmlDtd dtd)
+    public void setIntSubset(XMQDtd dtd)
     {
-        if (int_subset_ != null && int_subset_ != dtd && int_subset_.parent_ == this)
+        XmlDtd c = (XmlDtd)dtd;
+        if (int_subset_ != null && int_subset_ != c && int_subset_.parent_ == this)
         {
             int_subset_.unlink();
         }
-        int_subset_ = dtd;
-        if (dtd == null) return;
-        if (dtd.parent_ == null)
+        int_subset_ = c;
+        if (c == null) return;
+        if (c.parent_ == null)
         {
             if (children_ == null)
             {
-                appendRaw(dtd);
+                appendRaw(c);
             }
             else if (html_)
             {
-                children_.addPrevSibling(dtd);
+                children_.addPrevSibling(c);
             }
             else
             {
                 XmlNode next = children_;
-                while (next != null && next.type() != XmlNodeType.ELEMENT) next = next.next_;
-                if (next == null) appendRaw(dtd);
-                else next.addPrevSibling(dtd);
+                while (next != null && next.type() != XMQNodeType.ELEMENT) next = next.next_;
+                if (next == null) appendRaw(c);
+                else next.addPrevSibling(c);
             }
-            int_subset_ = dtd;
+            int_subset_ = c;
         }
-        dtd.setDocRecursive(this);
+        c.setDocRecursive(this);
     }
 
     /**

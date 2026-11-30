@@ -12,7 +12,7 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDtd;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
+import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlSave;
 import org.libxmq.imp.xml.XmlText;
@@ -54,10 +54,10 @@ public class JsonPrinter extends XMQPrinter
         XmlNode node;
         for (node = first; node != null && node != last; node = node.next())
         {
-            if (node instanceof XmlDtd || node.type() == XmlNodeType.COMMENT)
+            if (node instanceof XmlDtd || node.type() == XMQNodeType.COMMENT)
             {
                 pre.add(node);
-                if (node.type() == XmlNodeType.COMMENT) ps.pre_post_num_comments_total++;
+                if (node.type() == XMQNodeType.COMMENT) ps.pre_post_num_comments_total++;
                 continue;
             }
             break;
@@ -65,7 +65,7 @@ public class JsonPrinter extends XMQPrinter
         first = node;
         for (node = last; node != null && node != first; node = node.prev())
         {
-            if (node.type() == XmlNodeType.COMMENT)
+            if (node.type() == XMQNodeType.COMMENT)
             {
                 post.add(node);
                 ps.pre_post_num_comments_total++;
@@ -107,12 +107,12 @@ public class JsonPrinter extends XMQPrinter
 
     static boolean is_content(XmlNode n)
     {
-        return n.type() == XmlNodeType.TEXT || n.type() == XmlNodeType.CDATA;
+        return n.type() == XMQNodeType.TEXT || n.type() == XMQNodeType.CDATA;
     }
 
     static boolean is_entity(XmlNode n)
     {
-        return n.type() == XmlNodeType.ENTITY_REF;
+        return n.type() == XMQNodeType.ENTITY_REF;
     }
 
     static String content(XmlNode n)
@@ -142,7 +142,7 @@ public class JsonPrinter extends XMQPrinter
         StringBuilder b = new StringBuilder();
         for (XmlNode c = a.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.ENTITY_REF) b.append("&").append(c.name()).append(";");
+            if (c.type() == XMQNodeType.ENTITY_REF) b.append("&").append(c.name()).append(";");
             else if (c.content() != null) b.append(c.content());
         }
         return b.toString();
@@ -184,7 +184,7 @@ public class JsonPrinter extends XMQPrinter
         if (from == null) return false;
         for (XmlNode i = from; i != null; i = i.next())
         {
-            if (i.type() != XmlNodeType.TEXT && i.type() != XmlNodeType.ENTITY_REF) return false;
+            if (i.type() != XMQNodeType.TEXT && i.type() != XMQNodeType.ENTITY_REF) return false;
         }
         return true;
     }
@@ -308,7 +308,7 @@ public class JsonPrinter extends XMQPrinter
 
     void print_node(XMQPrintState ps, XmlNode container, XmlNode node, int total, int used)
     {
-        if (node.type() == XmlNodeType.COMMENT)
+        if (node.type() == XMQNodeType.COMMENT)
         {
             print_comment_node(ps, node, false, total, used);
             return;
@@ -658,7 +658,7 @@ public class JsonPrinter extends XMQPrinter
     // like fixup_json and xml_collapse_text in C.
     static void fixup_json(XmlNode node)
     {
-        if (node.type() == XmlNodeType.ELEMENT)
+        if (node.type() == XMQNodeType.ELEMENT)
         {
             String collapsed = collapse_text(node);
             if (collapsed != null)
@@ -686,8 +686,8 @@ public class JsonPrinter extends XMQPrinter
         int num_text = 0, num_entities = 0;
         for (XmlNode i = node.firstChild(); i != null; i = i.next())
         {
-            if (i.type() != XmlNodeType.TEXT && i.type() != XmlNodeType.ENTITY_REF) return null;
-            if (i.type() == XmlNodeType.TEXT)
+            if (i.type() != XMQNodeType.TEXT && i.type() != XMQNodeType.ENTITY_REF) return null;
+            if (i.type() == XMQNodeType.TEXT)
             {
                 num_text++;
                 continue;
@@ -702,7 +702,7 @@ public class JsonPrinter extends XMQPrinter
         StringBuilder b = new StringBuilder();
         for (XmlNode i = node.firstChild(); i != null; i = i.next())
         {
-            if (i.type() == XmlNodeType.TEXT)
+            if (i.type() == XMQNodeType.TEXT)
             {
                 b.append(i.content());
                 continue;

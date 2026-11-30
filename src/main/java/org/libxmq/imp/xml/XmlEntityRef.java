@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * An entity reference, eg &amp;copy; The reference is kept as a node in the
  * DOM, the entity is never expanded into the document.
@@ -39,9 +41,9 @@ public class XmlEntityRef extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.ENTITY_REF;
+        return XMQNodeType.ENTITY_REF;
     }
 
     /**

@@ -23,13 +23,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * An element, attribute list or notation declaration in a dtd. The
  * declaration is stored as normalized source text, eg &lt;!ELEMENT a (b|c)*&gt;
  */
 public class XmlDtdDecl extends XmlNode
 {
-    final XmlNodeType type_;
+    final XMQNodeType type_;
     final String text_;
 
     /**
@@ -38,7 +40,7 @@ public class XmlDtdDecl extends XmlNode
      * @param name The declared name.
      * @param text The full normalized declaration text.
      */
-    public XmlDtdDecl(XmlNodeType type, String name, String text)
+    public XmlDtdDecl(XMQNodeType type, String name, String text)
     {
         super(name);
         type_ = type;
@@ -46,7 +48,7 @@ public class XmlDtdDecl extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
         return type_;
     }

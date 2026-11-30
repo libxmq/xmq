@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -105,7 +107,7 @@ public final class XmlDomApi
     {
         for (XmlNode c = dom.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.ELEMENT) return c;
+            if (c.type() == XMQNodeType.ELEMENT) return c;
         }
         return null;
     }
@@ -589,7 +591,7 @@ public final class XmlDomApi
      */
     public static String nodeStringValue(XmlNode n)
     {
-        if (hasChildContent(n) || n.type() == XmlNodeType.ENTITY_REF) return n.textContent();
+        if (hasChildContent(n) || n.type() == XMQNodeType.ENTITY_REF) return n.textContent();
         String c = n.content();
         return c == null ? "" : c;
     }
@@ -707,7 +709,7 @@ public final class XmlDomApi
     public static XmlNode nodeAddChild(XmlNode parent, XmlNode child)
     {
         XmlNode last = parent.last_;
-        if (child.type() == XmlNodeType.TEXT && last != null && last != child && last.type() == XmlNodeType.TEXT)
+        if (child.type() == XMQNodeType.TEXT && last != null && last != child && last.type() == XMQNodeType.TEXT)
         {
             String c = child.content();
             nodeAppendContent(last, c == null ? "" : c);
@@ -871,7 +873,7 @@ public final class XmlDomApi
         }
         default -> throw new IllegalArgumentException("Cannot copy " + node.type());
         }
-        if (n.name_ == null || node.type() == XmlNodeType.TEXT) n.name_ = node.name_;
+        if (n.name_ == null || node.type() == XMQNodeType.TEXT) n.name_ = node.name_;
         n.line_ = node.line_;
         n.doc_ = dom;
         if (deep)

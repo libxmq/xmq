@@ -21,13 +21,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 */
 
-package org.libxmq.imp.xml;
+package org.libxmq;
 
 /**
  * The node types of the xmq DOM. They mirror the libxml2 xmlElementType
  * values that xmq uses, since the xmq DOM is modelled after libxml2.
  */
-public enum XmlNodeType
+public enum XMQNodeType
 {
     /** An element, eg &lt;a&gt;. */
     ELEMENT,

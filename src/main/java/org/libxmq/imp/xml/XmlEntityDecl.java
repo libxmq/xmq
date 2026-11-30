@@ -23,10 +23,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
+import org.libxmq.XMQEntityDecl;
+
 /**
  * An entity declaration in a dtd, eg &lt;!ENTITY copy "&amp;#169;"&gt;
  */
-public class XmlEntityDecl extends XmlNode
+public class XmlEntityDecl extends XmlNode implements XMQEntityDecl
 {
     /** libxml2 XML_INTERNAL_GENERAL_ENTITY */
     public static final int INTERNAL_GENERAL = 1;
@@ -67,9 +71,9 @@ public class XmlEntityDecl extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.ENTITY_DECL;
+        return XMQNodeType.ENTITY_DECL;
     }
 
     /**

@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -156,12 +158,12 @@ public final class XmlEntityExpander
         while (c != null)
         {
             XmlNode next = c.next();
-            if (c.type() == XmlNodeType.ENTITY_REF)
+            if (c.type() == XMQNodeType.ENTITY_REF)
             {
                 XmlEntityDecl decl = expandable(c.name());
                 if (decl != null) expandRef(c, decl);
             }
-            else if (c.type() == XmlNodeType.ELEMENT)
+            else if (c.type() == XMQNodeType.ELEMENT)
             {
                 expandChildren(c);
             }
@@ -212,7 +214,7 @@ public final class XmlEntityExpander
     {
         for (XmlNode d = doc_.intSubset().firstChild(); d != null; d = d.next())
         {
-            if (d.type() != XmlNodeType.ATTRIBUTE_DECL) continue;
+            if (d.type() != XMQNodeType.ATTRIBUTE_DECL) continue;
             // The declaration is "<!ATTLIST element attr type ...".
             String t = ((XmlDtdDecl)d).text();
             if (t == null || !t.startsWith("<!ATTLIST ")) continue;
@@ -238,7 +240,7 @@ public final class XmlEntityExpander
         while (c != null)
         {
             XmlNode next = c.next();
-            if (c.type() != XmlNodeType.TEXT)
+            if (c.type() != XMQNodeType.TEXT)
             {
                 if (pending_space) c.addPrevSibling(new XmlText(" "));
                 pending_space = false;
@@ -272,7 +274,7 @@ public final class XmlEntityExpander
         boolean any = false;
         for (XmlNode c = a.firstChild(); c != null; c = c.next())
         {
-            if (c.type() == XmlNodeType.ENTITY_REF && expandable(c.name()) != null) any = true;
+            if (c.type() == XMQNodeType.ENTITY_REF && expandable(c.name()) != null) any = true;
         }
         if (!any) return;
         StringBuilder out = new StringBuilder();
@@ -281,12 +283,12 @@ public final class XmlEntityExpander
         {
             XmlNode next = c.next();
             XmlEntityDecl decl = null;
-            if (c.type() == XmlNodeType.TEXT)
+            if (c.type() == XMQNodeType.TEXT)
             {
                 if (c.content() != null) out.append(c.content());
                 c.unlink();
             }
-            else if (c.type() == XmlNodeType.ENTITY_REF && (decl = expandable(c.name())) != null)
+            else if (c.type() == XMQNodeType.ENTITY_REF && (decl = expandable(c.name())) != null)
             {
                 c.unlink();
                 expandAttrEntity(out, decl);
@@ -361,9 +363,9 @@ public final class XmlEntityExpander
         while (c != null)
         {
             XmlNode next = c.next();
-            if (c.type() == XmlNodeType.TEXT)
+            if (c.type() == XMQNodeType.TEXT)
             {
-                while (next != null && next.type() == XmlNodeType.TEXT)
+                while (next != null && next.type() == XMQNodeType.TEXT)
                 {
                     c.setContent((c.content() == null ? "" : c.content()) + (next.content() == null ? "" : next.content()));
                     XmlNode nn = next.next();
@@ -371,7 +373,7 @@ public final class XmlEntityExpander
                     next = nn;
                 }
             }
-            else if (c.type() == XmlNodeType.ELEMENT)
+            else if (c.type() == XMQNodeType.ELEMENT)
             {
                 mergeText(c);
             }

@@ -23,6 +23,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.List;
 import org.libxmq.XMQNode;
@@ -66,7 +68,7 @@ public abstract class XmlNode implements XMQNode
      * Returns the type of this node.
      * @return The node type.
      */
-    public abstract XmlNodeType type();
+    public abstract XMQNodeType type();
 
     /**
      * Returns the name of the node. For an element or attribute this is the
@@ -175,9 +177,9 @@ public abstract class XmlNode implements XMQNode
      * Returns a new list with the children of this node.
      * @return The children, an empty list if none.
      */
-    public List<XmlNode> children()
+    public List<XMQNode> children()
     {
-        List<XmlNode> l = new ArrayList<>();
+        List<XMQNode> l = new ArrayList<>();
         for (XmlNode n = children_; n != null; n = n.next_) l.add(n);
         return l;
     }
@@ -287,22 +289,23 @@ public abstract class XmlNode implements XMQNode
      * @param child The child to append, it is unlinked first.
      * @return The child.
      */
-    public XmlNode appendRaw(XmlNode child)
+    public XmlNode appendRaw(XMQNode child)
     {
-        child.unlink();
-        child.parent_ = this;
-        child.setDocRecursive(doc_);
+        XmlNode c = (XmlNode)child;
+        c.unlink();
+        c.parent_ = this;
+        c.setDocRecursive(doc_);
         if (last_ == null)
         {
-            children_ = last_ = child;
+            children_ = last_ = c;
         }
         else
         {
-            last_.next_ = child;
-            child.prev_ = last_;
-            last_ = child;
+            last_.next_ = c;
+            c.prev_ = last_;
+            last_ = c;
         }
-        return child;
+        return c;
     }
 
     /**
@@ -312,16 +315,17 @@ public abstract class XmlNode implements XMQNode
      * @param child The child to add.
      * @return The node holding the child content.
      */
-    public XmlNode addChild(XmlNode child)
+    public XmlNode addChild(XMQNode child)
     {
-        if (child.type() == XmlNodeType.TEXT && last_ != null && last_.type() == XmlNodeType.TEXT
-            && last_.name_ == null && child.name_ == null)
+        XmlNode c = (XmlNode)child;
+        if (c.type() == XMQNodeType.TEXT && last_ != null && last_.type() == XMQNodeType.TEXT
+            && last_.name_ == null && c.name_ == null)
         {
             XmlText t = (XmlText)last_;
-            t.setContent(t.content() + child.content());
+            t.setContent(t.content() + c.content());
             return t;
         }
-        return appendRaw(child);
+        return appendRaw(c);
     }
 
     /**
@@ -330,17 +334,18 @@ public abstract class XmlNode implements XMQNode
      * @param n The node to insert.
      * @return The inserted node.
      */
-    public XmlNode addPrevSibling(XmlNode n)
+    public XmlNode addPrevSibling(XMQNode n)
     {
-        n.unlink();
-        n.parent_ = parent_;
-        n.setDocRecursive(doc_);
-        n.next_ = this;
-        n.prev_ = prev_;
-        if (prev_ != null) prev_.next_ = n;
-        else if (parent_ != null) parent_.children_ = n;
-        prev_ = n;
-        return n;
+        XmlNode c = (XmlNode)n;
+        c.unlink();
+        c.parent_ = parent_;
+        c.setDocRecursive(doc_);
+        c.next_ = this;
+        c.prev_ = prev_;
+        if (prev_ != null) prev_.next_ = c;
+        else if (parent_ != null) parent_.children_ = c;
+        prev_ = c;
+        return c;
     }
 
     /**
@@ -349,17 +354,18 @@ public abstract class XmlNode implements XMQNode
      * @param n The node to insert.
      * @return The inserted node.
      */
-    public XmlNode addNextSibling(XmlNode n)
+    public XmlNode addNextSibling(XMQNode n)
     {
-        n.unlink();
-        n.parent_ = parent_;
-        n.setDocRecursive(doc_);
-        n.prev_ = this;
-        n.next_ = next_;
-        if (next_ != null) next_.prev_ = n;
-        else if (parent_ != null) parent_.last_ = n;
-        next_ = n;
-        return n;
+        XmlNode c = (XmlNode)n;
+        c.unlink();
+        c.parent_ = parent_;
+        c.setDocRecursive(doc_);
+        c.prev_ = this;
+        c.next_ = next_;
+        if (next_ != null) next_.prev_ = c;
+        else if (parent_ != null) parent_.last_ = c;
+        next_ = c;
+        return c;
     }
 
     /**
@@ -384,7 +390,7 @@ public abstract class XmlNode implements XMQNode
      * Replace this node with another node, like libxml2 xmlReplaceNode.
      * @param n The replacement.
      */
-    public void replaceWith(XmlNode n)
+    public void replaceWith(XMQNode n)
     {
         if (n == this) return;
         if (parent_ == null)

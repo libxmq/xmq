@@ -24,8 +24,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 package org.libxmq;
 
 import java.util.List;
-import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNodeType;
 
 /**
    Base of all nodes in the xmq DOM: documents, elements, attributes, text,
@@ -34,10 +32,7 @@ import org.libxmq.imp.xml.XmlNodeType;
    as nodes, and adding a text node next to another text node merges them.
 
    The implementation in org.libxmq.imp.xml, XmlNode, is the base class
-   implemented by all node classes and the concrete node types, like XMQNode
-   in xmq.h. Until the node types are in org.libxmq, the node like arguments,
-   and the elements of the lists, use the imp.xml types, while the returns
-   use the org.libxmq interfaces.
+   implemented by all node classes, like XMQNode in xmq.h.
 */
 public interface XMQNode
 {
@@ -45,7 +40,7 @@ public interface XMQNode
        Returns the type of this node.
        @return The node type.
      */
-    XmlNodeType type();
+    XMQNodeType type();
 
     /**
        Returns the name of the node. For an element or attribute this is the
@@ -83,18 +78,6 @@ public interface XMQNode
     XMQNode parent();
 
     /**
-       Returns the first child.
-       @return The first child or null.
-     */
-    XMQNode firstChild();
-
-    /**
-       Returns the last child.
-       @return The last child or null.
-     */
-    XMQNode lastChild();
-
-    /**
        Returns the next sibling.
        @return The next sibling or null.
      */
@@ -113,16 +96,22 @@ public interface XMQNode
     XMQDoc doc();
 
     /**
-       Returns true if this node has children.
-       @return True if there is at least one child.
+       Returns the first child.
+       @return The first child or null.
      */
-    boolean hasChildren();
+    XMQNode firstChild();
+
+    /**
+       Returns the last child.
+       @return The last child or null.
+     */
+    XMQNode lastChild();
 
     /**
        Returns a new list with the children of this node.
        @return The children, an empty list if none.
      */
-    List<XmlNode> children();
+    List<XMQNode> children();
 
     /**
        Returns the number of children.
@@ -159,7 +148,7 @@ public interface XMQNode
        @param child The child to append, it is unlinked first.
        @return The child.
      */
-    XMQNode appendRaw(XmlNode child);
+    XMQNode appendRaw(XMQNode child);
 
     /**
        Add a child like xmqAddChild. If the child is a text node and the
@@ -168,7 +157,7 @@ public interface XMQNode
        @param child The child to add.
        @return The node holding the child content.
      */
-    XMQNode addChild(XmlNode child);
+    XMQNode addChild(XMQNode child);
 
     /**
        Insert a sibling before this node, like xmqAddPrevSibling (but without
@@ -176,7 +165,7 @@ public interface XMQNode
        @param n The node to insert.
        @return The inserted node.
      */
-    XMQNode addPrevSibling(XmlNode n);
+    XMQNode addPrevSibling(XMQNode n);
 
     /**
        Insert a sibling after this node, like xmqAddNextSibling (but without
@@ -184,7 +173,7 @@ public interface XMQNode
        @param n The node to insert.
        @return The inserted node.
      */
-    XMQNode addNextSibling(XmlNode n);
+    XMQNode addNextSibling(XMQNode n);
 
     /**
        Remove this node from its parent and siblings, like xmqUnlinkNode.
@@ -195,7 +184,7 @@ public interface XMQNode
        Replace this node with another node, like xmqReplaceNode.
        @param n The replacement.
      */
-    void replaceWith(XmlNode n);
+    void replaceWith(XMQNode n);
 
     /**
        Returns the full name, ie prefix:name if the node has a namespace with

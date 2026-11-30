@@ -4,6 +4,8 @@
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 /**
  * A namespace node, created when the xpath namespace axis is traversed.
  *
@@ -36,9 +38,9 @@ public final class XPathNamespaceNode extends XmlNode
     }
 
     @Override
-    public XmlNodeType type()
+    public XMQNodeType type()
     {
-        return XmlNodeType.NAMESPACE;
+        return XMQNodeType.NAMESPACE;
     }
 
     /**

@@ -26,6 +26,8 @@ THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNodeType;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -351,7 +353,7 @@ final class XPathContext
         Map<String, java.util.Set<String>> m = new HashMap<>();
         for (XmlNode n = dtd.firstChild(); n != null; n = n.next())
         {
-            if (n.type() == XmlNodeType.ATTRIBUTE_DECL && n instanceof XmlDtdDecl)
+            if (n.type() == XMQNodeType.ATTRIBUTE_DECL && n instanceof XmlDtdDecl)
             {
                 parseAttlist(((XmlDtdDecl)n).text(), m);
             }
