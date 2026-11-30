@@ -23,6 +23,8 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 - Binaries land in `build/x86_64-pc-linux-gnu/release/` (`build/default`
   is a symlink to it). `make` builds the release; `make xmqj` builds
   `build/xmqj`.
+- `mvn clean` deletes the whole shared `build/` directory, including the C
+  build. After it, run `./configure` and `make` to restore them.
 - `src/main/c/xmq.c` is an amalgamation: it `#include`s `parts/*.c` at the
   bottom. Shared prototypes go in `parts/xmq_internals.h`. A static helper
   must be defined, or forward declared, before its first use in the

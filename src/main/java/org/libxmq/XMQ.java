@@ -123,7 +123,7 @@ public class XMQ
        @return The document.
        @throws ParseException if the buffer cannot be parsed as xmq.
      */
-    public static XmlDocument of(String s) throws ParseException
+    public static XMQDoc of(String s) throws ParseException
     {
         return new XMQ().parseBuffer(s, new InputSettings());
     }

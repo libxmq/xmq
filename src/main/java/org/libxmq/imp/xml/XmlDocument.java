@@ -23,13 +23,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQDoc;
+
 /**
  * A document. The children are the top level nodes: the dtd (if any),
  * comments, processing instructions and the root element. Unlike many
  * java DOMs, a document can also have text and multiple elements at the
  * top level, which xmq needs to represent xmq content with multiple roots.
  */
-public class XmlDocument extends XmlNode
+public class XmlDocument extends XmlNode implements XMQDoc
 {
     boolean html_;
     XmlDtd int_subset_;
