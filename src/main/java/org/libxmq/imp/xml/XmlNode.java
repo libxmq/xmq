@@ -25,6 +25,7 @@ package org.libxmq.imp.xml;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.libxmq.XMQNode;
 
 /**
  * Base class of all nodes in the xmq DOM.
@@ -35,7 +36,7 @@ import java.util.List;
  * parent/children/last/next/prev pointers, entity references are kept as
  * nodes, and adding a text node next to another text node merges them.
  */
-public abstract class XmlNode
+public abstract class XmlNode implements XMQNode
 {
     XmlNode parent_;
     XmlNode children_;

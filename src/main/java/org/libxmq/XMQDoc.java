@@ -35,10 +35,10 @@ import org.libxmq.imp.xml.XmlEntityDecl;
    content with multiple roots.
 
    The implementation in org.libxmq.imp.xml, XmlDocument, implements this
-   interface. The methods that return node types use the imp.xml types until
+   interface. The methods that use node types use the imp.xml types until
    there are interfaces for them in org.libxmq.
 */
-public interface XMQDoc
+public interface XMQDoc extends XMQNode
 {
     /**
        Returns true if this is an html document.
@@ -56,7 +56,7 @@ public interface XMQDoc
        Returns the root element, ie the first top level element.
        @return The root element or null.
      */
-    XmlElement rootElement();
+    XMQElement rootElement();
 
     /**
        Set the root element, replacing any existing root element, like

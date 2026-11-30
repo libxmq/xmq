@@ -23,12 +23,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQAttr;
+
 /**
  * An attribute. Like in libxml2 the value is stored as children, text nodes
  * and entity references, so that entity references in attribute values
  * survive parsing and printing.
  */
-public class XmlAttr extends XmlNode
+public class XmlAttr extends XmlNode implements XMQAttr
 {
     XmlNs ns_;
 

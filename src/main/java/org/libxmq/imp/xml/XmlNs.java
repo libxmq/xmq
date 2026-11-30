@@ -23,12 +23,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq.imp.xml;
 
+import org.libxmq.XMQNS;
+
 /**
  * A namespace, like the libxml2 xmlNs struct. A namespace is declared on an
  * element (the nsDef list) and referenced by elements and attributes using it.
  * A prefix of null is the default namespace.
  */
-public class XmlNs
+public class XmlNs implements XMQNS
 {
     String href_;
     String prefix_;

@@ -152,3 +152,14 @@ selection_iterator examples in C and Java, tests test_007_selection.c and
 tests/java/SelectionTests.java; XMQSelection for javascript is still a TODO.
 Commits 3f34cdc8, 154c2c95, a8ebc19f, a50d4b0e, cc21d00e, 544fed66, and the
 xmqOf rename on top of that.
+
+## 2026-11-30: XMQDoc, XMQNode, XMQElement, XMQAttr and XMQNS interfaces
+
+Owner: the XML interfaces, XMQNode and so on, should live in org.libxmq, with
+the implementations in org.libxmq.imp.xml, like XMQDoc extends XMQNode.
+New in org.libxmq: XMQNode, the base of all nodes, XMQElement, XMQAttr and
+XMQNS for namespaces, and the existing XMQDoc now extends XMQNode and its
+rootElement is a XMQElement; in imp.xml XmlDocument, XmlNode, XmlElement, XmlAttr
+and XmlNs implement the interfaces. Interface methods take the imp.xml types as
+arguments and the list elements, and return the org.libxmq types, until the
+node like classes are moved to org.libxmq. Commit to be logged here.

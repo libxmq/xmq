@@ -25,13 +25,14 @@ package org.libxmq.imp.xml;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.libxmq.XMQElement;
 
 /**
  * An element. Attributes are kept in source order. Namespace declarations
  * (xmlns and xmlns:prefix) are not attributes, they are stored in the
  * nsDef list, like in libxml2.
  */
-public class XmlElement extends XmlNode
+public class XmlElement extends XmlNode implements XMQElement
 {
     XmlNs ns_;
     final List<XmlAttr> attributes_ = new ArrayList<>();
