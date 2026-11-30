@@ -117,6 +117,18 @@ public class XMQ
     }
 
     /**
+       Create a document from an xmq buffer, like xmqFrom in C: a newDoc and
+       a parseBuffer in one call.
+       @param s The xmq to parse.
+       @return The document.
+       @throws ParseException if the buffer cannot be parsed as xmq.
+     */
+    public XmlDocument from(String s) throws ParseException
+    {
+        return parseBuffer(s, new InputSettings());
+    }
+
+    /**
        Set the doctype of the document, eg html, like xmqSetDocType.
        @param doc The document.
        @param name The doctype name.
