@@ -1,0 +1,143 @@
+# HISTORY
+
+Completed tasks. Each entry says when (the date), why it was done and what was
+done. Dates and commits from the git log.
+
+---
+
+## 2026-11-25: json prints the entities of attribute values (C and Java)
+
+While planning libxmq for javascript, C was found to drop the entities of
+attribute values in json (`a(x=(&nbsp;))` gave `"_x":""`) while resolving the
+entities of element text. Fixed in C and Java first, because C is the reference:
+json now prints the entities of attribute values like the entities of element
+content. Commit 968e61b5.
+
+## 2026-11-25: skeleton of libxmq for javascript
+
+Plan goal: a typescript library that runs in a browser and in node. Added
+`src/main/ecmascript` (package libxmq, tsc to esm + commonjs + .d.ts, the dev
+tools pinned in `scripts/build_libxmq_js.sh`) and `make libxmq_js` /
+`make test_libxmq_js`, and removed the old 0.0.1 npm stub. Commit 87aa0d8e.
+
+## 2026-11-25: trimming of xmq quotes and comments
+
+The parser and the printer need C's trimming rules (r6-r10). Ported `XmqTrim`
+to typescript with the differential test test_002_trim against `xmq`.
+Commit 6f00a405.
+
+## 2026-11-25: the xmq parser into a W3C DOM
+
+Plan goal 1: parse xmq text into the DOM of the browser or of node. Ported
+`XMQParser`, the token callbacks and the dom building, with the implicit root
+option (D5) and the body loop without recursion, since the stack of node
+overflows at about 2500 nested bodies. Tests test_003_parse (413 inputs, the
+error messages the same as C) and test_004_depth (10000 nested elements).
+Commits a47859cf, eb585b4e, 4e50465d.
+
+## 2026-11-25: the xmq printer for any DOM
+
+Plan goal 2: pretty print a DOM as xmq. Ported `XMQPrinter` and
+`XMQPrintState` without recursion, with the to-xmq options of C and the doctype
+dumped like libxml2. Tests test_005_print (the inputs of test_003 x 7 option
+sets) and test_006_print_fuzz (24000 the same). Commit 3952147f.
+
+## 2026-11-25: printing a DOM that the browser built from html
+
+Plan goal 5. Printed an html DOM like C reads it (trimming as a view, the
+xhtml namespace without prefix, `xmlns` as an ordinary attribute, decisions D6
+and D7) and fixed the CR trim bug found there (Java has the same bug, in
+doc/TODO.md). Test test_007_print_dom: 1351 same, 4 expected differences.
+Commits d91b6190, 246b3aac.
+
+## 2026-11-25: a DOM to javascript objects
+
+Plan goal 3, owner decision D8: build real javascript objects, not print json.
+`json.ts` builds the value directly with the decisions of `JsonPrinter`
+(keys, arrays, `_` names, `[n]`, `|`, numbers). Test test_008_json: 1544
+same, 3 expected differences. Commit 9e030bab.
+
+## 2026-11-25: the api and the types for any DOM implementation
+
+Plan goal 7. `parse<D>` returns the document type of the passed
+`DOMImplementationLike<D>`, print/toJson take `DOMNodeLike`; the 21 exported
+names have doc comments and test_009_types compiles consumers with esm, cjs
+and the browser DOM types. Commit 4ddc0f63.
+
+## 2026-11-26: the Java xmq parser gives the same output and errors as C
+
+The found differences of the port had to be closed before the fuzzer ran.
+Java got C's error positions and messages, the more quotes warning, the CR
+trim fix and the error tests in `make testj`; C kept the last character of an
+entity without `;`; recorded that C is the source of truth and bugs are fixed
+in C first. Commits 2e594c14, 020e49fb, d99e1376.
+
+## 2026-11-26: make fuzz_parse_print, the differential fuzzer
+
+Owner proposal 2026-11-25. Generates random xmq and mutations, parses and
+prints them with C, Java and javascript, and compares accept/reject, error
+messages, the DOM and the pretty print; every finding is saved under
+`build/fuzz_parse_print/`. Seed 42 found the entity bug above and the printer
+bugs in the entries below. Commit 2ac85dca.
+
+## 2026-11-26: an error when the forced input type does not match the content
+
+44 inputs of test_003 rejected silently by C. C now prints `xmq: FILE: expected
+xmq source` (also for xml, html and json), Java ported
+`xmqDetectContentType` and the forced type selects the parser. Test
+tests/cmd_009_forced_type_mismatch.test; recorded as IC-3 in
+doc/IMPORTANT_CHANGES.md. Commits 1cabc7b2, 10eaf5e3.
+
+## 2026-11-26: a cdata section is text; the format tests on javascript
+
+Owner decision: a cdata section is text, merged with the text around it (the
+printer got `merged_data`). `tests/libxmq_js_cli.mjs` runs the format tests
+through the test cli (33 OK, 1 expected difference, 30 listed in
+`OUTPUT/not_run.txt` with the reason). Commits 7227b314, 8cf64e17.
+
+## 2026-11-26: the browser example, tested in headless firefox
+
+Plan goal 9. `examples/javascript` parses xmq as you type, prints the page's
+own DOM and shows json; test_010_browser runs it in firefox headless (405
+same, 8 expected differences) and found the undetected `parsererror`
+document of the firefox DOMParser, fixed for firefox and chrome/safari.
+Commits b075fa04, 726bdad2.
+
+## 2026-11-27: the npm package libxmq 0.1.0
+
+Plan goal 10. `make libxmq_js_package` packs the build with LICENSE and README;
+test_011_package installs it offline into an empty project; documented in the
+README with the known limitations. Commits ba5a1ea8, cd76c9ec.
+
+## 2026-11-27: syntax colored xmq as html
+
+Plan step 11 (owner). `renderHtml` (the pre, --nostyle), `renderHtmlStyle`
+(--onlystyle) and `page: true`, all themes; C skipped the style sheet rules
+for the unset FG/BG colors and Java renders an empty document as nothing.
+Test test_012_render_html: 4230 same. Commits 710a5118, cd531c81.
+
+## 2026-11-27: a colored tokenizer without pretty printing
+
+Plan step 12 (owner). `tokenizeHtml(xmq, {source, theme, bg, id, class})`
+like `xmq FILE tokenize --type=html`; the test cli got tokenize --type=html.
+Test test_013_tokenize_html: 816 same, 448 reject the same. Commit 7e719fc2.
+
+## 2026-11-27: compact printing
+
+Plan step 13 (owner). Fixed two C and Java bugs found first (a compact comment
+with `*/` uses more slashes; after an unquoted value that ends with `;`, `/`
+or `=`, the next key gets a space, test tests/format_066_compact_separation),
+then ported the compact option to javascript so the COMPACT sections of the
+format tests run. A round trip sweep of all inputs: 6 broken before, 0 after.
+Commits 3cb1aaea, 3bad7cae.
+
+## 2026-11-27 to 2026-11-29: expandEntities
+
+Plan step 14 (owner 2026-11-27): replace every reference to an internal entity
+declared in the doctype, with its replacement text expanded, with the libxml2
+limits (loops, 19 nested entities, 1MB amplification). Ported `XmlParser`,
+the entity expander and the doctype parser to typescript; C got the missing
+entity name in the not terminated message and Java the source name in its
+messages plus the ATTLIST normalization and byte amplification. Test
+test_014_expand_entities: 1588 same, 439 reject the same. Commits 11c1a6ac,
+e3307c2c.
