@@ -3,7 +3,10 @@
    is created, and the nodes are then taken one at a time with
    xmqSelectionNext. No code of the caller ever runs inside libxmq, so
    a C++ wrapper can free the selection in a destructor (RAII) and a
-   thrown exception cannot leak it. */
+   thrown exception cannot leak it.
+
+   The document is created and parsed from an xmq buffer in one call
+   with xmqFrom. */
 
 #include "xmq.h"
 
@@ -12,24 +15,23 @@
 
 int main(void)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doc = rd.doc;
-
-    if (!xmqParseBufferWithType(doc,
+    XMQReturnDoc rd = xmqFrom(
         "library { "
         "book { title = Dune } "
         "book { } "
         "book { title = Emma } "
         "book { title = Ulysses } "
-        "book { title = Neuromancer } }", NULL, NULL, XMQ_CONTENT_XMQ, 0))
+        "book { title = Neuromancer } }");
+
+    if (rd.status != XMQ_OK)
     {
-        fprintf(stderr, "Could not parse the library\n");
-        xmqFreeDoc(doc);
+        fprintf(stderr, "%s\n", xmqDocError(rd.doc));
+        xmqFreeDoc(rd.doc);
         exit(1);
     }
 
     // The xpath //title is evaluated once, the nodes come one at a time.
-    XMQSelection *titles = xmqSelect(doc, "//title");
+    XMQSelection *titles = xmqSelect(rd.doc, "//title");
 
     XMQNode *title = NULL;
     while (xmqSelectionNext(titles, &title))
@@ -37,6 +39,6 @@ int main(void)
 
     // The selection must be freed before the document.
     xmqFreeSelection(titles);
-    xmqFreeDoc(doc);
+    xmqFreeDoc(rd.doc);
     return 0;
 }
