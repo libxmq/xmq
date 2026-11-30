@@ -5255,7 +5255,7 @@ exit:
 
 /** Create a document from an xmq buffer, a xmqNewDoc and a
     xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call. */
-XMQReturnDoc xmqFrom(const char *s)
+XMQReturnDoc xmqOf(const char *s)
 {
     XMQReturnDoc rd = xmqNewDoc();
     if (rd.status == XMQ_OK)

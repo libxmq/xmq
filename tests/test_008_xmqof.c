@@ -1,6 +1,6 @@
 /* libxmq - Copyright 2023-2026 Fredrik Öhrström (spdx: MIT) */
 
-// Test xmqFrom, create a document from an xmq buffer in one call,
+// Test xmqOf, create a document from an xmq buffer in one call,
 // a xmqNewDoc and a xmqParseBufferWithType with XMQ_CONTENT_XMQ.
 
 #include<assert.h>
@@ -23,7 +23,7 @@ static void check(bool ok, const char *what)
 void test_ok()
 {
     const char *xmq = "library { book { title = Dune } book { } book { title = Emma } }";
-    XMQReturnDoc rd = xmqFrom(xmq);
+    XMQReturnDoc rd = xmqOf(xmq);
     check(rd.status == XMQ_OK, "status is XMQ_OK");
     check(rd.doc != NULL, "doc is not NULL");
     if (rd.doc)
@@ -50,11 +50,11 @@ void test_errors()
     XMQReturnDoc rd;
 
     // NULL is not a buffer.
-    rd = xmqFrom(NULL);
+    rd = xmqOf(NULL);
     check(rd.status == XMQ_ERROR_BAD_VALUE, "NULL gives XMQ_ERROR_BAD_VALUE");
 
     // A broken xmq buffer gives the parse error status and message.
-    rd = xmqFrom("library {");
+    rd = xmqOf("library {");
     check(rd.status == XMQ_ERROR_BODY_NOT_CLOSED, "an unclosed body gives the parse error");
     if (rd.doc)
     {
@@ -62,8 +62,8 @@ void test_errors()
         xmqFreeDoc(rd.doc);
     }
 
-    // xmqFrom parses the buffer as xmq, "<book/>" is xml and fails.
-    rd = xmqFrom("<book/>");
+    // xmqOf parses the buffer as xmq, "<book/>" is xml and fails.
+    rd = xmqOf("<book/>");
     check(rd.status == XMQ_ERROR_EXPECTED_XMQ, "xml is not parsed as xmq");
     if (rd.doc) xmqFreeDoc(rd.doc);
 }

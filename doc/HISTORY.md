@@ -141,3 +141,14 @@ entity name in the not terminated message and Java the source name in its
 messages plus the ATTLIST normalization and byte amplification. Test
 test_014_expand_entities: 1588 same, 439 reject the same. Commits 11c1a6ac,
 e3307c2c.
+
+## 2026-11-29 to 2026-11-30: XMQSelection and xmqOf
+
+Owner: iterate the result of a query instead of materializing it as a list, and
+create a document from an xmq buffer in one call. C got `XMQSelection`,
+`xmqSelection`, `xmqFreeSelection` and `xmqOf` (first `xmqFrom`, renamed by the
+owner), Java the counterparts `Selection` and `XMQ.of` (first `from`); the
+selection_iterator examples in C and Java, tests test_007_selection.c and
+tests/java/SelectionTests.java; XMQSelection for javascript is still a TODO.
+Commits 3f34cdc8, 154c2c95, a8ebc19f, a50d4b0e, cc21d00e, 544fed66, and the
+xmqOf rename on top of that.

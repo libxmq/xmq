@@ -6,7 +6,7 @@
    thrown exception cannot leak it.
 
    The document is created and parsed from an xmq buffer in one call
-   with xmqFrom. */
+   with xmqOf. */
 
 #include "xmq.h"
 
@@ -15,7 +15,7 @@
 
 int main(void)
 {
-    XMQReturnDoc rd = xmqFrom(
+    XMQReturnDoc rd = xmqOf(
         "library { "
         "book { title = Dune } "
         "book { } "

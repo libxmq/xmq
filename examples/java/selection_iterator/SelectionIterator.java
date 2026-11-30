@@ -6,7 +6,7 @@
    clean up.
 
    The document is created and parsed from an xmq buffer in one call
-   with from. */
+   with of. */
 
 import org.libxmq.NotFoundException;
 import org.libxmq.ParseException;
@@ -20,7 +20,7 @@ public class SelectionIterator
     public static void main(String[] args) throws ParseException, NotFoundException
     {
         XMQ x = new XMQ();
-        Query library = new Query(x.from(
+        Query library = new Query(x.of(
             "library { " +
             "book { title = Dune } " +
             "book { } " +
