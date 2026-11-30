@@ -86,13 +86,6 @@ xsl:stylesheet(version   = 1.0
                                 em = api
                                 '.'
                             }
-                            p(class = lead) = 'Include xmq.h and compile xmq.c into your program, to parse, query,
-                                               transform and print xmq, xml, html and json. This page is generated from
-                                               xmq.h itself: the header is parsed with the ixml grammar ixml:lang/c and
-                                               transformed with an xslq stylesheet.'
-                            p(class = cmd) {
-                                span(class = code) = 'scripts/generate_xmq_h_api_doc.sh'
-                            }
                             xsl:if(test = '$examples')
                             {
                                 p(class = examples)

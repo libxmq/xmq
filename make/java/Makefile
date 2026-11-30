@@ -42,7 +42,7 @@ $(BUILD)/xmqj: $(PROJECT_DEPS)/updated.timestamp $(SOURCES) $(TEST_SOURCES) pom.
 	$(AT)chmod a+x $@
 	@echo "Built executable: $(BUILD)/xmqj"
 	@echo "Built package: $(BUILD)/$(ARTIFACTID)-$(VERSION).jar"
-	@(mkdir -p $(BUILD)/javadoc; cd $(BUILD)/javadoc; jar xf $(BUILD)/$(ARTIFACTID)-$(VERSION)-javadoc.jar)
+	@(mkdir -p $(BUILD)/web/javadoc; cd $(BUILD)/web/javadoc; jar xf $(BUILD)/$(ARTIFACTID)-$(VERSION)-javadoc.jar)
 	@echo "Extracted javadoc: $(BUILD)/$(ARTIFACTID)-$(VERSION)-javadoc.jar"
 
 # Disable path warnings with -Xlint:-path since some jar somewhere has a manifest pointer
@@ -68,11 +68,11 @@ $(PROJECT_DEPS)/updated.timestamp: pom.xml
 
 # Generate the public API javadoc
 javadoc:
-	javadoc -d build/javadoc -sourcepath src/main/java org.libxmq
+	javadoc -d build/web/javadoc -sourcepath src/main/java org.libxmq
 
 # Generate the private implementation javadoc
 javadoc_imp:
-	javadoc -private -d build/javadoc -sourcepath src/main/java org.libxmq org.libxmq.imp
+	javadoc -private -d build/web/javadoc -sourcepath src/main/java org.libxmq org.libxmq.imp
 
 
 MAKEFLAGS += --no-builtin-rules

@@ -7,13 +7,13 @@
 # Each file is parsed with the ixml grammar library/lang/java.ixml and cleaned up with
 # library/lang/java.xslq, which gives a javadoc element for each /** ... */ as the first
 # child of the declaration it documents. The files are combined into a single document
-# javaapi { file(name) { compilation_unit ... } ... } with replace-entity, which is
+# java-api { file(name) { compilation_unit ... } ... } with replace-entity, which is
 # transformed with web/resources/genjavaapi.xslq into a page with a section per class.
 #
 # Usage: scripts/generate_java_api_doc.sh [output.html] [xmq binary]
-# The defaults are build/web/javaapi.html and build/default/release/xmq.
+# The defaults are build/web/java-api.html and build/default/release/xmq.
 
-OUT=${1:-build/web/javaapi.html}
+OUT=${1:-build/web/java-api.html}
 XMQ=${2:-build/default/release/xmq}
 
 if [ ! -x "$XMQ" ]
@@ -26,20 +26,20 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 # The combined document, with an entity for each parsed file.
-echo "javaapi {" > "$TMP/javaapi.xmq"
+echo "java-api {" > "$TMP/java-api.xmq"
 set --
 for f in src/main/java/org/libxmq/*.java
 do
     name=$(basename "$f" .java)
     "$XMQ" library/lang/java.ixml "$f" transform library/lang/java.xslq to-xml > "$TMP/$name.xml" || exit 1
-    echo "    file(name = $name) { &$name; }" >> "$TMP/javaapi.xmq"
+    echo "    file(name = $name) { &$name; }" >> "$TMP/java-api.xmq"
     set -- "$@" replace-entity "$name" --with-file="$TMP/$name.xml"
 done
-echo "}" >> "$TMP/javaapi.xmq"
+echo "}" >> "$TMP/java-api.xmq"
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
-"$XMQ" "$TMP/javaapi.xmq" "$@" \
+"$XMQ" "$TMP/java-api.xmq" "$@" \
        transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$(pwd)/examples/java/examples.xmq" \
                  web/resources/genjavaapi.xslq \

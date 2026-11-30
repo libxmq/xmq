@@ -1,6 +1,6 @@
-// Generate javaapi.html, the documentation of the public Java api in
+// Generate java-api.html, the documentation of the public Java api in
 // src/main/java/org/libxmq (not imp), see scripts/generate_java_api_doc.sh.
-// The input is javaapi { file(name) { compilation_unit ... } ... } where each file was
+// The input is java-api { file(name) { compilation_unit ... } ... } where each file was
 // parsed with ixml:lang/java, so a javadoc /** ... */ is a javadoc element and the
 // first child of the declaration it documents.
 xsl:stylesheet(version   = 1.0
@@ -20,9 +20,9 @@ xsl:stylesheet(version   = 1.0
 
     // The documented types, the top level types of the files.
     xsl:variable(name   = types
-                 select = '/javaapi/file/compilation_unit/*[self::class or self::interface or self::enum or self::record]')
+                 select = '/java-api/file/compilation_unit/*[self::class or self::interface or self::enum or self::record]')
 
-    xsl:template(match = javaapi)
+    xsl:template(match = java-api)
     {
         html(lang = en) {
             head {
@@ -56,7 +56,7 @@ xsl:stylesheet(version   = 1.0
                         a(href = 'index.html#try') = Playground
                         a(href = library.html) = Library
                         a(href = c-api.html) = 'C api'
-                        a(href = javaapi.html) = 'Java api'
+                        a(href = java-api.html) = 'Java api'
                         a(href = https://github.com/libxmq/xmq) = GitHub
                         button(id      = themebutton
                                class   = theme
@@ -77,13 +77,7 @@ xsl:stylesheet(version   = 1.0
                                 em = api
                                 '.'
                             }
-                            p(class = lead) = 'Parse xmq, xml, html and json into a DOM and query it with xpath, from Java.
-                                               This page is generated from the Java sources: each file is parsed with the
-                                               ixml grammar ixml:lang/java, where /** ... */ is a javadoc element, and
-                                               transformed with an xslq stylesheet.'
-                            p(class = cmd) {
-                                span(class = code) = 'scripts/generate_java_api_doc.sh'
-                            }
+                            a(href = javadoc/index.html) = 'Javadoc'
                             xsl:if(test = '$examples')
                             {
                                 p(class = examples)
