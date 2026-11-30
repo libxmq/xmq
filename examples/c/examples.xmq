@@ -41,4 +41,8 @@ examples {
         title = 'Log lines'
         summary = 'Print xmq log lines with xmqLinePrintf, or the same lines human readable.'
     }
+    example(name = selection_iterator) {
+        title = 'Selection iterator'
+        summary = 'Iterate over the nodes selected by an xpath with xmqSelect and xmqSelectionNext.'
+    }
 }

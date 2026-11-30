@@ -51,4 +51,9 @@ examples {
         title = 'Log lines'
         summary = 'Print xmq log lines with LineConfig.printf, or the same lines human readable.'
     }
+    example(name  = selection_iterator
+            class = SelectionIterator) {
+        title = 'Selection iterator'
+        summary = 'Iterate over a Selection in a for loop, the java counterpart of XMQSelection.'
+    }
 }
