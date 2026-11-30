@@ -19,19 +19,13 @@ public class SelectionIterator
 {
     public static void main(String[] args) throws ParseException, NotFoundException
     {
-        XMQ x = new XMQ();
-        Query library = new Query(x.of(
-            "library { " +
-            "book { title = Dune } " +
-            "book { } " +
-            "book { title = Emma } " +
-            "book { title = Ulysses } " +
-            "book { title = Neuromancer } }"));
+        Query library = new Query(XMQ.of("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses }}"));
 
-        // The xpath //title is evaluated once, the nodes come one at a time.
-        Selection titles = library.select("//title");
+        Selection titles = library.select("//title"); // Evaluated here, selection stores result.
 
         for (XmlNode title : titles)
+        {
             System.out.println(title.textContent());
+        }
     }
 }

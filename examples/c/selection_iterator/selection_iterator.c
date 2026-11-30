@@ -15,13 +15,7 @@
 
 int main(void)
 {
-    XMQReturnDoc rd = xmqOf(
-        "library { "
-        "book { title = Dune } "
-        "book { } "
-        "book { title = Emma } "
-        "book { title = Ulysses } "
-        "book { title = Neuromancer } }");
+    XMQReturnDoc rd = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses }}");
 
     if (rd.status != XMQ_OK)
     {
@@ -30,14 +24,13 @@ int main(void)
         exit(1);
     }
 
-    // The xpath //title is evaluated once, the nodes come one at a time.
-    XMQSelection *titles = xmqSelect(rd.doc, "//title");
-
+    XMQSelection *titles = xmqSelect(rd.doc, "//title"); // Evaluated here, selection stores result.
     XMQNode *title = NULL;
     while (xmqSelectionNext(titles, &title))
+    {
         printf("%s\n", xmqGetContent(title));
+    }
 
-    // The selection must be freed before the document.
     xmqFreeSelection(titles);
     xmqFreeDoc(rd.doc);
     return 0;
