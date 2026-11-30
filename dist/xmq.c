@@ -13496,6 +13496,26 @@ exit:
     return ok;
 }
 
+/** Create a document from an xmq buffer, a xmqNewDoc and a
+    xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call. */
+XMQReturnDoc xmqFrom(const char *s)
+{
+    XMQReturnDoc rd = xmqNewDoc();
+    if (rd.status == XMQ_OK)
+    {
+        if (!s)
+        {
+            rd.status = XMQ_ERROR_BAD_VALUE;
+        }
+        else
+        {
+            if (!xmqParseBufferWithType(rd.doc, s, NULL, NULL, XMQ_CONTENT_XMQ, 0))
+                rd.status = xmqDocErrno(rd.doc);
+        }
+    }
+    return rd;
+}
+
 bool xmqParseFileWithType(XMQDoc *doq,
                           const char *file,
                           const char *implicit_root,

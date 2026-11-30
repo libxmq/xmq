@@ -1973,6 +1973,16 @@ bool xmqParseBufferWithType(XMQDoc *doc,
                             int flags);
 
 /**
+   Create a document from an xmq buffer, a xmqNewDoc and a
+   xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call.
+
+   @param s The xmq to parse, or NULL.
+   @return The status and the document. The doc is only valid when the status is XMQ_OK,
+           otherwise the error can also be read with xmqDocErrno(doc) and xmqDocError(doc).
+*/
+XMQReturnDoc xmqFrom(const char *s);
+
+/**
    Parse a file with a given content type and create the document, or read from stdin
    if file is NULL.
 
