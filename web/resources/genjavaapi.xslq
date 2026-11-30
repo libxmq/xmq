@@ -78,6 +78,7 @@ xsl:stylesheet(version   = 1.0
                                 '.'
                             }
                             a(href = javadoc/index.html) = 'Javadoc'
+                            p
                             xsl:if(test = '$examples')
                             {
                                 p(class = examples)
