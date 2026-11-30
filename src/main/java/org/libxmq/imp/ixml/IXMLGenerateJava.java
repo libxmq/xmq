@@ -227,6 +227,8 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.XmlText;
+import org.libxmq.XMQElement;
+import org.libxmq.XMQNode;
 
 /** A parser generated from %2$s. */
 public final class %1$s
@@ -388,11 +390,11 @@ public final class %1$s
     private static void wrap(XmlElement target, int from, int text_len, int attrs_from, String name)
     {
         XmlElement w = new XmlElement(name);
-        List<XmlNode> children = target.children();
+        List<XMQNode> children = target.children();
         if (text_len >= 0 && from > 0)
         {
             // Text added after the mark may have been merged into the marked text node.
-            XmlNode t = children.get(from - 1);
+            XmlNode t = (XmlNode)children.get(from - 1);
             String c = t.content();
             if (c.length() > text_len)
             {
@@ -402,7 +404,7 @@ public final class %1$s
         }
         for (int i = from; i < children.size(); i++)
         {
-            XmlNode c = children.get(i);
+            XMQNode c = children.get(i);
             c.unlink();
             w.appendRaw(c);
         }

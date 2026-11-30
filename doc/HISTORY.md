@@ -162,4 +162,26 @@ XMQNS for namespaces, and the existing XMQDoc now extends XMQNode and its
 rootElement is a XMQElement; in imp.xml XmlDocument, XmlNode, XmlElement, XmlAttr
 and XmlNs implement the interfaces. Interface methods take the imp.xml types as
 arguments and the list elements, and return the org.libxmq types, until the
-node like classes are moved to org.libxmq. Commit to be logged here.
+node like classes are moved to org.libxmq. Commit 36463f8a.
+
+## 2026-11-30: XMQDtd, XMQEntityDecl, XMQNodeType, and narrow interfaces
+
+Reason: the public interfaces must not mention org.libxmq.imp.xml types,
+neither in signatures nor in import statements, so that the DOM can later be
+split into its own package without breaking the api. Added the XMQDtd and
+XMQEntityDecl interfaces and moved the XmlNodeType enum to org.libxmq as
+XMQNodeType; XmlNode, XmlElement, XmlAttr, XmlDocument, XmlDtd and
+XmlEntityDecl now implement them with only XMQ* types in their signatures
+(methods take the interface types, lists return List of XMQNode and the
+like), and the xml implementation, the printers, the xpath and the parser
+generator use the interfaces inside too, so generated parsers still
+compile. Commit f44a34e7 plus the parser generator template fix on top of
+it.
+
+## 2026-11-30: selection_iterator examples lost a book
+
+When the examples were simplified to use XMQ.of, the fourth book
+(Neuromancer) was dropped although the expected output of both examples
+lists Dune, Emma, Ulysses and Neuromancer, and make test failed because of
+it. The book was restored in the C and Java examples, and make test passes
+again.

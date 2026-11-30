@@ -15,7 +15,7 @@
 
 int main(void)
 {
-    XMQReturnDoc rd = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses }}");
+    XMQReturnDoc rd = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}");
 
     if (rd.status != XMQ_OK)
     {

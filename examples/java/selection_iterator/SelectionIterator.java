@@ -19,7 +19,7 @@ public class SelectionIterator
 {
     public static void main(String[] args) throws ParseException, NotFoundException
     {
-        Query library = new Query(XMQ.of("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses }}"));
+        Query library = new Query(XMQ.of("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}"));
 
         Selection titles = library.select("//title"); // Evaluated here, selection stores result.
 
