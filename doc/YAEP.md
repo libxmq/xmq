@@ -1,4 +1,60 @@
-# Parsing ixml fast: characters as tokens
+# The ixml engine (yaep.c)
+
+The ixml engine is an Earley parser derived from yaep,
+in `src/main/c/parts/yaep*.c`. In addition to ixml it
+it supports the ixml `!` (not) operator and the cost operator.
+
+## How `!` is encoded
+
+A not operator becomes a special nonterminal named `|!S<string>`,
+`|![charset]` or `|!~[charset]`.
+
+## `!name`
+
+Works when every alternative of the rule `name` is a fixed sequence of
+characters, eg
+
+    -namechar = ['a'-'z'; '0'-'9']
+
+or
+
+    -keyword = 'if', notid | 'else', notid
+
+(encoded as `|!Nname`). A repetition, option or empty alternative is a
+grammar error. `!` before a group is not supported.
+
+## Predicate-only alternatives
+
+An alternative made only of not operators, eg `(#a | !~[])` or
+`-e = !'x'.`, is handled through the `not_empty_p` flag and `nullable_here()`.
+Any new code path that advances over empty symbols must consider these too.
+
+## Bisecting an engine bug
+
+Use tiny grammars in the scratchpad:
+
+    printf "s = 'a', (#a | !'x'), 'b'." > g.ixml; printf ab > in.txt
+    build/default/release/xmq g.ixml in.txt
+
+Test both acceptance and rejection (`ax` must fail). `xmq --trace` prints
+the yaep trace, including every not operator check (`--debug` does not), and
+`perf` is installed.
+
+## Hidden rules and renames
+
+`-x = [' ']` hides the element but keeps the characters; to drop them write
+`-x = -[' ']`. A reference `rule>newname` keeps the mark of the definition,
+so renaming a hidden `-rule` needs `^rule>newname` to produce an element.
+
+## Related
+
+- `tests/`: `ixml_parse_*`, `ixml_not_*` etc. exercise the `!` operator.
+- `doc/how_not_operator_works.txt` and `doc/how_not_and_cost_operators_work.md`
+  describe the not/cost operator machinery.
+- The Java generator (via `imp/ixml`) shares the grammar vocabulary; generated
+  functions are named `prefix_eat_<rule>` (C) and `eat_<rule>` (Java).
+
+## Parsing ixml fast: characters as tokens
 
 How the C ixml engine (the ixml grammar translated to a yaep grammar) turns the
 unicode characters of the input into tokens, why the tokens are limited to the
