@@ -239,6 +239,74 @@ The fix needs a decision on the design. Some options:
 - **Document it.** Keep the behaviour, and add a warning when the input of `transform`
   has references.
 
+## Java api: filling entity references (template slots) is not possible cleanly
+
+Templates mark their slots with entity references (`&app.calculator.w;`, see D22), and
+the CLI fills them with `replace-entity`. A Java program that fills them through the
+public `org.libxmq` api hits these gaps (checked against `build/xmq-0.1.4.jar`):
+
+1. **Replacing a slot in an attribute turns its other slots into text.** The only
+   public way to change an attribute is `XMQAttr.setValue(String)`, which replaces all
+   its children with one text node:
+
+   ```java
+   XMQDoc d = XMQ.of("a(t = (&app.a; ' and ' &app.b;))");
+   XMQAttr t = d.rootElement().attribute("t");
+   t.setValue(t.rawValue().replace("&app.a;", "A"));
+   // a(t = 'A and &app.b;'), one TEXT child: &app.b; is no longer an entity
+   ```
+
+   The CLI gets it right, `xmq two.xmq replace-entity app.a A` gives
+   `a(t=('A' ' and '&app.b;))`, because it replaces the reference node with a text node.
+2. **No way to create a text node.** `XMQ` creates documents, elements, key values and
+   attributes, but no bare text node, so `ref.replaceWith(text)` is not possible (in
+   content, or in an attribute, the fix for 1). The workaround is to parse an xmq
+   snippet and take its text node.
+3. **`XMQAttr.rawValue()` is ambiguous and documented wrongly.** It joins the text
+   children and writes references as `&name;` without escaping the text, so the quoted
+   text `'&app.b;'` and the reference `&app.b;` give the same string:
+   `a(t = ('x&y ' &app.n; ' &amp;'))` gives `x&y &app.n; &amp;`. The interface javadoc
+   says "the raw value as found in the file, or null for a parsed attribute"; the
+   implementation (`imp/xml/XmlAttr.java`) never returns null and returns the joined
+   value. Escape the `&` of text or document the ambiguity, and fix the javadoc.
+4. **`XMQAttr.value()` drops entity references silently.** It is `textContent()`, so
+   `('Open ' &app.calculator.name;)` gives `"Open "`. The javadoc only says that
+   character references contribute their character. Reading `value()`, changing it and
+   calling `setValue()` deletes the slot. Document it.
+5. **No list of the attributes of an element.** `XMQElement` has `attribute(name)`,
+   `attributeByFullName(name)` and `attributeValue(name)`, but no `attributes()`, so a
+   generic filler cannot find the slots in attributes it does not know by name.
+   `XmlElement.attributes()` exists in the implementation but not on the interface.
+6. **No deep copy: inserting a part moves it.** `replaceWith(node)` moves the node, so
+   filling two slots with the same part silently empties the first one:
+
+   ```java
+   XMQDoc w = XMQ.of("p = part");
+   XMQDoc a = XMQ.of("r { s1 = &w; s2 = &w; }");
+   for (XMQElement s : a.rootElement().elements()) s.firstChild().replaceWith(w.rootElement());
+   // r { s1 s2 { p = part } }, and w is now empty
+   ```
+
+   The CLI has a private `copy()` in `src/main/java/org/libxmq/imp/Cli.java` for this.
+
+Suggested additions, with the CLI then using them:
+
+| Addition | Closes |
+|---|---|
+| `XMQElement.attributes()` returning `List<XMQAttr>` | 5 |
+| a text node constructor, eg `XMQ.newText(String)` | 2, and 1 with `replaceWith` |
+| `XMQNode.copy()`, a deep copy | 6 |
+| `XMQDoc.replaceEntity(String name, XMQNode content)` and `replaceEntity(String name, String text)`, like `replaceEntity` and `copy` in `Cli.java`: content and attributes, adjacent texts merged, the content copied for every reference | 1-6 for the common case |
+| javadoc of `value()` and `rawValue()` | 3, 4 |
+
+The C api declares the same thing but does not implement it: `xmqReplaceEntity(doq,
+entity, content)` and `xmqReplaceEntityWithNode(doq, entity, idoq, inode)` in
+`src/main/c/xmq.h` are documented as "Not implemented yet". The working code is
+`replace_entity` in `src/main/c/xmq-cli.c`. Move it into the library behind those two
+functions, give Java the same pair (`XMQDoc.replaceEntity`), and let both CLIs call
+them, so C and Java stay alike. The TypeScript port keeps entities as marked text nodes
+and needs its own version.
+
 ## replace-entity NAME --with-file=FILE works in C but not in Java
 
 C accepts both forms of `replace-entity` with a file: the current one,
