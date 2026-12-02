@@ -30,9 +30,6 @@ import java.util.List;
    namespace is found (or not) by searchNs, its attributes are kept in source
    order, and the namespace declarations (xmlns and xmlns:prefix) are kept
    separately from the attributes.
-
-   The implementation in org.libxmq.imp.xml, XmlElement, implements this
-   interface.
 */
 public interface XMQElement extends XMQNode
 {

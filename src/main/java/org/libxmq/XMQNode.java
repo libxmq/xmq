@@ -30,9 +30,7 @@ import java.util.List;
    comments, dtds and so on. The DOM is modelled after libxml2, the nodes are
    linked with parent/children/next/prev pointers, entity references are kept
    as nodes, and adding a text node next to another text node merges them.
-
-   The implementation in org.libxmq.imp.xml, XmlNode, is the base class
-   implemented by all node classes, like XMQNode in xmq.h.
+   Like XMQNode in xmq.h.
 */
 public interface XMQNode
 {

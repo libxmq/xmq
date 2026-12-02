@@ -27,14 +27,11 @@ package org.libxmq;
    An xml attribute, like xmqAttributeType. Its children are the raw value
    split into text nodes and entity references, and the value is the
    concatenation of the children.
-
-   The implementation in org.libxmq.imp.xml, XmlAttr, implements this
-   interface.
 */
 public interface XMQAttr extends XMQNode
 {
     /**
-       Returns the namespace of the attribute, like the XmlAttr ns.
+       Returns the namespace of the attribute, like the libxml2 xmlAttr ns.
        @return The namespace or null.
      */
     XMQNS ns();

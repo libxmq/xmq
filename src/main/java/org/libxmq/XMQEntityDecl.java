@@ -33,11 +33,9 @@ package org.libxmq;
 public interface XMQEntityDecl extends XMQNode
 {
     /**
-       Returns the entity type, a libxml2 entity type number, one of the
-       entity type constants declared by the implementation, XmlEntityDecl in
-       org.libxmq.imp.xml: INTERNAL_GENERAL, EXTERNAL_GENERAL_PARSED,
-       EXTERNAL_GENERAL_UNPARSED, INTERNAL_PARAMETER, EXTERNAL_PARAMETER and
-       INTERNAL_PREDEFINED.
+       Returns the entity type, a libxml2 entity type number: 1 internal
+       general, 2 external general parsed, 3 external general unparsed,
+       4 internal parameter, 5 external parameter and 6 internal predefined.
        @return The entity type number.
      */
     int etype();

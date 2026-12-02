@@ -27,8 +27,6 @@ package org.libxmq;
    A namespace, like the libxml2 xmlNs struct. A namespace is declared on an
    element (the nsDefs list) and referenced by the elements and attributes
    using it. A null prefix is the default namespace.
-
-   The implementation in org.libxmq.imp.xml, XmlNs, implements this interface.
 */
 public interface XMQNS
 {

@@ -28,9 +28,6 @@ package org.libxmq;
    are the declarations: entity declarations, element declarations, attribute
    list declarations and notation declarations, plus the parameter entity
    references kept as written.
-
-   The implementation in org.libxmq.imp.xml, XmlDtd, implements this
-   interface.
 */
 public interface XMQDtd extends XMQNode
 {
