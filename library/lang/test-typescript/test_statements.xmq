@@ -1,0 +1,265 @@
+source_file {
+    function(name = statements)
+    {
+        parameter(name = xs)
+        {
+            type {
+                name = number
+                dim
+            }
+        }
+        return_type {
+            type {
+                void
+            }
+        }
+        block {
+            variables {
+                let
+                variable(name = total)
+                {
+                    NUMERIC_LITERAL = 0
+                }
+            }
+            for {
+                for_init {
+                    let
+                    variable(name = i)
+                    {
+                        NUMERIC_LITERAL = 0
+                    }
+                    variable(name = n)
+                    {
+                        name = xs.length
+                    }
+                }
+                condition {
+                    relational {
+                        name = i
+                        LT   = <
+                        name = n
+                    }
+                }
+                update {
+                    postfix {
+                        name = i
+                        INC  = ++
+                    }
+                }
+                block {
+                    expression_statement {
+                        assignment {
+                            name        = total
+                            PLUS_ASSIGN = +=
+                            element_access {
+                                name = xs
+                                name = i
+                            }
+                        }
+                    }
+                }
+            }
+            for_of(name = x)
+            {
+                const
+                name = xs
+                expression_statement {
+                    assignment {
+                        name         = total
+                        MINUS_ASSIGN = -=
+                        name         = x
+                    }
+                }
+            }
+            for_in(name = k)
+            {
+                const
+                name = obj
+                block {
+                    continue
+                }
+            }
+            for {
+                block {
+                    break
+                }
+            }
+            for_of(name = chunk)
+            {
+                await
+                const
+                name = stream
+                block
+            }
+            label(name = outer)
+            {
+                while {
+                    relational {
+                        name            = total
+                        GT              = >
+                        NUMERIC_LITERAL = 0
+                    }
+                    block {
+                        if {
+                            relational {
+                                name            = total
+                                GT              = >
+                                NUMERIC_LITERAL = 10
+                            }
+                            break(label = outer)
+                            else {
+                                continue(label = outer)
+                            }
+                        }
+                    }
+                }
+            }
+            do {
+                block {
+                    expression_statement {
+                        postfix {
+                            name = total
+                            DEC  = --
+                        }
+                    }
+                }
+                relational {
+                    name            = total
+                    GT              = >
+                    NUMERIC_LITERAL = 0
+                }
+            }
+            if {
+                name = a
+                expression_statement {
+                    call(name = b)
+                    {
+                        arguments
+                    }
+                }
+                else {
+                    if {
+                        name = c
+                        expression_statement {
+                            call(name = d)
+                            {
+                                arguments
+                            }
+                        }
+                        else {
+                            block {
+                                expression_statement {
+                                    call(name = e)
+                                    {
+                                        arguments
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if {
+                name = a
+                if {
+                    name = b
+                    expression_statement {
+                        call(name = c)
+                        {
+                            arguments
+                        }
+                    }
+                    else {
+                        expression_statement {
+                            call(name = d)
+                            {
+                                arguments
+                            }
+                        }
+                    }
+                }
+            }
+            switch {
+                name = kind
+                case {
+                    STRING_LITERAL = a
+                }
+                case {
+                    STRING_LITERAL = b
+                    expression_statement {
+                        assignment {
+                            name            = total
+                            ASSIGN          = '='
+                            NUMERIC_LITERAL = 1
+                        }
+                    }
+                    break
+                }
+                default {
+                    throw {
+                        new {
+                            callee {
+                                name = Error
+                            }
+                            arguments {
+                                STRING_LITERAL = bad
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                block {
+                    expression_statement {
+                        call(name = risky)
+                        {
+                            arguments
+                        }
+                    }
+                }
+                catch {
+                    block
+                }
+                finally {
+                    block {
+                        expression_statement {
+                            call(name = done)
+                            {
+                                arguments
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                block {
+                    expression_statement {
+                        call(name = risky)
+                        {
+                            arguments
+                        }
+                    }
+                }
+                catch(name = e)
+                {
+                    type {
+                        name = unknown
+                    }
+                    block {
+                        expression_statement {
+                            call(name = console.log)
+                            {
+                                arguments {
+                                    name = e
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            empty
+            debugger
+            return
+        }
+    }
+}

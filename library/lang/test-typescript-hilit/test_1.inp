@@ -1,0 +1,8 @@
+/** Doc of {@link Shape}. @param x The x. */
+@Component
+export class Shape<T> extends Base implements Sized {
+    static readonly MAX_SIZE = 0x1f + 1_000n;
+    #secret: string = "a\"b" + 'c';
+    area(x: number): void { return foo(`v=${x}`); } // done
+}
+const r = a / b / c;

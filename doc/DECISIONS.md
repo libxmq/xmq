@@ -47,3 +47,18 @@ doc/HISTORY.md for when and why they were made.
 16. D17 the 32 bit windows build is soon deprecated: it builds and passes
     `make test_wine_32`, but it has no msi installer and its limits are not worked
     on; the supported windows build is 64 bit.
+17. D18 `library/lang/typescript.ixml` parses the whole TypeScript language, like
+    `java.ixml` parses all of Java: statements, expressions, types, generics, arrow
+    functions, regex and template literals. It requires semicolons; automatic
+    semicolon insertion is not supported and that is a documented limitation.
+    `typescript.xslq` cleans it up so the api page can be generated like the Java one.
+18. D19 The TypeScript examples are `examples/typescript/<name>/<Name>.ts` with a
+    Makefile and `examples.xmq`, like `examples/java`. They are compiled with tsc
+    against the locally built package and run with node, using @xmldom/xmldom as
+    the DOM.
+19. D20 Only the Java examples that map onto the TypeScript api are ported:
+    create_dom, create_html, create_json, default_namespace, namespace_prefixes,
+    add_namespace (built with W3C DOM calls) and load_config_file (read with
+    getElementsByTagName instead of xpath). generated_prefixes, parse_with_ixml,
+    line_printf and selection_iterator are not, because the TypeScript library has
+    no xmq builder namespaces, no ixml, no LineConfig and no xpath.

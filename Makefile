@@ -137,6 +137,7 @@ Test:
   test_c_parse_myself_fast  The same with a generated C parser (seconds).
   test_java_parse_myself    Parse xmq's own Java source with library/lang/java.ixml.
   test_java_parse_myself_fast  The same with a generated C parser.
+  test_typescript_parse_myself Parse xmq's own TypeScript with library/lang/typescript.ixml.
   test_without        Build without some parts and test, eg WITHOUT="IXML JSON".
   test_excluded       Build dist xmq.c with each XMQ_NO_... define, as C and C++.
   run_benchmarks      Run benchmarks/ with xmq and xmqj. SAVE=true stores the results.
@@ -443,6 +444,11 @@ test_java_parse_myself: release
 test_java_parse_myself_fast: build/xmqj release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself_fast || exit 1 ; done
 
+# Parse every TypeScript file of xmq with library/lang/typescript.ixml and clean the trees
+# with library/lang/typescript.xslq. Takes seconds.
+test_typescript_parse_myself: release
+	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_typescript_parse_myself.sh $${x}release/xmq $${x}release/test_output/typescript_parse_myself || exit 1 ; done
+
 # Generate C parsers (xmqj generate-parser --c) for all LL(*) grammars with
 # test inputs and compare their output with the ixml engine. Needs make xmqj.
 test_generate_parser: build/xmqj release
@@ -656,7 +662,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
+.PHONY: all release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

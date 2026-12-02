@@ -1,0 +1,72 @@
+source_file {
+    class(name = A)
+    {
+        comment  = ' Copyright header'
+        jsdoc    = ' Doc for A. '
+        modifier = export
+        body {
+            property(name = x)
+            {
+                comment         = ' field x'
+                NUMERIC_LITERAL = 1
+                comment         = ' trailing'
+            }
+            method(name = f)
+            {
+                comment = ' before f '
+                parameter(name = a)
+                {
+                    type {
+                        name    = number
+                        comment = ' arg '
+                    }
+                }
+                return_type {
+                    type {
+                        void
+                    }
+                }
+                block {
+                    expression_statement {
+                        call(name = g)
+                        {
+                            arguments {
+                                name = a
+                            }
+                        }
+                        comment = ' call'
+                    }
+                    comment = ' end of f'
+                }
+            }
+            comment = ' end of A'
+        }
+    }
+    function(name = f)
+    {
+        jsdoc = ( &#10;
+                  ' '
+                  '
+                   * Doc for f.
+                    * @param x The x.'
+                  &#10;
+                  ' ' )
+        parameter(name = x)
+        {
+            type {
+                name = number
+            }
+        }
+        return_type {
+            type {
+                name = number
+            }
+        }
+        block {
+            return {
+                name = x
+            }
+        }
+    }
+    comment = ' eof'
+}

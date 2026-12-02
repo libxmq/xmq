@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-11-23T12:24:28Z)
+library(created = 2026-12-02T17:59:31Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -180,7 +180,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = core/ixml2html.ixml
          size        = 4263
          sha256      = b0fa4def725415938d416836fc955529c158ba9e7dd01ed36d5524d5d7d81963
-         mtime       = 2026-11-23T12:24:28Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1c
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
@@ -190,7 +190,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = core/ixml2html_v1.ixml
          size        = 4263
          sha256      = b0fa4def725415938d416836fc955529c158ba9e7dd01ed36d5524d5d7d81963
-         mtime       = 2026-11-23T12:24:28Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1c
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
@@ -241,7 +241,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = core/ixmlnotcost.ixml
          size        = 2968
          sha256      = 08fd8a8bdf2c114e87267dec52b896217a865cad0732b90c18eb65124250b8bc
-         mtime       = 2026-11-23T12:24:23Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1b
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -254,7 +254,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = core/ixmlnotcost_v1.ixml
          size        = 2968
          sha256      = 08fd8a8bdf2c114e87267dec52b896217a865cad0732b90c18eb65124250b8bc
-         mtime       = 2026-11-23T12:24:23Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1b
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -774,7 +774,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = lang/c.ixml
          size        = 20335
          sha256      = 5e9c21aa93ddede7d62e3c5428e23a1f444f7c16257e60437b349dfb38c808d5
-         mtime       = 2026-11-22T15:18:11Z
+         mtime       = 2026-11-23T14:42:07Z
          version     = 1b
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1195,7 +1195,7 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = lang/java.ixml
          size        = 27620
          sha256      = 757644f6a1307a6b3058f97faf0522f2a962be04e29cb762c28b697f8ee4fa34
-         mtime       = 2026-11-22T15:18:11Z
+         mtime       = 2026-11-23T14:42:11Z
          version     = 0h
          summary     = 'A Java 17 grammar written in IXML.'
          description = '''A Java 17 grammar written in IXML.
@@ -2141,6 +2141,528 @@ library(created = 2026-11-23T12:24:28Z)
 
                           xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
                           xmq library/lang/java.ixml Foo.java transform library/lang/java.xslq')
+    file(path        = lang/typescript-hilit-to-html.xslq
+         size        = 3313
+         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
+         mtime       = 2026-12-02T17:53:36Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/typescript-hilit-to-html_v0.xslq
+         size        = 3313
+         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
+         mtime       = 2026-12-02T17:53:36Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/typescript-hilit-to-html_v0a.xslq
+         size        = 3313
+         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
+         mtime       = 2026-12-02T17:53:36Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/typescript-hilit.ixml
+         size        = 5954
+         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
+         mtime       = 2026-12-02T17:52:44Z
+         version     = 0a
+         summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
+         description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
+
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike typescript.ixml this grammar does not parse the structure, every character of
+                          the source is kept, so the text of the parse is the source. Whitespace and
+                          punctuation are plain text, the rest is marked up, like lang/java-hilit:
+
+                            comment     /* ... */ and // ...
+                            jsdoc       /** ... */ with the block and inline tags as tag, eg @param
+                            annotation  a decorator, eg @Component
+                            string      "...", '...' and template literals `...` (with their ${...} parts)
+                            number      12, 0x1f, 1_000, 1.5e3, 10n
+                            keyword     if, return, class, export, const, async, as, type, interface, true, null...
+                            primitive   the predefined types any, unknown, never, void, number, string,
+                                        boolean, bigint, symbol, object
+                            type        a name starting with an upper case letter that has a lower case
+                                        letter, or a single upper case letter, eg Document or T
+                            constant    a name with only upper case letters, digits and _, eg MAX_VALUE
+                            function    a lower case name followed by (, eg a call or a declaration
+                            name        the other names, eg variables, properties and #private names
+
+                          A regular expression literal is not marked, its parts are text and names, since it
+                          cannot be told from a division without the structure.
+
+                          Render it with lang/typescript-hilit-to-html:
+
+                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+    file(path        = lang/typescript-hilit_v0.ixml
+         size        = 5954
+         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
+         mtime       = 2026-12-02T17:52:44Z
+         version     = 0a
+         summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
+         description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
+
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike typescript.ixml this grammar does not parse the structure, every character of
+                          the source is kept, so the text of the parse is the source. Whitespace and
+                          punctuation are plain text, the rest is marked up, like lang/java-hilit:
+
+                            comment     /* ... */ and // ...
+                            jsdoc       /** ... */ with the block and inline tags as tag, eg @param
+                            annotation  a decorator, eg @Component
+                            string      "...", '...' and template literals `...` (with their ${...} parts)
+                            number      12, 0x1f, 1_000, 1.5e3, 10n
+                            keyword     if, return, class, export, const, async, as, type, interface, true, null...
+                            primitive   the predefined types any, unknown, never, void, number, string,
+                                        boolean, bigint, symbol, object
+                            type        a name starting with an upper case letter that has a lower case
+                                        letter, or a single upper case letter, eg Document or T
+                            constant    a name with only upper case letters, digits and _, eg MAX_VALUE
+                            function    a lower case name followed by (, eg a call or a declaration
+                            name        the other names, eg variables, properties and #private names
+
+                          A regular expression literal is not marked, its parts are text and names, since it
+                          cannot be told from a division without the structure.
+
+                          Render it with lang/typescript-hilit-to-html:
+
+                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+    file(path        = lang/typescript-hilit_v0a.ixml
+         size        = 5954
+         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
+         mtime       = 2026-12-02T17:52:44Z
+         version     = 0a
+         summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
+         description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
+
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike typescript.ixml this grammar does not parse the structure, every character of
+                          the source is kept, so the text of the parse is the source. Whitespace and
+                          punctuation are plain text, the rest is marked up, like lang/java-hilit:
+
+                            comment     /* ... */ and // ...
+                            jsdoc       /** ... */ with the block and inline tags as tag, eg @param
+                            annotation  a decorator, eg @Component
+                            string      "...", '...' and template literals `...` (with their ${...} parts)
+                            number      12, 0x1f, 1_000, 1.5e3, 10n
+                            keyword     if, return, class, export, const, async, as, type, interface, true, null...
+                            primitive   the predefined types any, unknown, never, void, number, string,
+                                        boolean, bigint, symbol, object
+                            type        a name starting with an upper case letter that has a lower case
+                                        letter, or a single upper case letter, eg Document or T
+                            constant    a name with only upper case letters, digits and _, eg MAX_VALUE
+                            function    a lower case name followed by (, eg a call or a declaration
+                            name        the other names, eg variables, properties and #private names
+
+                          A regular expression literal is not marked, its parts are text and names, since it
+                          cannot be told from a division without the structure.
+
+                          Render it with lang/typescript-hilit-to-html:
+
+                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+    file(path        = lang/typescript.ixml
+         size        = 32649
+         sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
+         mtime       = 2026-12-02T17:55:11Z
+         version     = 0a
+         summary     = 'A TypeScript 5 grammar written in IXML.'
+         description = 'A TypeScript 5 grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses TypeScript (and JavaScript) source files, which are UTF-8.
+                        The tree has the contents of the code: names, literals, operators, comments,
+                        types and the structure. Whitespace and punctuation are dropped. It is written
+                        in the style of library/lang/java.ixml:
+
+                          - Whitespace and comments (ws) are placed at the end of each token, except
+                            in the first rule, which accepts leading white space. No rule may start
+                            with ws, otherwise whitespace can be split ambiguously. A comment on the
+                            line of the token is a comment, a comment on the following lines is a
+                            leading_comment, or a jsdoc if it starts with /**. typescript.xslq moves
+                            them to the declaration, member or statement that follows them, so the
+                            jsdoc of a function is its first child.
+                          - Tokens use the not operator ! to implement maximal munch, eg an
+                            IDENTIFIER cannot be followed by another identifier character and the
+                            token + cannot be followed by + or =. Reserved words cannot be
+                            identifiers, but they can be property names, eg x.default or
+                            { delete: 1 }. The contextual keywords (as, async, declare, get, set, of,
+                            type, namespace, readonly, keyof, infer, is, ...) are identifiers, matched
+                            as keywords only where the syntax needs them.
+                          - > is a single token in types, so that Array<Array<string>> closes two
+                            type argument lists. In expressions >> and >>> are shift operators.
+                          - A / is a division where an operator is expected and starts a regular
+                            expression literal where an operand is expected. No context is needed,
+                            since two operands never follow each other (see the semicolons below).
+                          - Literals keep their source text without the quotes, escapes are not
+                            translated, eg "a\n" is STRING_LITERAL = a\n. A template literal is a
+                            template with its string parts and its embedded expressions.
+
+                        The tree, eg for export function f<T>(x: T[], y = 1): T | null { ... }
+
+                          function(name = f) {
+                              modifier = export
+                              type_parameters { type_parameter(name = T) }
+                              parameter(name = x) { type { name = T  dim } }
+                              parameter(name = y) { NUMERIC_LITERAL = 1 }
+                              return_type { type { union { type { name = T }  type { null } } } }
+                              block
+                          }
+
+                          - Declared names are attributes: class(name = A), variable(name = x), ...
+                          - export, default, declare, abstract, public, readonly, static, ... before a
+                            declaration or member are modifier elements, in source order.
+                          - A type annotation is a type element. A named type has a dotted name, eg
+                            name = ns.Foo, its type_arguments and a dim for every []. A union,
+                            intersection, function_type, object_type, tuple, keyof, conditional ...
+                            is the child of the type, its operands are type elements again.
+                          - Expressions are kept as the generated tree of the precedence levels, like
+                            java.ixml, and typescript.xslq removes the levels without an operator.
+
+                        Not supported:
+
+                          - Automatic semicolon insertion: the statements that end with a semicolon
+                            must have one, and the members of interfaces and object types are
+                            separated by ; or ,. (A closing brace ends a block, a class, an interface and
+                            needs no semicolon.)
+                          - The type assertion <T>x (use x as T), decorators, JSX (.tsx), the legacy
+                            octal literals and the unicode escapes in identifiers.
+                          - The type after as and satisfies is a single operand, eg T, T[], keyof T
+                            or A<B>, so that x as A | B is a bitwise or of x as A and B. Write
+                            x as (A | B) for a union.
+                          - a < b > (c) is a call of a with the type argument b, as in TypeScript,
+                            never two comparisons; write (a < b) > c for those. f(a < b, c > (d)) is
+                            both a call with two arguments and a call with one, and is reported as
+                            ambiguous.
+
+                        The grammar accepts more than TypeScript in a few places, eg ?? may be mixed
+                        with || and &&, the left side of an assignment can be any expression and a
+                        class declaration needs no name (only export default class needs none).')
+    file(path        = lang/typescript.xslq
+         size        = 29050
+         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
+         mtime       = 2026-12-02T17:46:22Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar has an element for every precedence level an expression passes and the
+                        property accesses and calls are chains of selectors on a primary, like java.ixml. This
+                        stylesheet, in the style of java.xslq:
+
+                          - removes the levels without an operator, eg assignment { conditional_expression {
+                            logical_or { postfix { name = x } } } } is name = x, and names a level with an
+                            operator after the operator, eg additive for + and -, nullish for ??, as for x as T
+                            (the word operators as, satisfies, instanceof and in are dropped, the element says
+                            it), a comma expression with several expressions is a sequence,
+                          - conditional_expression with ? : is conditional,
+                          - a primary with a selector is property_access, optional_access, element_access,
+                            optional_element_access, call, optional_call, tagged_template or non_null,
+                          - a chain of names is a dotted name, a.b.c is name = a.b.c, and a call of it has the
+                            dotted name: a.b.c(x) is call(name = a.b.c) { arguments },
+                          - a leading comment or jsdoc (on its own line) is moved to the declaration, member or
+                            statement that follows it, or to the end of the block before a closing brace, and the
+                            comments of a token with text, eg a name, are after its element. A jsdoc (/** ... */)
+                            stays a jsdoc element, eg the first child of the function it documents.
+
+                          xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
+                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+    file(path        = lang/typescript_v0.ixml
+         size        = 32649
+         sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
+         mtime       = 2026-12-02T17:55:11Z
+         version     = 0a
+         summary     = 'A TypeScript 5 grammar written in IXML.'
+         description = 'A TypeScript 5 grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses TypeScript (and JavaScript) source files, which are UTF-8.
+                        The tree has the contents of the code: names, literals, operators, comments,
+                        types and the structure. Whitespace and punctuation are dropped. It is written
+                        in the style of library/lang/java.ixml:
+
+                          - Whitespace and comments (ws) are placed at the end of each token, except
+                            in the first rule, which accepts leading white space. No rule may start
+                            with ws, otherwise whitespace can be split ambiguously. A comment on the
+                            line of the token is a comment, a comment on the following lines is a
+                            leading_comment, or a jsdoc if it starts with /**. typescript.xslq moves
+                            them to the declaration, member or statement that follows them, so the
+                            jsdoc of a function is its first child.
+                          - Tokens use the not operator ! to implement maximal munch, eg an
+                            IDENTIFIER cannot be followed by another identifier character and the
+                            token + cannot be followed by + or =. Reserved words cannot be
+                            identifiers, but they can be property names, eg x.default or
+                            { delete: 1 }. The contextual keywords (as, async, declare, get, set, of,
+                            type, namespace, readonly, keyof, infer, is, ...) are identifiers, matched
+                            as keywords only where the syntax needs them.
+                          - > is a single token in types, so that Array<Array<string>> closes two
+                            type argument lists. In expressions >> and >>> are shift operators.
+                          - A / is a division where an operator is expected and starts a regular
+                            expression literal where an operand is expected. No context is needed,
+                            since two operands never follow each other (see the semicolons below).
+                          - Literals keep their source text without the quotes, escapes are not
+                            translated, eg "a\n" is STRING_LITERAL = a\n. A template literal is a
+                            template with its string parts and its embedded expressions.
+
+                        The tree, eg for export function f<T>(x: T[], y = 1): T | null { ... }
+
+                          function(name = f) {
+                              modifier = export
+                              type_parameters { type_parameter(name = T) }
+                              parameter(name = x) { type { name = T  dim } }
+                              parameter(name = y) { NUMERIC_LITERAL = 1 }
+                              return_type { type { union { type { name = T }  type { null } } } }
+                              block
+                          }
+
+                          - Declared names are attributes: class(name = A), variable(name = x), ...
+                          - export, default, declare, abstract, public, readonly, static, ... before a
+                            declaration or member are modifier elements, in source order.
+                          - A type annotation is a type element. A named type has a dotted name, eg
+                            name = ns.Foo, its type_arguments and a dim for every []. A union,
+                            intersection, function_type, object_type, tuple, keyof, conditional ...
+                            is the child of the type, its operands are type elements again.
+                          - Expressions are kept as the generated tree of the precedence levels, like
+                            java.ixml, and typescript.xslq removes the levels without an operator.
+
+                        Not supported:
+
+                          - Automatic semicolon insertion: the statements that end with a semicolon
+                            must have one, and the members of interfaces and object types are
+                            separated by ; or ,. (A closing brace ends a block, a class, an interface and
+                            needs no semicolon.)
+                          - The type assertion <T>x (use x as T), decorators, JSX (.tsx), the legacy
+                            octal literals and the unicode escapes in identifiers.
+                          - The type after as and satisfies is a single operand, eg T, T[], keyof T
+                            or A<B>, so that x as A | B is a bitwise or of x as A and B. Write
+                            x as (A | B) for a union.
+                          - a < b > (c) is a call of a with the type argument b, as in TypeScript,
+                            never two comparisons; write (a < b) > c for those. f(a < b, c > (d)) is
+                            both a call with two arguments and a call with one, and is reported as
+                            ambiguous.
+
+                        The grammar accepts more than TypeScript in a few places, eg ?? may be mixed
+                        with || and &&, the left side of an assignment can be any expression and a
+                        class declaration needs no name (only export default class needs none).')
+    file(path        = lang/typescript_v0.xslq
+         size        = 29050
+         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
+         mtime       = 2026-12-02T17:46:22Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar has an element for every precedence level an expression passes and the
+                        property accesses and calls are chains of selectors on a primary, like java.ixml. This
+                        stylesheet, in the style of java.xslq:
+
+                          - removes the levels without an operator, eg assignment { conditional_expression {
+                            logical_or { postfix { name = x } } } } is name = x, and names a level with an
+                            operator after the operator, eg additive for + and -, nullish for ??, as for x as T
+                            (the word operators as, satisfies, instanceof and in are dropped, the element says
+                            it), a comma expression with several expressions is a sequence,
+                          - conditional_expression with ? : is conditional,
+                          - a primary with a selector is property_access, optional_access, element_access,
+                            optional_element_access, call, optional_call, tagged_template or non_null,
+                          - a chain of names is a dotted name, a.b.c is name = a.b.c, and a call of it has the
+                            dotted name: a.b.c(x) is call(name = a.b.c) { arguments },
+                          - a leading comment or jsdoc (on its own line) is moved to the declaration, member or
+                            statement that follows it, or to the end of the block before a closing brace, and the
+                            comments of a token with text, eg a name, are after its element. A jsdoc (/** ... */)
+                            stays a jsdoc element, eg the first child of the function it documents.
+
+                          xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
+                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+    file(path        = lang/typescript_v0a.ixml
+         size        = 32649
+         sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
+         mtime       = 2026-12-02T17:55:11Z
+         version     = 0a
+         summary     = 'A TypeScript 5 grammar written in IXML.'
+         description = 'A TypeScript 5 grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses TypeScript (and JavaScript) source files, which are UTF-8.
+                        The tree has the contents of the code: names, literals, operators, comments,
+                        types and the structure. Whitespace and punctuation are dropped. It is written
+                        in the style of library/lang/java.ixml:
+
+                          - Whitespace and comments (ws) are placed at the end of each token, except
+                            in the first rule, which accepts leading white space. No rule may start
+                            with ws, otherwise whitespace can be split ambiguously. A comment on the
+                            line of the token is a comment, a comment on the following lines is a
+                            leading_comment, or a jsdoc if it starts with /**. typescript.xslq moves
+                            them to the declaration, member or statement that follows them, so the
+                            jsdoc of a function is its first child.
+                          - Tokens use the not operator ! to implement maximal munch, eg an
+                            IDENTIFIER cannot be followed by another identifier character and the
+                            token + cannot be followed by + or =. Reserved words cannot be
+                            identifiers, but they can be property names, eg x.default or
+                            { delete: 1 }. The contextual keywords (as, async, declare, get, set, of,
+                            type, namespace, readonly, keyof, infer, is, ...) are identifiers, matched
+                            as keywords only where the syntax needs them.
+                          - > is a single token in types, so that Array<Array<string>> closes two
+                            type argument lists. In expressions >> and >>> are shift operators.
+                          - A / is a division where an operator is expected and starts a regular
+                            expression literal where an operand is expected. No context is needed,
+                            since two operands never follow each other (see the semicolons below).
+                          - Literals keep their source text without the quotes, escapes are not
+                            translated, eg "a\n" is STRING_LITERAL = a\n. A template literal is a
+                            template with its string parts and its embedded expressions.
+
+                        The tree, eg for export function f<T>(x: T[], y = 1): T | null { ... }
+
+                          function(name = f) {
+                              modifier = export
+                              type_parameters { type_parameter(name = T) }
+                              parameter(name = x) { type { name = T  dim } }
+                              parameter(name = y) { NUMERIC_LITERAL = 1 }
+                              return_type { type { union { type { name = T }  type { null } } } }
+                              block
+                          }
+
+                          - Declared names are attributes: class(name = A), variable(name = x), ...
+                          - export, default, declare, abstract, public, readonly, static, ... before a
+                            declaration or member are modifier elements, in source order.
+                          - A type annotation is a type element. A named type has a dotted name, eg
+                            name = ns.Foo, its type_arguments and a dim for every []. A union,
+                            intersection, function_type, object_type, tuple, keyof, conditional ...
+                            is the child of the type, its operands are type elements again.
+                          - Expressions are kept as the generated tree of the precedence levels, like
+                            java.ixml, and typescript.xslq removes the levels without an operator.
+
+                        Not supported:
+
+                          - Automatic semicolon insertion: the statements that end with a semicolon
+                            must have one, and the members of interfaces and object types are
+                            separated by ; or ,. (A closing brace ends a block, a class, an interface and
+                            needs no semicolon.)
+                          - The type assertion <T>x (use x as T), decorators, JSX (.tsx), the legacy
+                            octal literals and the unicode escapes in identifiers.
+                          - The type after as and satisfies is a single operand, eg T, T[], keyof T
+                            or A<B>, so that x as A | B is a bitwise or of x as A and B. Write
+                            x as (A | B) for a union.
+                          - a < b > (c) is a call of a with the type argument b, as in TypeScript,
+                            never two comparisons; write (a < b) > c for those. f(a < b, c > (d)) is
+                            both a call with two arguments and a call with one, and is reported as
+                            ambiguous.
+
+                        The grammar accepts more than TypeScript in a few places, eg ?? may be mixed
+                        with || and &&, the left side of an assignment can be any expression and a
+                        class declaration needs no name (only export default class needs none).')
+    file(path        = lang/typescript_v0a.xslq
+         size        = 29050
+         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
+         mtime       = 2026-12-02T17:46:22Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar has an element for every precedence level an expression passes and the
+                        property accesses and calls are chains of selectors on a primary, like java.ixml. This
+                        stylesheet, in the style of java.xslq:
+
+                          - removes the levels without an operator, eg assignment { conditional_expression {
+                            logical_or { postfix { name = x } } } } is name = x, and names a level with an
+                            operator after the operator, eg additive for + and -, nullish for ??, as for x as T
+                            (the word operators as, satisfies, instanceof and in are dropped, the element says
+                            it), a comma expression with several expressions is a sequence,
+                          - conditional_expression with ? : is conditional,
+                          - a primary with a selector is property_access, optional_access, element_access,
+                            optional_element_access, call, optional_call, tagged_template or non_null,
+                          - a chain of names is a dotted name, a.b.c is name = a.b.c, and a call of it has the
+                            dotted name: a.b.c(x) is call(name = a.b.c) { arguments },
+                          - a leading comment or jsdoc (on its own line) is moved to the declaration, member or
+                            statement that follows it, or to the end of the block before a closing brace, and the
+                            comments of a token with text, eg a name, are after its element. A jsdoc (/** ... */)
+                            stays a jsdoc element, eg the first child of the function it documents.
+
+                          xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
+                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
     file(path        = meas/metar-to-html.xslq
          size        = 96098
          sha256      = bb01042466131b12a9526537a21714eb33c9f580209c6dd151a61eb83e0ced94
@@ -2513,14 +3035,14 @@ library(created = 2026-11-23T12:24:28Z)
     file(path        = misc/testmeter.ixml
          size        = 1579
          sha256      = dabb614735431922e9958564adcec4ab6ee803a336ce041ac10a82ffbcc1b2d8
-         mtime       = 2026-11-23T12:24:23Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1b
          summary     = 'Parse a wireless mbus telegram from a test meter, the example telegram follows.'
          description = 'Parse a wireless mbus telegram from a test meter, the example telegram follows.')
     file(path        = misc/testmeter_v1.ixml
          size        = 1579
          sha256      = dabb614735431922e9958564adcec4ab6ee803a336ce041ac10a82ffbcc1b2d8
-         mtime       = 2026-11-23T12:24:23Z
+         mtime       = 2026-11-23T12:28:19Z
          version     = 1b
          summary     = 'Parse a wireless mbus telegram from a test meter, the example telegram follows.'
          description = 'Parse a wireless mbus telegram from a test meter, the example telegram follows.')

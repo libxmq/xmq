@@ -1,0 +1,20 @@
+// Copyright header
+
+/** Doc for A. */
+export class A
+{
+    // field x
+    x = 1; // trailing
+    /* before f */ f(a: number /* arg */): void
+    {
+        g(a); // call
+        // end of f
+    }
+    // end of A
+}
+/**
+ * Doc for f.
+ * @param x The x.
+ */
+function f(x: number): number { return x; }
+// eof

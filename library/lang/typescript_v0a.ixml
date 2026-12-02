@@ -1,0 +1,724 @@
+{ v0a A TypeScript 5 grammar written in IXML.
+
+Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The grammar parses TypeScript (and JavaScript) source files, which are UTF-8.
+The tree has the contents of the code: names, literals, operators, comments,
+types and the structure. Whitespace and punctuation are dropped. It is written
+in the style of library/lang/java.ixml:
+
+  - Whitespace and comments (ws) are placed at the end of each token, except
+    in the first rule, which accepts leading white space. No rule may start
+    with ws, otherwise whitespace can be split ambiguously. A comment on the
+    line of the token is a comment, a comment on the following lines is a
+    leading_comment, or a jsdoc if it starts with /**. typescript.xslq moves
+    them to the declaration, member or statement that follows them, so the
+    jsdoc of a function is its first child.
+  - Tokens use the not operator ! to implement maximal munch, eg an
+    IDENTIFIER cannot be followed by another identifier character and the
+    token + cannot be followed by + or =. Reserved words cannot be
+    identifiers, but they can be property names, eg x.default or
+    { delete: 1 }. The contextual keywords (as, async, declare, get, set, of,
+    type, namespace, readonly, keyof, infer, is, ...) are identifiers, matched
+    as keywords only where the syntax needs them.
+  - > is a single token in types, so that Array<Array<string>> closes two
+    type argument lists. In expressions >> and >>> are shift operators.
+  - A / is a division where an operator is expected and starts a regular
+    expression literal where an operand is expected. No context is needed,
+    since two operands never follow each other (see the semicolons below).
+  - Literals keep their source text without the quotes, escapes are not
+    translated, eg "a\n" is STRING_LITERAL = a\n. A template literal is a
+    template with its string parts and its embedded expressions.
+
+The tree, eg for export function f<T>(x: T[], y = 1): T | null { ... }
+
+  function(name = f) {
+      modifier = export
+      type_parameters { type_parameter(name = T) }
+      parameter(name = x) { type { name = T  dim } }
+      parameter(name = y) { NUMERIC_LITERAL = 1 }
+      return_type { type { union { type { name = T }  type { null } } } }
+      block
+  }
+
+  - Declared names are attributes: class(name = A), variable(name = x), ...
+  - export, default, declare, abstract, public, readonly, static, ... before a
+    declaration or member are modifier elements, in source order.
+  - A type annotation is a type element. A named type has a dotted name, eg
+    name = ns.Foo, its type_arguments and a dim for every []. A union,
+    intersection, function_type, object_type, tuple, keyof, conditional ...
+    is the child of the type, its operands are type elements again.
+  - Expressions are kept as the generated tree of the precedence levels, like
+    java.ixml, and typescript.xslq removes the levels without an operator.
+
+Not supported:
+
+  - Automatic semicolon insertion: the statements that end with a semicolon
+    must have one, and the members of interfaces and object types are
+    separated by ; or ,. (A closing brace ends a block, a class, an interface and
+    needs no semicolon.)
+  - The type assertion <T>x (use x as T), decorators, JSX (.tsx), the legacy
+    octal literals and the unicode escapes in identifiers.
+  - The type after as and satisfies is a single operand, eg T, T[], keyof T
+    or A<B>, so that x as A | B is a bitwise or of x as A and B. Write
+    x as (A | B) for a union.
+  - a < b > (c) is a call of a with the type argument b, as in TypeScript,
+    never two comparisons; write (a < b) > c for those. f(a < b, c > (d)) is
+    both a call with two arguments and a call with one, and is reported as
+    ambiguous.
+
+The grammar accepts more than TypeScript in a few places, eg ?? may be mixed
+with || and &&, the left side of an assignment can be any expression and a
+class declaration needs no name (only export default class needs none). }
+
+source_file = lws, hashbang?, statement_list_item*.
+hashbang = -'#!', ~[#a; #d]*, -eol, lws.
+
+-statement_list_item = declaration | statement.
+
+{ Declarations }
+
+-declaration = function | class | interface | type_alias | enum | namespace | module | global
+             | variables | import | import_equals | export_list | export_all | export_default
+             | export_assignment | export_namespace.
+
+{ The modifiers of a declaration, eg export declare abstract class A. A modifier
+  is not followed by ( : = ; ... so that a member can be called get, static or
+  readonly. }
+-modifiers = modifier*.
+modifier = ('export' | 'default' | 'declare' | 'abstract' | 'public' | 'protected'
+           | 'private' | 'static' | 'readonly' | 'override' | 'async' | 'accessor'
+           | 'const' | 'in' | 'out'), !idchar, ws, !not_modifier_follow.
+-not_modifier_follow = ['(<:=;?!,})>.'].
+
+{ const x: T = 1, y; let [a, b] = c; var x; }
+variables = modifiers, variable_kind, variable++-COMMA, -SEMI.
+-variable_kind = ^LET>let | ^CONST>const | ^VAR>var | ^USING>using.
+variable = -binding_target, definite?, type_annotation?, initializer?.
+-binding_target = @ident>name, ws | object_pattern | array_pattern.
+definite = -'!', !'=', ws.
+-type_annotation = -COLON, type.
+-initializer = -assign, assignment.
+
+{ Destructuring patterns, eg const { a, b: c = 1, ...rest } = x; const [x, , y] = z; }
+object_pattern = -LBRACE, (pattern_property++-COMMA, -COMMA?)?, -RBRACE.
+-pattern_property = binding_property | ^binding_shorthand>binding_property | rest.
+binding_property = property_name, -COLON, -binding_element.
+-binding_shorthand = @ident>name, ws, initializer?.
+array_pattern = -LBRACKET, (pattern_slot, -COMMA)*, (-binding_element | rest)?, -RBRACKET.
+-pattern_slot = -binding_element | rest | hole.
+-binding_element = binding, initializer?.
+binding = @ident>name, ws | object_pattern | array_pattern.
+rest = -ELLIPSIS, binding.
+{ An empty slot of an array, [a, , b]. }
+hole = .
+
+{ function f<T>(x: T): T { ... }, async function* g() { ... } and the
+  overloads without a body: function f(x: string): void; }
+function = modifiers, -FUNCTION, generator?, (@ident>name, ws)?, signature, (block | -SEMI).
+generator = -'*', ws.
+-signature = type_parameters?, -LPAREN, parameters, -RPAREN, return_type?.
+
+{ A parameter can have modifiers in a constructor (constructor(private x: T)),
+  be optional (x?: T), have a default (x = 1), be a pattern or a rest
+  parameter (...xs: T[]). this: T declares the type of this. }
+-parameters = (parameter++-COMMA, -COMMA?)?.
+parameter = modifiers, -parameter_target, optional?, type_annotation?, initializer?
+          | rest_mark, -parameter_target, type_annotation?.
+-parameter_target = @ident>name, ws | @this_name>name, ws | object_pattern | array_pattern.
+-this_name = 'this', !idchar.
+rest_mark = -ELLIPSIS.
+optional = -'?', !['?.'], ws.
+
+{ The return type is a type or a type predicate: x is T, asserts x is T,
+  asserts x, this is T. }
+return_type = -COLON, (type_predicate | asserts | type).
+type_predicate = (@ident>name, ws | @this_name>name, ws), -'is', !idchar, ws, type.
+asserts = -'asserts', !idchar, ws, (@ident>name, ws | @this_name>name, ws), (-'is', !idchar, ws, type)?.
+
+{ Classes }
+
+class = modifiers, -CLASS, (@ident>name, ws)?, type_parameters?, extends?, implements?, ^class_body>body.
+extends = -EXTENDS, heritage.
+{ The base class is an expression, eg Error, Base<T> or mixin(A). }
+-heritage = left_hand_side, type_arguments?.
+implements = -IMPLEMENTS, type++-COMMA.
+
+-class_body = -LBRACE, class_member*, -RBRACE.
+-class_member = property | method | getter | setter | constructor | index_signature | static_block
+              | -SEMI.
+
+{ x: T = 1; #y = 2; static readonly z?: T; [key: string]: T; }
+property = modifiers, property_name, (optional | definite)?, type_annotation?, initializer?, -SEMI.
+method = modifiers, generator?, !kw_constructor, property_name, optional?, signature, (block | -SEMI).
+-kw_constructor = 'constructor', notid.
+getter = modifiers, -'get', !idchar, ws, property_name, signature, (block | -SEMI).
+setter = modifiers, -'set', !idchar, ws, property_name, signature, (block | -SEMI).
+constructor = modifiers, -'constructor', !idchar, ws, signature, (block | -SEMI).
+static_block = -STATIC, block.
+
+{ The name of a property or method: an identifier (also a reserved word, eg
+  delete), a private name #x, a string or a number, or a computed name [expr]. }
+-property_name = @name_text>name, ws | @private_name>name, ws | @string_name>name, ws
+               | @number_name>name, ws | computed_name.
+-name_text = !private_start, idstart, idchar*, !idchar.
+-private_start = '#'.
+-private_name = '#', idstart, idchar*, !idchar.
+-string_name = -'"', (~['"\'; #a; #d] | escape)*, -'"' | -"'", (~["'\"; #a; #d] | escape)*, -"'".
+-number_name = numeric_text.
+computed_name = -LBRACKET, assignment, -RBRACKET.
+
+{ Interfaces and type aliases }
+
+interface = modifiers, -INTERFACE, @ident>name, ws, type_parameters?, ^interface_extends>extends?,
+            ^object_type_body>body.
+-interface_extends = -EXTENDS, type++-COMMA.
+type_alias = modifiers, -'type', !idchar, ws, @ident>name, ws, type_parameters?, -assign, type, -SEMI.
+
+{ The members of an interface or an object type, separated by ; or ,. }
+-object_type_body = -LBRACE, type_members, -RBRACE.
+-type_members = (type_member, (-SEMI | -COMMA))*, type_member?.
+-type_member = ^property_signature>property | ^method_signature>method | call_signature
+             | construct_signature | index_signature | ^getter_signature>getter
+             | ^setter_signature>setter.
+-property_signature = modifiers, member_name, optional?, type_annotation?.
+-method_signature = modifiers, !kw_new, member_name, optional?, signature.
+{ In a type a computed name is a member expression, eg [Symbol.iterator], so
+  that [K in T] is only a mapped type. }
+-member_name = @name_text>name, ws | @string_name>name, ws | @number_name>name, ws
+             | ^type_computed_name>computed_name.
+-type_computed_name = -LBRACKET, left_hand_side, -RBRACKET.
+-kw_new = 'new', notid.
+call_signature = signature.
+construct_signature = -NEW, signature.
+index_signature = modifiers, -LBRACKET, @ident>key, ws, -COLON, type, -RBRACKET, type_annotation.
+-getter_signature = -'get', !idchar, ws, member_name, signature.
+-setter_signature = -'set', !idchar, ws, member_name, signature.
+
+{ Enums, namespaces and modules }
+
+enum = modifiers, -ENUM, @ident>name, ws, -LBRACE, (enum_member++-COMMA, -COMMA?)?, -RBRACE.
+enum_member = property_name, initializer?.
+
+namespace = modifiers, -'namespace', !idchar, ws, @dotted_ident>name, ws, block.
+-dotted_ident = ident, ('.', ident)*.
+module = modifiers, -'module', !idchar, ws, (@dotted_ident>name, ws | STRING_LITERAL), (block | -SEMI).
+global = modifiers, -'global', !idchar, ws, block.
+
+{ Imports and exports }
+
+{ import x from "m"; import * as ns from "m"; import { a, b as c, type d } from "m";
+  import type { T } from "m"; import "m"; and with { type: "json" } at the end. }
+import = -IMPORT, type_only?, (import_clause, -FROM)?, STRING_LITERAL>module, import_attributes?, -SEMI.
+type_only = -'type', !idchar, ws, !from_keyword.
+-from_keyword = 'from', notid.
+-import_clause = default_import, (-COMMA, (namespace_import | named_imports))?
+               | namespace_import | named_imports.
+default_import = @ident>name, ws.
+namespace_import = -ASTERISK, -AS, @ident>name, ws.
+named_imports = -LBRACE, (specifier++-COMMA, -COMMA?)?, -RBRACE.
+specifier = type_only?, (@name_text>name, ws | @string_name>name, ws), (-AS, (@name_text>alias, ws | @string_name>alias, ws))?.
+import_attributes = (-'with', !idchar | -'assert', !idchar), ws, object_literal.
+-FROM = -'from', !idchar, ws.
+-AS = -'as', !idchar, ws.
+
+{ import x = require("m"); import x = A.B; }
+import_equals = modifiers, -IMPORT, type_only?, @ident>name, ws, -assign, (require | name), -SEMI.
+require = -'require', !idchar, ws, -LPAREN, STRING_LITERAL>module, -RPAREN.
+
+{ export { a, b as c }; export { x } from "m"; export type { T }; export * from "m";
+  export * as ns from "m"; export default expression; export = x; export as namespace X;
+  export function f() ... is a function with the modifier export. }
+export_list = -EXPORT, type_only?, named_imports>named_exports, (-FROM, STRING_LITERAL>module)?,
+              import_attributes?, -SEMI.
+export_all = -EXPORT, type_only?, -ASTERISK, (-AS, @name_text>name, ws)?, -FROM, STRING_LITERAL>module,
+             import_attributes?, -SEMI.
+export_default = -EXPORT, -DEFAULT, !kw_declaration_start, assignment, -SEMI.
+-kw_declaration_start = 'function', notid | 'class', notid | 'abstract', notid | 'interface', notid
+                      | 'async function', notid | 'enum', notid.
+export_assignment = -EXPORT, -assign, expression, -SEMI.
+export_namespace = -EXPORT, -AS, -'namespace', !idchar, ws, @ident>name, ws, -SEMI.
+
+{ Types }
+
+{ A type is a function or constructor type, a conditional type, a union, an
+  intersection or a single operand: a type operator (keyof, readonly, unique,
+  infer) or a primary type with its postfixes T[] and T[K]. A leading | or &
+  is allowed, eg type A = | "a" | "b". }
+type = (-BAR | -AMP)?, -type_content.
+-type_content = function_type | constructor_type | conditional | union | intersection | -type_operand.
+
+union = ^union_operand>type, (-BAR, ^union_operand>type)+.
+-union_operand = intersection | -type_operand.
+intersection = ^type_operand>type, (-AMP, ^type_operand>type)+.
+-type_operand = keyof | readonly | unique_symbol | infer | -primary_type, (dim | indexed_access)*.
+{ The non-conditional operand of a conditional type, its check and extends types. }
+-plain_type = union | intersection | -type_operand.
+
+keyof = -'keyof', !idchar, ws, ^type_operand>type.
+readonly = -'readonly', !idchar, ws, ^type_operand>type.
+unique_symbol = -'unique', !idchar, ws, -'symbol', !idchar, ws.
+infer = -'infer', !idchar, ws, @ident>name, ws, (-EXTENDS, ^plain_type>type)?.
+dim = -LBRACKET, -RBRACKET.
+indexed_access = -LBRACKET, type, -RBRACKET.
+
+{ A extends B ? C : D }
+conditional = ^plain_type>type, -EXTENDS, ^plain_type>type, -QUESTION, type, -COLON, type.
+
+{ (x: T) => R, <T>(x: T) => R, new (x: T) => R, abstract new () => R }
+function_type = type_parameters?, -LPAREN, parameters, -RPAREN, -ARROW, (type_predicate | asserts | type).
+constructor_type = (-'abstract', !idchar, ws, abstract)?, -NEW, type_parameters?, -LPAREN, parameters,
+                   -RPAREN, -ARROW, type.
+abstract = .
+
+-primary_type = name, type_arguments? | this | void | null | literal_type | object_type
+              | mapped_type | tuple | -LPAREN, type, -RPAREN | typeof | import_type
+              | template_type.
+void = -VOID.
+-literal_type = STRING_LITERAL | NUMERIC_LITERAL | negative | BIGINT_LITERAL | BOOLEAN_LITERAL.
+negative = -'-', ws, (NUMERIC_LITERAL | BIGINT_LITERAL).
+object_type = -object_type_body.
+{ typeof x, typeof x.y<T> }
+typeof = -TYPEOF, name, type_arguments?.
+{ import("m").T<A> }
+import_type = -IMPORT, -LPAREN, STRING_LITERAL>module, -RPAREN, (-DOT, name)?, type_arguments?.
+{ `prefix-${T}` }
+template_type = -'`', template_string?, (-'${', ws, type, -'}', template_string?)*, -'`', ws.
+
+{ { readonly [K in keyof T]?: T[K] }, with + and - before readonly and ?. }
+mapped_type = -LBRACE, mapped_modifier?, -LBRACKET, @ident>name, ws, -IN, type, (-AS, ^as_type>type)?,
+              -RBRACKET, mapped_optional?, type_annotation?, -SEMI?, -RBRACE.
+-as_type = -type_content.
+mapped_modifier = ['+-']?, 'readonly', !idchar, ws.
+mapped_optional = ['+-']?, '?', ws.
+
+{ [string, number?, ...T[], name: T, rest?: T] }
+tuple = -LBRACKET, (tuple_element++-COMMA, -COMMA?)?, -RBRACKET.
+-tuple_element = type, optional? | rest_type | named_element.
+rest_type = -ELLIPSIS, (@ident>name, ws, -COLON)?, type.
+named_element = @ident>name, ws, optional?, -COLON, type.
+
+{ A dotted name, eg ns.Foo, is a single name. }
+name = -IDENTIFIER, (dot, -IDENTIFIER)*.
+-dot = '.', !['0'-'9'; '.'], ws.
+
+{ <T extends C = D>, <const T>, <in out T> }
+type_parameters = -lt, type_parameter++-COMMA, -COMMA?, -gt.
+type_parameter = modifiers, @ident>name, ws, (^constraint>extends)?, (^default_type>default)?.
+-constraint = -EXTENDS, type.
+-default_type = -assign, type.
+type_arguments = -lt, type++-COMMA, -COMMA?, -gt.
+
+-lt = -'<', !['<='], ws.
+-gt = -'>', ws.
+
+{ Statements }
+
+-statement = block | empty | expression_statement | if | for | for_in | for_of | while | do
+           | continue | break | return | throw | try | switch | label | debugger | with.
+
+block = -LBRACE, statement_list_item*, -RBRACE.
+empty = -SEMI.
+
+{ An expression statement cannot start with a brace, function, class or
+  async function, those are a block or a declaration. }
+expression_statement = !'{', !kw_statement_start, expression, -SEMI.
+-kw_statement_start = 'function', notid | 'class', notid | 'async function', notid.
+
+{ The dangling else binds to the closest if, using !kw_else. }
+if = -IF, -LPAREN, expression, -RPAREN, statement, (else | !kw_else).
+else = -ELSE, statement.
+-kw_else = 'else', notid.
+
+{ for (init; condition; update), for (const x of xs), for (const k in o) and
+  for await (const x of xs). }
+for = -FOR, -LPAREN, for_init?, -SEMI, condition?, -SEMI, update?, -RPAREN, statement.
+condition = expression.
+update = expression.
+for_init = variable_kind, variable++-COMMA | expression.
+for_of = -FOR, await?, -LPAREN, (variable_kind, -binding_target | left_hand_side), -'of', !idchar, ws,
+         assignment, -RPAREN, statement.
+for_in = -FOR, -LPAREN, (variable_kind, -binding_target | left_hand_side), -IN, expression, -RPAREN, statement.
+await = -AWAIT.
+
+while = -WHILE, -LPAREN, expression, -RPAREN, statement.
+do = -DO, statement, -WHILE, -LPAREN, expression, -RPAREN, -SEMI.
+continue = -CONTINUE, (@ident>label, ws)?, -SEMI.
+break = -BREAK, (@ident>label, ws)?, -SEMI.
+return = -RETURN, expression?, -SEMI.
+throw = -THROW, expression, -SEMI.
+debugger = -DEBUGGER, -SEMI.
+with = -WITH, -LPAREN, expression, -RPAREN, statement.
+label = @ident>name, ws, -COLON, statement.
+
+{ try, catch with or without a binding, finally. }
+try = -TRY, block, (catch, finally? | finally).
+catch = -CATCH, (-LPAREN, -binding_target, type_annotation?, -RPAREN)?, block.
+finally = -FINALLY, block.
+
+{ The statements of a case are its children, up to the next case or default. }
+switch = -SWITCH, -LPAREN, expression, -RPAREN, -LBRACE, (case | default)*, -RBRACE.
+case = -CASE, expression, -COLON, statement_list_item*.
+default = -DEFAULT, -COLON, statement_list_item*.
+
+{ Expressions.
+
+  As in java.ixml an operand has the element of its level and the operator
+  with its operands is in the element of the level above, eg a + b is
+  assignment { additive { a } PLUS multiplicative { b } }. The member
+  accesses and calls are a chain of selectors on a primary. typescript.xslq
+  removes the levels without an operator and makes member_access, call,
+  index ... of the selectors. }
+
+{ The comma operator, a, b. }
+expression = assignment++-COMMA.
+
+{ An assignment is left factored: a conditional expression with an optional
+  assignment operator. }
+assignment = arrow_function | yield | conditional_expression, (assignment_operator, assignment)?.
+-assignment_operator = ASSIGN | PLUS_ASSIGN | MINUS_ASSIGN | STAR_ASSIGN | SLASH_ASSIGN
+                     | MOD_ASSIGN | POW_ASSIGN | SHL_ASSIGN | SHR_ASSIGN | USHR_ASSIGN
+                     | AND_ASSIGN | OR_ASSIGN | XOR_ASSIGN | LAND_ASSIGN | LOR_ASSIGN
+                     | NULLISH_ASSIGN.
+
+{ yield, yield x, yield* xs }
+yield = -YIELD, (generator?, assignment)?.
+
+{ The true branch comes first, then the false branch. }
+conditional_expression = logical_or, (-QUESTION, assignment, -COLON, assignment)?.
+
+logical_or = -logical_and | logical_or, (OR | NULLISH), logical_and.
+logical_and = -bitwise_or | logical_and, AND, bitwise_or.
+bitwise_or = -bitwise_xor | bitwise_or, BITOR, bitwise_xor.
+bitwise_xor = -bitwise_and | bitwise_xor, CARET, bitwise_and.
+bitwise_and = -equality | bitwise_and, BITAND, equality.
+equality = -relational | equality, (STRICT_EQ | STRICT_NE | EQ | NE), relational.
+{ x as T, x satisfies T and x as const have the precedence of the relational
+  operators. The left side of > is not a < comparison, so that f<T>(x) is a
+  call with a type argument and not (f < T) > (x), as in TypeScript. }
+relational = -shift | relational, LT, shift | -lt_free.
+lt_free = relational, (LE | GE | INSTANCEOF | IN_OP), shift
+        | gt_left, GT, shift
+        | relational, (AS_OP | SATISFIES), (const | ^type_operand>type).
+-gt_left = ^shift_level>relational | lt_free>relational.
+-shift_level = -shift.
+const = -CONST.
+shift = -additive | shift, (SHL | SHR | USHR), additive.
+additive = -multiplicative | additive, (PLUS | MINUS), multiplicative.
+multiplicative = -exponent | multiplicative, (STAR | SLASH | PERCENT), exponent.
+{ ** is right associative, and its left side cannot be a unary expression. }
+exponent = -unary_level | -update_level, POW, exponent.
+
+-unary_level = unary | -update_level.
+unary = (PLUS | MINUS | TILDE | NOT | DELETE | VOID_OP | TYPEOF_OP | AWAIT_OP), unary_level.
+-update_level = prefix | postfix.
+prefix = (INC | DEC), unary_level.
+postfix = -left_hand_side | postfix, (INC | DEC).
+
+{ A primary and its selectors: .x member, ?.x optional member, [i] index,
+  (args) call, <T>(args) call with type arguments, `...` tagged template and
+  x! non null. new X(args) and new X are primaries. }
+left_hand_side = -primary_start | left_hand_side, selector.
+-selector = property_select | optional_select | index | optional_index | arguments | optional_call
+          | type_call | tagged_template | non_null.
+property_select = -DOT, (@name_text>name, ws | @private_name>name, ws).
+optional_select = -QUESTION_DOT, (@name_text>name, ws | @private_name>name, ws).
+index = -LBRACKET, expression, -RBRACKET.
+optional_index = -QUESTION_DOT, -LBRACKET, expression, -RBRACKET.
+optional_call = -QUESTION_DOT, type_arguments?, arguments.
+type_call = type_arguments, arguments.
+tagged_template = template.
+non_null = -'!', !'=', ws.
+
+arguments = -LPAREN, (argument++-COMMA, -COMMA?)?, -RPAREN.
+-argument = assignment | spread.
+spread = -ELLIPSIS, assignment.
+
+-primary_start = IDENTIFIER>name | literal | this | super | -LPAREN, expression, -RPAREN
+               | array_literal | object_literal | function_expression | class_expression
+               | new | new_target | import_meta | import_call | template.
+this = -THIS.
+super = -SUPER.
+
+{ new X(args), new X<T>(args) and new X without arguments. The callee is a
+  member expression without calls, eg new a.b.C() is new (a.b.C)(), so a new
+  without arguments is not followed by ( < . or [. }
+new = -NEW, callee, (type_arguments?, arguments | !['(<.[']).
+callee = member_chain>left_hand_side.
+member_chain = -new_primary | member_chain>left_hand_side, (property_select | index).
+-new_primary = IDENTIFIER>name | this | super | -LPAREN, expression, -RPAREN | new.
+new_target = -NEW, -DOT, -'target', !idchar, ws.
+import_meta = -IMPORT, -DOT, -'meta', !idchar, ws.
+import_call = -IMPORT, arguments.
+
+-literal = NUMERIC_LITERAL | BIGINT_LITERAL | STRING_LITERAL | REGEX_LITERAL | BOOLEAN_LITERAL | null.
+
+{ [a, , ...b] }
+array_literal = -LBRACKET, (array_slot, -COMMA)*, (assignment | spread)?, -RBRACKET.
+-array_slot = assignment | spread | hole.
+
+{ { a, b: 1, [k]: v, ...o, f() {}, get x() {}, async g() {} } }
+object_literal = -LBRACE, (object_member++-COMMA, -COMMA?)?, -RBRACE.
+-object_member = property_assignment | shorthand | method | ^getter_member>getter
+               | ^setter_member>setter | spread.
+property_assignment = property_name, -COLON, assignment.
+shorthand = @ident>name, ws, initializer?.
+-getter_member = -'get', !idchar, ws, property_name, signature, block.
+-setter_member = -'set', !idchar, ws, property_name, signature, block.
+
+function_expression = async?, -FUNCTION, generator?, (@ident>name, ws)?, signature, block.
+async = -'async', !idchar, ws.
+class_expression = -CLASS, (@ident>name, ws)?, type_parameters?, extends?, implements?, ^class_body>body.
+
+{ x => x + 1, (a, b) => { ... }, async (x: T): Promise<U> => ..., <T>(x: T) => x.
+  A body that starts with a brace is a block. }
+arrow_function = async?, (^arrow_parameter>parameter | type_parameters?, -LPAREN, parameters, -RPAREN,
+                 return_type?), -ARROW, (block | !'{', assignment).
+-arrow_parameter = @ident>name, ws.
+
+{ `text ${expression} text` }
+template = -'`', template_string?, (-'${', ws, expression, -'}', template_string?)*, -'`', ws.
+template_string = (~['`\$'] | escape | '$', !'{')+.
+
+{ Whitespace and comments. The byte order mark is whitespace too.
+
+  The ws after a token is split at the end of its line. A comment on the same
+  line as the token is a comment. The comments on the following lines, up to
+  the next token, are each a leading_comment, or a jsdoc if it starts with /**
+  (but /**/ is a comment). typescript.xslq moves a leading comment or jsdoc to
+  the declaration, member or statement that follows it. }
+
+-ws = (-hspace | comment)*, (-eol, lws | !wsstart).
+-lws = (-[' '; #9; #a; #c; #d; #feff; #a0] | leading_comment | jsdoc)*, !wsstart.
+-hspace = -[' '; #9; #c; #feff; #a0].
+-eol = -#a | -#d, -#a | -#d, !#a.
+-wsstart = [' '; #9; #a; #c; #d; #feff; #a0] | '//' | '/*'.
+comment = -'//', ~[#a; #d]*, !~[#a; #d]
+        | -'/*', comment_char*, -'*/'.
+leading_comment = -'//', ~[#a; #d]*, !~[#a; #d]
+                | -'/**/'
+                | -'/*', !'*', comment_char*, -'*/'.
+jsdoc = -'/**', !'/', comment_char*, -'*/'.
+-comment_char = ~['*'] | '*', !'/'.
+
+{ Literals }
+
+NUMERIC_LITERAL = numeric_text, !numchar, ws.
+-numeric_text = hex_numeral | octal_numeral | binary_numeral | decimal.
+BIGINT_LITERAL = (hex_numeral | octal_numeral | binary_numeral | digits), -'n', !numchar, ws.
+-numchar = [L; Nd; '_'; '$'; '.'].
+-digits = ['0'-'9'], (['0'-'9'; '_']*, ['0'-'9'])?.
+-decimal = digits, ('.', digits?)?, exponent_part?
+         | '.', digits, exponent_part?.
+-exponent_part = ['eE'], ['+-']?, digits.
+-hex_numeral = '0', ['xX'], hex_digit, (['0'-'9'; 'a'-'f'; 'A'-'F'; '_']*, hex_digit)?.
+-hex_digit = ['0'-'9'; 'a'-'f'; 'A'-'F'].
+-octal_numeral = '0', ['oO'], ['0'-'7'], (['0'-'7'; '_']*, ['0'-'7'])?.
+-binary_numeral = '0', ['bB'], ['01'], (['01_']*, ['01'])?.
+
+STRING_LITERAL = -'"', (~['"\'; #a; #d] | escape)*, -'"', ws
+               | -"'", (~["'\"; #a; #d] | escape)*, -"'", ws.
+-escape = '\', (~[#a; #d] | #d?, #a).
+
+{ A regular expression literal, its pattern and flags, eg /a[/]b/g. It does not
+  start with // or /*, those are comments. }
+REGEX_LITERAL = '/', !['/*'], regex_char+, '/', idchar*, ws.
+-regex_char = ~['/\['; #a; #d] | '\', ~[#a; #d] | regex_class.
+-regex_class = '[', (~[']\'; #a; #d] | '\', ~[#a; #d])*, ']'.
+
+BOOLEAN_LITERAL = ('true' | 'false'), !idchar, ws.
+null = -NULL.
+
+{ Separators, they are not part of the tree. }
+
+-LPAREN = -'(', ws.
+-RPAREN = -')', ws.
+-LBRACE = -'{', ws.
+{ The closing brace is an empty element in the raw tree, so that
+  typescript.xslq can tell a comment before the brace from one after it.
+  typescript.xslq removes it. }
+-RBRACE = rbrace, ws.
+rbrace = -'}'.
+-LBRACKET = -'[', ws.
+-RBRACKET = -']', ws.
+-SEMI = -';', ws.
+-COMMA = -',', ws.
+-DOT = -'.', !['0'-'9'; '.'], ws.
+-ELLIPSIS = -'...', ws.
+-COLON = -':', ws.
+-QUESTION = -'?', !'?', ws.
+-QUESTION_DOT = -'?.', !['0'-'9'], ws.
+-ARROW = -'=>', ws.
+-ASTERISK = -'*', ws.
+-BAR = -'|', !['|='], ws.
+-AMP = -'&', !['&='], ws.
+-assign = -'=', !['=>'], ws.
+
+{ Operators }
+
+ASSIGN = '=', !['=>'], ws.
+EQ = '==', !'=', ws.
+NE = '!=', !'=', ws.
+STRICT_EQ = '===', ws.
+STRICT_NE = '!==', ws.
+GT = '>', !['>='], ws.
+GE = '>=', ws.
+LT = '<', !['<='], ws.
+LE = '<=', ws.
+SHL = '<<', !'=', ws.
+SHR = '>>', !['>='], ws.
+USHR = '>>>', !'=', ws.
+NOT = '!', !'=', ws.
+TILDE = '~', ws.
+AND = '&&', !'=', ws.
+OR = '||', !'=', ws.
+NULLISH = '??', !'=', ws.
+INC = '++', ws.
+DEC = '--', ws.
+PLUS = '+', !['+='], ws.
+MINUS = '-', !['-='], ws.
+STAR = '*', !['*='], ws.
+POW = '**', !'=', ws.
+SLASH = '/', !['/*='], ws.
+PERCENT = '%', !'=', ws.
+BITAND = '&', !['&='], ws.
+BITOR = '|', !['|='], ws.
+CARET = '^', !'=', ws.
+PLUS_ASSIGN = '+=', ws.
+MINUS_ASSIGN = '-=', ws.
+STAR_ASSIGN = '*=', ws.
+POW_ASSIGN = '**=', ws.
+SLASH_ASSIGN = '/=', ws.
+MOD_ASSIGN = '%=', ws.
+SHL_ASSIGN = '<<=', ws.
+SHR_ASSIGN = '>>=', ws.
+USHR_ASSIGN = '>>>=', ws.
+AND_ASSIGN = '&=', ws.
+OR_ASSIGN = '|=', ws.
+XOR_ASSIGN = '^=', ws.
+LAND_ASSIGN = '&&=', ws.
+LOR_ASSIGN = '||=', ws.
+NULLISH_ASSIGN = '??=', ws.
+INSTANCEOF = 'instanceof', !idchar, ws.
+IN_OP = 'in', !idchar, ws.
+AS_OP = 'as', !idchar, ws.
+SATISFIES = 'satisfies', !idchar, ws.
+DELETE = 'delete', !idchar, ws.
+VOID_OP = 'void', !idchar, ws.
+TYPEOF_OP = 'typeof', !idchar, ws.
+AWAIT_OP = 'await', !idchar, ws.
+
+{ Identifiers and keywords. An identifier is not a reserved word, eg classes,
+  done and if_x are identifiers. }
+
+IDENTIFIER = ident, ws.
+-ident = !keyword, idstart, idchar*, !idchar.
+-idstart = [L; Nl; '$'; '_'].
+-idchar = [L; Nl; Nd; Mn; Mc; Pc; '$'; #200c; #200d].
+
+{ The reserved words of strict mode JavaScript. }
+-keyword = 'break', notid
+         | 'case', notid
+         | 'catch', notid
+         | 'class', notid
+         | 'const', notid
+         | 'continue', notid
+         | 'debugger', notid
+         | 'default', notid
+         | 'delete', notid
+         | 'do', notid
+         | 'else', notid
+         | 'enum', notid
+         | 'export', notid
+         | 'extends', notid
+         | 'false', notid
+         | 'finally', notid
+         | 'for', notid
+         | 'function', notid
+         | 'if', notid
+         | 'import', notid
+         | 'in', notid
+         | 'instanceof', notid
+         | 'new', notid
+         | 'null', notid
+         | 'return', notid
+         | 'super', notid
+         | 'switch', notid
+         | 'this', notid
+         | 'throw', notid
+         | 'true', notid
+         | 'try', notid
+         | 'typeof', notid
+         | 'var', notid
+         | 'void', notid
+         | 'while', notid
+         | 'with', notid
+         | 'implements', notid
+         | 'interface', notid
+         | 'let', notid
+         | 'package', notid
+         | 'private', notid
+         | 'protected', notid
+         | 'public', notid
+         | 'static', notid
+         | 'yield', notid
+         | 'await', notid.
+-notid = ~[L; Nl; Nd; Mn; Mc; Pc; '$'; #200c; #200d].
+
+-AWAIT = -'await', !idchar, ws.
+-BREAK = -'break', !idchar, ws.
+-CASE = -'case', !idchar, ws.
+-CATCH = -'catch', !idchar, ws.
+-CLASS = -'class', !idchar, ws.
+-CONST = -'const', !idchar, ws.
+-CONTINUE = -'continue', !idchar, ws.
+-DEBUGGER = -'debugger', !idchar, ws.
+-DEFAULT = -'default', !idchar, ws.
+-DO = -'do', !idchar, ws.
+-ELSE = -'else', !idchar, ws.
+-ENUM = -'enum', !idchar, ws.
+-EXPORT = -'export', !idchar, ws.
+-EXTENDS = -'extends', !idchar, ws.
+-FINALLY = -'finally', !idchar, ws.
+-FOR = -'for', !idchar, ws.
+-FUNCTION = -'function', !idchar, ws.
+-IF = -'if', !idchar, ws.
+-IMPLEMENTS = -'implements', !idchar, ws.
+-IMPORT = -'import', !idchar, ws.
+-IN = -'in', !idchar, ws.
+-INTERFACE = -'interface', !idchar, ws.
+-LET = -'let', !idchar, ws.
+-NEW = -'new', !idchar, ws.
+-NULL = -'null', !idchar, ws.
+-RETURN = -'return', !idchar, ws.
+-STATIC = -'static', !idchar, ws.
+-SUPER = -'super', !idchar, ws.
+-SWITCH = -'switch', !idchar, ws.
+-THIS = -'this', !idchar, ws.
+-THROW = -'throw', !idchar, ws.
+-TRY = -'try', !idchar, ws.
+-TYPEOF = -'typeof', !idchar, ws.
+-USING = -'using', !idchar, ws.
+-VAR = -'var', !idchar, ws.
+-VOID = -'void', !idchar, ws.
+-WHILE = -'while', !idchar, ws.
+-WITH = -'with', !idchar, ws.
+-YIELD = -'yield', !idchar, ws.

@@ -1,0 +1,74 @@
+import fs from "node:fs";
+import * as path from "node:path";
+import def, { a, b as c, type T } from "./m.js";
+import type { U } from "./u.js";
+import "./side-effect.js";
+import data from "./data.json" with { type: "json" };
+import x = require("legacy");
+export { a, c as d };
+export type { T };
+export * from "./all.js";
+export * as ns from "./ns.js";
+export { e } from "./e.js";
+export default function () { }
+export const enum Color { Red, Green = 2, "Blue" = 3, }
+export declare const version: string;
+declare module "virtual" { export const v: number; }
+declare global { interface Window { app: unknown; } }
+namespace A.B { export const k = 1; }
+export abstract class Shape<T extends object = {}> extends Base<T> implements Drawable, Sized
+{
+    static readonly count: number = 0;
+    #secret = 1;
+    private x?: number;
+    protected y!: string;
+    declare z: boolean;
+    [key: string]: unknown;
+    static { Shape.init(); }
+    constructor(private readonly id: string, public name?: string) { super(); }
+    abstract area(): number;
+    get size(): number { return this.#secret; }
+    set size(v: number) { this.#secret = v; }
+    static create<S>(this: void, ...args: S[]): Shape<S> | undefined;
+    async *items(): AsyncGenerator<number> { yield 1; yield* other(); }
+    override toString(): string { return `Shape ${this.name ?? "?"}`; }
+    [Symbol.iterator]() { return []; }
+    "quoted"(): void { }
+    get(): void { }
+    static(): void { }
+}
+export interface Box<T> extends Container<T>, Sized
+{
+    readonly value: T;
+    label?: string;
+    open(): void;
+    close?(force: boolean): Promise<void>;
+    (x: number): string;
+    new (x: number): Box<T>;
+    [index: number]: T;
+    get width(): number;
+    set width(w: number);
+    [Symbol.iterator](): Iterator<T>
+}
+type Pair<A, B = A> = [first: A, second?: B, ...rest: unknown[]];
+type Fn = <T>(x: T, y?: string) => x is T;
+type Ctor = abstract new (...args: any[]) => object;
+type Keys = keyof typeof config;
+type Mapped<T> = { readonly [K in keyof T as `get${Capitalize<K & string>}`]-?: () => T[K] };
+type Cond<T> = T extends (infer U)[] ? U : T extends Promise<infer V extends object> ? V : never;
+type Lit = "a" | 'b' | 1 | -1 | true | null | undefined | 10n;
+type Obj = { a: number, b: string; c(): void };
+type Uniq = unique symbol;
+type Arr = readonly string[][];
+type Imp = import("./m.js").T<number>;
+type Union =
+    | { kind: "a" }
+    | { kind: "b" };
+function assertIsString(x: unknown): asserts x is string { }
+function overload(x: string): string;
+function overload(x: number): number;
+function overload(x: any): any { return x; }
+let { p, q: r = 2, ...others } = obj;
+const [first, , third = 3, ...tail] = list;
+var legacy;
+let definite!: number;

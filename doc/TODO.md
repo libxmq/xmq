@@ -199,6 +199,27 @@ values.
   none, lowercases the svg names (`foreignobject`), and gives a boolean attribute its name
   as value (`<input disabled>` is `disabled = disabled` in C, `disabled` from a browser).
 
+## The TypeScript grammar: limitations
+
+`library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
+TypeScript:
+
+- **No automatic semicolon insertion.** A statement must end with `;`, so
+  `const a = 1` without a semicolon fails. Code formatted without semicolons (eg in
+  standard style) is rejected.
+- **Not supported:** the old type assertion `<T>x`, decorators (`@Component class A {}`
+  fails), JSX, legacy octal literals (`010`) and unicode escapes in identifiers.
+- **The type after `as` and `satisfies` is a single operand:** `x as A | B` parses
+  wrongly, as the bitwise or `(x as A) | B`. Write `x as (A | B)`.
+- **`a < b > (c)` is always a generic call** `a<b>(c)`, like TypeScript. In an argument
+  list, `f(a < b, c > (d))` is ambiguous: it could be two comparisons or one generic call.
+- **It accepts more than TypeScript:** `a ?? b || c` without parentheses, any expression
+  on the left of an assignment (`f() = 1`), and a nameless class declaration
+  (`class { }`) as a statement.
+- **Not LL(*):** `relational` uses indirect left recursion to tell `<` from type
+  arguments, so `xmqj generate-parser` cannot make a parser of it. Only the ixml engine
+  runs it, at about 1 s per 500 lines.
+
 ## Windows: what make test_wine_32 and test_wine_64 skip
 
 `make test_wine_32` and `make test_wine_64` run the tests on the windows builds with wine

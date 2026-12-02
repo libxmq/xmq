@@ -1,0 +1,737 @@
+source_file {
+    variables {
+        const
+        variable(name = e1)
+        {
+            additive {
+                additive {
+                    name = a
+                    PLUS = +
+                    multiplicative {
+                        name = b
+                        STAR = *
+                        exponent {
+                            name = c
+                            POW  = **
+                            exponent {
+                                name            = d
+                                POW             = **
+                                NUMERIC_LITERAL = 2
+                            }
+                        }
+                    }
+                }
+                MINUS = -
+                multiplicative {
+                    multiplicative {
+                        unary {
+                            MINUS = -
+                            name  = e
+                        }
+                        SLASH = /
+                        name  = f
+                    }
+                    PERCENT = %
+                    name    = g
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e2)
+        {
+            nullish {
+                logical_or {
+                    logical_and {
+                        name = a
+                        AND  = '&&'
+                        name = b
+                    }
+                    OR   = ||
+                    name = c
+                }
+                NULLISH = ??
+                name    = d
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e3)
+        {
+            logical_or {
+                logical_and {
+                    equality {
+                        name      = x
+                        STRICT_EQ = '==='
+                        name      = y
+                    }
+                    AND = '&&'
+                    equality {
+                        name      = x
+                        STRICT_NE = !==
+                        name      = z
+                    }
+                }
+                OR = ||
+                logical_and {
+                    equality {
+                        name = x
+                        EQ   = '=='
+                        name = y
+                    }
+                    AND = '&&'
+                    equality {
+                        name = x
+                        NE   = !=
+                        name = z
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e4)
+        {
+            bitwise_or {
+                bitwise_or {
+                    bitwise_or {
+                        bitwise_or {
+                            bitwise_or {
+                                bitwise_and {
+                                    shift {
+                                        shift {
+                                            shift {
+                                                name            = a
+                                                SHL             = <<
+                                                NUMERIC_LITERAL = 2
+                                            }
+                                            SHR             = >>
+                                            NUMERIC_LITERAL = 1
+                                        }
+                                        USHR            = >>>
+                                        NUMERIC_LITERAL = 3
+                                    }
+                                    BITAND          = '&'
+                                    NUMERIC_LITERAL = 0xff
+                                }
+                                BITOR = |
+                                bitwise_xor {
+                                    NUMERIC_LITERAL = 0b1010
+                                    CARET           = ^
+                                    NUMERIC_LITERAL = 0o17
+                                }
+                            }
+                            BITOR           = |
+                            NUMERIC_LITERAL = 1_000_000
+                        }
+                        BITOR           = |
+                        NUMERIC_LITERAL = .5
+                    }
+                    BITOR           = |
+                    NUMERIC_LITERAL = 1e-3
+                }
+                BITOR          = |
+                BIGINT_LITERAL = 2
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e5)
+        {
+            conditional {
+                name = cond
+                sequence {
+                    name = a
+                    name = b
+                }
+                conditional {
+                    name = c
+                    name = d
+                    name = e
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e6)
+        {
+            logical_and {
+                logical_and {
+                    logical_and {
+                        equality {
+                            unary {
+                                TYPEOF_OP = typeof
+                                name      = x
+                            }
+                            STRICT_EQ      = '==='
+                            STRING_LITERAL = string
+                        }
+                        AND = '&&'
+                        unary {
+                            NOT = !
+                            instanceof {
+                                name = y
+                                name = Y
+                            }
+                        }
+                    }
+                    AND = '&&'
+                    in {
+                        STRING_LITERAL = k
+                        name           = o
+                    }
+                }
+                AND = '&&'
+                equality {
+                    unary {
+                        VOID_OP         = void
+                        NUMERIC_LITERAL = 0
+                    }
+                    STRICT_EQ = '==='
+                    name      = undefined
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e7)
+        {
+            satisfies {
+                as {
+                    as {
+                        name = x
+                        type {
+                            name = unknown
+                        }
+                    }
+                    type {
+                        name = T
+                        dim
+                    }
+                }
+                type {
+                    name = object
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e8)
+        {
+            non_null {
+                property_access(name = b)
+                {
+                    non_null {
+                        optional_call {
+                            optional_element_access {
+                                optional_access(name = a)
+                                {
+                                    name = obj
+                                }
+                                NUMERIC_LITERAL = 0
+                            }
+                            arguments {
+                                NUMERIC_LITERAL = 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e9)
+        {
+            non_null {
+                call {
+                    property_access(name = get)
+                    {
+                        new {
+                            callee {
+                                name = Map
+                            }
+                            type_arguments {
+                                type {
+                                    name = string
+                                }
+                                type {
+                                    name = number
+                                }
+                            }
+                            arguments {
+                                array_literal {
+                                    array_literal {
+                                        STRING_LITERAL  = a
+                                        NUMERIC_LITERAL = 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    arguments {
+                        STRING_LITERAL = a
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e10)
+        {
+            property_access(name = w)
+            {
+                element_access {
+                    call {
+                        call(name = f)
+                        {
+                            type_arguments {
+                                type {
+                                    name = string
+                                }
+                            }
+                            arguments {
+                                name = x
+                            }
+                        }
+                        arguments {
+                            name = y
+                        }
+                    }
+                    name = z
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e11)
+        {
+            arrow_function {
+                async
+                parameter(name = x)
+                {
+                    type {
+                        name = number
+                    }
+                }
+                parameter(name = rest)
+                {
+                    rest_mark
+                    type {
+                        name = number
+                        dim
+                    }
+                }
+                return_type {
+                    type {
+                        name = Promise
+                        type_arguments {
+                            type {
+                                name = number
+                            }
+                        }
+                    }
+                }
+                block {
+                    return {
+                        unary {
+                            AWAIT_OP = await
+                            name     = x
+                        }
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e12)
+        {
+            arrow_function {
+                parameter(name = x)
+                additive {
+                    name            = x
+                    PLUS            = +
+                    NUMERIC_LITERAL = 1
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e13)
+        {
+            arrow_function {
+                type_parameters {
+                    type_parameter(name = T)
+                }
+                parameter(name = x)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                return_type {
+                    type {
+                        name = T
+                    }
+                }
+                name = x
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e14)
+        {
+            arrow_function {
+                async
+                parameter(name = x)
+                object_literal {
+                    shorthand(name = x)
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e15)
+        {
+            function_expression(name = gen)
+            {
+                generator
+                block {
+                    expression_statement {
+                        yield {
+                            NUMERIC_LITERAL = 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e16)
+        {
+            class_expression {
+                extends {
+                    name = Base
+                }
+                body
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e17)
+        {
+            object_literal {
+                shorthand(name = a)
+                property_assignment(name = b)
+                {
+                    NUMERIC_LITERAL = 1
+                }
+                property_assignment {
+                    computed_name {
+                        name = c
+                    }
+                    NUMERIC_LITERAL = 2
+                }
+                spread {
+                    name = d
+                }
+                method(name = e)
+                {
+                    block
+                }
+                getter(name = f)
+                {
+                    block {
+                        return {
+                            NUMERIC_LITERAL = 1
+                        }
+                    }
+                }
+                setter(name = f)
+                {
+                    parameter(name = v)
+                    block
+                }
+                method(name = g)
+                {
+                    modifier = async
+                    block
+                }
+                property_assignment(name = h-i)
+                {
+                    NUMERIC_LITERAL = 3
+                }
+                property_assignment(name = 4)
+                {
+                    NUMERIC_LITERAL = 5
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e18)
+        {
+            array_literal {
+                NUMERIC_LITERAL = 1
+                hole
+                NUMERIC_LITERAL = 3
+                spread {
+                    name = rest
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e19)
+        {
+            template {
+                template_string = 'plain '
+                additive {
+                    name = a
+                    PLUS = +
+                    template {
+                        template_string = 'nested '
+                        name            = b
+                    }
+                }
+                template_string = ' $ {not} \` end'
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e20)
+        {
+            tagged_template {
+                name = tag
+                template {
+                    template_string = x
+                    name            = y
+                    template_string = z
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e21)
+        {
+            logical_and {
+                logical_and {
+                    call {
+                        property_access(name = test)
+                        {
+                            REGEX_LITERAL = /ab+c/gi
+                        }
+                        arguments {
+                            name = s
+                        }
+                    }
+                    AND = '&&'
+                    call {
+                        property_access(name = exec)
+                        {
+                            REGEX_LITERAL = /[/\]]+/
+                        }
+                        arguments {
+                            name = t
+                        }
+                    }
+                }
+                AND = '&&'
+                multiplicative {
+                    multiplicative {
+                        name  = a
+                        SLASH = /
+                        name  = b
+                    }
+                    SLASH = /
+                    name  = c
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e22)
+        {
+            sequence {
+                unary {
+                    DELETE = delete
+                    name   = o.p
+                }
+                postfix {
+                    name = i
+                    INC  = ++
+                }
+                prefix {
+                    DEC  = --
+                    name = j
+                }
+                unary {
+                    PLUS = +
+                    name = k
+                }
+                unary {
+                    TILDE = ~
+                    name  = m
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e23)
+        {
+            nullish {
+                new_target
+                NULLISH = ??
+                property_access(name = url)
+                {
+                    import_meta
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e24)
+        {
+            unary {
+                AWAIT_OP = await
+                import_call {
+                    arguments {
+                        STRING_LITERAL = ./m.js
+                    }
+                }
+            }
+        }
+    }
+    variables {
+        const
+        variable(name = e25)
+        {
+            as {
+                name = x
+                const
+            }
+        }
+    }
+    expression_statement {
+        assignment {
+            name       = a
+            LOR_ASSIGN = ||=
+            name       = b
+        }
+    }
+    expression_statement {
+        assignment {
+            name        = a
+            LAND_ASSIGN = '&&='
+            name        = c
+        }
+    }
+    expression_statement {
+        assignment {
+            name           = a
+            NULLISH_ASSIGN = ??=
+            name           = d
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            POW_ASSIGN      = **=
+            NUMERIC_LITERAL = 2
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            USHR_ASSIGN     = >>>=
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            SHL_ASSIGN      = <<=
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            SHR_ASSIGN      = >>=
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            MOD_ASSIGN      = %=
+            NUMERIC_LITERAL = 3
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            XOR_ASSIGN      = ^=
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            OR_ASSIGN       = |=
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            name            = a
+            AND_ASSIGN      = '&='
+            NUMERIC_LITERAL = 1
+        }
+    }
+    expression_statement {
+        assignment {
+            array_literal {
+                name = a
+                name = b
+            }
+            ASSIGN = '='
+            array_literal {
+                name = b
+                name = a
+            }
+        }
+    }
+    expression_statement {
+        assignment {
+            object_literal {
+                shorthand(name = a)
+                shorthand(name = b)
+            }
+            ASSIGN = '='
+            name   = o
+        }
+    }
+}

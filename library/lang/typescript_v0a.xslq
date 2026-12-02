@@ -1,0 +1,395 @@
+// v0a Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+// The grammar has an element for every precedence level an expression passes and the
+// property accesses and calls are chains of selectors on a primary, like java.ixml. This
+// stylesheet, in the style of java.xslq:
+//
+//   - removes the levels without an operator, eg assignment { conditional_expression {
+//     logical_or { postfix { name = x } } } } is name = x, and names a level with an
+//     operator after the operator, eg additive for + and -, nullish for ??, as for x as T
+//     (the word operators as, satisfies, instanceof and in are dropped, the element says
+//     it), a comma expression with several expressions is a sequence,
+//   - conditional_expression with ? : is conditional,
+//   - a primary with a selector is property_access, optional_access, element_access,
+//     optional_element_access, call, optional_call, tagged_template or non_null,
+//   - a chain of names is a dotted name, a.b.c is name = a.b.c, and a call of it has the
+//     dotted name: a.b.c(x) is call(name = a.b.c) { arguments },
+//   - a leading comment or jsdoc (on its own line) is moved to the declaration, member or
+//     statement that follows it, or to the end of the block before a closing brace, and the
+//     comments of a token with text, eg a name, are after its element. A jsdoc (/** ... */)
+//     stays a jsdoc element, eg the first child of the function it documents.
+//
+//   xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
+//   xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq
+
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    // A leading comment, on its own line, belongs to the declaration, member or statement
+    // that follows it, the first element after the comment. It is the first child of that
+    // element, eg the jsdoc of a function. A leading comment before a closing brace (the
+    // raw element rbrace) is the last child of the block or body. A leading comment at the
+    // end of the file is the last child of the source_file. A leading comment before
+    // anything else, eg in an expression, stays where it is. (The element after the comment
+    // is found with the ancestors and their siblings, the following axis is slow.)
+    xsl:key(name = target
+            match = 'leading_comment|jsdoc'
+            use = "generate-id(ancestor-or-self::*[following-sibling::*[not(self::comment or self::leading_comment or self::jsdoc)]][1]/following-sibling::*[not(self::comment or self::leading_comment or self::jsdoc)][1])")
+
+    xsl:template(match = '@*|text()')
+    {
+        xsl:copy
+    }
+
+    // An element is copied. A leaf element with text, eg a name, a literal or a modifier,
+    // gets the comments of its tokens after it, and the leading comments that belong to it
+    // before it, so that its text is not mixed with comments.
+    xsl:template(match = '*')
+    {
+        xsl:variable(name = leaf select = 'boolean(text()[normalize-space()])')
+        xsl:if(test = '$leaf and (self::import or self::import_equals or self::export_list or self::export_all or self::export_default or self::export_assignment or self::export_namespace or self::function or self::class or self::interface or self::type_alias or self::enum or self::enum_member or self::namespace or self::module or self::global or self::variables or self::property or self::method or self::getter or self::setter or self::constructor or self::index_signature or self::static_block or self::call_signature or self::construct_signature or self::block or self::empty or self::expression_statement or self::if or self::else or self::for or self::for_of or self::for_in or self::while or self::do or self::continue or self::break or self::return or self::throw or self::try or self::catch or self::finally or self::switch or self::case or self::default or self::label or self::debugger or self::with or self::property_assignment or self::shorthand)')
+        {
+            xsl:apply-templates(select = "key('target', generate-id())" mode = moved)
+        }
+        xsl:copy {
+            xsl:apply-templates(select = '@*')
+            xsl:if(test = 'not($leaf) and (self::import or self::import_equals or self::export_list or self::export_all or self::export_default or self::export_assignment or self::export_namespace or self::function or self::class or self::interface or self::type_alias or self::enum or self::enum_member or self::namespace or self::module or self::global or self::variables or self::property or self::method or self::getter or self::setter or self::constructor or self::index_signature or self::static_block or self::call_signature or self::construct_signature or self::block or self::empty or self::expression_statement or self::if or self::else or self::for or self::for_of or self::for_in or self::while or self::do or self::continue or self::break or self::return or self::throw or self::try or self::catch or self::finally or self::switch or self::case or self::default or self::label or self::debugger or self::with or self::property_assignment or self::shorthand)')
+            {
+                xsl:apply-templates(select = "key('target', generate-id())" mode = moved)
+            }
+            xsl:choose {
+                xsl:when(test = '$leaf')
+                {
+                    xsl:for-each(select = 'text()') { xsl:value-of(select = '.') }
+                }
+                xsl:otherwise {
+                    xsl:apply-templates(select = 'node()')
+                }
+            }
+            xsl:if(test = 'self::source_file')
+            {
+                xsl:apply-templates(select = '//*[self::leading_comment or self::jsdoc][not(ancestor-or-self::*[following-sibling::*[not(self::comment or self::leading_comment or self::jsdoc)]])]' mode = moved)
+            }
+        }
+        xsl:if(test = '$leaf')
+        {
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc')
+        }
+    }
+
+    xsl:template(match = rbrace)
+    {
+        xsl:apply-templates(select = "key('target', generate-id())" mode = moved)
+    }
+
+    xsl:template(match = 'leading_comment|jsdoc')
+    {
+        xsl:variable(name = f select = 'ancestor-or-self::*[following-sibling::*[not(self::comment or self::leading_comment or self::jsdoc)]][1]/following-sibling::*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+        xsl:if(test = '$f and not($f[self::rbrace or self::import or self::import_equals or self::export_list or self::export_all or self::export_default or self::export_assignment or self::export_namespace or self::function or self::class or self::interface or self::type_alias or self::enum or self::enum_member or self::namespace or self::module or self::global or self::variables or self::property or self::method or self::getter or self::setter or self::constructor or self::index_signature or self::static_block or self::call_signature or self::construct_signature or self::block or self::empty or self::expression_statement or self::if or self::else or self::for or self::for_of or self::for_in or self::while or self::do or self::continue or self::break or self::return or self::throw or self::try or self::catch or self::finally or self::switch or self::case or self::default or self::label or self::debugger or self::with or self::property_assignment or self::shorthand])')
+        {
+            xsl:call-template(name = moved-comment)
+        }
+    }
+
+    xsl:template(match = 'leading_comment|jsdoc' mode = moved)
+    {
+        xsl:call-template(name = moved-comment)
+    }
+
+    // A leading comment is a comment, a jsdoc stays a jsdoc.
+    xsl:template(name = moved-comment)
+    {
+        xsl:choose {
+            xsl:when(test = 'self::jsdoc') {
+                jsdoc {
+                    xsl:value-of(select = '.')
+                }
+            }
+            xsl:otherwise {
+                comment {
+                    xsl:value-of(select = '.')
+                }
+            }
+        }
+    }
+
+    // The raw tree has an element for the level of every operand, and an operator with its
+    // operands is in the element of the level above (or the element where the expression is
+    // used). So the levels are recognized by their children, not their names: a level with
+    // one child is the child, one with [left, operator, right] is the element of the
+    // operator, eg additive for + and -.
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 1]')
+    {
+        xsl:apply-templates(select = '*')
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::OR]]')
+    {
+        logical_or {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::NULLISH]]')
+    {
+        nullish {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::AND]]')
+    {
+        logical_and {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::BITOR]]')
+    {
+        bitwise_or {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::CARET]]')
+    {
+        bitwise_xor {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::BITAND]]')
+    {
+        bitwise_and {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::EQ or self::NE or self::STRICT_EQ or self::STRICT_NE]]')
+    {
+        equality {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::LT or self::GT or self::LE or self::GE]]')
+    {
+        relational {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::INSTANCEOF]]')
+    {
+        instanceof {
+            xsl:apply-templates(select = '*[not(self::INSTANCEOF)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::IN_OP]]')
+    {
+        in {
+            xsl:apply-templates(select = '*[not(self::IN_OP)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::AS_OP]]')
+    {
+        as {
+            xsl:apply-templates(select = '*[not(self::AS_OP)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::SATISFIES]]')
+    {
+        satisfies {
+            xsl:apply-templates(select = '*[not(self::SATISFIES)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::SHL or self::SHR or self::USHR]]')
+    {
+        shift {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::PLUS or self::MINUS]]')
+    {
+        additive {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::STAR or self::SLASH or self::PERCENT]]')
+    {
+        multiplicative {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    xsl:template(match = '*[(self::assignment or self::conditional_expression or self::logical_or or self::logical_and or self::bitwise_or or self::bitwise_xor or self::bitwise_and or self::equality or self::relational or self::shift or self::additive or self::multiplicative or self::exponent or self::postfix or self::left_hand_side or self::expression) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::POW]]')
+    {
+        exponent {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    // a ? b : c, the condition, the true branch and the false branch.
+    xsl:template(match = 'conditional_expression[count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 3]')
+    {
+        conditional {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    // a, b: several expressions separated by the comma operator.
+    xsl:template(match = 'expression[count(*[not(self::comment or self::leading_comment or self::jsdoc)]) > 1]')
+    {
+        sequence {
+            xsl:apply-templates(select = '*')
+        }
+    }
+
+    // A target with a selector. The outermost selector of a chain is in the postfix.
+    // a.b.c(x) and a.b<T>(x) are a call with the dotted name, f()(x) a call of the target.
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::arguments or self::type_call]]')
+    {
+        xsl:variable(name = pure) { xsl:call-template(name = pure) { xsl:with-param(name = n select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]') } }
+        call {
+            xsl:if(test = '$pure = 1')
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:call-template(name = dotted) { xsl:with-param(name = n select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]') }
+                }
+                xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]//comment|*[not(self::comment or self::leading_comment or self::jsdoc)][1]//leading_comment')
+            }
+            xsl:if(test = 'not($pure = 1)')
+            {
+                xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            }
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc')
+            xsl:choose {
+                xsl:when(test = '*[not(self::comment or self::leading_comment or self::jsdoc)][2][self::type_call]') { xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]/*') }
+                xsl:otherwise { xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]') }
+            }
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::property_select]]')
+    {
+        xsl:variable(name = pure) { xsl:call-template(name = pure) { xsl:with-param(name = n select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]') } }
+        xsl:choose {
+            xsl:when(test = '$pure = 1')
+            {
+                name {
+                    xsl:call-template(name = dotted) { xsl:with-param(name = n select = '.') }
+                }
+                xsl:apply-templates(select = './/comment|.//leading_comment|.//jsdoc')
+            }
+            xsl:otherwise {
+                property_access(name = '{*[not(self::comment or self::leading_comment or self::jsdoc)][2]/@name}')
+                {
+                    xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+                    xsl:apply-templates(select = 'comment|leading_comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+                }
+            }
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::optional_select]]')
+    {
+        optional_access(name = '{*[not(self::comment or self::leading_comment or self::jsdoc)][2]/@name}')
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::index]]')
+    {
+        element_access
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]/*[not(self::comment or self::leading_comment)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::optional_index]]')
+    {
+        optional_element_access
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]/*[not(self::comment or self::leading_comment)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::optional_call]]')
+    {
+        optional_call
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]/*[not(self::comment or self::leading_comment)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::tagged_template]]')
+    {
+        tagged_template
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][2]/*[not(self::comment or self::leading_comment)]')
+        }
+    }
+
+    xsl:template(match = '*[(self::left_hand_side or self::postfix) and count(*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and *[not(self::comment or self::leading_comment or self::jsdoc)][2][self::non_null]]')
+    {
+        non_null
+        {
+            xsl:apply-templates(select = '*[not(self::comment or self::leading_comment or self::jsdoc)][1]')
+            xsl:apply-templates(select = 'comment|leading_comment|jsdoc|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/comment|*[not(self::comment or self::leading_comment or self::jsdoc)][2]/leading_comment')
+        }
+    }
+
+    // 1 if the raw target n is a chain of names, eg a or a.b.c.
+    xsl:template(name = pure)
+    {
+        xsl:param(name = n)
+        xsl:choose {
+            xsl:when(test = '$n/self::name') { xsl:text = 1 }
+            xsl:when(test = '($n/self::left_hand_side or $n/self::postfix) and count($n/*[not(self::comment or self::leading_comment or self::jsdoc)]) = 1')
+            {
+                xsl:call-template(name = pure) { xsl:with-param(name = n select = '$n/*[not(self::comment or self::leading_comment or self::jsdoc)][1]') }
+            }
+            xsl:when(test = '($n/self::left_hand_side or $n/self::postfix) and count($n/*[not(self::comment or self::leading_comment or self::jsdoc)]) = 2 and $n/*[not(self::comment or self::leading_comment or self::jsdoc)][2][self::property_select]')
+            {
+                xsl:call-template(name = pure) { xsl:with-param(name = n select = '$n/*[not(self::comment or self::leading_comment or self::jsdoc)][1]') }
+            }
+            xsl:otherwise { xsl:text = 0 }
+        }
+    }
+
+    // The dotted name of a chain of names.
+    xsl:template(name = dotted)
+    {
+        xsl:param(name = n)
+        xsl:choose {
+            xsl:when(test = '$n/self::name') { xsl:for-each(select = '$n/text()') { xsl:value-of(select = '.') } }
+            xsl:when(test = 'count($n/*[not(self::comment or self::leading_comment or self::jsdoc)]) = 1')
+            {
+                xsl:call-template(name = dotted) { xsl:with-param(name = n select = '$n/*[not(self::comment or self::leading_comment or self::jsdoc)][1]') }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = dotted) { xsl:with-param(name = n select = '$n/*[not(self::comment or self::leading_comment or self::jsdoc)][1]') }
+                xsl:text = .
+                xsl:value-of(select = '$n/*[not(self::comment or self::leading_comment or self::jsdoc)][2]/@name')
+            }
+        }
+    }
+}

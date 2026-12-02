@@ -1,0 +1,109 @@
+{ v0a Find the syntax elements of TypeScript source code, for syntax highlighting.
+
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  Unlike typescript.ixml this grammar does not parse the structure, every character of
+  the source is kept, so the text of the parse is the source. Whitespace and
+  punctuation are plain text, the rest is marked up, like lang/java-hilit:
+
+    comment     /* ... */ and // ...
+    jsdoc       /** ... */ with the block and inline tags as tag, eg @param
+    annotation  a decorator, eg @Component
+    string      "...", '...' and template literals `...` (with their ${...} parts)
+    number      12, 0x1f, 1_000, 1.5e3, 10n
+    keyword     if, return, class, export, const, async, as, type, interface, true, null...
+    primitive   the predefined types any, unknown, never, void, number, string,
+                boolean, bigint, symbol, object
+    type        a name starting with an upper case letter that has a lower case
+                letter, or a single upper case letter, eg Document or T
+    constant    a name with only upper case letters, digits and _, eg MAX_VALUE
+    function    a lower case name followed by (, eg a call or a declaration
+    name        the other names, eg variables, properties and #private names
+
+  A regular expression literal is not marked, its parts are text and names, since it
+  cannot be told from a division without the structure.
+
+  Render it with lang/typescript-hilit-to-html:
+
+    xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html }
+
+typescript = item*.
+
+-item = space | comment | jsdoc | annotation | string | number | word | other.
+
+{ A run of whitespace, all of it, so that it is not split ambiguously. }
+-space = [Zs; #9; #a; #d; #c; #feff]+, ![Zs; #9; #a; #d; #c; #feff].
+
+{ Punctuation and operators, a / that does not start a comment. }
+-other = ~[Zs; #9; #a; #d; #c; #feff; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '$'; '#'; '"'; "'"; '`'; '@'; '/']
+       | '/', !['/*']
+       | '@', !idstart
+       | '#', !idstart.
+
+comment = '/*', !'*', (~['*'] | '*', !'/')*, '*/'
+        | '/**/'
+        | '//', ~[#a]*, !~[#a].
+jsdoc = '/**', !'/', (~['*'; '@'] | '*', !'/' | tag | '@', !['a'-'z'])*, '*/'.
+tag = '@', ['a'-'z'], ['a'-'z'; 'A'-'Z']*, !['a'-'z'; 'A'-'Z'].
+annotation = '@', idstart, idchar*, ('.', idstart, idchar*)*, !idchar, !dotid.
+-dotid = '.', ['A'-'Z'; 'a'-'z'; '_'; '$'].
+
+string = '"', (~['"'; '\'; #a] | '\', ~[])*, '"'
+       | "'", (~["'"; '\'; #a] | '\', ~[])*, "'"
+       | '`', (~['`'; '\'] | '\', ~[])*, '`'.
+
+number = ['0'-'9'], (['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'] | ['eE'], ['+-'])*, !idnum.
+-idnum = ['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'].
+
+{ Names. A # before a name is a private name. }
+-word = keyword | primitive | upper | lowerword.
+
+keyword = ('abstract' | 'as' | 'asserts' | 'async' | 'await' | 'break' | 'case'
+          | 'catch' | 'class' | 'const' | 'constructor' | 'continue' | 'debugger' | 'declare'
+          | 'default' | 'delete' | 'do' | 'else' | 'enum' | 'export' | 'extends' | 'finally'
+          | 'for' | 'from' | 'function' | 'get' | 'if' | 'implements' | 'import' | 'in'
+          | 'infer' | 'instanceof' | 'interface' | 'is' | 'keyof' | 'let' | 'namespace'
+          | 'new' | 'of' | 'override' | 'private' | 'protected' | 'public' | 'readonly'
+          | 'return' | 'satisfies' | 'set' | 'static' | 'super' | 'switch' | 'this' | 'throw'
+          | 'try' | 'type' | 'typeof' | 'var' | 'while' | 'with' | 'yield'
+          | 'true' | 'false' | 'null' | 'undefined'), !idchar.
+primitive = ('any' | 'unknown' | 'never' | 'void' | 'number' | 'string' | 'boolean'
+            | 'bigint' | 'symbol' | 'object'), !idchar.
+
+{ A word that is a keyword or a primitive. }
+-reserved = 'abstract', notid | 'as', notid | 'asserts', notid | 'async', notid
+          | 'await', notid | 'break', notid | 'case', notid | 'catch', notid | 'class', notid
+          | 'const', notid | 'constructor', notid | 'continue', notid | 'debugger', notid
+          | 'declare', notid | 'default', notid | 'delete', notid | 'do', notid | 'else', notid
+          | 'enum', notid | 'export', notid | 'extends', notid | 'finally', notid | 'for', notid
+          | 'from', notid | 'function', notid | 'get', notid | 'if', notid
+          | 'implements', notid | 'import', notid | 'in', notid | 'infer', notid
+          | 'instanceof', notid | 'interface', notid | 'is', notid | 'keyof', notid
+          | 'let', notid | 'namespace', notid | 'new', notid | 'of', notid
+          | 'override', notid | 'private', notid | 'protected', notid | 'public', notid
+          | 'readonly', notid | 'return', notid | 'satisfies', notid | 'set', notid
+          | 'static', notid | 'super', notid | 'switch', notid | 'this', notid | 'throw', notid
+          | 'try', notid | 'type', notid | 'typeof', notid | 'var', notid | 'while', notid
+          | 'with', notid | 'yield', notid | 'true', notid | 'false', notid | 'null', notid
+          | 'undefined', notid
+          | 'any', notid | 'unknown', notid | 'never', notid | 'void', notid | 'number', notid
+          | 'string', notid | 'boolean', notid | 'bigint', notid | 'symbol', notid
+          | 'object', notid.
+-notid = ~['A'-'Z'; 'a'-'z'; '0'-'9'; '_'; '$'].
+
+{ Upper case start: a constant if it has only upper case letters, digits and _ (and at
+  least two characters), otherwise a type. }
+-upper = type | constant.
+type = ['A'-'Z'], !idchar
+     | ['A'-'Z'], ['A'-'Z'; '0'-'9'; '_'; '$']*, ['a'-'z'], idchar*, !idchar.
+constant = ['A'-'Z'], ['A'-'Z'; '0'-'9'; '_'; '$']+, !idchar.
+
+{ Lower case (or _ $ #) start: a function if followed by a parenthesis, otherwise a
+  name. }
+-lowerword = function, ' '?, '(' | name.
+function = !reserved, lower, idchar*, !idchar.
+name = !reserved, lower, idchar*, !idchar, !'(', !' ('
+     | '#', idstart, idchar*, !idchar.
+-lower = ['a'-'z'; '_'; '$'].
+-idstart = ['A'-'Z'; 'a'-'z'; '_'; '$'].
+-idchar = ['A'-'Z'; 'a'-'z'; '0'-'9'; '_'; '$'].

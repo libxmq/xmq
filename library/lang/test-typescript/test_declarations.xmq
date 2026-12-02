@@ -1,0 +1,1011 @@
+source_file {
+    import {
+        default_import(name = fs)
+        module = node:fs
+    }
+    import {
+        namespace_import(name = path)
+        module = node:path
+    }
+    import {
+        default_import(name = def)
+        named_imports {
+            specifier(name = a)
+            specifier(name  = b
+                      alias = c)
+            specifier(name = T)
+            {
+                type_only
+            }
+        }
+        module = ./m.js
+    }
+    import {
+        type_only
+        named_imports {
+            specifier(name = U)
+        }
+        module = ./u.js
+    }
+    import {
+        module = ./side-effect.js
+    }
+    import {
+        default_import(name = data)
+        module = ./data.json
+        import_attributes {
+            object_literal {
+                property_assignment(name = type)
+                {
+                    STRING_LITERAL = json
+                }
+            }
+        }
+    }
+    import_equals(name = x)
+    {
+        require {
+            module = legacy
+        }
+    }
+    export_list {
+        named_exports {
+            specifier(name = a)
+            specifier(name  = c
+                      alias = d)
+        }
+    }
+    export_list {
+        type_only
+        named_exports {
+            specifier(name = T)
+        }
+    }
+    export_all {
+        module = ./all.js
+    }
+    export_all(name = ns)
+    {
+        module = ./ns.js
+    }
+    export_list {
+        named_exports {
+            specifier(name = e)
+        }
+        module = ./e.js
+    }
+    function {
+        modifier = export
+        modifier = default
+        block
+    }
+    enum(name = Color)
+    {
+        modifier = export
+        modifier = const
+        enum_member(name = Red)
+        enum_member(name = Green)
+        {
+            NUMERIC_LITERAL = 2
+        }
+        enum_member(name = Blue)
+        {
+            NUMERIC_LITERAL = 3
+        }
+    }
+    variables {
+        modifier = export
+        modifier = declare
+        const
+        variable(name = version)
+        {
+            type {
+                name = string
+            }
+        }
+    }
+    module {
+        modifier       = declare
+        STRING_LITERAL = virtual
+        block {
+            variables {
+                modifier = export
+                const
+                variable(name = v)
+                {
+                    type {
+                        name = number
+                    }
+                }
+            }
+        }
+    }
+    global {
+        modifier = declare
+        block {
+            interface(name = Window)
+            {
+                body {
+                    property(name = app)
+                    {
+                        type {
+                            name = unknown
+                        }
+                    }
+                }
+            }
+        }
+    }
+    namespace(name = A.B)
+    {
+        block {
+            variables {
+                modifier = export
+                const
+                variable(name = k)
+                {
+                    NUMERIC_LITERAL = 1
+                }
+            }
+        }
+    }
+    class(name = Shape)
+    {
+        modifier = export
+        modifier = abstract
+        type_parameters {
+            type_parameter(name = T)
+            {
+                extends {
+                    type {
+                        name = object
+                    }
+                }
+                default {
+                    type {
+                        object_type
+                    }
+                }
+            }
+        }
+        extends {
+            name = Base
+            type_arguments {
+                type {
+                    name = T
+                }
+            }
+        }
+        implements {
+            type {
+                name = Drawable
+            }
+            type {
+                name = Sized
+            }
+        }
+        body {
+            property(name = count)
+            {
+                modifier = static
+                modifier = readonly
+                type {
+                    name = number
+                }
+                NUMERIC_LITERAL = 0
+            }
+            property(name = #secret)
+            {
+                NUMERIC_LITERAL = 1
+            }
+            property(name = x)
+            {
+                modifier = private
+                optional
+                type {
+                    name = number
+                }
+            }
+            property(name = y)
+            {
+                modifier = protected
+                definite
+                type {
+                    name = string
+                }
+            }
+            property(name = z)
+            {
+                modifier = declare
+                type {
+                    name = boolean
+                }
+            }
+            index_signature(key = key)
+            {
+                type {
+                    name = string
+                }
+                type {
+                    name = unknown
+                }
+            }
+            static_block {
+                block {
+                    expression_statement {
+                        call(name = Shape.init)
+                        {
+                            arguments
+                        }
+                    }
+                }
+            }
+            constructor {
+                parameter(name = id)
+                {
+                    modifier = private
+                    modifier = readonly
+                    type {
+                        name = string
+                    }
+                }
+                parameter(name = name)
+                {
+                    modifier = public
+                    optional
+                    type {
+                        name = string
+                    }
+                }
+                block {
+                    expression_statement {
+                        call {
+                            super
+                            arguments
+                        }
+                    }
+                }
+            }
+            method(name = area)
+            {
+                modifier = abstract
+                return_type {
+                    type {
+                        name = number
+                    }
+                }
+            }
+            getter(name = size)
+            {
+                return_type {
+                    type {
+                        name = number
+                    }
+                }
+                block {
+                    return {
+                        property_access(name = #secret)
+                        {
+                            this
+                        }
+                    }
+                }
+            }
+            setter(name = size)
+            {
+                parameter(name = v)
+                {
+                    type {
+                        name = number
+                    }
+                }
+                block {
+                    expression_statement {
+                        assignment {
+                            property_access(name = #secret)
+                            {
+                                this
+                            }
+                            ASSIGN = '='
+                            name   = v
+                        }
+                    }
+                }
+            }
+            method(name = create)
+            {
+                modifier = static
+                type_parameters {
+                    type_parameter(name = S)
+                }
+                parameter(name = this)
+                {
+                    type {
+                        void
+                    }
+                }
+                parameter(name = args)
+                {
+                    rest_mark
+                    type {
+                        name = S
+                        dim
+                    }
+                }
+                return_type {
+                    type {
+                        union {
+                            type {
+                                name = Shape
+                                type_arguments {
+                                    type {
+                                        name = S
+                                    }
+                                }
+                            }
+                            type {
+                                name = undefined
+                            }
+                        }
+                    }
+                }
+            }
+            method(name = items)
+            {
+                modifier = async
+                generator
+                return_type {
+                    type {
+                        name = AsyncGenerator
+                        type_arguments {
+                            type {
+                                name = number
+                            }
+                        }
+                    }
+                }
+                block {
+                    expression_statement {
+                        yield {
+                            NUMERIC_LITERAL = 1
+                        }
+                    }
+                    expression_statement {
+                        yield {
+                            generator
+                            call(name = other)
+                            {
+                                arguments
+                            }
+                        }
+                    }
+                }
+            }
+            method(name = toString)
+            {
+                modifier = override
+                return_type {
+                    type {
+                        name = string
+                    }
+                }
+                block {
+                    return {
+                        template {
+                            template_string = 'Shape '
+                            nullish {
+                                property_access(name = name)
+                                {
+                                    this
+                                }
+                                NULLISH        = ??
+                                STRING_LITERAL = ?
+                            }
+                        }
+                    }
+                }
+            }
+            method {
+                computed_name {
+                    name = Symbol.iterator
+                }
+                block {
+                    return {
+                        array_literal
+                    }
+                }
+            }
+            method(name = quoted)
+            {
+                return_type {
+                    type {
+                        void
+                    }
+                }
+                block
+            }
+            method(name = get)
+            {
+                return_type {
+                    type {
+                        void
+                    }
+                }
+                block
+            }
+            method(name = static)
+            {
+                return_type {
+                    type {
+                        void
+                    }
+                }
+                block
+            }
+        }
+    }
+    interface(name = Box)
+    {
+        modifier = export
+        type_parameters {
+            type_parameter(name = T)
+        }
+        extends {
+            type {
+                name = Container
+                type_arguments {
+                    type {
+                        name = T
+                    }
+                }
+            }
+            type {
+                name = Sized
+            }
+        }
+        body {
+            property(name = value)
+            {
+                modifier = readonly
+                type {
+                    name = T
+                }
+            }
+            property(name = label)
+            {
+                optional
+                type {
+                    name = string
+                }
+            }
+            method(name = open)
+            {
+                return_type {
+                    type {
+                        void
+                    }
+                }
+            }
+            method(name = close)
+            {
+                optional
+                parameter(name = force)
+                {
+                    type {
+                        name = boolean
+                    }
+                }
+                return_type {
+                    type {
+                        name = Promise
+                        type_arguments {
+                            type {
+                                void
+                            }
+                        }
+                    }
+                }
+            }
+            call_signature {
+                parameter(name = x)
+                {
+                    type {
+                        name = number
+                    }
+                }
+                return_type {
+                    type {
+                        name = string
+                    }
+                }
+            }
+            construct_signature {
+                parameter(name = x)
+                {
+                    type {
+                        name = number
+                    }
+                }
+                return_type {
+                    type {
+                        name = Box
+                        type_arguments {
+                            type {
+                                name = T
+                            }
+                        }
+                    }
+                }
+            }
+            index_signature(key = index)
+            {
+                type {
+                    name = number
+                }
+                type {
+                    name = T
+                }
+            }
+            getter(name = width)
+            {
+                return_type {
+                    type {
+                        name = number
+                    }
+                }
+            }
+            setter(name = width)
+            {
+                parameter(name = w)
+                {
+                    type {
+                        name = number
+                    }
+                }
+            }
+            method {
+                computed_name {
+                    name = Symbol.iterator
+                }
+                return_type {
+                    type {
+                        name = Iterator
+                        type_arguments {
+                            type {
+                                name = T
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Pair)
+    {
+        type_parameters {
+            type_parameter(name = A)
+            type_parameter(name = B)
+            {
+                default {
+                    type {
+                        name = A
+                    }
+                }
+            }
+        }
+        type {
+            tuple {
+                named_element(name = first)
+                {
+                    type {
+                        name = A
+                    }
+                }
+                named_element(name = second)
+                {
+                    optional
+                    type {
+                        name = B
+                    }
+                }
+                rest_type(name = rest)
+                {
+                    type {
+                        name = unknown
+                        dim
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Fn)
+    {
+        type {
+            function_type {
+                type_parameters {
+                    type_parameter(name = T)
+                }
+                parameter(name = x)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                parameter(name = y)
+                {
+                    optional
+                    type {
+                        name = string
+                    }
+                }
+                type_predicate(name = x)
+                {
+                    type {
+                        name = T
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Ctor)
+    {
+        type {
+            constructor_type {
+                abstract
+                parameter(name = args)
+                {
+                    rest_mark
+                    type {
+                        name = any
+                        dim
+                    }
+                }
+                type {
+                    name = object
+                }
+            }
+        }
+    }
+    type_alias(name = Keys)
+    {
+        type {
+            keyof {
+                type {
+                    typeof {
+                        name = config
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Mapped)
+    {
+        type_parameters {
+            type_parameter(name = T)
+        }
+        type {
+            mapped_type(name = K)
+            {
+                mapped_modifier = readonly
+                type {
+                    keyof {
+                        type {
+                            name = T
+                        }
+                    }
+                }
+                type {
+                    template_type {
+                        template_string = get
+                        type {
+                            name = Capitalize
+                            type_arguments {
+                                type {
+                                    intersection {
+                                        type {
+                                            name = K
+                                        }
+                                        type {
+                                            name = string
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                mapped_optional = -?
+                type {
+                    function_type {
+                        type {
+                            name = T
+                            indexed_access {
+                                type {
+                                    name = K
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Cond)
+    {
+        type_parameters {
+            type_parameter(name = T)
+        }
+        type {
+            conditional {
+                type {
+                    name = T
+                }
+                type {
+                    type {
+                        infer(name = U)
+                    }
+                    dim
+                }
+                type {
+                    name = U
+                }
+                type {
+                    conditional {
+                        type {
+                            name = T
+                        }
+                        type {
+                            name = Promise
+                            type_arguments {
+                                type {
+                                    infer(name = V)
+                                    {
+                                        type {
+                                            name = object
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        type {
+                            name = V
+                        }
+                        type {
+                            name = never
+                        }
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Lit)
+    {
+        type {
+            union {
+                type {
+                    STRING_LITERAL = a
+                }
+                type {
+                    STRING_LITERAL = b
+                }
+                type {
+                    NUMERIC_LITERAL = 1
+                }
+                type {
+                    negative {
+                        NUMERIC_LITERAL = 1
+                    }
+                }
+                type {
+                    BOOLEAN_LITERAL = true
+                }
+                type {
+                    null
+                }
+                type {
+                    name = undefined
+                }
+                type {
+                    BIGINT_LITERAL = 10
+                }
+            }
+        }
+    }
+    type_alias(name = Obj)
+    {
+        type {
+            object_type {
+                property(name = a)
+                {
+                    type {
+                        name = number
+                    }
+                }
+                property(name = b)
+                {
+                    type {
+                        name = string
+                    }
+                }
+                method(name = c)
+                {
+                    return_type {
+                        type {
+                            void
+                        }
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Uniq)
+    {
+        type {
+            unique_symbol
+        }
+    }
+    type_alias(name = Arr)
+    {
+        type {
+            readonly {
+                type {
+                    name = string
+                    dim
+                    dim
+                }
+            }
+        }
+    }
+    type_alias(name = Imp)
+    {
+        type {
+            import_type {
+                module = ./m.js
+                name   = T
+                type_arguments {
+                    type {
+                        name = number
+                    }
+                }
+            }
+        }
+    }
+    type_alias(name = Union)
+    {
+        type {
+            union {
+                type {
+                    object_type {
+                        property(name = kind)
+                        {
+                            type {
+                                STRING_LITERAL = a
+                            }
+                        }
+                    }
+                }
+                type {
+                    object_type {
+                        property(name = kind)
+                        {
+                            type {
+                                STRING_LITERAL = b
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    function(name = assertIsString)
+    {
+        parameter(name = x)
+        {
+            type {
+                name = unknown
+            }
+        }
+        return_type {
+            asserts(name = x)
+            {
+                type {
+                    name = string
+                }
+            }
+        }
+        block
+    }
+    function(name = overload)
+    {
+        parameter(name = x)
+        {
+            type {
+                name = string
+            }
+        }
+        return_type {
+            type {
+                name = string
+            }
+        }
+    }
+    function(name = overload)
+    {
+        parameter(name = x)
+        {
+            type {
+                name = number
+            }
+        }
+        return_type {
+            type {
+                name = number
+            }
+        }
+    }
+    function(name = overload)
+    {
+        parameter(name = x)
+        {
+            type {
+                name = any
+            }
+        }
+        return_type {
+            type {
+                name = any
+            }
+        }
+        block {
+            return {
+                name = x
+            }
+        }
+    }
+    variables {
+        let
+        variable {
+            object_pattern {
+                binding_property(name = p)
+                binding_property(name = q)
+                {
+                    binding(name = r)
+                    NUMERIC_LITERAL = 2
+                }
+                rest {
+                    binding(name = others)
+                }
+            }
+            name = obj
+        }
+    }
+    variables {
+        const
+        variable {
+            array_pattern {
+                binding(name = first)
+                hole
+                binding(name = third)
+                NUMERIC_LITERAL = 3
+                rest {
+                    binding(name = tail)
+                }
+            }
+            name = list
+        }
+    }
+    variables {
+        var
+        variable(name = legacy)
+    }
+    variables {
+        let
+        variable(name = definite)
+        {
+            definite
+            type {
+                name = number
+            }
+        }
+    }
+}

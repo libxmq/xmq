@@ -1,0 +1,84 @@
+typescript {
+    jsdoc {
+        '/** Doc of {'
+        tag = @link
+        ' Shape}. '
+        tag = @param
+        ' x The x. */'
+    }
+    &#10;
+    annotation = @Component
+    &#10;
+    keyword = export
+    ' '
+    keyword = class
+    ' '
+    type = Shape
+    '<'
+    type = T
+    '> '
+    keyword = extends
+    ' '
+    type = Base
+    ' '
+    keyword = implements
+    ' '
+    type = Sized
+    ' {'
+    &#10;
+    '    '
+    keyword = static
+    ' '
+    keyword = readonly
+    ' '
+    constant = MAX_SIZE
+    ' = '
+    number = 0x1f
+    ' + '
+    number = 1_000n
+    ';'
+    &#10;
+    '    '
+    name = #secret
+    ': '
+    primitive = string
+    ' = '
+    string = '"a\"b"'
+    ' + '
+    string = "'c'"
+    ';'
+    &#10;
+    '    '
+    function = area
+    '('
+    name = x
+    ': '
+    primitive = number
+    '): '
+    primitive = void
+    ' { '
+    keyword = return
+    ' '
+    function = foo
+    '('
+    string = '`v=${x}`'
+    '); } '
+    comment = '// done'
+    '
+
+     }
+
+     '
+    keyword = const
+    ' '
+    name = r
+    ' = '
+    name = a
+    ' / '
+    name = b
+    ' / '
+    name = c
+    ';
+
+    '
+}

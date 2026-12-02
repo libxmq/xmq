@@ -1,0 +1,27 @@
+function statements(xs: number[]): void
+{
+    let total = 0;
+    for (let i = 0, n = xs.length; i < n; i++) { total += xs[i]; }
+    for (const x of xs) total -= x;
+    for (const k in obj) { continue; }
+    for (;;) { break; }
+    for await (const chunk of stream) { }
+    outer: while (total > 0) { if (total > 10) break outer; else continue outer; }
+    do { total--; } while (total > 0);
+    if (a) b(); else if (c) d(); else { e(); }
+    if (a) if (b) c(); else d();
+    switch (kind)
+    {
+        case "a":
+        case "b":
+            total = 1;
+            break;
+        default:
+            throw new Error("bad");
+    }
+    try { risky(); } catch { } finally { done(); }
+    try { risky(); } catch (e: unknown) { console.log(e); }
+    ;
+    debugger;
+    return;
+}
