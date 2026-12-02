@@ -61,6 +61,7 @@
 \definecolor{Purple}{rgb}{0.69,0.02,0.97}
 \definecolor{Yellow}{rgb}{0.5,0.5,0.1}
 \definecolor{Cyan}{rgb}{0.3,0.7,0.7}
+\definecolor{LightGrey}{rgb}{0.85,0.85,0.85}
 
 \newcommand{\s}[0]{\mbox{~}}
 \newcommand{\xmqs}[0]{\s\s\s\s}
@@ -91,12 +92,19 @@
 \railalias{AMP}{{\tt\&}}
 \railalias{DQUOTE}{{\tt\"}}
 \railalias{VALUE}{{\tt value}}
+% The optional embedded xml/html: grey boxes, the last one marked with a *.
+\railalias{XLT}{\colorbox{LightGrey}{\tt <}}
+\railalias{XMLHTML}{\colorbox{LightGrey}{\tt xml/html}}
+\railalias{XGT}{\colorbox{LightGrey}{\tt >}$^{*}$}
 
 \railterm{BA}
 \railterm{AMP}
 \railterm{LBRACE}
 \railterm{RBRACE}
 \railterm{VALUE}
+\railterm{XLT}
+\railterm{XMLHTML}
+\railterm{XGT}
 
 \begin{document}
 
@@ -407,7 +415,7 @@ because this would introduce unwanted whitespace in the output.
   \raisebox{44pt}{\texttt{node:}}
   \begin{minipage}{8cm}
     \begin{rail}
-      "COMMENT" | "qe" | "element" | '<' 'xml/html' '>' | '\{' 'json' '\}'
+      "COMMENT" | "qe" | "element" | XLT XMLHTML XGT
     \end{rail}
   \end{minipage}
 \end{minipage}
@@ -421,6 +429,11 @@ because this would introduce unwanted whitespace in the output.
   \end{minipage}
 \end{minipage}
 }
+
+\vspace{-2pt}
+{\small $^{*}$ Optional: embedded xml/html between \colorbox{LightGrey}{\tt <} and
+\colorbox{LightGrey}{\tt >} is not required. An implementation, eg a minimal one,
+may leave it out and then rejects input that contains it.}
 
 \vspace{5pt}
 \raisebox{44pt}{\texttt{element:}}
