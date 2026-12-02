@@ -286,8 +286,8 @@ final class XPathFunctions
         if (n instanceof XmlElement) ns = ((XmlElement)n).ns();
         else if (n instanceof XmlAttr) ns = ((XmlAttr)n).ns();
         else return "";
-        if (ns == null || ns.href() == null) return "";
-        return ns.href();
+        if (ns == null || ns.uri() == null) return "";
+        return ns.uri();
     }
 
     private static String qname(XmlNode n)
@@ -472,7 +472,7 @@ final class XPathFunctions
         for (XmlAttr a : e.attributes())
         {
             XmlNs ns = a.ns();
-            if ("lang".equals(a.name()) && ns != null && XPathUtil.XML_NAMESPACE.equals(ns.href())) return a.value();
+            if ("lang".equals(a.name()) && ns != null && XPathUtil.XML_NAMESPACE.equals(ns.uri())) return a.value();
             if (ns == null && "xml:lang".equals(a.name())) return a.value();
         }
         return null;

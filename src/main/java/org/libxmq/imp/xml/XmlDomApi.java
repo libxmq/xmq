@@ -616,8 +616,8 @@ public final class XmlDomApi
     public static String nodeNsUri(XmlNode n)
     {
         XmlNs ns = nodeNs(n);
-        if (ns == null || ns.href() == null || ns.href().isEmpty()) return null;
-        return ns.href();
+        if (ns == null || ns.uri() == null || ns.uri().isEmpty()) return null;
+        return ns.uri();
     }
 
     /**
@@ -821,7 +821,7 @@ public final class XmlDomApi
             XmlElement to = new XmlElement(from.name_);
             for (XmlNs d : from.nsDefs())
             {
-                XmlNs nd = new XmlNs(d.prefix(), d.href());
+                XmlNs nd = new XmlNs(d.prefix(), d.uri());
                 map.put(d, nd);
                 to.nsDefs().add(nd);
             }
@@ -869,7 +869,7 @@ public final class XmlDomApi
         case NAMESPACE ->
         {
             XPathNamespaceNode from = (XPathNamespaceNode)node;
-            n = new XPathNamespaceNode(from.element(), from.prefix(), from.href(), from.index());
+            n = new XPathNamespaceNode(from.element(), from.prefix(), from.uri(), from.index());
         }
         default -> throw new IllegalArgumentException("Cannot copy " + node.type());
         }
@@ -1073,7 +1073,7 @@ public final class XmlDomApi
      */
     public static XmlAttr nodeSetAttr(XmlNode e, String name, XmlNs ns, String value)
     {
-        String uri = ns != null && ns.href() != null && !ns.href().isEmpty() ? ns.href() : null;
+        String uri = ns != null && ns.uri() != null && !ns.uri().isEmpty() ? ns.uri() : null;
         XmlAttr a = nodeGetAttr(e, name, uri);
         if (a != null)
         {
@@ -1094,7 +1094,7 @@ public final class XmlDomApi
     public static XmlAttr nodeMoveAttr(XmlNode e, XmlAttr a)
     {
         if (a.parent_ == e) return a;
-        nodeRemoveAttr(e, a.name_, a.ns() != null ? a.ns().href() : null);
+        nodeRemoveAttr(e, a.name_, a.ns() != null ? a.ns().uri() : null);
         nodeUnlink(a);
         a.parent_ = e;
         a.setDocRecursive(((XmlElement)e).doc_);
@@ -1136,7 +1136,7 @@ public final class XmlDomApi
      */
     public static String nsHref(XmlNs ns)
     {
-        return ns.href();
+        return ns.uri();
     }
 
     /**
@@ -1146,7 +1146,7 @@ public final class XmlDomApi
      */
     public static void nsSetHref(XmlNs ns, String href)
     {
-        ns.setHref(href);
+        ns.setUri(href);
     }
 
     /**
@@ -1276,7 +1276,7 @@ public final class XmlDomApi
             if (!(i instanceof XmlElement e)) continue;
             for (XmlNs d : e.nsDefs())
             {
-                if (!Objects.equals(d.href(), href)) continue;
+                if (!Objects.equals(d.uri(), href)) continue;
                 if (nsLookupPrefix(start, d.prefix()) == d) return d;
             }
         }
@@ -1358,7 +1358,7 @@ public final class XmlDomApi
             return true;
         }
         case NS_NONE -> {
-            if (pns != null && pns.href() != null && !pns.href().isEmpty())
+            if (pns != null && pns.uri() != null && !pns.uri().isEmpty())
             {
                 // The parent has a namespace, explicitly undeclare the default namespace.
                 XmlNs d = nsDeclare(e, null, "");
@@ -1379,7 +1379,7 @@ public final class XmlDomApi
             {
                 // Already declared here, accept it if it is the same uri.
                 XmlNs x = nsLookupPrefix(e, pu[0]);
-                if (x == null || !Objects.equals(x.href(), pu[1])) return false;
+                if (x == null || !Objects.equals(x.uri(), pu[1])) return false;
                 d = x;
             }
             e.setNs(d);
@@ -1407,7 +1407,7 @@ public final class XmlDomApi
         {
             XmlNs found = nsLookupPrefix(n, ns.prefix());
             if (found == ns) return;
-            if (found != null && Objects.equals(found.href(), ns.href()))
+            if (found != null && Objects.equals(found.uri(), ns.uri()))
             {
                 nodeSetNs(n, found);
                 return;
@@ -1415,7 +1415,7 @@ public final class XmlDomApi
         }
         else
         {
-            XmlNs found = nsLookupHref(n, ns.href());
+            XmlNs found = nsLookupHref(n, ns.uri());
             if (found != null && found.prefix() != null)
             {
                 nodeSetNs(n, found);
@@ -1426,13 +1426,13 @@ public final class XmlDomApi
         XmlNs nd = null;
         if (!(is_attr && ns.prefix() == null) && nsLookupPrefix(root, ns.prefix()) == null)
         {
-            nd = nsDeclare(root, ns.prefix(), ns.href());
+            nd = nsDeclare(root, ns.prefix(), ns.uri());
         }
         if (nd == null)
         {
-            XmlNs existing = nsLookupHref(root, ns.href());
+            XmlNs existing = nsLookupHref(root, ns.uri());
             if (existing != null && (existing.prefix() != null || !is_attr)) nd = existing;
-            else nd = declareUnique(n, root, ns.href());
+            else nd = declareUnique(n, root, ns.uri());
         }
         nodeSetNs(n, nd);
     }

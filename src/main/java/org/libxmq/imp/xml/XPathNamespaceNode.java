@@ -18,20 +18,20 @@ import org.libxmq.XMQNodeType;
  */
 public final class XPathNamespaceNode extends XmlNode
 {
-    private final String href_;
+    private final String uri_;
     private final int index_;
 
     /**
      * Create a namespace node.
      * @param element The element owning the namespace node, becomes the parent.
      * @param prefix The prefix or null for the default namespace.
-     * @param href The namespace uri.
+     * @param uri The namespace uri.
      * @param index The position of this node on the namespace axis of the element.
      */
-    public XPathNamespaceNode(XmlElement element, String prefix, String href, int index)
+    public XPathNamespaceNode(XmlElement element, String prefix, String uri, int index)
     {
         super(prefix);
-        href_ = href;
+        uri_ = uri;
         index_ = index;
         parent_ = element;
         doc_ = element == null ? null : element.doc();
@@ -56,9 +56,9 @@ public final class XPathNamespaceNode extends XmlNode
      * Returns the namespace uri.
      * @return The uri.
      */
-    public String href()
+    public String uri()
     {
-        return href_;
+        return uri_;
     }
 
     /**
@@ -82,13 +82,13 @@ public final class XPathNamespaceNode extends XmlNode
     @Override
     public String content()
     {
-        return href_;
+        return uri_;
     }
 
     @Override
     public String textContent()
     {
-        return href_ == null ? "" : href_;
+        return uri_ == null ? "" : uri_;
     }
 
     @Override

@@ -423,13 +423,13 @@ public final class HtmlSave
     /** xmlNsDumpOutput without a save context: attribute escaping plus non ascii as char refs. */
     private static void nsDumpOutput(StringBuilder out, XmlNs ns)
     {
-        if (ns.href() == null) return;
+        if (ns.uri() == null) return;
         if ("xml".equals(ns.prefix())) return;
         out.append(ns.prefix() != null ? " xmlns:" : " xmlns");
         if (ns.prefix() != null) out.append(ns.prefix());
         out.append("=\"");
         // Like xmlSerializeText(XML_ESCAPE_ATTR | XML_ESCAPE_NON_ASCII), there is no save context.
-        escapeAttrNonAscii(out, ns.href());
+        escapeAttrNonAscii(out, ns.uri());
         out.append('"');
     }
 

@@ -655,7 +655,7 @@ final class XPathStream
                     if (t == ELEMENT_NODE)
                     {
                         XmlNs ns = ((XmlElement)cur).ns();
-                        ret = push(streams, cur.name(), ns == null ? null : ns.href(), ELEMENT_NODE);
+                        ret = push(streams, cur.name(), ns == null ? null : ns.uri(), ELEMENT_NODE);
                     }
                     else
                     {

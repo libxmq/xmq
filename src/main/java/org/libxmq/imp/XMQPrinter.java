@@ -419,7 +419,7 @@ public class XMQPrinter
         for (XmlNs ns : element.nsDefs())
         {
             // An undeclared prefix (no uri) is not printed.
-            if (ns.href() == null) continue;
+            if (ns.uri() == null) continue;
             int len = 5 + (ns.prefix() != null ? u_len(ns.prefix()) + 1 : 0);
             if (len > max) max = len;
         }
@@ -431,7 +431,7 @@ public class XMQPrinter
     {
         for (XmlNs ns : element.nsDefs())
         {
-            if (ns.href() != null) return true;
+            if (ns.uri() != null) return true;
         }
         return false;
     }
@@ -499,7 +499,7 @@ public class XMQPrinter
     {
         // A namespace without a uri is an undeclared prefix, eg local:thing without xmlns:local,
         // there is no declaration to print (like the xml printer). The prefix stays in the names.
-        if (ns.href() == null) return;
+        if (ns.uri() == null) return;
         check_space_before_attribute(ps);
 
         String prefix = ns.prefix();
@@ -514,7 +514,7 @@ public class XMQPrinter
             print_utf8(ps, ns_color, prefix);
         }
 
-        String v = ns.href();
+        String v = ns.uri();
         if (v != null)
         {
             if (!ps.output_settings.compact()) print_white_spaces(ps, 1 + align - total_u_len);

@@ -47,13 +47,13 @@ public interface XMQElement extends XMQNode
 
     /**
        Declare a namespace on this element. If a namespace declaration with
-       the same prefix already exists, its href is updated.
+       the same prefix already exists, its uri is updated.
        @param prefix The prefix, or an empty string for the default
         namespace.
-       @param href The namespace uri.
+       @param uri The namespace uri.
        @return The namespace declaration.
      */
-    XMQNS declareNs(String prefix, String href);
+    XMQNS declareNs(String prefix, String uri);
 
     /**
        Find the namespace declaration for the element itself or a given

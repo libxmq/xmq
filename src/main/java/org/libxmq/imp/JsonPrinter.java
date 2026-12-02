@@ -456,7 +456,7 @@ public class JsonPrinter extends XMQPrinter
         }
         print(ps, "\":");
         if (!compact(ps)) print(ps, " ");
-        String v = ns.href();
+        String v = ns.uri();
         if (v != null) print(ps, "\"" + v + "\"");
         else print(ps, "null");
     }

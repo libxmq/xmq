@@ -976,7 +976,7 @@ public final class XmlParser
             // Reported after the attributes, like libxml2.
             e.setName(qn[0] + ":" + qn[1]);
         }
-        else if (ens != null && !(qn[0] == null && ens.href().isEmpty()))
+        else if (ens != null && !(qn[0] == null && ens.uri().isEmpty()))
         {
             e.setNs(ens);
         }
@@ -1001,7 +1001,7 @@ public final class XmlParser
                 else
                 {
                     a.setNs(ans);
-                    uri = ans.href();
+                    uri = ans.uri();
                 }
             }
             // The first earlier attribute with the same expanded name, like the attribute hash of
@@ -1055,7 +1055,7 @@ public final class XmlParser
                         message("namespace error", "Namespace prefix " + apfx + " for " + local + " on " + qn[1] + " is not defined", tag_end);
                     }
                 }
-                String uri = ans != null ? ans.href() : null;
+                String uri = ans != null ? ans.uri() : null;
                 if (findAttr(e, local, uri) != null) continue;
                 XmlAttr a = new XmlAttr(local, null);
                 if (ans != null) a.setNs(ans);
@@ -1087,7 +1087,7 @@ public final class XmlParser
         for (XmlAttr a : e.attributes())
         {
             if (!local.equals(a.name())) continue;
-            String au = a.ns() != null ? a.ns().href() : null;
+            String au = a.ns() != null ? a.ns().uri() : null;
             if (uri == null ? au == null : uri.equals(au)) return a;
         }
         return null;

@@ -661,7 +661,7 @@ abstract class XPathExpr
                     if (t != XMQNodeType.ATTRIBUTE) return false;
                     if (prefix == null) return true;
                     XmlNs ns = ((XmlAttr)cur).ns();
-                    return ns != null && uri.equals(ns.href());
+                    return ns != null && uri.equals(ns.uri());
                 }
                 if (axis == AXIS_NAMESPACE)
                 {
@@ -671,7 +671,7 @@ abstract class XPathExpr
                 if (prefix == null) return true;
                 {
                     XmlNs ns = ((XmlElement)cur).ns();
-                    return ns != null && uri.equals(ns.href());
+                    return ns != null && uri.equals(ns.uri());
                 }
             case NODE_TEST_NAME:
                 if (axis == AXIS_ATTRIBUTE)
@@ -681,7 +681,7 @@ abstract class XPathExpr
                     if (!name.equals(a.name())) return false;
                     XmlNs ns = a.ns();
                     if (prefix == null) return ns == null || ns.prefix() == null;
-                    return ns != null && uri.equals(ns.href());
+                    return ns != null && uri.equals(ns.uri());
                 }
                 if (axis == AXIS_NAMESPACE)
                 {
@@ -695,7 +695,7 @@ abstract class XPathExpr
                     if (!name.equals(e.name())) return false;
                     XmlNs ns = e.ns();
                     if (prefix == null) return ns == null;
-                    return ns != null && uri.equals(ns.href());
+                    return ns != null && uri.equals(ns.uri());
                 }
             default:
                 return false;

@@ -38,13 +38,13 @@ public interface XMQNS
 
     /**
        Returns the namespace uri.
-       @return The href.
+       @return The uri.
      */
-    String href();
+    String uri();
 
     /**
        Set the namespace uri.
-       @param href The new uri.
+       @param uri The new uri.
      */
-    void setHref(String href);
+    void setUri(String uri);
 }

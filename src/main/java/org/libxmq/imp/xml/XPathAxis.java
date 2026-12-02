@@ -420,7 +420,7 @@ final class XPathAxis
         for (int i = list.size() - 1; i >= 0; i--)
         {
             XmlNs ns = list.get(i);
-            out.add(new XPathNamespaceNode(e, ns.prefix(), ns.href(), index++));
+            out.add(new XPathNamespaceNode(e, ns.prefix(), ns.uri(), index++));
         }
         return out;
     }

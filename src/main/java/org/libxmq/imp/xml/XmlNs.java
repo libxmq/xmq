@@ -32,18 +32,18 @@ import org.libxmq.XMQNS;
  */
 public class XmlNs implements XMQNS
 {
-    String href_;
+    String uri_;
     String prefix_;
 
     /**
      * Create a namespace.
      * @param prefix The prefix, null for the default namespace.
-     * @param href The namespace uri.
+     * @param uri The namespace uri.
      */
-    public XmlNs(String prefix, String href)
+    public XmlNs(String prefix, String uri)
     {
         prefix_ = prefix;
-        href_ = href;
+        uri_ = uri;
     }
 
     /**
@@ -57,25 +57,25 @@ public class XmlNs implements XMQNS
 
     /**
      * Returns the namespace uri.
-     * @return The href.
+     * @return The uri.
      */
-    public String href()
+    public String uri()
     {
-        return href_;
+        return uri_;
     }
 
     /**
      * Set the namespace uri.
-     * @param href The new uri.
+     * @param uri The new uri.
      */
-    public void setHref(String href)
+    public void setUri(String uri)
     {
-        href_ = href;
+        uri_ = uri;
     }
 
     @Override
     public String toString()
     {
-        return "xmlns" + (prefix_ == null ? "" : ":" + prefix_) + "=" + href_;
+        return "xmlns" + (prefix_ == null ? "" : ":" + prefix_) + "=" + uri_;
     }
 }

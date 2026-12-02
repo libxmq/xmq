@@ -172,7 +172,7 @@ public class XMQ
             throw new IllegalArgumentException("addNamespace needs NS.here(\"{prefix}uri\")");
         }
         XmlNs found = XmlDomApi.nsLookupPrefix(e, pu[0]);
-        if (found == null || found.href() == null || !found.href().equals(pu[1]))
+        if (found == null || found.uri() == null || !found.uri().equals(pu[1]))
         {
             if (XmlDomApi.nsDeclare(e, pu[0], pu[1]) == null)
             {

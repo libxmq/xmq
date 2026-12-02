@@ -126,8 +126,8 @@ final class XsltSupport
 
     private static boolean isMarker(XmlNode n, String name)
     {
-        return nodeKind(n) == ELEMENT && nodeNs(n) != null && nodeNs(n).href() != null
-            && nodeNs(n).href().equals(MARKERS_NS) && (name == null || name.equals(nodeName(n)));
+        return nodeKind(n) == ELEMENT && nodeNs(n) != null && nodeNs(n).uri() != null
+            && nodeNs(n).uri().equals(MARKERS_NS) && (name == null || name.equals(nodeName(n)));
     }
 
     private static String markerProp(XmlNode n, String name)
@@ -238,7 +238,7 @@ final class XsltSupport
             if (!uri.isEmpty())
             {
                 ns = nsLookupPrefix(parent, pfx);
-                if (ns == null || ns.href() == null || !ns.href().equals(uri)) ns = nsDeclare(parent, pfx, uri);
+                if (ns == null || ns.uri() == null || !ns.uri().equals(uri)) ns = nsDeclare(parent, pfx, uri);
             }
             else
             {
@@ -363,14 +363,14 @@ final class XsltSupport
             {
                 boolean remove = false;
                 XmlNs replacement = null;
-                if (ns.href() != null && ns.href().equals(MARKERS_NS))
+                if (ns.uri() != null && ns.uri().equals(MARKERS_NS))
                 {
                     remove = true;
                 }
                 else if (!explicit.contains(ns) && nodeParent(node) != null && nodeKind(nodeParent(node)) == ELEMENT)
                 {
                     XmlNs anc = nsLookupPrefix(nodeParent(node), ns.prefix());
-                    if (anc != null && anc.href() != null && ns.href() != null && anc.href().equals(ns.href()))
+                    if (anc != null && anc.uri() != null && ns.uri() != null && anc.uri().equals(ns.uri()))
                     {
                         remove = true;
                         replacement = anc;

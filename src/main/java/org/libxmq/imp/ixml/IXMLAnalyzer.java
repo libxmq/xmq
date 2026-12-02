@@ -243,7 +243,7 @@ public final class IXMLAnalyzer {
         XmlElement root = d.rootElement();
         if (root == null) return false;
         for (XmlAttr a : root.attributes()) {
-            if (a.name().equals("state") && a.ns() != null && IXML_NS.equals(a.ns().href())) return "failed".equals(a.value());
+            if (a.name().equals("state") && a.ns() != null && IXML_NS.equals(a.ns().uri())) return "failed".equals(a.value());
         }
         return false;
     }

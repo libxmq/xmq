@@ -89,16 +89,16 @@ public class XmlElement extends XmlNode implements XMQElement
      * If the prefix is already declared on this element, the existing
      * declaration is returned.
      * @param prefix The prefix, null for the default namespace.
-     * @param href The uri.
+     * @param uri The namespace uri.
      * @return The declared namespace.
      */
-    public XmlNs declareNs(String prefix, String href)
+    public XmlNs declareNs(String prefix, String uri)
     {
         for (XmlNs n : ns_defs_)
         {
             if (java.util.Objects.equals(n.prefix(), prefix)) return n;
         }
-        XmlNs n = new XmlNs(prefix, href);
+        XmlNs n = new XmlNs(prefix, uri);
         ns_defs_.add(n);
         return n;
     }

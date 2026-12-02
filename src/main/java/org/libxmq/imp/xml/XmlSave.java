@@ -277,7 +277,7 @@ public final class XmlSave
         if (node == null) return -1;
         if (node.type() != XMQNodeType.ELEMENT) return 0;
         XmlNs ns = ((XmlElement)node).ns();
-        if (ns != null && !XHTML_NS.equals(ns.href())) return 0;
+        if (ns != null && !XHTML_NS.equals(ns.uri())) return 0;
         if (node.firstChild() != null) return 0;
         String name = node.name();
         if (name == null) return 0;
@@ -645,7 +645,7 @@ public final class XmlSave
     /** Port of xmlNsDumpOutput. */
     void ns(XmlNs ns)
     {
-        if (ns.href() == null) return;
+        if (ns.uri() == null) return;
         if ("xml".equals(ns.prefix())) return;
         buf.append(' ');
         if (ns.prefix() != null)
@@ -658,7 +658,7 @@ public final class XmlSave
         }
         // Escaped as an attribute value, like libxml2 2.16 and the C version.
         buf.append("=\"");
-        attr_serialize_text(buf, ns.href());
+        attr_serialize_text(buf, ns.uri());
         buf.append('"');
     }
 

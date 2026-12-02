@@ -586,7 +586,7 @@ public class XMQParseIntoDOM extends XMQParser
 
     void update_namespace_href(XmlNs ns, String href)
     {
-        ns.setHref(href);
+        ns.setUri(href);
         if (href.isEmpty() && ns == default_namespace_)
         {
             XmlNode element = top();
