@@ -199,6 +199,103 @@ values.
   none, lowercases the svg names (`foreignobject`), and gives a boolean attribute its name
   as value (`<input disabled>` is `disabled = disabled` in C, `disabled` from a browser).
 
+## transform drops the entity references of the input
+
+xmq keeps an entity reference of xmq or xml input as a reference (`a = &nbsp;`), but
+XPath and XSLT do not see such references: they vanish from the result of a transform,
+in element content and inside attribute values, without an error. C and Java behave
+the same.
+
+```sh
+printf "r { a = &app.x; b = &nbsp; c(t = (&lt; 'x')) }\n" > t.xmq
+cat > id.xslq <<'XSL'
+xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:template(match = '@*|node()') { xsl:copy { xsl:apply-templates(select = '@*|node()') } }
+}
+XSL
+xmq t.xmq transform id.xslq to-xmq --compact
+# r{a b c(t=x)}    expected r{a=&app.x; b=&nbsp; c(t=(&lt; 'x'))}
+```
+
+In a stylesheet, `count(/r/a/node())` is 0 and `string(/r/b)` is empty. libxslt was not
+written for this case: xsltproc parses with `XML_PARSE_NOENT`, so its input never holds
+references, only their replacement text. An undeclared reference such as `&app.x;` has
+no replacement text at all.
+
+This matters for templates that mark their slots with entities (`&app.calculator.w;`,
+filled with `replace-entity`): today the slots must be filled before any transform.
+
+The fix needs a decision on the design. Some options:
+
+- **Markers.** Before the transform, turn every reference into a marker element in
+  `https://libxmq.org/xmq/markers` and back afterwards with
+  `xmq_replace_transform_markers`; in an attribute value, put a marker text. The
+  references survive copying, but the stylesheet sees the marker elements in
+  `node()`, `count()` and `string()`.
+- **Expand first.** Expand the declared entities and the predefined/html character
+  entities before the transform, like xsltproc does. Undeclared references are then
+  an error, or are kept as text.
+- **Document it.** Keep the behaviour, and add a warning when the input of `transform`
+  has references.
+
+## replace-entity NAME --with-file=FILE works in C but not in Java
+
+C accepts both forms of `replace-entity` with a file: the current one,
+`replace-entity --with-file NAME FILE`, and the older one,
+`replace-entity NAME --with-file=FILE` (the same for `--with-text-file`). Java
+(`build/xmqj`) only accepts the current form:
+
+```sh
+printf 'html{body{div = &calc;}}\n' > p.xmq
+printf 'b = x\n' > w.xmq
+xmq  p.xmq replace-entity calc --with-file=w.xmq to-xmq --compact  # html{body{div{b=x}}}
+xmqj p.xmq replace-entity calc --with-file=w.xmq to-xmq --compact  # xmq: option "--with-file=w.xmq"
+                         # not available for command "replace-entity", rc 1
+```
+
+C handles the older form in `xmq-cli.c` ("The old forms --with-file=FILE and
+--with-text-file=FILE"), the grammar `library/xmq-utils/xmqcli.ixml` has it as
+`withopt`, but `commandOption` in `src/main/java/org/libxmq/imp/Cli.java` only accepts
+`with-file` and `with-text-file` without a value. Either add the older form to Java
+(load the file like `with_file` 1 and 2 do), or drop it from C and the grammar.
+`scripts/generate_java_api_doc.sh` and `scripts/generate_typescript_api_doc.sh` use the
+older form, with the C xmq. `make testcj` has no case for it; add one.
+
+## libxmq for javascript: doc.doctype is null with @xmldom/xmldom
+
+`parse` with the DOM of @xmldom/xmldom (0.9.12) gives a document whose `doctype`
+property is `null`, although the doctype node is there as a child of the document:
+
+```js
+import { DOMImplementation } from "@xmldom/xmldom";
+import { parse } from "libxmq";
+const doc = parse("!DOCTYPE = a r", { dom: new DOMImplementation() });
+doc.doctype;                                                   // null
+Array.from(doc.childNodes).find(n => n.nodeType === 10).name;  // "a"
+```
+
+The cause is in xmldom: `Document.insertBefore` (and so `appendChild`) sets
+`documentElement` but never `doctype`, which is only set by
+`createDocument(ns, name, doctype)`. The DOM standard defines `doctype` as the doctype
+child, and browsers return it. `print` is not affected, and `expandEntities` already
+looks for the doctype among the children (`xmlentities.ts`, "xmldom does not set
+doc.doctype"). A program that reads `doc.doctype` misses it.
+
+Two consequences in libxmq:
+
+- **A user program cannot rely on `doc.doctype`.** `tree_to_document` in
+  `src/main/ecmascript/src/dom.ts` could create the document with the doctype, eg
+  `impl.createDocument(null, rootName, dt)` when the doctype comes first. That needs
+  care, since `createDocument` with a name also creates the root element. Another
+  option is to report the problem to xmldom.
+- **The second-doctype check does not fire with xmldom.** The check
+  `doc.doctype !== null` in `tree_to_document` misses the first doctype, so for
+  `!DOCTYPE = a !DOCTYPE = b r` xmldom's own error appears ("Only one doctype is
+  allowed"), not libxmq's "a W3C Document can only have one doctype". Look for a
+  doctype child instead. (The C xmq accepts two doctypes and keeps the last one,
+  `!DOCTYPE = b`.)
+
 ## The TypeScript grammar: limitations
 
 `library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
