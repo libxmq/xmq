@@ -35,7 +35,7 @@ public class QueryNetwork extends Query
        Build a new query from a DOM node.
        @param node The DOM node from which the paths start when querying.
     */
-    public QueryNetwork(Object node)
+    public QueryNetwork(XMQNode node)
     {
         super(node);
     }

@@ -32,7 +32,7 @@ public class QueryScientific extends Query
        Build a new scientific query from a DOM node.
        @param node The DOM node from which the paths start when querying.
     */
-    public QueryScientific(Object node)
+    public QueryScientific(XMQNode node)
     {
         super(node);
     }

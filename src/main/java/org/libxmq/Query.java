@@ -44,13 +44,13 @@ public class Query
 {
     private static final Map<String, XPath> xpath_cache_ = new HashMap<>();
 
-    private Object node_;
+    private XMQNode node_;
 
     /**
        Build a new query from a DOM node.
        @param node The DOM node from which the paths start when querying.
     */
-    public Query(Object node)
+    public Query(XMQNode node)
     {
         node_ = node;
     }
@@ -59,7 +59,7 @@ public class Query
        Return the node from which the query starts.
        @return A DOM node.
     */
-    public Object node()
+    public XMQNode node()
     {
         return node_;
     }
