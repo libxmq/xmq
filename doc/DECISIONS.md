@@ -62,3 +62,8 @@ doc/HISTORY.md for when and why they were made.
     getElementsByTagName instead of xpath). generated_prefixes, parse_with_ixml,
     line_printf and selection_iterator are not, because the TypeScript library has
     no xmq builder namespaces, no ixml, no LineConfig and no xpath.
+20. D21 No automatic semicolon insertion (ASI) in `library/lang/typescript.ixml`, not
+    even partly (eg ending a statement at a newline before a statement keyword). A
+    statement must end with `;`, also in plain JavaScript, which the grammar parses
+    as long as it uses semicolons. The restricted productions of ASI are not followed
+    either: `return⏎x;` parses as `return x;`, not as `return; x;`.

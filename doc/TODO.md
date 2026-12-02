@@ -204,9 +204,12 @@ values.
 `library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
 TypeScript:
 
-- **No automatic semicolon insertion.** A statement must end with `;`, so
-  `const a = 1` without a semicolon fails. Code formatted without semicolons (eg in
-  standard style) is rejected.
+- **No automatic semicolon insertion (decided, D21).** A statement must end with `;`,
+  so `const a = 1` without a semicolon fails. Code formatted without semicolons (eg in
+  standard style) is rejected. The restricted productions are not followed: `return⏎x;`
+  parses as `return x;`, JavaScript runs `return; x;`.
+- **Plain JavaScript** parses when it uses semicolons (the 23 `.js`, `.mjs` and `.cjs`
+  files of the repository do), with the limits listed here.
 - **Not supported:** the old type assertion `<T>x`, decorators (`@Component class A {}`
   fails), JSX, legacy octal literals (`010`) and unicode escapes in identifiers.
 - **The type after `as` and `satisfies` is a single operand:** `x as A | B` parses
