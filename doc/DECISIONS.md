@@ -76,3 +76,14 @@ doc/HISTORY.md for when and why they were made.
     only an internal subset, still follows the xml rule: an undeclared reference is
     an error there. Only `expand-entities` and a future `--strict` option may report
     undeclared references. (A transform still drops them, see TODO.md.)
+22. D23 libxmq for javascript becomes a minimal library for editor programmers who want
+    to support xmq client side, not a library for xml work. It parses xmq into an
+    internal JsonML-style tree (arrays, with entities, comments, processing
+    instructions, the doctype and unbound prefixes kept natively) that is hidden behind
+    an opaque `XMQDoc` type, pretty prints an `XMQDoc` as xmq, and tokenizes xmq source
+    for syntax coloring. There is no W3C DOM, no xmldom or other dependency, no node
+    traversal, no programmatic creation of documents, no xml/html/json input, no entity
+    expansion and no embedded xml (`<...>` in xmq is an error, the specification marks
+    it optional). The output stays byte for byte that of the C xmq. This replaces D1,
+    D2, D5-D8, D10, D13, D16, D19 and D20, and the parts of D14 and D15 that are about
+    the DOM.
