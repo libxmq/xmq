@@ -540,20 +540,32 @@ test_wine_32 test_wine_64: test_wine_%:
 	$${WINE:-wine} $${d}release/parts/testinternals.exe $(SILENCER) || exit 1; \
 	./tests/test.sh $${d}release $${d}release/test_output $(FILTER) $(SILENCER)
 
+# The test call shared by the test, test_release, test_debug and test_asan targets: it runs
+# the C testinternals binaries and test.sh for each build dir. When FILTER is set, only
+# test.sh runs (which then runs only the matching tests), so testinternals are skipped.
+# $(NO_ASLR) prefixes the test commands; it is empty unless libasan needs ASLR disabled, and
+# applying it to a non-asan test is harmless.
+# Args: $(1) = name of the shell for-loop variable holding the build dir prefix (from
+# TESTDIRS), $(2) = release|debug|asan. $${$(1)}$(2) expands (after $(call) then make) to
+# ${x}$(2), which the shell expands to the full build dir. Keep the body on one recipe line.
+define run_tests
+$(if $(FILTER),$(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1,if [ ! -f $${$(1)}$(2)/testinternals ]; then echo "Run make first. $${$(1)}$(2)/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/testinternals $(SILENCER) || exit 1; if [ ! -f $${$(1)}$(2)/parts/testinternals ]; then echo "Run make first. $${$(1)}$(2)/parts/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/parts/testinternals $(SILENCER) || exit 1; $(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1)
+endef
+
 test_release: release
 	@echo "Running release tests"
-	@for x in $(TESTDIRS); do if [ ! -f $${x}release/testinternals ]; then echo "Run make first. $${x}release/testinternals not found."; exit 1; fi ; $${x}release/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(TESTDIRS); do if [ ! -f $${x}release/parts/testinternals ]; then echo "Run make first. $${x}release/parts/testinternals not found."; exit 1; fi ; $${x}release/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}release $${x}release/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do $(call run_tests,x,release); done
+ifeq ($(FILTER),)
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
 	@$(MAKE) --no-print-directory test_xmq_grammar
 	@$(MAKE) --no-print-directory test_examples
+endif
 
 test_debug: debug
 	@echo "Running debug tests"
-	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $${x}debug/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do $(call run_tests,x,debug); done
 
 # libasan needs address randomization disabled. When it is enabled system wide, the tests
 # are run with "setarch -R", which disables it for them (and their children) without root.
@@ -562,8 +574,7 @@ NO_ASLR:=$(shell if [ "$$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null)" 
 test_asan: asan
 	@echo "Running asan tests"
 	@if [ "$$(cat /proc/sys/kernel/randomize_va_space)" != "0" ] && [ -z "$(NO_ASLR)" ]; then echo "Please disable address randomization for libasan to work! make disable_address_randomization"; exit 1; fi
-	@for x in $(TESTDIRS); do if [ ! -f $${x}asan/testinternals ]; then echo "Run make first. $${x}asan/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(TESTDIRS); do if [ ! -f $${x}asan/parts/testinternals ]; then echo "Run make first. $${x}asan/parts/testinternals not found."; exit 1; fi ; $(NO_ASLR) $${x}asan/parts/testinternals $(SILENCER) || exit 1 ; $(NO_ASLR) ./tests/test.sh $${x}asan $${x}asan/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+	@for x in $(TESTDIRS); do $(call run_tests,x,asan); done
 
 define USE_VALGRIND
 valgrind -q --tool=memcheck --leak-check=full

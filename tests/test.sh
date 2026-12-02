@@ -302,52 +302,58 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
-if [ "$WINDOWS" = "true" ]
+# The global helper scripts below run only for a full (no FILTER) test run. With a
+# FILTER only the per-file tests above and the *.sh/*.c loops below run, so that
+# eg "make test FILTER=007_selection" runs only tests/test_007_selection.c.
+if [ -z "$FILTER" ]
 then
-    echo "SKIP: tests/test_ixml_engine.sh (running an external ixml engine is not implemented on windows)"
-elif has_feature ixml
-then
-    tests/test_ixml_engine.sh "$PROG" "$OUTPUT"
-else
-    echo "SKIP: tests/test_ixml_engine.sh (needs ixml)"
-fi
+    if [ "$WINDOWS" = "true" ]
+    then
+        echo "SKIP: tests/test_ixml_engine.sh (running an external ixml engine is not implemented on windows)"
+    elif has_feature ixml
+    then
+        tests/test_ixml_engine.sh "$PROG" "$OUTPUT"
+    else
+        echo "SKIP: tests/test_ixml_engine.sh (needs ixml)"
+    fi
 
-if has_feature ixml && has_feature xslt
-then
-    tests/test_traceixml.sh "$PROG" "$OUTPUT"
-else
-    echo "SKIP: tests/test_traceixml.sh (needs ixml and xslt)"
-fi
+    if has_feature ixml && has_feature xslt
+    then
+        tests/test_traceixml.sh "$PROG" "$OUTPUT"
+    else
+        echo "SKIP: tests/test_traceixml.sh (needs ixml and xslt)"
+    fi
 
-if has_feature ixml
-then
-    tests/test_complete.sh "$PROG" "$OUTPUT" || exit 1
-else
-    echo "SKIP: tests/test_complete.sh (needs ixml)"
-fi
+    if has_feature ixml
+    then
+        tests/test_complete.sh "$PROG" "$OUTPUT" || exit 1
+    else
+        echo "SKIP: tests/test_complete.sh (needs ixml)"
+    fi
 
-if has_feature ixml
-then
-    tests/test_ixml_grammar_forms.sh "$PROG" "$OUTPUT" || exit 1
-else
-    echo "SKIP: tests/test_ixml_grammar_forms.sh (needs ixml)"
-fi
+    if has_feature ixml
+    then
+        tests/test_ixml_grammar_forms.sh "$PROG" "$OUTPUT" || exit 1
+    else
+        echo "SKIP: tests/test_ixml_grammar_forms.sh (needs ixml)"
+    fi
 
-if has_feature ixml
-then
-    tests/test_library_refresh.sh "$PROG" "$OUTPUT" || exit 1
-else
-    echo "SKIP: tests/test_library_refresh.sh (needs ixml)"
-fi
+    if has_feature ixml
+    then
+        tests/test_library_refresh.sh "$PROG" "$OUTPUT" || exit 1
+    else
+        echo "SKIP: tests/test_library_refresh.sh (needs ixml)"
+    fi
 
-if has_feature ixml
-then
-    tests/test_java_rejects.sh "$PROG" "$OUTPUT" || exit 1
-else
-    echo "SKIP: tests/test_java_rejects.sh (needs ixml)"
-fi
+    if has_feature ixml
+    then
+        tests/test_java_rejects.sh "$PROG" "$OUTPUT" || exit 1
+    else
+        echo "SKIP: tests/test_java_rejects.sh (needs ixml)"
+    fi
 
-tests/test_max_depth_parsers.sh "$PROG" "$OUTPUT" || exit 1
+    tests/test_max_depth_parsers.sh "$PROG" "$OUTPUT" || exit 1
+fi
 
 for i in tests/test_special_???_*.sh
 do
