@@ -14,8 +14,7 @@ import org.libxmq.Proceed;
 import org.libxmq.Query;
 import org.libxmq.Selection;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.XMQNode;
 
 public class SelectionTests
 {
@@ -53,11 +52,11 @@ public class SelectionTests
         check(sel.count() == 3, "count is not 3");
         check(!sel.isEmpty(), "isEmpty");
         List<String> titles = new ArrayList<>();
-        for (XmlNode t : sel) titles.add(t.textContent());
+        for (XMQNode t : sel) titles.add(t.textContent());
         check(titles.equals(List.of("Dune", "Emma", "Ulysses")), "titles in document order " + titles);
         // A second loop starts from the first node again.
         int n = 0;
-        for (XmlNode t : sel) n++;
+        for (XMQNode t : sel) n++;
         check(n == 3, "a second loop");
     }
 
@@ -69,7 +68,7 @@ public class SelectionTests
         try { sel.at(3); } catch (IndexOutOfBoundsException e) { thrown = true; }
         check(thrown, "at beyond the end throws");
 
-        Iterator<XmlNode> it = sel.iterator();
+        Iterator<XMQNode> it = sel.iterator();
         check(it.next() == sel.at(0) && it.next() == sel.at(1) && it.next() == sel.at(2), "next in order");
         check(!it.hasNext(), "hasNext after the end");
         thrown = false;
@@ -89,7 +88,7 @@ public class SelectionTests
     static void relative(Query q) throws Exception
     {
         int n = 0;
-        for (XmlNode book : q.select("/library/book"))
+        for (XMQNode book : q.select("/library/book"))
         {
             // A selection inside the loop of another selection.
             Selection titles = new Query(book).select("title");
@@ -104,7 +103,7 @@ public class SelectionTests
         Query q = new Query(new XMQ().parseBuffer("r(xmlns:a=urn:a xmlns:b=urn:b) { x = 1 }", new InputSettings()));
         Selection sel = q.select("/r/namespace::*");
         check(sel.count() == 3, "three namespace nodes (a, b and xml), got " + sel.count());
-        for (XmlNode n : sel) check(n != null, "namespace node is null");
+        for (XMQNode n : sel) check(n != null, "namespace node is null");
     }
 
     static void errors(Query q) throws Exception
@@ -140,7 +139,7 @@ public class SelectionTests
         boolean caught = false;
         try
         {
-            for (XmlNode b : sel)
+            for (XMQNode b : sel)
             {
                 if (b.textContent().contains("Emma")) throw new IllegalStateException("Emma");
             }
@@ -151,7 +150,7 @@ public class SelectionTests
         }
         check(caught, "the exception from the loop is caught");
         int n = 0;
-        for (XmlNode b : sel) n++;
+        for (XMQNode b : sel) n++;
         check(n == 3, "the selection is iterated again after the exception");
     }
 }

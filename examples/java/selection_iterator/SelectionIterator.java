@@ -13,7 +13,7 @@ import org.libxmq.ParseException;
 import org.libxmq.Query;
 import org.libxmq.Selection;
 import org.libxmq.XMQ;
-import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.XMQNode;
 
 public class SelectionIterator
 {
@@ -23,7 +23,7 @@ public class SelectionIterator
 
         Selection titles = library.select("//title"); // Evaluated here, selection stores result.
 
-        for (XmlNode title : titles)
+        for (XMQNode title : titles)
         {
             System.out.println(title.textContent());
         }

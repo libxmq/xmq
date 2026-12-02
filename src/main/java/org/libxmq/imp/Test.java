@@ -9,7 +9,6 @@ import java.nio.file.Paths;
 import java.io.IOException;
 import org.libxmq.*;
 import org.libxmq.XMQDoc;
-import org.libxmq.imp.xml.XmlNode;
 
 /**
  * Test class for parsing sample xmq input.
@@ -62,7 +61,7 @@ public class Test
      * @param car_node The XML node to load from.
      * @return A Proceed value.
      */
-    public Proceed loadCar(XmlNode car_node)
+    public Proceed loadCar(XMQNode car_node)
     {
         var car = new Query(car_node);
 

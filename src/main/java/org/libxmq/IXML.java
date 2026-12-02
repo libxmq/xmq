@@ -97,7 +97,7 @@ public final class IXML
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar.
      */
-    public XmlDocument parse(String input) throws ParseException
+    public XMQDoc parse(String input) throws ParseException
     {
         if (ll != null) return parseLL(input);
         byte[] buf = input.getBytes(StandardCharsets.UTF_8);
@@ -111,7 +111,7 @@ public final class IXML
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar, or is not valid UTF-8.
      */
-    public XmlDocument parse(byte[] input) throws ParseException
+    public XMQDoc parse(byte[] input) throws ParseException
     {
         return parse(input, 0, input.length);
     }
@@ -124,7 +124,7 @@ public final class IXML
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar, or is not valid UTF-8.
      */
-    public XmlDocument parse(byte[] buf, int start, int stop) throws ParseException
+    public XMQDoc parse(byte[] buf, int start, int stop) throws ParseException
     {
         if (ll == null) return parseEarley(buf, start, stop);
         // The LL(*) parser still works on a String.

@@ -28,8 +28,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-import org.libxmq.imp.xml.XmlNode;
-
 /**
  * The nodes selected by an xpath, returned by {@link Query#select(String)}. Like
  * XMQSelection in the C api: the xpath is evaluated once, when the selection is created,
@@ -37,7 +35,7 @@ import org.libxmq.imp.xml.XmlNode;
  * for loop, and each call to iterator() starts from the first node:
  *
  * <pre>
- * for (XmlNode book : query.select("//book"))
+ * for (XMQNode book : query.select("//book"))
  * {
  *     // use book, an exception thrown here needs no cleanup
  * }
@@ -45,15 +43,15 @@ import org.libxmq.imp.xml.XmlNode;
  *
  * The nodes belong to the document, which must not be changed while the selection is used.
  */
-public final class Selection implements Iterable<XmlNode>
+public final class Selection implements Iterable<XMQNode>
 {
-    private final List<XmlNode> nodes_;
+    private final List<XMQNode> nodes_;
 
     /**
        Create a selection of nodes.
        @param nodes The selected nodes in document order, null for no nodes.
     */
-    Selection(List<XmlNode> nodes)
+    Selection(List<XMQNode> nodes)
     {
         nodes_ = nodes == null ? Collections.emptyList() : Collections.unmodifiableList(nodes);
     }
@@ -73,7 +71,7 @@ public final class Selection implements Iterable<XmlNode>
        @return The node.
        @throws IndexOutOfBoundsException if index is negative or not less than count().
     */
-    public XmlNode at(int index)
+    public XMQNode at(int index)
     {
         return nodes_.get(index);
     }
@@ -91,7 +89,7 @@ public final class Selection implements Iterable<XmlNode>
        The selected nodes as an unmodifiable list.
        @return The nodes in document order.
     */
-    public List<XmlNode> nodes()
+    public List<XMQNode> nodes()
     {
         return nodes_;
     }
@@ -102,9 +100,9 @@ public final class Selection implements Iterable<XmlNode>
        @return A new iterator.
     */
     @Override
-    public Iterator<XmlNode> iterator()
+    public Iterator<XMQNode> iterator()
     {
-        return new Iterator<XmlNode>()
+        return new Iterator<XMQNode>()
         {
             private int index_ = 0;
 
@@ -115,7 +113,7 @@ public final class Selection implements Iterable<XmlNode>
             }
 
             @Override
-            public XmlNode next()
+            public XMQNode next()
             {
                 if (index_ >= nodes_.size()) throw new NoSuchElementException();
                 return nodes_.get(index_++);

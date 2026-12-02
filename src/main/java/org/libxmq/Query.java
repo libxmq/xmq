@@ -70,7 +70,7 @@ public class Query
      * @return The compiled xpath expression.
      * @throws NotFoundException if the xpath is invalid.
      */
-    protected XPath getPath(String xpath) throws NotFoundException
+    private XPath getPath(String xpath) throws NotFoundException
     {
         try
         {
@@ -111,7 +111,7 @@ public class Query
        Select the nodes matching the xpath expression, evaluated from the query node.
        Like xmqSelect in the C api. Iterate over them with a for loop:
        <pre>
-       for (XmlNode book : query.select("//book")) { ... }
+       for (XMQNode book : query.select("//book")) { ... }
        </pre>
        @param xpath An xpath, for example: //book
        @return The selected nodes in document order. An xpath that is not a node set,
@@ -124,7 +124,7 @@ public class Query
         {
             Object o = getPath(xpath).evaluate((XmlNode)node_, null);
             @SuppressWarnings("unchecked")
-            List<XmlNode> nodes = (o instanceof List) ? (List<XmlNode>)o : null;
+            List<XMQNode> nodes = (o instanceof List) ? (List<XMQNode>)o : null;
             return new Selection(nodes);
         }
         catch (XPathException e)
@@ -152,7 +152,7 @@ public class Query
         {
             return 0;
         }
-        for (XmlNode c : sel)
+        for (XMQNode c : sel)
         {
             if (cb.invoke(c) == Proceed.STOP) break;
         }
@@ -182,7 +182,7 @@ public class Query
        @throws TooManyException  if more than one element matched the xpath.
        @return The found element.
     */
-    public XmlElement element(String xpath) throws NotFoundException, TooManyException
+    public XMQElement element(String xpath) throws NotFoundException, TooManyException
     {
         List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
@@ -207,11 +207,11 @@ public class Query
        @throws TooManyException  if more than one element matched the xpath.
        @return The found element.
     */
-    public Optional<XmlElement> optionalElement(String xpath) throws TooManyException
+    public Optional<XMQElement> optionalElement(String xpath) throws TooManyException
     {
         try
         {
-            XmlElement e = element(xpath);
+            XMQElement e = element(xpath);
             return Optional.of(e);
         }
         catch (NotFoundException e)
@@ -555,7 +555,7 @@ public class Query
     */
     public Query query(String xpath) throws NotFoundException, TooManyException
     {
-        XmlElement e = element(xpath);
+        XMQElement e = element(xpath);
         return new Query(e);
     }
 

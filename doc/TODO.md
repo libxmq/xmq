@@ -286,7 +286,7 @@ but check it in the test.
 ## libxmq for javascript: add XMQSelection
 
 C has `XMQSelection` (`xmqSelect`, `xmqSelectionNext`, ... in `src/main/c/xmq.h`) and Java
-has `Selection` (`Query.select(xpath)`, an `Iterable<XmlNode>`), to iterate over the nodes
+has `Selection` (`Query.select(xpath)`, an `Iterable<XMQNode>`), to iterate over the nodes
 selected by an xpath without a callback. libxmq for javascript (`src/main/ecmascript`)
 should get the same, eg `select(node, xpath)` returning an iterable of DOM nodes with
 `count` and `at(i)`, so that `for (const book of select(doc, "//book"))` works.

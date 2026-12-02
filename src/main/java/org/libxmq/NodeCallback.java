@@ -23,8 +23,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq;
 
-import org.libxmq.imp.xml.XmlNode;
-
 /**
  * A functional interface used to call back for each found DOM node.
  */
@@ -35,5 +33,5 @@ public interface NodeCallback
      * @param node The node currently iterating over.
      * @return Wether to proceed or stop.
      */
-    Proceed invoke(XmlNode node);
+    Proceed invoke(XMQNode node);
 }
