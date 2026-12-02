@@ -1,20 +1,26 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Build the C examples in examples/c against a built libxmq.so and the Java examples in
-# examples/java against the built jar, run them and compare their output with
+# Build the C examples in examples/c against a built libxmq.so, the Java examples in
+# examples/java against the built jar and the TypeScript examples in examples/typescript
+# against the built libxmq for javascript, run them and compare their output with
 # tests/examples/<name>.expected. The C and the Java version of an example print the
-# same. The examples are copied to the output dir and built there, so the source tree
-# is left clean. The timing line printed by parse_with_ixml is removed before the
-# compare. The Java examples are skipped if the jar has not been built (make xmqj).
+# same. A TypeScript example that prints something else, because it builds the document
+# with the W3C DOM, has its own tests/examples/<name>.typescript.expected. The examples
+# are copied to the output dir and built there, so the source tree is left clean. The
+# timing line printed by parse_with_ixml is removed before the compare. The Java
+# examples are skipped if the jar has not been built (make xmqj), the TypeScript
+# examples if libxmq for javascript has not been built (make libxmq_js).
 #
-# Usage: tests/test_examples.sh [LIBDIR] [OUTPUT_DIR] [JAR]
-# The defaults are build/default/release, build/test_examples and build/xmq-<version>.jar.
+# Usage: tests/test_examples.sh [LIBDIR] [OUTPUT_DIR] [JAR] [LIBXMQ_JS]
+# The defaults are build/default/release, build/test_examples, build/xmq-<version>.jar
+# and build/libxmq_js.
 
 LIBDIR=$(realpath "${1:-build/default/release}")
 OUT=${2:-build/test_examples}
 VERSION=$(sed -n 's/^VERSION=//p' jproject.settings)
 JAR=${3:-build/xmq-$VERSION.jar}
+LIBXMQ_JS=${4:-build/libxmq_js}
 ROOT=$(pwd)
 
 if [ ! -f "$LIBDIR/libxmq.so" ]
@@ -34,6 +40,11 @@ check()
 {
     local name=$1 lang=$2 output=$3
     local expected="tests/examples/$name.expected"
+    local own="tests/examples/$name.${lang,,}.expected"
+    if [ -f "$own" ]
+    then
+        expected=$own
+    fi
     if [ ! -f "$expected" ]
     then
         echo "ERROR: no $expected"
@@ -97,6 +108,36 @@ else
             FAILED=1
         else
             check "$name" Java "$OUT/$name.java.output"
+        fi
+    done
+fi
+
+if [ ! -d "$LIBXMQ_JS/package" ] || [ ! -x "$LIBXMQ_JS/tools/node_modules/.bin/tsc" ]
+then
+    echo "Skipping the TypeScript examples, $LIBXMQ_JS not built, run make libxmq_js."
+else
+    LIBXMQ_JS=$(realpath "$LIBXMQ_JS")
+    cp -r examples/typescript "$OUT/typescript"
+    for d in "$OUT"/typescript/*/
+    do
+        name=$(basename "$d")
+        class=$(sed -n 's/^PROG = //p' "$d/Makefile")
+        make -s -C "$d" clean > /dev/null
+        if ! make -s -C "$d" PKG="$LIBXMQ_JS/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.typescript.build" 2>&1 \
+           || [ -s "$OUT/$name.typescript.build" ]
+        then
+            echo "ERROR: TypeScript example $name failed to build or has errors"
+            cat "$OUT/$name.typescript.build"
+            FAILED=1
+            continue
+        fi
+        (cd "$d" && node "out/$class.js") > "$OUT/$name.typescript.output" 2>&1
+        if [ "$?" != "0" ]
+        then
+            echo "ERROR: TypeScript example $name failed to run"
+            FAILED=1
+        else
+            check "$name" TypeScript "$OUT/$name.typescript.output"
         fi
     done
 fi
