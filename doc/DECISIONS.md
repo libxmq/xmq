@@ -67,3 +67,12 @@ doc/HISTORY.md for when and why they were made.
     statement must end with `;`, also in plain JavaScript, which the grammar parses
     as long as it uses semicolons. The restricted productions of ASI are not followed
     either: `return⏎x;` parses as `return x;`, not as `return; x;`.
+21. D22 xmq keeps undeclared entity references (eg `&app.calculator.w;`) as entity
+    references: in xmq, in its DOM (C, Java and TypeScript), and in xml that has an
+    external subset which is not read (libxml2 warns and keeps them). They pass
+    through `to-xmq`, `to-xml`, `to-html` and `expand-entities` unchanged, and are
+    filled with `replace-entity` (or the DOM api). This is what template slots rely
+    on, so it is not to be "fixed" towards strict xml. Xml without a doctype, or with
+    only an internal subset, still follows the xml rule: an undeclared reference is
+    an error there. Only `expand-entities` and a future `--strict` option may report
+    undeclared references. (A transform still drops them, see TODO.md.)
