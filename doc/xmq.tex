@@ -415,7 +415,7 @@ because this would introduce unwanted whitespace in the output.
   \raisebox{44pt}{\texttt{node:}}
   \begin{minipage}{8cm}
     \begin{rail}
-      "COMMENT" | "qe" | "element" | XLT XMLHTML XGT
+      "COMMENT" | "qe" | "element" | '<$^{*}$' 'xml/html' '>'
     \end{rail}
   \end{minipage}
 \end{minipage}
@@ -431,9 +431,7 @@ because this would introduce unwanted whitespace in the output.
 }
 
 \vspace{-2pt}
-{\small $^{*}$ Optional: embedded xml/html between \colorbox{LightGrey}{\tt <} and
-\colorbox{LightGrey}{\tt >} is not required. An implementation, eg a minimal one,
-may leave it out and then rejects input that contains it.}
+{\small $^{*}$ Embedded xml/html is optional an implementation may leave it out.}
 
 \vspace{5pt}
 \raisebox{44pt}{\texttt{element:}}
