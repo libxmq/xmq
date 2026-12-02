@@ -993,7 +993,7 @@ static XMQNode **xp_namespace_nodes(XpCtx *c, XMQNode *e)
     out[o++] = xp_new_ns_node(c, e, "xml", XP_XML_NAMESPACE, index++);
     for (size_t k = num; k > 0; --k)
     {
-        out[o++] = xp_new_ns_node(c, e, xml_ns_prefix(list[k-1]), xml_ns_href(list[k-1]), index++);
+        out[o++] = xp_new_ns_node(c, e, xml_ns_prefix(list[k-1]), xml_ns_uri(list[k-1]), index++);
     }
     out[o] = NULL;
 
@@ -1856,12 +1856,12 @@ static bool xp_matches(XpStep *st, XMQNode *cur, const char *uri)
         {
             if (t != XML_DOM_ATTRIBUTE) return false;
             if (!st->prefix) return true;
-            return xml_node_ns(cur) && xp_streq(uri, xml_ns_href(xml_node_ns(cur)));
+            return xml_node_ns(cur) && xp_streq(uri, xml_ns_uri(xml_node_ns(cur)));
         }
         if (st->axis == XP_AXIS_NAMESPACE) return t == XML_DOM_NAMESPACE;
         if (t != XML_DOM_ELEMENT) return false;
         if (!st->prefix) return true;
-        return xml_node_ns(cur) && xp_streq(uri, xml_ns_href(xml_node_ns(cur)));
+        return xml_node_ns(cur) && xp_streq(uri, xml_ns_uri(xml_node_ns(cur)));
     case XP_TEST_NAME:
         if (st->axis == XP_AXIS_ATTRIBUTE)
         {
@@ -1869,7 +1869,7 @@ static bool xp_matches(XpStep *st, XMQNode *cur, const char *uri)
             if (!xp_streq(st->name, xml_node_name(cur))) return false;
             XmlNs *ns = xml_node_ns(cur);
             if (!st->prefix) return !ns || !xml_ns_prefix(ns);
-            return ns && xp_streq(uri, xml_ns_href(ns));
+            return ns && xp_streq(uri, xml_ns_uri(ns));
         }
         if (st->axis == XP_AXIS_NAMESPACE)
         {
@@ -1880,7 +1880,7 @@ static bool xp_matches(XpStep *st, XMQNode *cur, const char *uri)
         if (t != XML_DOM_ELEMENT) return false;
         if (!xp_streq(st->name, xml_node_name(cur))) return false;
         if (!st->prefix) return xml_node_ns(cur) == NULL;
-        return xml_node_ns(cur) && xp_streq(uri, xml_ns_href(xml_node_ns(cur)));
+        return xml_node_ns(cur) && xp_streq(uri, xml_ns_uri(xml_node_ns(cur)));
     }
     return false;
 }
@@ -2480,8 +2480,8 @@ static const char *xp_namespace_uri(XMQNode *n)
     XmlNodeKind k = xml_node_kind(n);
     if (k != XML_DOM_ELEMENT && k != XML_DOM_ATTRIBUTE) return "";
     XmlNs *ns = xml_node_ns(n);
-    if (!ns || !xml_ns_href(ns)) return "";
-    return xml_ns_href(ns);
+    if (!ns || !xml_ns_uri(ns)) return "";
+    return xml_ns_uri(ns);
 }
 
 static const char *xp_qname(XpCtx *c, XMQNode *n)
@@ -2729,7 +2729,7 @@ static const char *xp_xml_lang(XpCtx *c, XMQNode *e)
     {
         XMQNode *an = xml_attr_node(a);
         XmlNs *ns = xml_node_ns(an);
-        if (xp_streq(xml_node_name(an), "lang") && ns && xp_streq(xml_ns_href(ns), XP_XML_NAMESPACE)) return xp_string_value(c, an);
+        if (xp_streq(xml_node_name(an), "lang") && ns && xp_streq(xml_ns_uri(ns), XP_XML_NAMESPACE)) return xp_string_value(c, an);
         if (!ns && xp_streq(xml_node_name(an), "xml:lang")) return xp_string_value(c, an);
     }
     return NULL;

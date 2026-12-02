@@ -252,7 +252,7 @@ static void xml_save_qname(XmlSaveCtxt *ctxt, const XMQNode *n)
 static void xml_save_ns(XmlSaveCtxt *ctxt, const XmlNs *ns)
 {
     const char *prefix = xml_ns_prefix(ns);
-    const char *href = xml_ns_href(ns);
+    const char *href = xml_ns_uri(ns);
     if (!href) return;
     if (prefix && !strcmp(prefix, "xml")) return;
     if (prefix)
@@ -638,7 +638,7 @@ static int xml_save_xhtml_is_empty(const XMQNode *node)
     if (!node) return -1;
     if (xml_node_kind(node) != XML_DOM_ELEMENT) return 0;
     XmlNs *ns = xml_node_ns(node);
-    if (ns && !(xml_ns_href(ns) && !strcmp(xml_ns_href(ns), XML_SAVE_XHTML_NS))) return 0;
+    if (ns && !(xml_ns_uri(ns) && !strcmp(xml_ns_uri(ns), XML_SAVE_XHTML_NS))) return 0;
     if (xml_node_first_child(node)) return 0;
     static const char *empty[] = { "area", "br", "base", "basefont", "col", "frame", "hr", "img", "input", "isindex",
                                    "link", "meta", "param", NULL };

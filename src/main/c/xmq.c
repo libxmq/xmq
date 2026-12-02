@@ -1967,7 +1967,7 @@ XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns)
 
     XMQStatus rc = XMQ_OK;
     XmlNs *found = xml_ns_lookup_prefix(node, prefix);
-    if (!found || !xml_ns_href(found) || strcmp(xml_ns_href(found), uri))
+    if (!found || !xml_ns_uri(found) || strcmp(xml_ns_uri(found), uri))
     {
         if (!xml_ns_declare(node, prefix, uri)) rc = XMQ_ERROR_BAD_VALUE;
     }
@@ -3011,7 +3011,7 @@ XMQStatus do_ns_declaration(XMQParseState *state,
             // the default namespace declared on the element itself replaces it.
             if (ns && (xml_node_ns(element) == NULL || xml_ns_prefix(xml_node_ns(element)) == NULL))
             {
-                debug("xmq=", "set default namespace in element %s prefix=%s href=%s", xml_node_name(element), xml_ns_prefix(ns), xml_ns_href(ns));
+                debug("xmq=", "set default namespace in element %s prefix=%s href=%s", xml_node_name(element), xml_ns_prefix(ns), xml_ns_uri(ns));
                 xml_node_set_ns(element, ns);
             }
         }
@@ -3146,9 +3146,9 @@ void update_namespace_href(XMQParseState *state,
     if (!stop) stop = start+strlen(start);
 
     char *href = strndup(start, stop-start);
-    xml_ns_set_href(ns, href);
+    xml_ns_set_uri(ns, href);
     free(href);
-    debug("xmq=", "update namespace %s with href=%s", xml_ns_prefix(ns), xml_ns_href(ns));
+    debug("xmq=", "update namespace %s with href=%s", xml_ns_prefix(ns), xml_ns_uri(ns));
 
     if (start == stop && ns == state->default_namespace) // An empty href, xmlns=
     {
@@ -3334,7 +3334,7 @@ XMQStatus create_node(XMQParseState *state, const char *start, const char *stop)
             // We have a default namespace.
             XmlNs* ns = (XmlNs*)state->default_namespace;
             assert(xml_ns_prefix(ns) == NULL);
-            debug("xmq=", "set default namespace with href=%s for element %s", xml_ns_href(ns), name);
+            debug("xmq=", "set default namespace with href=%s for element %s", xml_ns_uri(ns), name);
             xml_node_set_ns(new_node, ns);
         }
 
@@ -5408,8 +5408,8 @@ XMQNode* parse_doctype_raw(XMQDoc *doq, const char *start, const char *stop)
 
 static bool is_marker(XMQNode* n, const char *name)
 {
-    return xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_ns(n) && xml_ns_href(xml_node_ns(n)) &&
-        !strcmp(xml_ns_href(xml_node_ns(n)), XMQ_MARKERS_NS) &&
+    return xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_ns(n) && xml_ns_uri(xml_node_ns(n)) &&
+        !strcmp(xml_ns_uri(xml_node_ns(n)), XMQ_MARKERS_NS) &&
         (name == NULL || !strcmp(xml_node_name(n), name));
 }
 
@@ -5504,7 +5504,7 @@ static void marker_attribute(XmlDom* doc, XMQNode* parent, XMQNode* marker)
         if (uri[0])
         {
             ns = xml_ns_lookup_prefix(parent, name);
-            if (!ns || !xml_ns_href(ns) || strcmp(xml_ns_href(ns), uri))
+            if (!ns || !xml_ns_uri(ns) || strcmp(xml_ns_uri(ns), uri))
             {
                 ns = xml_ns_declare(parent, name, uri);
             }
@@ -5660,14 +5660,14 @@ static void cleanup_after_markers(XmlDom* doc, XMQNode* node)
             next = xml_ns_next_decl(ns);
             bool remove = false;
             XmlNs* replacement = NULL;
-            if (xml_ns_href(ns) && !strcmp(xml_ns_href(ns), XMQ_MARKERS_NS))
+            if (xml_ns_uri(ns) && !strcmp(xml_ns_uri(ns), XMQ_MARKERS_NS))
             {
                 remove = true;
             }
             else if (xml_ns_user_data(ns) != XMQ_EXPLICIT_NS && xml_node_parent(node) && xml_node_kind(xml_node_parent(node)) == XML_DOM_ELEMENT)
             {
                 XmlNs* anc = xml_ns_lookup_prefix(xml_node_parent(node), xml_ns_prefix(ns));
-                if (anc && xml_ns_href(anc) && xml_ns_href(ns) && !strcmp(xml_ns_href(anc), xml_ns_href(ns)))
+                if (anc && xml_ns_uri(anc) && xml_ns_uri(ns) && !strcmp(xml_ns_uri(anc), xml_ns_uri(ns)))
                 {
                     remove = true;
                     replacement = anc;

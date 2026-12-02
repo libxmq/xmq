@@ -46,7 +46,7 @@ struct XmlNs
 {
     XmlNs *next;    // Next declaration on the same element (only used in ns_defs lists).
     char *prefix;   // NULL for the default namespace.
-    char *href;     // "" for an undeclaration xmlns="", NULL for a prefix declared without uri.
+    char *uri;      // "" for an undeclaration xmlns="", NULL for a prefix declared without uri.
     int refcount;   // Number of owners: declaring element + nodes using it. <0 means static.
     void *user_data; // Free for the user of the dom (not copied).
 };
@@ -137,13 +137,13 @@ static bool xml_dom_streq(const char *a, const char *b)
     return !strcmp(a, b);
 }
 
-static XmlNs *xml_ns_new(const char *prefix, const char *href)
+static XmlNs *xml_ns_new(const char *prefix, const char *uri)
 {
     XmlNs *ns = (XmlNs*)calloc(1, sizeof(XmlNs));
     ns->prefix = xml_dom_strdup(prefix);
-    // A NULL href is a prefix declared without uri (the xmq parser does that for
+    // A NULL uri is a prefix declared without uri (the xmq parser does that for
     // undeclared prefixes), it is not serialized. "" is an undeclaration.
-    ns->href = href ? xml_dom_strdup(href) : NULL;
+    ns->uri = uri ? xml_dom_strdup(uri) : NULL;
     ns->refcount = 1;
     return ns;
 }
@@ -161,7 +161,7 @@ static void xml_ns_unref(XmlNs *ns)
     if (--ns->refcount == 0)
     {
         free(ns->prefix);
-        free(ns->href);
+        free(ns->uri);
         free(ns);
     }
 }
@@ -363,7 +363,7 @@ XmlDom *xml_dom_new()
     dom->document.dom = dom;
     dom->standalone = -1;
     dom->xml_ns.prefix = (char*)"xml";
-    dom->xml_ns.href = (char*)XML_DOM_XML_NAMESPACE;
+    dom->xml_ns.uri = (char*)XML_DOM_XML_NAMESPACE;
     dom->xml_ns.refcount = -1; // Static, never freed.
     return dom;
 }
@@ -709,11 +709,11 @@ XMQNode *xml_node_new_entity_ref(XmlDom *dom, const char *name)
     return n;
 }
 
-XMQNode *xml_node_new_namespace_node(XMQNode *element, const char *prefix, const char *href, int index)
+XMQNode *xml_node_new_namespace_node(XMQNode *element, const char *prefix, const char *uri, int index)
 {
     XMQNode *n = xml_node_alloc(element->dom, XML_DOM_NAMESPACE, sizeof(XMQNode));
     n->name = xml_dom_strdup(prefix);
-    n->content = xml_dom_strdup(href);
+    n->content = xml_dom_strdup(uri);
     n->parent = element; // Not linked into the element.
     n->line = index;
     return n;
@@ -927,8 +927,8 @@ bool xml_node_is_text(const XMQNode *node)
 
 const char *xml_node_ns_uri(const XMQNode *node)
 {
-    if (!node->ns || !node->ns->href || !*node->ns->href) return NULL;
-    return node->ns->href;
+    if (!node->ns || !node->ns->uri || !*node->ns->uri) return NULL;
+    return node->ns->uri;
 }
 
 const char *xml_node_ns_prefix(const XMQNode *node)
@@ -1132,7 +1132,7 @@ static XMQNode *xml_node_copy_internal(XmlDom *dom, const XMQNode *node, bool de
     XmlNs *last = NULL;
     for (XmlNs *d = node->ns_defs; d; d = d->next)
     {
-        XmlNs *nd = xml_ns_new(d->prefix, d->href);
+        XmlNs *nd = xml_ns_new(d->prefix, d->uri);
         xml_dom_nsmap_add(map, d, nd);
         if (last) last->next = nd; else n->ns_defs = nd;
         last = nd;
@@ -1240,7 +1240,7 @@ XMQAttr *xml_node_move_attr(XMQNode *element, XMQAttr *attr)
     assert(a->kind == XML_DOM_ATTRIBUTE && element->kind == XML_DOM_ELEMENT);
     if (a->parent == element) return attr;
     // Like libxml2 xmlAddChild of an attribute: an attribute with the same name and namespace is replaced.
-    xml_node_remove_attr(element, a->name, a->ns && a->ns->href ? a->ns->href : NULL);
+    xml_node_remove_attr(element, a->name, a->ns && a->ns->uri ? a->ns->uri : NULL);
     xml_node_unlink(a);
     xml_node_adopt(a, element->dom);
     a->parent = element;
@@ -1292,7 +1292,7 @@ XMQAttr *xml_node_append_attr(XMQNode *element, const char *name, XmlNs *ns, con
 XMQAttr *xml_node_set_attr(XMQNode *element, const char *name, XmlNs *ns, const char *value)
 {
     assert(element->kind == XML_DOM_ELEMENT);
-    const char *uri = (ns && ns->href && *ns->href) ? ns->href : NULL;
+    const char *uri = (ns && ns->uri && *ns->uri) ? ns->uri : NULL;
     XMQAttr *a = xml_node_get_attr(element, name, uri);
     if (a)
     {
@@ -1362,9 +1362,9 @@ const char *xml_ns_prefix(const XmlNs *ns)
     return ns->prefix;
 }
 
-const char *xml_ns_href(const XmlNs *ns)
+const char *xml_ns_uri(const XmlNs *ns)
 {
-    return ns->href;
+    return ns->uri;
 }
 
 XmlNs *xml_node_first_ns_decl(const XMQNode *element)
@@ -1377,7 +1377,7 @@ XmlNs *xml_ns_next_decl(const XmlNs *ns)
     return ns->next;
 }
 
-XmlNs *xml_ns_declare(XMQNode *element, const char *prefix, const char *href)
+XmlNs *xml_ns_declare(XMQNode *element, const char *prefix, const char *uri)
 {
     assert(element->kind == XML_DOM_ELEMENT);
     XmlNs *last = NULL;
@@ -1386,7 +1386,7 @@ XmlNs *xml_ns_declare(XMQNode *element, const char *prefix, const char *href)
         if (xml_dom_streq(d->prefix, prefix)) return NULL;
         last = d;
     }
-    XmlNs *ns = xml_ns_new(prefix, href);
+    XmlNs *ns = xml_ns_new(prefix, uri);
     if (last) last->next = ns;
     else element->ns_defs = ns;
     return ns;
@@ -1448,12 +1448,12 @@ void xml_ns_remove_decl(XMQNode *element, XmlNs *ns, XmlNs *replacement)
     xml_ns_unref(ns); // The declaring element.
 }
 
-void xml_ns_set_href(XmlNs *ns, const char *href)
+void xml_ns_set_uri(XmlNs *ns, const char *uri)
 {
     if (ns->refcount < 0) return; // The static xml namespace.
-    char *h = href ? xml_dom_strdup(href) : NULL;
-    free(ns->href);
-    ns->href = h;
+    char *u = uri ? xml_dom_strdup(uri) : NULL;
+    free(ns->uri);
+    ns->uri = u;
 }
 
 void xml_node_set_ns(XMQNode *node, XmlNs *ns)
@@ -1489,7 +1489,7 @@ XmlNs *xml_ns_lookup_href(const XMQNode *node, const char *href)
         if (i->kind != XML_DOM_ELEMENT) continue;
         for (XmlNs *d = i->ns_defs; d; d = d->next)
         {
-            if (!xml_dom_streq(d->href, href)) continue;
+            if (!xml_dom_streq(d->uri, href)) continue;
             // Check that this prefix is not shadowed by a closer declaration.
             if (xml_ns_lookup_prefix(start, d->prefix) == d) return d;
         }
@@ -1524,7 +1524,7 @@ static void xml_node_reconcile_one(XMQNode *root, XMQNode *n)
     {
         XmlNs *found = xml_ns_lookup_prefix(n, ns->prefix);
         if (found == ns) return;
-        if (found && xml_dom_streq(found->href, ns->href))
+        if (found && xml_dom_streq(found->uri, ns->uri))
         {
             xml_node_set_ns(n, found);
             return;
@@ -1532,7 +1532,7 @@ static void xml_node_reconcile_one(XMQNode *root, XMQNode *n)
     }
     else
     {
-        XmlNs *found = xml_ns_lookup_href(n, ns->href);
+        XmlNs *found = xml_ns_lookup_href(n, ns->uri);
         if (found && found->prefix)
         {
             xml_node_set_ns(n, found);
@@ -1544,13 +1544,13 @@ static void xml_node_reconcile_one(XMQNode *root, XMQNode *n)
     XmlNs *nd = NULL;
     if (!(is_attr && !ns->prefix) && xml_ns_lookup_prefix(root, ns->prefix) == NULL)
     {
-        nd = xml_ns_declare(root, ns->prefix, ns->href);
+        nd = xml_ns_declare(root, ns->prefix, ns->uri);
     }
     if (!nd)
     {
-        XmlNs *existing = xml_ns_lookup_href(root, ns->href);
+        XmlNs *existing = xml_ns_lookup_href(root, ns->uri);
         if (existing && (existing->prefix || !is_attr)) nd = existing;
-        else nd = xml_ns_declare_unique(n, root, ns->href);
+        else nd = xml_ns_declare_unique(n, root, ns->uri);
     }
     xml_node_set_ns(n, nd);
 }
@@ -1621,7 +1621,7 @@ XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns)
         xml_node_set_ns(element, pns);
         return XMQ_OK;
     case XMQ_NS_NONE:
-        if (pns && pns->href && *pns->href)
+        if (pns && pns->uri && *pns->uri)
         {
             // The parent has a namespace, explicitly undeclare the default namespace.
             XmlNs *d = xml_ns_declare(element, NULL, "");
@@ -1643,7 +1643,7 @@ XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns)
         {
             // Already declared here, accept it if it is the same uri.
             XmlNs *e = xml_ns_lookup_prefix(element, prefix);
-            if (!e || !xml_dom_streq(e->href, uri)) { free(prefix); return XMQ_ERROR_BAD_VALUE; }
+            if (!e || !xml_dom_streq(e->uri, uri)) { free(prefix); return XMQ_ERROR_BAD_VALUE; }
             d = e;
         }
         free(prefix);

@@ -39,7 +39,7 @@ static XmlNs *map_ns(XMQNode *n, xmlNsPtr ns)
 {
     if (!ns) return NULL;
     XmlNs *found = xml_ns_lookup_prefix(n, (const char*)ns->prefix);
-    if (found && !strcmp(xml_ns_href(found), ns->href ? (const char*)ns->href : "")) return found;
+    if (found && !strcmp(xml_ns_uri(found), ns->href ? (const char*)ns->href : "")) return found;
     // Not declared in scope (can happen with libxml2 trees), declare it here.
     XmlNs *d = xml_ns_declare(xml_node_kind(n) == XML_DOM_ATTRIBUTE ? xml_node_parent(n) : n, (const char*)ns->prefix, (const char*)ns->href);
     return d ? d : found;

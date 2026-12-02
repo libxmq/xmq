@@ -553,10 +553,10 @@ static const XmlXsd10Char *xsd10_types_search_ns(XMQNode *node, const XmlXsd10Ch
     if (node == NULL)
         return (NULL);
     ns = xml_ns_lookup_prefix(node, (const char *) prefix);
-    if ((ns == NULL) || (xml_ns_href(ns) == NULL))
+    if ((ns == NULL) || (xml_ns_uri(ns) == NULL))
         return (NULL);
     *found = 1;
-    return ((const XmlXsd10Char *) xml_ns_href(ns));
+    return ((const XmlXsd10Char *) xml_ns_uri(ns));
 }
 
 /************************************************************************

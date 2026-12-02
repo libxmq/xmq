@@ -108,7 +108,7 @@ typedef enum
 struct XmlDom;
 typedef struct XmlDom XmlDom;
 
-/** A namespace binding prefix -> href. */
+/** A namespace binding prefix -> uri. */
 struct XmlNs;
 typedef struct XmlNs XmlNs;
 
@@ -188,9 +188,9 @@ XMQNode *xml_node_new_pi(XmlDom *dom, const char *target, const char *data);
 /** An entity reference &name; */
 XMQNode *xml_node_new_entity_ref(XmlDom *dom, const char *name);
 
-/** A namespace node for xpath, name = prefix (NULL for the default namespace), content = href.
+/** A namespace node for xpath, name = prefix (NULL for the default namespace), content = uri.
     index orders the namespace nodes of the same element (stored as the node line). Free with xml_node_free. */
-XMQNode *xml_node_new_namespace_node(XMQNode *element, const char *prefix, const char *href, int index);
+XMQNode *xml_node_new_namespace_node(XMQNode *element, const char *prefix, const char *uri, int index);
 
 /** Unlink and free the node and its subtree. */
 void xml_node_free(XMQNode *node);
@@ -285,12 +285,12 @@ XMQAttr *xml_node_as_attr(XMQNode *node);
 const char *xml_ns_prefix(const XmlNs *ns);
 /** "" for an undeclaration xmlns="". */
 /** The uri, "" for an undeclaration (xmlns=""), NULL for a prefix declared without uri (xmq allows that). */
-const char *xml_ns_href(const XmlNs *ns);
+const char *xml_ns_uri(const XmlNs *ns);
 /** The namespaces declared on an element, iterate with xml_ns_next_decl. */
 XmlNs *xml_node_first_ns_decl(const XMQNode *element);
 XmlNs *xml_ns_next_decl(const XmlNs *ns);
-/** Declare prefix->href on element. Returns NULL if prefix is already declared there. */
-XmlNs *xml_ns_declare(XMQNode *element, const char *prefix, const char *href);
+/** Declare prefix->uri on element. Returns NULL if prefix is already declared there. */
+XmlNs *xml_ns_declare(XMQNode *element, const char *prefix, const char *uri);
 /** Set the namespace of an element or attribute (the ref count is managed). */
 void *xml_ns_user_data(const XmlNs *ns);
 void xml_ns_set_user_data(XmlNs *ns, void *user_data);
@@ -303,8 +303,8 @@ void xml_ns_move_decl_to(XMQNode *from, XmlNs *ns, XMQNode *to);
 /** Remove the declaration ns from element, the element and its descendants (and attributes) that use ns
     are changed to use replacement (which may be NULL, it must be in scope). */
 void xml_ns_remove_decl(XMQNode *element, XmlNs *ns, XmlNs *replacement);
-/** Change the href of a declaration, used while parsing when an xmlns attribute follows its first use. */
-void xml_ns_set_href(XmlNs *ns, const char *href);
+/** Change the uri of a declaration, used while parsing when an xmlns attribute follows its first use. */
+void xml_ns_set_uri(XmlNs *ns, const char *uri);
 void xml_node_set_ns(XMQNode *node, XmlNs *ns);
 /** Find the in scope declaration of prefix (NULL = default namespace), walking ancestors. "xml" is predefined. */
 XmlNs *xml_ns_lookup_prefix(const XMQNode *node, const char *prefix);

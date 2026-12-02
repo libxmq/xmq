@@ -61,7 +61,7 @@ XmlNs *xml_first_namespace_def(XMQNode *node)
 bool xml_non_empty_namespace(XmlNs *ns)
 {
     const char *prefix = xml_ns_prefix(ns);
-    const char *href = xml_ns_href(ns);
+    const char *href = xml_ns_uri(ns);
 
     // These three are non_empty.
     //   xmlns = "something"
@@ -114,7 +114,7 @@ const char *xml_attr_key(XMQAttr *attr)
 
 const char* xml_namespace_href(XmlNs *ns)
 {
-    return xml_ns_href(ns);
+    return xml_ns_uri(ns);
 }
 
 bool is_entity_node(const XMQNode *node)

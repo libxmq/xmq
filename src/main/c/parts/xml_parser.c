@@ -1377,7 +1377,7 @@ static bool xml_check_ns_decl(XmlParser *p, XmlRawAttr *ra)
     }
     const char *href = xml_att_value_string(p, 0, ra->first_part, ra->num_parts);
     const char *pfx = prefix.s ? xml_tmp_slice(p, 1, prefix) : NULL;
-    static const char *xml_ns_uri = "http://www.w3.org/XML/1998/namespace";
+    static const char *xml_namespace_uri = "http://www.w3.org/XML/1998/namespace";
     static const char *xmlns_ns_uri = "http://www.w3.org/2000/xmlns/";
     if (!pfx)
     {
@@ -1394,7 +1394,7 @@ static bool xml_check_ns_decl(XmlParser *p, XmlRawAttr *ra)
                 if (!uri->scheme) xml_parser_message(p, "namespace warning", ra->end, "xmlns: URI %s is not absolute", href);
                 xml_uri_free(uri);
             }
-            if (!strcmp(href, xml_ns_uri))
+            if (!strcmp(href, xml_namespace_uri))
             {
                 xml_parser_message(p, "namespace error", ra->end, "xml namespace URI cannot be the default namespace");
                 return false;
@@ -1410,10 +1410,10 @@ static bool xml_check_ns_decl(XmlParser *p, XmlRawAttr *ra)
     {
         if (!strcmp(pfx, "xml"))
         {
-            if (strcmp(href, xml_ns_uri)) xml_parser_message(p, "namespace error", ra->end, "xml namespace prefix mapped to wrong URI");
+            if (strcmp(href, xml_namespace_uri)) xml_parser_message(p, "namespace error", ra->end, "xml namespace prefix mapped to wrong URI");
             return false;
         }
-        if (!strcmp(href, xml_ns_uri))
+        if (!strcmp(href, xml_namespace_uri))
         {
             xml_parser_message(p, "namespace error", ra->end, "xml namespace URI mapped to wrong prefix");
             return false;
@@ -1608,7 +1608,7 @@ static bool xml_parse_start_tag(XmlParser *p)
         // Reported after the attributes, like libxml2.
         xml_node_set_name(e, qname);
     }
-    else if (ens && !(eprefix == NULL && !*xml_ns_href(ens)))
+    else if (ens && !(eprefix == NULL && !*xml_ns_uri(ens)))
     {
         xml_node_set_ns(e, ens);
     }
@@ -1637,7 +1637,7 @@ static bool xml_parse_start_tag(XmlParser *p)
                 name = xml_tmp_qname(p, 1, ra->name);
             }
         }
-        const char *uri = ans ? xml_ns_href(ans) : NULL;
+        const char *uri = ans ? xml_ns_uri(ans) : NULL;
         // The first earlier attribute with the same expanded name, like the attribute hash of
         // libxml2 xmlParseStartTag2. The same prefix is a duplicate, another prefix
         // bound to the same uri a recoverable namespace error, both attributes are kept.
@@ -1714,7 +1714,7 @@ static bool xml_parse_start_tag(XmlParser *p)
                                        apfx, local, (int)qn.local.len, qn.local.s);
                 }
             }
-            const char *uri = ans ? xml_ns_href(ans) : NULL;
+            const char *uri = ans ? xml_ns_uri(ans) : NULL;
             if (xml_node_get_attr(e, local, uri)) continue;
             XMQAttr *a = xml_node_append_attr(e, local, ans, NULL);
             xml_node_append_child(xml_attr_node(a), xml_node_new_text(p->dom, d->value));

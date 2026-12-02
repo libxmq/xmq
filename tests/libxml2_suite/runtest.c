@@ -553,7 +553,7 @@ static void dump_one_node(Buf *o, XMQNode *node, int depth)
     {
         for (XmlNs *ns = xml_node_first_ns_decl(node); ns; ns = xml_ns_next_decl(ns))
         {
-            dump_namespace(o, xml_ns_prefix(ns), xml_ns_href(ns), depth + 1);
+            dump_namespace(o, xml_ns_prefix(ns), xml_ns_uri(ns), depth + 1);
         }
         for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
         {
@@ -996,7 +996,7 @@ static void pattern_test(const char *filename)
         int j = 0;
         for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && j < 20; ns = xml_ns_next_decl(ns))
         {
-            namespaces[j++] = xml_ns_href(ns);
+            namespaces[j++] = xml_ns_uri(ns);
             namespaces[j++] = xml_ns_prefix(ns);
         }
         namespaces[j++] = NULL;

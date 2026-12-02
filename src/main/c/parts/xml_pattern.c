@@ -696,7 +696,7 @@ xml_pattern_push_state(XmlPatStepStates *states, int step, XMQNode *node) {
 static const char *xml_pattern_node_ns_href(const XMQNode *node)
 {
     XmlNs *ns = xml_node_ns(node);
-    return ns ? xml_ns_href(ns) : NULL;
+    return ns ? xml_ns_uri(ns) : NULL;
 }
 
 /**

@@ -237,7 +237,7 @@ void set_node_namespace(XMQParseState *state, XMQNode* node, const char *node_na
         // We have a default namespace.
         XmlNs* ns = (XmlNs*)state->default_namespace;
         assert(xml_ns_prefix(ns) == NULL);
-        debug("[XMQ] set default namespace with href=%s for element %s\n", xml_ns_href(ns), node_name);
+        debug("[XMQ] set default namespace with href=%s for element %s\n", xml_ns_uri(ns), node_name);
         xml_node_set_ns(node, ns);
     }
 }

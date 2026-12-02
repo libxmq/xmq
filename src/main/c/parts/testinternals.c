@@ -377,12 +377,12 @@ void test_xml_dom()
     XMQReturnAttr ra = xml_node_set_attr_xmqns(n2, "k", "v", NS_ANCESTOR("{p}urn:p"));
     DOM_CHECK(ra.status == XMQ_OK && xml_node_ns(xml_attr_node(ra.attr)) == xml_node_ns(n1));
     DOM_CHECK(xml_node_set_attr_xmqns(n2, "k", "v", NS_HERE("urn:x")).status == XMQ_ERROR_BAD_VALUE);
-    DOM_CHECK(!strcmp(xml_ns_href(xml_ns_lookup_prefix(n3, "xml")), XML_DOM_XML_NAMESPACE));
+    DOM_CHECK(!strcmp(xml_ns_uri(xml_ns_lookup_prefix(n3, "xml")), XML_DOM_XML_NAMESPACE));
     DOM_CHECK(xml_ns_lookup_href(n3, "urn:p") == xml_node_ns(n1));
     // A closer redeclaration of p shadows the outer one.
     xml_ns_declare(n2, "p", "urn:other");
     DOM_CHECK(xml_ns_lookup_href(n3, "urn:p") == NULL);
-    DOM_CHECK(!strcmp(xml_ns_href(xml_ns_lookup_prefix(n3, "p")), "urn:other"));
+    DOM_CHECK(!strcmp(xml_ns_uri(xml_ns_lookup_prefix(n3, "p")), "urn:other"));
 
     // Deep copy into another dom: namespaces declared inside the subtree are remapped,
     // those declared outside are shared and then declared by reconcile.
@@ -392,14 +392,14 @@ void test_xml_dom()
     DOM_CHECK(xml_node_dom(copy) == dom2 && xml_node_dom(xml_node_first_child(copy)) == dom2);
     DOM_CHECK(xml_node_ns(copy) == xml_node_ns(n1)); // Shared before reconcile.
     xml_node_reconcile_ns(copy);
-    DOM_CHECK(xml_node_ns(copy) != xml_node_ns(n1) && !strcmp(xml_ns_href(xml_node_ns(copy)), "urn:p"));
+    DOM_CHECK(xml_node_ns(copy) != xml_node_ns(n1) && !strcmp(xml_ns_uri(xml_node_ns(copy)), "urn:p"));
     XMQNode *copy_n3 = xml_node_first_child(copy);
     DOM_CHECK(!strcmp(xml_node_name(copy_n3), "n3"));
     DOM_CHECK(xml_ns_lookup_prefix(copy_n3, xml_node_ns_prefix(copy_n3)) == xml_node_ns(copy_n3));
     DOM_CHECK(!strcmp(xml_node_ns_uri(copy_n3), "urn:p"));
     // The inner p=urn:other on n2 forces the copied ns to use a fresh prefix.
     DOM_CHECK(strcmp(xml_node_ns_prefix(copy), "p") != 0);
-    DOM_CHECK(!strcmp(xml_ns_href(xml_ns_lookup_prefix(copy, "p")), "urn:other"));
+    DOM_CHECK(!strcmp(xml_ns_uri(xml_ns_lookup_prefix(copy, "p")), "urn:other"));
 
     // Freeing the original subtree must not affect the copy (shared ns refs).
     xml_node_free(n1);

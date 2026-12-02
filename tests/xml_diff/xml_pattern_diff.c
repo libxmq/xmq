@@ -900,7 +900,7 @@ static void pattern_test(const char *patfile, const char *result_dir)
             int j = 0;
             for (XmlNs *ns = xml_node_first_ns_decl(root); ns && j < 20; ns = xml_ns_next_decl(ns))
             {
-                namespaces[j++] = xml_ns_href(ns);
+                namespaces[j++] = xml_ns_uri(ns);
                 namespaces[j++] = xml_ns_prefix(ns);
             }
             namespaces[j++] = NULL;

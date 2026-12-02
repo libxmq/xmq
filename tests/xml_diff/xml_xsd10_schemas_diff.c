@@ -503,7 +503,7 @@ static void check_tree(int count)
         const char *prefix = prefixes[rnd() % 7];
         xmlNsPtr lns = xmlSearchNs(l->doc, l, BAD_CAST prefix);
         XmlNs *nns = xml_xsd10_tree_search_ns(n, prefix);
-        check_str("search ns href", lns ? (const char *) lns->href : NULL, nns ? xml_ns_href(nns) : NULL);
+        check_str("search ns href", lns ? (const char *) lns->href : NULL, nns ? xml_ns_uri(nns) : NULL);
         const char *href = lns ? (const char *) lns->href : (rnd() % 2 ? "http://www.w3.org/2001/XMLSchema" : "urn:none");
         lns = xmlSearchNsByHref(l->doc, l, BAD_CAST href);
         nns = xml_xsd10_tree_search_ns_by_href(n, href);
@@ -513,7 +513,7 @@ static void check_tree(int count)
         XmlNs **nl = xml_xsd10_tree_get_ns_list(n);
         Cap a = { NULL }, b = { NULL };
         for (int j = 0; ll && ll[j]; j++) { cap_add(&a, ll[j]->prefix ? (const char *) ll[j]->prefix : "-"); cap_add(&a, "="); cap_add(&a, (const char *) ll[j]->href); cap_add(&a, " "); }
-        for (int j = 0; nl && nl[j]; j++) { cap_add(&b, xml_ns_prefix(nl[j]) ? xml_ns_prefix(nl[j]) : "-"); cap_add(&b, "="); cap_add(&b, xml_ns_href(nl[j])); cap_add(&b, " "); }
+        for (int j = 0; nl && nl[j]; j++) { cap_add(&b, xml_ns_prefix(nl[j]) ? xml_ns_prefix(nl[j]) : "-"); cap_add(&b, "="); cap_add(&b, xml_ns_uri(nl[j])); cap_add(&b, " "); }
         check_str("get ns list", a.s, b.s);
         free(a.s); free(b.s); xmlFree(ll); free(nl);
         if (l->type == XML_ELEMENT_NODE)

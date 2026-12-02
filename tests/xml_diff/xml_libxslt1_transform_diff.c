@@ -216,13 +216,13 @@ static void nx_tree(MemBuffer *mb, XMQNode *node, int depth)
             if (xml_node_ns(node))
             {
                 d_str(mb, "prefix", xml_ns_prefix(xml_node_ns(node)));
-                d_str(mb, "ns", xml_ns_href(xml_node_ns(node)));
+                d_str(mb, "ns", xml_ns_uri(xml_node_ns(node)));
             }
             for (XmlNs *ns = xml_node_first_ns_decl(node); ns; ns = xml_ns_next_decl(ns))
             {
                 membuffer_append(mb, " xmlns");
                 d_str(mb, "p", xml_ns_prefix(ns));
-                d_str(mb, "h", xml_ns_href(ns));
+                d_str(mb, "h", xml_ns_uri(ns));
             }
             membuffer_append_char(mb, '\n');
             for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
@@ -234,7 +234,7 @@ static void nx_tree(MemBuffer *mb, XMQNode *node, int depth)
                 if (xml_node_ns(an))
                 {
                     d_str(mb, "prefix", xml_ns_prefix(xml_node_ns(an)));
-                    d_str(mb, "ns", xml_ns_href(xml_node_ns(an)));
+                    d_str(mb, "ns", xml_ns_uri(xml_node_ns(an)));
                 }
                 char *v = xml_node_string_value(an);
                 d_str(mb, "value", v);

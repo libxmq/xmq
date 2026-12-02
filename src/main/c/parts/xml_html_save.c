@@ -131,7 +131,7 @@ static void xml_html_qname(MemBuffer *mb, const XMQNode *n)
 static void xml_html_ns(MemBuffer *mb, const XmlNs *ns)
 {
     const char *prefix = xml_ns_prefix(ns);
-    const char *href = xml_ns_href(ns);
+    const char *href = xml_ns_uri(ns);
     if (!href) return;
     if (prefix && !strcmp(prefix, "xml")) return;
     membuffer_append(mb, prefix ? " xmlns:" : " xmlns");

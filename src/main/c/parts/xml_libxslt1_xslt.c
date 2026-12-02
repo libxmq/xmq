@@ -303,7 +303,7 @@ XmlXPathNamespace *xslt1_ns_list(XMQNode *node, size_t *num)
                 list = (XmlXPathNamespace*)realloc(list, cap * sizeof(XmlXPathNamespace));
             }
             list[*num].prefix = prefix;
-            list[*num].uri = xml_ns_href(ns);
+            list[*num].uri = xml_ns_uri(ns);
             (*num)++;
         }
     }
@@ -314,7 +314,7 @@ XmlXPathNamespace *xslt1_ns_list(XMQNode *node, size_t *num)
 static const char *xslt_node_ns_uri(XMQNode *node)
 {
     XmlNs *ns = xml_node_ns(node);
-    return ns ? xml_ns_href(ns) : NULL;
+    return ns ? xml_ns_uri(ns) : NULL;
 }
 
 /** Port of xsltGetQNameURI: split name into its local part and return the namespace
@@ -353,7 +353,7 @@ const char *xslt1_get_qname_uri(const XmlLibxslt1Settings *s, XMQNode *node, cha
     }
     *name = xslt1_strdup(&qname[len + 1]);
     free(qname);
-    return xml_ns_href(ns);
+    return xml_ns_uri(ns);
 }
 
 /** Report an xpath error like libxml2 xmlXPathErr with the default handler: the message,
@@ -754,10 +754,10 @@ static int xslt_test_step_match(XmlLibxslt1Transform *t, XMQNode *node, XsltStep
         {
             if (step->value2) return 0;
         }
-        else if (xml_ns_href(ns))
+        else if (xml_ns_uri(ns))
         {
             if (!step->value2) return 0;
-            if (strcmp(step->value2, xml_ns_href(ns))) return 0;
+            if (strcmp(step->value2, xml_ns_uri(ns))) return 0;
         }
         return 1;
     }
@@ -772,7 +772,7 @@ static int xslt_test_step_match(XmlLibxslt1Transform *t, XMQNode *node, XsltStep
         }
         else if (step->value2)
         {
-            if (!xslt1_streq(step->value2, xml_ns_href(ns))) return 0;
+            if (!xslt1_streq(step->value2, xml_ns_uri(ns))) return 0;
         }
         return 1;
     }
@@ -803,10 +803,10 @@ static int xslt_test_step_match(XmlLibxslt1Transform *t, XMQNode *node, XsltStep
         {
             if (step->value) return 0;
         }
-        else if (xml_ns_href(ns))
+        else if (xml_ns_uri(ns))
         {
             if (!step->value) return 0;
-            if (strcmp(step->value, xml_ns_href(ns))) return 0;
+            if (strcmp(step->value, xml_ns_uri(ns))) return 0;
         }
         break;
     }
@@ -985,10 +985,10 @@ static bool xslt_name_and_ns_match(XsltStepOp *step, XMQNode *node)
     if (strcmp(step->value, xml_node_name(node))) return false;
     XmlNs *ns = xml_node_ns(node);
     if (!ns) return step->value2 == NULL;
-    if (xml_ns_href(ns))
+    if (xml_ns_uri(ns))
     {
         if (!step->value2) return false;
-        if (strcmp(step->value2, xml_ns_href(ns))) return false;
+        if (strcmp(step->value2, xml_ns_uri(ns))) return false;
     }
     return true;
 }
@@ -1070,9 +1070,9 @@ restart:
                     {
                         if (!step->value2) break;
                     }
-                    else if (xml_ns_href(ns))
+                    else if (xml_ns_uri(ns))
                     {
-                        if (step->value2 && !strcmp(step->value2, xml_ns_href(ns))) break;
+                        if (step->value2 && !strcmp(step->value2, xml_ns_uri(ns))) break;
                     }
                 }
                 node = xml_node_parent(node);
@@ -1448,7 +1448,7 @@ parse_node_test:
                 ctxt->error = 1;
                 goto error;
             }
-            url = xslt1_strdup(xml_ns_href(ns));
+            url = xslt1_strdup(xml_ns_uri(ns));
             free(prefix);
             if (!token)
             {
@@ -2133,7 +2133,7 @@ bool xslt1_is_xslt_elem(const XMQNode *n)
 {
     if (!n || xml_node_kind(n) != XML_DOM_ELEMENT) return false;
     XmlNs *ns = xml_node_ns(n);
-    return ns && xslt1_streq(xml_ns_href(ns), XSLT_NAMESPACE);
+    return ns && xslt1_streq(xml_ns_uri(ns), XSLT_NAMESPACE);
 }
 
 bool xslt1_is_xslt_name(const XMQNode *n, const char *name)
@@ -2195,7 +2195,7 @@ char *xslt1_get_ns_prop(XMQNode *node, const char *name, const char *ns)
     {
         if (strcmp(xml_attr_name(a), name)) continue;
         XmlNs *an = xml_node_ns(xml_attr_node(a));
-        if ((!an && nuri && !strcmp(nuri, ns)) || (an && xslt1_streq(xml_ns_href(an), ns)))
+        if ((!an && nuri && !strcmp(nuri, ns)) || (an && xslt1_streq(xml_ns_uri(an), ns)))
         {
             char *v = xslt_attr_value(a);
             return v ? v : xslt1_strdup("");
@@ -2339,7 +2339,7 @@ static const char *xslt_get_qname_uri2(XmlLibxslt1Stylesheet *style, XMQNode *no
     *name = xslt1_strdup(qname + len + 1);
     free(qname);
     free(prefix);
-    return xml_ns_href(ns);
+    return xml_ns_uri(ns);
 }
 
 // URIs, resolved with xml_uri (libxml2 uri.c).
@@ -2514,7 +2514,7 @@ static int xslt_check_top_level_element(XmlLibxslt1Stylesheet *style, XMQNode *i
 static bool xslt_same_ns(XMQNode *a, XMQNode *b)
 {
     XmlNs *na = xml_node_ns(a), *nb = xml_node_ns(b);
-    return na == nb || (na && nb && xslt1_streq(xml_ns_href(na), xml_ns_href(nb)));
+    return na == nb || (na && nb && xslt1_streq(xml_ns_uri(na), xml_ns_uri(nb)));
 }
 
 /** Port of xsltCheckInstructionElement. */
@@ -2790,7 +2790,7 @@ static void xslt_element_comp(XmlLibxslt1Stylesheet *style, XMQNode *inst)
                 if (ns)
                 {
                     free(comp->ns);
-                    comp->ns = xslt1_strdup(xml_ns_href(ns));
+                    comp->ns = xslt1_strdup(xml_ns_uri(ns));
                     comp->has_ns = 1;
                 }
                 else if (prefix)
@@ -2850,7 +2850,7 @@ static void xslt_attribute_comp(XmlLibxslt1Stylesheet *style, XMQNode *inst)
                 if (ns)
                 {
                     free(comp->ns);
-                    comp->ns = xslt1_strdup(xml_ns_href(ns));
+                    comp->ns = xslt1_strdup(xml_ns_uri(ns));
                     comp->has_ns = 1;
                 }
                 else
@@ -3877,13 +3877,13 @@ static int xslt_get_inherited_ns_list(XmlLibxslt1Stylesheet *style, XsltTemplate
         if (xml_node_kind(node) != XML_DOM_ELEMENT) continue;
         for (XmlNs *cur = xml_node_first_ns_decl(node); cur; cur = xml_ns_next_decl(cur))
         {
-            if (xslt1_streq(xml_ns_href(cur), XSLT_NAMESPACE)) continue;
+            if (xslt1_streq(xml_ns_uri(cur), XSLT_NAMESPACE)) continue;
             if (xml_ns_prefix(cur) && xslt_check_ext_prefix(style, xml_ns_prefix(cur))) continue;
             // Namespaces excluded on the topmost stylesheet element.
             bool skip = false;
             for (int i = 0; i < style->excl_prefix_nr; i++)
             {
-                if (xslt1_streq(xml_ns_href(cur), style->excl_prefix_tab[i])) skip = true;
+                if (xslt1_streq(xml_ns_uri(cur), style->excl_prefix_tab[i])) skip = true;
             }
             if (skip) continue;
             // Skip shadowed namespace bindings.
@@ -3955,7 +3955,7 @@ static void xslt_cdata_token(XmlLibxslt1Stylesheet *style, XMQNode *cur, char *e
     if (!uri)
     {
         XmlNs *ns = xml_ns_lookup_prefix(cur, NULL);
-        if (ns) uri = xml_ns_href(ns);
+        if (ns) uri = xml_ns_uri(ns);
     }
     char *key = xslt1_key2(element, uri);
     if (!hashmap_get(style->cdata_section, key)) hashmap_put(style->cdata_section, key, (void*)"cdata");
@@ -4184,7 +4184,7 @@ static void xslt_parse_stylesheet_ext_prefix(XmlLibxslt1Stylesheet *style, XMQNo
         }
         else
         {
-            xslt_register_ext_prefix(style, p, xml_ns_href(ns));
+            xslt_register_ext_prefix(style, p, xml_ns_uri(ns));
         }
         free(p);
         prefix = end;
@@ -4214,7 +4214,7 @@ static int xslt_parse_stylesheet_exclude_prefix(XmlLibxslt1Stylesheet *style, XM
             xslt1_transform_error(NULL, style, cur, "xsl:exclude-result-prefixes : undefined namespace %s\n", p);
             style->warnings++;
         }
-        else if (xslt_excl_prefix_push(style, xml_ns_href(ns)) >= 0)
+        else if (xslt_excl_prefix_push(style, xml_ns_uri(ns)) >= 0)
         {
             nb++;
         }
@@ -4268,7 +4268,7 @@ static void xslt_preprocess_stylesheet(XmlLibxslt1Stylesheet *style, XMQNode *cu
                         XmlNs *next = xml_ns_next_decl(ns);
                         for (int i = 0; i < style->excl_prefix_nr; i++)
                         {
-                            if (xml_ns_prefix(ns) && xslt1_streq(xml_ns_href(ns), style->excl_prefix_tab[i]))
+                            if (xml_ns_prefix(ns) && xslt1_streq(xml_ns_uri(ns), style->excl_prefix_tab[i]))
                             {
                                 // Move the declaration to the root, to avoid duplicating it without losing it.
                                 xml_ns_move_decl_to(cur, ns, root);
@@ -4787,7 +4787,7 @@ static void xslt_parse_stylesheet_attribute_set(XmlLibxslt1Stylesheet *style, XM
             free(ncname);
             return;
         }
-        ns_uri = xml_ns_href(ns);
+        ns_uri = xml_ns_uri(ns);
     }
     XsltAttrSet *set = xslt_find_attr_set(style, ncname, ns_uri);
     if (!set)
@@ -4870,7 +4870,7 @@ static void xslt_parse_stylesheet_attribute_set(XmlLibxslt1Stylesheet *style, XM
                     free(value);
                     return;
                 }
-                ns_uri2 = xml_ns_href(ns2);
+                ns_uri2 = xml_ns_uri(ns2);
             }
             // xsltAddUseAttrSetList: no duplicates.
             bool dup = false;
@@ -5069,38 +5069,38 @@ static void xslt_namespace_alias(XmlLibxslt1Stylesheet *style, XMQNode *node)
     if (!strcmp(style_prefix, "#default"))
     {
         literal_ns = xml_ns_lookup_prefix(node, NULL);
-        literal_ns_name = literal_ns ? xml_ns_href(literal_ns) : NULL;
+        literal_ns_name = literal_ns ? xml_ns_uri(literal_ns) : NULL;
     }
     else
     {
         literal_ns = xml_ns_lookup_prefix(node, style_prefix);
-        if (!literal_ns || !xml_ns_href(literal_ns))
+        if (!literal_ns || !xml_ns_uri(literal_ns))
         {
             xslt1_transform_error(NULL, style, node, "namespace-alias: prefix %s not bound to any namespace\n", style_prefix);
             goto error;
         }
-        literal_ns_name = xml_ns_href(literal_ns);
+        literal_ns_name = xml_ns_uri(literal_ns);
     }
     // For #default without a default namespace, UNDEFINED_DEFAULT_NS is used.
     if (!strcmp(result_prefix, "#default"))
     {
         target_ns = xml_ns_lookup_prefix(node, NULL);
-        target_ns_name = target_ns ? xml_ns_href(target_ns) : XSLT_UNDEFINED_DEFAULT_NS;
+        target_ns_name = target_ns ? xml_ns_uri(target_ns) : XSLT_UNDEFINED_DEFAULT_NS;
     }
     else
     {
         target_ns = xml_ns_lookup_prefix(node, result_prefix);
-        if (!target_ns || !xml_ns_href(target_ns))
+        if (!target_ns || !xml_ns_uri(target_ns))
         {
             xslt1_transform_error(NULL, style, node, "namespace-alias: prefix %s not bound to any namespace\n", result_prefix);
             goto error;
         }
-        target_ns_name = xml_ns_href(target_ns);
+        target_ns_name = xml_ns_uri(target_ns);
     }
     if (!literal_ns_name)
     {
         // #default without a default namespace in scope.
-        if (target_ns) xslt_set_string(&style->default_alias, xslt1_strdup(xml_ns_href(target_ns)));
+        if (target_ns) xslt_set_string(&style->default_alias, xslt1_strdup(xml_ns_uri(target_ns)));
     }
     else
     {
@@ -5711,7 +5711,7 @@ static void xslt_d_tree(MemBuffer *mb, const XMQNode *node, int depth)
             {
                 membuffer_append(mb, " xmlns");
                 xslt_d_str(mb, "p", xml_ns_prefix(ns));
-                xslt_d_str(mb, "h", xml_ns_href(ns));
+                xslt_d_str(mb, "h", xml_ns_uri(ns));
             }
             membuffer_append_char(mb, '\n');
             for (const XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))

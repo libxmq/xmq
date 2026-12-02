@@ -1173,8 +1173,8 @@ int xml_xsd10_p_val_attr_node_q_name_value(XmlXsd10ParserCtxt *ctxt,
 
     if (!strchr((char *) value, ':')) {
 	ns = xml_xsd10_tree_search_ns(xml_node_parent(attr), NULL);
-	if (ns && xml_ns_href(ns) && xml_ns_href(ns)[0])
-	    *uri = xml_xsd10_dict_lookup(ctxt->dict, xml_ns_href(ns), -1);
+	if (ns && xml_ns_uri(ns) && xml_ns_uri(ns)[0])
+	    *uri = xml_xsd10_dict_lookup(ctxt->dict, xml_ns_uri(ns), -1);
 	else if (schema->flags & XML_XSD10_SCHEMAS_INCLUDING_CONVERT_NS) {
 	    /* TODO: move XML_SCHEMAS_INCLUDING_CONVERT_NS to the
 	    * parser context. */
@@ -1203,7 +1203,7 @@ int xml_xsd10_p_val_attr_node_q_name_value(XmlXsd10ParserCtxt *ctxt,
 	    "corresponding namespace declaration in scope", value, NULL);
 	return (ctxt->err);
     } else {
-        *uri = xml_xsd10_dict_lookup(ctxt->dict, xml_ns_href(ns), -1);
+        *uri = xml_xsd10_dict_lookup(ctxt->dict, xml_ns_uri(ns), -1);
     }
     return (0);
 }
@@ -3404,7 +3404,7 @@ int xml_xsd10_check_c_selector_x_path(XmlXsd10ParserCtxt *ctxt,
 		return (-1);
 	    }
 	    for (i = 0; i < count; i++) {
-		nsArray[2 * i] = xml_ns_href(nsList[i]);
+		nsArray[2 * i] = xml_ns_uri(nsList[i]);
 		nsArray[2 * i + 1] = xml_ns_prefix(nsList[i]);
 	    }
 	    nsArray[count * 2] = NULL;

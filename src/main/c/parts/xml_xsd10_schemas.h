@@ -255,7 +255,7 @@ int xml_xsd10_validate_one_element(XmlXsd10ValidCtxt *ctxt, XMQNode *elem);
       like libxml2 (xmlDictReference). Component strings are never freed individually.
       BUT: libxml2 parses the schema documents into the same dict, the native dom does not
       intern. Any comparison of a string from a node (xml_node_name, xml_node_ns_uri,
-      xml_ns_href, attribute values) with a dict string must use xml_xsd10_str_equal, or the
+      xml_ns_uri, attribute values) with a dict string must use xml_xsd10_str_equal, or the
       node string must be interned first with xml_xsd10_dict_lookup.
     - Hash. libxml2 hash tables (xmlHashCreate) are seeded with a random value per table
       (xmlRandom, seeded from getentropy), so libxml2's xmlHashScan order differs between
@@ -962,7 +962,7 @@ XmlDom *xml_xsd10_p_read_memory(XmlXsd10ParserCtxt *pctxt, const char *buffer, i
 #define XSD10_IS_SCHEMA(node, type) \
    ((node != NULL) && (xml_node_kind(node) == XML_DOM_ELEMENT) && (xml_node_ns(node) != NULL) && \
     (xml_xsd10_str_equal(xml_node_name(node), (const char *) type)) && \
-    (xml_xsd10_str_equal(xml_ns_href(xml_node_ns(node)), xml_xsd10_ns)))
+    (xml_xsd10_str_equal(xml_ns_uri(xml_node_ns(node)), xml_xsd10_ns)))
 
 #define XSD10_FREE_AND_NULL(str) if ((str) != NULL) { free((char *) (str)); str = NULL; }
 

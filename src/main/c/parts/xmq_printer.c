@@ -471,7 +471,7 @@ size_t print_element_name_and_attributes(XMQPrintState *ps, XMQNode *node)
           char bb[64];
           snprintf(bb, 64, "node=%p ns=%p href=", node, node->ns);
           print_utf8(ps, key_color, 1, bb, NULL);
-          print_utf8(ps, key_color, 1, node->ns->href, NULL);
+          print_utf8(ps, key_color, 1, node->ns->uri, NULL);
           print_utf8(ps, COLOR_ns_colon, 1, "] ", NULL);
         */
     }
@@ -1066,9 +1066,9 @@ void print_attribute(XMQPrintState *ps, XMQAttr *a, size_t align)
     char bb[64];
     snprintf(bb, 64, "node=%p ns=%p href=", a, a->ns);
     print_utf8(ps, COLOR_ns_colon, 1, bb, NULL);
-    if (a->ns && a->ns->href)
+    if (a->ns && a->ns->uri)
     {
-        print_utf8(ps, COLOR_ns_colon, 1, a->ns->href, NULL);
+        print_utf8(ps, COLOR_ns_colon, 1, a->ns->uri, NULL);
     }
     print_utf8(ps, COLOR_ns_colon, 1, "] ", NULL);
     */

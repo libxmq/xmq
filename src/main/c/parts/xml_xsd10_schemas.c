@@ -1081,7 +1081,7 @@ XmlNs *xml_xsd10_tree_search_ns(XMQNode *node, const char *prefix)
     if (node == NULL)
         return NULL;
     ns = xml_ns_lookup_prefix(node, prefix);
-    if ((ns == NULL) || (xml_ns_href(ns) == NULL))
+    if ((ns == NULL) || (xml_ns_uri(ns) == NULL))
         return NULL;
     return ns;
 }
@@ -1105,7 +1105,7 @@ XmlNs *xml_xsd10_tree_search_ns_by_href(XMQNode *node, const char *href)
     {
         for (XmlNs *ns = xml_node_first_ns_decl(cur); ns != NULL; ns = xml_ns_next_decl(ns))
         {
-            if (!xml_xsd10_str_equal(xml_ns_href(ns), href))
+            if (!xml_xsd10_str_equal(xml_ns_uri(ns), href))
                 continue;
             if (is_attr && (xml_ns_prefix(ns) == NULL))
                 continue;
@@ -2174,7 +2174,7 @@ const char *xml_xsd10_format_q_name(char **buf, const char *namespaceName, const
 const char *xml_xsd10_format_q_name_ns(char **buf, XmlNs *ns, const char *localName)
 {
     if (ns != NULL)
-	return (xml_xsd10_format_q_name(buf, xml_ns_href(ns), localName));
+	return (xml_xsd10_format_q_name(buf, xml_ns_uri(ns), localName));
     else
 	return (xml_xsd10_format_q_name(buf, NULL, localName));
 }

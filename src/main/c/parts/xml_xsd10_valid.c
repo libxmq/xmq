@@ -310,7 +310,7 @@ const char *xml_xsd10_lookup_namespace(XmlXsd10ValidCtxt *vctxt, const char *pre
 	}
 	ns = xml_xsd10_tree_search_ns(vctxt->inode->node, prefix);
 	if (ns != NULL)
-	    return (xml_ns_href(ns));
+	    return (xml_ns_uri(ns));
 	return (NULL);
     }
 }
@@ -344,7 +344,7 @@ int xml_xsd10_validate_notation(XmlXsd10ValidCtxt *vctxt, XmlXsd10Schema *schema
 	    else if (node != NULL) {
 		XmlNs *ns = xml_xsd10_tree_search_ns(node, prefix);
 		if (ns != NULL)
-		    nsName = xml_ns_href(ns);
+		    nsName = xml_ns_uri(ns);
 	    } else {
 		free(prefix);
 		free(localName);

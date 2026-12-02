@@ -308,14 +308,14 @@ static void n_dump(Buf *b, XMQNode *n)
         XmlNodeKind k = xml_node_kind(n);
         if (k == XML_DOM_ELEMENT)
         {
-            buf_printf(b, "<{%s}%s", xml_node_ns(n) ? s_(xml_ns_href(xml_node_ns(n))) : "", xml_node_name(n));
+            buf_printf(b, "<{%s}%s", xml_node_ns(n) ? s_(xml_ns_uri(xml_node_ns(n))) : "", xml_node_name(n));
             for (XmlNs *ns = xml_node_first_ns_decl(n); ns; ns = xml_ns_next_decl(ns))
-                buf_printf(b, " xmlns:%s=%s", s_(xml_ns_prefix(ns)), s_(xml_ns_href(ns)));
+                buf_printf(b, " xmlns:%s=%s", s_(xml_ns_prefix(ns)), s_(xml_ns_uri(ns)));
             for (XMQAttr *a = xml_node_first_attr(n); a; a = xml_attr_next(a))
             {
                 XMQNode *an = xml_attr_node(a);
                 char *v = xml_xsd10_tree_node_get_content(an);
-                buf_printf(b, " {%s}%s=\"%s\"", xml_node_ns(an) ? s_(xml_ns_href(xml_node_ns(an))) : "", xml_attr_name(a), s_(v));
+                buf_printf(b, " {%s}%s=\"%s\"", xml_node_ns(an) ? s_(xml_ns_uri(xml_node_ns(an))) : "", xml_attr_name(a), s_(v));
                 free(v);
             }
             buf_str(b, ">");
