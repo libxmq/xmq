@@ -46,12 +46,12 @@ public interface XMQElement extends XMQNode
     void setNs(XMQNS ns);
 
     /**
-       Declare a namespace on this element. If a namespace declaration with
-       the same prefix already exists, its uri is updated.
-       @param prefix The prefix, or an empty string for the default
-        namespace.
+       Declare a namespace on this element. If the prefix is already declared
+       on this element, the existing declaration is returned unchanged, also
+       when its uri differs; compare its uri() to detect a conflict.
+       @param prefix The prefix, null for the default namespace.
        @param uri The namespace uri.
-       @return The namespace declaration.
+       @return The new or the existing namespace declaration.
      */
     XMQNS declareNs(String prefix, String uri);
 

@@ -87,10 +87,11 @@ public class XmlElement extends XmlNode implements XMQElement
     /**
      * Declare a namespace on this element, like libxml2 xmlNewNs.
      * If the prefix is already declared on this element, the existing
-     * declaration is returned.
+     * declaration is returned unchanged, also when its uri differs (libxml2
+     * xmlNewNs returns NULL instead).
      * @param prefix The prefix, null for the default namespace.
      * @param uri The namespace uri.
-     * @return The declared namespace.
+     * @return The new or the existing namespace declaration.
      */
     public XmlNs declareNs(String prefix, String uri)
     {
