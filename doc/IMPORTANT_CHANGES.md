@@ -65,12 +65,15 @@ a user saw both words for the same thing.
 and `XPathNamespaceNode` follow. In C, the field `href` of `struct XmlNs` (libxml2
 `xmlNs.href`) is `uri`, `xml_ns_href` and `xml_ns_set_href` are `xml_ns_uri` and
 `xml_ns_set_uri`, and the parameters of `xml_ns_declare` and
-`xml_node_new_namespace_node` are called uri. The Java api change is incompatible for
-users of `XMQNS`. The behaviour is unchanged.
+`xml_node_new_namespace_node` are called uri. In the TypeScript port the namespace
+`TNs.href` (tree.ts) and the internal `NsDecl.href` (marks.ts) are `uri`. The Java api
+change is incompatible for users of `XMQNS`. The behaviour is unchanged.
 
 **What is kept:** Functions that look up a declaration by its uri keep the libxml2 word,
 so they can be found next to their upstream counterpart: `xml_ns_lookup_href`
 (`nsLookupHref`) and `xml_xsd10_tree_search_ns_by_href` (`xmlSchemaTreeSearchNsByHref`),
-as do comments that quote libxml2 (`node->ns->href`) and the differential harnesses in
-`tests/xml_diff`, which read the structs of the real libxml2. Keep this in mind when
+as do comments that quote libxml2 (`node->ns->href`), local variables named href in the
+ported xml parsers, `update_namespace_href` of the xmq dom builders (Java, TypeScript),
+and the differential harnesses in `tests/xml_diff`, which read the structs of the real
+libxml2. Keep this in mind when
 diffing a ported function against upstream: `ns->href` there is `ns->uri` here.

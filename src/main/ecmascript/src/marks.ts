@@ -93,11 +93,11 @@ export function isXmqDocument(d: Document | null): boolean
     return d !== null && xmq_documents.has(d);
 }
 
-/** A namespace declaration of an element, href null for a prefix that is never declared. */
+/** A namespace declaration of an element, uri null for a prefix that is never declared. */
 export interface NsDecl
 {
     prefix: string | null;
-    href: string | null;
+    uri: string | null;
 }
 
 /**

@@ -1060,10 +1060,10 @@ export class XmlParser
         if (eprefix_undefined)
         {
             // Reported after the attributes, like libxml2. The element keeps the prefix
-            // without a namespace (tree.ts: a TNs whose href is null).
+            // without a namespace (tree.ts: a TNs whose uri is null).
             e.ns = new TNs(qn[0], null);
         }
-        else if (ens !== null && !(qn[0] === null && ens.href === ""))
+        else if (ens !== null && !(qn[0] === null && ens.uri === ""))
         {
             e.ns = ens;
         }
@@ -1088,13 +1088,13 @@ export class XmlParser
                 else
                 {
                     a.ns = ans;
-                    uri = ans.href;
+                    uri = ans.uri;
                 }
             }
             // The first earlier attribute with the same expanded name, like the attribute
             // hash of libxml2 xmlParseStartTag2. The same prefix is a duplicate, another
             // prefix bound to the same uri a recoverable namespace error, both are kept.
-            const key = (uri === null ? "" : uri) + "}" + (a.ns !== null && a.ns.href === null ? ra.prefix + ":" + a.name : a.name);
+            const key = (uri === null ? "" : uri) + "}" + (a.ns !== null && a.ns.uri === null ? ra.prefix + ":" + a.name : a.name);
             const prev = seen.get(key);
             if (prev !== undefined)
             {

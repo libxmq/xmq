@@ -87,7 +87,7 @@ function scope_of(node: Node): NsScope
             {
                 for (const d of decls)
                 {
-                    if (d.prefix === prefix) return new TNs(d.prefix, d.href);
+                    if (d.prefix === prefix) return new TNs(d.prefix, d.uri);
                 }
                 continue;
             }

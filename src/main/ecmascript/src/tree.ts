@@ -8,10 +8,10 @@
  * cannot store entity references.
  */
 
-/** A namespace (Java XmlNs), the href is null while it is not declared yet. */
+/** A namespace (Java XmlNs), the uri is null while it is not declared yet. */
 export class TNs
 {
-    constructor(public prefix: string | null, public href: string | null)
+    constructor(public prefix: string | null, public uri: string | null)
     {
     }
 }
@@ -97,13 +97,13 @@ export class TElement extends TNode
     }
 
     /** XmlElement.declareNs: declare a namespace, or return the declaration of the prefix. */
-    declareNs(prefix: string | null, href: string | null): TNs
+    declareNs(prefix: string | null, uri: string | null): TNs
     {
         for (const n of this.nsDefs)
         {
             if (n.prefix === prefix) return n;
         }
-        const n = new TNs(prefix, href);
+        const n = new TNs(prefix, uri);
         this.nsDefs.push(n);
         return n;
     }

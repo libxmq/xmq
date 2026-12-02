@@ -451,7 +451,7 @@ function add_attributes(node: Item, o: JsonObject): void
     const decls = nsDecls(node as Element);
     if (decls !== undefined)
     {
-        for (const d of decls) o["_xmlns" + (d.prefix !== null ? ":" + d.prefix : "")] = d.href;
+        for (const d of decls) o["_xmlns" + (d.prefix !== null ? ":" + d.prefix : "")] = d.uri;
         return;
     }
     for (const ns of ns_defs(node as Element))

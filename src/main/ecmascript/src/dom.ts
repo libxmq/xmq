@@ -210,7 +210,7 @@ export class XMQParseIntoDOM extends XMQParser
             if (ns === null)
             {
                 // The namespace does not yet exist. Lets hope it will be declared
-                // inside the attributes of this node. Use a temporary href for now.
+                // inside the attributes of this node. Use a temporary uri for now.
                 ns = new_node.declareNs(this.element_namespace_, null);
             }
             new_node.ns = ns;
@@ -485,7 +485,7 @@ export class XMQParseIntoDOM extends XMQParser
     /** XMQParseIntoDOM.update_namespace_href: xmlns='' removes the default namespace. */
     private update_namespace_href(ns: TNs, href: string): void
     {
-        ns.href = href;
+        ns.uri = href;
         if (href.length === 0 && ns === this.default_namespace_)
         {
             const element = this.top();
@@ -601,7 +601,7 @@ export class XMQParseIntoDOM extends XMQParser
             if (ns === null)
             {
                 // The namespace does not yet exist. Lets hope it will be declared
-                // inside the attributes of this node. Use a temporary href for now.
+                // inside the attributes of this node. Use a temporary uri for now.
                 ns = element.declareNs(this.attribute_namespace_, null);
             }
             attr.ns = ns;
@@ -712,21 +712,21 @@ function to_w3c_node(n: TNode, doc: Document): Node
         // A prefix that is never declared (libxml2 keeps the namespace without uri)
         // cannot be a W3C namespace, the element gets the name prefix:name without one.
         const q = qname(t.name, t.ns);
-        const href = t.ns !== null && t.ns.href !== null && t.ns.href !== "" ? t.ns.href : null;
-        const e = href === null && t.ns !== null && t.ns.prefix !== null ? doc.createElement(q) : doc.createElementNS(href, q);
+        const uri = t.ns !== null && t.ns.uri !== null && t.ns.uri !== "" ? t.ns.uri : null;
+        const e = uri === null && t.ns !== null && t.ns.prefix !== null ? doc.createElement(q) : doc.createElementNS(uri, q);
         // The namespace declarations first, like xml serializes them.
         let undeclared = false;
         for (const d of t.nsDefs)
         {
-            if (d.href === null)
+            if (d.uri === null)
             {
                 undeclared = true;
                 continue;
             }
-            e.setAttributeNS(XMLNS_NS, d.prefix === null ? "xmlns" : "xmlns:" + d.prefix, d.href);
+            e.setAttributeNS(XMLNS_NS, d.prefix === null ? "xmlns" : "xmlns:" + d.prefix, d.uri);
         }
         // The undeclared prefixes are not in the W3C DOM, remember them for json.
-        if (undeclared) markNsDecls(e, t.nsDefs.map(d => ({ prefix: d.prefix, href: d.href })));
+        if (undeclared) markNsDecls(e, t.nsDefs.map(d => ({ prefix: d.prefix, uri: d.uri })));
         for (const a of t.attributes)
         {
             set_attribute(e, a);
@@ -756,7 +756,7 @@ function to_w3c_node(n: TNode, doc: Document): Node
 function set_attribute(e: Element, a: TAttr): void
 {
     const q = qname(a.name, a.ns);
-    const href = a.ns !== null && a.ns.href !== null && a.ns.href !== "" ? a.ns.href : null;
+    const uri = a.ns !== null && a.ns.uri !== null && a.ns.uri !== "" ? a.ns.uri : null;
     let value = "";
     let has_entity = false;
     const parts: AttrPart[] = [];
@@ -774,9 +774,9 @@ function set_attribute(e: Element, a: TAttr): void
             parts.push({ text: c.content });
         }
     }
-    if (href === null && a.ns !== null && a.ns.prefix !== null) e.setAttribute(q, value);
-    else e.setAttributeNS(href, q, value);
-    const attr = href === null && a.ns !== null && a.ns.prefix !== null ? e.getAttributeNode(q) : e.getAttributeNodeNS(href, a.name);
+    if (uri === null && a.ns !== null && a.ns.prefix !== null) e.setAttribute(q, value);
+    else e.setAttributeNS(uri, q, value);
+    const attr = uri === null && a.ns !== null && a.ns.prefix !== null ? e.getAttributeNode(q) : e.getAttributeNodeNS(uri, a.name);
     if (attr === null) return;
     if (a.children.length === 0) markAttrParts(attr, null);
     else if (has_entity) markAttrParts(attr, parts);
