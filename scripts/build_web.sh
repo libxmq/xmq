@@ -217,13 +217,32 @@ do
          to-html > "$out/$class.java.html"
 done
 
+# The TypeScript examples, linked from the TypeScript api page, rendered with
+# ixml:lang/typescript-hilit.
+for d in examples/typescript/*/
+do
+    name=$(basename "$d")
+    class=$(sed -n 's/^PROG = //p' "$d/Makefile")
+    out="build/web/examples/typescript/$name"
+    mkdir -p "$out"
+    find "$d" -maxdepth 1 -type f -exec cp {} "$out" \;
+    mv "$out/Makefile" "$out/Makefile.txt"
+    $XMQ library/lang/typescript-hilit.ixml "$d$class.ts" \
+         transform --stringparam=title="$class.ts" library/lang/typescript-hilit-to-html.xslq \
+         to-html > "$out/$class.ts.html"
+done
+
 # The C api page for xmq.h, made from xmq.h parsed with ixml:lang/c.
 cp web/resources/genapi.xslq build/web/resources/genapi.xslq
 scripts/generate_xmq_h_api_doc.sh build/web/c-api.html "$XMQ" > /dev/null
 
 # The Java api page for org.libxmq, made from the sources parsed with ixml:lang/java.
 cp web/resources/genjavaapi.xslq build/web/resources/genjavaapi.xslq
-scripts/generate_java_api_doc.sh build/web/javaapi.html "$XMQ" > /dev/null
+scripts/generate_java_api_doc.sh build/web/java-api.html "$XMQ" > /dev/null
+
+# The TypeScript api page, made from src/main/ecmascript/src parsed with ixml:lang/typescript.
+cp web/resources/gentypescriptapi.xslq build/web/resources/gentypescriptapi.xslq
+scripts/generate_typescript_api_doc.sh build/web/typescript-api.html "$XMQ" > /dev/null
 
 $XMQ web/upload.htmq to-html > build/web/upload.html
 

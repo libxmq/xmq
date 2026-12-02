@@ -193,3 +193,32 @@ The XMQ facade now has XMQDoc, XMQElement and XMQNode in all public signatures
 implementation, which is free to use it internally. The examples and the test
 files that called the facade switch their locals to the public types, so they
 no longer import org.libxmq.imp.xml.
+
+## 2026-12-02: the TypeScript api page, examples and grammar
+
+`javaapi.html` is now `java-api.html`, next to the new `typescript-api.html`.
+
+- **Examples.** `examples/typescript` holds the 7 Java examples that map onto the
+  javascript api (D19, D20). They are built with the tsc of
+  `build/libxmq_js/tools` and run with node and @xmldom/xmldom, and
+  `make test_examples` checks their output. Five print exactly what the Java
+  examples print. `create_html` and `namespace_prefixes` have their own
+  `.typescript.expected`, because a W3C DOM builds the documents differently.
+- **The grammar.** `library/lang/typescript.ixml` is a TypeScript 5 grammar
+  (D18) with the `typescript.xslq` cleanup, in the style of `java.ixml`. It
+  uses no cost operator. All 20 TypeScript files of the repository parse
+  unambiguously, and `make test_typescript_parse_myself` checks them in
+  seconds; the slowest, xmlparser.ts, takes 5 s. The test inputs in
+  `library/lang/test-typescript` were checked by hand: precedence, `**`,
+  `else` binding, regex versus division, templates, optional chains, `as` and
+  `satisfies`, class members, types and comment placement. `xmqj analyze`
+  reports left recursion (relational), so there is no generated-parser
+  variant of the test.
+- **Highlighting.** `library/lang/typescript-hilit.ixml` and
+  `typescript-hilit-to-html.xslq` mark up TypeScript like java-hilit. The
+  example pages are rendered with them.
+- **The api page.** `scripts/generate_typescript_api_doc.sh` and
+  `web/resources/gentypescriptapi.xslq` make `typescript-api.html` from what
+  `index.ts` exports: 13 functions and 17 types, with signatures, jsdoc and
+  links between the types. `build_web.sh` builds the page and the example
+  pages, and the site navigation links to it.

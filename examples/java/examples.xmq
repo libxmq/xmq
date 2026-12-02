@@ -1,4 +1,4 @@
-// The Java examples, listed on the Java api page (javaapi.html) by web/resources/genjavaapi.xslq.
+// The Java examples, listed on the Java api page (java-api.html) by web/resources/genjavaapi.xslq.
 // Each example is a directory with Class.java and a Makefile.
 examples {
     example(name  = load_config_file

@@ -1,0 +1,1215 @@
+// Generate typescript-api.html, the documentation of the TypeScript api of libxmq for
+// javascript in src/main/ecmascript/src, see scripts/generate_typescript_api_doc.sh.
+// The input is ts-api { file(name) { source_file ... } ... } where each module was
+// parsed with ixml:lang/typescript, so a jsdoc /** ... */ is a jsdoc element and the
+// first child of the declaration it documents.
+//
+// The api is what index.ts exports: its declarations with the modifier export, and the
+// names it re-exports with export { a, type B } from "./module.js", which are looked up
+// among the top level declarations of that module. (A renaming export { a as b } is not
+// used by index.ts and is not supported.)
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method         = html
+               doctype-system = about:legacy-compat
+               encoding       = utf-8
+               indent         = no)
+    xsl:param(name = date)
+    // The path to examples/typescript/examples.xmq, the examples linked from the page.
+    xsl:param(name = examples)
+
+    xsl:variable(name = nl) {
+        xsl:text = &#10;
+    }
+
+    // The names that index.ts re-exports, keyed by module and name, eg ./errors.js|XMQParseError.
+    xsl:key(name  = exported
+            match = 'file[@name = "index"]/source_file/export_list/named_exports/specifier'
+            use   = 'concat(../../module, "|", @name)')
+
+    xsl:variable(name   = index
+                 select = '/ts-api/file[@name = "index"]/source_file')
+
+    // The documented declarations.
+    xsl:variable(name   = decls
+                 select = '$index/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and modifier = "export"] | /ts-api/file/source_file/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and key("exported", concat("./", ../../@name, ".js|", @name))]')
+    xsl:variable(name   = functions
+                 select = '$decls[self::function]')
+    xsl:variable(name   = types
+                 select = '$decls[not(self::function)]')
+
+    xsl:template(match = ts-api)
+    {
+        html(lang = en) {
+            head {
+                meta(charset = UTF-8)
+                title = 'TypeScript api · xmq'
+                meta(name    = viewport
+                     content = 'width=device-width, initial-scale=1')
+                meta(name    = color-scheme
+                     content = 'light dark')
+                script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+                link(rel  = stylesheet
+                     href = resources/xmq.css)
+                link(rel  = stylesheet
+                     href = resources/site.css)
+                script(src = resources/code.js) = ''
+            }
+            body(onload = 'siteInit();')
+            {
+                a(class = skip
+                  href  = '#main') = 'Skip to content'
+                header(class = top)
+                {
+                    nav(class      = wrap
+                        aria-label = Main)
+                    {
+                        a(class = logo
+                          href  = index.html) {
+                            span = x
+                            'mq'
+                        }
+                        a(href = 'index.html#try') = Playground
+                        a(href = library.html) = Library
+                        a(href = c-api.html) = 'C api'
+                        a(href = java-api.html) = 'Java api'
+                        a(href = typescript-api.html) = 'TypeScript api'
+                        a(href = https://github.com/libxmq/xmq) = GitHub
+                        button(id      = themebutton
+                               class   = theme
+                               type    = button
+                               onclick = 'siteCycleTheme();') = 'Theme: auto'
+                    }
+                }
+                main(id = main)
+                {
+                    section(class = 'band alt hero')
+                    {
+                        div(class = wrap)
+                        {
+                            div(class = kicker) = 'libxmq for javascript'
+                            h1(class = tagline) {
+                                'The TypeScript'
+                                br
+                                em = api
+                                '.'
+                            }
+                            // The jsdoc at the top of index.ts.
+                            xsl:variable(name = intro) {
+                                xsl:call-template(name = clean) {
+                                    xsl:with-param(name = text select = 'string($index/*[1]/jsdoc)')
+                                }
+                            }
+                            p {
+                                xsl:call-template(name = inline) {
+                                    xsl:with-param(name = s select = 'normalize-space($intro)')
+                                }
+                            }
+                            xsl:if(test = '$examples')
+                            {
+                                p(class = examples)
+                                {
+                                    a(class = label
+                                      href  = 'https://github.com/libxmq/xmq/tree/master/examples/typescript') = 'Examples:'
+                                    xsl:for-each(select = 'document($examples)/examples/example')
+                                    {
+                                        a(href  = 'examples/typescript/{@name}/{@class}.ts.html'
+                                          title = '{summary}') {
+                                            xsl:value-of(select = '@class')
+                                            '.ts'
+                                        }
+                                        xsl:text = ' '
+                                    }
+                                }
+                            }
+                            div(class = filter) {
+                                label(for = libfilter) = 'Filter'
+                                input(id          = libfilter
+                                      type        = search
+                                      placeholder = 'name or description...'
+                                      oninput     = 'siteFilterLibrary(this.value);')
+                                span(id        = libcount
+                                     aria-live = polite)
+                            }
+                        }
+                    }
+                    section(class = band)
+                    {
+                        div(class = wrap)
+                        {
+                            div(class = foldtools)
+                            {
+                                button(type    = button
+                                       onclick = "siteFoldAll('liblist', true);") = 'Open all'
+                                button(type    = button
+                                       onclick = "siteFoldAll('liblist', false);") = 'Close all'
+                            }
+                            div(id = liblist)
+                            {
+                                // The functions first, in one section, then the types by name.
+                                details(class = 'fold libdir'
+                                        id    = functions)
+                                {
+                                    summary {
+                                        h2 = Functions
+                                        span(class = teaser) {
+                                            span(class = libitem) = function
+                                            span(class = apiteaser) = 'Parse, print, render and convert.'
+                                        }
+                                    }
+                                    div(class = body)
+                                    {
+                                        xsl:apply-templates(select = '$functions[@name = "parse"]'
+                                                            mode   = member)
+                                        xsl:apply-templates(select = '$functions[@name != "parse"]'
+                                                            mode   = member)
+                                        {
+                                            xsl:sort(select = @name)
+                                        }
+                                    }
+                                }
+                                xsl:apply-templates(select = $types
+                                                    mode   = type)
+                                {
+                                    xsl:sort(select = @name)
+                                }
+                            }
+                        }
+                    }
+                }
+                footer {
+                    div(class = wrap)
+                    {
+                        p {
+                            'Generated from src/main/ecmascript/src with '
+                            a(href = resources/gentypescriptapi.xslq) = gentypescriptapi.xslq
+                            xsl:if(test = '$date') {
+                                ' · last updated '
+                                xsl:value-of(select = '$date')
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Types
+
+    // A class, interface, enum or type alias: a folded section with its members.
+    xsl:template(match = '*'
+                 mode  = type)
+    {
+        xsl:variable(name = doc) {
+            xsl:call-template(name = clean) {
+                xsl:with-param(name = text select = 'string(jsdoc)')
+            }
+        }
+        // The public members: not private, protected or #private in a class.
+        xsl:variable(name   = members
+                     select = 'body/*[(self::property or self::method or self::constructor or self::getter or self::setter or self::index_signature or self::call_signature or self::construct_signature) and not(modifier = "private" or modifier = "protected" or starts-with(@name, "#"))]')
+        details(class = 'fold libdir'
+                id    = '{@name}')
+        {
+            summary {
+                h2 {
+                    xsl:value-of(select = @name)
+                }
+                span(class = teaser) {
+                    span(class = libitem) {
+                        xsl:choose {
+                            xsl:when(test = self::type_alias) {
+                                'type'
+                            }
+                            xsl:otherwise {
+                                xsl:value-of(select = 'local-name()')
+                            }
+                        }
+                    }
+                    span(class = apiteaser) {
+                        xsl:call-template(name = summary) {
+                            xsl:with-param(name = doc select = $doc)
+                        }
+                    }
+                }
+            }
+            div(class = body)
+            {
+                pre(class = apisig) {
+                    xsl:apply-templates(select = '.'
+                                        mode   = sig)
+                }
+                xsl:call-template(name = documentation) {
+                    xsl:with-param(name = doc select = $doc)
+                }
+                xsl:apply-templates(select = $members
+                                    mode   = member)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Members
+
+    // A function or a member of a type: a folded entry with the signature and the jsdoc.
+    xsl:template(match = '*'
+                 mode  = member)
+    {
+        xsl:variable(name = doc) {
+            xsl:call-template(name = clean) {
+                xsl:with-param(name = text select = 'string(jsdoc)')
+            }
+        }
+        xsl:variable(name = type select = 'ancestor::*[self::class or self::interface][1]/@name')
+        xsl:variable(name = name) {
+            xsl:choose {
+                xsl:when(test = 'self::constructor') {
+                    'constructor'
+                }
+                xsl:when(test = 'self::index_signature') {
+                    'index'
+                }
+                xsl:when(test = 'self::call_signature') {
+                    'call'
+                }
+                xsl:when(test = 'self::construct_signature') {
+                    'new'
+                }
+                xsl:otherwise {
+                    xsl:value-of(select = '@name')
+                }
+            }
+        }
+        // Overloads and a getter with a setter get a number in their id.
+        xsl:variable(name = n select = 'count(preceding-sibling::*[@name = current()/@name or (not(@name) and local-name() = local-name(current()))])')
+        xsl:variable(name = prefix) {
+            xsl:if(test = $type) {
+                xsl:value-of(select = $type)
+                '.'
+            }
+        }
+        details(class = 'fold libentry apientry'
+                id    = '{$prefix}{$name}{substring(concat("-", $n + 1), 1, 9 * number($n > 0))}')
+        {
+            summary {
+                span(class = libname) {
+                    xsl:if(test = 'self::getter') {
+                        'get '
+                    }
+                    xsl:if(test = 'self::setter') {
+                        'set '
+                    }
+                    xsl:value-of(select = $name)
+                    xsl:if(test = 'self::function or self::method or self::constructor or self::call_signature or self::construct_signature') {
+                        '('
+                        xsl:for-each(select = parameter) {
+                            xsl:if(test = 'position() > 1') {
+                                ', '
+                            }
+                            xsl:if(test = rest_mark) {
+                                '...'
+                            }
+                            xsl:value-of(select = @name)
+                            xsl:if(test = 'optional or object_literal or STRING_LITERAL or NUMERIC_LITERAL or BOOLEAN_LITERAL or array_literal or name') {
+                                '?'
+                            }
+                        }
+                        ')'
+                    }
+                }
+                span(class = libsum) {
+                    xsl:call-template(name = summary) {
+                        xsl:with-param(name = doc select = $doc)
+                    }
+                }
+            }
+            div(class = body)
+            {
+                pre(class = apisig) {
+                    xsl:apply-templates(select = '.'
+                                        mode   = sig)
+                }
+                xsl:call-template(name = documentation) {
+                    xsl:with-param(name = doc select = $doc)
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Signatures
+
+    // The modifiers, except export and default which every declaration on the page has.
+    xsl:template(name = modifiers)
+    {
+        xsl:for-each(select = 'modifier[. != "export" and . != "default"]') {
+            xsl:value-of(select = '.')
+            xsl:text = ' '
+        }
+    }
+
+    xsl:template(match = function
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        'function'
+        xsl:if(test = generator) {
+            '*'
+        }
+        xsl:text = ' '
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:call-template(name = signature)
+    }
+
+    xsl:template(match = 'class | interface'
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        xsl:value-of(select = 'local-name()')
+        xsl:text = ' '
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:apply-templates(select = type_parameters
+                            mode   = part)
+        xsl:for-each(select = 'extends') {
+            ' extends '
+            xsl:call-template(name = heritage)
+        }
+        xsl:for-each(select = 'implements') {
+            ' implements '
+            xsl:call-template(name = heritage)
+        }
+    }
+
+    xsl:template(match = enum
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        'enum '
+        b {
+            xsl:value-of(select = @name)
+        }
+        ' {'
+        xsl:for-each(select = enum_member) {
+            xsl:value-of(select = $nl)
+            xsl:text = '    '
+            xsl:value-of(select = @name)
+            xsl:if(test = '*[not(self::jsdoc or self::comment)]') {
+                ' = '
+                xsl:apply-templates(select = '*[not(self::jsdoc or self::comment)][1]'
+                                    mode   = value)
+            }
+            xsl:if(test = 'position() != last()') {
+                ','
+            }
+        }
+        xsl:value-of(select = $nl)
+        '}'
+    }
+
+    xsl:template(match = type_alias
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        'type '
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:apply-templates(select = type_parameters
+                            mode   = part)
+        ' = '
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+        ';'
+    }
+
+    xsl:template(match = property
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:if(test = optional) {
+            '?'
+        }
+        xsl:if(test = type) {
+            ': '
+            xsl:apply-templates(select = type
+                                mode   = type-text)
+        }
+        ';'
+    }
+
+    xsl:template(match = method
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:if(test = optional) {
+            '?'
+        }
+        xsl:call-template(name = signature)
+        ';'
+    }
+
+    xsl:template(match = 'getter | setter'
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        xsl:value-of(select = 'substring("getset", 1 + 3 * number(boolean(self::setter)), 3)')
+        xsl:text = ' '
+        b {
+            xsl:value-of(select = @name)
+        }
+        xsl:call-template(name = signature)
+        ';'
+    }
+
+    xsl:template(match = constructor
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        b = constructor
+        xsl:call-template(name = signature)
+        ';'
+    }
+
+    xsl:template(match = 'call_signature | construct_signature'
+                 mode  = sig)
+    {
+        xsl:if(test = self::construct_signature) {
+            'new '
+        }
+        xsl:call-template(name = signature)
+        ';'
+    }
+
+    xsl:template(match = index_signature
+                 mode  = sig)
+    {
+        xsl:call-template(name = modifiers)
+        xsl:apply-templates(select = '.'
+                            mode   = part)
+        ';'
+    }
+
+    // The type parameters, parameters and return type of a function or method.
+    xsl:template(name = signature)
+    {
+        xsl:apply-templates(select = type_parameters
+                            mode   = part)
+        '('
+        xsl:for-each(select = parameter) {
+            xsl:if(test = 'position() > 1') {
+                ', '
+            }
+            xsl:apply-templates(select = '.'
+                                mode   = part)
+        }
+        ')'
+        xsl:apply-templates(select = return_type
+                            mode   = part)
+    }
+
+    // The types of extends or implements, separated by commas: a type is a name with
+    // its type arguments.
+    xsl:template(name = heritage)
+    {
+        xsl:for-each(select = '*') {
+            xsl:if(test = '(self::name or self::type) and position() > 1') {
+                ', '
+            }
+            xsl:apply-templates(select = '.'
+                                mode   = part-or-type)
+        }
+    }
+
+    // ------------------------------------------------------------------ Types as text
+
+    // A type, its parts in order: a primary type and its postfixes [] and [K].
+    xsl:template(match = type
+                 mode  = type-text)
+    {
+        xsl:apply-templates(select = '*[not(self::comment or self::jsdoc)]'
+                            mode   = part)
+    }
+
+    // A type inside a type is a parenthesized type, eg (A | B)[].
+    xsl:template(match = type
+                 mode  = part)
+    {
+        '('
+        xsl:apply-templates(select = '.'
+                            mode   = type-text)
+        ')'
+    }
+
+    // A name, a documented type links to its section.
+    xsl:template(match = name
+                 mode  = part)
+    {
+        xsl:variable(name = t select = 'string(.)')
+        xsl:choose {
+            xsl:when(test = '$types[@name = $t]') {
+                a(href = '#{$t}') {
+                    xsl:value-of(select = $t)
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $t)
+            }
+        }
+    }
+
+    xsl:template(match = type_arguments
+                 mode  = part)
+    {
+        '<'
+        xsl:for-each(select = type) {
+            xsl:if(test = 'position() > 1') {
+                ', '
+            }
+            xsl:apply-templates(select = '.'
+                                mode   = type-text)
+        }
+        '>'
+    }
+
+    xsl:template(match = type_parameters
+                 mode  = part)
+    {
+        '<'
+        xsl:for-each(select = type_parameter) {
+            xsl:if(test = 'position() > 1') {
+                ', '
+            }
+            xsl:call-template(name = modifiers)
+            xsl:value-of(select = @name)
+            xsl:for-each(select = 'extends') {
+                ' extends '
+                xsl:apply-templates(select = type
+                                    mode   = type-text)
+            }
+            xsl:for-each(select = 'default') {
+                ' = '
+                xsl:apply-templates(select = type
+                                    mode   = type-text)
+            }
+        }
+        '>'
+    }
+
+    // A parameter: ...name?: type = default.
+    xsl:template(match = parameter
+                 mode  = part)
+    {
+        xsl:call-template(name = modifiers)
+        xsl:if(test = rest_mark) {
+            '...'
+        }
+        xsl:choose {
+            xsl:when(test = @name) {
+                xsl:value-of(select = @name)
+            }
+            xsl:when(test = object_pattern) {
+                '{ … }'
+            }
+            xsl:otherwise {
+                '[ … ]'
+            }
+        }
+        xsl:if(test = optional) {
+            '?'
+        }
+        xsl:if(test = type) {
+            ': '
+            xsl:apply-templates(select = type
+                                mode   = type-text)
+        }
+        xsl:variable(name = init select = '*[not(self::modifier or self::rest_mark or self::optional or self::type or self::object_pattern or self::array_pattern or self::comment or self::jsdoc)]')
+        xsl:if(test = $init) {
+            ' = '
+            xsl:apply-templates(select = '$init[1]'
+                                mode   = value)
+        }
+    }
+
+    xsl:template(match = return_type
+                 mode  = part)
+    {
+        ': '
+        xsl:apply-templates(select = '*'
+                            mode   = part-or-type)
+    }
+
+    xsl:template(match = type_predicate
+                 mode  = part)
+    {
+        xsl:value-of(select = @name)
+        ' is '
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+    }
+
+    xsl:template(match = asserts
+                 mode  = part)
+    {
+        'asserts '
+        xsl:value-of(select = @name)
+        xsl:if(test = type) {
+            ' is '
+            xsl:apply-templates(select = type
+                                mode   = type-text)
+        }
+    }
+
+    xsl:template(match = 'dim'
+                 mode  = part)
+    {
+        '[]'
+    }
+
+    xsl:template(match = indexed_access
+                 mode  = part)
+    {
+        '['
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+        ']'
+    }
+
+    xsl:template(match = 'union | intersection'
+                 mode  = part)
+    {
+        xsl:variable(name = op select = 'substring(" |  & ", 1 + 3 * number(boolean(self::intersection)), 3)')
+        xsl:for-each(select = type) {
+            xsl:if(test = 'position() > 1') {
+                xsl:value-of(select = $op)
+            }
+            xsl:apply-templates(select = '.'
+                                mode   = type-text)
+        }
+    }
+
+    xsl:template(match = 'keyof | readonly'
+                 mode  = part)
+    {
+        xsl:value-of(select = 'local-name()')
+        xsl:text = ' '
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+    }
+
+    xsl:template(match = unique_symbol
+                 mode  = part)
+    {
+        'unique symbol'
+    }
+
+    xsl:template(match = infer
+                 mode  = part)
+    {
+        'infer '
+        xsl:value-of(select = @name)
+        xsl:if(test = type) {
+            ' extends '
+            xsl:apply-templates(select = type
+                                mode   = type-text)
+        }
+    }
+
+    xsl:template(match = typeof
+                 mode  = part)
+    {
+        'typeof '
+        xsl:apply-templates(select = '*'
+                            mode   = part)
+    }
+
+    xsl:template(match = import_type
+                 mode  = part)
+    {
+        'import("'
+        xsl:value-of(select = module)
+        '")'
+        xsl:for-each(select = name) {
+            '.'
+            xsl:apply-templates(select = '.'
+                                mode   = part)
+        }
+        xsl:apply-templates(select = type_arguments
+                            mode   = part)
+    }
+
+    xsl:template(match = 'function_type | constructor_type'
+                 mode  = part)
+    {
+        xsl:if(test = abstract) {
+            'abstract '
+        }
+        xsl:if(test = self::constructor_type) {
+            'new '
+        }
+        xsl:apply-templates(select = type_parameters
+                            mode   = part)
+        '('
+        xsl:for-each(select = parameter) {
+            xsl:if(test = 'position() > 1') {
+                ', '
+            }
+            xsl:apply-templates(select = '.'
+                                mode   = part)
+        }
+        ') => '
+        xsl:apply-templates(select = '*[self::type or self::type_predicate or self::asserts]'
+                            mode   = part-or-type)
+    }
+
+    xsl:template(match = type
+                 mode  = part-or-type)
+    {
+        xsl:apply-templates(select = '.'
+                            mode   = type-text)
+    }
+
+    xsl:template(match = '*'
+                 mode  = part-or-type)
+    {
+        xsl:apply-templates(select = '.'
+                            mode   = part)
+    }
+
+    xsl:template(match = conditional
+                 mode  = part)
+    {
+        xsl:apply-templates(select = 'type[1]'
+                            mode   = type-text)
+        ' extends '
+        xsl:apply-templates(select = 'type[2]'
+                            mode   = type-text)
+        ' ? '
+        xsl:apply-templates(select = 'type[3]'
+                            mode   = type-text)
+        ' : '
+        xsl:apply-templates(select = 'type[4]'
+                            mode   = type-text)
+    }
+
+    // An object type, its members separated by ;.
+    xsl:template(match = object_type
+                 mode  = part)
+    {
+        xsl:choose {
+            xsl:when(test = '*[not(self::comment or self::jsdoc)]') {
+                '{ '
+                xsl:for-each(select = '*[not(self::comment or self::jsdoc)]') {
+                    xsl:apply-templates(select = '.'
+                                        mode   = sig)
+                    xsl:text = ' '
+                }
+                '}'
+            }
+            xsl:otherwise {
+                '{}'
+            }
+        }
+    }
+
+    xsl:template(match = mapped_type
+                 mode  = part)
+    {
+        '{ '
+        xsl:value-of(select = mapped_modifier)
+        '['
+        xsl:value-of(select = @name)
+        ' in '
+        xsl:apply-templates(select = 'type[1]'
+                            mode   = type-text)
+        ']'
+        xsl:value-of(select = mapped_optional)
+        xsl:if(test = 'type[2]') {
+            ': '
+            xsl:apply-templates(select = 'type[2]'
+                                mode   = type-text)
+        }
+        ' }'
+    }
+
+    xsl:template(match = index_signature
+                 mode  = part)
+    {
+        '['
+        xsl:value-of(select = @key)
+        ': '
+        xsl:apply-templates(select = 'type[1]'
+                            mode   = type-text)
+        ']: '
+        xsl:apply-templates(select = 'type[2]'
+                            mode   = type-text)
+    }
+
+    xsl:template(match = tuple
+                 mode  = part)
+    {
+        '['
+        xsl:for-each(select = '*') {
+            xsl:if(test = 'self::optional') {
+                '?'
+            }
+            xsl:if(test = 'not(self::optional)') {
+                xsl:if(test = 'position() > 1') {
+                    ', '
+                }
+                xsl:apply-templates(select = '.'
+                                    mode   = part-or-type)
+            }
+        }
+        ']'
+    }
+
+    xsl:template(match = rest_type
+                 mode  = part)
+    {
+        '...'
+        xsl:if(test = @name) {
+            xsl:value-of(select = @name)
+            ': '
+        }
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+    }
+
+    xsl:template(match = named_element
+                 mode  = part)
+    {
+        xsl:value-of(select = @name)
+        xsl:if(test = optional) {
+            '?'
+        }
+        ': '
+        xsl:apply-templates(select = type
+                            mode   = type-text)
+    }
+
+    xsl:template(match = template_type
+                 mode  = part)
+    {
+        '`'
+        xsl:for-each(select = '*') {
+            xsl:choose {
+                xsl:when(test = self::type) {
+                    '${'
+                    xsl:apply-templates(select = '.'
+                                        mode   = type-text)
+                    '}'
+                }
+                xsl:otherwise {
+                    xsl:value-of(select = '.')
+                }
+            }
+        }
+        '`'
+    }
+
+    xsl:template(match = 'void | null | this'
+                 mode  = part)
+    {
+        xsl:value-of(select = 'local-name()')
+    }
+
+    xsl:template(match = negative
+                 mode  = part)
+    {
+        '-'
+        xsl:value-of(select = '.')
+    }
+
+    xsl:template(match = '*'
+                 mode  = part)
+    {
+        xsl:apply-templates(select = '.'
+                            mode   = value)
+    }
+
+    // A literal value, of a literal type, an enum member or a default; a larger
+    // expression is shown as ….
+    xsl:template(match = STRING_LITERAL
+                 mode  = value)
+    {
+        '"'
+        xsl:value-of(select = '.')
+        '"'
+    }
+
+    xsl:template(match = 'NUMERIC_LITERAL | BIGINT_LITERAL | BOOLEAN_LITERAL | name'
+                 mode  = value)
+    {
+        xsl:value-of(select = '.')
+    }
+
+    xsl:template(match = 'null | this'
+                 mode  = value)
+    {
+        xsl:value-of(select = 'local-name()')
+    }
+
+    xsl:template(match = 'object_literal | array_literal'
+                 mode  = value)
+    {
+        xsl:choose {
+            xsl:when(test = '*') {
+                xsl:value-of(select = 'substring("{ … }[ … ]", 1 + 5 * number(boolean(self::array_literal)), 5)')
+            }
+            xsl:otherwise {
+                xsl:value-of(select = 'substring("{}[]", 1 + 2 * number(boolean(self::array_literal)), 2)')
+            }
+        }
+    }
+
+    xsl:template(match = '*'
+                 mode  = value)
+    {
+        '…'
+    }
+
+    // ------------------------------------------------------------------ Jsdoc
+
+    // The jsdoc without the leading * of each line (and one space after it).
+    xsl:template(name = clean)
+    {
+        xsl:param(name = text)
+        xsl:if(test = 'string-length($text) > 0') {
+            xsl:variable(name = line) {
+                xsl:call-template(name = ltrim) {
+                    xsl:with-param(name = s select = 'substring-before(concat($text, $nl), $nl)')
+                }
+            }
+            xsl:variable(name = star) {
+                xsl:choose {
+                    xsl:when(test = 'starts-with($line, "* ")') {
+                        xsl:value-of(select = 'substring($line, 3)')
+                    }
+                    xsl:when(test = 'starts-with($line, "*")') {
+                        xsl:value-of(select = 'substring($line, 2)')
+                    }
+                    xsl:otherwise {
+                        xsl:value-of(select = $line)
+                    }
+                }
+            }
+            xsl:value-of(select = $star)
+            xsl:value-of(select = $nl)
+            xsl:call-template(name = clean) {
+                xsl:with-param(name = text select = 'substring-after($text, $nl)')
+            }
+        }
+    }
+
+    xsl:template(name = ltrim)
+    {
+        xsl:param(name = s)
+        xsl:choose {
+            xsl:when(test = 'starts-with($s, " ")') {
+                xsl:call-template(name = ltrim) {
+                    xsl:with-param(name = s select = 'substring($s, 2)')
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $s)
+            }
+        }
+    }
+
+    // The first sentence of the description, without the backticks.
+    xsl:template(name = summary)
+    {
+        xsl:param(name = doc)
+        xsl:variable(name = text) {
+            xsl:call-template(name = plain-description) {
+                xsl:with-param(name = doc select = $doc)
+            }
+        }
+        xsl:variable(name = t select = 'normalize-space(translate($text, "`", ""))')
+        xsl:choose {
+            xsl:when(test = 'contains($t, ". ")') {
+                xsl:value-of(select = 'substring-before($t, ". ")')
+                '.'
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $t)
+            }
+        }
+    }
+
+    // The description as plain text: the lines before the first tag.
+    xsl:template(name = plain-description)
+    {
+        xsl:param(name = doc)
+        xsl:if(test = 'string-length($doc) > 0') {
+            xsl:variable(name = line select = 'normalize-space(substring-before(concat($doc, $nl), $nl))')
+            xsl:if(test = 'not(starts-with($line, "@"))') {
+                xsl:value-of(select = $line)
+                xsl:text = ' '
+                xsl:call-template(name = plain-description) {
+                    xsl:with-param(name = doc select = 'substring-after($doc, $nl)')
+                }
+            }
+        }
+    }
+
+    // The description, parameters, return value and exceptions.
+    xsl:template(name = documentation)
+    {
+        xsl:param(name = doc)
+        div(class = apidesc) {
+            xsl:call-template(name = description) {
+                xsl:with-param(name = doc select = $doc)
+            }
+        }
+        xsl:if(test = 'contains($doc, "@param ")') {
+            h3 = Parameters
+            dl(class = apiparams) {
+                xsl:call-template(name = tags) {
+                    xsl:with-param(name = doc select = $doc)
+                    xsl:with-param(name = tag select = '"@param "')
+                    xsl:with-param(name = named select = 'true()')
+                }
+            }
+        }
+        xsl:if(test = 'contains($doc, "@returns ") or contains($doc, "@return ")') {
+            h3 = Returns
+            dl(class = apiparams) {
+                xsl:call-template(name = tags) {
+                    xsl:with-param(name = doc select = $doc)
+                    xsl:with-param(name = tag select = '"@returns "')
+                    xsl:with-param(name = named select = 'false()')
+                }
+                xsl:call-template(name = tags) {
+                    xsl:with-param(name = doc select = $doc)
+                    xsl:with-param(name = tag select = '"@return "')
+                    xsl:with-param(name = named select = 'false()')
+                }
+            }
+        }
+        xsl:if(test = 'contains($doc, "@throws ")') {
+            h3 = Throws
+            dl(class = apiparams) {
+                xsl:call-template(name = tags) {
+                    xsl:with-param(name = doc select = $doc)
+                    xsl:with-param(name = tag select = '"@throws "')
+                    xsl:with-param(name = named select = 'true()')
+                }
+            }
+        }
+    }
+
+    // The description as html, the lines before the first tag: paragraphs at empty
+    // lines, `x` as code.
+    xsl:template(name = description)
+    {
+        xsl:param(name = doc)
+        xsl:if(test = 'string-length($doc) > 0') {
+            xsl:variable(name = line select = 'normalize-space(substring-before(concat($doc, $nl), $nl))')
+            xsl:if(test = 'not(starts-with($line, "@"))') {
+                xsl:if(test = '$line = ""') {
+                    span(class = apibreak)
+                }
+                xsl:call-template(name = inline) {
+                    xsl:with-param(name = s select = $line)
+                }
+                xsl:text = ' '
+                xsl:call-template(name = description) {
+                    xsl:with-param(name = doc select = 'substring-after($doc, $nl)')
+                }
+            }
+        }
+    }
+
+    // `x` as a code element.
+    xsl:template(name = inline)
+    {
+        xsl:param(name = s)
+        xsl:choose {
+            xsl:when(test = 'contains($s, "`") and contains(substring-after($s, "`"), "`")') {
+                xsl:variable(name = after select = 'substring-after($s, "`")')
+                xsl:value-of(select = 'substring-before($s, "`")')
+                code {
+                    xsl:value-of(select = 'substring-before($after, "`")')
+                }
+                xsl:call-template(name = inline) {
+                    xsl:with-param(name = s select = 'substring-after($after, "`")')
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $s)
+            }
+        }
+    }
+
+    // The block tags @param, @returns or @throws as dt/dd, the text of a tag continues
+    // on the following lines until the next tag.
+    xsl:template(name = tags)
+    {
+        xsl:param(name = doc)
+        xsl:param(name = tag)
+        xsl:param(name = named)
+        xsl:if(test = 'string-length($doc) > 0') {
+            xsl:variable(name = line select = 'normalize-space(substring-before(concat($doc, $nl), $nl))')
+            xsl:variable(name = rest select = 'substring-after($doc, $nl)')
+            xsl:if(test = 'starts-with(concat($line, " "), $tag)') {
+                xsl:variable(name = text) {
+                    xsl:value-of(select = 'substring-after(concat($line, " "), $tag)')
+                    xsl:call-template(name = continuation) {
+                        xsl:with-param(name = doc select = $rest)
+                    }
+                }
+                xsl:variable(name = t select = 'normalize-space($text)')
+                xsl:choose {
+                    xsl:when(test = $named) {
+                        dt {
+                            code {
+                                xsl:value-of(select = 'substring-before(concat($t, " "), " ")')
+                            }
+                        }
+                        dd {
+                            xsl:call-template(name = inline) {
+                                xsl:with-param(name = s select = 'substring-after($t, " ")')
+                            }
+                        }
+                    }
+                    xsl:otherwise {
+                        dd(class = full) {
+                            xsl:call-template(name = inline) {
+                                xsl:with-param(name = s select = $t)
+                            }
+                        }
+                    }
+                }
+            }
+            xsl:call-template(name = tags) {
+                xsl:with-param(name = doc select = $rest)
+                xsl:with-param(name = tag select = $tag)
+                xsl:with-param(name = named select = $named)
+            }
+        }
+    }
+
+    // The lines that continue a tag, until the next tag or the end.
+    xsl:template(name = continuation)
+    {
+        xsl:param(name = doc)
+        xsl:variable(name = line select = 'normalize-space(substring-before(concat($doc, $nl), $nl))')
+        xsl:if(test = 'string-length($doc) > 0 and $line != "" and not(starts-with($line, "@"))') {
+            xsl:text = ' '
+            xsl:value-of(select = $line)
+            xsl:call-template(name = continuation) {
+                xsl:with-param(name = doc select = 'substring-after($doc, $nl)')
+            }
+        }
+    }
+}
