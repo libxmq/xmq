@@ -1,7 +1,10 @@
 
+# The rail preprocessor, built by 3rdparty/fetch_and_build.sh rail, otherwise from PATH.
+RAIL ?= $(firstword $(wildcard ../3rdparty/rail/rail) rail)
+
 xmq.pdf: xmq.tex
 	xelatex --halt-on-error xmq.tex
-	rail xmq
+	$(RAIL) xmq
 	xelatex --halt-on-error xmq.tex
 
 view_doc:

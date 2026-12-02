@@ -5,6 +5,7 @@ then
     echo "Usage:"
     echo "fetch_and_build.sh libxml2      (only for the differential tests, make testdiff)"
     echo "fetch_and_build.sh libxslt      (only for the differential tests, make testdiff)"
+    echo "fetch_and_build.sh rail         (the railroad diagrams of doc/xmq.tex, needs bison and flex)"
     exit 0
 fi
 
@@ -77,5 +78,30 @@ then
     fi
     cd ..
 
+    exit 0
+fi
+
+if [ "$1" = "rail" ]
+then
+    # The rail preprocessor of the rail LaTeX package (Rooijakkers/Barthelmann), not packaged
+    # by Debian. Its rail.sty is the same as doc/rail.sty. The source is K&R C from 1998,
+    # so it is built as gnu89: newer gcc versions reject its implicit int otherwise.
+    if [ ! -d rail ]; then
+        echo
+        echo Fetching rail
+        echo
+        curl -sSfL -o rail.zip https://mirrors.ctan.org/support/rail.zip || exit 1
+        unzip -q rail.zip || exit 1
+        rm -f rail.zip
+    fi
+
+    cd rail
+    if [ ! -x ./rail ] || [ ! -f ./rail.o ]; then
+        echo
+        echo Building rail
+        echo
+        make rail CFLAGS="-DYYDEBUG -O -std=gnu89 -w" || exit 1
+    fi
+    cd ..
     exit 0
 fi
