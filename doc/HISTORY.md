@@ -305,3 +305,27 @@ they are listed in `src/main/libxmq_wasm/not_implemented.txt`, which the build c
 test_libxmq_wasm` loads both glues in node and calls xmqVersion, xmqOf and xmqDocError;
 the module also ran in firefox. Also found: the messages of xmqOf start with `(null)`,
 natively too (TODO).
+
+## 2026-12-03: the wrapper of xmq.h for the wasm libxmq
+
+Step 3 of D26: the npm package `libxmq` gets a typescript wrapper of every function of
+`xmq.h`, generated from the header itself. `dist/xmq.h` is parsed with
+`library/lang/c.ixml` and turned into json by `src/main/libxmq_wasm/xmq_h_api.xslq`
+(157 functions, 11 enums, 15 structs, 6 callback types); `generate.mjs` writes the
+wrappers and the types, next to the hand written `runtime.ts` (loading, handles, strings)
+and `marshal.ts` (structs, callbacks, memory output). 147 functions are wrapped, 10 are
+excluded with a reason: the two printf functions (varargs) and the 8 that C does not
+implement. A type that the generator does not know is an error, so a new function of
+xmq.h cannot be forgotten. The C names and parameters are kept, with javascript types:
+start and stop become one buffer (a string or an Uint8Array), out parameters an
+`XMQOut { value }`, user_data any javascript value, int64_t a bigint (the wasm is now
+linked with WASM_BIGINT and ALLOW_TABLE_GROWTH). Errors are the C return values, a
+programming error (before xmqInit, a wrong or freed handle) throws, an exception of a
+callback is thrown again when C returns. Handles are freed with the xmq.h free functions
+or `using`; a FinalizationRegistry frees the forgotten ones (the rss stays flat over
+1600 unfreed documents of 2000 elements, without it it grows 64 MB per 200). Strings that
+C keeps without copying (the theme, the html settings, the log filter) are kept until
+replaced or freed. `make libxmq_wasm` builds `build/libxmq_wasm/package`;
+`make test_libxmq_wasm` runs test_002_wrapper.mjs: coverage plus 483 checks in esm and
+cjs. Found in C on the way (TODO): the xml and html printers ignore the content writer,
+xmqLineDoc ends with a newline, xmqIXMLFromDoc crashes with a NULL error.

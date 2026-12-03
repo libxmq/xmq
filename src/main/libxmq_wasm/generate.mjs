@@ -1,0 +1,645 @@
+// libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+//
+// Generate the typescript wrapper of xmq.h for the wasm package libxmq (D26):
+//   node src/main/libxmq_wasm/generate.mjs api.json exports.txt outdir
+// api.json is xmq.h as data (xmq_h_api.xslq), exports.txt the functions that the wasm
+// build exports (scripts/build_libxmq_wasm.sh). It writes outdir/types.ts (the enums and
+// the handle classes) and outdir/xmq.ts (the functions).
+//
+// Every function of xmq.h keeps its C name and its parameters, with javascript types:
+//   const char *          string (null for NULL when the doc of the parameter allows it)
+//   char * returned       string, freed by the wrapper
+//   start, stop           one buffer parameter: a string (UTF-8) or an Uint8Array
+//   text, len             one string parameter
+//   XMQDoc * etc          a handle, see runtime.ts
+//   XMQReturnDoc etc      an object { status, doc }
+//   char **, size_t *, XMQNode **  an XMQOut { value } that receives the value
+//   callback, user_data   a javascript function and any javascript value
+//   int64_t               bigint
+// A function is either wrapped or listed in EXCLUDED with the reason; a type that this
+// file does not know is an error, so a new function in xmq.h cannot be forgotten.
+
+import fs from "node:fs";
+
+const [apiFile, exportsFile, outDir] = process.argv.slice(2);
+if (!outDir)
+{
+    console.error("Usage: generate.mjs api.json exports.txt outdir");
+    process.exit(1);
+}
+
+const api = JSON.parse(fs.readFileSync(apiFile, "utf8"));
+const exported = new Set(fs.readFileSync(exportsFile, "utf8").split("\n").filter(l => l).map(l => l.slice(1)));
+
+// The functions of xmq.h that are not wrapped, with the reason. A function that is not
+// implemented (src/main/libxmq_wasm/not_implemented.txt) is not exported by the wasm build,
+// it is excluded with that reason automatically.
+const EXCLUDED = {
+    xmqLinePrintf: "variable arguments (...) cannot be passed from javascript, build the document and use xmqLineDoc",
+    xmqLineVPrintf: "a va_list cannot be made in javascript, build the document and use xmqLineDoc",
+};
+
+// The handles. An owned handle is freed with its free function, a borrowed one (a node or
+// an attribute) belongs to its document.
+const OWNED = {
+    XMQDoc: "xmqFreeDoc",
+    XMQOutputSettings: "xmqFreeOutputSettings",
+    XMQParseCallbacks: "xmqFreeParseCallbacks",
+    XMQParseState: "xmqFreeParseState",
+    XMQSelection: "xmqFreeSelection",
+    XMQLineConfig: "xmqFreeLineConfig",
+    XMQXslt: "xmqFreeXslt",
+    XMQXsd: "xmqFreeXsd",
+};
+const BORROWED = ["XMQNode", "XMQAttr"];
+const HANDLES = [...Object.keys(OWNED), ...BORROWED];
+const FREE_FUNCTIONS = new Set(Object.values(OWNED));
+
+// An owned handle returned by these functions uses the handles of the arguments, eg a
+// selection uses its document. Other owned results (a compiled stylesheet, the result of a
+// transform) are independent of the arguments.
+const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel"]);
+
+// A const char * that C keeps (it does not copy the string): the string is kept in C memory
+// until it is replaced, or the handle of the first argument is freed, or forever for a global.
+const KEPT_STRINGS = {
+    xmqSetRenderTheme: ["theme_spec"],
+    xmqOverrideSettings: ["indentation_space", "explicit_space", "explicit_tab", "explicit_cr", "explicit_nl"],
+    xmqRenderHtmlSettings: ["use_id", "use_class"],
+    xmqLogFilter: ["log_filter"],
+};
+
+// After these functions the memory output of xmqSetupPrintMemory is ready.
+const PRINTS = new Set(["xmqPrint", "xmqTokenizeBuffer", "xmqTokenizeFile"]);
+
+const enums = new Map();
+for (const e of api.enums)
+{
+    let next = 0;
+    const values = [];
+    for (const v of e.values)
+    {
+        const n = (typeof v.number === "number" || (typeof v.number === "string" && v.number !== "")) ? Number(v.number) : next;
+        if (!Number.isInteger(n)) throw new Error("enum " + e.name + "." + v.name + ": cannot read the value " + JSON.stringify(v.number));
+        values.push({ name: v.name, number: n });
+        next = n + 1;
+    }
+    enums.set(e.name, values);
+}
+
+const STRUCT_RETURNS = {
+    XMQReturnDoc: { size: 8, field: "doc", type: "XMQDoc" },
+    XMQReturnNode: { size: 8, field: "node", type: "XMQNode" },
+    XMQReturnAttr: { size: 8, field: "attr", type: "XMQAttr" },
+    XMQReturnXslt: { size: 8, field: "xslt", type: "XMQXslt" },
+    XMQReturnXsd: { size: 8, field: "xsd", type: "XMQXsd" },
+};
+
+const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "size_t": "number" };
+
+function norm(t)
+{
+    return t.replace(/\b_Bool\b/g, "bool").trim();
+}
+
+// The doc of a parameter, from the @param lines of the doc comment.
+function paramDoc(doc, name)
+{
+    const m = doc.match(new RegExp("@param\\s+" + name + "\\b([^@]*)"));
+    return m ? m[1].replace(/\s+/g, " ").trim() : "";
+}
+
+function nullable(doc, name)
+{
+    return /\bNULL\b/.test(paramDoc(doc, name));
+}
+
+const out = [];
+const covered = [];
+const excluded = [];
+const notes = new Map(); // function -> notes about the changed signature
+
+// The @param lines of the C doc to rename (to a new name) or to drop (null), when C
+// parameters become one javascript parameter.
+const renames = new Map();
+
+function rename(f, from, to)
+{
+    if (!renames.has(f.name)) renames.set(f.name, {});
+    renames.get(f.name)[from] = to;
+}
+
+function note(f, text)
+{
+    if (!notes.has(f.name)) notes.set(f.name, []);
+    notes.get(f.name).push(text);
+}
+
+function handleOf(t)
+{
+    const m = t.match(/^(const )?(XMQ[A-Za-z]+) \*$/);
+    if (m && HANDLES.includes(m[2])) return m[2];
+    return null;
+}
+
+// Generate the wrapper of one function, or throw an error that names the unknown type.
+function wrap(f)
+{
+    const params = (f.params || []).map(p => ({ name: typeof p.name === "string" ? p.name : "", type: norm(p.type) }));
+    const ret = norm(f.ret);
+    const jsParams = []; // "name: type"
+    const pre = [];      // statements before the call
+    const args = [];     // the C arguments
+    const post = [];     // statements after the call, before the result is made
+    let usesAlloc = false;
+    const handleArgs = []; // [name, type] of the handle parameters
+    let sret = null;
+
+    if (FREE_FUNCTIONS.has(f.name))
+    {
+        const type = handleOf(params[0].type);
+        jsParams.push(params[0].name + ": " + type + " | null | undefined");
+        return {
+            params: jsParams,
+            ret: "void",
+            body: ["freeHandle(" + params[0].name + ", " + type + ", \"" + f.name + "\");"],
+        };
+    }
+
+    for (let i = 0; i < params.length; i++)
+    {
+        const p = params[i];
+        const t = p.type;
+        const next = params[i + 1];
+        const n = p.name;
+        const orNull = nullable(f.doc, n) ? " | null" : "";
+        const h = handleOf(t);
+
+        if (t === "..." || t === "va_list")
+        {
+            throw new Error("variable arguments");
+        }
+        else if (t === "const char *" && next && next.type === "const char *" && /^stopp?$/.test(next.name) && n === "start")
+        {
+            jsParams.push("buffer: string | Uint8Array");
+            pre.push("const [start, stop] = cbuf(buffer, a);");
+            args.push("start", "stop");
+            usesAlloc = true;
+            note(f, "The start and stop of C are one buffer, a string (as UTF-8) or an Uint8Array.");
+            rename(f, "start", "buffer");
+            rename(f, next.name, null);
+            i++;
+        }
+        else if (t === "const char *" && next && next.type === "size_t" && next.name === "len")
+        {
+            jsParams.push(n + ": string");
+            pre.push("const " + n + "_p = cstr(" + n + ", a);");
+            args.push(n + "_p", "utf8Length(" + n + ")");
+            usesAlloc = true;
+            note(f, "The len of C is the UTF-8 length of " + n + ".");
+            rename(f, "len", null);
+            i++;
+        }
+        else if (t === "const char *" && (KEPT_STRINGS[f.name] || []).includes(n))
+        {
+            jsParams.push(n + ": string" + orNull);
+            pre.push("const " + n + "_p = cstrKept(" + n + ");");
+            args.push(n + "_p");
+            const first = handleOf(params[0].type);
+            if (first)
+            {
+                if (n === "use_id" || n === "use_class" || f.name === "xmqOverrideSettings")
+                {
+                    // NULL keeps the earlier value, so only a new string replaces the kept one.
+                    post.push("if (" + n + "_p !== 0) keep(" + params[0].name + ", \"" + n + "\", () => wasm()._free(" + n + "_p));");
+                }
+                else
+                {
+                    post.push("keep(" + params[0].name + ", \"" + n + "\", () => wasm()._free(" + n + "_p));");
+                }
+            }
+            else
+            {
+                post.push("keepGlobal(\"" + f.name + "." + n + "\", " + n + "_p);");
+            }
+        }
+        else if (t === "const char *")
+        {
+            jsParams.push(n + ": string" + orNull);
+            pre.push("const " + n + "_p = cstr(" + n + ", a);");
+            args.push(n + "_p");
+            usesAlloc = true;
+        }
+        else if (t === "char * *" && f.name === "xmqSetupPrintMemory")
+        {
+            // char **start, char **stop are set by the next print: one out value.
+            jsParams.push("output: XMQOut<string | null>");
+            args.push("printMemory(" + params[0].name + ", output)");
+            args.push("printMemoryStop(" + params[0].name + ")");
+            note(f, "The start and stop of C are one output: its value is set to the printed text by the next xmqPrint, xmqTokenizeBuffer or xmqTokenizeFile.");
+            rename(f, "start", "output");
+            rename(f, "stop", null);
+            i++;
+        }
+        else if (t === "size_t *" && f.name === "xmqSetupPrintSkip")
+        {
+            jsParams.push(n + ": XMQOut<number>");
+            args.push("printSkip(" + params[0].name + ", " + n + ")");
+            note(f, "The value of " + n + " is set by the next print to memory.");
+        }
+        else if (t === "char * *")
+        {
+            jsParams.push(n + ": XMQOut<string | null> | null");
+            pre.push("const " + n + "_p = calloc(4, a);");
+            args.push(n + "_p");
+            post.push("if (" + n + ") " + n + ".value = jstrFree(peekPtr(" + n + "_p));");
+            post.push("else wasm()._free(peekPtr(" + n + "_p));");
+            usesAlloc = true;
+        }
+        else if (t === "size_t *")
+        {
+            jsParams.push(n + ": XMQOut<number> | null");
+            pre.push("const " + n + "_p = calloc(4, a);");
+            args.push(n + "_p");
+            post.push("if (" + n + ") " + n + ".value = peekPtr(" + n + "_p);");
+            usesAlloc = true;
+        }
+        else if (t === "XMQNode * *")
+        {
+            jsParams.push(n + ": XMQOut<XMQNode | null>");
+            pre.push("const " + n + "_p = calloc(4, a);");
+            args.push(n + "_p");
+            post.push(n + ".value = borrowed(XMQNode, peekPtr(" + n + "_p), " + params[0].name + ");");
+            usesAlloc = true;
+        }
+        else if (h !== null)
+        {
+            jsParams.push(n + ": " + h + orNull);
+            args.push("ptr(" + n + ", " + h + ", \"" + n + "\")");
+            handleArgs.push([n, h]);
+        }
+        else if (t === "XMQXsltSettings *" || t === "XMQXsdSettings *")
+        {
+            const kind = t.startsWith("XMQXslt") ? "Xslt" : "Xsd";
+            jsParams.push(n + ": XMQ" + kind + "Settings | null");
+            pre.push("const " + n + "_s = settings" + kind + "(" + n + ", a);");
+            args.push(n + "_s.p");
+            usesAlloc = true;
+        }
+        else if (t === "XMQNS")
+        {
+            jsParams.push(n + ": XMQNS");
+            pre.push("const " + n + "_p = cns(" + n + ", a);");
+            args.push(n + "_p");
+            usesAlloc = true;
+        }
+        else if (t === "XMQAttrList")
+        {
+            jsParams.push(n + ": XMQAttrList");
+            pre.push("const " + n + "_p = cattrs(" + n + ", a);");
+            args.push(n + "_p");
+            usesAlloc = true;
+        }
+        else if (t === "XMQContentMark")
+        {
+            jsParams.push(n + ": XMQContentMark");
+            pre.push("const " + n + "_p = cmark(" + n + ", a);");
+            args.push(n + "_p");
+            usesAlloc = true;
+        }
+        else if (t === "XMQWriter")
+        {
+            jsParams.push(n + ": XMQWriter");
+            pre.push("const " + n + "_p = cwriter(" + params[0].name + ", \"" + n + "\", " + n + ", a);");
+            args.push(n + "_p");
+            usesAlloc = true;
+        }
+        else if (t === "XMQNodeCallback" && next && next.type === "void *")
+        {
+            jsParams.push(n + ": XMQNodeCallback | null", next.name + ": unknown");
+            pre.push("const " + n + "_f = nodeCallback(" + n + ", " + next.name + ", " + params[0].name + ");");
+            args.push(n + "_f", "0");
+            post.unshift("removeFunction(" + n + "_f);");
+            note(f, "The user_data is any javascript value, it is given to the callback.");
+            i++;
+        }
+        else if (t === "XMQXsdMessageCallback" && next && next.type === "void *")
+        {
+            jsParams.push(n + ": XMQXsdMessageCallback | null", next.name + ": unknown");
+            pre.push("const " + n + "_f = xsdMessageCallback(" + n + ", " + next.name + ");");
+            args.push(n + "_f", "0");
+            post.push("keep(" + params[0].name + ", \"" + n + "\", () => removeFunction(" + n + "_f));");
+            note(f, "The user_data is any javascript value, it is given to the callback.");
+            i++;
+        }
+        else if (t === "bool")
+        {
+            jsParams.push(n + ": boolean");
+            args.push(n + " ? 1 : 0");
+        }
+        else if (NUMBERS[t])
+        {
+            jsParams.push(n + ": number");
+            args.push(t === "size_t" ? "u32(" + n + ")" : n);
+        }
+        else if (enums.has(t))
+        {
+            jsParams.push(n + ": " + t);
+            args.push(n);
+        }
+        else
+        {
+            throw new Error("the parameter type " + t);
+        }
+    }
+
+    // The handles of the arguments that a borrowed result belongs to.
+    const owner = handleArgs.find(([, h]) => h === "XMQDoc" || h === "XMQNode" || h === "XMQAttr" || h === "XMQSelection");
+    const ownerExpr = owner ? owner[0] : "null";
+    const resultDeps = RESULT_USES_ARGS.has(f.name) ? "deps(" + handleArgs.map(([n]) => n).join(", ") + ")" : "[]";
+
+    let jsRet;
+    let result; // expression of the result from r, the C return value
+    const rh = handleOf(ret);
+    if (ret === "void")
+    {
+        jsRet = "void";
+        result = null;
+    }
+    else if (ret === "bool")
+    {
+        jsRet = "boolean";
+        result = "r !== 0";
+    }
+    else if (ret === "int" || ret === "int32_t" || ret === "double")
+    {
+        jsRet = "number";
+        result = "r";
+    }
+    else if (ret === "size_t")
+    {
+        jsRet = "number";
+        result = "u32(r)";
+    }
+    else if (ret === "int64_t")
+    {
+        jsRet = "bigint";
+        result = "BigInt(r)";
+    }
+    else if (enums.has(ret))
+    {
+        jsRet = ret;
+        result = "r as " + ret;
+    }
+    else if (ret === "const char *")
+    {
+        jsRet = "string | null";
+        result = "jstr(r)";
+    }
+    else if (ret === "char *" && f.name === "xmqSaveXsltResult")
+    {
+        // The result may be UTF-16 (with zeros), so it is the bytes, of the length len.
+        jsRet = "Uint8Array | null";
+        const len = params.find(p => p.type === "size_t *").name;
+        result = "savedBytes(r, " + len + "_p)";
+        note(f, "The result is the bytes of the serialization, since the encoding may be UTF-16, decode it with a TextDecoder.");
+    }
+    else if (ret === "char *")
+    {
+        jsRet = "string | null";
+        result = "jstrFree(r)";
+    }
+    else if (rh !== null)
+    {
+        jsRet = rh + " | null";
+        if (OWNED[rh]) result = "owned(" + rh + ", r, " + resultDeps + ")";
+        else result = "borrowed(" + rh + ", r, " + ownerExpr + ")";
+    }
+    else if (STRUCT_RETURNS[ret])
+    {
+        const s = STRUCT_RETURNS[ret];
+        jsRet = ret;
+        sret = s.size;
+        const value = OWNED[s.type]
+            ? "owned(" + s.type + ", peekPtr(rp + 4), " + resultDeps + ")"
+            : "borrowed(" + s.type + ", peekPtr(rp + 4), " + ownerExpr + ")";
+        result = "{ status: peek32(rp) as XMQStatus, " + s.field + ": " + value + " }";
+    }
+    else if (ret === "XMQContentMark")
+    {
+        jsRet = "XMQContentMark";
+        sret = 12;
+        result = "jmark(rp, " + ownerExpr + ")";
+    }
+    else
+    {
+        throw new Error("the return type " + ret);
+    }
+
+    // The settings of a compiled stylesheet or schema keep their callbacks while the result lives.
+    for (const p of params)
+    {
+        if (p.type === "XMQXsltSettings *" || p.type === "XMQXsdSettings *")
+        {
+            post.push(p.name + "_s.keepWith(res." + (p.type === "XMQXsltSettings *" ? "xslt" : "xsd") + ");");
+        }
+    }
+
+    const body = [];
+    body.push("const m = wasm();");
+    if (usesAlloc || sret) body.push("const a: number[] = [];");
+    const inner = [];
+    inner.push(...pre);
+    if (sret) inner.push("const rp = calloc(" + sret + ", a);");
+    const call = "m._" + f.name + "(" + [...(sret ? ["rp"] : []), ...args].join(", ") + ")";
+    inner.push((result !== null && !sret ? "const r = " : "") + call + ";");
+    if (PRINTS.has(f.name)) inner.push("printed(" + handleArgs.map(([n]) => n).join(", ") + ");");
+    if (result !== null && sret === null)
+    {
+        if (post.some(s => s.includes("res."))) throw new Error("internal: res without a struct result");
+        inner.push(...post);
+        inner.push("rethrow();");
+        inner.push("return " + result + ";");
+    }
+    else if (result !== null)
+    {
+        inner.push("const res: " + jsRet + " = " + result + ";");
+        inner.push(...post);
+        inner.push("rethrow();");
+        inner.push("return res;");
+    }
+    else
+    {
+        inner.push(...post);
+        inner.push("rethrow();");
+    }
+    if (usesAlloc || sret)
+    {
+        body.push("try");
+        body.push("{");
+        body.push(...inner.map(l => "    " + l));
+        body.push("}");
+        body.push("finally");
+        body.push("{");
+        body.push("    freeAll(a);");
+        body.push("}");
+    }
+    else
+    {
+        body.push(...inner);
+    }
+    return { params: jsParams, ret: jsRet, body };
+}
+
+// The doc comment of C as JSDoc.
+function jsdoc(f, indent = "")
+{
+    let doc = f.doc || "";
+    for (const [from, to] of Object.entries(renames.get(f.name) || {}))
+    {
+        // An @param runs to the next @ or to an empty line.
+        const re = new RegExp("@param\\s+" + from + "\\b[^@]*?(?=\\n\\s*\\n|\\n\\s*@|$)", "s");
+        if (!re.test(doc)) continue;
+        doc = to === null ? doc.replace(new RegExp("[ \\t]*" + re.source + "\\n?", "s"), "") : doc.replace(re, m => m.replace(from, to));
+    }
+    const lines = doc.replace(/\r/g, "").split("\n");
+    // Remove the common indentation of the lines after the first.
+    let min = Infinity;
+    for (const l of lines.slice(1)) if (l.trim() !== "") min = Math.min(min, l.match(/^ */)[0].length);
+    if (!isFinite(min)) min = 0;
+    const text = lines.map((l, i) => (i === 0 ? l.trim() : l.slice(min)).replace(/\s+$/, "").replace(/\*\//g, "* /"))
+        .join("\n").replace(/@return\b/g, "@returns").replace(/@code\n/g, "```c\n").replace(/@endcode/g, "```").trim();
+    const all = [text, ...(notes.get(f.name) || [])].filter(s => s !== "");
+    if (all.length === 0) return "";
+    return indent + "/**\n" + all.join("\n\n").split("\n").map(l => indent + (l === "" ? " *" : " * " + l)).join("\n") + "\n" + indent + " */\n";
+}
+
+const types = [];
+types.push("/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */");
+types.push("");
+types.push("// Generated from xmq.h by src/main/libxmq_wasm/generate.mjs, do not edit.");
+types.push("");
+types.push("import { XMQHandle, installDispose } from \"./runtime.js\";");
+types.push("");
+
+out.push("/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */");
+out.push("");
+out.push("// Generated from xmq.h by src/main/libxmq_wasm/generate.mjs, do not edit.");
+out.push("");
+out.push("import {");
+out.push("    XMQOut, wasm, freeHandle, ptr, keep, u32, cstr, cstrKept, utf8Length, cbuf, calloc,");
+out.push("    freeAll, jstr, jstrFree, peek32, peekPtr, removeFunction, rethrow,");
+out.push("} from \"./runtime.js\";");
+out.push("import {");
+out.push("    owned, borrowed, deps, keepGlobal, cns, cattrs, cmark, jmark, cwriter, nodeCallback, xsdMessageCallback,");
+out.push("    settingsXslt, settingsXsd, printMemory, printMemoryStop, printSkip, printed, savedBytes,");
+out.push("    XMQNS, XMQAttrList, XMQContentMark, XMQWriter, XMQXsltSettings, XMQXsdSettings,");
+out.push("    XMQNodeCallback, XMQXsdMessageCallback,");
+out.push("} from \"./marshal.js\";");
+out.push("import {");
+out.push("    " + [...enums.keys()].join(", ") + ",");
+out.push("    " + HANDLES.join(", ") + ",");
+out.push("} from \"./types.js\";");
+out.push("");
+
+// The enums, with the C names of the values.
+types.push("////////////////////////////////////////////////////////////////////////////////////////");
+types.push("// Enums");
+types.push("");
+for (const [name, values] of enums)
+{
+    const distinct = [...new Set(values.map(v => v.number))];
+    types.push("export type " + name + " = " + distinct.join(" | ") + ";");
+    for (const v of values) types.push("export const " + v.name + ": " + name + " = " + v.number + ";");
+    types.push("");
+}
+
+// The handle classes.
+types.push("////////////////////////////////////////////////////////////////////////////////////////");
+types.push("// Handles");
+types.push("");
+for (const h of HANDLES)
+{
+    const free = OWNED[h];
+    types.push("/** A handle of the C " + h + " *" + (free ? ", free it with " + free + " (or using)." : ", it belongs to its document.") + " */");
+    types.push("export class " + h + " extends XMQHandle");
+    types.push("{");
+    types.push("    /** @internal */");
+    types.push("    static readonly typeName = \"" + h + "\";");
+    types.push("    /** @internal */");
+    types.push("    get _type(): string { return \"" + h + "\"; }");
+    if (free)
+    {
+        types.push("    /** @internal */");
+        types.push("    static readonly freeName = \"" + free + "\";");
+    }
+    types.push("    declare private readonly _brand" + h + ": void;");
+    if (free) types.push("    declare [Symbol.dispose]: () => void;");
+    types.push("}");
+    if (free) types.push("installDispose(" + h + ", \"" + free + "\");");
+    types.push("");
+}
+
+// The struct results.
+out.push("////////////////////////////////////////////////////////////////////////////////////////");
+out.push("// Results");
+out.push("");
+for (const [name, s] of Object.entries(STRUCT_RETURNS))
+{
+    out.push("export interface " + name + " { status: XMQStatus; " + s.field + ": " + s.type + " | null; }");
+}
+out.push("");
+
+out.push("////////////////////////////////////////////////////////////////////////////////////////");
+out.push("// Functions");
+out.push("");
+const errors = [];
+for (const f of api.functions)
+{
+    if (EXCLUDED[f.name])
+    {
+        excluded.push(f.name + "\t" + EXCLUDED[f.name]);
+        continue;
+    }
+    if (!exported.has(f.name))
+    {
+        excluded.push(f.name + "\tnot implemented in C (src/main/libxmq_wasm/not_implemented.txt)");
+        continue;
+    }
+    let w;
+    try
+    {
+        w = wrap(f);
+    }
+    catch (e)
+    {
+        errors.push(f.name + ": " + e.message);
+        continue;
+    }
+    out.push(jsdoc(f) + "export function " + f.name + "(" + w.params.join(", ") + "): " + w.ret);
+    out.push("{");
+    out.push(...w.body.map(l => "    " + l));
+    out.push("}");
+    out.push("");
+    covered.push(f.name);
+}
+
+if (errors.length > 0)
+{
+    console.error("generate.mjs: cannot wrap, add the type or exclude the function with a reason:\n  " + errors.join("\n  "));
+    process.exit(1);
+}
+
+// The list of the functions, for the test that every function of xmq.h is wrapped or excluded.
+out.push("/** The functions of xmq.h that are wrapped. @internal */");
+out.push("export const XMQ_H_WRAPPED: readonly string[] = " + JSON.stringify(covered) + ";");
+out.push("");
+out.push("/** The functions of xmq.h that are not wrapped, with the reason. @internal */");
+out.push("export const XMQ_H_EXCLUDED: Readonly<Record<string, string>> = " +
+         JSON.stringify(Object.fromEntries(excluded.map(l => l.split("\t"))), null, 4) + ";");
+out.push("");
+
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(outDir + "/types.ts", types.join("\n"));
+fs.writeFileSync(outDir + "/xmq.ts", out.join("\n"));
+console.log("Generated " + outDir + "/types.ts and xmq.ts (" + covered.length + " functions wrapped, " + excluded.length + " excluded)");

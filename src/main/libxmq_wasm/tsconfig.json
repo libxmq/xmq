@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "target": "es2020",
+        "lib": ["es2021", "esnext.disposable", "dom"],
+        "strict": true,
+        "noImplicitReturns": true,
+        "noFallthroughCasesInSwitch": true,
+        "declaration": true,
+        "stripInternal": true,
+        "sourceMap": false,
+        "module": "esnext"
+    }
+}

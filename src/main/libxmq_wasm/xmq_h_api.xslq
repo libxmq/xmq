@@ -1,0 +1,203 @@
+/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+
+   The api of xmq.h as data, for the generator of the wasm wrapper (generate.mjs). The
+   input is xmq.h preprocessed with gcc -E -C -dD (the comments are kept) and parsed with
+   ixml:lang/c, like scripts/generate_xmq_h_api_doc.sh does for the C api page. The output
+   is turned into json with xmq to-json; an element with the attribute A is an array:
+
+   api {
+       functions(A) { function { name ret doc params(A) { param { name type } } } }
+       enums(A)     { enum { name values(A) { value { name number } } } }
+       structs(A)   { struct { name fields(A) { field { name type } } } }
+       callbacks(A) { callback { name ret params(A) { param { name type } } } }
+   }
+
+   A type is the text of its tokens separated by single spaces, eg "const char *",
+   "XMQDoc *", "char * *", without the name of the parameter. A parameter without a type
+   is ... (variable arguments). ixml:lang/c flattens a function pointer declarator
+   (*name)(params) into pointer, name and params, like a function that returns a pointer:
+   so a struct field or parameter with params has the type "function", and the ret of a
+   callback typedef still has the asterisk of the function pointer, the generator removes
+   it. A function is found in both shapes, declarator { direct_declarator function_suffix }
+   and declarator { pointer direct_declarator { direct_declarator function_suffix } }. The doc comment of a declaration is the nearest comment
+   before it with no token in between, without the leading * of slash star star. */
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = xml
+               indent = no)
+
+    xsl:template(match = translation_unit)
+    {
+        api {
+            functions(A = '') {
+                xsl:for-each(select = 'external_declaration/declaration[not(declaration_specifiers/storage_class_specifier)][(init_declarator_list/init_declarator/declarator | init_declarator_list/init_declarator/declarator/direct_declarator)[function_suffix][starts-with(direct_declarator/IDENTIFIER, "xmq")]]')
+                {
+                    xsl:variable(name = d select = 'init_declarator_list/init_declarator/declarator')
+                    // The node with the name and the parameters.
+                    xsl:variable(name = f select = '($d | $d/direct_declarator)[function_suffix][direct_declarator/IDENTIFIER]')
+                    function {
+                        name {
+                            xsl:value-of(select = '$f/direct_declarator/IDENTIFIER')
+                        }
+                        ret {
+                            xsl:call-template(name = type) {
+                                xsl:with-param(name = specifiers select = declaration_specifiers)
+                                xsl:with-param(name = pointer select = '$d/pointer')
+                            }
+                        }
+                        doc {
+                            xsl:call-template(name = doc-of) {
+                                xsl:with-param(name = node select = ..)
+                            }
+                        }
+                        xsl:call-template(name = params) {
+                            xsl:with-param(name = suffix select = '$f/function_suffix')
+                        }
+                    }
+                }
+            }
+            enums(A = '') {
+                xsl:for-each(select = 'external_declaration/declaration[declaration_specifiers/storage_class_specifier/TYPEDEF][declaration_specifiers/enum_specifier]')
+                {
+                    enum {
+                        name {
+                            xsl:value-of(select = 'init_declarator_list/init_declarator/declarator/descendant::IDENTIFIER[1]')
+                        }
+                        values(A = '') {
+                            xsl:for-each(select = 'declaration_specifiers/enum_specifier/enumerator_list/enumerator')
+                            {
+                                value {
+                                    name {
+                                        xsl:value-of(select = 'enumeration_constant/IDENTIFIER | IDENTIFIER')
+                                    }
+                                    number {
+                                        xsl:for-each(select = 'constant_expression/descendant::*[text()][not(self::comment)]')
+                                        {
+                                            xsl:value-of(select = .)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            structs(A = '') {
+                xsl:for-each(select = 'external_declaration/declaration[not(declaration_specifiers/storage_class_specifier)]/declaration_specifiers/struct_or_union_specifier[IDENTIFIER][struct_declaration_list | struct_declaration]')
+                {
+                    struct {
+                        name {
+                            xsl:value-of(select = IDENTIFIER)
+                        }
+                        fields(A = '') {
+                            xsl:for-each(select = 'descendant::struct_declaration/struct_declarator_list/struct_declarator/declarator')
+                            {
+                                field {
+                                    name {
+                                        xsl:value-of(select = '(IDENTIFIER | direct_declarator/descendant::IDENTIFIER)[1]')
+                                    }
+                                    type {
+                                        xsl:choose {
+                                            xsl:when(test = function_suffix) = function
+                                            xsl:otherwise {
+                                                xsl:call-template(name = type) {
+                                                    xsl:with-param(name = specifiers select = '../../../specifier_qualifier_list')
+                                                    xsl:with-param(name = pointer select = pointer)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            callbacks(A = '') {
+                xsl:for-each(select = 'external_declaration/declaration[declaration_specifiers/storage_class_specifier/TYPEDEF][(init_declarator_list/init_declarator/declarator | init_declarator_list/init_declarator/declarator/direct_declarator)[function_suffix][direct_declarator/IDENTIFIER]]')
+                {
+                    xsl:variable(name = d select = 'init_declarator_list/init_declarator/declarator')
+                    xsl:variable(name = f select = '($d | $d/direct_declarator)[function_suffix][direct_declarator/IDENTIFIER]')
+                    callback {
+                        name {
+                            xsl:value-of(select = '$f/direct_declarator/IDENTIFIER')
+                        }
+                        ret {
+                            xsl:call-template(name = type) {
+                                xsl:with-param(name = specifiers select = 'declaration_specifiers/*[not(self::storage_class_specifier)]')
+                                xsl:with-param(name = pointer select = '$d/pointer | $d/direct_declarator/pointer')
+                            }
+                        }
+                        xsl:call-template(name = params) {
+                            xsl:with-param(name = suffix select = '$f/function_suffix')
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The parameters of a function suffix.
+    xsl:template(name = params)
+    {
+        xsl:param(name = suffix)
+        params(A = '') {
+            xsl:for-each(select = '$suffix/parameter_type_list/parameter_list/parameter_declaration')
+            {
+                xsl:if(test = 'not(count(../parameter_declaration) = 1 and not(declarator) and not(abstract_declarator) and declaration_specifiers/type_specifier_basic/VOID)')
+                {
+                    param {
+                        name {
+                            xsl:value-of(select = '(declarator/IDENTIFIER | declarator/direct_declarator/descendant::IDENTIFIER)[1]')
+                        }
+                        type {
+                            xsl:choose {
+                                xsl:when(test = 'declarator/function_suffix') = function
+                                xsl:otherwise {
+                                    xsl:call-template(name = type) {
+                                        xsl:with-param(name = specifiers select = declaration_specifiers)
+                                        xsl:with-param(name = pointer select = 'declarator/pointer | abstract_declarator/pointer')
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            xsl:if(test = '$suffix/parameter_type_list/ELLIPSIS | $suffix/parameter_type_list/*[text() = "..."]')
+            {
+                param {
+                    name = ''
+                    type = ...
+                }
+            }
+        }
+    }
+
+    // The tokens of the specifiers and of the pointer, separated by spaces.
+    xsl:template(name = type)
+    {
+        xsl:param(name = specifiers)
+        xsl:param(name = pointer)
+        xsl:for-each(select = '$specifiers/descendant-or-self::*[text()][not(self::comment)] | $pointer/descendant-or-self::*[text()][not(self::comment)]')
+        {
+            xsl:if(test = 'position() > 1') {
+                xsl:text = ' '
+            }
+            xsl:value-of(select = .)
+        }
+    }
+
+    // The doc comment of a node: the nearest comment before it, if the first token after
+    // the comment is inside the node. Without the leading * of slash star star.
+    xsl:template(name = doc-of)
+    {
+        xsl:param(name = node)
+        xsl:variable(name = c select = '$node/preceding::comment[1]')
+        xsl:variable(name = tok select = '$c/following::*[not(self::comment)][text()][1]')
+        xsl:if(test = 'starts-with($c, "*") and count($tok | $node/descendant::*) = count($node/descendant::*)') {
+            xsl:value-of(select = 'substring($c, 2)')
+        }
+    }
+}

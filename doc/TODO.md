@@ -34,6 +34,42 @@ A document without a source name should get a name for the messages, eg `-` like
 libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
 checks only the text after the name.
 
+## xmqPrint of xml and html ignores the content writer
+
+`xmq_print_xml` and `xmq_print_html` serialize into `output_settings->output_buffer`,
+the buffer of `xmqSetupPrintMemory`, and never call `content.write`. So with a writer of
+your own (`xmqSetWriterContent`) or `xmqSetupPrintStdOutStdErr`, printing xml or html
+prints nothing. The xmq, json, text and clines printers use the writer.
+
+```c
+XMQOutputSettings *os = xmqNewOutputSettings();
+xmqSetOutputFormat(os, XMQ_CONTENT_XML);
+xmqSetupPrintStdOutStdErr(os);
+xmqPrint(xmqOf("a = 1").doc, os);   // prints nothing, XMQ_CONTENT_XMQ prints a = 1
+```
+
+The xml and html printers should write the serialized buffer with `content.write` when
+there is no memory output. `tests/libxmq_wasm/test_002_wrapper.mjs` tests the writer with
+xmq output only.
+
+## xmqLineDoc ends with a newline
+
+The doc of `xmqLineDoc` says "a compact single line xmq string, without any newlines",
+but the result ends with the final newline of the printer:
+
+```c
+char *s = xmqLineDoc(xmqNewLineConfig(), xmqOf("a { b = 1 }").doc);   // "a{b=1}\n"
+```
+
+Either drop the final newline (`xmqSetFinalNewline(settings, false)` in xmqLineDoc) or
+change the doc. `tests/libxmq_wasm/test_002_wrapper.mjs` expects the newline for now.
+
+## xmqIXMLFromDoc crashes when error is NULL
+
+`xmqIXMLFromDoc(grammar, NULL)` writes `*error = NULL` first, so a caller that does not
+want the message crashes. Check `error` before writing it, like the other out parameters.
+The wasm wrapper always passes a place for the message.
+
 ## The implicit root is lost after a comment or a quote
 
 With `--root=NAME`, the implicit root

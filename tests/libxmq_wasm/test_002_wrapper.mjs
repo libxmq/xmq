@@ -1,0 +1,381 @@
+// libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+// The wrapper of xmq.h in the npm package libxmq (scripts/build_libxmq_wasm_package.sh):
+//   - every function of xmq.h is wrapped, or excluded with a reason (the functions that
+//     are not implemented in C are excluded as not_implemented.txt says);
+//   - every kind of marshalling works: strings, buffers (string and Uint8Array), handles,
+//     struct results, struct arguments (XMQNS, XMQAttrList, XMQContentMark, XMQWriter),
+//     out values, callbacks (also an exception thrown by one), BigInt, kept strings,
+//     memory output, xslt and xsd with their loaders and messages;
+//   - the handles: a double free does nothing, a freed handle or a handle of the wrong
+//     type throws, a node of a freed document throws, Symbol.dispose frees;
+//   - the esm and the cjs build load and give the same answers.
+// Comparing the results with the native xmq over the test suite is a test of its own.
+//   node --expose-gc tests/libxmq_wasm/test_002_wrapper.mjs build/libxmq_wasm
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const dir = path.resolve(process.argv[2]);
+const pkg = path.join(dir, "package");
+const failures = [];
+let checks = 0;
+
+function check(what, ok, detail)
+{
+    checks++;
+    if (!ok) failures.push(what + (detail !== undefined ? ": " + JSON.stringify(detail) : ""));
+}
+
+function eq(what, got, expected)
+{
+    check(what, got === expected, { got, expected });
+}
+
+function throws(what, f, pattern)
+{
+    try
+    {
+        f();
+        check(what + " throws", false, "no exception");
+    }
+    catch (e)
+    {
+        check(what + " throws", pattern.test(String(e && e.message)), String(e && e.message));
+    }
+}
+
+// Coverage: every function of xmq.h is wrapped or excluded with a reason.
+function testCoverage(x)
+{
+    const api = JSON.parse(fs.readFileSync(path.join(dir, "api.json"), "utf8"));
+    const notImplemented = fs.readFileSync("src/main/libxmq_wasm/not_implemented.txt", "utf8")
+        .split("\n").filter(l => l !== "" && !l.startsWith("#"));
+    const wrapped = new Set(x.XMQ_H_WRAPPED);
+    const excluded = x.XMQ_H_EXCLUDED;
+    for (const f of api.functions)
+    {
+        const w = wrapped.has(f.name);
+        const e = Object.prototype.hasOwnProperty.call(excluded, f.name);
+        check("coverage " + f.name + " is wrapped or excluded, not both", w !== e);
+        if (w) check("coverage " + f.name + " is an exported function", typeof x[f.name] === "function");
+        if (e) check("coverage " + f.name + " has a reason", typeof excluded[f.name] === "string" && excluded[f.name].length > 10);
+    }
+    for (const n of notImplemented) check("coverage " + n + " (not implemented) is excluded", Object.prototype.hasOwnProperty.call(excluded, n));
+    return { functions: api.functions.length, wrapped: wrapped.size, excluded: Object.keys(excluded).length };
+}
+
+function print(x, doc, format, setup)
+{
+    const os = x.xmqNewOutputSettings();
+    x.xmqSetOutputFormat(os, format);
+    if (setup) setup(os);
+    // The colors depend on the render format and the theme, so they come after them.
+    x.xmqSetupDefaultColors(os);
+    const out = { value: null };
+    x.xmqSetupPrintMemory(os, out);
+    x.xmqPrint(doc, os);
+    x.xmqFreeOutputSettings(os);
+    return out.value;
+}
+
+function parse(x, text, ct)
+{
+    const { doc } = x.xmqNewDoc();
+    const ok = x.xmqParseBufferWithType(doc, text, null, ct, 0);
+    if (!ok) throw new Error("parse failed: " + x.xmqDocError(doc));
+    return doc;
+}
+
+async function test(kind, x)
+{
+    await x.xmqInit();
+    eq(kind + " initialized", x.xmqIsInitialized(), true);
+    eq(kind + " version", x.xmqVersion(), fs.readFileSync("dist/VERSION", "utf8").trim());
+
+    // Strings, struct results, error messages.
+    let r = x.xmqOf("car { model = Volvo year = 1999 price = 4.5 big = 9007199254740993 }");
+    eq(kind + " xmqOf status", r.status, x.XMQ_OK);
+    const doc = r.doc;
+    eq(kind + " root name", x.xmqGetName(x.xmqGetRootNode(doc)), "car");
+    eq(kind + " xmqGetString", x.xmqGetString(doc, "/car/model"), "Volvo");
+    eq(kind + " xmqGetInt", x.xmqGetInt(doc, "/car/year"), 1999);
+    eq(kind + " xmqGetDouble", x.xmqGetDouble(doc, "/car/price"), 4.5);
+    eq(kind + " xmqGetLong (bigint)", x.xmqGetLong(doc, "/car/big"), 9007199254740993n);
+    eq(kind + " xmqGetString unicode", x.xmqGetString(x.xmqOf("a = 'räksmörgås ☃ 😀'").doc, "/a"), "räksmörgås ☃ 😀");
+    r = x.xmqOf("car {");
+    check(kind + " xmqOf error status", r.status !== x.XMQ_OK, r.status);
+    check(kind + " xmqOf error message", /:1:5: error: body is not closed\ncar \{\n    \^\n$/.test(x.xmqDocError(r.doc)), x.xmqDocError(r.doc));
+    eq(kind + " xmqDocErrno", x.xmqDocErrno(r.doc), r.status);
+    eq(kind + " xmqParseErrorToString", typeof x.xmqParseErrorToString(r.status), "string");
+    x.xmqFreeDoc(r.doc);
+
+    // Buffers: a string and the same bytes.
+    const bytes = new TextEncoder().encode("<a>ö<b>2</b></a>");
+    eq(kind + " xmqDetectContentType string", x.xmqDetectContentType("<a>ö<b>2</b></a>"), x.XMQ_CONTENT_XML);
+    eq(kind + " xmqDetectContentType bytes", x.xmqDetectContentType(bytes), x.XMQ_CONTENT_XML);
+    let d2 = x.xmqNewDoc().doc;
+    eq(kind + " xmqParseBufferWithType bytes", x.xmqParseBufferWithType(d2, bytes, null, x.XMQ_CONTENT_XML, 0), true);
+    eq(kind + " xmqParseBufferWithType bytes content", x.xmqGetString(d2, "/a/b"), "2");
+    const d3 = x.xmqNewDoc().doc;
+    eq(kind + " xmqParseBuffer xmq bytes", x.xmqParseBuffer(d3, new TextEncoder().encode("x = 'ö'"), null, 0), true);
+    eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) && x.xmqGetString(d3, "/top/y"), "1");
+    x.xmqFreeDoc(d3);
+    eq(kind + " xmqPrint xmq", print(x, d2, x.XMQ_CONTENT_XMQ), "a {\n    'ö'\n    b = 2\n}\n");
+    eq(kind + " xmqPrint json", print(x, d2, x.XMQ_CONTENT_JSON), "{\n    \"_\": \"a\",\n    \"|\":\"ö\",\n    \"b\": 2\n}\n");
+    x.xmqFreeDoc(d2);
+
+    // Building a document: XMQNS, XMQAttrList, xmqAddText (text, len), content marks.
+    const b = x.xmqNewDoc().doc;
+    const root = x.xmqAddRootElement(b, "root", x.NS_NONE).node;
+    x.xmqAddElementWithAttrs(b, root, "e", x.NS_NONE, { array: [{ name: "a", value: "1" }, { name: "b", value: "två" }] });
+    x.xmqAddKeyValue(b, root, "k", "v", x.NS_NONE);
+    const e = x.xmqAddElement(b, root, "sum", x.NS_NONE).node;
+    const mark = x.xmqContentMark(e);
+    eq(kind + " xmqAddText", x.xmqAddText(b, e, "1"), x.XMQ_OK);
+    x.xmqWrapContent(b, e, mark, "sum");
+    x.xmqAddText(b, e, "+2€");
+    x.xmqWrapContent(b, e, mark, "sum");
+    eq(kind + " xmqSetAttribute", x.xmqSetAttribute(b, root, "id", "x", x.NS_NONE).status, x.XMQ_OK);
+    eq(kind + " xmqHasAttribute", x.xmqHasAttribute(root, "id"), true);
+    eq(kind + " built document", print(x, b, x.XMQ_CONTENT_XMQ),
+       "root(id = x)\n{\n    e(a = 1\n      b = två)\n    k = v\n    sum {\n        sum {\n            sum = 1\n            '+2€'\n        }\n    }\n}\n");
+    x.xmqFreeDoc(b);
+
+    // Navigation, attributes and node identity through the pointer.
+    const p = parse(x, "r { a(x=1 y=2) b c }", x.XMQ_CONTENT_XMQ);
+    const r0 = x.xmqGetRootNode(p);
+    const a = x.xmqFirstChild(r0);
+    eq(kind + " first child", x.xmqGetName(a), "a");
+    eq(kind + " next sibling", x.xmqGetName(x.xmqNextSibling(a)), "b");
+    eq(kind + " last child", x.xmqGetName(x.xmqLastChild(r0)), "c");
+    eq(kind + " parent is the same node", x.xmqGetParent(a).pointer, r0.pointer);
+    const names = [];
+    for (let at = x.xmqFirstAttr(a); at !== null; at = x.xmqNextAttr(at)) names.push(x.xmqGetAttrName(at) + "=" + x.xmqGetAttrValue(at));
+    eq(kind + " attributes", names.join(" "), "x=1 y=2");
+    eq(kind + " xmqGetAttrOwner", x.xmqGetAttrOwner(x.xmqGetAttr(a, "y")).pointer, a.pointer);
+    eq(kind + " node type", x.xmqGetNodeType(a), x.XMQ_NODE_ELEMENT);
+
+    // Selections and out values.
+    const sel = x.xmqSelect(p, "/r/*");
+    eq(kind + " xmqSelectionCount", x.xmqSelectionCount(sel), 3);
+    eq(kind + " xmqSelectionAt", x.xmqGetName(x.xmqSelectionAt(sel, 2)), "c");
+    const out = { value: null };
+    const seen = [];
+    while (x.xmqSelectionNext(sel, out)) seen.push(x.xmqGetName(out.value));
+    eq(kind + " xmqSelectionNext", seen.join(" "), "a b c");
+    eq(kind + " xmqSelectionNext end", out.value, null);
+    x.xmqFreeSelection(sel);
+    x.xmqFreeSelection(sel);
+    const bad = x.xmqSelect(p, "/r/[");
+    eq(kind + " xmqSelectionStatus", x.xmqSelectionStatus(bad), x.XMQ_ERROR_XPATH);
+    eq(kind + " xmqSelectionError", typeof x.xmqSelectionError(bad), "string");
+    x.xmqFreeSelection(bad);
+
+    // Callbacks: user data, stopping, an exception is thrown again after C returns.
+    const visited = [];
+    eq(kind + " xmqForeach count", x.xmqForeach(p, "//*", (d, n, ud) => { visited.push(ud + x.xmqGetName(n)); }, "-"), 4);
+    eq(kind + " xmqForeach visits", visited.join(" "), "-r -a -b -c");
+    let calls = 0;
+    x.xmqForeach(p, "//*", () => { calls++; return x.XMQ_STOP; }, null);
+    eq(kind + " xmqForeach stop", calls, 1);
+    throws(kind + " xmqForeach exception", () => x.xmqForeach(p, "//*", () => { throw new Error("from the callback"); }, null), /from the callback/);
+    eq(kind + " xmqForeachRel", x.xmqForeachRel(p, "*", null, null, r0), 3);
+    eq(kind + " still works after the exception", x.xmqGetString(p, "/r/a/@x"), "1");
+
+    // Writers: the text comes in chunks. Only the xmq printer uses the writer, the xml, html
+    // and json printers write only to memory (doc/TODO.md).
+    {
+        const os = x.xmqNewOutputSettings();
+        x.xmqSetupDefaultColors(os);
+        x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XMQ);
+        const state = { chunks: [] };
+        x.xmqSetWriterContent(os, { writer_state: state, write: (s, text) => { s.chunks.push(text); return true; } });
+        x.xmqPrint(p, os);
+        eq(kind + " xmqSetWriterContent", state.chunks.join(""), print(x, p, x.XMQ_CONTENT_XMQ));
+        check(kind + " xmqSetWriterContent chunks", state.chunks.length > 1, state.chunks.length);
+        x.xmqSetWriterContent(os, { write: () => { throw new Error("from the writer"); } });
+        throws(kind + " writer exception", () => x.xmqPrint(p, os), /from the writer/);
+        x.xmqFreeOutputSettings(os);
+    }
+
+    // Kept strings: the theme and the html settings are stored by C, not copied.
+    {
+        const html = print(x, p, x.XMQ_CONTENT_XMQ, os =>
+        {
+            x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
+            x.xmqRenderHtmlSettings(os, "myid", "myclass");
+            x.xmqSetRenderTheme(os, "lightbg");
+            // Strings allocated after this would reuse freed memory, if the kept ones were freed.
+            for (let i = 0; i < 100; i++) x.xmqCompactQuote("garbage " + i);
+        });
+        check(kind + " xmqRenderHtmlSettings kept", html.includes("myid") && html.includes("myclass"), html.slice(0, 300));
+    }
+
+    // char * results that the wrapper frees, and char ** out values.
+    eq(kind + " xmqCompactQuote", x.xmqCompactQuote("John Doe"), "'John Doe'");
+    {
+        const grammar = parse(x, "S = 'a'+.", x.XMQ_CONTENT_IXML);
+        const tree = x.xmqOf("ixml { rule(name = S) { alt { literal(string = a) } } }").doc;
+        const err = { value: "unset" };
+        const text = x.xmqIXMLFromDoc(tree, err);
+        check(kind + " xmqIXMLFromDoc", typeof text === "string" && /S\s*[=:]\s*["']a["']/.test(text), text);
+        eq(kind + " xmqIXMLFromDoc no error", err.value, null);
+        x.xmqFreeDoc(tree);
+        const notGrammar = { value: null };
+        eq(kind + " xmqIXMLFromDoc of a non grammar", x.xmqIXMLFromDoc(p, notGrammar), null);
+        eq(kind + " xmqIXMLFromDoc error", typeof notGrammar.value, "string");
+        const id = x.xmqNewDoc().doc;
+        eq(kind + " xmqParseBufferWithIXML", x.xmqParseBufferWithIXML(id, "aaa", grammar, 0), true);
+        eq(kind + " ixml result", print(x, id, x.XMQ_CONTENT_XMQ), "S = aaa\n");
+        const cd = x.xmqNewDoc().doc;
+        x.xmqParseBufferWithIXML(cd, "aa", grammar, x.XMQ_FLAG_IXML_COMPLETE);
+        const completions = x.xmqTakeIXMLCompletions(cd);
+        check(kind + " xmqTakeIXMLCompletions", typeof completions === "string" && completions.includes("end"), completions);
+        x.xmqFreeDoc(cd);
+        x.xmqFreeDoc(id);
+        x.xmqFreeDoc(grammar);
+    }
+
+    // Tokenizing with a parse state that uses the output settings.
+    {
+        const os = x.xmqNewOutputSettings();
+        x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
+        x.xmqSetupDefaultColors(os);
+        const out = { value: null };
+        x.xmqSetupPrintMemory(os, out);
+        const cb = x.xmqNewParseCallbacks();
+        x.xmqSetupParseCallbacksColorizeTokens(cb, x.XMQ_RENDER_HTML);
+        const state = x.xmqNewParseState(cb, os);
+        eq(kind + " xmqTokenizeBuffer", x.xmqTokenizeBuffer(state, "a = 'b'"), true);
+        check(kind + " tokenized html", typeof out.value === "string" && out.value.includes("xmqEK"), out.value);
+        x.xmqFreeParseState(state);
+        x.xmqFreeParseCallbacks(cb);
+        x.xmqFreeOutputSettings(os);
+    }
+
+    // xslt: a loader for xsl:import, messages, parameters, the result as bytes.
+    {
+        const style = parse(x, `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:import href="imported.xsl"/>
+  <xsl:output method="text"/>
+  <xsl:param name="p" select="'none'"/>
+  <xsl:template match="/"><xsl:message>hello</xsl:message><xsl:value-of select="$p"/>:<xsl:call-template name="t"/></xsl:template>
+</xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const loaded = [];
+        const messages = [];
+        const settings = {
+            loader: (ud, uri) => { loaded.push(ud + uri); return parse(x, `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template name="t">imported</xsl:template></xsl:stylesheet>`, x.XMQ_CONTENT_XML); },
+            loader_user_data: "L:",
+            message_callback: (ud, m) => messages.push(ud + m),
+            message_user_data: "M:",
+        };
+        const rx = x.xmqCompileXslt(style, settings);
+        eq(kind + " xmqCompileXslt", rx.status, x.XMQ_OK);
+        check(kind + " xslt loader", loaded.length === 1 && loaded[0].startsWith("L:") && loaded[0].endsWith("imported.xsl"), loaded);
+        x.xmqSetXsltParam(rx.xslt, "p", "it's \"quoted\"", false);
+        const tr = x.xmqTransform(rx.xslt, p);
+        eq(kind + " xmqTransform", tr.status, x.XMQ_OK);
+        // libxslt gives the message and the newline after it in two calls.
+        check(kind + " xsl:message", messages.join("") === "M:helloM:\n", messages);
+        const len = { value: -1 };
+        const saved = x.xmqSaveXsltResult(rx.xslt, tr.doc, len);
+        eq(kind + " xmqSaveXsltResult", new TextDecoder().decode(saved), "it's \"quoted\":imported");
+        eq(kind + " xmqSaveXsltResult len", len.value, saved.length);
+        x.xmqFreeDoc(tr.doc);
+        x.xmqFreeXslt(rx.xslt);
+        x.xmqFreeDoc(style);
+        const broken = parse(x, `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template/></xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const rb = x.xmqCompileXslt(broken, { message_callback: () => { } });
+        eq(kind + " xmqCompileXslt error", rb.status, x.XMQ_ERROR_XSLT_COMPILE);
+        eq(kind + " xmqCompileXslt error no handle", rb.xslt, null);
+        x.xmqFreeDoc(broken);
+    }
+
+    // xsd: validation messages through the settings and through xmqSetXsdMessageCallback.
+    {
+        const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);
+        const messages = [];
+        const rs = x.xmqCompileXsd(schema, { message_callback: (ud, m, w) => messages.push([ud, w]), message_user_data: 7 });
+        eq(kind + " xmqCompileXsd", rs.status, x.XMQ_OK);
+        const good = x.xmqOf("r = 12").doc;
+        const wrong = x.xmqOf("r = twelve").doc;
+        eq(kind + " xmqValidate valid", x.xmqValidate(rs.xsd, good), x.XMQ_OK);
+        eq(kind + " xmqValidate invalid", x.xmqValidate(rs.xsd, wrong), x.XMQ_ERROR_XSD_INVALID);
+        check(kind + " xsd message", messages.length > 0 && messages[0][0] === 7 && messages[0][1] === false, messages);
+        const other = [];
+        x.xmqSetXsdMessageCallback(rs.xsd, (ud, m) => other.push(ud + m), ">");
+        x.xmqValidate(rs.xsd, wrong);
+        check(kind + " xmqSetXsdMessageCallback", other.length > 0 && other[0].startsWith(">") && other[0].includes("twelve"), other);
+        x.xmqFreeXsd(rs.xsd);
+        x.xmqFreeDoc(good);
+        x.xmqFreeDoc(wrong);
+        x.xmqFreeDoc(schema);
+    }
+
+    // A line for logging.
+    {
+        const lc = x.xmqNewLineConfig();
+        // The final newline is there in C too, although the doc says no newlines (doc/TODO.md).
+        eq(kind + " xmqLineDoc", x.xmqLineDoc(lc, x.xmqOf("a { b = 1 }").doc), "a{b=1}\n");
+        x.xmqFreeLineConfig(lc);
+    }
+
+    // Handles: wrong types, freed handles, double free, dispose.
+    throws(kind + " wrong handle type", () => x.xmqGetName(p), /node is not a XMQNode/);
+    throws(kind + " a string as handle", () => x.xmqGetRootNode("doc"), /doq is not a XMQDoc/);
+    const node = x.xmqGetRootNode(p);
+    x.xmqFreeDoc(p);
+    x.xmqFreeDoc(p);
+    eq(kind + " freed handle is not alive", p.alive, false);
+    eq(kind + " node of a freed doc is not alive", node.alive, false);
+    throws(kind + " freed doc", () => x.xmqGetRootNode(p), /doq is a freed XMQDoc/);
+    throws(kind + " node of a freed doc", () => x.xmqGetName(node), /node \(its XMQDoc\) is a freed XMQDoc/);
+    x.xmqFreeDoc(null);
+    if (Symbol.dispose)
+    {
+        const dd = x.xmqOf("a").doc;
+        dd[Symbol.dispose]();
+        eq(kind + " Symbol.dispose", dd.alive, false);
+    }
+    x.xmqFreeDoc(doc);
+
+    // The finalization registry frees what was not freed: unfreed documents of 2000
+    // elements, 200 a round. Without the finalizer the rss grows by about 64 MB a round.
+    if (typeof globalThis.gc === "function")
+    {
+        const big = "r { " + Array.from({ length: 2000 }, (_, i) => "e" + i + " = 'value " + i + "'").join(" ") + " }";
+        const rss = [];
+        for (let round = 0; round < 5; round++)
+        {
+            for (let i = 0; i < 200; i++) x.xmqGetRootNode(x.xmqOf(big).doc);
+            for (let j = 0; j < 2; j++)
+            {
+                globalThis.gc();
+                await new Promise(res => setTimeout(res, 20));
+            }
+            rss.push(process.memoryUsage().rss);
+        }
+        const growth = (rss[4] - rss[1]) / 1e6;
+        check(kind + " the finalizer frees unfreed documents", growth < 40, "rss grew " + growth.toFixed(0) + " MB in 3 rounds");
+    }
+}
+
+const esm = await import(path.join(pkg, "esm", "index.js"));
+const cjs = require(path.join(pkg, "cjs", "index.js"));
+
+// Before xmqInit every function throws.
+throws("before xmqInit", () => esm.xmqOf("a"), /call await xmqInit\(\)/);
+
+const coverage = testCoverage(esm);
+await test("esm", esm);
+await test("cjs", cjs);
+
+if (failures.length === 0)
+{
+    console.log("OK: wasm wrapper (" + coverage.functions + " functions of xmq.h: " + coverage.wrapped + " wrapped, " +
+                coverage.excluded + " excluded; " + checks + " checks, esm and cjs)");
+    process.exit(0);
+}
+console.log("ERR: wasm wrapper, " + failures.length + " of " + checks + " checks failed:\n  " + failures.join("\n  "));
+process.exit(1);

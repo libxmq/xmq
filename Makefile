@@ -96,8 +96,9 @@ Build:
   libxmq_lite         Build libxmq-lite (typescript) into build/libxmq_lite/package (needs npm).
   test_libxmq_lite    The tests of libxmq-lite (node, and firefox if installed).
   libxmq_lite_package Pack libxmq-lite into build/libxmq_lite/libxmq-lite-<version>.tgz.
-  libxmq_wasm         Build the C libxmq (dist/xmq.c) to wasm in build/libxmq_wasm (needs emcc).
-  test_libxmq_wasm    The tests of the wasm build of libxmq (node).
+  libxmq_wasm         Build the C libxmq (dist/xmq.c) to wasm, and the npm package libxmq with the
+                      wrapper of xmq.h, in build/libxmq_wasm/package (needs emcc, npm and xmq).
+  test_libxmq_wasm    The tests of the wasm build and the wrapper of libxmq (node).
   xmq_node_package    Pack xmqjs and the grammar library into build/xmq_node_package/xmqjs-<version>.tgz.
   java                mvn package (unsigned).
   java_sign           mvn package, signed.
@@ -741,14 +742,18 @@ test_xmqjs: $(XMQJS)
 
 # The C libxmq compiled with emscripten to wasm, for the npm package libxmq (D26):
 # build/libxmq_wasm/libxmq.wasm with the glue libxmq.mjs (es module) and libxmq.cjs
-# (commonjs). It is built from dist/xmq.c, see scripts/build_libxmq_wasm.sh.
+# (commonjs). It is built from dist/xmq.c, see scripts/build_libxmq_wasm.sh. The package,
+# with the typescript wrapper generated from xmq.h, is build/libxmq_wasm/package, see
+# scripts/build_libxmq_wasm_package.sh (it parses xmq.h with the native xmq).
 LIBXMQ_WASM:=build/libxmq_wasm
 
 libxmq_wasm:
 	@./scripts/build_libxmq_wasm.sh $(LIBXMQ_WASM)
+	@./scripts/build_libxmq_wasm_package.sh $(LIBXMQ_WASM)
 
 test_libxmq_wasm: libxmq_wasm
 	@node tests/libxmq_wasm/test_001_build.mjs $(LIBXMQ_WASM)
+	@node --expose-gc tests/libxmq_wasm/test_002_wrapper.mjs $(LIBXMQ_WASM)
 
 # libxmq-lite (src/main/libxmq_lite, typescript compiled with tsc): parse, format,
 # syntax color and tokenize xmq for editors, and convert it to json. The npm package is

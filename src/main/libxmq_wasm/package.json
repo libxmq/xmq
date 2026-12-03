@@ -1,0 +1,53 @@
+{
+    "name": "libxmq",
+    "version": "1.0.0",
+    "description": "The C libxmq as wasm, with the api of xmq.h: read and write xmq, xml, html, json, yaml and clines, run ixml grammars, xslt 1.0 and xsd 1.0, in the browser and in node.",
+    "type": "module",
+    "main": "./cjs/index.js",
+    "module": "./esm/index.js",
+    "types": "./esm/index.d.ts",
+    "exports": {
+        ".": {
+            "import": {
+                "types": "./esm/index.d.ts",
+                "default": "./esm/index.js"
+            },
+            "require": {
+                "types": "./cjs/index.d.ts",
+                "default": "./cjs/index.js"
+            }
+        },
+        "./libxmq.wasm": "./libxmq.wasm"
+    },
+    "files": [
+        "esm",
+        "cjs",
+        "libxmq.wasm",
+        "README.md",
+        "LICENSE"
+    ],
+    "sideEffects": false,
+    "engines": {
+        "node": ">=18"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/libxmq/xmq.git"
+    },
+    "author": "Fredrik Öhrström",
+    "license": "MIT",
+    "keywords": [
+        "xmq",
+        "xml",
+        "html",
+        "json",
+        "ixml",
+        "xslt",
+        "xsd",
+        "wasm"
+    ],
+    "bugs": {
+        "url": "https://github.com/libxmq/xmq/issues"
+    },
+    "homepage": "https://libxmq.org"
+}
