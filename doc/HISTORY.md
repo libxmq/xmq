@@ -270,3 +270,13 @@ without the xml parser). The playground of the web site moved from `web/index.ht
 `web/playground.htmq` (`playground.html`), with the same tool at the top, running on the
 package that `build_web.sh` copies to `build/web/libxmq/` (`make web` builds
 `libxmq_js` first).
+
+## 2026-12-03: embedded xml keeps the comments before its root element
+
+The owner found that the playground dropped `<!-- A car. -->` of its example: embedded
+xml added only the root element, in C too. Decision D24, IC-7: C, then Java and
+javascript, keep the comments and pis before the root element, also the `xmq:xml` marker of
+`transform`, and `library/core/xmq.ixml` (v2b) accepts comments, pis and a doctype before
+the element of a fragment. Test format_067_embedded_xml_comments (C, Java and javascript).
+D25, IC-8: embedded xml is one token `embedded_xml` in a new grey color `XML`, so
+`tokenize` no longer loses it, in C, Java and javascript.

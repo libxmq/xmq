@@ -179,19 +179,21 @@ export class XMQParseIntoDOM extends XMQParser
 
     /**
      * XMQParseIntoDOM.do_embedded_xml (C parse_xmq_embedded_xml): parse the fragment as an
-     * xml document (no_cdata, no_blanks) and add its root element to the current element.
-     * Anything outside of the root element (the xml declaration, the doctype, comments) is
-     * dropped. Like C, a fragment that the xml parser rejects gives "error parsing xml",
-     * the messages of the xml parser are not shown.
+     * xml document (no_cdata, no_blanks) and add its root element to the current element,
+     * after the comments and processing instructions before it. The xml declaration and
+     * the doctype are dropped. Like C, a fragment that the xml parser rejects gives "error
+     * parsing xml", the messages of the xml parser are not shown.
      */
     protected do_embedded_xml(start: number, stop: number): void
     {
         let node: TElement | null = null;
+        let fdoc: TDocument | null = null;
         try
         {
             const p = new XmlParser(this.buffer_.substring(start, stop), this.source_, true, true);
             p.no_blanks_ = true;
-            node = (p.parse_document().node as TDocument).rootElement();
+            fdoc = p.parse_document().node as TDocument;
+            node = fdoc.rootElement();
         }
         catch (e)
         {
@@ -201,6 +203,17 @@ export class XMQParseIntoDOM extends XMQParser
         if (node === null)
         {
             throw this.error_here(ParseErrorCode.XMQ_ERROR_PARSING_XML);
+        }
+        // The comments and processing instructions before the root element are added
+        // before it, like an xmq comment (they also become element_last), as reading an
+        // xml file keeps them.
+        for (const k of [...fdoc!.children])
+        {
+            if (k === node) break;
+            if (k.kind !== "comment" && k.kind !== "pi") continue;
+            k.unlink();
+            this.top().addChild(k);
+            this.element_last_ = k;
         }
         node.unlink();
         if (this.element_last_ === null)

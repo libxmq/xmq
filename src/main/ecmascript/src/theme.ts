@@ -42,6 +42,7 @@ export enum XMQColor
     COLOR_attr_value_compound_entity,
     COLOR_ns_declaration,
     COLOR_ns_override_xsl,
+    COLOR_embedded_xml,
 }
 
 /** Java XMQColorDef: a color, r g b are -1 for no color. */
@@ -62,13 +63,13 @@ export interface XMQThemeStrings
 }
 
 // The number of color names, and the FG/BG indices, C colors.h.
-const NUM_XMQ_COLOR_NAMES = 15;
-const XMQ_COLOR_FG_INDEX = 13;
-const XMQ_COLOR_BG_INDEX = 14;
+const NUM_XMQ_COLOR_NAMES = 16;
+const XMQ_COLOR_FG_INDEX = 14;
+const XMQ_COLOR_BG_INDEX = 15;
 const XMQ_COLOR_NAMES = [
     "xmqC", "xmqQ", "xmqE", "xmqNS", "xmqEN", "xmqEK", "xmqEKV",
     "xmqAK", "xmqAKV", "xmqCP", "xmqNSD", "xmqUW", "xmqXSL",
-    "xmqFG", "xmqBG",
+    "xmqXML", "xmqFG", "xmqBG",
 ];
 
 /** Java XMQTheme: the strings of every token kind, and the colors they are made from. */
@@ -80,7 +81,7 @@ export class XMQTheme
     body: XMQThemeStrings | null = null; // <body></body>
     content: XMQThemeStrings | null = null; // The wrapper around the rendered code, <pre></pre>.
     // The strings of the token kinds, indexed by XMQColor.
-    strings: (XMQThemeStrings | null)[] = new Array(XMQColor.COLOR_ns_override_xsl + 1).fill(null);
+    strings: (XMQThemeStrings | null)[] = new Array(XMQColor.COLOR_embedded_xml + 1).fill(null);
     colors_darkbg: XMQColorDef[] = [];
     colors_lightbg: XMQColorDef[] = [];
 
@@ -96,12 +97,12 @@ export class XMQTheme
         const darkbg = [
             "#2aa1b3", "#26a269_B", "#c061cb", "#a9a9a9", "#ff8c00", "#88b4f7",
             "#26a269_B", "#88b4f7", "#6196ec", "#c061cb", "#2aa1b3",
-            "#880000_U", "#c061cb", "", "",
+            "#880000_U", "#c061cb", "#888888", "", "",
         ];
         const lightbg = [
             "#2aa1b3", "#26a269_B", "#c061cb", "#696969", "#a86c00", "#0060fd",
             "#26a269_B", "#0060fd", "#12488c", "#c061cb", "#1a91a3",
-            "#880000_U", "#c061cb", "", "",
+            "#880000_U", "#c061cb", "#888888", "", "",
         ];
         this.colors_darkbg = [];
         this.colors_lightbg = [];
@@ -155,6 +156,7 @@ export class XMQTheme
              XMQColor.COLOR_attr_value_compound_quote], "xmqAKV");
         tag([XMQColor.COLOR_ns_declaration], "xmqNSD");
         tag([XMQColor.COLOR_ns_override_xsl], "xmqXSL");
+        tag([XMQColor.COLOR_embedded_xml], "xmqXML");
 
         // Like C, the pre element gets the id and the extra class, if given.
         const pre = "<pre " + (use_id !== null ? "id=\"" + use_id + "\" " : "") +
@@ -345,5 +347,5 @@ function bg_mode_class(bg: number): string
 /** Java XMQTheme.colorShortNameToIndex, C colorShortNameToIndex. */
 function color_short_name_to_index(name: string): number
 {
-    return ["C", "Q", "E", "NS", "EN", "EK", "EKV", "AK", "AKV", "CP", "NSD", "UW", "XSL", "FG", "BG"].indexOf(name);
+    return ["C", "Q", "E", "NS", "EN", "EK", "EKV", "AK", "AKV", "CP", "NSD", "UW", "XSL", "XML", "FG", "BG"].indexOf(name);
 }

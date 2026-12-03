@@ -122,3 +122,23 @@ malformed name that C keeps as an attribute). The message of an error on a line 
 than 1023 bytes ends with U+FFFD where C cuts a character, as a UTF-8 reader shows the
 bytes of C. The package uses no `TextEncoder`/`TextDecoder` (lib es2020 has no types for
 them), `text.ts` has `utf8_encode` and `utf8_decode`.
+
+## IC-7 2026-12-03 Embedded xml keeps the comments and pis before its root element
+
+**Decision:** D24. **Problem:** `parse_xmq_embedded_xml` added only the root element of
+a fragment, so `w = 1 <!-- A car. --> <car/>` lost the comment, while `xmq car.xml` keeps
+it. Pasted xml in the playground lost its leading comment. **Solution:** C, Java
+(`XMQParseIntoDOM.do_embedded_xml`) and javascript (`parse.ts`) add the comments and
+processing instructions before the root element to the parent, before the element, and
+they become the last node like an xmq comment. The xml declaration and the doctype are
+still dropped. `tests/format_067_embedded_xml_comments.test`.
+
+## IC-8 2026-12-03 A token and a color for embedded xml
+
+**Decision:** D25. **Problem:** the tokenizer had no token for an embedded xml fragment,
+so `tokenize` lost its text (the html coloring dropped it). **Solution:**
+`parse_xmq_embedded_xml` calls the new callback `embedded_xml` (in `LIST_OF_XMQ_TOKENS`,
+`do_embedded_xml` does nothing since the fragment is already added). The new color `XML`
+is index 13, before `FG` and `BG` (now 14 and 15), `XMQ_COLOR_XML` comes last in the
+public `XMQColorName`. Java (`XMQParseIntoTokens`, `XMQParseIntoColoredTokens`,
+`XMQTheme`) and javascript (`tokens.ts`, `colortokens.ts`, `theme.ts`) the same.

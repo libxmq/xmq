@@ -49,6 +49,7 @@ const char *default_darkbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#2aa1b3", // XMQ_COLOR_NSD
     "#880000_U", // XMQ_COLOR_UW
     "#c061cb", // XMQ_COLOR_XSL
+    "#888888", // XMQ_COLOR_XML
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };
@@ -67,6 +68,7 @@ const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#1a91a3", // XMQ_COLOR_NSD
     "#880000_U", // XMQ_COLOR_UW
     "#c061cb", // XMQ_COLOR_XSL
+    "#888888", // XMQ_COLOR_XML
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };

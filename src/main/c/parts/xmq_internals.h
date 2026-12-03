@@ -121,6 +121,7 @@ typedef struct XMQReturnXMLNode XMQReturnXMLNode;
     X(attr_value_compound_entity)   \
     X(ns_declaration) \
     X(ns_colon)  \
+    X(embedded_xml) \
 
 #define MAGIC_COOKIE 7287528
 

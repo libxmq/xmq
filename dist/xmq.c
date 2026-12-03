@@ -204,6 +204,7 @@ typedef enum XMQColor {
     COLOR_attr_value_compound_entity,
     COLOR_ns_declaration,
     COLOR_ns_override_xsl,
+    COLOR_embedded_xml,
 } XMQColor;
 
 #define XMQ_COLOR_NAMES \
@@ -220,12 +221,13 @@ typedef enum XMQColor {
     X(NSD) \
     X(UW) \
     X(XLS) \
+    X(XML) \
     X(FG) \
     X(BG) \
 
-#define NUM_XMQ_COLOR_NAMES 15
-#define XMQ_COLOR_FG_INDEX 13
-#define XMQ_COLOR_BG_INDEX 14
+#define NUM_XMQ_COLOR_NAMES 16
+#define XMQ_COLOR_FG_INDEX 14
+#define XMQ_COLOR_BG_INDEX 15
 
 const char* colorName(int i);
 int colorShortNameToIndex(const char *name);
@@ -310,6 +312,7 @@ struct XMQTheme
     XMQThemeStrings attr_value_compound_entity; // When the attribute value is a compound and this is an entity in the compound.
     XMQThemeStrings ns_declaration; // The xmlns part of an attribute namespace declaration.
     XMQThemeStrings ns_override_xsl; // Override key/name colors for elements with xsl namespace.
+    XMQThemeStrings embedded_xml; // An embedded xml fragment <b>x</b>, colored as a whole (grey).
 
     // RGB Sources + bold + underline from which we can configure the strings.
     XMQColorDef colors_darkbg[NUM_XMQ_COLOR_NAMES];
@@ -387,6 +390,7 @@ typedef struct XMQTheme XMQTheme;
    NSD name space declaration
    UW unicode whitespace
    XLS the xls namespace
+   XML embedded xml
 
 */
 
@@ -7747,6 +7751,7 @@ typedef struct XMQReturnXMLNode XMQReturnXMLNode;
     X(attr_value_compound_entity)   \
     X(ns_declaration) \
     X(ns_colon)  \
+    X(embedded_xml) \
 
 #define MAGIC_COOKIE 7287528
 
@@ -8389,6 +8394,7 @@ XMQStatus do_element_value_text(XMQParseState *state, size_t line, size_t col, c
 XMQStatus do_element_value_quote(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_entity(XMQParseState *state, size_t l, size_t c, const char *cstart, const char *cstop, const char*stop);
 XMQStatus do_ns_colon(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
+XMQStatus do_embedded_xml(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_quote(XMQParseState *state, size_t l, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_whitespace(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 bool find_line(const char *start, const char *stop, size_t *indent, const char **after_last_non_space, const char **eol);
@@ -8594,6 +8600,9 @@ void setup_terminal_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_m
 
     c = add_color(colors, XMQ_COLOR_XLS, &p, truecolor);
     theme->ns_override_xsl.pre = c;
+
+    c = add_color(colors, XMQ_COLOR_XML, &p, truecolor);
+    theme->embedded_xml.pre = c;
 
     theme->whitespace.pre  = NOCOLOR;
     theme->equals.pre      = NOCOLOR;
@@ -8839,6 +8848,8 @@ void setup_html_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode,
     theme->ns_declaration.post = "</xmqNSD>";
     theme->ns_override_xsl.pre = "<xmqXSL>";
     theme->ns_override_xsl.post = "</xmqXSL>";
+    theme->embedded_xml.pre = "<xmqXML>";
+    theme->embedded_xml.post = "</xmqXML>";
     theme->ns_colon.pre = NULL;
 }
 
@@ -8967,6 +8978,8 @@ void setup_tex_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode, 
     theme->ns_declaration.post = "}";
     theme->ns_override_xsl.pre = "\\xmqXSL{";
     theme->ns_override_xsl.post = "}";
+    theme->embedded_xml.pre = "\\xmqXML{";
+    theme->embedded_xml.post = "}";
     theme->ns_colon.pre = NULL;
 }
 
@@ -11610,6 +11623,17 @@ XMQStatus do_ns_colon(XMQParseState *state,
     return XMQ_OK;
 }
 
+XMQStatus do_embedded_xml(XMQParseState *state,
+                          size_t line,
+                          size_t col,
+                          const char *start,
+                          const char *stop,
+                          const char *suffix)
+{
+    // parse_xmq_embedded_xml has already added the nodes of the fragment.
+    return XMQ_OK;
+}
+
 XMQStatus do_element_name(XMQParseState *state,
                      size_t line,
                      size_t col,
@@ -13819,6 +13843,13 @@ static XMQNode* marker_xml(XmlDom* doc, XMQNode* marker)
     if (fdoc)
     {
         XMQNode* root = xml_dom_root_element(fdoc);
+        // The comments and processing instructions before the root element are kept
+        // before it, like parse_xmq_embedded_xml does (D24).
+        for (XMQNode *k = xml_node_first_child(xml_dom_document(fdoc)); root && k && k != root; k = xml_node_next(k))
+        {
+            XmlNodeKind kind = xml_node_kind(k);
+            if (kind == XML_DOM_COMMENT || kind == XML_DOM_PI) xml_node_add_prev_sibling(marker, xml_node_copy(doc, k, true));
+        }
         if (root) node = xml_node_copy(doc, root, true);
         xml_dom_free(fdoc);
     }
@@ -16624,7 +16655,7 @@ bool generate_tex_color(char *buf, size_t buf_size, XMQColorDef *def, const char
     return true;
 }
 
-const char *color_names[15] = {
+const char *color_names[NUM_XMQ_COLOR_NAMES] = {
     "xmqC", // Comment
     "xmqQ", // Quote
     "xmqE", // Entity
@@ -16638,6 +16669,7 @@ const char *color_names[15] = {
     "xmqNSD", // Name Space declaration xmlns
     "xmqUW", // Unicode whitespace
     "xmqXSL", // Element color for xsl transform elements.
+    "xmqXML", // Embedded xml.
     "xmqFG", // Foreground color
     "xmqBG", // Background color
 };
@@ -16662,8 +16694,9 @@ int colorShortNameToIndex(const char *name)
     if (!strcmp(name, "NSD")) return 10; // Name Space declaration xmlns
     if (!strcmp(name, "UW")) return 11; // Unicode whitespace
     if (!strcmp(name, "XSL")) return 12; // Element color for xsl transform elements.
-    if (!strcmp(name, "FG")) return 13; // Foreground color
-    if (!strcmp(name, "BG")) return 14; // Background color
+    if (!strcmp(name, "XML")) return 13; // Embedded xml
+    if (!strcmp(name, "FG")) return 14; // Foreground color
+    if (!strcmp(name, "BG")) return 15; // Background color
     return -1;
 }
 
@@ -16863,6 +16896,7 @@ const char *default_darkbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#2aa1b3", // XMQ_COLOR_NSD
     "#880000_U", // XMQ_COLOR_UW
     "#c061cb", // XMQ_COLOR_XSL
+    "#888888", // XMQ_COLOR_XML
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };
@@ -16881,6 +16915,7 @@ const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#1a91a3", // XMQ_COLOR_NSD
     "#880000_U", // XMQ_COLOR_UW
     "#c061cb", // XMQ_COLOR_XSL
+    "#888888", // XMQ_COLOR_XML
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };
@@ -100780,6 +100815,8 @@ const char *find_xmq_embedded_xml_stop(const char *start, const char *buffer_sto
 void parse_xmq_embedded_xml(XMQParseState *state)
 {
     const char *start = state->i;
+    size_t start_line = state->line;
+    size_t start_col = state->col;
     const char *stop = find_xmq_embedded_xml_stop(start, state->buffer_stop);
 
     if (!stop)
@@ -100814,6 +100851,17 @@ void parse_xmq_embedded_xml(XMQParseState *state)
             xml_dom_free(fdoc);
             state->error_nr = XMQ_ERROR_PARSING_XML;
             longjmp(state->error_handler, 1);
+        }
+        // The comments and processing instructions before the root element are added
+        // before it, like an xmq comment (they also become element_last), as reading an
+        // xml file keeps them. The xml declaration and the doctype are dropped.
+        for (XMQNode *k = xml_node_first_child(xml_dom_document(fdoc)); k && k != root; k = xml_node_next(k))
+        {
+            XmlNodeKind kind = xml_node_kind(k);
+            if (kind != XML_DOM_COMMENT && kind != XML_DOM_PI) continue;
+            XMQNode *c = xml_node_copy(state->doq->dom_, k, true);
+            xml_node_add_child((XMQNode*)stack_top(state->element_stack), c);
+            state->element_last = c;
         }
         XMQNode *node = xml_node_copy(state->doq->dom_, root, true);
         xml_dom_free(fdoc);
@@ -100854,6 +100902,8 @@ void parse_xmq_embedded_xml(XMQParseState *state)
     state->i = stop;
     state->line = line;
     state->col = col;
+    // The whole fragment is one token, colored grey.
+    DO_CALLBACK(embedded_xml, state, start_line, start_col, start, stop, stop);
 }
 
 void parse_xmq(XMQParseState *state)

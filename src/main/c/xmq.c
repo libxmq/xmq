@@ -146,6 +146,7 @@ XMQStatus do_element_value_text(XMQParseState *state, size_t line, size_t col, c
 XMQStatus do_element_value_quote(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_entity(XMQParseState *state, size_t l, size_t c, const char *cstart, const char *cstop, const char*stop);
 XMQStatus do_ns_colon(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
+XMQStatus do_embedded_xml(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_quote(XMQParseState *state, size_t l, size_t col, const char *start, const char *stop, const char *suffix);
 XMQStatus do_whitespace(XMQParseState *state, size_t line, size_t col, const char *start, const char *stop, const char *suffix);
 bool find_line(const char *start, const char *stop, size_t *indent, const char **after_last_non_space, const char **eol);
@@ -351,6 +352,9 @@ void setup_terminal_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_m
 
     c = add_color(colors, XMQ_COLOR_XLS, &p, truecolor);
     theme->ns_override_xsl.pre = c;
+
+    c = add_color(colors, XMQ_COLOR_XML, &p, truecolor);
+    theme->embedded_xml.pre = c;
 
     theme->whitespace.pre  = NOCOLOR;
     theme->equals.pre      = NOCOLOR;
@@ -596,6 +600,8 @@ void setup_html_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode,
     theme->ns_declaration.post = "</xmqNSD>";
     theme->ns_override_xsl.pre = "<xmqXSL>";
     theme->ns_override_xsl.post = "</xmqXSL>";
+    theme->embedded_xml.pre = "<xmqXML>";
+    theme->embedded_xml.post = "</xmqXML>";
     theme->ns_colon.pre = NULL;
 }
 
@@ -724,6 +730,8 @@ void setup_tex_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode, 
     theme->ns_declaration.post = "}";
     theme->ns_override_xsl.pre = "\\xmqXSL{";
     theme->ns_override_xsl.post = "}";
+    theme->embedded_xml.pre = "\\xmqXML{";
+    theme->embedded_xml.post = "}";
     theme->ns_colon.pre = NULL;
 }
 
@@ -3367,6 +3375,17 @@ XMQStatus do_ns_colon(XMQParseState *state,
     return XMQ_OK;
 }
 
+XMQStatus do_embedded_xml(XMQParseState *state,
+                          size_t line,
+                          size_t col,
+                          const char *start,
+                          const char *stop,
+                          const char *suffix)
+{
+    // parse_xmq_embedded_xml has already added the nodes of the fragment.
+    return XMQ_OK;
+}
+
 XMQStatus do_element_name(XMQParseState *state,
                      size_t line,
                      size_t col,
@@ -5576,6 +5595,13 @@ static XMQNode* marker_xml(XmlDom* doc, XMQNode* marker)
     if (fdoc)
     {
         XMQNode* root = xml_dom_root_element(fdoc);
+        // The comments and processing instructions before the root element are kept
+        // before it, like parse_xmq_embedded_xml does (D24).
+        for (XMQNode *k = xml_node_first_child(xml_dom_document(fdoc)); root && k && k != root; k = xml_node_next(k))
+        {
+            XmlNodeKind kind = xml_node_kind(k);
+            if (kind == XML_DOM_COMMENT || kind == XML_DOM_PI) xml_node_add_prev_sibling(marker, xml_node_copy(doc, k, true));
+        }
         if (root) node = xml_node_copy(doc, root, true);
         xml_dom_free(fdoc);
     }

@@ -346,6 +346,15 @@ class XMQParseIntoTokens extends XMQParser
                          Util.xmq_quote_as_c(buffer_, start, stop, true)+" "+start_line+":"+start_col+"]");
     }
 
+    // The whole embedded xml fragment is one token, like C.
+    @Override
+    void do_embedded_xml(int start, int stop)
+    {
+        if (debug_tokens_)
+        System.out.print("[embedded_xml "+
+                         Util.xmq_quote_as_c(buffer_, start, stop, true)+" "+line_+":"+col_+"]");
+    }
+
     protected void do_ns_colon(int start_line, int start_col, int start, int stop, int stop_suffix)
     {
         if (debug_tokens_)

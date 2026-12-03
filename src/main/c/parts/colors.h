@@ -68,6 +68,7 @@ typedef enum XMQColor {
     COLOR_attr_value_compound_entity,
     COLOR_ns_declaration,
     COLOR_ns_override_xsl,
+    COLOR_embedded_xml,
 } XMQColor;
 
 #define XMQ_COLOR_NAMES \
@@ -84,12 +85,13 @@ typedef enum XMQColor {
     X(NSD) \
     X(UW) \
     X(XLS) \
+    X(XML) \
     X(FG) \
     X(BG) \
 
-#define NUM_XMQ_COLOR_NAMES 15
-#define XMQ_COLOR_FG_INDEX 13
-#define XMQ_COLOR_BG_INDEX 14
+#define NUM_XMQ_COLOR_NAMES 16
+#define XMQ_COLOR_FG_INDEX 14
+#define XMQ_COLOR_BG_INDEX 15
 
 const char* colorName(int i);
 int colorShortNameToIndex(const char *name);
@@ -174,6 +176,7 @@ struct XMQTheme
     XMQThemeStrings attr_value_compound_entity; // When the attribute value is a compound and this is an entity in the compound.
     XMQThemeStrings ns_declaration; // The xmlns part of an attribute namespace declaration.
     XMQThemeStrings ns_override_xsl; // Override key/name colors for elements with xsl namespace.
+    XMQThemeStrings embedded_xml; // An embedded xml fragment <b>x</b>, colored as a whole (grey).
 
     // RGB Sources + bold + underline from which we can configure the strings.
     XMQColorDef colors_darkbg[NUM_XMQ_COLOR_NAMES];

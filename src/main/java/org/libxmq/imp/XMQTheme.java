@@ -39,13 +39,13 @@ public class XMQTheme
     }
 
     // Number of color names (and the FG/BG indices), mirroring colors.h.
-    static final int NUM_XMQ_COLOR_NAMES = 15;
-    static final int XMQ_COLOR_FG_INDEX = 13;
-    static final int XMQ_COLOR_BG_INDEX = 14;
+    static final int NUM_XMQ_COLOR_NAMES = 16;
+    static final int XMQ_COLOR_FG_INDEX = 14;
+    static final int XMQ_COLOR_BG_INDEX = 15;
     static final String[] XMQ_COLOR_NAMES = {
         "xmqC", "xmqQ", "xmqE", "xmqNS", "xmqEN", "xmqEK", "xmqEKV",
         "xmqAK", "xmqAKV", "xmqCP", "xmqNSD", "xmqUW", "xmqXSL",
-        "xmqFG", "xmqBG"
+        "xmqXML", "xmqFG", "xmqBG"
     };
 
     String name;
@@ -93,6 +93,7 @@ public class XMQTheme
     XMQThemeStrings attr_value_compound_entity; // When the attribute value is a compound and this is an entity in the compound.
     XMQThemeStrings ns_declaration; // The xmlns part of an attribute namespace declaration.
     XMQThemeStrings ns_override_xsl; // Override key/name colors for elements with xsl namespace.
+    XMQThemeStrings embedded_xml; // An embedded xml fragment <b>x</b>, colored as a whole (grey).
 
     // RGB Sources + bold + underline from which we can configure the strings.
     XMQColorDef[] colors_darkbg; // NUM_XMQ_COLOR_NAMES
@@ -173,12 +174,12 @@ public class XMQTheme
         String[] darkbg = {
             "#2aa1b3", "#26a269_B", "#c061cb", "#a9a9a9", "#ff8c00", "#88b4f7",
             "#26a269_B", "#88b4f7", "#6196ec", "#c061cb", "#2aa1b3",
-            "#880000_U", "#c061cb", "", ""
+            "#880000_U", "#c061cb", "#888888", "", ""
         };
         String[] lightbg = {
             "#2aa1b3", "#26a269_B", "#c061cb", "#696969", "#a86c00", "#0060fd",
             "#26a269_B", "#0060fd", "#12488c", "#c061cb", "#1a91a3",
-            "#880000_U", "#c061cb", "", ""
+            "#880000_U", "#c061cb", "#888888", "", ""
         };
         colors_darkbg = new XMQColorDef[NUM_XMQ_COLOR_NAMES];
         for (int i = 0; i < NUM_XMQ_COLOR_NAMES; ++i)
@@ -238,6 +239,7 @@ public class XMQTheme
         case COLOR_attr_value_compound_entity: return attr_value_compound_entity;
         case COLOR_ns_declaration: return ns_declaration;
         case COLOR_ns_override_xsl: return ns_override_xsl;
+        case COLOR_embedded_xml: return embedded_xml;
         default: return null;
         }
     }
@@ -290,6 +292,7 @@ public class XMQTheme
         attr_value_compound_entity = new XMQThemeStrings("<xmqE>", "</xmqE>");
         ns_declaration = new XMQThemeStrings("<xmqNSD>", "</xmqNSD>");
         ns_override_xsl = new XMQThemeStrings("<xmqXSL>", "</xmqXSL>");
+        embedded_xml = new XMQThemeStrings("<xmqXML>", "</xmqXML>");
 
         // Like C, the pre element gets the id and the extra class, if given.
         String pre = "<pre " + (use_id != null ? "id=\"" + use_id + "\" " : "")
@@ -405,7 +408,7 @@ public class XMQTheme
     /** Mirrors C colorShortNameToIndex. */
     static int colorShortNameToIndex(String name)
     {
-        String[] names = { "C", "Q", "E", "NS", "EN", "EK", "EKV", "AK", "AKV", "CP", "NSD", "UW", "XSL", "FG", "BG" };
+        String[] names = { "C", "Q", "E", "NS", "EN", "EK", "EKV", "AK", "AKV", "CP", "NSD", "UW", "XSL", "XML", "FG", "BG" };
         for (int i = 0; i < names.length; ++i) if (names[i].equals(name)) return i;
         return -1;
     }
@@ -581,6 +584,7 @@ public class XMQTheme
         ns_declaration = new XMQThemeStrings(ansiColor(colors[10], truecolor), null);
         unicode_whitespace = new XMQThemeStrings(ansiColor(colors[11], truecolor), null);
         ns_override_xsl = new XMQThemeStrings(ansiColor(colors[12], truecolor), null);
+        embedded_xml = new XMQThemeStrings(ansiColor(colors[13], truecolor), null);
 
         c = new XMQThemeStrings(NOCOLOR, null);
         whitespace = c;
@@ -667,6 +671,7 @@ public class XMQTheme
         attr_value_compound_entity = tex("xmqE");
         ns_declaration = tex("xmqNSD");
         ns_override_xsl = tex("xmqXSL");
+        embedded_xml = tex("xmqXML");
     }
 
     private static XMQThemeStrings tex(String name)

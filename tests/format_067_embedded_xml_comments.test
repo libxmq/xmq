@@ -1,0 +1,20 @@
+START
+w {
+    <?xml version="1.0"?>
+    <!-- A car. -->
+    <?pi data?>
+    <!DOCTYPE car>
+    <car id="1"><model>Volvo</model></car>
+}
+COMPACT
+w{/* A car. */?pi=data car(id=1){model=Volvo}}
+XMQ
+w {
+    //  A car. 
+    ?pi = data
+    car(id = 1)
+    {
+        model = Volvo
+    }
+}
+END

@@ -20,7 +20,7 @@ export interface HtmlColorOptions
      * are C (comment), Q (quote), E (entity), NS (namespace), EN (element name), EK
      * (element key), EKV (element value), AK (attribute key), AKV (attribute value), CP
      * (compound parentheses), NSD (namespace declaration), UW (unicode whitespace), XSL
-     * (the xsl namespace), FG and BG (the text and background of the pre). A theme can
+     * (the xsl namespace), XML (embedded xml), FG and BG (the text and background of the pre). A theme can
      * start with dark+ or light+ to set the colors of one background only, and two
      * themes can be given separated by a comma. The default colors are those of xmq.
      */

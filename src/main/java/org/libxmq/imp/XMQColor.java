@@ -94,5 +94,7 @@ public enum XMQColor
     /** A namespace declaration, xmlns or xmlns:prefix. */
     COLOR_ns_declaration,
     /** The xsl namespace prefix, which has its own color. */
-    COLOR_ns_override_xsl
+    COLOR_ns_override_xsl,
+    /** An embedded xml fragment, eg <b>x</b> inside xmq. */
+    COLOR_embedded_xml
 }

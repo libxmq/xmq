@@ -15,6 +15,7 @@ OUTPUT
 \definecolor{xmqNSD}{RGB}{26,145,163}
 \definecolor{xmqUW}{RGB}{136,0,0}
 \definecolor{xmqXSL}{RGB}{192,97,203}
+\definecolor{xmqXML}{RGB}{136,136,136}
 \definecolor{xmqFG}{RGB}{0,0,0}
 \definecolor{xmqBG}{RGB}{0,0,0}
 END

@@ -60,6 +60,7 @@ typedef struct XMQTheme XMQTheme;
    NSD name space declaration
    UW unicode whitespace
    XLS the xls namespace
+   XML embedded xml
 
 */
 

@@ -289,6 +289,13 @@ final class XsltSupport
         {
             XmlDocument fdoc = XmlParser.parse(value, "noname.xml", XmlParser.NOCDATA | XmlParser.NOBLANKS);
             XmlNode root = domRootElement(fdoc);
+            // The comments and processing instructions before the root element are kept
+            // before it, like do_embedded_xml does (D24).
+            for (XmlNode k = nodeFirstChild(domDocument(fdoc)); root != null && k != null && k != root; k = nodeNext(k))
+            {
+                int kind = nodeKind(k);
+                if (kind == COMMENT || kind == PI) nodeAddPrevSibling(marker, nodeCopy(doc, k, true));
+            }
             return root != null ? nodeCopy(doc, root, true) : null;
         }
         catch (XmlParseException e)

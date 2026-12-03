@@ -223,6 +223,13 @@ class XMQParseIntoColoredTokens extends XMQParser
         token(XMQColor.COLOR_attr_key, start, stop);
     }
 
+    // The whole embedded xml fragment is one token, colored grey like C.
+    @Override
+    void do_embedded_xml(int start, int stop)
+    {
+        token(XMQColor.COLOR_embedded_xml, start, stop);
+    }
+
     protected void do_ns_colon(int start_line, int start_col, int start, int stop, int stop_suffix)
     {
         token(XMQColor.COLOR_ns_colon, start, stop);

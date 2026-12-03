@@ -73,6 +73,8 @@ export class XMQParseIntoColoredTokens extends XMQParser
     protected do_ns_declaration(_l: number, _c: number, start: number, stop: number): void { this.token(XMQColor.COLOR_ns_declaration, start, stop); }
     protected do_attr_key(_l: number, _c: number, start: number, stop: number): void { this.token(XMQColor.COLOR_attr_key, start, stop); }
     protected do_ns_colon(_l: number, _c: number, start: number, stop: number): void { this.token(XMQColor.COLOR_ns_colon, start, stop); }
+    // The whole embedded xml fragment is one token, grey like C.
+    protected do_embedded_xml(start: number, stop: number): void { this.token(XMQColor.COLOR_embedded_xml, start, stop); }
     protected do_attr_ns(_l: number, _c: number, start: number, stop: number): void { this.token(XMQColor.COLOR_attr_ns, start, stop); }
 }
 

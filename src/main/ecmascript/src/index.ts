@@ -37,9 +37,10 @@ export interface ParseOptions
  * and keeps the entity references (eg &nbsp;), the comments, the doctype and the
  * namespace prefixes as they were written. Embedded xml (eg a { <b>x</b> }) is parsed
  * like the C xmq parses it: each fragment is an xml document whose root element is
- * added, its whitespace-only text between elements is dropped (libxml2 NOBLANKS) and a
- * cdata section is text. So xml text (one root element, after an optional xml
- * declaration, doctype and comments, which are dropped) parses too, eg
+ * added, after the comments and processing instructions before it; its whitespace-only
+ * text between elements is dropped (libxml2 NOBLANKS) and a cdata section is text. So xml
+ * text (one root element, after an optional xml declaration and doctype, which are
+ * dropped, and comments) parses too, eg
  * parse("<car><model>Volvo</model></car>") prints as car { model = Volvo }.
  * @param xmq The xmq text.
  * @param options The source name for the error messages.

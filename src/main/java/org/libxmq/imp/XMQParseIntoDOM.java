@@ -283,6 +283,21 @@ public class XMQParseIntoDOM extends XMQParser
         {
             throw error_here(ParseErrorCode.XMQ_ERROR_PARSING_XML);
         }
+        // The comments and processing instructions before the root element are added
+        // before it, like an xmq comment (they also become element_last_), as reading an
+        // xml file keeps them. The xml declaration and the doctype are dropped.
+        XmlNode k = fdoc.firstChild();
+        while (k != null && k != node)
+        {
+            XmlNode next = k.next();
+            if (k.type() == XMQNodeType.COMMENT || k.type() == XMQNodeType.PI)
+            {
+                k.unlink();
+                top().addChild(k);
+                element_last_ = k;
+            }
+            k = next;
+        }
         node.unlink();
         if (element_last_ == null)
         {

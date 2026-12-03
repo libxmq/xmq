@@ -683,6 +683,8 @@ const char *find_xmq_embedded_xml_stop(const char *start, const char *buffer_sto
 void parse_xmq_embedded_xml(XMQParseState *state)
 {
     const char *start = state->i;
+    size_t start_line = state->line;
+    size_t start_col = state->col;
     const char *stop = find_xmq_embedded_xml_stop(start, state->buffer_stop);
 
     if (!stop)
@@ -717,6 +719,17 @@ void parse_xmq_embedded_xml(XMQParseState *state)
             xml_dom_free(fdoc);
             state->error_nr = XMQ_ERROR_PARSING_XML;
             longjmp(state->error_handler, 1);
+        }
+        // The comments and processing instructions before the root element are added
+        // before it, like an xmq comment (they also become element_last), as reading an
+        // xml file keeps them. The xml declaration and the doctype are dropped.
+        for (XMQNode *k = xml_node_first_child(xml_dom_document(fdoc)); k && k != root; k = xml_node_next(k))
+        {
+            XmlNodeKind kind = xml_node_kind(k);
+            if (kind != XML_DOM_COMMENT && kind != XML_DOM_PI) continue;
+            XMQNode *c = xml_node_copy(state->doq->dom_, k, true);
+            xml_node_add_child((XMQNode*)stack_top(state->element_stack), c);
+            state->element_last = c;
         }
         XMQNode *node = xml_node_copy(state->doq->dom_, root, true);
         xml_dom_free(fdoc);
@@ -757,6 +770,8 @@ void parse_xmq_embedded_xml(XMQParseState *state)
     state->i = stop;
     state->line = line;
     state->col = col;
+    // The whole fragment is one token, colored grey.
+    DO_CALLBACK(embedded_xml, state, start_line, start_col, start, stop, stop);
 }
 
 void parse_xmq(XMQParseState *state)

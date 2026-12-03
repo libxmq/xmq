@@ -159,6 +159,8 @@ export class XMQParseIntoTokens extends XMQParser
     protected do_ns_declaration(l: number, c: number, start: number, stop: number): void { this.token("ns_declaration", l, c, start, stop); }
     protected do_attr_key(l: number, c: number, start: number, stop: number): void { this.token("attr_key", l, c, start, stop); }
     protected do_ns_colon(l: number, c: number, start: number, stop: number): void { this.token("ns_colon", l, c, start, stop); }
+    // The whole embedded xml fragment is one token, like C.
+    protected do_embedded_xml(start: number, stop: number): void { this.token("embedded_xml", this.line_, this.col_, start, stop); }
     protected do_attr_ns(l: number, c: number, start: number, stop: number): void { this.token("attr_ns", l, c, start, stop); }
 }
 
@@ -177,7 +179,8 @@ export function tokenize(xmq: string, type: TokenizeType, source: string = "-"):
 /**
  * The kind of a token, the names of xmq tokenize --type=debugtokens (the C token
  * callbacks). The value kinds tell where the text is: an element value (key = value), an
- * attribute value, or inside a compound value ( ... ).
+ * attribute value, or inside a compound value ( ... ). An embedded xml fragment (eg
+ * <b>x</b>) is one token, embedded_xml.
  */
 export type XMQTokenKind =
     | "whitespace"
@@ -187,7 +190,8 @@ export type XMQTokenKind =
     | "equals" | "apar_left" | "apar_right" | "cpar_left" | "cpar_right" | "brace_left" | "brace_right"
     | "quote" | "element_value_quote" | "element_value_compound_quote" | "attr_value_quote" | "attr_value_compound_quote"
     | "entity" | "element_value_entity" | "element_value_compound_entity" | "attr_value_entity" | "attr_value_compound_entity"
-    | "element_value_text" | "attr_value_text";
+    | "element_value_text" | "attr_value_text"
+    | "embedded_xml";
 
 /** A token of an xmq text. */
 export interface XMQToken
@@ -249,6 +253,8 @@ class XMQParseIntoTokenList extends XMQParser
     protected do_ns_declaration(l: number, c: number, s: number, e: number): void { this.t("ns_declaration", l, c, s, e); }
     protected do_attr_key(l: number, c: number, s: number, e: number): void { this.t("attr_key", l, c, s, e); }
     protected do_ns_colon(l: number, c: number, s: number, e: number): void { this.t("ns_colon", l, c, s, e); }
+    // The whole embedded xml fragment is one token, like C.
+    protected do_embedded_xml(s: number, e: number): void { this.t("embedded_xml", this.line_, this.col_, s, e); }
     protected do_attr_ns(l: number, c: number, s: number, e: number): void { this.t("attr_ns", l, c, s, e); }
 }
 

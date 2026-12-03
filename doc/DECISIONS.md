@@ -95,3 +95,13 @@ doc/HISTORY.md for when and why they were made.
     parses it (the fragment is an xml document, parsed without validation with the
     ported xml parser, no_cdata and no_blanks, its root element is added to the tree), so
     `parse` also reads xml text. Still no html input and no entity expansion.
+23. D24 Embedded xml keeps the comments and processing instructions before the root
+    element of a fragment, in C, Java and javascript: they are added before the element,
+    like an xmq comment, as reading an xml file keeps them. The xml declaration and the
+    doctype of a fragment are still dropped, and a comment after the root element is still
+    an error (the fragment ends with the end tag of the root element). Owner, 2026-12-03.
+24. D25 An embedded xml fragment is one token, `embedded_xml`, colored with a new color
+    `XML` (grey, #888888, for dark and light): `XMQ_COLOR_XML` in xmq.h, `XML=` in themes,
+    `<xmqXML>` in html, `\xmqXML` in tex. Embedded xml is a temporary state, used to get xml
+    into xmq without converting it first, so it is shown dimmed. C, Java and javascript.
+    Owner, 2026-12-03.

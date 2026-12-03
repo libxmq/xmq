@@ -288,7 +288,7 @@ bool generate_tex_color(char *buf, size_t buf_size, XMQColorDef *def, const char
     return true;
 }
 
-const char *color_names[15] = {
+const char *color_names[NUM_XMQ_COLOR_NAMES] = {
     "xmqC", // Comment
     "xmqQ", // Quote
     "xmqE", // Entity
@@ -302,6 +302,7 @@ const char *color_names[15] = {
     "xmqNSD", // Name Space declaration xmlns
     "xmqUW", // Unicode whitespace
     "xmqXSL", // Element color for xsl transform elements.
+    "xmqXML", // Embedded xml.
     "xmqFG", // Foreground color
     "xmqBG", // Background color
 };
@@ -326,8 +327,9 @@ int colorShortNameToIndex(const char *name)
     if (!strcmp(name, "NSD")) return 10; // Name Space declaration xmlns
     if (!strcmp(name, "UW")) return 11; // Unicode whitespace
     if (!strcmp(name, "XSL")) return 12; // Element color for xsl transform elements.
-    if (!strcmp(name, "FG")) return 13; // Foreground color
-    if (!strcmp(name, "BG")) return 14; // Background color
+    if (!strcmp(name, "XML")) return 13; // Embedded xml
+    if (!strcmp(name, "FG")) return 14; // Foreground color
+    if (!strcmp(name, "BG")) return 15; // Background color
     return -1;
 }
 

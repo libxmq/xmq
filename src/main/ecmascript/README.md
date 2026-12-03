@@ -100,8 +100,10 @@ a syntax error; and a page that converts xml or xmq to xmq as you type, `to_xmq.
 Like the `xmq` command line, `parse` reads an xml fragment in xmq, eg
 `page { <b>bold</b> }`, with the xml parser of C (a port of libxml2), ported. The fragment
 ends with the end tag of its first element. It is parsed as an xml document: an xml
-declaration, a doctype (the internal subset declares entities) and comments may come before
-the element and are dropped; the element is added to the document. The whitespace-only
+declaration, a doctype (the internal subset declares entities), comments and processing
+instructions may come before the element. The comments and processing instructions are
+added to the document before the element, the xml declaration and the doctype are
+dropped. The whitespace-only
 text between elements is dropped (libxml2 NOBLANKS), and a cdata section is text. Nothing
 is validated, but the fragment must be well formed, otherwise the error is `error parsing
 xml` at its `<` (the details of the xml parser are not shown, as in C). Since a text that

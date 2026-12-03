@@ -246,6 +246,8 @@ typedef enum XMQColorName {
     XMQ_COLOR_UW,
     /** Override xls prefixed element names with this color. */
     XMQ_COLOR_XLS,
+    /** Embedded xml, eg <b>x</b> inside xmq. */
+    XMQ_COLOR_XML,
 } XMQColorName;
 
 /**

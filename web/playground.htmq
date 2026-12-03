@@ -60,9 +60,9 @@ html(lang = en)
                     h2 = 'Convert xml or xmq to xmq in your browser'
                     p(class = lead) = 'Type or paste xml or xmq on the left, it is shown as xmq on the right as you type.
                                        It runs in your browser with libxmq for javascript, nothing is sent to the server.
-                                       Xml is read like xmq reads embedded xml: the xml declaration, the doctype and the
-                                       comments before the root element are dropped, the whitespace between elements is
-                                       dropped and the text is kept as it is.'
+                                       Xml is read like xmq reads embedded xml: the xml declaration and the doctype are
+                                       dropped, the whitespace between elements is dropped and the text is kept as it is.
+                                       A comment after the root element is an error.'
                     div(class = 'demo split')
                     {
                         div {
