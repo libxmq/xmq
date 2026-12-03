@@ -266,4 +266,7 @@ unsupported encodings, a plain attribute named `xmlns:` taken for a namespace
 declaration (the tree marks declarations now), and the U+FFFD of a message whose context
 line C cuts inside a character. `examples/javascript/to_xmq.html` converts xml or xmq to
 xmq as you type; test_010 checks it in firefox. The package is 67 KB gzipped (44.6 KB
-without the xml parser).
+without the xml parser). The playground of the web site moved from `web/index.htmq` to
+`web/playground.htmq` (`playground.html`), with the same tool at the top, running on the
+package that `build_web.sh` copies to `build/web/libxmq/` (`make web` builds
+`libxmq_js` first).

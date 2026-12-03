@@ -167,6 +167,22 @@ $XMQ web/index.htmq \
      replace-entity XSD_EXAMPLE_XSD --with-text-file=web/resources/xsd_example.xsd \
      to-html > build/web/index.html
 
+# The playground: libxmq for javascript in the browser, the upload and the ixml parse. The
+# page loads the package (make libxmq_js) from libxmq/.
+$XMQ web/playground.htmq \
+     replace-entity DATE "$TODAY" \
+     to-html > build/web/playground.html
+if [ ! -f build/libxmq_js/package/esm/index.js ]
+then
+    echo "build/libxmq_js/package not found, run make libxmq_js."
+    exit 1
+fi
+rm -rf build/web/libxmq
+mkdir -p build/web/libxmq
+mkdir -p build/web/libxmq/esm
+cp build/libxmq_js/package/esm/*.js build/web/libxmq/esm/
+cp build/libxmq_js/package/LICENSE build/libxmq_js/package/package.json build/web/libxmq/
+
 mkdir -p build/web/ixml
 
 $XMQ web/ixml/index.htmq \

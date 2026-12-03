@@ -53,7 +53,7 @@ xsl:stylesheet(version   = 1.0
                             span = x
                             'mq'
                         }
-                        a(href = 'index.html#try') = Playground
+                        a(href = playground.html) = Playground
                         a(href = library.html) = Library
                         a(href = c-api.html) = 'C api'
                         a(href = java-api.html) = 'Java api'

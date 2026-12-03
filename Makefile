@@ -792,7 +792,7 @@ web: build/web/index.html
 WEBXMQ:=build/default/release/xmq
 
 .PHONY: build/web/index.html
-build/web/index.html:
+build/web/index.html: libxmq_js
 	@./scripts/build_web.sh
 
 push_edge:
