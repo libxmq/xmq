@@ -140,7 +140,7 @@ and kaffepot, and the xmq syntax faq.
 
 ## 2026-11-25: iterative dom and the xmq command line in wasm
 
-Freeing and moving a dom no longer recurses (IC-1, IC-2), and `make xmqjs` builds the xmq
+Freeing and moving a dom no longer recurses (D29, D30), and `make xmqjs` builds the xmq
 command line in wasm for node.
 
 ## 2026-11-25: json prints the entities of attribute values (C and Java)
@@ -195,7 +195,7 @@ the DOM and the print. It found the bugs of the entries around this one.
 ## 2026-11-26: an error when the forced input type does not match the content
 
 C rejected such input silently; it now prints `xmq: FILE: expected xmq source`, and Java
-selects the parser by the forced type too (IC-3).
+selects the parser by the forced type too (D31).
 
 ## 2026-11-26: a cdata section is text; the format tests on javascript
 
@@ -262,18 +262,18 @@ TypeScript 5 grammar `library/lang/typescript.ixml` (D18) and its highlighter.
 
 ## 2026-12-02: libxmq for javascript becomes a library for editors
 
-The DOM layer and the xml parser were removed (D23, IC-5): the parser builds an opaque
+The DOM layer and the xml parser were removed (D23): the parser builds an opaque
 document, and `tokens` gives tokens with offsets. All tests compare with C.
 
 ## 2026-12-03: embedded xml in libxmq for javascript, and a page from xml to xmq
 
-The xml parser of C came back for embedded xml (IC-6), compared with C on every xml file
+The xml parser of C came back for embedded xml (D23), compared with C on every xml file
 of the repository. The playground moved to `playground.html`.
 
 ## 2026-12-03: embedded xml keeps the comments before its root element
 
-C, Java and javascript keep the comments and pis before the root of embedded xml (D24,
-IC-7), and it is one `embedded_xml` token (D25, IC-8). libxmq for javascript is 0.2.0.
+C, Java and javascript keep the comments and pis before the root of embedded xml (D24),
+and it is one `embedded_xml` token (D25). libxmq for javascript is 0.2.0.
 
 ## 2026-12-03: libxmq for javascript becomes libxmq-lite
 

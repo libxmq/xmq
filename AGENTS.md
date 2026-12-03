@@ -39,7 +39,8 @@ or not yet implemented features.
     and what was done. Four sentences at most per documented done task, separate
     with a line of dashes.
 - **Whan an important design decision has been made document this in doc/DECISIONS.md
-- **When an important change has been made, document this in doc/IMPORTANT_CHANGES.md
+- **When an important change has been made, eg a performance problem or a change of
+  behaviour in forked code, document this in doc/DECISIONS.md too
 - **Follow the ixml specification** when behaviour is in doubt.
 - **Don't break fidelity:** the xml stack must match libxml2 2.16/libxslt
   exactly (output, error messages, line/column); Java and C must agree
