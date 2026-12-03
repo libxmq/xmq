@@ -36,7 +36,7 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Convert xml, html, json, yaml and xmq in your browser'
-                    p(class = lead) = 'Type or paste a document on the left, it is converted on the right as you type.
+                    p(class = lead) = 'Load libxmq, then type or paste a document on the left, it is converted on the right as you type.
                                        This page runs the C libxmq, compiled to WebAssembly (the npm package libxmq),
                                        in your browser: the same parsers and printers as the xmq command line.
                                        Nothing is sent to the server.'
@@ -154,7 +154,14 @@ html(lang = en)
                                 b(id = cvoutname) = output.xmq
                                 'as you type'
                             }
-                            div(id = cvoutput) = 'Loading libxmq...'
+                            div(id = cvoutput)
+                            {
+                                p = 'The converter needs libxmq compiled to WebAssembly, 1.3 MB to download (0.5 MB compressed).
+                                     Nothing is downloaded until you click the button.'
+                                button(id    = cvload
+                                       class = 'btn primary'
+                                       type  = button) = 'Load libxmq'
+                            }
                         }
                     }
                     p {
@@ -164,7 +171,8 @@ html(lang = en)
                         a(href = playground.html) = playground
                         ' uses the much smaller libxmq-lite, which reads xmq and embedded xml only.'
                     }
-                    script(type = module) = '''import * as x from "libxmq";
+                    script(type = module) = '''// libxmq is imported when the button is clicked, not when the page loads.
+                                               let x = null;
 
                                                const $ = (id) => document.getElementById(id);
                                                const output = $("cvoutput");
@@ -287,24 +295,46 @@ html(lang = en)
                                                    convert();
                                                }
 
-                                               try
+                                               async function load()
                                                {
-                                                   await x.xmqInit();
+                                                   $("cvload").disabled = true;
+                                                   showText("Loading libxmq...");
+                                                   try
+                                                   {
+                                                       x = await import("libxmq");
+                                                       await x.xmqInit();
+                                                   }
+                                                   catch (e)
+                                                   {
+                                                       x = null;
+                                                       showText("Cannot load libxmq: " + e, "jserror");
+                                                       return;
+                                                   }
+                                                   update();
                                                }
-                                               catch (e)
+
+                                               // Before libxmq is loaded the options only show and hide their fields.
+                                               function changed()
                                                {
-                                                   showText("Cannot load libxmq: " + e, "jserror");
-                                                   throw e;
+                                                   if (x !== null) update();
+                                                   else
+                                                   {
+                                                       $("cvixmldiv").hidden = !$("cvixml").checked;
+                                                       $("cvxsltdiv").hidden = !$("cvxslt").checked;
+                                                       $("cvfrom").disabled = $("cvixml").checked;
+                                                   }
                                                }
+
                                                for (const id of ["cvinput", "cvgrammar", "cvstylesheet"])
                                                {
-                                                   $(id).addEventListener("input", update);
+                                                   $(id).addEventListener("input", changed);
                                                }
                                                for (const id of ["cvfrom", "cvto", "cvcompact", "cvescapenl", "cvixml", "cvxslt"])
                                                {
-                                                   $(id).addEventListener("change", update);
+                                                   $(id).addEventListener("change", changed);
                                                }
-                                               update();'''
+                                               $("cvload").addEventListener("click", load);
+                                               changed();'''
                 }
             }
         }
