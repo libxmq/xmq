@@ -2230,6 +2230,10 @@ typedef struct XMQXsltSettings XMQXsltSettings;
 
 /**
    Compile an xslt stylesheet. A copy of the stylesheet is compiled, the document is not changed.
+   The relative uris in the stylesheet (xsl:import, xsl:include, document()) are resolved
+   against its source name, which xmqParseFile and xmqParseFileWithType set to the file
+   name (or set it with xmqSetDocSourceName), so they are relative to the stylesheet file.
+   Without a source name, or with - for stdin, they are relative to the current directory.
 
    @param stylesheet The stylesheet document.
    @param settings The loader and message settings, or NULL for the defaults.
@@ -2320,7 +2324,9 @@ typedef struct XMQXsdSettings XMQXsdSettings;
 
 /**
    Compile an xsd schema. A copy of the schema is compiled, the document is not changed.
-   The message callback of the settings is also used by xmqValidate.
+   The message callback of the settings is also used by xmqValidate. The relative uris in the
+   schema (xs:include, xs:import, xs:redefine) are resolved against its source name, like
+   those of a stylesheet in xmqCompileXslt.
 
    @param schema The schema document.
    @param settings The loader and message settings, or NULL for the defaults.

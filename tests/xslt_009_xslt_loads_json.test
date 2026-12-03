@@ -18,7 +18,7 @@ xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
     xsl:variable(name   = owners
-                 select = 'document("tests/resources/owners.json")')
+                 select = 'document("resources/owners.json")')
     xsl:template(match = _/cars/_)
     {
         xsl:variable(name   = reggo

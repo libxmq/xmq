@@ -7464,6 +7464,18 @@ char *xmqLinePrintf(XMQLineConfig *lc, const char *element_name, ...)
 
 #if !defined(XMQ_NO_LIBXSLT) || !defined(XMQ_NO_XSD)
 
+/** The base url of a document, against which the relative uris in it are resolved (xsl:import,
+    xsl:include, document(), xs:include...): the url of its dom, or else its source name,
+    which xmqParseFile and xmqParseFileWithType set to the file name, like libxml2 sets the
+    url of a document it reads from a file. Stdin (-) has no base, nor has a document
+    without a source name; then relative uris are relative to the current directory. */
+static const char *xmq_doc_base_url(XMQDoc *doq, XmlDom *dom)
+{
+    if (dom && xml_dom_url(dom)) return xml_dom_url(dom);
+    if (doq && doq->source_name_ && strcmp(doq->source_name_, "-")) return doq->source_name_;
+    return NULL;
+}
+
 /** The native dom of an xmq document, taken over (the document is left empty). */
 static XmlDom *xmq_take_dom(XMQDoc *doq, const char *url)
 {
@@ -7570,9 +7582,10 @@ XMQReturnXslt xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings)
     XmlDom *dom = xml_dom_new();
     if (xml_dom_version(src)) xml_dom_set_version(dom, xml_dom_version(src));
     if (xml_dom_encoding(src)) xml_dom_set_encoding(dom, xml_dom_encoding(src));
-    // Relative uris in the stylesheet (import, include, document()) are resolved against the
-    // url of its dom, without one (xmq does not set it) against the current directory.
-    if (xml_dom_url(src)) xml_dom_set_url(dom, xml_dom_url(src));
+    // Relative uris in the stylesheet (import, include, document()) are resolved against its
+    // base url, without one against the current directory.
+    const char *base = xmq_doc_base_url(stylesheet, src);
+    if (base) xml_dom_set_url(dom, base);
     for (XMQNode *c = xml_node_first_child(xml_dom_document(src)); c; c = xml_node_next(c))
     {
         XMQNode *copy = xml_node_copy(dom, c, true);
@@ -7823,7 +7836,9 @@ XMQReturnXsd xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings)
     x->dom = xml_dom_new();
     if (xml_dom_version(src)) xml_dom_set_version(x->dom, xml_dom_version(src));
     if (xml_dom_encoding(src)) xml_dom_set_encoding(x->dom, xml_dom_encoding(src));
-    if (xml_dom_url(src)) xml_dom_set_url(x->dom, xml_dom_url(src));
+    // Relative uris in the schema (include, import, redefine) are resolved against its base url.
+    const char *base = xmq_doc_base_url(schema, src);
+    if (base) xml_dom_set_url(x->dom, base);
     for (XMQNode *c = xml_node_first_child(xml_dom_document(src)); c; c = xml_node_next(c))
     {
         XMQNode *copy = xml_node_copy(x->dom, c, true);

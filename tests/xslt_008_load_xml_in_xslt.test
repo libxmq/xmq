@@ -13,7 +13,7 @@ xsl:stylesheet(version   = 1.0
             field {
                 xsl:value-of(select = .)
             }
-            xsl:copy-of(select ='document("tests/resources/books.xml")')
+            xsl:copy-of(select ='document("resources/books.xml")')
         }
     }
 }

@@ -793,8 +793,10 @@ final class Cli
         try
         {
             XmlDocument d = Main.load(content, b, path, true, false, null);
-            // Documents parsed by xmq have no url in the C version.
-            if (d != null) d.setUrl(null);
+            // The url is the base of the relative uris in a stylesheet or schema, in the C
+            // version the source name that xmqParseFileWithType sets (xmq_doc_base_url).
+            // Stdin has none, then they are relative to the current directory.
+            if (d != null) d.setUrl("-".equals(path) ? null : path);
             return d;
         }
         catch (ParseException e)

@@ -20,6 +20,9 @@ then
 fi
 
 mkdir -p $OUTPUT
+# The files that the stylesheets read with document("resources/..."), relative to the
+# stylesheet, which is written to OUTPUT.
+cp -r tests/resources $OUTPUT/
 
 sed -n '/^XML.*$/,/^XSLT$/p' $TEST_FILE | tail -n +2 | sed '$d' > $OUTPUT/${TEST_NAME}.xml
 sed -n '/^XSLT$/,/^EXPECTED$/p' $TEST_FILE | tail -n +2 | sed '$d' > $OUTPUT/${TEST_NAME}.xslt

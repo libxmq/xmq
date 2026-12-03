@@ -20,27 +20,6 @@ Either implement them or remove the declarations (an api change, also for the ge
 C api page). The wasm build lists them in `src/main/libxmq_wasm/not_implemented.txt`
 and fails when that list is no longer true, so remove a line there when it is fixed.
 
-## xsl:import, xsl:include and document() resolve against the current directory
-
-A relative uri in a stylesheet is resolved against the current directory instead of the
-stylesheet (XSLT 1.0 section 2.6.1 and 12.1; libxslt uses the url of the stylesheet
-document, which xmlReadFile sets to the file name). xmqParseFile and
-xmqParseFileWithType set only the source name of the XMQDoc, never the url of its dom,
-so the compiled stylesheet has no base. It holds for .xslt and .xslq alike:
-
-```sh
-mkdir -p /tmp/t/d && cd /tmp/t
-printf 'xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform) { xsl:template(name = t) { imported = yes } }' > d/inc.xslq
-printf 'xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform) { xsl:import(href = inc.xslq) xsl:template(match = /) { r { xsl:call-template(name = t) } } }' > d/main.xslq
-printf 'x=1' > in.xmq
-xmq in.xmq transform d/main.xslq   # xsl:import : unable to load inc.xslq, expected r{imported=yes}
-```
-
-The fix probably sets the dom url to the file name when a file is parsed (as libxml2
-does), in C and Java. Check the libxslt suite and testcj afterwards, the messages of
-libxslt contain the url. The web site generators pass absolute paths as parameters
-(`examples`, `nav`) and do not depend on it.
-
 ## An error message of xmqOf starts with (null)
 
 `xmqOf` parses without a source name, and the error message prints the missing name

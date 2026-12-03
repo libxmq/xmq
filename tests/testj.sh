@@ -85,6 +85,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "relative_uris" =~ $FILTER ]]
+then
+    tests/test_cmd_008_relative_uris.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 # The command tests, without those of the commands that xmqj does not have yet (for-each, heu).
 for i in tests/cmd_???_*.test
 do

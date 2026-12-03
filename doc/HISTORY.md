@@ -394,3 +394,20 @@ has the same full menu; apart from the menu and the timestamps the built html is
 unchanged. Found on the way: xsl:import, xsl:include and document() resolve relative uris
 against the current directory instead of the stylesheet (in TODO).
 
+## 2026-12-03: relative uris in stylesheets and schemas are relative to the file
+
+xsl:import, xsl:include and document() in a stylesheet, and xs:include, xs:import and
+xs:redefine in a schema, resolved a relative uri against the current directory, since a
+document parsed by xmq had no url. libxslt and libxml2 resolve it against the file (XSLT
+1.0 2.6.1 and 12.1; xmlReadFile sets the url to the file name). Now xmqCompileXslt and
+xmqCompileXsd use the source name of the document as the base when its dom has no url
+(`xmq_doc_base_url`), and xmqParseFile and xmqParseFileWithType set the source name to the
+file name; stdin (-) has no base. The Java command line keeps the file name as the url
+of a stylesheet or schema instead of clearing it. With the file known, the compilation
+errors of libxslt now name it, `compilation error: file html.xsl line 3 element html`, as
+xsltproc does; Java printed no line there, since its html parser did not set the line of
+an element (the C one did), now it does. The tests xslt_008 and xslt_009 read
+`tests/resources/...` relative to the current directory; they now read `resources/...`
+next to the stylesheet. New test tests/test_cmd_008_relative_uris.sh (import of an
+import with include, document() at two levels, xs:include, run from another directory).
+

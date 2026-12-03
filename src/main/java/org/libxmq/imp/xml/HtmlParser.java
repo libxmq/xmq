@@ -103,6 +103,9 @@ public final class HtmlParser
     private final int len;
     private int i;
     private final boolean no_blanks;
+    // The line of position line_pos, counted incrementally (xml_html_line in the C version).
+    private int line_pos = 0;
+    private int line_no = 1;
 
     private final XmlDocument doc;
     // The name stack (libxml2 nameTab) and node stack (nodeTab).
@@ -326,6 +329,20 @@ public final class HtmlParser
         append(new XmlComment(s));
     }
 
+    /** The line of the current position (xml_html_line in the C version). */
+    private int line()
+    {
+        int pos = i < len ? i : len;
+        if (pos < line_pos)
+        {
+            line_pos = 0;
+            line_no = 1;
+        }
+        for (int k = line_pos; k < pos; ++k) if (buf[k] == '\n') line_no++;
+        line_pos = pos;
+        return line_no;
+    }
+
     /** htmlnamePush + startElement (xmlSAX2StartHtmlElement). */
     private void startElement(String tag, List<Attr> atts)
     {
@@ -333,6 +350,7 @@ public final class HtmlParser
         if (insert_mode < INSERT_IN_BODY && tag.equals("body")) insert_mode = INSERT_IN_BODY;
 
         XmlElement e = new XmlElement(tag);
+        e.setLine(line());
         append(e);
 
         if (atts != null)
