@@ -2232,6 +2232,8 @@ void xmqSetDocSourceName(XMQDoc *doq, const char *source_name)
     {
         char *buf = (char*)malloc(strlen(source_name)+1);
         strcpy(buf, source_name);
+        // Free a name set before, after the copy since source_name can be that name.
+        free((void*)doq->source_name_);
         doq->source_name_ = buf;
     }
 }

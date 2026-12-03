@@ -52,6 +52,8 @@ void test_errors()
     // NULL is not a buffer.
     rd = xmqOf(NULL);
     check(rd.status == XMQ_ERROR_BAD_VALUE, "NULL gives XMQ_ERROR_BAD_VALUE");
+    // The doc is returned also on an error, the caller frees it.
+    if (rd.doc) xmqFreeDoc(rd.doc);
 
     // A broken xmq buffer gives the parse error status and message.
     rd = xmqOf("library {");
