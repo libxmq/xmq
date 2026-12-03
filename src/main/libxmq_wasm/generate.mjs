@@ -1,6 +1,6 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 //
-// Generate the typescript wrapper of xmq.h for the wasm package libxmq (D66):
+// Generate the typescript wrapper of xmq.h for the wasm package libxmq (D71):
 //   node src/main/libxmq_wasm/generate.mjs api.json exports.txt outdir
 // api.json is xmq.h as data (xmq_h_api.xslq), exports.txt the functions that the wasm
 // build exports (scripts/build_libxmq_wasm.sh), or - for the functions of xmq.h that are

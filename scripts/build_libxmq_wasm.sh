@@ -2,7 +2,7 @@
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
 # Build the C libxmq (dist/xmq.c, the library without the command line) with emscripten
-# into OUTPUT, for the wasm package libxmq (D66):
+# into OUTPUT, for the wasm package libxmq (D71):
 #   OUTPUT/libxmq.wasm  the library
 #   OUTPUT/libxmq.mjs   the emscripten glue as an es module
 #   OUTPUT/libxmq.cjs   the same glue as commonjs
@@ -69,7 +69,7 @@ rm -f "$OUT/exports.tmp" "$OUT/declared.txt" "$OUT/defined.txt" "$OUT/not_implem
 
 # The stack is 8 MB (the default is 64 KB) for the recursion of deeply nested documents,
 # like the native xmq. The functions of xmq.h that read and write files see the emscripten
-# file system: in node xmqInit mounts the host file system into it with NODEFS (D67), in a
+# file system: in node xmqInit mounts the host file system into it with NODEFS (D72), in a
 # browser it is an empty in-memory file system. The wrapper passes
 # int64_t as BigInt (WASM_BIGINT) and adds its callbacks (xmqForeach, the writers, the
 # xslt and xsd loaders and messages) to the function table (ALLOW_TABLE_GROWTH).

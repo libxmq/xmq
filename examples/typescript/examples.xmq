@@ -1,6 +1,6 @@
 // The TypeScript examples, listed on the TypeScript api page of libxmq-lite (typescript-lite-api.html) by
 // web/resources/gentypescriptapi.xslq. Each example is a directory with Class.ts and a
-// Makefile. libxmq-lite is a library for editors (doc/DECISIONS.md D61), so the
+// Makefile. libxmq-lite is a library for editors (doc/DECISIONS.md D66), so the
 // examples are what an editor does with xmq; the Java examples that build or walk
 // documents are not ported, see the not_ported list.
 examples {
