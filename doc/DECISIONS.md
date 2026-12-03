@@ -105,3 +105,35 @@ doc/HISTORY.md for when and why they were made.
     `<xmqXML>` in html, `\xmqXML` in tex. Embedded xml is a temporary state, used to get xml
     into xmq without converting it first, so it is shown dimmed. C, Java and javascript.
     Owner, 2026-12-03.
+25. D26 The npm package of D23 (the typescript port, a minimal library without a DOM) is
+    renamed `libxmq-lite`. The name `libxmq` is kept for a full wrapper of the C libxmq
+    compiled to wasm (all of xmq.h: xml/html/json/yaml/clines, ixml, xslt, xsd), since
+    that is what the name stands for in C and Java. They stay two packages: lite is small
+    and synchronous for editors, the wasm one is large and loads asynchronously. Inside the
+    repository every js name of the lite package is renamed too (make target, build and
+    test directories, scripts, `src/main/ecmascript`) to `libxmq_lite`, and the wasm
+    package uses `libxmq_wasm`, so no name is ambiguous. npm cannot rename a package: lite
+    is published under the new name, and `libxmq` continues with the wasm build at a new
+    major version, so that ranges like `^0.2.0` never pick it up. The wasm package keeps
+    the names of xmq.h (`xmqOf`, `xmqParseBuffer`, `xmqPrint`...), which are already
+    camelCase: the C documentation then applies directly, the wrapper and its `.d.ts` can
+    be generated from xmq.h (as the C api page is), and C code and tests map line by line.
+    Only the signatures change (strings instead of start/stop buffers, handle objects
+    instead of pointers, objects instead of return structs). The README and the examples
+    use named imports (`import { xmqOf } from "libxmq"`), not `import * as xmq`, which
+    would read `xmq.xmqOf`. libxmq-lite keeps its own short names (`parse`, `print`...).
+    Memory: the C objects live in wasm memory, which the javascript garbage collector does
+    not see. Everything that xmq.h frees (documents, settings, compiled xslt, xsd and ixml)
+    is freed with the free functions of xmq.h (`xmqFreeDoc`...); a handle remembers that it
+    was freed, so a second free does nothing. Handles also implement `Symbol.dispose`
+    (`using doc = xmqOf(text);` frees it at the end of the block), and a
+    `FinalizationRegistry` frees what is forgotten, as a safety net only: the documentation
+    still says to free. A node handle keeps its document handle alive, so a document is
+    never finalized while one of its nodes is reachable. Loading: the functions exist at
+    import time and work after `await xmqInit()` (a call before it throws a clear error);
+    an emscripten factory object would force `m.xmqOf` and not fit named imports, and top
+    level await would rule out `require`. The wasm is a separate `libxmq.wasm` next to the
+    js, found through `import.meta.url` (or `__dirname` in commonjs); `xmqInit` takes an
+    optional url or the bytes, for bundlers and servers that move it. Reading files
+    (xmqParseFile, xslt document(), xsd includes, the ixml library) in the browser is
+    decided later. Owner, 2026-12-03.
