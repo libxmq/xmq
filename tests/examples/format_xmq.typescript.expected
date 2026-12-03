@@ -1,0 +1,19 @@
+car(id = 1)
+{
+    model = Volvo
+    // The model.
+    year = 1999
+    owners {
+        name = 'Anna Andersson'
+    }
+}
+car(id = 1)
+{
+  model = Volvo
+  // The model.
+  year = 1999
+  owners {
+    name = 'Anna Andersson'
+  }
+}
+car(id=1){model=Volvo /*The model.*/year=1999 owners{name='Anna Andersson'}}

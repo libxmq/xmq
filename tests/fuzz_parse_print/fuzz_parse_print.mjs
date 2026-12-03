@@ -8,21 +8,15 @@
 // of the test suite, so many cases are invalid. Every case is compared:
 //   C_JAVA        xmq and xmqj with --xmq FILE to-xml, and to-xmq with every option set
 //                 (also --compact): the same exit code, stdout and stderr.
-//   C_JS_PARSE    javascript parse: the same error message as C, or the same DOM as the
-//                 to-xml of C (read with xmldom). With several roots javascript parses
-//                 with the implicit root root: "root" and C with --root=root.
+//   C_JS_PARSE    javascript parse: the same error message as C (xmq --xmq FILE to-xml),
+//                 or both accept it.
 //   C_JS_PRINT    javascript print with every option set (not compact): the same text as
 //                 to-xmq of C.
 //   ROUNDTRIP     javascript print(parse(print(doc))) is print(doc): printing is stable.
 // Skipped, counted: C_NOT_XMQ (the content looks like xml or json, xmq --xmq rejects it
-// with "expected xmq source", javascript parse has no content detection), JS_NO_DOM (javascript cannot hold the content in a W3C
-// Document, also not with the implicit root), C_XML_UNREADABLE (xmldom cannot read the xml
-// of C, eg an undeclared namespace prefix), JS_DOCTYPE_NOT_CHECKED (C rejects the doctype, javascript does not check it, a
-// known limitation in the README). The DOMs are compared
-// as the dump of dom_dump.mjs, with the predefined entities (that javascript keeps as
-// entity text) as their characters, the doctype ids without the quotes that xmldom keeps,
-// a CR in a comment as a newline (xml normalizes it when xmldom reads the C xml) and the
-// characters that xml does not allow as U+FFFD (C writes them as &#xFFFD;).
+// with "expected xmq source", javascript parse has no content detection), JS_EMBEDDED_XML
+// (javascript does not support embedded xml, doc/DECISIONS.md D23), JS_DOCTYPE_NOT_CHECKED
+// (C rejects the doctype, javascript does not check it, a known limitation in the README).
 // Every finding is saved under OUTPUT/SEED/case_N/ with the input and the outputs. A
 // round prints its counts; the test fails if there is any finding.
 //   node tests/fuzz_parse_print/fuzz_parse_print.mjs build/libxmq_js/package OUTPUT
@@ -34,14 +28,11 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { xmq_inputs } from "../libxmq_js/inputs.mjs";
-import { dump } from "../libxmq_js/dom_dump.mjs";
 
 const require = createRequire(import.meta.url);
 const pkg = path.resolve(process.argv[2]);
 const output = path.resolve(process.argv[3]);
 const lib = require(path.join(pkg, "cjs/index.js"));
-const xmldom = require("@xmldom/xmldom");
-const dom = new xmldom.DOMImplementation();
 const xmq = path.resolve(process.env.XMQ || "build/default/release/xmq");
 const classes = path.resolve(process.env.XMQJ_CLASSES || "build/classes");
 const driver = path.resolve("tests/fuzz_parse_print/FuzzCliDriver.java");
@@ -267,103 +258,17 @@ function run_java(commands, dir)
     });
 }
 
-function xml_parser()
-{
-    return new xmldom.DOMParser({
-        onError: (level, msg) =>
-        {
-            if (level === "warning") return;
-            if (/entity not found/.test(msg)) return;
-            throw new Error(msg);
-        },
-    });
-}
-
-// The predefined entities, that the xml of C gives xmldom as characters.
-const PREDEFINED = { lt: "<", gt: ">", amp: "&", quot: "\"", apos: "'" };
-
-/** The dump of the DOM of C (its to-xml read by xmldom). */
-function dump_c(n)
-{
-    const a = [];
-    dump(n, 0, a, { normalize: true });
-    return a.join("\n");
-}
-
-/**
- * The namespace of an element as the xml of C shows it: the namespace that its prefix (or
- * no prefix) has from the xmlns attributes in scope. C writes an element without declaring
- * its namespace when the namespace was not declared on it or above it.
- */
-function visible_ns(e)
-{
-    const prefix = e.nodeName.includes(":") ? e.nodeName.substring(0, e.nodeName.indexOf(":")) : null;
-    const decl = prefix === null ? "xmlns" : "xmlns:" + prefix;
-    for (let p = e; p !== null && p.nodeType === 1; p = p.parentNode)
-    {
-        const a = p.getAttributeNode(decl);
-        if (a !== null) return a.value === "" ? null : a.value;
-    }
-    return null;
-}
-
-/** The dump of the DOM of javascript, the predefined entities as their characters like the C side. */
-function dump_js(n, scoped_ns = false)
-{
-    const a = [];
-    dump(n, 0, a, {
-        normalize: true,
-        ns: scoped_ns ? visible_ns : undefined,
-        fffd: true,
-        text: (t) =>
-        {
-            const e = lib.entityName(t);
-            return e !== null && e in PREDEFINED ? PREDEFINED[e] : t.data;
-        },
-        attr: (attr) =>
-        {
-            const parts = lib.attrParts(attr);
-            if (!parts) return attr.value;
-            return parts.map(p => "entity" in p ? (p.entity in PREDEFINED ? PREDEFINED[p.entity] : "&" + p.entity + ";") : p.text).join("");
-        },
-    });
-    return a.join("\n");
-}
-
-/** The javascript parse of a case: { doc } or { error } or { no_dom }, root says if the implicit root was used. */
+/** The javascript parse of a case: { doc } or { error }. */
 function js_parse(text, file)
 {
     try
     {
-        return { doc: lib.parse(text, { dom, source: file, xmlParser: xml_parser() }), root: false };
+        return { doc: lib.parse(text, { source: file }) };
     }
     catch (e)
     {
-        if (!(e instanceof lib.XMQDomError)) return { error: e, root: false };
+        return { error: e };
     }
-    try
-    {
-        return { doc: lib.parse(text, { dom, source: file, xmlParser: xml_parser(), root: "root" }), root: true };
-    }
-    catch (e)
-    {
-        if (e instanceof lib.XMQDomError) return { no_dom: true, root: true };
-        return { error: e, root: true };
-    }
-}
-
-/**
- * True if an element in the xml of C has the same attribute twice (C keeps a duplicate
- * attribute of the xmq, a W3C element can hold it once, see doc/TODO.md).
- */
-function has_duplicate_attribute(xml)
-{
-    for (const m of xml.matchAll(/<[^\s>\/!?]+((?:\s+[^\s=>]+="[^"]*")*)\s*\/?>/g))
-    {
-        const names = [...m[1].matchAll(/([^\s=]+)="/g)].map(n => n[1]);
-        if (new Set(names).size !== names.length) return true;
-    }
-    return false;
 }
 
 const totals = {};
@@ -388,25 +293,16 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
         cases.push({ i, text, file, js: js_parse(text, file) });
     }
 
-    // The command lines: the same for C and Java, and for C with --root=root when
-    // javascript needed the implicit root.
+    // The command lines, the same for C and Java.
     const base = [];
-    const root = [];
     for (const c of cases)
     {
         c.base = base.length;
         base.push(["--xmq", c.file, "to-xml"]);
         for (const [args] of PRINT_OPTIONS) base.push(["--xmq", c.file, "to-xmq", ...args]);
         for (const args of C_JAVA_ONLY) base.push(["--xmq", c.file, "to-xmq", ...args]);
-        if (c.js.root)
-        {
-            c.rootk = root.length;
-            root.push(["--root=root", "--xmq", c.file, "to-xml"]);
-            for (const [args] of PRINT_OPTIONS) root.push(["--root=root", "--xmq", c.file, "to-xmq", ...args]);
-        }
     }
     const cres = await run_c(base);
-    const croot = await run_c(root);
     const jres = run_java(base, dir);
 
     let findings = 0;
@@ -424,20 +320,16 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
         }
         if (found.length === 0) count("C_JAVA_SAME");
         // C and javascript.
-        const cc = c.js.root ? croot.slice(c.rootk, c.rootk + 1 + PRINT_OPTIONS.length) : cb;
+        const cc = cb;
         if (cc[0].rc !== 0 && / expected xmq source\n*$/.test(cc[0].err))
         {
             // The content looks like xml or json, C --xmq rejects it, javascript has no
             // content detection.
             count("C_NOT_XMQ");
         }
-        else if (c.js.no_dom)
+        else if (cc[0].rc === 0 && c.js.error instanceof lib.XMQParseError && c.js.error.code === lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD)
         {
-            count("JS_NO_DOM");
-        }
-        else if (cc[0].rc === 0 && has_duplicate_attribute(cc[0].out))
-        {
-            count("KNOWN_DUPLICATE_ATTRIBUTE");
+            count("JS_EMBEDDED_XML");
         }
         else if (cc[0].rc !== 0 && /error: doctype could not be parsed/.test(cc[0].err))
         {
@@ -456,26 +348,7 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
         }
         else
         {
-            let cdoc = null;
-            try
-            {
-                cdoc = xml_parser().parseFromString(cc[0].out.replace(/^<\?xml[^>]*\?>\n?/, ""), "text/xml");
-            }
-            catch (e)
-            {
-                cdoc = null;
-            }
-            if (cdoc === null) count("C_XML_UNREADABLE");
-            else
-            {
-                const a = dump_c(cdoc);
-                const b = dump_js(c.js.doc);
-                if (a === b) count("C_JS_PARSE_SAME_DOM");
-                // The known C bug of doc/TODO.md: a default namespace is also used by the
-                // following siblings, C writes them without it (the DOMs are the same).
-                else if (a === dump_js(c.js.doc, true)) count("KNOWN_DEFAULT_NS_LEAK");
-                else found.push(["C_JS_PARSE", "dom", { rc: 0, out: a, err: "" }, { rc: 0, out: b, err: "" }]);
-            }
+            count("C_JS_PARSE_SAME_ACCEPT");
             for (let k = 0; k < PRINT_OPTIONS.length; k++)
             {
                 let js;
@@ -495,7 +368,7 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
             try
             {
                 const p1 = lib.print(c.js.doc);
-                const p2 = lib.print(lib.parse(p1, { dom, xmlParser: xml_parser(), root: c.js.root ? "root" : undefined }));
+                const p2 = lib.print(lib.parse(p1));
                 if (p1 === p2) count("ROUNDTRIP_SAME");
                 else found.push(["ROUNDTRIP", "print(parse(print))", { rc: 0, out: p1, err: "" }, { rc: 0, out: p2, err: "" }]);
             }

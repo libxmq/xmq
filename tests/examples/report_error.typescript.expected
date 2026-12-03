@@ -1,0 +1,5 @@
+car.xmq:3:22: error: compound may only contain quotes and entities
+    note  = ('Very ' fast)
+                     ^
+line 3 column 22 offset 45
+the text at the offset: "fast"

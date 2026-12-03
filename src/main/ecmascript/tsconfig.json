@@ -1,11 +1,12 @@
 {
     "compilerOptions": {
         "target": "es2020",
-        "lib": ["es2020", "dom"],
+        "lib": ["es2020"],
         "strict": true,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
         "declaration": true,
+        "stripInternal": true,
         "sourceMap": false,
         "rootDir": "src",
         "module": "esnext"

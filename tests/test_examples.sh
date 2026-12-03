@@ -5,8 +5,8 @@
 # examples/java against the built jar and the TypeScript examples in examples/typescript
 # against the built libxmq for javascript, run them and compare their output with
 # tests/examples/<name>.expected. The C and the Java version of an example print the
-# same. A TypeScript example that prints something else, because it builds the document
-# with the W3C DOM, has its own tests/examples/<name>.typescript.expected. The examples
+# same. The TypeScript examples are examples of their own (an editor library, see
+# examples/typescript/examples.xmq) with tests/examples/<name>.typescript.expected. The examples
 # are copied to the output dir and built there, so the source tree is left clean. The
 # timing line printed by parse_with_ixml is removed before the compare. The Java
 # examples are skipped if the jar has not been built (make xmqj), the TypeScript

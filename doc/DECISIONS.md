@@ -86,4 +86,8 @@ doc/HISTORY.md for when and why they were made.
     expansion and no embedded xml (`<...>` in xmq is an error, the specification marks
     it optional). The output stays byte for byte that of the C xmq. This replaces D1,
     D2, D5-D8, D10, D13, D16, D19 and D20, and the parts of D14 and D15 that are about
-    the DOM.
+    the DOM. The api: `parse(xmq, {source})` gives an XMQDoc (no root option, an XMQDoc
+    can hold several top level nodes), `print`, `renderHtml` and `renderHtmlStyle`,
+    `toJson` (the only read-only way out of an XMQDoc), `tokenizeHtml`, and `tokens`,
+    the tokens as data with UTF-16 offsets for editors. The examples are three editor
+    examples: format, highlight and report an error.

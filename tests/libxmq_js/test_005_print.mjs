@@ -1,6 +1,5 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
-// Parse xmq into a W3C DOM (@xmldom/xmldom) with libxmq for javascript, print it again as
-// xmq and compare the text with the C xmq: xmq --xmq FILE to-xmq OPTIONS. The inputs are
+// Parse xmq with libxmq for javascript, print it again as xmq and compare the text with the C xmq: xmq --xmq FILE to-xmq OPTIONS. The inputs are
 // those of inputs.mjs. Every input is printed with each option set below (the to-xmq
 // options of the command line), and every case is classified into
 // OUTPUT/print_results.txt:
@@ -9,11 +8,9 @@
 // Skipped, with the reason:
 //   SKIP_C_REJECTS     C cannot parse the input, there is nothing printed to compare with.
 //                      test_003_parse checks that javascript rejects it too.
-//   SKIP_JS_REJECTS    javascript cannot parse the input into a W3C Document, also not with
-//                      the implicit root (ROOT_NOT_ENOUGH of test_003_parse, which also
-//                      checks the inputs that only javascript rejects).
-// More than one root element: the input is parsed with the implicit root root: "root",
-// and printed by C with --root=root, like test_003_parse.
+//   SKIP_JS_REJECTS    javascript cannot parse the input: it has embedded xml (<...>),
+//                      which is not supported (test_003_parse checks that this is the
+//                      only reason).
 // The test fails on any DIFF that is not listed with the reason in
 // tests/libxmq_js/print_expected_differences.txt (name|options|reason, the options * are
 // all option sets).
@@ -30,8 +27,6 @@ const pkg = path.resolve(process.argv[2]);
 const output = path.join(path.resolve(process.argv[3]), "print");
 const xmq = process.env.XMQ || "build/default/release/xmq";
 const lib = require(path.join(pkg, "cjs/index.js"));
-const xmldom = require("@xmldom/xmldom");
-const dom = new xmldom.DOMImplementation();
 
 // The option sets: the command line options and the print options.
 const OPTION_SETS = [
@@ -45,20 +40,6 @@ const OPTION_SETS = [
     [["--compact"], { compact: true }],
     [["--compact", "--escape-non-7bit", "--escape-tabs", "--prefer-double-quotes"], { compact: true, escapeNon7bit: true, escapeTabs: true, preferDoubleQuotes: true }],
 ];
-
-// The xml parser for embedded xml in xmq: unknown entities are kept as the text &name;
-// (xmldom reports them as errors, they are not errors here).
-function xml_parser()
-{
-    return new xmldom.DOMParser({
-        onError: (level, msg) =>
-        {
-            if (level === "warning") return;
-            if (/entity not found/.test(msg)) return;
-            throw new Error(msg);
-        },
-    });
-}
 
 const expected_diffs = new Set();
 const ed_file = "tests/libxmq_js/print_expected_differences.txt";
@@ -82,32 +63,19 @@ for (const [name, text] of xmq_inputs())
     const base = name.replace(/[\/]/g, "_");
     const file = path.join(output, base + ".xmq");
     fs.writeFileSync(file, text);
-    // Parse once, with the implicit root when needed.
-    let doc = null, root = false, js_rejects = false;
+    let doc = null, js_rejects = false;
     try
     {
-        doc = lib.parse(text, { dom, source: file, xmlParser: xml_parser() });
+        doc = lib.parse(text, { source: file });
     }
     catch (e)
     {
-        if (e instanceof lib.XMQDomError)
-        {
-            root = true;
-            try
-            {
-                doc = lib.parse(text, { dom, source: file, xmlParser: xml_parser(), root: "root" });
-            }
-            catch (e2)
-            {
-                js_rejects = true;
-            }
-        }
-        else js_rejects = true;
+        js_rejects = true;
     }
     for (const [args, options] of OPTION_SETS)
     {
         const opts = args.join(" ");
-        const c = spawnSync(xmq, [...(root ? ["--root=root"] : []), "--xmq", file, "to-xmq", ...args], { encoding: "utf8" });
+        const c = spawnSync(xmq, ["--xmq", file, "to-xmq", ...args], { encoding: "utf8" });
         let cls, detail = "";
         if (c.status !== 0)
         {

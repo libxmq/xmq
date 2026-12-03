@@ -737,10 +737,10 @@ xmq_node_package: $(XMQJS)
 test_xmqjs: $(XMQJS)
 	@./tests/test_xmqjs.sh $(XMQJS) $(XMQJS_DIR)/test_output $(FILTER)
 
-# libxmq for javascript (src/main/ecmascript, typescript compiled with tsc): parse xmq into
-# a W3C DOM, print a DOM as xmq, convert a DOM to json. The npm package is built in
-# build/libxmq_js/package, the dev tools (typescript, @xmldom/xmldom) are installed with
-# npm into build/libxmq_js/tools. It needs no configure.
+# libxmq for javascript (src/main/ecmascript, typescript compiled with tsc): parse, format,
+# syntax color and tokenize xmq for editors, and convert it to json. The npm package is
+# built in build/libxmq_js/package, the dev tools (typescript, @types/node) are installed
+# with npm into build/libxmq_js/tools. It needs no configure.
 LIBXMQ_JS:=build/libxmq_js
 
 libxmq_js:

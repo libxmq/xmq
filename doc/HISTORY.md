@@ -222,3 +222,33 @@ no longer import org.libxmq.imp.xml.
   `index.ts` exports: 13 functions and 17 types, with signatures, jsdoc and
   links between the types. `build_web.sh` builds the page and the example
   pages, and the site navigation links to it.
+
+## 2026-12-02: libxmq for javascript becomes a library for editors
+
+Owner decision D23 (commit d3d9da92): a minimal library for editors, see IC-5. The DOM
+layer, the xml parser and the entity expansion were removed, the parser builds an
+opaque `XMQDoc` (JsonML-style arrays), and the printer, the html rendering and the json
+conversion read it. New: `tokens` (structured tokens with UTF-16 offsets) and
+`XMQParseError.offset`. The tests, all against the C xmq:
+
+- test_003 parse: SAME 232, REJECT_SAME 142, C_NOT_XMQ 44.
+- test_005 print: SAME 2088, SKIP_C_REJECTS 1674.
+- test_006 print fuzz: C turns random xml into xmq (untrimmed, trimmed, compact), C and
+  javascript print it: 107946 of 108000 the same, 54 C_INVALID_XMQ (xmq that C prints
+  and cannot read back, see TODO.md).
+- test_008 json: SAME 1672, SKIP_C_REJECTS 273, C_INVALID_XMQ 14, 1 expected DIFF.
+- test_012 render html: SAME 6407, SKIP_C_REJECTS 1940, C_INVALID_XMQ 42, 3 expected
+  DIFF (one file in 3 option sets, the normalized internal subset of libxml2).
+- test_013 tokenize html and the new test_014 tokens: SAME 835, REJECT_SAME 449,
+  NOT_XMQ 92; the tokens of every accepted text cover it without gaps.
+- test_010 browser (firefox): SAME 418 and the example page works.
+
+test_007 (print a DOM) and the old test_014 (expandEntities) were removed. The format
+tests now skip xml and html input (21 and 5 tests, listed with the reason), and the cmd
+tests are no longer run (expand-entities). The fuzzer found that a prefix ends at the
+last colon (`f:o:o`), fixed. `examples/javascript` is an editor page (colored source,
+formatted view, json, the token at the cursor, the error selected), and
+`examples/typescript` has three editor examples (format, highlight, report an error)
+instead of the seven DOM examples. Two C printer bugs found by the new paths are in
+TODO.md (a whitespace value with a tab, names that cannot be read back), and an old
+difference (two doctypes: C keeps the last, Java and javascript both).

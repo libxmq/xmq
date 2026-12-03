@@ -2,9 +2,9 @@
 // The typescript types (.d.ts) of the package, as a typescript user sees them: the
 // consumers in tests/libxmq_js/types are compiled with tsc against the built package,
 // found through the exports of its package.json as node_modules/libxmq:
-//   consumer_esm.mts      import, in node with @xmldom/xmldom, also @ts-expect-error misuse
-//   consumer_cjs.cts      require, in node with @xmldom/xmldom
-//   consumer_browser.ts   the DOM of a browser (only compiled)
+//   consumer_esm.mts      import, in node, also @ts-expect-error misuse
+//   consumer_cjs.cts      require, in node
+//   consumer_browser.ts   an editor in a browser (only compiled)
 // The node consumers are then run. Also every name that index.d.ts exports must have a
 // doc comment where it is declared.
 //   node tests/libxmq_js/test_009_types.mjs build/libxmq_js/package OUTPUT_DIR
@@ -29,15 +29,15 @@ function err(m)
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(path.join(output, "node_modules"), { recursive: true });
 fs.symlinkSync(pkg, path.join(output, "node_modules", "libxmq"));
-fs.symlinkSync(path.join(tools, "@xmldom"), path.join(output, "node_modules", "@xmldom"));
 for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(output, f));
-const options = { strict: true, target: "es2020", lib: ["es2020", "dom"], skipLibCheck: false };
+// The node consumers without the DOM types: the package must not need them.
+const options = { strict: true, target: "es2020", skipLibCheck: false };
 fs.writeFileSync(path.join(output, "tsconfig.node.json"), JSON.stringify({
-    compilerOptions: { ...options, module: "nodenext", moduleResolution: "nodenext", outDir: "out" },
+    compilerOptions: { ...options, lib: ["es2020"], types: ["node"], typeRoots: [path.join(tools, "@types")], module: "nodenext", moduleResolution: "nodenext", outDir: "out" },
     files: ["consumer_esm.mts", "consumer_cjs.cts"],
 }));
 fs.writeFileSync(path.join(output, "tsconfig.browser.json"), JSON.stringify({
-    compilerOptions: { ...options, module: "esnext", moduleResolution: "bundler", noEmit: true },
+    compilerOptions: { ...options, lib: ["es2020", "dom"], types: [], module: "esnext", moduleResolution: "bundler", noEmit: true },
     files: ["consumer_browser.ts"],
 }));
 

@@ -213,7 +213,7 @@ export abstract class XMQParser
                                                this.last_suspicios_quote_end_, this.last_suspicios_quote_end_line_,
                                                this.last_suspicios_quote_end_col_) + "\n" + msg;
         }
-        return new XMQParseError(code, msg, line, col, this.source_);
+        return new XMQParseError(code, msg, line, col, this.source_, pos);
     }
 
     /**

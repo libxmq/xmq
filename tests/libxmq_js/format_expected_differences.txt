@@ -1,3 +1,2 @@
 # The format tests (tests/format_*.test) that libxmq for javascript prints differently,
 # with the reason (name|reason), see tests/test_libxmq_js.sh.
-format_033_doctype_fixed_xmlns|the DOMParser (xmldom, like a browser) does not process the internal subset: C (libxml2) rewrites the ATTLIST declarations one attribute each and adds the #FIXED default attribute xmlns='' to the elements

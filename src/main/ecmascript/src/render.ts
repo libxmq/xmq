@@ -1,7 +1,7 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
 /**
- * The html rendering: the xmq of a node, pretty printed and syntax colored in html, like
+ * The html rendering: the xmq of a document, pretty printed and syntax colored in html, like
  * xmq FILE render-html (the setup of Java Cli.setupRender and C xmqSetupDefaultColors for
  * render-html).
  */
@@ -9,6 +9,7 @@
 import { color_tokens, is_xmq_content } from "./colortokens.js";
 import { print_rendered, type PrintOptions } from "./printer.js";
 import { XMQTheme } from "./theme.js";
+import type { XMQDoc } from "./xmqdoc.js";
 
 /** The colors of the html: the options of renderHtml, renderHtmlStyle and tokenizeHtml. */
 export interface HtmlColorOptions
@@ -38,7 +39,8 @@ export interface HtmlColorOptions
 
 /** The options of renderHtml and renderHtmlStyle, the render-html options of xmq. */
 export interface RenderHtmlOptions extends PrintOptions, HtmlColorOptions
-{    /**
+{
+    /**
      * Render a whole html page with the style sheet, like render-html without --nostyle.
      * The default is only the pre element (--nostyle).
      */
@@ -67,10 +69,10 @@ function html_theme(options: RenderHtmlOptions): XMQTheme
     return theme;
 }
 
-/** The node rendered as html, see renderHtml. */
-export function render_html(node: Node, options: RenderHtmlOptions): string
+/** The document rendered as html, see renderHtml. */
+export function render_html(doc: XMQDoc, options: RenderHtmlOptions): string
 {
-    return print_rendered(node, options, html_theme(options));
+    return print_rendered(doc, options, html_theme(options));
 }
 
 /** The style sheet of the html rendering, see renderHtmlStyle. */

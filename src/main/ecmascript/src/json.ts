@@ -1,33 +1,30 @@
 /* libxmq - Copyright (C) 2023-2026 Fredrik Öhrström (spdx: MIT) */
 
 /**
- * Converting a W3C DOM to a javascript value with the json conventions of xmq: the value
+ * Converting an XMQDoc to a javascript value with the json conventions of xmq: the value
  * is the one that JSON.parse would give for the text of xmq to-json, but it is built
  * directly, no json text is printed. The decisions (which node becomes which key and
  * value) are those of the Java JsonPrinter (a port of json.c), with a `// Java name`
  * comment on every function; the printing itself (commas, indentation, escapes) is left
  * out. Also:
  * - Java first rewrites the DOM (fixup_json collapses the text and the entities of an
- *   element into one text). Here the DOM is not changed: children() gives the children
- *   of an element as a list where such text is one collapsed item.
+ *   element into one text). Here the document is not changed: children() gives the
+ *   children of an element as a list where such text is one collapsed item.
  * - The nesting does not recurse (see doc/DECISIONS.md): an object or array of an
  *   element is a frame on a stack, with the items still to add and the code that ends it.
- * - Like the xmq printer, a DOM that parse did not make is trimmed like C trims the xml
- *   and html it reads.
  * - Where C prints text that is not a json value, the value is: a comment, text or entity
  *   at the top or in an array ("//":"c" without braces in C) is an object of its own
  *   { "//": "c" }, and several values at the top (C prints them separated by commas, eg
  *   a processing instruction before the root element) are an array.
  */
 
-import { attrParts, entityName, isXmqDocument, nsDecls } from "./marks.js";
-import { XMQPrintState, attributes, doctype_content, element_name, first_child, next_sibling, ns_defs, ns_prefix, trimmed_text } from "./printer.js";
+import { doctype_content, doctype_name } from "./printer.js";
+import { attributes_of, is_comment, is_doctype, is_element, is_entity as is_entity_node, is_pi, ns_decls_of, split_qname,
+         type XAttr, type XElement, type XMQDoc, type XNode } from "./xmqdoc.js";
 
 /** The options of toJson. */
 export interface JsonOptions
 {
-    /** Trim the whitespace like print does (see PrintOptions.trim). */
-    trim?: boolean;
     /**
      * Called with the warnings that xmq prints on stderr, eg when an element name is lost
      * in a json array. Default: no warnings.
@@ -40,21 +37,20 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [key:
 type JsonObject = { [key: string]: JsonValue };
 
 /** An item of the children of an element: a node, or the collapsed text of the children. */
-type Item = Node | { collapsed: string };
+type Item = XNode | { collapsed: string };
 
-/** The state: the trimming of the xmq printer, and the Java fields of the json printer. */
-class JsonState extends XMQPrintState
+/** The Java fields of the json printer. */
+class JsonState
 {
     // The leading and ending nodes, taken from the front like stack_rock in C.
-    pre: Node[] = [];
-    post: Node[] = [];
+    pre: XNode[] = [];
+    post: XNode[] = [];
     pre_post_num_comments_total = 0;
     pre_post_num_comments_used = 0;
     on_warning: ((message: string) => void) | null;
 
-    constructor(o: JsonOptions, trim: boolean)
+    constructor(o: JsonOptions)
     {
-        super({}, trim);
         this.on_warning = o.onWarning ?? null;
     }
 }
@@ -70,41 +66,54 @@ interface Frame
     // The items are added as values of a json array (print_array_nodes), else as members.
     array: boolean;
     target: JsonObject | JsonValue[];
-    container: Node | null;
+    container: XNode | null;
     counters: Map<string, [number, number]>; // name -> [total, used]
     end: (() => void) | null;
 }
 
-function is_node(i: Item): i is Node
+function is_node(i: Item): i is XNode
 {
-    return !("collapsed" in i);
+    return typeof i === "string" || Array.isArray(i);
 }
 
-/** Java JsonPrinter.is_content: a text or cdata node (or a collapsed text), not an entity. */
+/** Java JsonPrinter.is_content: a text node or a collapsed text, not an entity. */
 function is_content(i: Item): boolean
 {
-    if (!is_node(i)) return true;
-    return (i.nodeType === 3 || i.nodeType === 4) && entityName(i) === null;
+    return typeof i === "string" || !is_node(i);
 }
 
-/** Java JsonPrinter.is_entity: the text node of an entity reference. */
+/** Java JsonPrinter.is_entity: an entity reference. */
 function is_entity(i: Item): boolean
 {
-    return is_node(i) && entityName(i) !== null;
+    return is_node(i) && is_entity_node(i);
+}
+
+/** The name of an entity reference item. */
+function entity_name(i: Item): string
+{
+    return (i as XNode[])[1] as string;
 }
 
 /** Java JsonPrinter.element_content: the content of the item itself, null for an element. */
-function element_content(ps: XMQPrintState, i: Item | null): string | null
+function element_content(i: Item | null): string | null
 {
-    if (i === null || !is_content(i)) return null;
-    return is_node(i) ? trimmed_text(ps, i) : i.collapsed;
+    if (i === null) return null;
+    if (typeof i === "string") return i;
+    return is_node(i) ? null : i.collapsed;
+}
+
+/** The element of an item, or null. */
+function element(i: Item): XElement | null
+{
+    return is_node(i) && is_element(i) ? i : null;
 }
 
 /** Java JsonPrinter.attr: the attribute without namespace with the name, eg A, S or _. */
-function attr(i: Item, name: string): Attr | null
+function attr(i: Item, name: string): XAttr | null
 {
-    if (!is_node(i) || i.nodeType !== 1) return null;
-    for (const a of attributes(i as Element)) if (a.name === name) return a;
+    const e = element(i);
+    if (e === null) return null;
+    for (const a of attributes_of(e)) if (a[0] === name) return a;
     return null;
 }
 
@@ -117,10 +126,11 @@ function has_attr(i: Item, name: string): boolean
 /** Java JsonPrinter.has_attr_other_than_AS_ */
 function has_attr_other_than_AS_(i: Item): boolean
 {
-    if (!is_node(i) || i.nodeType !== 1) return false;
-    for (const a of attributes(i as Element))
+    const e = element(i);
+    if (e === null) return false;
+    for (const a of attributes_of(e))
     {
-        if (a.name !== "A" && a.name !== "S" && a.name !== "_") return true;
+        if (a[0] !== "A" && a[0] !== "S" && a[0] !== "_") return true;
     }
     return false;
 }
@@ -128,22 +138,20 @@ function has_attr_other_than_AS_(i: Item): boolean
 /** Java JsonPrinter.has_attributes: attributes, not namespace declarations. */
 function has_attributes(i: Item): boolean
 {
-    return is_node(i) && i.nodeType === 1 && attributes(i as Element).length > 0;
+    const e = element(i);
+    return e !== null && attributes_of(e).length > 0;
 }
 
 /** A part of an attribute value or of the content of an element. */
 type Part = { text: string } | { entity: string };
 
-/** The value parts of an attribute, the parts the parser remembered or the value. */
-function attr_parts(a: Attr): Part[]
+/** The value parts of an attribute. An empty value has no parts, like no value (json null). */
+function attr_parts(a: XAttr): Part[]
 {
-    const parts = attrParts(a);
-    if (parts === null) return [];
-    if (parts !== undefined) return parts;
-    // An empty value has no parts in xml (libxml2 stores no text, json null), like an
-    // attribute without value. The html parser of C stores an empty text (json "").
-    if (a.value === "" && a.ownerDocument?.contentType !== "text/html") return [];
-    return [{ text: a.value }];
+    const v = a[1];
+    if (v === null || v === "") return [];
+    if (typeof v === "string") return [{ text: v }];
+    return v.map(p => typeof p === "string" ? { text: p } : { entity: p[1] });
 }
 
 /**
@@ -151,7 +159,7 @@ function attr_parts(a: Attr): Part[]
  * content of an element: the text with the character entities replaced, or, when it
  * contains an unknown entity, the text with every entity kept as &name;.
  */
-function attribute_value(a: Attr): string
+function attribute_value(a: XAttr): string
 {
     const parts = attr_parts(a);
     const collapsed = collapse_parts(parts);
@@ -165,7 +173,7 @@ function attribute_value(a: Attr): string
  * Java JsonPrinter.attr_value: the value of an attribute where a reference to an entity
  * contributes nothing and a character reference its character.
  */
-function attr_value(a: Attr): string
+function attr_value(a: XAttr): string
 {
     let b = "";
     for (const p of attr_parts(a))
@@ -234,33 +242,31 @@ function decode_entity_ref(name: string): number
 
 /**
  * The children of a node as items (Java: after fixup_json). The text and entities of an
- * element that collapse_text can replace by one text are one collapsed item. A cdata
- * node counts as text: C reads xml without cdata (the cdata is text).
+ * element that collapse_text can replace by one text are one collapsed item.
  */
-function children(ps: XMQPrintState, i: Item): Item[]
+function children(i: Item): Item[]
 {
-    if (!is_node(i)) return [];
-    const list: Item[] = [];
-    for (let c = first_child(ps, i); c !== null; c = next_sibling(ps, c)) list.push(c);
-    if (i.nodeType !== 1) return list;
+    const e = element(i);
+    if (e === null) return [];
+    const list = e.slice(2) as XNode[];
     const parts: Part[] = [];
     for (const c of list)
     {
-        if (is_entity(c)) parts.push({ entity: entityName(c as Node)! });
-        else if (is_content(c)) parts.push({ text: element_content(ps, c)! });
+        if (is_entity(c)) parts.push({ entity: entity_name(c) });
+        else if (is_content(c)) parts.push({ text: element_content(c)! });
         else return list;
     }
     const collapsed = collapse_parts(parts);
     return collapsed !== null ? [{ collapsed }] : list;
 }
 
-/** The name of an element, a pi (its target) or a doctype, else null. */
+/** The name of an element (as written, eg p:a), a pi (its target) or a doctype, else null. */
 function node_name(i: Item): string | null
 {
-    if (!is_node(i)) return null;
-    if (i.nodeType === 1) return element_name(i as Element);
-    if (i.nodeType === 7) return (i as ProcessingInstruction).target;
-    if (i.nodeType === 10) return (i as DocumentType).name;
+    if (!is_node(i) || typeof i === "string") return null;
+    if (is_element(i)) return i[0];
+    if (is_pi(i)) return i[1];
+    if (is_doctype(i)) return doctype_name(i[1]);
     return null;
 }
 
@@ -269,16 +275,14 @@ function local_name(i: Item): string | null
 {
     const n = node_name(i);
     if (n === null) return null;
-    const e = i as Element;
-    if (e.nodeType === 1 && e.prefix !== null && n.startsWith(e.prefix + ":")) return n.substring(e.prefix.length + 1);
-    return n;
+    return element(i) !== null ? split_qname(n)[1] : n;
 }
 
 /** The prefix of an element (Java e.ns().prefix()), or null. */
 function prefix_of(i: Item): string | null
 {
-    const e = i as Element;
-    return is_node(i) && e.nodeType === 1 && e.prefix !== null && element_name(e).startsWith(e.prefix + ":") ? e.prefix : null;
+    const e = element(i);
+    return e !== null ? split_qname(e[0])[0] : null;
 }
 
 /**
@@ -287,18 +291,10 @@ function prefix_of(i: Item): string | null
  */
 function name(i: Item): string | null
 {
-    if (!is_node(i)) return "text";
-    if (is_entity(i)) return entityName(i);
-    switch (i.nodeType)
-    {
-    case 3:
-    case 4:
-        return "text";
-    case 8:
-        return "comment";
-    default:
-        return local_name(i);
-    }
+    if (is_content(i)) return "text";
+    if (is_entity(i)) return entity_name(i);
+    if (is_comment(i as XNode)) return "comment";
+    return local_name(i);
 }
 
 /** JsonParser.is_jnumber of the whole string, like json_is_number. */
@@ -396,11 +392,11 @@ function number_value(content: string): JsonValue
 }
 
 /** Java JsonPrinter.print_value: the value of the items of a key = value element. */
-function value_of_items(ps: JsonState, items: Item[], force_string: boolean): JsonValue
+function value_of_items(items: Item[], force_string: boolean): JsonValue
 {
     // An element without content, eg _(S) in an array, is the empty string.
     if (items.length === 0) return "";
-    const content = element_content(ps, items[0]);
+    const content = element_content(items[0]);
     if (items.length === 1 && !force_string && content !== null && (is_number(content) || is_keyword(content)))
     {
         // A number or a keyword, 123 true false null
@@ -411,8 +407,8 @@ function value_of_items(ps: JsonState, items: Item[], force_string: boolean): Js
     let v = "";
     for (const node of items)
     {
-        if (is_entity(node)) v += "&" + entityName(node as Node)! + ";";
-        else v += element_content(ps, node) ?? "";
+        if (is_entity(node)) v += "&" + entity_name(node) + ";";
+        else v += element_content(node) ?? "";
     }
     return v;
 }
@@ -440,25 +436,16 @@ function element_key(node: Item, total: number, used: number): string
 /** Java JsonPrinter.print_attributes: the attributes as _name members, the namespace declarations as _xmlns. */
 function add_attributes(node: Item, o: JsonObject): void
 {
-    if (!is_node(node) || node.nodeType !== 1) return;
-    for (const a of attributes(node as Element))
+    const e = element(node);
+    if (e === null) return;
+    for (const a of attributes_of(e))
     {
         // The _ attribute holds the element name when it is not a valid xml name.
-        if (a.name === "_") continue;
-        o["_" + a.name] = attr_parts(a).length > 0 ? attribute_value(a) : null;
+        if (a[0] === "_") continue;
+        o["_" + a[0]] = attr_parts(a).length > 0 ? attribute_value(a) : null;
     }
-    // The declarations that the parser remembered, with the undeclared prefixes (null).
-    const decls = nsDecls(node as Element);
-    if (decls !== undefined)
-    {
-        for (const d of decls) o["_xmlns" + (d.prefix !== null ? ":" + d.prefix : "")] = d.uri;
-        return;
-    }
-    for (const ns of ns_defs(node as Element))
-    {
-        const prefix = ns_prefix(ns);
-        o["_xmlns" + (prefix !== null ? ":" + prefix : "")] = ns.value;
-    }
+    // The declarations, a prefix that is used but never declared has null.
+    for (const d of ns_decls_of(e)) o["_" + d[0]] = d[1] as string | null;
 }
 
 /** Java JsonPrinter.print_comment_node: the key of a comment. */
@@ -495,20 +482,20 @@ function add(target: JsonObject | JsonValue[], key: string, value: JsonValue): v
  * element of the object) or, with container null, as a value to the array (at the top or
  * in a json array). Returns the frame of a new object or array, whose items are added later.
  */
-function add_node(ps: JsonState, f: Frame, container: Node | null, node: Item, total: number, used: number): Frame | null
+function add_node(ps: JsonState, f: Frame, container: XNode | null, node: Item, total: number, used: number): Frame | null
 {
     // A comment, text or entity is a member, at the top or in an array an object of its own.
     let pair: [string, JsonValue] | null = null;
-    if (is_node(node) && node.nodeType === 8) pair = [comment_key(false, total, used), trimmed_text(ps, node) ?? ""];
-    else if (is_content(node)) pair = ["|" + (total > 1 ? "[" + used + "]" : ""), element_content(ps, node)!];
-    else if (is_entity(node)) pair = ["&", "&" + entityName(node as Node)! + ";"];
+    if (is_node(node) && is_comment(node)) pair = [comment_key(false, total, used), node[1]];
+    else if (is_content(node)) pair = ["|" + (total > 1 ? "[" + used + "]" : ""), element_content(node)!];
+    else if (is_entity(node)) pair = ["&", "&" + entity_name(node) + ";"];
     if (pair !== null)
     {
         if (container !== null) add(f.target, pair[0], pair[1]);
         else add(f.target, "", { [pair[0]]: pair[1] });
         return null;
     }
-    const kids = children(ps, node);
+    const kids = children(node);
     if (kids.length === 0 && container !== null)
     {
         add(f.target, element_key(node, total, used), leaf_value(node));
@@ -518,7 +505,7 @@ function add_node(ps: JsonState, f: Frame, container: Node | null, node: Item, t
     if (is_key_value_node(kids) && (!has_attributes(node) || !has_attr_other_than_AS_(node)))
     {
         // Java print_key_node.
-        add(f.target, key, value_of_items(ps, kids, has_attr(node, "S")));
+        add(f.target, key, value_of_items(kids, has_attr(node, "S")));
         return null;
     }
     if (has_attr(node, "A"))
@@ -543,8 +530,8 @@ function add_node(ps: JsonState, f: Frame, container: Node | null, node: Item, t
     while (container === null && ps.pre.length > 0)
     {
         const n = ps.pre.shift()!;
-        if (n.nodeType === 10) o["!DOCTYPE"] = doctype_content(ps, n as DocumentType);
-        else o[comment_key(true, ps.pre_post_num_comments_total, ps.pre_post_num_comments_used++)] = trimmed_text(ps, n) ?? "";
+        if (is_doctype(n)) o["!DOCTYPE"] = doctype_content(n[1]);
+        else o[comment_key(true, ps.pre_post_num_comments_total, ps.pre_post_num_comments_used++)] = (n as XNode[])[1] as string;
     }
     const n = local_name(node);
     if (container === null && n !== null && n !== "_")
@@ -554,18 +541,18 @@ function add_node(ps: JsonState, f: Frame, container: Node | null, node: Item, t
         o["_"] = element_key(node, total, used);
     }
     add_attributes(node, o);
-    return object_frame(node as Node, kids, o, () =>
+    return object_frame(node as XNode, kids, o, () =>
     {
         while (container === null && ps.post.length > 0)
         {
             const c = ps.post.shift()!;
-            o[comment_key(true, ps.pre_post_num_comments_total, ps.pre_post_num_comments_used++)] = trimmed_text(ps, c) ?? "";
+            o[comment_key(true, ps.pre_post_num_comments_total, ps.pre_post_num_comments_used++)] = (c as XNode[])[1] as string;
         }
     });
 }
 
 /** Java JsonPrinter.print_object_nodes: a frame that adds the items as members of the object. */
-function object_frame(container: Node | null, items: Item[], target: JsonObject | JsonValue[], end: (() => void) | null): Frame
+function object_frame(container: XNode | null, items: Item[], target: JsonObject | JsonValue[], end: (() => void) | null): Frame
 {
     const counters = new Map<string, [number, number]>();
     for (const i of items)
@@ -596,10 +583,10 @@ function object_step(ps: JsonState, f: Frame, i: Item): Frame | null
 function array_step(ps: JsonState, f: Frame, i: Item): Frame | null
 {
     const force_string = has_attr(i, "S");
-    const c = element_content(ps, i);
+    const c = element_content(i);
     if (force_string || (c !== null && (is_number(c) || is_keyword(c))))
     {
-        add(f.target, "", value_of_items(ps, children(ps, i), force_string));
+        add(f.target, "", value_of_items(children(i), force_string));
         return null;
     }
     return add_node(ps, f, null, i, 1, 0);
@@ -607,44 +594,32 @@ function array_step(ps: JsonState, f: Frame, i: Item): Frame | null
 
 /**
  * Java JsonPrinter.toJson: the value of a document, the leading doctype and comments and
- * the ending comments are members of the root object. A node that is not a document or
- * fragment is converted as if it were the only node of a document.
+ * the ending comments are members of the root object.
  */
-export function json_value(node: Node, options: JsonOptions): JsonValue | undefined
+export function json_value(doc: XMQDoc, options: JsonOptions): JsonValue | undefined
 {
-    const doc = node.nodeType === 9 ? node as Document : node.ownerDocument;
-    const ps = new JsonState(options, options.trim ?? !isXmqDocument(doc));
-    if (node.nodeType === 2) throw new Error("libxmq: an attribute cannot be converted to json, convert its element");
-    const top = node.nodeType === 9 || node.nodeType === 11;
-    const nodes: Node[] = [];
-    if (top)
-    {
-        for (let c = first_child(ps, node); c !== null; c = next_sibling(ps, c)) nodes.push(c);
-    }
-    else nodes.push(node);
+    const ps = new JsonState(options);
+    const nodes = doc.nodes_;
     if (nodes.length === 0) return undefined;
     let first = 0;
     let last = nodes.length - 1;
-    if (top)
+    let k;
+    for (k = first; k < last; k++)
     {
-        let k;
-        for (k = first; k < last; k++)
-        {
-            const n = nodes[k];
-            if (n.nodeType !== 10 && n.nodeType !== 8) break;
-            ps.pre.push(n);
-            if (n.nodeType === 8) ps.pre_post_num_comments_total++;
-        }
-        first = k;
-        for (k = last; k > first; k--)
-        {
-            const n = nodes[k];
-            if (n.nodeType !== 8) break;
-            ps.post.push(n);
-            ps.pre_post_num_comments_total++;
-        }
-        last = k;
+        const n = nodes[k];
+        if (!is_doctype(n) && !is_comment(n)) break;
+        ps.pre.push(n);
+        if (is_comment(n)) ps.pre_post_num_comments_total++;
     }
+    first = k;
+    for (k = last; k > first; k--)
+    {
+        const n = nodes[k];
+        if (!is_comment(n)) break;
+        ps.post.push(n);
+        ps.pre_post_num_comments_total++;
+    }
+    last = k;
 
     // The values at the top, print_object_nodes(ps, null, first, last), without recursion.
     const values: JsonValue[] = [];

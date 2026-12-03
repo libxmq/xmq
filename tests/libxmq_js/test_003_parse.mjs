@@ -1,33 +1,22 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
-// Parse xmq into a W3C DOM (@xmldom/xmldom) with libxmq for javascript and compare the
-// DOM with the one of the C xmq: xmq --xmq FILE to-xml is parsed with the xmldom
-// DOMParser, and both DOMs are compared as a structural dump (names, namespaces,
-// attributes in order, text with the entities as &name;, comments, pis, doctype name).
-// When C rejects the input, javascript must reject it with the same message.
+// Parse xmq with libxmq for javascript and check that it accepts what the C xmq accepts,
+// and rejects the rest with the same message: xmq --xmq FILE to-xmq. The document is
+// opaque, what it holds is compared with C by test_005_print and test_008_json.
 //
 // The inputs are those of inputs.mjs: the xmq files and the START sections of the tests,
-// also those that are not xmq (then both reject them). Every case is classified into OUTPUT/parse_results.txt:
-//   SAME          the same DOM
+// also those that are not xmq (then both reject them). Every case is classified into
+// OUTPUT/parse_results.txt:
+//   SAME          both accept it
 //   REJECT_SAME   both reject it with the same message
-//   ROOT_SAME     more than one root element or text outside of it: a W3C Document cannot
-//                 hold it and parse throws XMQDomError, but with the implicit root option
-//                 root: "root" it gives the same DOM as xmq --root=root --xmq FILE to-xml
-//   ROOT_NOT_ENOUGH  parse throws XMQDomError also with the root option: the implicit root is
-//                 only created when the first node is an element (not after a comment or a
-//                 quote, not for xmq without elements), and not around the elements after
-//                 a first element named root. C does the same, it prints the same top level
-//                 nodes with --root=root, so this is not a difference (see doc/TODO.md).
-//   DIFF, REJECT_DIFF, ONLY_C_REJECTS, ONLY_JS_REJECTS
+//   EMBEDDED_XML  C accepts it, javascript rejects it with "this feature was excluded when
+//                 xmq was built": it has embedded xml (<...>), which libxmq for javascript
+//                 does not support (doc/DECISIONS.md D23)
 //   C_NOT_XMQ     the content looks like xml or json, xmq --xmq rejects it with the error
 //                 "xmq: FILE: expected xmq source" (a forced type must match the detected
 //                 one). parse has no content detection, it reads any text as xmq, so there
 //                 is no C result to compare with; only the message of C is checked.
-// Skipped, with the reason:
-//   SKIP_C_XML_UNREADABLE  the xml that C prints cannot be read by the xmldom DOMParser,
-//                      eg a namespace prefix that is never declared, so there is no C DOM.
-// The test fails on any case that is not SAME, REJECT_SAME, ROOT_SAME, ROOT_NOT_ENOUGH, C_NOT_XMQ or skipped,
-// unless it is listed with the reason in tests/libxmq_js/parse_expected_differences.txt
-// (name|class|reason).
+//   REJECT_DIFF, ONLY_C_REJECTS, ONLY_JS_REJECTS
+// The test fails on any case that is not SAME, REJECT_SAME, EMBEDDED_XML or C_NOT_XMQ.
 //   node tests/libxmq_js/test_003_parse.mjs build/libxmq_js/package OUTPUT_DIR
 // The xmq binary is $XMQ, default build/default/release/xmq.
 import { spawnSync } from "node:child_process";
@@ -35,41 +24,12 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { xmq_inputs } from "./inputs.mjs";
-import { dump } from "./dom_dump.mjs";
 
 const require = createRequire(import.meta.url);
 const pkg = path.resolve(process.argv[2]);
 const output = path.join(path.resolve(process.argv[3]), "parse");
 const xmq = process.env.XMQ || "build/default/release/xmq";
 const lib = require(path.join(pkg, "cjs/index.js"));
-const xmldom = require("@xmldom/xmldom");
-const dom = new xmldom.DOMImplementation();
-
-// The xml parser for embedded xml in xmq and for the C output: unknown entities are kept
-// as the text &name; (xmldom reports them as errors, they are not errors here).
-function xml_parser(strict)
-{
-    return new xmldom.DOMParser({
-        onError: (level, msg) =>
-        {
-            if (level === "warning") return;
-            if (/entity not found/.test(msg)) return;
-            if (strict) throw new Error(msg);
-        },
-    });
-}
-
-const expected_diffs = new Map();
-const ed_file = "tests/libxmq_js/parse_expected_differences.txt";
-if (fs.existsSync(ed_file))
-{
-    for (const l of fs.readFileSync(ed_file, "utf8").split("\n"))
-    {
-        if (l === "" || l.startsWith("#")) continue;
-        const [name, cls] = l.split("|");
-        expected_diffs.set(name, cls);
-    }
-}
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
@@ -80,39 +40,25 @@ for (const [name, text] of xmq_inputs())
 {
     const file = path.join(output, name.replace(/[\/]/g, "_") + ".xmq");
     fs.writeFileSync(file, text);
-    let c = spawnSync(xmq, ["--xmq", file, "to-xml"], { encoding: "utf8" });
-    let js = null, js_error = null, root = false, not_enough = false;
+    const c = spawnSync(xmq, ["--xmq", file, "to-xmq"], { encoding: "utf8" });
+    let js_error = null;
     try
     {
-        js = lib.parse(text, { dom, source: file, xmlParser: xml_parser(true) });
+        lib.parse(text, { source: file });
     }
     catch (e)
     {
-        if (e instanceof lib.XMQDomError)
-        {
-            root = true;
-            c = spawnSync(xmq, ["--root=root", "--xmq", file, "to-xml"], { encoding: "utf8" });
-            try
-            {
-                js = lib.parse(text, { dom, source: file, xmlParser: xml_parser(true), root: "root" });
-            }
-            catch (e2)
-            {
-                if (!(e2 instanceof lib.XMQDomError)) throw e2;
-                not_enough = true;
-            }
-        }
-        else js_error = e;
+        js_error = e;
     }
+    const cmsg = c.stderr.replace(/\n+$/, "");
     let cls, detail = "";
-    if (c.status !== 0 && / expected xmq source$/.test(c.stderr.replace(/\n+$/, "")))
+    if (c.status !== 0 && / expected xmq source$/.test(cmsg))
     {
-        cls = c.stderr.replace(/\n+$/, "") === "xmq: " + file + ": expected xmq source" ? "C_NOT_XMQ" : "DIFF";
+        cls = cmsg === "xmq: " + file + ": expected xmq source" ? "C_NOT_XMQ" : "DIFF";
         if (cls === "DIFF") detail = "C:\n" + c.stderr;
     }
     else if (c.status !== 0)
     {
-        const cmsg = c.stderr.replace(/\n+$/, "");
         if (js_error instanceof lib.XMQParseError)
         {
             cls = js_error.message === cmsg ? "REJECT_SAME" : "REJECT_DIFF";
@@ -124,6 +70,10 @@ for (const [name, text] of xmq_inputs())
             detail = "C:\n" + cmsg + (js_error ? "\nJS: " + js_error.message : "");
         }
     }
+    else if (js_error instanceof lib.XMQParseError && js_error.code === lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    {
+        cls = "EMBEDDED_XML";
+    }
     else if (js_error !== null)
     {
         cls = "ONLY_JS_REJECTS";
@@ -131,42 +81,11 @@ for (const [name, text] of xmq_inputs())
     }
     else
     {
-        // The C xml without its xml declaration.
-        const xml = c.stdout.replace(/^<\?xml[^>]*\?>\n?/, "");
-        let cdoc;
-        try
-        {
-            cdoc = xml_parser(true).parseFromString(xml, "text/xml");
-        }
-        catch (e)
-        {
-            cdoc = null;
-        }
-        if (not_enough)
-        {
-            // C has the same nodes at the top level, so its xml is not a document either.
-            cls = cdoc === null ? "ROOT_NOT_ENOUGH" : "DIFF";
-            if (cdoc !== null) detail = "C gives a single root with --root=root, JS throws XMQDomError";
-        }
-        else if (cdoc === null)
-        {
-            cls = "SKIP_C_XML_UNREADABLE";
-        }
-        else
-        {
-            const a = [], b = [];
-            dump(cdoc, 0, a);
-            dump(js, 0, b);
-            const same = a.join("\n") === b.join("\n");
-            cls = same ? (root ? "ROOT_SAME" : "SAME") : "DIFF";
-            if (!same) detail = "C:\n" + a.join("\n") + "\nJS:\n" + b.join("\n");
-        }
+        cls = "SAME";
     }
     counts[cls] = (counts[cls] ?? 0) + 1;
     results.push(cls + " " + name);
-    const ok = cls === "SAME" || cls === "REJECT_SAME" || cls === "ROOT_SAME" || cls === "ROOT_NOT_ENOUGH" || cls === "C_NOT_XMQ" || cls.startsWith("SKIP_") ||
-        expected_diffs.get(name) === cls;
-    if (!ok)
+    if (cls !== "SAME" && cls !== "REJECT_SAME" && cls !== "EMBEDDED_XML" && cls !== "C_NOT_XMQ")
     {
         failures.push(name);
         fs.writeFileSync(path.join(output, name.replace(/[\/]/g, "_") + ".diff"), detail + "\n");

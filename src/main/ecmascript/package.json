@@ -1,7 +1,7 @@
 {
     "name": "libxmq",
     "version": "0.1.0",
-    "description": "Parse xmq into a W3C DOM, print a DOM as xmq and convert it to json, in the browser and in node.",
+    "description": "Parse, format, syntax color and tokenize xmq for editors, and convert it to json, in the browser and in node. No dependencies.",
     "type": "module",
     "main": "./cjs/index.js",
     "module": "./esm/index.js",
@@ -34,6 +34,13 @@
     },
     "author": "Fredrik Öhrström",
     "license": "MIT",
+    "keywords": [
+        "xmq",
+        "formatter",
+        "syntax highlighting",
+        "tokenizer",
+        "editor"
+    ],
     "bugs": {
         "url": "https://github.com/libxmq/xmq/issues"
     },

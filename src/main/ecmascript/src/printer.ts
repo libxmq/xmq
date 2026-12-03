@@ -1,7 +1,7 @@
 /* libxmq - Copyright (C) 2023-2026 Fredrik Öhrström (spdx: MIT) */
 
 /**
- * Printing a W3C DOM as xmq. A port of the Java XMQPrinter and XMQPrintState (a port of
+ * Printing an XMQDoc as xmq. A port of the Java XMQPrinter and XMQPrintState (a port of
  * the printer of the C xmq.c), with a `// Java name` comment on every function. It is
  * not a complete port:
  * - Of the colors and the rendering only the html rendering is ported (print_rendered,
@@ -10,23 +10,14 @@
  *   none.
  * - print_nodes does not recurse into the elements, it keeps its own stack, since the
  *   stack of node and the browsers is too small for 10000 nested elements.
- * A DOM that was not parsed from xmq, eg the DOM of a browser page, is printed trimmed,
- * like C trims the xml and html it reads (xmqTrimWhitespace, Java XmlTrim): the DOM is
- * not changed, the printer skips the whitespace only text and prints the text without
- * its incidental indentation (see trimmed_text). The elements of an html document are
- * printed with their localName, a browser has the nodeName in upper case.
- * The W3C DOM has no entity reference nodes: the text nodes that the xmq parser created
- * for entities (entityName) are printed as entities, and the attribute values with
- * entities or without a value use the parts the parser remembered (attrParts).
+ * - The nodes are those of an XMQDoc (xmqdoc.ts): a node is found by its list (the
+ *   top level nodes, or an element whose children start at index 2) and its index.
  */
 
-import { potentially_add_leading_ending_space } from "./dom.js";
-import { attrParts, doctypeText, entityName, isXmqDocument } from "./marks.js";
+import { potentially_add_leading_ending_space } from "./parse.js";
 import { XMQColor, XMQTheme } from "./theme.js";
-import { unQuote } from "./trim.js";
-
-const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
-const XHTML_NS = "http://www.w3.org/1999/xhtml";
+import { attributes_of, is_comment, is_doctype, is_element, is_entity, is_pi, is_text, ns_decls_of, split_qname,
+         type XAttr, type XElement, type XMQDoc, type XNode } from "./xmqdoc.js";
 
 /** The options of print, like the to-xmq options of the xmq command line. */
 export interface PrintOptions
@@ -46,14 +37,6 @@ export interface PrintOptions
     escapeTabs?: boolean;
     /** Use double quotes when single and double quotes are equally good (--prefer-double-quotes). */
     preferDoubleQuotes?: boolean;
-    /**
-     * Trim the whitespace like xmq does when it reads xml or html (the default --trim):
-     * skip the text nodes with only whitespace, remove the incidental indentation of the
-     * text and the comments, and the leading and ending spaces of the comments. The DOM
-     * is not changed. The default is to trim, unless the document was parsed from xmq by
-     * this library (xmq is never trimmed by C either).
-     */
-    trim?: boolean;
 }
 
 /** Java XMQPrinter.Level, C Level. */
@@ -93,13 +76,9 @@ export class XMQPrintState
     escape_non_7bit: boolean;
     escape_tabs: boolean;
     prefer_double_quotes: boolean;
-    // Print as trimmed, the trimmed text of the text and comment nodes, null if skipped.
-    trim: boolean;
-    trimmed = new Map<Node, string | null>();
 
-    constructor(o: PrintOptions, trim: boolean)
+    constructor(o: PrintOptions)
     {
-        this.trim = trim;
         this.compact = o.compact ?? false;
         this.indent_amount = o.indent ?? 4;
         // Like the C xmq, the compact form always escapes the newlines.
@@ -126,132 +105,6 @@ function char_count(c: number): number
 export function write(ps: XMQPrintState, s: string | null): void
 {
     if (s !== null) ps.buffer += s;
-}
-
-/**
- * The text of a text, cdata or comment node as it is printed: with trimming the text as C
- * xmqTrimWhitespace leaves it (trim_text_node, Java XmlTrim.trim_text_node), or null if
- * C removes the node. The entity text nodes of the xmq parser are never trimmed.
- */
-export function trimmed_text(ps: XMQPrintState, n: Node): string | null
-{
-    const data = merged_data(n);
-    if (!ps.trim || entityName(n) !== null) return data;
-    const cached = ps.trimmed.get(n);
-    if (cached !== undefined) return cached;
-    const t = trim_content(data, n.nodeType === 8);
-    ps.trimmed.set(n, t);
-    return t;
-}
-
-/** A text or cdata node that is not the text node of an entity. */
-function is_plain_text(n: Node | null): boolean
-{
-    return n !== null && (n.nodeType === 3 || n.nodeType === 4) && entityName(n) === null;
-}
-
-/**
- * The data of a node. Adjacent text and cdata nodes are one text, like in the DOM of C
- * (libxml2 merges adjacent text, and xml is read with NOCDATA, a cdata section is text):
- * the first node of such a run has the text of the whole run, the others are skipped.
- * xmq has no cdata, so nothing is lost.
- */
-function merged_data(n: Node): string
-{
-    const data = (n as CharacterData).data;
-    if (!is_plain_text(n) || !is_plain_text(n.nextSibling)) return data;
-    let t = data;
-    for (let c = n.nextSibling; is_plain_text(c); c = c!.nextSibling) t += (c as CharacterData).data;
-    return t;
-}
-
-/** C trim_text_node: the trimmed text of a text or a comment, or null if it is removed. */
-function trim_content(data: string, is_comment: boolean): string | null
-{
-    // We remove any all whitespace node.
-    if (/^[ \t\n\r]*$/.test(data)) return null;
-    let start = 0;
-    let stop = data.length;
-    if (is_comment)
-    {
-        // For comments we always remove leading and ending spaces.
-        while (start < stop && data.charAt(start) === " ") start++;
-        while (stop > start && data.charAt(stop - 1) === " ") stop--;
-    }
-    // Remove the incidental indentation, like xmq_un_quote(start, stop, false, false).
-    const t = unQuote(data, start, stop, false, false);
-    return t === "" ? null : t;
-}
-
-/**
- * True if the node is not printed: it is removed by the trimming, it is merged into the
- * text before it (see merged_data), or it is whitespace directly in a document. A W3C Document cannot have text (xmldom keeps the whitespace
- * between the top level nodes as text, a browser does not), C has none either.
- */
-export function skipped(ps: XMQPrintState, n: Node): boolean
-{
-    const k = n.nodeType;
-    if (k !== 3 && k !== 4 && k !== 8) return false;
-    // Merged into the text of a previous text or cdata node.
-    if (is_plain_text(n) && is_plain_text(n.previousSibling)) return true;
-    if (k !== 8 && n.parentNode !== null && n.parentNode.nodeType === 9 && /^[ \t\n\r]*$/.test((n as CharacterData).data)) return true;
-    return ps.trim && trimmed_text(ps, n) === null;
-}
-
-/** The first child that is printed. */
-export function first_child(ps: XMQPrintState, n: Node): Node | null
-{
-    let c = n.firstChild;
-    while (c !== null && skipped(ps, c)) c = c.nextSibling;
-    return c;
-}
-
-/** The next sibling that is printed. */
-export function next_sibling(ps: XMQPrintState, n: Node): Node | null
-{
-    let c = n.nextSibling;
-    while (c !== null && skipped(ps, c)) c = c.nextSibling;
-    return c;
-}
-
-/** The previous sibling that is printed. */
-export function prev_sibling(ps: XMQPrintState, n: Node): Node | null
-{
-    let c = n.previousSibling;
-    while (c !== null && skipped(ps, c)) c = c.previousSibling;
-    return c;
-}
-
-/** The last child that is printed. */
-export function last_child(ps: XMQPrintState, n: Node): Node | null
-{
-    let c = n.lastChild;
-    while (c !== null && skipped(ps, c)) c = c.previousSibling;
-    return c;
-}
-
-/**
- * The name of an element as xmq prints it, prefix:name. An html element (in the xhtml
- * namespace without a prefix) has its localName, the nodeName is in upper case in the
- * html document of a browser.
- */
-export function element_name(e: Element): string
-{
-    return e.namespaceURI === XHTML_NS && e.prefix === null && e.localName !== null ? e.localName : e.nodeName;
-}
-
-/**
- * The namespace prefix and the local name of an element or attribute, as C has them: the
- * prefix of the W3C DOM, or in a document that parse made, the prefix of a name with an
- * undeclared prefix (p:a without xmlns:p, no namespace in the W3C DOM).
- */
-function split_name(n: Element | Attr): [string | null, string]
-{
-    const name = n.nodeType === 1 ? element_name(n as Element) : n.nodeName;
-    if (n.prefix !== null && n.localName !== null) return [n.prefix, n.localName];
-    const colon = name.indexOf(":");
-    if (colon > 0 && n.ownerDocument !== null && isXmqDocument(n.ownerDocument)) return [name.substring(0, colon), name.substring(colon + 1)];
-    return [null, name];
 }
 
 /** Java XMQPrinter.is_unicode_whitespace: nbsp and the en/em quads and spaces. */
@@ -505,56 +358,28 @@ function check_space_before_closing_brace(ps: XMQPrintState): void
     }
 }
 
-/**
- * True if the attribute is a namespace declaration, xmlns or xmlns:prefix in the xmlns
- * namespace (Java keeps them apart from the attributes, as nsDefs). In an html document an
- * xmlns attribute has no namespace, it is an attribute like any other, also in C.
- */
-function is_ns_declaration(a: Attr): boolean
+/** The namespace declarations that are printed, not those of a prefix that is never declared. */
+function printed_ns_decls(e: XElement): XAttr[]
 {
-    return a.namespaceURI === XMLNS_NS;
-}
-
-/** The attributes of an element that are not namespace declarations (Java XmlElement.attributes). */
-export function attributes(e: Element): Attr[]
-{
-    const r: Attr[] = [];
-    for (let i = 0; i < e.attributes.length; i++)
-    {
-        const a = e.attributes[i];
-        if (!is_ns_declaration(a)) r.push(a);
-    }
-    return r;
-}
-
-/** The namespace declarations of an element (Java XmlElement.nsDefs). */
-export function ns_defs(e: Element): Attr[]
-{
-    const r: Attr[] = [];
-    for (let i = 0; i < e.attributes.length; i++)
-    {
-        const a = e.attributes[i];
-        if (is_ns_declaration(a)) r.push(a);
-    }
-    return r;
+    return ns_decls_of(e).filter(a => a[1] !== null);
 }
 
 /** The prefix of a namespace declaration, null for xmlns (Java XmlNs.prefix). */
-export function ns_prefix(a: Attr): string | null
+function ns_prefix(a: XAttr): string | null
 {
-    return a.name.startsWith("xmlns:") ? a.name.substring(6) : null;
+    return a[0].startsWith("xmlns:") ? a[0].substring(6) : null;
 }
 
 /** Java XMQPrinter.find_attr_key_max_u_width */
-function find_attr_key_max_u_width(element: Element): number
+function find_attr_key_max_u_width(element: XElement): number
 {
     let max = 0;
-    for (const a of attributes(element))
+    for (const a of attributes_of(element))
     {
-        const len = u_len(a.name);
+        const len = u_len(a[0]);
         if (len > max) max = len;
     }
-    for (const ns of ns_defs(element))
+    for (const ns of printed_ns_decls(element))
     {
         const prefix = ns_prefix(ns);
         const len = 5 + (prefix !== null ? u_len(prefix) + 1 : 0);
@@ -564,9 +389,9 @@ function find_attr_key_max_u_width(element: Element): number
 }
 
 /** Java XMQPrinter.has_printable_namespace_defs */
-function has_printable_namespace_defs(element: Element): boolean
+function has_printable_namespace_defs(element: XElement): boolean
 {
-    return ns_defs(element).length > 0;
+    return printed_ns_decls(element).length > 0;
 }
 
 /** Java XMQPrinter.u_len: the number of unicode code points. */
@@ -582,18 +407,18 @@ function u_len(s: string): number
 }
 
 /** Java XMQPrinter.print_attributes */
-function print_attributes(ps: XMQPrintState, element: Element): void
+function print_attributes(ps: XMQPrintState, element: XElement): void
 {
     let max = 0;
     if (!ps.compact) max = find_attr_key_max_u_width(element);
 
     const line_indent = ps.line_indent;
     ps.line_indent = ps.current_indent;
-    for (const a of attributes(element))
+    for (const a of attributes_of(element))
     {
         print_attribute(ps, a, max);
     }
-    for (const ns of ns_defs(element))
+    for (const ns of printed_ns_decls(element))
     {
         print_namespace_declaration(ps, ns, max);
     }
@@ -601,16 +426,15 @@ function print_attributes(ps: XMQPrintState, element: Element): void
 }
 
 /**
- * The value of an attribute as parts (Java: the children of the XmlAttr), the parts that
- * the parser remembered, or the value as one text. An empty value has no parts, like an
- * attribute without a value: both print as a key only, as in C.
+ * The value of an attribute as parts (Java: the children of the XmlAttr). An empty value
+ * has no parts, like an attribute without a value: both print as a key only, as in C.
  */
-function attr_value_parts(a: Attr): ValuePart[]
+function attr_value_parts(a: XAttr): ValuePart[]
 {
-    const parts = attrParts(a);
-    if (parts === null) return [];
-    if (parts !== undefined) return parts;
-    return a.value === "" ? [] : [{ text: a.value }];
+    const v = a[1];
+    if (v === null || v === "") return [];
+    if (typeof v === "string") return [{ text: v }];
+    return v.map(p => typeof p === "string" ? { text: p } : { entity: p[1] });
 }
 
 /** Java XMQPrinter.is_single_empty_text_node */
@@ -620,11 +444,11 @@ function is_single_empty_text_node(p: ValuePart): boolean
 }
 
 /** Java XMQPrinter.print_attribute */
-function print_attribute(ps: XMQPrintState, a: Attr, align: number): void
+function print_attribute(ps: XMQPrintState, a: XAttr, align: number): void
 {
     check_space_before_attribute(ps);
 
-    const [prefix, key] = split_name(a);
+    const [prefix, key] = split_qname(a[0]);
     const total_u_len = u_len(key) + (prefix !== null ? u_len(prefix) + 1 : 0);
 
     if (prefix !== null)
@@ -645,7 +469,7 @@ function print_attribute(ps: XMQPrintState, a: Attr, align: number): void
 }
 
 /** Java XMQPrinter.print_namespace_declaration */
-function print_namespace_declaration(ps: XMQPrintState, ns: Attr, align: number): void
+function print_namespace_declaration(ps: XMQPrintState, ns: XAttr, align: number): void
 {
     check_space_before_attribute(ps);
 
@@ -661,7 +485,7 @@ function print_namespace_declaration(ps: XMQPrintState, ns: Attr, align: number)
         print_utf8(ps, ns_color, prefix);
     }
 
-    const v = ns.value;
+    const v = ns[1] as string;
     if (!ps.compact) print_white_spaces(ps, 1 + align - total_u_len);
     print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
@@ -669,11 +493,11 @@ function print_namespace_declaration(ps: XMQPrintState, ns: Attr, align: number)
 }
 
 /** Java XMQPrinter.print_content_node */
-function print_content_node(ps: XMQPrintState, node: CharacterData): void
+function print_content_node(ps: XMQPrintState, text: string): void
 {
     // Do NOT trim: leading and ending spaces can be part of the value,
     // ie. key = ' x y z '
-    print_value_string(ps, trimmed_text(ps, node)!, Level.XMQ, false);
+    print_value_string(ps, text, Level.XMQ, false);
 }
 
 /** Java XMQPrinter.print_entity_node: prints &name; */
@@ -1687,7 +1511,7 @@ function print_value(ps: XMQPrintState, parts: ValuePart[], level: Level): void
 }
 
 /** Java XMQPrinter.print_element_name_and_attributes */
-function print_element_name_and_attributes(ps: XMQPrintState, node: Element): number
+function print_element_name_and_attributes(ps: XMQPrintState, node: XElement): number
 {
     const ns_color = XMQColor.COLOR_element_ns;
     let key_color = XMQColor.COLOR_element_key;
@@ -1696,7 +1520,7 @@ function print_element_name_and_attributes(ps: XMQPrintState, node: Element): nu
     check_space_before_key(ps);
 
     // The prefix and name, also for an undeclared prefix.
-    const [prefix, name] = split_name(node);
+    const [prefix, name] = split_qname(node[0]);
     const total_u_len = u_len(name) + (prefix !== null ? u_len(prefix) + 1 : 0);
 
     if (prefix !== null)
@@ -1710,10 +1534,10 @@ function print_element_name_and_attributes(ps: XMQPrintState, node: Element): nu
         print_utf8(ps, XMQColor.COLOR_ns_colon, ":");
     }
 
-    const c = is_key_value_node(ps, node) && attributes(node).length === 0 ? key_color : name_color;
+    const c = is_key_value_node(node) && attributes_of(node).length === 0 ? key_color : name_color;
     print_utf8(ps, c, name);
 
-    if (attributes(node).length > 0 || has_printable_namespace_defs(node))
+    if (attributes_of(node).length > 0 || has_printable_namespace_defs(node))
     {
         print_utf8(ps, XMQColor.COLOR_apar_left, "(");
         print_attributes(ps, node);
@@ -1723,20 +1547,19 @@ function print_element_name_and_attributes(ps: XMQPrintState, node: Element): nu
 }
 
 /** The children of a key = value element as value parts. */
-function child_value_parts(ps: XMQPrintState, node: Element): ValuePart[]
+function child_value_parts(node: XElement): ValuePart[]
 {
     const parts: ValuePart[] = [];
-    for (let c = first_child(ps, node); c !== null; c = next_sibling(ps, c))
+    for (let i = 2; i < node.length; i++)
     {
-        const e = entityName(c);
-        if (e !== null) parts.push({ entity: e });
-        else parts.push({ text: trimmed_text(ps, c)! });
+        const c = node[i] as XNode;
+        parts.push(is_entity(c) ? { entity: c[1] } : { text: c as string });
     }
     return parts;
 }
 
 /** Java XMQPrinter.print_key_node */
-function print_key_node(ps: XMQPrintState, node: Element, align: number): void
+function print_key_node(ps: XMQPrintState, node: XElement, align: number): void
 {
     print_element_name_and_attributes(ps, node);
 
@@ -1750,56 +1573,58 @@ function print_key_node(ps: XMQPrintState, node: Element, align: number): void
     print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
-    print_value(ps, child_value_parts(ps, node), Level.ELEMENT_VALUE);
+    print_value(ps, child_value_parts(node), Level.ELEMENT_VALUE);
 }
 
 /**
- * Java XMQPrinter.find_element_key_max_width: scan the nodes until there is a node which
- * is not suitable for using the = sign, returns the max width and that node (or null).
+ * Java XMQPrinter.find_element_key_max_width: scan the nodes of the list from index from
+ * until there is a node which is not suitable for using the = sign, returns the max width
+ * and the index of that node (the length of the list if there is none).
  */
-function find_element_key_max_width(ps: XMQPrintState, element: Node): [number, Node | null]
+function find_element_key_max_width(list: XNode[], from: number): [number, number]
 {
     let max = 0;
-    let i: Node | null = element;
-    while (i !== null)
+    for (let i = from; i < list.length; i++)
     {
-        if (!is_key_value_node(ps, i) || attributes(i as Element).length > 0)
+        const n = list[i] as XNode;
+        if (!is_key_value_node(n) || attributes_of(n as XElement).length > 0)
         {
-            if (i === element) return [max, next_sibling(ps, i)];
+            if (i === from) return [max, i + 1];
             return [max, i];
         }
-        const len = u_len(element_name(i as Element));
+        const len = u_len((n as XElement)[0]);
         if (len > max) max = len;
-        i = next_sibling(ps, i);
     }
-    return [max, null];
+    return [max, list.length];
 }
 
 /** An element whose children are printed between braces, saved while they are printed. */
 interface Frame
 {
-    next: Node | null;
-    restart_find_at_node: Node | null;
+    list: XNode[];
+    next: number;
+    restart_find_at: number;
     max: number;
     old_line_indent: number;
 }
 
 /**
- * Java XMQPrinter.print_nodes: prints the node and all its following siblings, aligning
- * the equal signs of runs of key=value nodes, unless compact. The elements with children
+ * Java XMQPrinter.print_nodes: prints the nodes of the list from index from, aligning the
+ * equal signs of runs of key=value nodes, unless compact. The elements with children
  * (Java print_element_with_children) are not printed by a recursive call, their state is
  * pushed on a stack while their children are printed.
  */
-function print_nodes(ps: XMQPrintState, from: Node | null, only_first = false): void
+function print_nodes(ps: XMQPrintState, top: XNode[], from: number): void
 {
     const stack: Frame[] = [];
+    let list = top;
     let i = from;
-    let restart_find_at_node = from;
+    let restart_find_at = from;
     let max = 0;
 
     for (;;)
     {
-        if (i === null)
+        if (i >= list.length)
         {
             const f = stack.pop();
             if (f === undefined) return;
@@ -1807,105 +1632,88 @@ function print_nodes(ps: XMQPrintState, from: Node | null, only_first = false): 
             ps.line_indent = f.old_line_indent;
             check_space_before_closing_brace(ps);
             print_utf8(ps, XMQColor.COLOR_brace_right, "}");
+            list = f.list;
             i = f.next;
-            restart_find_at_node = f.restart_find_at_node;
+            restart_find_at = f.restart_find_at;
             max = f.max;
             continue;
         }
         // We need to search ahead to find the max width of the node names so that we can align the equal signs.
-        // Only the first node at the top: its siblings are not printed, nor aligned with.
-        const last = only_first && stack.length === 0;
-        if (!ps.compact && i === restart_find_at_node && !last)
+        if (!ps.compact && i === restart_find_at)
         {
-            [max, restart_find_at_node] = find_element_key_max_width(ps, i);
+            [max, restart_find_at] = find_element_key_max_width(list, i);
         }
-        if (i.nodeType === 1 && first_child(ps, i) !== null && !is_key_value_node(ps, i))
+        const n = list[i] as XNode;
+        if (is_element(n) && n.length > 2 && !is_key_value_node(n))
         {
             // Java print_element_with_children.
-            const element = i as Element;
-            print_element_name_and_attributes(ps, element);
+            print_element_name_and_attributes(ps, n);
 
             check_space_before_opening_brace(ps);
             print_utf8(ps, XMQColor.COLOR_brace_left, "{");
 
-            stack.push({ next: last ? null : next_sibling(ps, i), restart_find_at_node, max, old_line_indent: ps.line_indent });
+            stack.push({ list, next: i + 1, restart_find_at, max, old_line_indent: ps.line_indent });
             ps.line_indent += ps.indent_amount;
 
-            i = first_child(ps, element);
-            restart_find_at_node = i;
+            // The children of an element start after its name and attributes.
+            list = n as XNode[];
+            i = 2;
+            restart_find_at = i;
             max = 0;
             continue;
         }
-        print_node(ps, i, max);
-        i = last ? null : next_sibling(ps, i);
+        print_node(ps, n, max);
+        i++;
     }
 }
 
-/** Java XMQPrinter.is_content_node: a text or cdata node, not an entity. */
-function is_content_node(node: Node): boolean
-{
-    return (node.nodeType === 3 || node.nodeType === 4) && entityName(node) === null;
-}
-
 /**
- * Java XMQPrinter.is_key_value_node: a single content or entity child, or several text
- * or entity children.
+ * Java XMQPrinter.is_key_value_node: an element with a single content or entity child, or
+ * several text or entity children.
  */
-function is_key_value_node(ps: XMQPrintState, node: Node): boolean
+function is_key_value_node(node: XNode): boolean
 {
-    if (node.nodeType !== 1) return false;
-    const from = first_child(ps, node);
-    const to = last_child(ps, node);
-
-    // Single content or entity node.
-    if (from !== null && from === to && (from.nodeType === 3 || from.nodeType === 4)) return true;
-    if (from === null) return false;
-
-    // Multiple text or entity nodes.
-    for (let i: Node | null = from; i !== null; i = next_sibling(ps, i))
+    if (!is_element(node) || node.length <= 2) return false;
+    for (let i = 2; i < node.length; i++)
     {
-        if (i.nodeType !== 3 && i.nodeType !== 4) return false;
+        const c = node[i] as XNode;
+        if (!is_text(c) && !is_entity(c)) return false;
     }
     return true;
 }
 
 /** Java XMQPrinter.print_node: prints a node that is not an element with children. */
-function print_node(ps: XMQPrintState, n: Node, align: number): void
+function print_node(ps: XMQPrintState, n: XNode, align: number): void
 {
-    const entity = entityName(n);
-    if (entity !== null)
+    if (is_text(n))
     {
-        print_entity_node(ps, entity);
+        print_content_node(ps, n);
     }
-    else if (is_content_node(n))
+    else if (is_entity(n))
     {
-        print_content_node(ps, n as CharacterData);
+        print_entity_node(ps, n[1]);
     }
-    else if (n.nodeType === 8)
+    else if (is_comment(n))
     {
-        print_comment_node(ps, n as Comment);
+        print_comment_node(ps, n[1]);
     }
-    else if (n.nodeType === 7)
+    else if (is_pi(n))
     {
-        print_pi_node(ps, n as ProcessingInstruction);
+        print_pi_node(ps, n[1], n[2]);
     }
-    else if (n.nodeType === 10)
+    else if (is_doctype(n))
     {
-        print_doctype(ps, n as DocumentType);
+        print_doctype(ps, n[1]);
     }
-    else if (n.nodeType === 1)
+    else if (n.length <= 2)
     {
-        const e = n as Element;
-        if (first_child(ps, e) === null)
-        {
-            // A node with no children, ie br
-            print_element_name_and_attributes(ps, e);
-        }
-        else
-        {
-            // A key = value or key = 'value value' node.
-            print_key_node(ps, e, align);
-        }
+        // A node with no children, ie br
+        print_element_name_and_attributes(ps, n);
+    }
+    else
+    {
+        // A key = value or key = 'value value' node.
+        print_key_node(ps, n, align);
     }
 }
 
@@ -2044,9 +1852,8 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
 }
 
 /** Java XMQPrinter.print_comment_node */
-function print_comment_node(ps: XMQPrintState, comment: Comment): void
+function print_comment_node(ps: XMQPrintState, content: string): void
 {
-    const content = trimmed_text(ps, comment)!;
 
     check_space_before_comment(ps);
 
@@ -2107,16 +1914,16 @@ function check_space_before_comment(ps: XMQPrintState): void
 }
 
 /** Java XMQPrinter.print_pi_node: prints ?target = value */
-function print_pi_node(ps: XMQPrintState, node: ProcessingInstruction): void
+function print_pi_node(ps: XMQPrintState, target: string, data: string): void
 {
     check_space_before_key(ps);
-    print_utf8(ps, XMQColor.COLOR_element_key, "?" + node.target);
+    print_utf8(ps, XMQColor.COLOR_element_key, "?" + target);
     if (!ps.compact) print_white_spaces(ps, 1);
     print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
     // Java dumps the pi as xml and takes the text between <?target and ?>, that is the data.
-    let content = potentially_add_leading_ending_space(node.data);
+    let content = potentially_add_leading_ending_space(data);
     if (ps.compact) content = content.replace(/\n/g, " ");
     print_value_string(ps, content, Level.ELEMENT_VALUE, false);
 }
@@ -2124,12 +1931,6 @@ function print_pi_node(ps: XMQPrintState, node: ProcessingInstruction): void
 /** A public or system id quoted like libxml2 xmlBufWriteQuotedString. */
 function quoted_id(s: string): string
 {
-    // @xmldom/xmldom keeps the quotes of the ids it parses, eg "-//W3C//DTD HTML 4.01//EN"
-    // with the quotes. An id cannot contain the quote that delimits it, so remove them.
-    if (s.length >= 2 && (s.charAt(0) === "\"" || s.charAt(0) === "'") && s.charAt(s.length - 1) === s.charAt(0))
-    {
-        s = s.substring(1, s.length - 1);
-    }
     if (s.indexOf("\"") < 0) return "\"" + s + "\"";
     if (s.indexOf("'") < 0) return "'" + s + "'";
     return "\"" + s.replace(/"/g, "&#x22;") + "\"";
@@ -2210,41 +2011,50 @@ function subset_parts(subset: string): string[]
 }
 
 /**
+ * The name, public id and system id of a doctype text, eg html PUBLIC "a" "b". An id that
+ * is not there is null, an empty id "" is printed like libxml2 does.
+ */
+function doctype_parts(text: string): [string, string | null, string | null]
+{
+    const m = /^\s*([^\s\[]+)\s*(?:(PUBLIC)\s+("[^"]*"|'[^']*')\s*("[^"]*"|'[^']*')?|(SYSTEM)\s+("[^"]*"|'[^']*'))?/.exec(text);
+    if (m === null) return [text.trim(), null, null];
+    const unq = (s: string | undefined) => s === undefined ? null : s.substring(1, s.length - 1);
+    if (m[2] === "PUBLIC") return [m[1], unq(m[3]), unq(m[4])];
+    if (m[5] === "SYSTEM") return [m[1], null, unq(m[6])];
+    return [m[1], null, null];
+}
+
+/** The name of a doctype, eg html. */
+export function doctype_name(text: string): string
+{
+    return doctype_parts(text)[0];
+}
+
+/**
  * The doctype as libxml2 dumps it (xmlDtdDumpOutput), without <!DOCTYPE and >: the name,
  * the public and system ids, and an internal subset as [, a newline, every declaration
- * on its own line and ]. A W3C DOM has no internal subset, it is taken from the doctype
- * text that the xmq parser read (or the internalSubset of a DOM level 2), and its declarations are printed as they were written
- * (libxml2 writes them in its own normalized form).
+ * on its own line and ]. The declarations of the internal subset are printed as they were
+ * written (libxml2 writes them in its own normalized form).
  */
-export function doctype_content(ps: XMQPrintState, node: DocumentType): string
+export function doctype_content(text: string): string
 {
-    let c = node.name;
-    if (node.publicId !== null && node.publicId !== "")
+    const [name, public_id, system_id] = doctype_parts(text);
+    let c = name;
+    if (public_id !== null)
     {
-        c += " PUBLIC " + quoted_id(node.publicId);
-        if (node.systemId !== null && node.systemId !== "") c += " " + quoted_id(node.systemId);
+        c += " PUBLIC " + quoted_id(public_id);
+        if (system_id !== null) c += " " + quoted_id(system_id);
     }
-    else if (node.systemId !== null && node.systemId !== "")
+    else if (system_id !== null)
     {
-        c += " SYSTEM " + quoted_id(node.systemId);
+        c += " SYSTEM " + quoted_id(system_id);
     }
-    // The doctype text of the xmq parser, or the internalSubset of the DOM (DOM level 2,
-    // eg @xmldom/xmldom, a browser has none).
-    const text = doctypeText(node);
-    const dom_subset = (node as { internalSubset?: string | null }).internalSubset;
-    const subset = text !== undefined ? internal_subset(text) : (dom_subset ? dom_subset : null);
+    const subset = internal_subset(text);
     if (subset !== null)
     {
         c += " [\n";
-        for (let p of subset_parts(subset))
+        for (const p of subset_parts(subset))
         {
-            if (p.startsWith("<!--") && ps.trim)
-            {
-                // C trims the comments of the internal subset too, they are nodes of the dtd.
-                const t = trim_content(p.substring(4, p.endsWith("-->") ? p.length - 3 : p.length), true);
-                if (t === null) continue;
-                p = "<!--" + t + "-->";
-            }
             // libxml2 ends every declaration with a newline, but not a comment or a pi.
             c += p + (p.startsWith("<!--") || p.startsWith("<?") ? "" : "\n");
         }
@@ -2254,7 +2064,7 @@ export function doctype_content(ps: XMQPrintState, node: DocumentType): string
 }
 
 /** Java XMQPrinter.print_doctype: prints !DOCTYPE = value */
-function print_doctype(ps: XMQPrintState, node: DocumentType): void
+function print_doctype(ps: XMQPrintState, text: string): void
 {
     check_space_before_key(ps);
     print_utf8(ps, XMQColor.COLOR_element_key, "!DOCTYPE");
@@ -2262,64 +2072,41 @@ function print_doctype(ps: XMQPrintState, node: DocumentType): void
     print_utf8(ps, XMQColor.COLOR_equals, "=");
     if (!ps.compact) print_white_spaces(ps, 1);
 
-    let c = doctype_content(ps, node);
+    let c = doctype_content(text);
     if (ps.compact) c = c.replace(/\n/g, " ");
     print_value_string(ps, c, Level.ELEMENT_VALUE, false);
 }
 
-/**
- * Java XMQPrinter.toXmq / print_node of a document: print a document, a fragment or a
- * node as xmq, without a final newline.
- */
-export function print_xmq(node: Node, options: PrintOptions): string
+/** Java XMQPrinter.toXmq: print a document as xmq, without a final newline. */
+export function print_xmq(doc: XMQDoc, options: PrintOptions): string
 {
-    const doc = node.nodeType === 9 ? node as Document : node.ownerDocument;
-    const ps = new XMQPrintState(options, options.trim ?? !isXmqDocument(doc));
-    print_top(ps, node);
+    const ps = new XMQPrintState(options);
+    print_nodes(ps, doc.nodes_, 0);
     return ps.buffer;
 }
 
 /**
- * Java XMQPrinter.print_rendered, C xmq_print_xmq with a theme: the node printed inside
- * the document, header, style, body and content strings of the theme, the html
+ * Java XMQPrinter.print_rendered, C xmq_print_xmq with a theme: the document printed
+ * inside the document, header, style, body and content strings of the theme, the html
  * rendering of render-html.
  */
-export function print_rendered(node: Node, options: PrintOptions, theme: XMQTheme): string
+export function print_rendered(doc: XMQDoc, options: PrintOptions, theme: XMQTheme): string
 {
-    const doc = node.nodeType === 9 ? node as Document : node.ownerDocument;
-    const ps = new XMQPrintState(options, options.trim ?? !isXmqDocument(doc));
+    const ps = new XMQPrintState(options);
     ps.theme = theme;
     ps.render_html = true;
     // Like C xmq_print_xmq, a document without nodes renders nothing, not even the page or
     // the pre element.
-    if ((node.nodeType === 9 || node.nodeType === 11) && first_child(ps, node) === null) return "";
+    if (doc.nodes_.length === 0) return "";
     write(ps, theme.document?.pre ?? null);
     write(ps, theme.header?.pre ?? null);
     write(ps, theme.style?.pre ?? null);
     write(ps, theme.header?.post ?? null);
     write(ps, theme.body?.pre ?? null);
     write(ps, theme.content?.pre ?? null);
-    print_top(ps, node);
+    print_nodes(ps, doc.nodes_, 0);
     write(ps, theme.content?.post ?? null);
     write(ps, theme.body?.post ?? null);
     write(ps, theme.document?.post ?? null);
     return ps.buffer;
-}
-
-/** Print a document or fragment with all its nodes, or a single node. */
-function print_top(ps: XMQPrintState, node: Node): void
-{
-    if (node.nodeType === 9 || node.nodeType === 11)
-    {
-        print_nodes(ps, first_child(ps, node));
-    }
-    else if (node.nodeType === 2)
-    {
-        throw new Error("libxmq: an attribute cannot be printed as xmq, print its element");
-    }
-    else if (!skipped(ps, node))
-    {
-        // Only this node, not its following siblings, like Java print_node(ps, node, 0).
-        print_nodes(ps, node, true);
-    }
 }

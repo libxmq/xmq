@@ -25,6 +25,7 @@ export enum ParseErrorCode
     XMQ_ERROR_VALUE_CANNOT_START_WITH = 30,
     XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED = 37,
     XMQ_ERROR_TOO_DEEP = 40,
+    XMQ_ERROR_EXCLUDED_FROM_BUILD = 64,
     XMQ_WARNING_QUOTES_NEEDED = 100,
 }
 
@@ -52,6 +53,7 @@ export function parseErrorToString(code: ParseErrorCode): string
     case ParseErrorCode.XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = /* or //";
     case ParseErrorCode.XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED: return "embedded xml fragment is not closed";
     case ParseErrorCode.XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
+    case ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";
     case ParseErrorCode.XMQ_WARNING_QUOTES_NEEDED: return "perhaps you need more quotes to quote this quote";
     }
     return "unknown error";
@@ -71,16 +73,22 @@ export class XMQParseError extends Error
     readonly line: number;
     /** The column in characters (code points), the first column is 1. */
     readonly column: number;
+    /**
+     * The position of the error in the xmq text, in UTF-16 code units (a javascript
+     * string index, the unit of the positions of editors).
+     */
+    readonly offset: number;
     /** Where the input came from, eg a file name, "stdin" or "-i argument". */
     readonly source: string;
 
-    constructor(code: ParseErrorCode, message: string, line: number, column: number, source: string)
+    constructor(code: ParseErrorCode, message: string, line: number, column: number, source: string, offset: number = 0)
     {
         super(message);
         this.name = "XMQParseError";
         this.code = code;
         this.line = line;
         this.column = column;
+        this.offset = offset;
         this.source = source;
     }
 }

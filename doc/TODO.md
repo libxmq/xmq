@@ -4,7 +4,7 @@ Known bugs, limitations and deferred work, each with a minimal repro.
 
 ## The implicit root is lost after a comment or a quote
 
-With `--root=NAME` (and the `root` option of libxmq for javascript), the implicit root
+With `--root=NAME`, the implicit root
 element is created only if the first node of the xmq is an element with another name. The
 parser checks `element_last == NULL` in `create_node`, and a comment or a quote before
 the first element sets it. So a leading comment, eg a license header, turns the implicit
@@ -20,23 +20,18 @@ printf "list { x = 1 } b = 2\n" | xmq --root=list --xmq - to-xml  # two root ele
 printf "'hello'\n" | xmq --root=list --xmq - to-xml               # hello, no root element
 ```
 
-In javascript, `parse(xmq, { root })` then throws `XMQDomError`, because a W3C Document
-cannot hold text at the top level or two root elements. This affects 36 of the inputs of
-`tests/libxmq_js/test_003_parse.mjs` (ROOT_NOT_ENOUGH), mostly files with only quotes or
-entities, eg `fuzz_testcases/xmq/004_quote.xmq`. Should comments, pis and a doctype before
+Should comments, pis and a doctype before
 the first element stay outside the implicit root, while all other content (quotes,
-entities, the later elements) goes inside it? Then C, Java and javascript have to change
-together. Also, `xmqj --root=NAME` prints `the global option --root=list is not implemented in
+entities, the later elements) goes inside it? Then C and Java have to change together. Also, `xmqj --root=NAME` prints `the global option --root=list is not implemented in
 xmqj yet`.
 
 ## A duplicate attribute in xmq gives xml that is not well-formed
 
 `printf 'a(x=1 x=2)\n' | xmq --xmq - to-xml` prints `<a x="1" x="2"/>`, an xml parser
 rejects it. Java (`xmqj`) does the same. The xmq parser should reject the duplicate
-attribute or decide which one is kept. In javascript the W3C DOM keeps only the last one,
-`a(x = 2)`. `web/resources/syntactic_sugar.xmq` has one
-(`element(value = 123 value = 123)`); it is an expected difference of
-`tests/libxmq_js/test_005_print.mjs`.
+attribute or decide which one is kept. libxmq for javascript keeps both like C, and
+`toJson` keeps the last one. `web/resources/syntactic_sugar.xmq` has one
+(`element(value = 123 value = 123)`).
 
 ## Investigate an iterative xmq parser and printer in C
 
@@ -76,8 +71,7 @@ xmqj a.xml to-xmq    # PSČ   = 1, aligned
 terminated string), then `j < stop` is false, every byte counts as a character and
 `current_indent` grows by the number of bytes. `find_element_key_max_width` counts the
 characters, so the padding is too small by the number of extra utf8 bytes. Java and
-libxmq for javascript count characters. `tests/libxml2/test/valid/objednavka.xml` shows it,
-it is an expected difference of `tests/libxmq_js/test_007_print_dom.mjs`.
+libxmq for javascript count characters. `tests/libxml2/test/valid/objednavka.xml` shows it.
 
 ## A default namespace is also used by the following siblings
 
@@ -149,10 +143,45 @@ Most of the ROUNDTRIP findings of `make fuzz_parse_print` (print, parse and prin
 gives another text) are comments with leading or ending whitespace and newlines; the
 printer of Java and javascript does the same as C.
 
+## A whitespace value with a tab prints as invalid xmq
+
+A value of only spaces and a tab, eg the attribute value `" \t"`, is printed as the quote
+of the spaces and the character entity `&#9;` without the parentheses of a compound. In
+an attribute the result cannot be parsed. As an element value it parses, but the `&#9;`
+becomes a node of its own after the element:
+
+```sh
+printf "a(bb=('  ' &#9;))\n" | xmq --xmq - to-xmq        # a(bb = '  '\n  &#9;)  attributes are not closed
+printf "a = ('  ' &#9;)\n" | xmq --xmq - to-xmq          # a = '  '\n&#9;     the tab is outside of a
+printf '<a bb=" &#9;"/>' | xmq --trim=none - to-xmq --compact   # a(bb=' '&#9;)
+```
+
+The printer of Java and javascript does the same. `tests/libxmq_js/test_006_print_fuzz.mjs`
+counts the xmq that C prints for its random xml and cannot read back (this bug and the
+names below) as C_INVALID_XMQ (54 of its 108000 cases).
+
+## Names that xmq prints but cannot read back
+
+xml allows names that start with a non-ascii letter, and the html parser accepts almost
+any attribute name. The xmq printer writes such names as they are, but the xmq parser
+only accepts a name that starts with an ascii letter or `_` (rule r1 of `doc/xmq.tex`),
+so the printed xmq cannot be read again:
+
+```sh
+printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - to-xmq                    # r { ä = 1 }
+printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - to-xmq | xmq --xmq - to-xml  # error: unexpected character "ä"
+printf '<p><img gentus?.?></p>' | xmq --html - to-xmq                  # ... img(gentus?.?)
+```
+
+The same happens for an element with an empty prefix (`<:/>` in
+`tests/libxml2/test/namespaces/err_2.xml` prints as `:`). Should r1 allow the non-ascii
+letters of xml names, or should the printer refuse or escape such names? The printer of
+Java and javascript prints the same. `tests/libxmq_js/test_008_json.mjs` counts the xml and
+html files that hit this or the tab bug above as C_INVALID_XMQ (14 files).
+
 ## The xml parser differs from libxml2 in entity values
 
-Two differences of the entity values of the internal subset, found when porting the
-entity expansion to javascript. libxml2 2.16 (`xmllint`):
+Two differences of the entity values of the internal subset. libxml2 2.16 (`xmllint`):
 
 ```sh
 printf '<!DOCTYPE r [<!ENTITY %% p "PP"> <!ENTITY a "x%%p;y">]>\n<r>&a;</r>\n' > pe.xml
@@ -171,33 +200,27 @@ in `src/main/c/parts/xml_parser.c`) keeps it as text, the Java version
 (`XmlParser.decode_entity_value`) expands it, libxml2 stops with a fatal error. The
 character references of an entity value are checked by libxml2 `xmlParseStringCharRef`
 with its own messages and positions. Port `xmlExpandPEsInEntityValue` from libxml2 to C,
-then to Java and javascript; `tests/xml_diff/xml_parse_diff.c` should then cover entity
+then to Java; `tests/xml_diff/xml_parse_diff.c` should then cover entity
 values.
 
-## libxmq for javascript: limitations
+## libxmq for javascript: the doctype is not checked
 
-- **The doctype is not checked by parse.** C and Java report `doctype could not be
-  parsed`, the javascript library takes the doctype text as it is. Since expandEntities
-  ports the doctype parser of C (`src/main/ecmascript/src/xmlparser.ts`), parse could
-  check it too: then `parse` rejects the xmq that C rejects, and the messages that C
-  prints before the error go into the `XMQParseError`.
-- **Embedded xml needs a DOMParser.** Embedded xml (`<b>bold</b>`) is parsed with the
-  browser's DOMParser, or with the `xmlParser` option. Without one it is an error.
-- **Undeclared namespace prefixes.** `p:a` without an `xmlns:p` declaration gives an
-  element named `p:a` without a namespace, since a W3C DOM cannot store a namespace
-  without a uri.
-- **The entity marks are fragile.** Entities are kept as text nodes, and the library
-  remembers them. Cloning the nodes, or `normalize()`, loses the marks, and the nodes
-  become plain text.
-- **The internal subset of a doctype is printed as written.** A W3C DOM has no internal
-  subset, the printer takes the declarations from the doctype text that parse read, one
-  per line like C, but not normalized like libxml2 does (`<!ENTITY  a   "b">` prints as
-  it is, C prints `<!ENTITY a "b">`).
-- **A DOM from a browser's html parser differs from the one of C.** Printing a browser page
-  gives what `xmq page.html` gives for the same DOM, but the html parsers differ: a browser
-  adds `head`, `body` and `tbody`, C adds a doctype (HTML 4.0 Transitional) when there is
-  none, lowercases the svg names (`foreignobject`), and gives a boolean attribute its name
-  as value (`<input disabled>` is `disabled = disabled` in C, `disabled` from a browser).
+C and Java parse the doctype with the xml parser and report `doctype could not be
+parsed`; libxmq for javascript takes the doctype text as it is, so `parse` accepts xmq
+that C rejects, and prints the declarations of the internal subset as they were written,
+one per line like C, but not normalized like libxml2 does:
+
+```sh
+printf '!DOCTYPE = "r [<!garbage"\nr\n' | xmq --xmq - to-xmq   # doctype could not be parsed
+printf '!DOCTYPE = "r [<!ENTITY  a   \x27b\x27>]"\nr\n' | xmq --xmq - to-xmq   # <!ENTITY a "b">
+```
+
+javascript prints `!DOCTYPE = r` for the first (the broken internal subset is dropped) and
+`<!ENTITY  a   'b'>` for the second. `tests/fuzz_parse_print` counts the first as
+JS_DOCTYPE_NOT_CHECKED, and `tests/libxmq_js/print_expected_differences.txt` lists
+`rec_att_default.xml` for the second. A small doctype parser (the declarations of the
+internal subset, with the messages of libxml2) would fix both, but it grows the library
+(D23 keeps it small); decide whether it is worth it.
 
 ## transform drops the entity references of the input
 
@@ -330,39 +353,18 @@ C handles the older form in `xmq-cli.c` ("The old forms --with-file=FILE and
 `scripts/generate_java_api_doc.sh` and `scripts/generate_typescript_api_doc.sh` use the
 older form, with the C xmq. `make testcj` has no case for it; add one.
 
-## libxmq for javascript: doc.doctype is null with @xmldom/xmldom
+## Two doctypes: C keeps the last one, Java and javascript keep both
 
-`parse` with the DOM of @xmldom/xmldom (0.9.12) gives a document whose `doctype`
-property is `null`, although the doctype node is there as a child of the document:
-
-```js
-import { DOMImplementation } from "@xmldom/xmldom";
-import { parse } from "libxmq";
-const doc = parse("!DOCTYPE = a r", { dom: new DOMImplementation() });
-doc.doctype;                                                   // null
-Array.from(doc.childNodes).find(n => n.nodeType === 10).name;  // "a"
+```sh
+printf '!DOCTYPE = a\nx = 1\n!DOCTYPE = b\nr\n' > dd.xmq
+xmq --xmq dd.xmq to-xmq     # x = 1 !DOCTYPE = b r
+xmqj --xmq dd.xmq to-xmq    # !DOCTYPE = a x = 1 !DOCTYPE = b r
 ```
 
-The cause is in xmldom: `Document.insertBefore` (and so `appendChild`) sets
-`documentElement` but never `doctype`, which is only set by
-`createDocument(ns, name, doctype)`. The DOM standard defines `doctype` as the doctype
-child, and browsers return it. `print` is not affected, and `expandEntities` already
-looks for the doctype among the children (`xmlentities.ts`, "xmldom does not set
-doc.doctype"). A program that reads `doc.doctype` misses it.
-
-Two consequences in libxmq:
-
-- **A user program cannot rely on `doc.doctype`.** `tree_to_document` in
-  `src/main/ecmascript/src/dom.ts` could create the document with the doctype, eg
-  `impl.createDocument(null, rootName, dt)` when the doctype comes first. That needs
-  care, since `createDocument` with a name also creates the root element. Another
-  option is to report the problem to xmldom.
-- **The second-doctype check does not fire with xmldom.** The check
-  `doc.doctype !== null` in `tree_to_document` misses the first doctype, so for
-  `!DOCTYPE = a !DOCTYPE = b r` xmldom's own error appears ("Only one doctype is
-  allowed"), not libxmq's "a W3C Document can only have one doctype". Look for a
-  doctype child instead. (The C xmq accepts two doctypes and keeps the last one,
-  `!DOCTYPE = b`.)
+libxmq for javascript prints the same as Java. An xml document has at most one doctype,
+before the root element. Should a second doctype (or a doctype after an element) be a
+syntax error, as the xml rules suggest, or should C, Java and javascript keep the last
+one? `make testcj` has no case for it.
 
 ## The TypeScript grammar: limitations
 
@@ -471,33 +473,3 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 `make test_wine_64`. The local paths are built with mixed separators
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
-
-## libxmq for javascript: add XMQSelection
-
-C has `XMQSelection` (`xmqSelect`, `xmqSelectionNext`, ... in `src/main/c/xmq.h`) and Java
-has `Selection` (`Query.select(xpath)`, an `Iterable<XMQNode>`), to iterate over the nodes
-selected by an xpath without a callback. libxmq for javascript (`src/main/ecmascript`)
-should get the same, eg `select(node, xpath)` returning an iterable of DOM nodes with
-`count` and `at(i)`, so that `for (const book of select(doc, "//book"))` works.
-
-The library has no xpath engine, and the DOM comes from the caller. Browsers and jsdom
-have `document.evaluate`, but @xmldom/xmldom (used by the tests in `tests/libxmq_js`) has
-no xpath at all. A decision is needed first, how the xpath is evaluated:
-
-1. **Use the xpath of the DOM** (recommended): `document.evaluate` with
-   `XPathResult.ORDERED_NODE_SNAPSHOT_TYPE`, or an `evaluate` option for a DOM without it,
-   eg the `xpath` npm package with xmldom. Small, and keeps the decision that the library
-   has no runtime dependencies (doc/DECISIONS.md). But the result follows the xpath of the
-   DOM, not exactly C: namespace nodes, and the text nodes of the entities (a W3C DOM has
-   no entity references, see "Entities are text nodes" in doc/DECISIONS.md).
-2. **Port the xpath engine** of Java (`src/main/java/org/libxmq/imp/xml/XPath*.java`, about
-   5400 lines, ported from libxml2) to typescript, like the parser and printer. Works with
-   every DOM and gives the same nodes as C and Java, but it is a large port that needs its
-   own differential tests against C.
-3. **Depend on the `xpath` npm package** and always use it. Simple and works with every
-   DOM, but breaks the decision that the library has no runtime dependencies.
-
-Then follow C and Java: the nodes in document order, an xpath that is not a node set
-(eg `count(//book)`) selects no nodes, and a wrong xpath throws (like Java's
-`NotFoundException`, eg an `XMQXPathError`). Add a test in `tests/libxmq_js` like
-`tests/test_007_selection.c` and `tests/java/SelectionTests.java`.

@@ -12,13 +12,14 @@
 body { font-family: sans-serif; margin: 1em; max-width: 60em; }
 textarea, pre { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.9em; }
 pre { background: #f4f4f4; padding: 0.5em; overflow-x: auto; min-height: 1.5em; }
-pre.error { background: #fde8e8; }
+pre.error, div.error pre { background: #fde8e8; }
 </style>
 </head>
 <body>
 <h1>libxmq for javascript</h1>
-<p>Edit the xmq, it is parsed into a DOM of the browser as you type.</p>
-<textarea id="xmq" rows="12" spellcheck="false">// A car, with an embedded xml fragment.
+<p>Edit the xmq. It is colored, formatted and converted as you type, like an editor
+would do with libxmq.</p>
+<textarea id="xmq" rows="12" spellcheck="false">// A car.
 car(id = 1)
 {
     model = Volvo
@@ -27,69 +28,90 @@ car(id = 1)
         name = 'Anna Andersson'
         name = 'Bertil Berg'
     }
-    note  = <b>Very</b>
+    note  = ('Very ' &amp; 'fast')
 }
 </textarea>
+<p>The token at the cursor (tokens): <code id="token"></code></p>
 
-<h2>Parsed and printed as xmq again, indented by 2, syntax colored (renderHtml)</h2>
+<h2>The source syntax colored (tokenizeHtml)</h2>
+<div id="colored"></div>
+
+<h2>Formatted with an indentation of 2, syntax colored (renderHtml)</h2>
 <div id="printed"></div>
-
-<h2>The DOM as xml (XMLSerializer)</h2>
-<pre id="xml"></pre>
 
 <h2>As json (toJson)</h2>
 <pre id="json"></pre>
 
-<h2>This page as xmq</h2>
-<p>The DOM that the browser built from the html of this page, printed with
-<code>print(document)</code>.</p>
-<pre id="page"></pre>
-
 <script type="module">
-import { parse, print, renderHtml, renderHtmlStyle, toJson, XMQParseError } from "libxmq";
+import { parse, renderHtml, renderHtmlStyle, tokenizeHtml, tokens, toJson, XMQParseError } from "libxmq";
 
-// The colors of renderHtml, once for the page.
+// The colors of renderHtml and tokenizeHtml, once for the page.
 const style = document.createElement("style");
 style.textContent = renderHtmlStyle();
 document.head.appendChild(style);
 
 const xmq = document.getElementById("xmq");
 
-function show(id, text, error)
+/** Show the html in the element, or the error message instead. */
+function show(id, html, error)
 {
     const e = document.getElementById(id);
-    e.textContent = text;
-    e.className = error ? "error" : "";
+    if (error === null)
+    {
+        e.innerHTML = html;
+        e.className = "";
+        return;
+    }
+    e.innerHTML = "<pre></pre>";
+    e.firstChild.textContent = error;
+    e.className = "error";
+}
+
+/** The token at the cursor of the text area, its kind and text. */
+function show_token()
+{
+    let text = "";
+    try
+    {
+        const at = xmq.selectionStart;
+        const t = tokens(xmq.value).find(t => t.start <= at && at < t.end);
+        if (t !== undefined) text = t.kind + " " + JSON.stringify(xmq.value.substring(t.start, t.end)) + " at " + t.line + ":" + t.column;
+    }
+    catch (e)
+    {
+        if (!(e instanceof XMQParseError)) throw e;
+    }
+    document.getElementById("token").textContent = text;
 }
 
 function update()
 {
     try
     {
-        // The DOM of the browser, and its DOMParser for the embedded xml.
+        show("colored", tokenizeHtml(xmq.value, { source: "example.xmq" }), null);
         const doc = parse(xmq.value, { source: "example.xmq" });
-        const printed = document.getElementById("printed");
-        printed.innerHTML = renderHtml(doc, { indent: 2 });
-        printed.className = "";
-        show("xml", new XMLSerializer().serializeToString(doc), false);
-        show("json", JSON.stringify(toJson(doc), null, 2), false);
+        show("printed", renderHtml(doc, { indent: 2 }), null);
+        const json = document.getElementById("json");
+        json.textContent = JSON.stringify(toJson(doc), null, 2);
+        json.className = "";
     }
     catch (e)
     {
-        // A syntax error has the same message as the xmq command line.
-        const msg = e instanceof XMQParseError ? e.message : String(e);
-        for (const id of ["xml", "json"]) show(id, msg, true);
-        const printed = document.getElementById("printed");
-        printed.innerHTML = "<pre class=\"error\"></pre>";
-        printed.firstChild.textContent = msg;
-        printed.className = "error";
+        if (!(e instanceof XMQParseError)) throw e;
+        // A syntax error has the same message as the xmq command line, and its offset in
+        // the text: the character is selected (not when typing, the cursor would jump).
+        for (const id of ["colored", "printed"]) show(id, "", e.message);
+        const json = document.getElementById("json");
+        json.textContent = e.message;
+        json.className = "error";
+        if (document.activeElement !== xmq) xmq.setSelectionRange(e.offset, e.offset + 1);
     }
+    show_token();
 }
 
-// The page as the browser loaded it, before the outputs are filled in (the style of the
-// colors is already added).
-document.getElementById("page").textContent = print(document);
 xmq.addEventListener("input", update);
+xmq.addEventListener("keyup", show_token);
+xmq.addEventListener("click", show_token);
 update();
 </script>
 </body>

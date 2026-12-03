@@ -1,13 +1,14 @@
 # libxmq for javascript in a browser
 
-`index.html` is a page that uses libxmq for javascript with the DOM of the browser:
+`index.html` is a page that uses libxmq for javascript the way an editor would. As you
+type, the xmq in the text area is:
 
-- the xmq in the text area is parsed into a Document as you type (`parse`, the embedded
-  xml with the DOMParser of the browser) and printed as xmq again (`print`), as xml
-  (`XMLSerializer`) and as json (`toJson`), or the error message, the same as the one of
-  the `xmq` command line;
-- the page prints itself: `print(document)` of the DOM that the browser built from the
-  html of the page.
+- syntax colored as it is written (`tokenizeHtml`), and the token at the cursor is shown
+  with its kind and position (`tokens`);
+- parsed (`parse`) and printed formatted and colored (`renderHtml`) and as json
+  (`toJson`);
+- or, for a syntax error, the error message is shown, the same as the one of the `xmq`
+  command line, and the character of the error is selected (`XMQParseError.offset`).
 
 The page imports the package as `libxmq` with an import map. A browser loads modules
 only over http, so `serve.mjs` serves the page and the package (built with

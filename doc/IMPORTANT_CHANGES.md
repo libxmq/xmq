@@ -77,3 +77,29 @@ ported xml parsers, `update_namespace_href` of the xmq dom builders (Java, TypeS
 and the differential harnesses in `tests/xml_diff`, which read the structs of the real
 libxml2. Keep this in mind when
 diffing a ported function against upstream: `ns->href` there is `ns->uri` here.
+
+## IC-5 2026-12-02 libxmq for javascript is a small library for editors, without a DOM
+
+**Decision:** D23. The library no longer parses xmq into a W3C DOM, prints a DOM, reads
+xml or expands entities. It parses xmq into an opaque `XMQDoc` and prints, renders,
+tokenizes and converts it to json, for editors that support xmq.
+
+**What changed:** The api is `parse(xmq, {source})`, `print`, `renderHtml`,
+`renderHtmlStyle`, `tokenizeHtml`, `tokens` (new: the tokens as data with UTF-16
+offsets), `toJson`, `ParseErrorCode`, `parseErrorToString` and `XMQParseError` (new:
+`offset`, the UTF-16 index of the error). Removed: the `dom`, `xmlParser` and `root`
+options, `XMQDomError`, `xmqToJson`, `tokenize`, `expandEntities`, `entityName`,
+`attrParts`, `doctypeText`, the DOM interfaces (`DOMNodeLike`...) and the `trim` option
+(xmq is never trimmed). Embedded xml (`<...>` in xmq) is the error
+`XMQ_ERROR_EXCLUDED_FROM_BUILD`, "this feature was excluded when xmq was built"; the
+tokenizers still color it. The internal tree is JsonML-style arrays (`xmqdoc.ts`), built
+from the tree of the parser (`tree.ts`, still the port of Java with its namespace
+binding). Removed sources: `dom.ts` (now `parse.ts`), `marks.ts`, `xmlparser.ts`,
+`xmlentities.ts` and `xmluri.ts` (the port of the libxml2 entity expansion). The package
+has no dependencies, also not in its tests (@xmldom/xmldom is gone from the dev tools).
+The api change is incompatible, the package is 0.x.
+
+**What is kept:** The output is byte for byte that of the C xmq, as before: the tests
+compare parse errors, print, renderHtml, tokenizeHtml, tokens and toJson with C. The
+xml and html files of the suite are now converted to xmq by C first. A prefix is the
+part of a name before its last colon, like the C parser (`f:o:o` is the prefix `f:o`).

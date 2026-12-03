@@ -11,22 +11,21 @@
 #   tests/test_error.sh  the parse errors of tests/error_*.test
 #   tests/test_formatting.sh  the XMQ and COMPACT sections of tests/format_*.test
 #                 (pretty and compact printing, and the round trips between them)
-#   tests/test_cmd.sh  tests/cmd_*.test, the cli supports expand-entities to-xmq of them
 # A test that needs something outside the subset of the cli (it prints "libxmq_js_cli: not
 # supported: REASON") is not run: it is listed with the reason in OUTPUT/not_run.txt. Not
 # supported, so not run at all:
 #   tests/test_special_011_tokenize.sh  tokenize --type=tex and terminal, the colors of tex
 #                 and terminals are not part of libxmq for javascript (the html part is
 #                 compared with C by test_013_tokenize_html).
-#   The other runners (backforth_*, json_*, yaml_*, ixml_*, xslt_*, xsd_*...):
+#   The other runners (cmd_*, backforth_*, json_*, yaml_*, ixml_*, xslt_*, xsd_*...):
 #                 they convert between formats, change the document or need parsers that
-#                 the library does not have (xml/html/json/yaml text, ixml, xslt, xsd).
+#                 the library does not have (xml/html/json/yaml text, ixml, xslt, xsd,
+#                 expand-entities).
 # A test that fails as expected is listed with the reason in
 # tests/libxmq_js/format_expected_differences.txt (name|reason), it fails the run if it
 # passes.
-# Html input of the format tests is not supported: the C html parser builds another DOM
-# than a browser does (an implied doctype, html and body), test_007_print_dom prints the
-# html DOM of C instead.
+# Xml and html input of the format tests is not supported: the library reads only xmq
+# (doc/DECISIONS.md D23).
 
 BUILD="$1"
 OUTPUT="$2"
@@ -51,10 +50,6 @@ fi
 
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT"
-
-# The tests find @xmldom/xmldom in the tools of the build.
-NODE_PATH="$(realpath "$BUILD/tools/node_modules")"
-export NODE_PATH
 
 status=0
 for t in tests/libxmq_js/test_*.mjs
@@ -121,7 +116,6 @@ run_suite tests/test_pipes.sh tests/pipe_*.test
 run_suite tests/test_error.sh tests/error_*.test
 
 run_suite tests/test_formatting.sh tests/format_*.test
-run_suite tests/test_cmd.sh tests/cmd_*.test
 
 echo "Not run: $(wc -l < "$NOT_RUN") tests, see $NOT_RUN"
 

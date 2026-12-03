@@ -1,21 +1,18 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
-// Render DOMs as syntax colored html with libxmq for javascript (renderHtml) and compare
-// with the C xmq: xmq ... FILE render-html OPTIONS. The DOMs are those of test_005_print
-// (the xmq inputs parsed by parse, with the implicit root root: "root" and C --root=root
-// when needed) and of test_007_print_dom (every html and xml file, the DOM of C read by
-// xmldom, rendered trimmed like C trims what it reads). Every DOM is rendered with each
-// option set below (the render-html options: --nostyle is the default of renderHtml, the
-// page option is render-html without it), and the style of renderHtmlStyle is compared
-// with render-html --onlystyle for a few themes. Every case is classified into
-// OUTPUT/render_html_results.txt:
+// Render documents as syntax colored html with libxmq for javascript (renderHtml) and
+// compare with the C xmq: xmq --xmq FILE render-html OPTIONS. The documents are those of
+// test_005_print (the xmq inputs) and of test_008_json (every html and xml file, turned
+// into xmq by C). Every document is rendered with each option set below (the render-html
+// options: --nostyle is the default of renderHtml, the page option is render-html without
+// it), and the style of renderHtmlStyle is compared with render-html --onlystyle for a few
+// themes. Every case is classified into OUTPUT/render_html_results.txt:
 //   SAME          the same html
 //   DIFF          a different html, see OUTPUT/render_html/*.c and *.js
-// Skipped, with the reason (see test_005_print and test_007_print_dom):
-//   SKIP_C_REJECTS, SKIP_JS_REJECTS, SKIP_C_XML_UNREADABLE, SKIP_ENTITY_REF
+// Skipped, with the reason (see test_005_print and test_008_json):
+//   SKIP_C_REJECTS, SKIP_JS_REJECTS, C_INVALID_XMQ
 // The rendering is the printed xmq with colors, so the expected differences of printing
 // are expected here too: the test fails on any DIFF that is not listed in
-// tests/libxmq_js/print_expected_differences.txt (xmq inputs) or
-// tests/libxmq_js/print_dom_expected_differences.txt (html and xml files).
+// tests/libxmq_js/print_expected_differences.txt.
 //   node tests/libxmq_js/test_012_render_html.mjs build/libxmq_js/package OUTPUT_DIR
 // The xmq binary is $XMQ, default build/default/release/xmq.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -23,15 +20,12 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { xmq_inputs } from "./inputs.mjs";
-import { c_dom } from "./c_dom.mjs";
 
 const require = createRequire(import.meta.url);
 const pkg = path.resolve(process.argv[2]);
 const output = path.join(path.resolve(process.argv[3]), "render_html");
 const xmq = process.env.XMQ || "build/default/release/xmq";
 const lib = require(path.join(pkg, "cjs/index.js"));
-const xmldom = require("@xmldom/xmldom");
-const dom = new xmldom.DOMImplementation();
 
 const THEME = "EN=#ff0000:Q=#00ff00_B_U:FG=#101010,light+EK=#0000ff:BG=#fefefe";
 // The option sets: the render-html options and the renderHtml options.
@@ -47,21 +41,8 @@ const OPTION_SETS = [
     [["--nostyle", "--compact"], { compact: true }],
 ];
 // The xml and html files are rendered with fewer option sets, they are many.
-const DOM_OPTION_SETS = [OPTION_SETS[0], OPTION_SETS[1], OPTION_SETS[8]];
+const FILE_OPTION_SETS = [OPTION_SETS[0], OPTION_SETS[1], OPTION_SETS[8]];
 const STYLE_THEMES = [undefined, THEME, "dark+C=#123456_U", "AKV=#abcdef:XSL=#000000_B"];
-
-// The xml parser for embedded xml in xmq, like test_005_print.
-function xml_parser()
-{
-    return new xmldom.DOMParser({
-        onError: (level, msg) =>
-        {
-            if (level === "warning") return;
-            if (/entity not found/.test(msg)) return;
-            throw new Error(msg);
-        },
-    });
-}
 
 function read_expected(file)
 {
@@ -72,8 +53,7 @@ function read_expected(file)
     }
     return set;
 }
-const expected_diffs = new Set([...read_expected("tests/libxmq_js/print_expected_differences.txt"),
-                                ...read_expected("tests/libxmq_js/print_dom_expected_differences.txt")]);
+const expected_diffs = read_expected("tests/libxmq_js/print_expected_differences.txt");
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
@@ -119,47 +99,56 @@ function compare(name, doc, c_args, args, options)
     record(name, opts, cls);
 }
 
+/** Parse the xmq file and compare its renderings with the option sets. */
+function compare_xmq(name, file, text, option_sets)
+{
+    let doc = null;
+    try
+    {
+        doc = lib.parse(text, { source: file });
+    }
+    catch (e)
+    {
+        doc = null;
+    }
+    for (const [args, options] of option_sets)
+    {
+        if (doc === null)
+        {
+            const c = spawnSync(xmq, ["--xmq", file, "render-html", ...args], { encoding: "utf8" });
+            record(name, args.join(" "), c.status !== 0 ? "SKIP_C_REJECTS" : "SKIP_JS_REJECTS");
+            continue;
+        }
+        compare(name, doc, ["--xmq", file], args, options);
+    }
+}
+
 // The xmq inputs.
 for (const [name, text] of xmq_inputs())
 {
     const file = path.join(output, name.replace(/[\/]/g, "_") + ".xmq");
     fs.writeFileSync(file, text);
-    let doc = null, root = false;
-    for (const r of [false, true])
-    {
-        try
-        {
-            doc = lib.parse(text, { dom, source: file, xmlParser: xml_parser(), root: r ? "root" : undefined });
-            root = r;
-            break;
-        }
-        catch (e)
-        {
-            if (!(e instanceof lib.XMQDomError)) break;
-        }
-    }
-    const c_args = [...(root ? ["--root=root"] : []), "--xmq", file];
-    for (const [args, options] of OPTION_SETS)
-    {
-        if (doc === null)
-        {
-            const c = spawnSync(xmq, [...c_args, "render-html", ...args], { encoding: "utf8" });
-            record(name, args.join(" "), c.status !== 0 ? "SKIP_C_REJECTS" : "SKIP_JS_REJECTS");
-            continue;
-        }
-        compare(name, doc, c_args, args, options);
-    }
+    compare_xmq(name, file, text, OPTION_SETS);
 }
 
-// The html and xml files.
+// The html and xml files, as xmq.
 for (const file of execFileSync("git", ["ls-files", "*.html", "*.htm", "*.xml"], { encoding: "utf8" }).split("\n").filter(f => f !== ""))
 {
-    const [skip, doc] = c_dom(xmq, file);
-    for (const [args, options] of DOM_OPTION_SETS)
+    const c = spawnSync(xmq, [file, "to-xmq"], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 30 });
+    const xmq_file = path.join(output, file.replace(/[\/]/g, "_") + ".xmq");
+    let cls = null;
+    if (c.status !== 0) cls = "SKIP_C_REJECTS";
+    else
     {
-        if (skip !== null) record(file, args.join(" "), skip);
-        else compare(file, doc, [/\.html?$/.test(file) ? "--html" : "--xml", file], args, options);
+        fs.writeFileSync(xmq_file, c.stdout);
+        if (spawnSync(xmq, ["--xmq", xmq_file, "to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 }).status !== 0) cls = "C_INVALID_XMQ";
     }
+    if (cls !== null)
+    {
+        for (const [args] of FILE_OPTION_SETS) record(file, args.join(" "), cls);
+        continue;
+    }
+    compare_xmq(file, xmq_file, c.stdout, FILE_OPTION_SETS);
 }
 
 // The style sheet.

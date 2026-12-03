@@ -173,3 +173,89 @@ export function tokenize(xmq: string, type: TokenizeType, source: string = "-"):
     t.parse(xmq, source);
     return t.output() + "\n";
 }
+
+/**
+ * The kind of a token, the names of xmq tokenize --type=debugtokens (the C token
+ * callbacks). The value kinds tell where the text is: an element value (key = value), an
+ * attribute value, or inside a compound value ( ... ).
+ */
+export type XMQTokenKind =
+    | "whitespace"
+    | "comment" | "comment_continuation"
+    | "element_ns" | "element_name" | "element_key"
+    | "attr_ns" | "attr_key" | "ns_declaration" | "ns_colon"
+    | "equals" | "apar_left" | "apar_right" | "cpar_left" | "cpar_right" | "brace_left" | "brace_right"
+    | "quote" | "element_value_quote" | "element_value_compound_quote" | "attr_value_quote" | "attr_value_compound_quote"
+    | "entity" | "element_value_entity" | "element_value_compound_entity" | "attr_value_entity" | "attr_value_compound_entity"
+    | "element_value_text" | "attr_value_text";
+
+/** A token of an xmq text. */
+export interface XMQToken
+{
+    /** The kind of token. */
+    kind: XMQTokenKind;
+    /** The position of the first character in the text, in UTF-16 code units (a string index). */
+    start: number;
+    /** The position after the last character, in UTF-16 code units. */
+    end: number;
+    /** The line of the first character, the first line is 1. */
+    line: number;
+    /** The column of the first character in characters (code points), the first column is 1. */
+    column: number;
+}
+
+/** Collects the tokens as XMQToken objects. */
+class XMQParseIntoTokenList extends XMQParser
+{
+    tokens: XMQToken[] = [];
+
+    protected setup(): void
+    {
+        this.tokens = [];
+    }
+
+    private t(kind: XMQTokenKind, line: number, column: number, start: number, end: number): void
+    {
+        this.tokens.push({ kind, start, end, line, column });
+    }
+
+    protected do_whitespace(l: number, c: number, s: number, e: number): void { this.t("whitespace", l, c, s, e); }
+    protected do_quote(l: number, c: number, s: number, e: number): void { this.t("quote", l, c, s, e); }
+    protected do_element_value_quote(l: number, c: number, s: number, e: number): void { this.t("element_value_quote", l, c, s, e); }
+    protected do_element_value_compound_quote(l: number, c: number, s: number, e: number): void { this.t("element_value_compound_quote", l, c, s, e); }
+    protected do_attr_value_quote(l: number, c: number, s: number, e: number): void { this.t("attr_value_quote", l, c, s, e); }
+    protected do_attr_value_compound_quote(l: number, c: number, s: number, e: number): void { this.t("attr_value_compound_quote", l, c, s, e); }
+    protected do_entity(l: number, c: number, s: number, e: number): void { this.t("entity", l, c, s, e); }
+    protected do_element_value_entity(l: number, c: number, s: number, e: number): void { this.t("element_value_entity", l, c, s, e); }
+    protected do_element_value_compound_entity(l: number, c: number, s: number, e: number): void { this.t("element_value_compound_entity", l, c, s, e); }
+    protected do_attr_value_entity(l: number, c: number, s: number, e: number): void { this.t("attr_value_entity", l, c, s, e); }
+    protected do_attr_value_compound_entity(l: number, c: number, s: number, e: number): void { this.t("attr_value_compound_entity", l, c, s, e); }
+    protected do_comment(l: number, c: number, s: number, e: number): void { this.t("comment", l, c, s, e); }
+    protected do_comment_continuation(l: number, c: number, s: number, e: number): void { this.t("comment_continuation", l, c, s, e); }
+    protected do_element_key(l: number, c: number, s: number, e: number): void { this.t("element_key", l, c, s, e); }
+    protected do_element_name(l: number, c: number, s: number, e: number): void { this.t("element_name", l, c, s, e); }
+    protected do_element_ns(l: number, c: number, s: number, e: number): void { this.t("element_ns", l, c, s, e); }
+    protected do_apar_left(l: number, c: number, s: number, e: number): void { this.t("apar_left", l, c, s, e); }
+    protected do_apar_right(l: number, c: number, s: number, e: number): void { this.t("apar_right", l, c, s, e); }
+    protected do_cpar_left(l: number, c: number, s: number, e: number): void { this.t("cpar_left", l, c, s, e); }
+    protected do_cpar_right(l: number, c: number, s: number, e: number): void { this.t("cpar_right", l, c, s, e); }
+    protected do_brace_left(l: number, c: number, s: number, e: number): void { this.t("brace_left", l, c, s, e); }
+    protected do_brace_right(l: number, c: number, s: number, e: number): void { this.t("brace_right", l, c, s, e); }
+    protected do_equals(l: number, c: number, s: number, e: number): void { this.t("equals", l, c, s, e); }
+    // Not a token in C.
+    protected do_equals_done(): void { }
+    protected do_attr_value_text(l: number, c: number, s: number, e: number): void { this.t("attr_value_text", l, c, s, e); }
+    protected do_element_value_text(l: number, c: number, s: number, e: number): void { this.t("element_value_text", l, c, s, e); }
+    protected do_ns_declaration(l: number, c: number, s: number, e: number): void { this.t("ns_declaration", l, c, s, e); }
+    protected do_attr_key(l: number, c: number, s: number, e: number): void { this.t("attr_key", l, c, s, e); }
+    protected do_ns_colon(l: number, c: number, s: number, e: number): void { this.t("ns_colon", l, c, s, e); }
+    protected do_attr_ns(l: number, c: number, s: number, e: number): void { this.t("attr_ns", l, c, s, e); }
+}
+
+/** The tokens of an xmq text, see the tokens function of index.ts. */
+export function token_list(xmq: string, source: string): XMQToken[]
+{
+    const t = new XMQParseIntoTokenList();
+    t.parse(xmq, source);
+    return t.tokens;
+}

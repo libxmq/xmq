@@ -206,9 +206,10 @@ xsl:stylesheet(version   = 1.0
                 xsl:with-param(name = text select = 'string(jsdoc)')
             }
         }
-        // The public members: not private, protected or #private in a class.
+        // The public members: not private, protected or #private in a class, and not
+        // @internal (tsc leaves them out of the .d.ts, stripInternal).
         xsl:variable(name   = members
-                     select = 'body/*[(self::property or self::method or self::constructor or self::getter or self::setter or self::index_signature or self::call_signature or self::construct_signature) and not(modifier = "private" or modifier = "protected" or starts-with(@name, "#"))]')
+                     select = 'body/*[(self::property or self::method or self::constructor or self::getter or self::setter or self::index_signature or self::call_signature or self::construct_signature) and not(modifier = "private" or modifier = "protected" or starts-with(@name, "#") or contains(jsdoc, "@internal"))]')
         details(class = 'fold libdir'
                 id    = '{@name}')
         {

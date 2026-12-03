@@ -12,7 +12,6 @@ import path from "node:path";
 
 const pkg = path.resolve(process.argv[2]);
 const output = path.join(path.resolve(process.argv[3]), "package");
-const tools = path.join(path.dirname(pkg), "tools", "node_modules");
 
 let failed = 0;
 function err(m)
@@ -40,26 +39,22 @@ for (const f of ["package/esm/index.js", "package/esm/index.d.ts", "package/cjs/
     if (!files.includes(f)) err(f + " missing in " + tgz);
 }
 
-// Install it into an empty project. Then @xmldom/xmldom (the DOM for node) of the build
-// tools is linked in, after npm install, since npm would prune it through the link.
+// Install it into an empty project.
 const project = path.join(output, "project");
 fs.mkdirSync(project, { recursive: true });
 fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({ private: true }));
 const inst = spawnSync("npm", ["install", "--offline", "--no-audit", "--no-fund", "--no-save", "--silent", path.join(output, tgz)], { cwd: project, encoding: "utf8" });
 if (inst.status !== 0) err("npm install " + tgz + " failed\n" + inst.stdout + inst.stderr);
-else fs.symlinkSync(path.join(tools, "@xmldom"), path.join(project, "node_modules", "@xmldom"));
 
 const expected_print = "car {\n    model = Volvo\n    year  = 1999\n}";
 const expected_json = '{"_":"car","model":"Volvo","year":1999}';
 fs.writeFileSync(path.join(project, "use.mjs"),
     'import { parse, print, toJson } from "libxmq";\n' +
-    'import { DOMImplementation } from "@xmldom/xmldom";\n' +
-    'const doc = parse("car { model = Volvo year = 1999 }", { dom: new DOMImplementation() });\n' +
+    'const doc = parse("car { model = Volvo year = 1999 }");\n' +
     'console.log(JSON.stringify([print(doc), JSON.stringify(toJson(doc))]));\n');
 fs.writeFileSync(path.join(project, "use.cjs"),
     'const { parse, print, toJson } = require("libxmq");\n' +
-    'const { DOMImplementation } = require("@xmldom/xmldom");\n' +
-    'const doc = parse("car { model = Volvo year = 1999 }", { dom: new DOMImplementation() });\n' +
+    'const doc = parse("car { model = Volvo year = 1999 }");\n' +
     'console.log(JSON.stringify([print(doc), JSON.stringify(toJson(doc))]));\n');
 let runs = 0;
 if (failed === 0)

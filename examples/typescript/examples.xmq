@@ -1,47 +1,35 @@
 // The TypeScript examples, listed on the TypeScript api page (typescript-api.html) by
 // web/resources/gentypescriptapi.xslq. Each example is a directory with Class.ts and a
-// Makefile. They are the Java examples that map onto the TypeScript api, which builds
-// documents with the W3C DOM; see the not_ported list for the others.
+// Makefile. libxmq for javascript is a library for editors (doc/DECISIONS.md D23), so the
+// examples are what an editor does with xmq; the Java examples that build or walk
+// documents are not ported, see the not_ported list.
 examples {
-    example(name  = load_config_file
-            class = LoadConfigFile) {
-        title = 'Load a config file'
-        summary = 'Parse car.xmq and read strings, integers and doubles from the elements.'
+    example(name  = format_xmq
+            class = FormatXmq) {
+        title = 'Format xmq'
+        summary = 'Parse xmq and print it pretty with an indentation of 4 or 2, and compact.'
     }
-    example(name  = create_dom
-            class = CreateDom) {
-        title = 'Create a document'
-        summary = 'Build a small document with the W3C DOM and print it as compact xmq.'
+    example(name  = highlight_xmq
+            class = HighlightXmq) {
+        title = 'Syntax color xmq'
+        summary = 'Split xmq into tokens with their kind and position, as an editor colors it.'
     }
-    example(name  = create_html
-            class = CreateHtml) {
-        title = 'Create html'
-        summary = 'Build a page with a doctype, elements and an attribute, print it as xmq.'
-    }
-    example(name  = create_json
-            class = CreateJson) {
-        title = 'Create json'
-        summary = 'Build a document with a string and an array, convert it to json.'
-    }
-    example(name  = default_namespace
-            class = DefaultNamespace) {
-        title = 'Default namespace'
-        summary = 'Declare a default namespace on the root and put the children in it.'
-    }
-    example(name  = namespace_prefixes
-            class = NamespacePrefixes) {
-        title = 'Namespace prefixes'
-        summary = 'Mix namespaces with prefixes and elements in no namespace.'
-    }
-    example(name  = add_namespace
-            class = AddNamespace) {
-        title = 'Add a namespace'
-        summary = 'Declare an extra namespace with a prefix on the root and use it in a child.'
+    example(name  = report_error
+            class = ReportError) {
+        title = 'Report a syntax error'
+        summary = 'Show the message of a syntax error and its offset in the text.'
     }
     not_ported {
-        example(name = generated_prefixes) = 'The library has no builder that declares namespaces (NS.ancestor).'
+        example(name = load_config_file)   = 'The library has no api to read the elements of a document.'
+        example(name = create_dom)         = 'The library cannot create documents.'
+        example(name = create_html)        = 'The library cannot create documents.'
+        example(name = create_json)        = 'The library cannot create documents.'
+        example(name = default_namespace)  = 'The library cannot create documents.'
+        example(name = namespace_prefixes) = 'The library cannot create documents.'
+        example(name = add_namespace)      = 'The library cannot create documents.'
+        example(name = generated_prefixes) = 'The library cannot create documents.'
         example(name = parse_with_ixml)    = 'The library has no ixml.'
         example(name = line_printf)        = 'The library has no LineConfig.'
-        example(name = selection_iterator) = 'The library has no xpath, see doc/TODO.md.'
+        example(name = selection_iterator) = 'The library has no xpath.'
     }
 }

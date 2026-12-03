@@ -1,11 +1,11 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
 /**
- * The tree that the xmq parser builds before it is turned into a W3C DOM. It is the part
- * of the Java DOM (org.libxmq.imp.xml XmlNode, XmlElement, XmlNs...) that XMQParseIntoDOM
- * uses, so that the parser can be ported as it is: a W3C DOM cannot change the namespace
- * of an element after it was created (xmq declares it later in the attributes), and it
- * cannot store entity references.
+ * The tree that the xmq parser builds before it is turned into the nodes of an XMQDoc. It
+ * is the part of the Java DOM (org.libxmq.imp.xml XmlNode, XmlElement, XmlNs...) that
+ * XMQParseIntoDOM uses, so that the parser can be ported as it is: the namespace of an
+ * element is bound after it was created (xmq declares it later in the attributes), the
+ * same way as in C and Java.
  */
 
 /** A namespace (Java XmlNs), the uri is null while it is not declared yet. */
@@ -19,7 +19,7 @@ export class TNs
 /** The predefined xml namespace (Java XmlElement.XML_NS). */
 export const XML_NS = new TNs("xml", "http://www.w3.org/XML/1998/namespace");
 
-export type TKind = "document" | "element" | "attribute" | "text" | "entity" | "comment" | "pi" | "dtd" | "foreign";
+export type TKind = "document" | "element" | "attribute" | "text" | "entity" | "comment" | "pi" | "dtd";
 
 /** A node (Java XmlNode): the children are kept in an array. */
 export class TNode
