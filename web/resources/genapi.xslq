@@ -14,6 +14,8 @@ xsl:stylesheet(version   = 1.0
                encoding       = utf-8
                indent         = no)
     xsl:param(name = date)
+    // The absolute path of web/resources/nav.htmq, the top menu of every page.
+    xsl:param(name = nav)
     // The path to examples/c/examples.xmq, the C examples linked from the page.
     xsl:param(name = examples)
 
@@ -53,28 +55,7 @@ xsl:stylesheet(version   = 1.0
                   href  = '#main') = 'Skip to content'
                 header(class = top)
                 {
-                    nav(class      = wrap
-                        aria-label = Main)
-                    {
-                        a(class = logo
-                          href  = index.html) {
-                            span = x
-                            'mq'
-                        }
-                        a(href = playground.html) = Playground
-                        a(href = converter.html) = Converter
-                        a(href = library.html) = Library
-                        a(href = c-api.html) = 'C api'
-                        a(href = java-api.html) = 'Java api'
-                        a(href = typescript-api.html) = 'TS api'
-                        a(href = typescript-lite-api.html) = 'TS api lite'
-                        a(href = 'index.html#learn') = Learn
-                        a(href = https://github.com/libxmq/xmq) = GitHub
-                        button(id      = themebutton
-                               class   = theme
-                               type    = button
-                               onclick = 'siteCycleTheme();') = 'Theme: auto'
-                    }
+                    xsl:copy-of(select = 'document($nav)/nav')
                 }
                 main(id = main)
                 {

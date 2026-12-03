@@ -382,3 +382,15 @@ optionally parsed with an ixml grammar and transformed with an xslt, with the pa
 served at `libxmq/`. Checked in headless firefox. `make web` warns if the package has not
 been built (it needs emscripten), the page then cannot load.
 
+## 2026-12-03: one file for the top menu of the web site
+
+The menu was copied into 9 places and had drifted: the C api page had no Examples and
+Grammar, the Java and TypeScript api pages no Examples, Learn and Grammar, the library page
+no Grammar, and the index page linked within itself. It is now `web/resources/nav.htmq`:
+the static pages (index, playground, converter) have `&NAV;`, which build_web.sh replaces
+with `replace-entity NAV --with-file=...`, and the generators copy it with
+`document($nav)`, where `nav` is the absolute path passed as a parameter. Every page now
+has the same full menu; apart from the menu and the timestamps the built html is
+unchanged. Found on the way: xsl:import, xsl:include and document() resolve relative uris
+against the current directory instead of the stylesheet (in TODO).
+

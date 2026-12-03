@@ -42,6 +42,7 @@ TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" "$TMP/java-api.xmq" "$@" \
        transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$(pwd)/examples/java/examples.xmq" \
+                 --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
                  web/resources/genjavaapi.xslq \
        to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"

@@ -24,30 +24,7 @@ html(lang = en)
           href  = '#main') = 'Skip to content'
         header(class = top)
         {
-            nav(class      = wrap
-                aria-label = Main)
-            {
-                a(class = logo
-                  href  = '#top') {
-                    span = x
-                    'mq'
-                }
-                a(href = playground.html) = Playground
-                a(href = converter.html) = Converter
-                a(href = '#examples') = Examples
-                a(href = library.html) = Library
-                a(href = c-api.html) = 'C api'
-                a(href = java-api.html) = 'Java api'
-                a(href = typescript-api.html) = 'TS api'
-                a(href = typescript-lite-api.html) = 'TS api lite'
-                a(href = '#learn') = Learn
-                a(href = xmq.pdf) = Grammar
-                a(href = https://github.com/libxmq/xmq) = GitHub
-                button(id      = themebutton
-                       class   = theme
-                       type    = button
-                       onclick = 'siteCycleTheme();') = 'Theme: auto'
-            }
+            &NAV;
         }
         main(id = main)
         {

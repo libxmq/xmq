@@ -81,6 +81,7 @@ TODAY=$(date +'%Y-%m-%d %H:%M')
                  --stringparam=package="$PACKAGE" \
                  --stringparam=source="$SOURCE" \
                  --stringparam=teaser="$TEASER" \
+                 --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
                  web/resources/gentypescriptapi.xslq \
        to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"

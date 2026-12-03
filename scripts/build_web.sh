@@ -126,6 +126,7 @@ example crazy.xml
 
 
 $XMQ web/index.htmq \
+     replace-entity NAV --with-file=web/resources/nav.htmq \
      replace-entity DATE "$TODAY" \
      replace-entity SHIPORDER_XML --with-text-file=web/resources/shiporder.xml \
      replace-entity SHIPORDER_JSON --with-text-file=build/web/resources/shiporder.json \
@@ -170,6 +171,7 @@ $XMQ web/index.htmq \
 # The playground: libxmq-lite in the browser, the upload and the ixml parse. The
 # page loads the package (make libxmq_lite) from libxmq-lite/.
 $XMQ web/playground.htmq \
+     replace-entity NAV --with-file=web/resources/nav.htmq \
      replace-entity DATE "$TODAY" \
      to-html > build/web/playground.html
 if [ ! -f build/libxmq_lite/package/esm/index.js ]
@@ -187,6 +189,7 @@ cp build/libxmq_lite/package/LICENSE build/libxmq_lite/package/package.json buil
 # needs emscripten) in the browser, loaded from libxmq/. Without the package the page is
 # still built but cannot load, so warn.
 $XMQ web/converter.htmq \
+     replace-entity NAV --with-file=web/resources/nav.htmq \
      replace-entity DATE "$TODAY" \
      to-html > build/web/converter.html
 rm -rf build/web/libxmq
@@ -205,7 +208,7 @@ $XMQ web/ixml/index.htmq \
      replace-entity DATE "$TODAY" \
      to-html > build/web/ixml/index.html
 
-$XMQ web/resources/languages.xmq transform --stringparam=date="$TODAY" web/resources/genlanguages.xslq to-html > build/web/languages.html
+$XMQ web/resources/languages.xmq transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlanguages.xslq to-html > build/web/languages.html
 
 # The library page, one row per grammar/stylesheet name, with the files rendered as html.
 rm -rf build/web/library-src
@@ -218,7 +221,7 @@ do
     esac
 done
 cp web/resources/genlibrary.xslq build/web/resources/genlibrary.xslq
-$XMQ library/index.xmq transform --stringparam=date="$TODAY" web/resources/genlibrary.xslq to-html > build/web/library.html
+$XMQ library/index.xmq transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlibrary.xslq to-html > build/web/library.html
 
 # The C examples, linked from the C api page, the sources rendered with ixml:lang/c-hilit.
 rm -rf build/web/examples
