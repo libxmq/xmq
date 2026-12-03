@@ -280,3 +280,6 @@ javascript, keep the comments and pis before the root element, also the `xmq:xml
 the element of a fragment. Test format_067_embedded_xml_comments (C, Java and javascript).
 D25, IC-8: embedded xml is one token `embedded_xml` in a new grey color `XML`, so
 `tokenize` no longer loses it, in C, Java and javascript.
+
+libxmq for javascript is now version 0.2.0: 0.1.0 on npm (2026-11-27) is the old DOM
+library, and the api of the minimal library is not compatible with it.

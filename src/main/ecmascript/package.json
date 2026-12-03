@@ -1,6 +1,6 @@
 {
     "name": "libxmq",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Parse, format, syntax color and tokenize xmq for editors, and convert it to json, in the browser and in node. No dependencies.",
     "type": "module",
     "main": "./cjs/index.js",
