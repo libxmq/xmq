@@ -1,0 +1,343 @@
+!DOCTYPE = html
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · converter'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'Convert xml, html, json, yaml and xmq into each other in your browser with libxmq compiled to WebAssembly, optionally with an ixml grammar or an xslt transform.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+        // The npm package libxmq (the C libxmq as wasm), served at libxmq/ (build_web.sh copies it).
+        script(type = importmap) = '{ "imports": { "libxmq": "./libxmq/esm/index.js" } }'
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            nav(class      = wrap
+                aria-label = Main)
+            {
+                a(class = logo
+                  href  = index.html) {
+                    span = x
+                    'mq'
+                }
+                a(href = playground.html) = Playground
+                a(href = converter.html) = Converter
+                a(href = 'index.html#examples') = Examples
+                a(href = library.html) = Library
+                a(href = c-api.html) = 'C api'
+                a(href = java-api.html) = 'Java api'
+                a(href = typescript-api.html) = 'TS api'
+                a(href = typescript-lite-api.html) = 'TS api lite'
+                a(href = 'index.html#learn') = Learn
+                a(href = xmq.pdf) = Grammar
+                a(href = https://github.com/libxmq/xmq) = GitHub
+                button(id      = themebutton
+                       class   = theme
+                       type    = button
+                       onclick = 'siteCycleTheme();') = 'Theme: auto'
+            }
+        }
+        main(id = main)
+        {
+            section(id    = convert
+                    class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Convert xml, html, json, yaml and xmq in your browser'
+                    p(class = lead) = 'Type or paste a document on the left, it is converted on the right as you type.
+                                       This page runs the C libxmq, compiled to WebAssembly (the npm package libxmq),
+                                       in your browser: the same parsers and printers as the xmq command line.
+                                       Nothing is sent to the server.'
+                    div(class = buttons)
+                    {
+                        label {
+                            'From '
+                            select(id = cvfrom) {
+                                option(value = DETECT) = detect
+                                option(value = XMQ) = xmq
+                                option(value = HTMQ) = htmq
+                                option(value = XML) = xml
+                                option(value = HTML) = html
+                                option(value = JSON) = json
+                                option(value = YAML) = yaml
+                                option(value = CLINES) = clines
+                            }
+                        }
+                        label {
+                            ' to '
+                            select(id = cvto) {
+                                option(value = XMQ) = xmq
+                                option(value = HTMQ) = htmq
+                                option(value = XML) = xml
+                                option(value = HTML) = html
+                                option(value = JSON) = json
+                                option(value = YAML) = yaml
+                                option(value = CLINES) = clines
+                                option(value = TEXT) = text
+                            }
+                        }
+                        label {
+                            input(id   = cvcompact
+                                  type = checkbox)
+                            ' compact'
+                        }
+                        label {
+                            input(id   = cvescapenl
+                                  type = checkbox)
+                            ' escape newlines'
+                        }
+                        label {
+                            input(id   = cvixml
+                                  type = checkbox)
+                            ' parse with ixml'
+                        }
+                        label {
+                            input(id   = cvxslt
+                                  type = checkbox)
+                            ' transform with xslt'
+                        }
+                    }
+                    div(id     = cvixmldiv
+                        hidden)
+                    {
+                        label(class = label
+                              for   = cvgrammar) {
+                            b = grammar.ixml
+                            'the input is parsed with this grammar'
+                        }
+                        textarea(id         = cvgrammar
+                                 spellcheck = false
+                                 rows       = 4) = "expr = term++-'+'.
+                                                    term = factor++-'*'.
+                                                    factor = [N]+."
+                    }
+                    div(id     = cvxsltdiv
+                        hidden)
+                    {
+                        label(class = label
+                              for   = cvstylesheet) {
+                            b = transform.xslq
+                            'xslt 1.0 as xslq or xslt, applied to the parsed input'
+                        }
+                        textarea(id         = cvstylesheet
+                                 spellcheck = false
+                                 rows       = 10) = "xsl:stylesheet(version = 1.0
+                                                                    xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+                                                     {
+                                                         xsl:template(match = /)
+                                                         {
+                                                             summary {
+                                                                 count {
+                                                                     xsl:value-of(select = 'count(//*)')
+                                                                 }
+                                                             }
+                                                         }
+                                                     }"
+                    }
+                    div(class = 'demo split')
+                    {
+                        div {
+                            label(class = label
+                                  for   = cvinput) {
+                                b = input
+                                'editable'
+                            }
+                            textarea(id         = cvinput
+                                     spellcheck = false
+                                     rows       = 16) = '<?xml version="1.0" encoding="UTF-8"?>
+                                                         <!-- A car. -->
+                                                         <car id="1">
+                                                             <model>Volvo</model>
+                                                             <year>1999</year>
+                                                             <owners>
+                                                                 <name>Anna Andersson</name>
+                                                                 <name>Bertil Berg</name>
+                                                             </owners>
+                                                             <note>Very &amp; fast</note>
+                                                         </car>'
+                        }
+                        div {
+                            label(class = label
+                                  for   = cvoutput) {
+                                b(id = cvoutname) = output.xmq
+                                'as you type'
+                            }
+                            div(id = cvoutput) = 'Loading libxmq...'
+                        }
+                    }
+                    p {
+                        'See '
+                        a(href = typescript-api.html) = 'the TypeScript api'
+                        ' of the package libxmq. The '
+                        a(href = playground.html) = playground
+                        ' uses the much smaller libxmq-lite, which reads xmq and embedded xml only.'
+                    }
+                    script(type = module) = '''import * as x from "libxmq";
+
+                                               const $ = (id) => document.getElementById(id);
+                                               const output = $("cvoutput");
+
+                                               function showText(text, cls)
+                                               {
+                                                   const pre = document.createElement("pre");
+                                                   if (cls) pre.className = cls;
+                                                   pre.textContent = text;
+                                                   output.replaceChildren(pre);
+                                               }
+
+                                               // Parse text into a new document, the error text is thrown.
+                                               function parse(text, ct, name)
+                                               {
+                                                   const doc = x.xmqNewDoc().doc;
+                                                   x.xmqSetDocSourceName(doc, name);
+                                                   if (!x.xmqParseBufferWithType(doc, text, null, ct, 0))
+                                                   {
+                                                       const e = x.xmqDocError(doc);
+                                                       x.xmqFreeDoc(doc);
+                                                       throw new Error(e ?? "cannot parse " + name);
+                                                   }
+                                                   return doc;
+                                               }
+
+                                               // The xslt messages and errors are collected here.
+                                               let messages = "";
+
+                                               function convert()
+                                               {
+                                                   const docs = [];
+                                                   let xslt = null;
+                                                   try
+                                                   {
+                                                       messages = "";
+                                                       let doc;
+                                                       if ($("cvixml").checked)
+                                                       {
+                                                           const grammar = parse($("cvgrammar").value, x.XMQ_CONTENT_IXML, "grammar.ixml");
+                                                           docs.push(grammar);
+                                                           doc = x.xmqNewDoc().doc;
+                                                           docs.push(doc);
+                                                           x.xmqSetDocSourceName(doc, "input");
+                                                           if (!x.xmqParseBufferWithIXML(doc, $("cvinput").value, grammar, 0))
+                                                           {
+                                                               throw new Error(x.xmqDocError(doc) ?? "cannot parse the input with the grammar");
+                                                           }
+                                                       }
+                                                       else
+                                                       {
+                                                           doc = parse($("cvinput").value, x["XMQ_CONTENT_" + $("cvfrom").value], "input");
+                                                           docs.push(doc);
+                                                       }
+                                                       if ($("cvxslt").checked)
+                                                       {
+                                                           const stylesheet = parse($("cvstylesheet").value, x.XMQ_CONTENT_DETECT, "transform.xslq");
+                                                           docs.push(stylesheet);
+                                                           const rx = x.xmqCompileXslt(stylesheet, {
+                                                               loader: () => null,
+                                                               message_callback: (ud, m) => { messages += m; },
+                                                           });
+                                                           if (rx.status !== x.XMQ_OK) throw new Error(x.xmqDocError(stylesheet) ?? messages);
+                                                           xslt = rx.xslt;
+                                                           const rd = x.xmqTransform(xslt, doc);
+                                                           if (rd.status !== x.XMQ_OK) throw new Error(x.xmqDocError(doc) ?? messages);
+                                                           doc = rd.doc;
+                                                           docs.push(doc);
+                                                       }
+                                                       print(doc);
+                                                   }
+                                                   catch (e)
+                                                   {
+                                                       showText(String(e.message ?? e) + (messages !== "" ? "\n" + messages : ""), "jserror");
+                                                   }
+                                                   finally
+                                                   {
+                                                       if (xslt !== null) x.xmqFreeXslt(xslt);
+                                                       for (const d of docs) x.xmqFreeDoc(d);
+                                                   }
+                                               }
+
+                                               function print(doc)
+                                               {
+                                                   const to = $("cvto").value;
+                                                   $("cvoutname").textContent = "output." + to.toLowerCase();
+                                                   const os = x.xmqNewOutputSettings();
+                                                   try
+                                                   {
+                                                       x.xmqSetOutputFormat(os, x["XMQ_CONTENT_" + to]);
+                                                       x.xmqSetCompact(os, $("cvcompact").checked);
+                                                       x.xmqSetEscapeNewlines(os, $("cvescapenl").checked);
+                                                       const colored = to === "XMQ" || to === "HTMQ";
+                                                       if (colored)
+                                                       {
+                                                           // As xmq render-html --theme=lightbg --nostyle, colored by xmq.css.
+                                                           x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
+                                                           x.xmqSetRenderRaw(os, true);
+                                                           x.xmqSetRenderTheme(os, "lightbg");
+                                                           x.xmqSetColorMode(os, x.XMQ_COLOR);
+                                                       }
+                                                       x.xmqSetupDefaultColors(os);
+                                                       const out = { value: null };
+                                                       x.xmqSetupPrintMemory(os, out);
+                                                       x.xmqPrint(doc, os);
+                                                       if (colored) output.innerHTML = out.value ?? "";
+                                                       else showText(out.value ?? "");
+                                                   }
+                                                   finally
+                                                   {
+                                                       x.xmqFreeOutputSettings(os);
+                                                   }
+                                               }
+
+                                               function update()
+                                               {
+                                                   $("cvixmldiv").hidden = !$("cvixml").checked;
+                                                   $("cvxsltdiv").hidden = !$("cvxslt").checked;
+                                                   $("cvfrom").disabled = $("cvixml").checked;
+                                                   convert();
+                                               }
+
+                                               try
+                                               {
+                                                   await x.xmqInit();
+                                               }
+                                               catch (e)
+                                               {
+                                                   showText("Cannot load libxmq: " + e, "jserror");
+                                                   throw e;
+                                               }
+                                               for (const id of ["cvinput", "cvgrammar", "cvstylesheet"])
+                                               {
+                                                   $(id).addEventListener("input", update);
+                                               }
+                                               for (const id of ["cvfrom", "cvto", "cvcompact", "cvescapenl", "cvixml", "cvxslt"])
+                                               {
+                                                   $(id).addEventListener("change", update);
+                                               }
+                                               update();'''
+                }
+            }
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

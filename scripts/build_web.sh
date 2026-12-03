@@ -183,6 +183,22 @@ mkdir -p build/web/libxmq-lite/esm
 cp build/libxmq_lite/package/esm/*.js build/web/libxmq-lite/esm/
 cp build/libxmq_lite/package/LICENSE build/libxmq_lite/package/package.json build/web/libxmq-lite/
 
+# The converter: the C libxmq as wasm (the npm package libxmq, make libxmq_wasm, which
+# needs emscripten) in the browser, loaded from libxmq/. Without the package the page is
+# still built but cannot load, so warn.
+$XMQ web/converter.htmq \
+     replace-entity DATE "$TODAY" \
+     to-html > build/web/converter.html
+rm -rf build/web/libxmq
+if [ -f build/libxmq_wasm/package/esm/index.js ]
+then
+    mkdir -p build/web/libxmq/esm
+    cp build/libxmq_wasm/package/esm/*.js build/web/libxmq/esm/
+    cp build/libxmq_wasm/package/libxmq.wasm build/libxmq_wasm/package/LICENSE build/libxmq_wasm/package/package.json build/web/libxmq/
+else
+    echo "WARNING: build/libxmq_wasm/package not found, converter.html cannot load libxmq, run make libxmq_wasm."
+fi
+
 mkdir -p build/web/ixml
 
 $XMQ web/ixml/index.htmq \

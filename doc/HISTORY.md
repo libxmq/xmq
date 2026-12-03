@@ -363,3 +363,22 @@ wasm run take 2 s and 4 s. Not compared: the commands that only the command line
 the ixml flags (trace, completions, all parses), and the files written by xsl:document.
 `make test_libxmq_wasm` runs it.
 
+## 2026-12-03: files, examples and the converter page of the wasm libxmq
+
+Step 5 of D26, decided in D27. In node `xmqInit` mounts the host file system into the
+wasm module (emscripten NODEFS, linked with `-lnodefs.js`): every directory of the root
+at its own path, and the current directory follows `process.cwd()`. So `xmqParseFile`,
+`xmqParseFileWithType`, `xmqTokenizeFile`, the default xslt and xsd loaders and
+`xsl:document` work on real files as in C; a browser still has no files. The comparison
+with C got file variants of the cases through those functions and the default loaders
+(readfile 197, tokenizefile 37, xsltfile 335, xsdfile 239, with a missing file), and
+compares the files written by xsl:document after the C and the wasm run: 3853 cases, all
+SAME (esm 3853, cjs 386, firefox 122), 4 written files the same. `examples/libxmq` has 10
+node examples, ports of the C examples that print the same `tests/examples/*.expected`
+(line_printf is missing: xmqLinePrintf is varargs and not wrapped); `test_examples.sh`
+runs them. The web site has a new page `converter.html`: xml, html, json, yaml, clines or
+xmq in, xmq (colored as by render-html), xml, html, json, yaml, clines or text out,
+optionally parsed with an ixml grammar and transformed with an xslt, with the package
+served at `libxmq/`. Checked in headless firefox. `make web` warns if the package has not
+been built (it needs emscripten), the page then cannot load.
+

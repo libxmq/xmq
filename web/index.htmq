@@ -33,6 +33,7 @@ html(lang = en)
                     'mq'
                 }
                 a(href = playground.html) = Playground
+                a(href = converter.html) = Converter
                 a(href = '#examples') = Examples
                 a(href = library.html) = Library
                 a(href = c-api.html) = 'C api'
@@ -938,6 +939,7 @@ html(lang = en)
                             li { a(href = java-api.html) = 'The Java api, org.libxmq' }
                             li { a(href = typescript-api.html) = 'The TypeScript api, libxmq (xmq.h in wasm)' }
                             li { a(href = typescript-lite-api.html) = 'The TypeScript api of libxmq-lite' }
+                            li { a(href = converter.html) = 'Convert xml, html, json, yaml and xmq in the browser (libxmq in wasm)' }
                             li { a(href = javadoc/org.libxmq/org/libxmq/package-summary.html) = Javadoc }
                             li { a(href = https://github.com/orgs/libxmq/discussions) = 'Forum and discussions' }
                             li { a(href = languages.html) = 'Comparison with other markup languages' }
