@@ -2,6 +2,38 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
+## Functions declared in xmq.h that do not exist
+
+Eight functions are declared in `xmq.h` but implemented nowhere, not in `libxmq.so`
+either, so a program that calls one does not link:
+
+```
+xmqChangePrefix xmqLoggingXMQ xmqParseReader xmqReplaceEntity xmqReplaceEntityWithNode
+xmqSetupPrintFile xmqSetupPrintFileDescriptor xmqTokenizeFileDescriptor
+```
+
+```sh
+nm -D --defined-only build/default/release/libxmq.so | grep -c xmqParseReader   # 0
+```
+
+Either implement them or remove the declarations (an api change, also for the generated
+C api page). The wasm build lists them in `src/main/libxmq_wasm/not_implemented.txt`
+and fails when that list is no longer true, so remove a line there when it is fixed.
+
+## An error message of xmqOf starts with (null)
+
+`xmqOf` parses without a source name, and the error message prints the missing name
+with `%s`, which is undefined behaviour in C; glibc and emscripten print `(null)`:
+
+```c
+XMQReturnDoc rd = xmqOf("car {");
+printf("%s", xmqDocError(rd.doc));   // (null):1:5: error: body is not closed ...
+```
+
+A document without a source name should get a name for the messages, eg `-` like
+libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
+checks only the text after the name.
+
 ## The implicit root is lost after a comment or a quote
 
 With `--root=NAME`, the implicit root

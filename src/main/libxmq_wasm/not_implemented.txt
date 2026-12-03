@@ -1,0 +1,14 @@
+# libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+# Functions that are declared in xmq.h but implemented nowhere, not in the native
+# libxmq either: a program that calls one does not link. The wasm build cannot export
+# them. scripts/build_libxmq_wasm.sh fails when a function of this list is implemented
+# (remove the line), or when another function of xmq.h is not implemented (add it here,
+# or implement it). See doc/TODO.md "Functions declared in xmq.h that do not exist".
+xmqChangePrefix
+xmqLoggingXMQ
+xmqParseReader
+xmqReplaceEntity
+xmqReplaceEntityWithNode
+xmqSetupPrintFile
+xmqSetupPrintFileDescriptor
+xmqTokenizeFileDescriptor

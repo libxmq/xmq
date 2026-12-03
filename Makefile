@@ -96,6 +96,8 @@ Build:
   libxmq_lite         Build libxmq-lite (typescript) into build/libxmq_lite/package (needs npm).
   test_libxmq_lite    The tests of libxmq-lite (node, and firefox if installed).
   libxmq_lite_package Pack libxmq-lite into build/libxmq_lite/libxmq-lite-<version>.tgz.
+  libxmq_wasm         Build the C libxmq (dist/xmq.c) to wasm in build/libxmq_wasm (needs emcc).
+  test_libxmq_wasm    The tests of the wasm build of libxmq (node).
   xmq_node_package    Pack xmqjs and the grammar library into build/xmq_node_package/xmqjs-<version>.tgz.
   java                mvn package (unsigned).
   java_sign           mvn package, signed.
@@ -613,7 +615,7 @@ clean:
 	@rm -rf xmq_browsing*
 	@rm -f build/xmqj
 	@rm -rf build/classes
-	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_lite/package build/libxmq_lite/test_output build/libxmq_lite/libxmq-lite-*.tgz
+	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_lite/package build/libxmq_lite/test_output build/libxmq_lite/libxmq-lite-*.tgz build/libxmq_wasm
 
 clean-all:
 	@echo "Removing build directory containing configuration and artifacts."
@@ -673,7 +675,7 @@ pom.xml: pom.xmq jproject.settings
 
 xmqj: build/xmqj
 
-.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_lite test_libxmq_lite libxmq_lite_package fuzz_parse_print
+.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_lite test_libxmq_lite libxmq_lite_package libxmq_wasm test_libxmq_wasm fuzz_parse_print
 
 # make/java/Makefile knows the java sources and only runs maven when build/xmqj is
 # older than them (or pom.xml, scripts/run.sh), so always ask it.
@@ -736,6 +738,17 @@ xmq_node_package: $(XMQJS)
 # Only some tests: make test_xmqjs FILTER=json
 test_xmqjs: $(XMQJS)
 	@./tests/test_xmqjs.sh $(XMQJS) $(XMQJS_DIR)/test_output $(FILTER)
+
+# The C libxmq compiled with emscripten to wasm, for the npm package libxmq (D26):
+# build/libxmq_wasm/libxmq.wasm with the glue libxmq.mjs (es module) and libxmq.cjs
+# (commonjs). It is built from dist/xmq.c, see scripts/build_libxmq_wasm.sh.
+LIBXMQ_WASM:=build/libxmq_wasm
+
+libxmq_wasm:
+	@./scripts/build_libxmq_wasm.sh $(LIBXMQ_WASM)
+
+test_libxmq_wasm: libxmq_wasm
+	@node tests/libxmq_wasm/test_001_build.mjs $(LIBXMQ_WASM)
 
 # libxmq-lite (src/main/libxmq_lite, typescript compiled with tsc): parse, format,
 # syntax color and tokenize xmq for editors, and convert it to json. The npm package is

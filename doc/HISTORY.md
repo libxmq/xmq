@@ -292,3 +292,16 @@ names were renamed: `src/main/libxmq_lite`, `make libxmq_lite`, `test_libxmq_lit
 `libxmq_lite_package`, `build/libxmq_lite`, `tests/libxmq_lite`,
 `scripts/build_libxmq_lite*.sh`; the examples import `libxmq-lite`, and the playground
 loads it from `libxmq-lite/`. The packed file is `libxmq-lite-0.2.0.tgz`.
+
+## 2026-12-03: the wasm build of libxmq
+
+`make libxmq_wasm` (`scripts/build_libxmq_wasm.sh`) compiles `dist/xmq.c` with
+emscripten 3.1.69 into `build/libxmq_wasm`: `libxmq.wasm` with the glue as an es module
+(`libxmq.mjs`) and as commonjs (`libxmq.cjs`), the same wasm (checked), for browsers,
+web workers and node, an 8 MB stack. It exports the 149 functions of xmq.h that exist:
+eight functions are declared in xmq.h but implemented nowhere, also not natively (TODO),
+they are listed in `src/main/libxmq_wasm/not_implemented.txt`, which the build checks.
+`libxmq.wasm` is 1104716 bytes, 412452 gzipped; each glue is 88 KB. `make
+test_libxmq_wasm` loads both glues in node and calls xmqVersion, xmqOf and xmqDocError;
+the module also ran in firefox. Also found: the messages of xmqOf start with `(null)`,
+natively too (TODO).
