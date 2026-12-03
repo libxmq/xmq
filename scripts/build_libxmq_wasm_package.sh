@@ -80,6 +80,6 @@ cp "$SRC/src/glue.d.ts" "$PKG/esm/glue.d.ts"
 cp "$SRC/src/glue.d.ts" "$PKG/cjs/glue.d.ts"
 cp "$OUT/libxmq.wasm" "$PKG/libxmq.wasm"
 cp "$SRC/package.json" LICENSE "$PKG/"
-[ -f "$SRC/README.md" ] && cp "$SRC/README.md" "$PKG/"
+cp "$SRC/README.md" "$PKG/"
 
 echo "Built $PKG"

@@ -14,7 +14,7 @@ It is a port of the Java implementation of libxmq and gives the same output as t
 `xmq`. It has no dependencies and needs no DOM. It is not a library for xml work: the
 parsed document is opaque, there is no api to walk, change or create a document, and it
 reads only xmq (xml as embedded xml). For all of libxmq (xml, html, json and yaml, ixml,
-xslt and xsd) the package `libxmq` will be the C library compiled to wasm.
+xslt and xsd) use the package `libxmq`, the C library compiled to wasm.
 
 ```js
 import { parse, print, toJson, tokens, XMQParseError } from "libxmq-lite";
