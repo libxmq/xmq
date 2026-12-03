@@ -264,7 +264,7 @@ html(lang = en)
                                                            x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
                                                            x.xmqSetRenderRaw(os, true);
                                                            x.xmqSetRenderTheme(os, "lightbg");
-                                                           x.xmqSetColorMode(os, x.XMQ_COLOR);
+                                                           x.xmqSetColorMode(os, x.XMQ_BG_LIGHT);
                                                        }
                                                        x.xmqSetupDefaultColors(os);
                                                        const out = { value: null };
