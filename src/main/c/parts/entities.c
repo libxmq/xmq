@@ -138,8 +138,8 @@ X(8195,emsp," ","Em") \
 X(8201,thinsp," ","Thin") \
 X(8204,zwnj,"‌","Zero") \
 X(8205,zwj,"‍","Zero") \
-X(8206,lrm,"‎","Left-to-right") \
-X(8207,rlm,"‏","Right-to-left") \
+X(8206,lrm,"\xe2\x80\x8e","Left-to-right") \
+X(8207,rlm,"\xe2\x80\x8f","Right-to-left") \
 X(8211,ndash,"–","En") \
 X(8212,mdash,"—","Em") \
 X(8216,lsquo,"‘","Left") \

@@ -1252,8 +1252,8 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
             }
             else
             {
-                char *sq = strchr(p+1, '\'');
-                char *dq = strchr(p+1, '"');
+                const char *sq = strchr(p+1, '\'');
+                const char *dq = strchr(p+1, '"');
                 if (sq && dq)
                 {
                     fprintf(stderr, "Invalid: %s\nA string param cannot contain both single and double quotes.\n", arg);
@@ -4888,7 +4888,7 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
 const char *is_ixml_cmd(const char *arg)
 {
     // Does arrg look like:  ixml:data/csv
-    char *colon = strrchr(arg, ':');
+    const char *colon = strrchr(arg, ':');
     if (colon && !strncmp("ixml:", arg, colon-arg))
     {
         return arg+5;
@@ -4899,7 +4899,7 @@ const char *is_ixml_cmd(const char *arg)
 const char*is_xsl_cmd(const char *arg)
 {
     // Does arg look like:  xsl:data/table-to-html
-    char *colon = strrchr(arg, ':');
+    const char *colon = strrchr(arg, ':');
     if (colon && !strncmp("xsl:", arg, colon-arg))
     {
         return arg+4;
@@ -4909,7 +4909,7 @@ const char*is_xsl_cmd(const char *arg)
 
 bool dot_found(const char *file)
 {
-    char *dot = strrchr(file, '.');
+    const char *dot = strrchr(file, '.');
     if (dot) return true;
     return false;
 }
