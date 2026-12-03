@@ -20,7 +20,7 @@
         tokenize FILE                         color the tokens of FILE as html
 
     The same with the file functions of xmq.h and the default loaders, which in node read
-    the real files (D48):
+    the real files (D65):
 
         readfile CONTENT_TYPE FLAGS FILE      as read, with xmqParseFileWithType
         tokenizefile FILE                     as tokenize, with xmqTokenizeFile

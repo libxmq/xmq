@@ -39,7 +39,7 @@ for (const [kind, lib] of [["esm", esm], ["cjs", cjs]])
     try { lib.parse("a { <b>x</c> }"); } catch (x) { e = x; }
     check(kind + " bad embedded xml", e && e.message, "-:1:5: error: error parsing xml\na { <b>x</c> }\n    ^");
     // Xml at the top is one fragment, the xml declaration is dropped and the comment
-    // before the root element is kept like in C (D45).
+    // before the root element is kept like in C (D62).
     check(kind + " xml", lib.print(lib.parse('<?xml version="1.0"?>\n<!-- c -->\n<r><a>1</a> <a>2</a></r>\n')), "//  c \nr {\n    a = 1\n    a = 2\n}");
     // The same text as: printf "car(id=1){model=Volvo note='a b' nbsp=&nbsp;}\n" | xmq --xmq - to-xmq
     const doc = lib.parse("car(id=1){model=Volvo note='a b' nbsp=&nbsp;}");

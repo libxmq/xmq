@@ -1,6 +1,6 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
-// The hand written part of the wasm wrapper of xmq.h (D47): loading the wasm module, the
+// The hand written part of the wasm wrapper of xmq.h (D64): loading the wasm module, the
 // handles of the C pointers, and the marshalling of strings, buffers, structs and
 // callbacks. The wrappers of the functions are generated from xmq.h into xmq.ts by
 // generate.mjs, with the help of this file.
@@ -73,7 +73,7 @@ const nodeProcess: any = (() =>
 let hostMounted = false;
 let wasmCwd = "";
 
-// In node the host file system is mounted into the module (D48): every directory of the
+// In node the host file system is mounted into the module (D65): every directory of the
 // root at the same path, so absolute paths work, and the current directory of the module
 // follows process.cwd(), so relative paths work. On Windows the directories of the root
 // of the drive of the current directory are mounted, and a path is written with / and

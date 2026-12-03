@@ -300,7 +300,7 @@ The fix needs a decision on the design. Some options:
 
 ## Java api: filling entity references (template slots) is not possible cleanly
 
-Templates mark their slots with entity references (`&app.calculator.w;`, see D41), and
+Templates mark their slots with entity references (`&app.calculator.w;`, see D58), and
 the CLI fills them with `replace-entity`. A Java program that fills them through the
 public `org.libxmq` api hits these gaps (checked against `build/xmq-0.1.4.jar`):
 
@@ -403,7 +403,7 @@ one? `make testcj` has no case for it.
 `library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
 TypeScript:
 
-- **No automatic semicolon insertion (decided, D40).** A statement must end with `;`,
+- **No automatic semicolon insertion (decided, D57).** A statement must end with `;`,
   so `const a = 1` without a semicolon fails. Code formatted without semicolons (eg in
   standard style) is rejected. The restricted productions are not followed: `return⏎x;`
   parses as `return x;`, JavaScript runs `return; x;`.

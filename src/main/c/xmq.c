@@ -5948,7 +5948,7 @@ static XMQNode* marker_xml(XmlDom* doc, XMQNode* marker)
     {
         XMQNode* root = xml_dom_root_element(fdoc);
         // The comments and processing instructions before the root element are kept
-        // before it, like parse_xmq_embedded_xml does (D45).
+        // before it, like parse_xmq_embedded_xml does (D62).
         for (XMQNode *k = xml_node_first_child(xml_dom_document(fdoc)); root && k && k != root; k = xml_node_next(k))
         {
             XmlNodeKind kind = xml_node_kind(k);
