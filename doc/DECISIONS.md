@@ -4,45 +4,14 @@ Design decisions and important changes (eg a performance problem or a change of
 behaviour, in particular in code forked from libxml2 and libxslt), so that they are not
 reopened. Each is at most three lines. See doc/HISTORY.md for when and why they were made.
 
-## D1 The dom is the caller's
-
-The javascript api is typed for any W3C DOM, and the library has no runtime dependencies.
-(Replaced by D23.)
-
-## D2 Parse into a DOM
-
-Parse xmq into a DOM, not into a tree of javascript objects. (Replaced by D23.)
-
-## D3 The javascript library is typescript
+## D3 libxmq-lite is typescript
 
 Compiled by tsc into esm, commonjs and .d.ts, with its own 0.x version.
-
-## D5 An implicit root
-
-`parse(xmq, {root})`, where `root` adds an implicit root element like `--root`; no parse
-into a DocumentFragment. (Replaced by D23.)
-
-## D6 Print any W3C DOM
-
-`print(dom)` prints any W3C DOM as it is, trimmed like C reads xml and html, and never
-changes it. (Replaced by D23.)
-
-## D7 The browser example sets no parser
-
-The browser parses html and xml. (Replaced by D23.)
-
-## D8 toJson builds objects
-
-`toJson` builds javascript objects, not json text. (Replaced by D23.)
 
 ## D9 Iterative, not recursive
 
 The parser, the dom building and the printer are iterative, so they accept the same 10000
 levels as C and Java and give the same error at 10001.
-
-## D10 A cdata section is text
-
-Merged with the text around it. (Replaced by D23.)
 
 ## D11 Entity expansion follows libxml2
 
@@ -52,10 +21,6 @@ messages are those of C.
 ## D12 C is the source of truth
 
 A bug found anywhere is fixed in C first, then ported to Java and javascript.
-
-## D13 Entities are text nodes
-
-Marked in a WeakSet and printed back as entities. (Replaced by D23.)
 
 ## D14 The javascript port follows Java
 
@@ -67,11 +32,6 @@ not read line for line names the Java method it replaces.
 `renderHtml` gives the colored `<pre>`, `renderHtmlStyle` the css and `page: true` the
 whole page, in all themes; an invalid theme throws.
 
-## D16 expandEntities ports Java
-
-The Java xml parser and entity expander are ported; the DOMParser of the browser is not
-used. (Replaced by D23.)
-
 ## D17 The 32 bit windows build is soon deprecated
 
 It builds and passes its tests, but gets no installer; the supported windows build is 64
@@ -80,15 +40,6 @@ bit.
 ## D18 typescript.ixml parses all of TypeScript
 
 Like `java.ixml` parses Java, with a `typescript.xslq` cleanup for the api page.
-
-## D19 The TypeScript examples
-
-`examples/typescript/<name>/<Name>.ts`, built with tsc and run with node, like
-`examples/java`. (Replaced by D23.)
-
-## D20 Only some Java examples are ported to TypeScript
-
-Those that map onto the TypeScript api. (Replaced by D23.)
 
 ## D21 No automatic semicolon insertion in typescript.ixml
 

@@ -159,8 +159,8 @@ Ported C's trimming rules (r6-r10) to typescript, tested against `xmq` (test_002
 
 ## 2026-11-25: the xmq parser into a W3C DOM
 
-Ported the xmq parser to typescript, without recursion, with the implicit root option
-(D5). The error messages are those of C (test_003, 413 inputs; test_004, 10000 levels).
+Ported the xmq parser to typescript, without recursion, with the implicit root option.
+The error messages are those of C (test_003, 413 inputs; test_004, 10000 levels).
 
 ## 2026-11-25: the xmq printer for any DOM
 
@@ -169,12 +169,12 @@ Ported the xmq printer without recursion, with the to-xmq options of C
 
 ## 2026-11-25: printing a DOM that the browser built from html
 
-An html DOM is printed as C reads it (D6, D7); fixed a CR trim bug found on the way.
+An html DOM is printed as C reads it; fixed a CR trim bug found on the way.
 test_007: 1351 the same, 4 expected differences.
 
 ## 2026-11-25: a DOM to javascript objects
 
-The DOM is converted to javascript objects with the rules of the json printer (D8).
+The DOM is converted to javascript objects with the rules of the json printer.
 test_008: 1544 the same, 3 expected differences.
 
 ## 2026-11-25: the api and the types for any DOM implementation
@@ -304,6 +304,11 @@ cjs and firefox) and compares them byte for byte: all the same.
 
 In node the wasm reads and writes real files (D27). 10 node examples in
 `examples/libxmq`, and a web page `converter.html` that uses the package.
+
+## 2026-12-03: the converter page loads libxmq on request
+
+The wasm libxmq is 1.3 MB, so the converter page downloads it only when the user clicks
+the button "Load libxmq".
 
 ## 2026-12-03: one file for the top menu of the web site
 
