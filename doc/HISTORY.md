@@ -344,3 +344,22 @@ follows `export * from`, and lists the exported constants under their type; the
 generator passes the doc comments of the enums and their values from xmq.h (without
 doxygen's @brief).
 
+## 2026-12-03: the wasm libxmq against the C libxmq
+
+Step 4 of D26. `tests/libxmq_wasm/test_003_compare.mjs` runs the same cases through
+xmq.h twice: in a native driver (`driver.c`, compiled with `dist/xmq.c`, the C code the
+wasm is built from) and through the npm package (`driver.js`), and compares the outputs
+byte for byte, with what libxmq writes to stderr. The 3044 cases: every xmq, htmq, xml
+(with the libxml2 suite), html, json and yaml file of the repository and the inputs of the
+format, backforth, json, yaml and error tests, parsed and printed in 8 forms (1754 + 205
+cases), the xmq files tokenized as html, the ixml tests and the grammar library inputs
+with their cleanup transforms (154), the libxslt suite with xsl:import and document()
+through a loader (335), and the libxml2 schema suite and the xsd tests (239). All run in
+node through the es module build, every 10th through the commonjs build and every 25th in
+headless firefox, with the files fetched synchronously from a local server. Result: all
+SAME (esm 3044, cjs 305, firefox 122), so no expected differences. A deliberately broken
+driver.js turns 1638 cases into DIFF, so the comparison does compare. The native and the
+wasm run take 2 s and 4 s. Not compared: the commands that only the command line has,
+the ixml flags (trace, completions, all parses), and the files written by xsl:document.
+`make test_libxmq_wasm` runs it.
+

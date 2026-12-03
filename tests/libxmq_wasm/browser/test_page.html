@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+     The wasm libxmq in firefox, for tests/libxmq_wasm/test_003_compare.mjs: runs the cases
+     of /cases.json with driver.js and posts the outputs (base64) to /result. The files are
+     read synchronously from /fs?path=..., since the loaders of xmq.h are synchronous. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>libxmq wasm test</title>
+<script type="importmap">
+{ "imports": { "libxmq": "/libxmq/esm/index.js" } }
+</script>
+</head>
+<body>
+<pre id="status">running</pre>
+<script type="module">
+let stderrText = "";
+console.error = (...a) => { stderrText += a.join(" ") + "\n"; };
+
+function post(obj)
+{
+    return fetch("/result", { method: "POST", body: JSON.stringify(obj) });
+}
+
+function base64(bytes)
+{
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+
+try
+{
+    const x = await import("libxmq");
+    const { runCase } = await import("/driver.js");
+    await x.xmqInit();
+    const { cwd, cases } = await (await fetch("/cases.json")).json();
+    let dir = cwd;
+    const resolve = (p) => p.startsWith("/") ? p : dir + "/" + p;
+    const io = {
+        readFile: (p) =>
+        {
+            const req = new XMLHttpRequest();
+            req.open("GET", "/fs?path=" + encodeURIComponent(resolve(p)), false);
+            req.overrideMimeType("text/plain; charset=x-user-defined");
+            req.send();
+            if (req.status !== 200) return null;
+            const t = req.responseText;
+            const b = new Uint8Array(t.length);
+            for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i) & 0xff;
+            return b;
+        },
+        chdir: (d) => { dir = resolve(d); },
+        cwd: () => dir,
+        takeStderr: () => { const s = stderrText; stderrText = ""; return s; },
+    };
+    const results = {};
+    for (const [i, c] of cases) results[i] = base64(runCase(x, io, i, c));
+    document.getElementById("status").textContent = "done";
+    await post({ results });
+}
+catch (e)
+{
+    await post({ fatal: String(e && e.stack ? e.stack : e) });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# The cases of tests/libxmq_wasm/test_003_compare.mjs where the wasm libxmq knowingly
+# differs from the C libxmq, one per line: the case name as in results.txt (the case line
+# with spaces, paths relative to the repository, OUTPUT for the output directory), a tab,
+# and the reason. None so far.
