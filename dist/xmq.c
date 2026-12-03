@@ -1015,6 +1015,9 @@ void xml_ns_move_decl_to(XMQNode *from, XmlNs *ns, XMQNode *to);
 void xml_ns_remove_decl(XMQNode *element, XmlNs *ns, XmlNs *replacement);
 /** Change the uri of a declaration, used while parsing when an xmlns attribute follows its first use. */
 void xml_ns_set_uri(XmlNs *ns, const char *uri);
+/** Change the prefix of a declaration (NULL for the default namespace), the elements and
+    attributes that use it get the new prefix. Uniqueness is not checked. */
+void xml_ns_set_prefix(XmlNs *ns, const char *prefix);
 void xml_node_set_ns(XMQNode *node, XmlNs *ns);
 /** Find the in scope declaration of prefix (NULL = default namespace), walking ancestors. "xml" is predefined. */
 XmlNs *xml_ns_lookup_prefix(const XMQNode *node, const char *prefix);
@@ -7835,6 +7838,10 @@ struct XMQOutputSettings
     XMQWriter content;
     XMQWriter error;
 
+    // If printing to a file (xmqSetupPrintFile), opened by each xmqPrint:
+    char *output_file;
+    FILE *output_fp;
+
     // If printing to memory:
     MemBuffer *output_buffer;
     char **output_buffer_start;
@@ -8232,6 +8239,8 @@ void set_node_namespace(XMQParseState *state, XMQNode* node, const char *node_na
 
 bool load_file(XMQDoc *doq, const char *file, size_t *out_fsize, const char **out_buffer);
 bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer);
+/** Read a file descriptor to its end, it is not closed. */
+bool load_fd(XMQDoc *doq, int fd, size_t *out_fsize, const char **out_buffer);
 
 // Multicolor terminals like gnome-term etc.
 
@@ -9098,6 +9107,8 @@ void xmqFreeOutputSettings(XMQOutputSettings *os)
     }
     for (int i = 0; i < os->num_owned; ++i) free(os->owned[i]);
     os->num_owned = 0;
+    free(os->output_file);
+    os->output_file = NULL;
     // A memory output buffer that was never handed over (eg after a parse error).
     if (os->output_buffer)
     {
@@ -9253,6 +9264,8 @@ void write_safe_tex(XMQWrite write, void *writer_state, const char *start, const
 
 void xmqSetupPrintStdOutStdErr(XMQOutputSettings *ps)
 {
+    free(ps->output_file);
+    ps->output_file = NULL;
     ps->content.writer_state = NULL; // Not needed
     ps->content.write = write_print_stdout;
     ps->error.writer_state = NULL; // Not needed
@@ -9267,8 +9280,64 @@ bool write_print_memory(void *writer_state, const char *start, const char *stop)
     return true;
 }
 
+/** The writer of xmqSetupPrintFile, the state is the output settings with the open file. */
+static bool write_print_file(void *writer_state, const char *start, const char *stop)
+{
+    XMQOutputSettings *os = (XMQOutputSettings*)writer_state;
+    if (!start || !os->output_fp) return false;
+    size_t n = stop ? (size_t)(stop - start) : strlen(start);
+    return fwrite(start, 1, n, os->output_fp) == n;
+}
+
+/** The writer of xmqSetupPrintFileDescriptor, the state is the descriptor. */
+static bool write_print_fd(void *writer_state, const char *start, const char *stop)
+{
+    if (!start) return true;
+    int fd = (int)(intptr_t)writer_state;
+    size_t n = stop ? (size_t)(stop - start) : strlen(start);
+    while (n > 0)
+    {
+        ssize_t w = write(fd, start, n);
+        if (w < 0)
+        {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        start += w;
+        n -= (size_t)w;
+    }
+    return true;
+}
+
+/** Forget a file set up by xmqSetupPrintFile, when the output is set up again. */
+static void xmq_forget_print_file(XMQOutputSettings *os)
+{
+    free(os->output_file);
+    os->output_file = NULL;
+}
+
+void xmqSetupPrintFile(XMQOutputSettings *os, const char *file)
+{
+    xmq_forget_print_file(os);
+    os->output_file = file ? strdup(file) : NULL;
+    os->content.writer_state = os;
+    os->content.write = write_print_file;
+    os->error.writer_state = NULL;
+    os->error.write = write_print_stderr;
+}
+
+void xmqSetupPrintFileDescriptor(XMQOutputSettings *os, int fd)
+{
+    xmq_forget_print_file(os);
+    os->content.writer_state = (void*)(intptr_t)fd;
+    os->content.write = write_print_fd;
+    os->error.writer_state = NULL;
+    os->error.write = write_print_stderr;
+}
+
 void xmqSetupPrintMemory(XMQOutputSettings *os, char **start, char **stop)
 {
+    xmq_forget_print_file(os);
     os->output_buffer_start = start;
     os->output_buffer_stop = stop;
     os->output_buffer = new_membuffer();
@@ -9389,13 +9458,15 @@ bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stop
         output_settings->output_buffer_start &&
         output_settings->output_buffer_stop)
     {
+        // NUL terminated like the output of xmqPrint, stop points to the NUL.
+        membuffer_append_null(output_settings->output_buffer);
         size_t size = membuffer_used(output_settings->output_buffer);
         char *buffer = free_membuffer_but_return_trimmed_content(output_settings->output_buffer);
         output_settings->output_buffer = NULL; // Handed over to the caller.
         if (output_settings->content.write == write_print_memory) output_settings->content.writer_state = NULL;
         if (output_settings->error.write == write_print_memory) output_settings->error.writer_state = NULL;
         *output_settings->output_buffer_start = buffer;
-        *output_settings->output_buffer_stop = buffer+size;
+        *output_settings->output_buffer_stop = buffer+size-1;
     }
 
     return true;
@@ -11769,9 +11840,9 @@ void xmq_print_xml(XMQDoc *doq, XMQOutputSettings *output_settings)
     size_t size = 0;
     char *buffer = xml_save_doc(doq->dom_, "utf-8", false, &size);
 
-    membuffer_reuse(output_settings->output_buffer,
-                    buffer,
-                    size);
+    // Through the content writer, so the output goes to memory, a file or stdout.
+    if (size > 0 && output_settings->content.write) output_settings->content.write(output_settings->content.writer_state, buffer, buffer + size);
+    free(buffer);
 
     debug("xmq=", "xmq_print_xml wrote %zu bytes", size);
 }
@@ -11785,10 +11856,10 @@ void xmq_print_html(XMQDoc *doq, XMQOutputSettings *output_settings)
 #endif
     xmq_fixup_html_before_writeout(doq);
     char *buffer = xml_html_save_doc(doq->dom_, true, NULL);
-    MemBuffer *membuf = output_settings->output_buffer;
-    membuffer_append(membuf, buffer);
+    size_t size = strlen(buffer);
+    if (size > 0 && output_settings->content.write) output_settings->content.write(output_settings->content.writer_state, buffer, buffer + size);
     free(buffer);
-    debug("xmq=", "xmq_print_html wrote %zu bytes", membuf->used_);
+    debug("xmq=", "xmq_print_html wrote %zu bytes", size);
 }
 
 /** Mark a document with the error of a feature excluded from the build (eg XMQ_NO_JSON).
@@ -12049,7 +12120,36 @@ void xmq_print_xmq(XMQDoc *doq, XMQOutputSettings *os)
 }
 #endif // XMQ_NO_XMQ_PRINTING
 
+static void xmq_print_dispatch(XMQDoc *doq, XMQOutputSettings *output_settings);
+
 void xmqPrint(XMQDoc *doq, XMQOutputSettings *output_settings)
+{
+    if (output_settings->output_file)
+    {
+        // xmqSetupPrintFile: each print creates the file, writes it and closes it.
+        output_settings->output_fp = fopen(output_settings->output_file, "wb");
+        if (!output_settings->output_fp)
+        {
+            char *msg = (char*)build_error_message("xmq: %s: cannot open for writing\n", output_settings->output_file);
+            fputs(msg, stderr);
+            if (doq)
+            {
+                free((void*)doq->error_);
+                doq->error_ = msg;
+                doq->errno_ = XMQ_ERROR_CANNOT_WRITE_FILE;
+            }
+            else free(msg);
+            return;
+        }
+        xmq_print_dispatch(doq, output_settings);
+        fclose(output_settings->output_fp);
+        output_settings->output_fp = NULL;
+        return;
+    }
+    xmq_print_dispatch(doq, output_settings);
+}
+
+static void xmq_print_dispatch(XMQDoc *doq, XMQOutputSettings *output_settings)
 {
     if (output_settings->output_format == XMQ_CONTENT_XML)
     {
@@ -13323,6 +13423,265 @@ bool xmq_parse_buffer_xml(XMQDoc *doq, const char *start, const char *stop, int 
     xmq_fixup_comments_after_readin(doq);
 
     return true;
+}
+
+/** Merge the text node b into the text node a before it, b is freed. */
+static XMQNode *xmq_text_merge(XMQNode *a, XMQNode *b)
+{
+    const char *t = xml_node_content(b);
+    if (t) xml_node_append_content(a, t, strlen(t));
+    xml_node_free(b);
+    return a;
+}
+
+/** Replace the references to entity in node and below with content (a text), a copy of
+    node_content, or an empty text when both are NULL. Returns the next node to visit. */
+static XMQNode *xmq_replace_entity(XmlDom *doc, XMQNode *node, const char *entity, const char *content,
+                                   XMQNode *node_content, int *count)
+{
+    if (!node) return NULL;
+
+    XMQNode *next = xml_node_next(node);
+
+    if (xml_node_kind(node) == XML_DOM_ENTITY_REF)
+    {
+        if (!strcmp(xml_node_name(node), entity))
+        {
+            XMQNode *new_node;
+            if (content) new_node = xml_node_new_text(doc, content);
+            else if (node_content) new_node = xml_node_copy(doc, node_content, true);
+            else new_node = xml_node_new_text(doc, ""); // eg --with-file of an empty file.
+            xml_node_replace(node, new_node);
+            xml_node_free(node);
+            node = new_node;
+            if (!content && node_content) xml_node_reconcile_ns(node);
+            next = xml_node_next(node);
+            (*count)++;
+        }
+        if (xml_node_prev(node) != NULL && is_content_node(xml_node_prev(node)) && is_content_node(node))
+        {
+            node = xmq_text_merge(xml_node_prev(node), node);
+            next = xml_node_next(node);
+
+            if (xml_node_next(node) != NULL && is_content_node(xml_node_next(node)))
+            {
+                node = xmq_text_merge(node, xml_node_next(node));
+                next = xml_node_next(node);
+            }
+        }
+        return next;
+    }
+
+    for (XMQAttr *a = xml_first_attribute(node); a; a = xml_next_attribute(a))
+    {
+        XMQNode *i = xml_node_first_child(xml_attr_node(a));
+        while (i)
+        {
+            i = xmq_replace_entity(doc, i, entity, content, node_content, count);
+        }
+    }
+
+    XMQNode *i = xml_node_first_child(node);
+    while (i)
+    {
+        i = xmq_replace_entity(doc, i, entity, content, node_content, count);
+    }
+
+    return next;
+}
+
+static int xmq_replace_entities(XMQDoc *doq, const char *entity, const char *content, XMQNode *node_content)
+{
+    XmlDom *doc = doq ? xmq_get_dom(doq) : NULL;
+    if (!doc || !entity) return 0;
+    int count = 0;
+    XMQNode *i = xml_node_first_child(xml_dom_document(doc));
+    while (i)
+    {
+        xmq_replace_entity(doc, i, entity, content, node_content, &count);
+        i = xml_node_next(i);
+    }
+    return count;
+}
+
+int xmqReplaceEntity(XMQDoc *doq, const char *entity, const char *content)
+{
+    return xmq_replace_entities(doq, entity, content, NULL);
+}
+
+int xmqReplaceEntityWithNode(XMQDoc *doq, const char *entity, XMQDoc *idoq, XMQNode *inode)
+{
+    (void)idoq; // The node knows its document.
+    return xmq_replace_entities(doq, entity, NULL, inode);
+}
+
+/** Is prefix declared on an element below node, other than by except. */
+static bool xmq_prefix_declared_below(const XMQNode *node, const char *prefix, const XmlNs *except)
+{
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) != XML_DOM_ELEMENT) continue;
+        for (XmlNs *d = xml_node_first_ns_decl(c); d; d = xml_ns_next_decl(d))
+        {
+            if (d == except) continue;
+            const char *p = xml_ns_prefix(d);
+            if ((!p && !prefix) || (p && prefix && !strcmp(p, prefix))) return true;
+        }
+        if (xmq_prefix_declared_below(c, prefix, except)) return true;
+    }
+    return false;
+}
+
+/** Does an attribute of node or below use the namespace ns. */
+static bool xmq_ns_used_by_attribute(XMQNode *node, const XmlNs *ns)
+{
+    for (XMQAttr *a = xml_first_attribute(node); a; a = xml_next_attribute(a))
+    {
+        if (xml_node_ns(xml_attr_node(a)) == ns) return true;
+    }
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_ELEMENT && xmq_ns_used_by_attribute(c, ns)) return true;
+    }
+    return false;
+}
+
+/** Is node, or an element below it that a new default namespace on node would reach, in
+    no namespace. Elements that declare a default namespace themselves are not reached. */
+static bool xmq_no_ns_element_reached(XMQNode *node)
+{
+    if (xml_node_ns(node) == NULL) return true;
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) != XML_DOM_ELEMENT) continue;
+        bool declares_default = false;
+        for (XmlNs *d = xml_node_first_ns_decl(c); d; d = xml_ns_next_decl(d))
+        {
+            if (!xml_ns_prefix(d)) declares_default = true;
+        }
+        if (!declares_default && xmq_no_ns_element_reached(c)) return true;
+    }
+    return false;
+}
+
+/** Is prefix taken for the declaration decl on node: in scope there (other than by decl),
+    declared below, or reserved. */
+static bool xmq_prefix_taken(const XMQNode *node, const char *prefix, const XmlNs *decl)
+{
+    if (!strcmp(prefix, "xml") || !strcmp(prefix, "xmlns")) return true;
+    XmlNs *found = xml_ns_lookup_prefix(node, prefix);
+    if (found && found != decl) return true;
+    return xmq_prefix_declared_below(node, prefix, decl);
+}
+
+XMQReturnString xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, const char *old_prefix, const char *new_prefix)
+{
+    XMQReturnString ret = { XMQ_ERROR_NAMESPACE_NOT_FOUND, NULL };
+    if (!doq || !node || xml_node_kind(node) != XML_DOM_ELEMENT) return ret;
+    if (old_prefix && !*old_prefix) old_prefix = NULL;
+    if (new_prefix && !*new_prefix) new_prefix = NULL;
+
+    XmlNs *decl = NULL;
+    for (XmlNs *d = xml_node_first_ns_decl(node); d; d = xml_ns_next_decl(d))
+    {
+        const char *p = xml_ns_prefix(d);
+        const char *u = xml_ns_uri(d);
+        bool same_prefix = (!p && !old_prefix) || (p && old_prefix && !strcmp(p, old_prefix));
+        bool same_uri = (!u && !ns_uri) || (u && ns_uri && !strcmp(u, ns_uri));
+        if (same_prefix && same_uri)
+        {
+            decl = d;
+            break;
+        }
+    }
+    if (!decl) return ret;
+
+    if (!new_prefix)
+    {
+        if (old_prefix)
+        {
+            // The default namespace cannot get a counter, it is free or it is not.
+            XmlNs *found = xml_ns_lookup_prefix(node, NULL);
+            if ((found && found != decl) ||
+                xmq_prefix_declared_below(node, NULL, decl) ||
+                xmq_ns_used_by_attribute(node, decl) ||
+                xmq_no_ns_element_reached(node))
+            {
+                ret.status = XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN;
+                return ret;
+            }
+            xml_ns_set_prefix(decl, NULL);
+        }
+        ret.status = XMQ_OK;
+        ret.string = strdup("");
+        return ret;
+    }
+
+    // The requested prefix, or the first free of prefix1, prefix2...
+    size_t len = strlen(new_prefix);
+    char *chosen = (char*)malloc(len + 21);
+    strcpy(chosen, new_prefix);
+    if (!old_prefix || strcmp(old_prefix, new_prefix))
+    {
+        for (unsigned long n = 1; xmq_prefix_taken(node, chosen, decl); n++)
+        {
+            snprintf(chosen + len, 21, "%lu", n);
+        }
+        xml_ns_set_prefix(decl, chosen);
+    }
+    ret.status = XMQ_OK;
+    ret.string = chosen;
+    return ret;
+}
+
+bool xmqParseReader(XMQDoc *doq, XMQReader *reader, const char *implicit_root, int flags)
+{
+    if (!doq || !reader || !reader->read) return false;
+    MemBuffer *mb = new_membuffer();
+    char block[4096];
+    for (;;)
+    {
+        size_t n = reader->read(reader->reader_state, block, block + sizeof(block));
+        if (n == 0) break;
+        if (n > sizeof(block)) n = sizeof(block);
+        membuffer_append_region(mb, block, block + n);
+    }
+    membuffer_append_null(mb);
+    size_t size = mb->used_ - 1;
+    char *buffer = free_membuffer_but_return_trimmed_content(mb);
+    bool ok = xmqParseBuffer(doq, buffer, buffer + size, implicit_root, flags);
+    free(buffer);
+    return ok;
+}
+
+bool xmqTokenizeFileDescriptor(XMQParseState *state, int fd)
+{
+    XMQReturnDoc rd = xmqNewDoc();
+    XMQDoc *doq = rd.doc;
+    size_t fsize = 0;
+    const char *buffer = NULL;
+    if (!load_fd(doq, fd, &fsize, &buffer))
+    {
+        const char *e = xmqDocError(doq);
+        state->generated_error_msg = strdup(e ? e : "xmq: cannot read the file descriptor");
+        state->error_nr = XMQ_ERROR_CANNOT_READ_FILE;
+        xmqFreeDoc(doq);
+        return false;
+    }
+    bool rc;
+    if (xmqDetectContentType(buffer, buffer + fsize) != XMQ_CONTENT_XMQ)
+    {
+        state->generated_error_msg = strdup("You can only tokenize xmq!");
+        state->error_nr = XMQ_ERROR_NOT_XMQ;
+        rc = false;
+    }
+    else
+    {
+        rc = xmqTokenizeBuffer(state, buffer, buffer + fsize);
+    }
+    free((void*)buffer);
+    xmqFreeDoc(doq);
+    return rc;
 }
 
 XMQStatus xmqExpandEntities(XMQDoc *doq)
@@ -28536,6 +28895,14 @@ void xml_ns_set_uri(XmlNs *ns, const char *uri)
     char *u = uri ? xml_dom_strdup(uri) : NULL;
     free(ns->uri);
     ns->uri = u;
+}
+
+void xml_ns_set_prefix(XmlNs *ns, const char *prefix)
+{
+    if (ns->refcount < 0) return; // The static xml namespace.
+    char *p = prefix ? xml_dom_strdup(prefix) : NULL;
+    free(ns->prefix);
+    ns->prefix = p;
 }
 
 void xml_node_set_ns(XMQNode *node, XmlNs *ns)
@@ -99960,6 +100327,8 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_XSD_INVALID: return "document is not valid according to the xsd schema";
     case XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";
     case XMQ_ERROR_XPATH: return "the xpath cannot be compiled or evaluated";
+    case XMQ_ERROR_NAMESPACE_NOT_FOUND: return "no such namespace declaration";
+    case XMQ_ERROR_CANNOT_WRITE_FILE: return "cannot write file";
     case XMQ_ERROR_INVALID_NAMESPACE_URI: return "invalid namespace uri";
     case XMQ_ERROR_INVALID_NAMESPACE_PREFIX: return "invalid namespace prefix";
     case XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN: return "namespace prefix already taken";
@@ -100046,15 +100415,13 @@ XMQColor level_to_entity_color(Level level)
     return COLOR_none;
 }
 
-bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
+bool load_fd(XMQDoc *doq, int fd, size_t *out_fsize, const char **out_buffer)
 {
-    bool rc = true;
     // A fixed block, not a variable length array.
     char block[1024];
 
     MemBuffer *mb = new_membuffer();
 
-    int fd = 0;
     while (true) {
         ssize_t n = read(fd, block, sizeof(block));
         if (n == 0) {
@@ -100065,21 +100432,27 @@ bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
                 continue;
             }
             doq->errno_ = XMQ_ERROR_CANNOT_READ_FILE;
-            doq->error_ = build_error_message("xmq: Could not read stdin errno=%d\n", errno);
-            close(fd);
+            if (fd == 0) doq->error_ = build_error_message("xmq: Could not read stdin errno=%d\n", errno);
+            else doq->error_ = build_error_message("xmq: Could not read file descriptor %d errno=%d\n", fd, errno);
             free_membuffer_and_free_content(mb);
 
             return false;
         }
         membuffer_append_region(mb, block, block + n);
     }
-    close(fd);
 
     membuffer_append_null(mb);
 
     *out_fsize = mb->used_-1;
     *out_buffer = free_membuffer_but_return_trimmed_content(mb);
 
+    return true;
+}
+
+bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
+{
+    bool rc = load_fd(doq, 0, out_fsize, out_buffer);
+    close(0);
     return rc;
 }
 

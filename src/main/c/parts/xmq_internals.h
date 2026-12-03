@@ -205,6 +205,10 @@ struct XMQOutputSettings
     XMQWriter content;
     XMQWriter error;
 
+    // If printing to a file (xmqSetupPrintFile), opened by each xmqPrint:
+    char *output_file;
+    FILE *output_fp;
+
     // If printing to memory:
     MemBuffer *output_buffer;
     char **output_buffer_start;
@@ -602,6 +606,8 @@ void set_node_namespace(XMQParseState *state, XMQNode* node, const char *node_na
 
 bool load_file(XMQDoc *doq, const char *file, size_t *out_fsize, const char **out_buffer);
 bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer);
+/** Read a file descriptor to its end, it is not closed. */
+bool load_fd(XMQDoc *doq, int fd, size_t *out_fsize, const char **out_buffer);
 
 // Multicolor terminals like gnome-term etc.
 

@@ -305,6 +305,9 @@ void xml_ns_move_decl_to(XMQNode *from, XmlNs *ns, XMQNode *to);
 void xml_ns_remove_decl(XMQNode *element, XmlNs *ns, XmlNs *replacement);
 /** Change the uri of a declaration, used while parsing when an xmlns attribute follows its first use. */
 void xml_ns_set_uri(XmlNs *ns, const char *uri);
+/** Change the prefix of a declaration (NULL for the default namespace), the elements and
+    attributes that use it get the new prefix. Uniqueness is not checked. */
+void xml_ns_set_prefix(XmlNs *ns, const char *prefix);
 void xml_node_set_ns(XMQNode *node, XmlNs *ns);
 /** Find the in scope declaration of prefix (NULL = default namespace), walking ancestors. "xml" is predefined. */
 XmlNs *xml_ns_lookup_prefix(const XMQNode *node, const char *prefix);

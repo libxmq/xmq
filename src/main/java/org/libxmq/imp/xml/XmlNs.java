@@ -73,6 +73,16 @@ public class XmlNs implements XMQNS
         uri_ = uri;
     }
 
+    /**
+     * Set the prefix (xml_ns_set_prefix), the elements and attributes that use this
+     * declaration get it too. Uniqueness is not checked.
+     * @param prefix The new prefix, null for the default namespace.
+     */
+    public void setPrefix(String prefix)
+    {
+        prefix_ = prefix;
+    }
+
     @Override
     public String toString()
     {

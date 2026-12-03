@@ -2,24 +2,6 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
-## Functions declared in xmq.h that do not exist
-
-Eight functions are declared in `xmq.h` but implemented nowhere, not in `libxmq.so`
-either, so a program that calls one does not link:
-
-```
-xmqChangePrefix xmqLoggingXMQ xmqParseReader xmqReplaceEntity xmqReplaceEntityWithNode
-xmqSetupPrintFile xmqSetupPrintFileDescriptor xmqTokenizeFileDescriptor
-```
-
-```sh
-nm -D --defined-only build/default/release/libxmq.so | grep -c xmqParseReader   # 0
-```
-
-Either implement them or remove the declarations (an api change, also for the generated
-C api page). The wasm build lists them in `src/main/libxmq_wasm/not_implemented.txt`
-and fails when that list is no longer true, so remove a line there when it is fixed.
-
 ## An error message of xmqOf starts with (null)
 
 `xmqOf` parses without a source name, and the error message prints the missing name
@@ -33,24 +15,6 @@ printf("%s", xmqDocError(rd.doc));   // (null):1:5: error: body is not closed ..
 A document without a source name should get a name for the messages, eg `-` like
 libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
 checks only the text after the name.
-
-## xmqPrint of xml and html ignores the content writer
-
-`xmq_print_xml` and `xmq_print_html` serialize into `output_settings->output_buffer`,
-the buffer of `xmqSetupPrintMemory`, and never call `content.write`. So with a writer of
-your own (`xmqSetWriterContent`) or `xmqSetupPrintStdOutStdErr`, printing xml or html
-prints nothing. The xmq, json, text and clines printers use the writer.
-
-```c
-XMQOutputSettings *os = xmqNewOutputSettings();
-xmqSetOutputFormat(os, XMQ_CONTENT_XML);
-xmqSetupPrintStdOutStdErr(os);
-xmqPrint(xmqOf("a = 1").doc, os);   // prints nothing, XMQ_CONTENT_XMQ prints a = 1
-```
-
-The xml and html printers should write the serialized buffer with `content.write` when
-there is no memory output. `tests/libxmq_wasm/test_002_wrapper.mjs` tests the writer with
-xmq output only.
 
 ## xmqLineDoc ends with a newline
 
@@ -340,6 +304,11 @@ Templates mark their slots with entity references (`&app.calculator.w;`, see D22
 the CLI fills them with `replace-entity`. A Java program that fills them through the
 public `org.libxmq` api hits these gaps (checked against `build/xmq-0.1.4.jar`):
 
+The common case is now covered by `XMQDoc.replaceEntity(name, String)` and
+`replaceEntity(name, XMQNode)` (like `xmqReplaceEntity` and `xmqReplaceEntityWithNode` in
+C, which both command lines use): content and attributes, adjacent texts merged, a copy
+for every reference. The gaps below remain for a program that edits slots itself.
+
 1. **Replacing a slot in an attribute turns its other slots into text.** The only
    public way to change an attribute is `XMQAttr.setValue(String)`, which replaces all
    its children with one text node:
@@ -382,25 +351,16 @@ public `org.libxmq` api hits these gaps (checked against `build/xmq-0.1.4.jar`):
    // r { s1 s2 { p = part } }, and w is now empty
    ```
 
-   The CLI has a private `copy()` in `src/main/java/org/libxmq/imp/Cli.java` for this.
+   `replaceEntity` copies internally, but there is no public deep copy.
 
-Suggested additions, with the CLI then using them:
+Suggested additions:
 
 | Addition | Closes |
 |---|---|
 | `XMQElement.attributes()` returning `List<XMQAttr>` | 5 |
 | a text node constructor, eg `XMQ.newText(String)` | 2, and 1 with `replaceWith` |
 | `XMQNode.copy()`, a deep copy | 6 |
-| `XMQDoc.replaceEntity(String name, XMQNode content)` and `replaceEntity(String name, String text)`, like `replaceEntity` and `copy` in `Cli.java`: content and attributes, adjacent texts merged, the content copied for every reference | 1-6 for the common case |
 | javadoc of `value()` and `rawValue()` | 3, 4 |
-
-The C api declares the same thing but does not implement it: `xmqReplaceEntity(doq,
-entity, content)` and `xmqReplaceEntityWithNode(doq, entity, idoq, inode)` in
-`src/main/c/xmq.h` are documented as "Not implemented yet". The working code is
-`replace_entity` in `src/main/c/xmq-cli.c`. Move it into the library behind those two
-functions, give Java the same pair (`XMQDoc.replaceEntity`), and let both CLIs call
-them, so C and Java stay alike. The TypeScript port keeps entities as marked text nodes
-and needs its own version.
 
 ## replace-entity NAME --with-file=FILE works in C but not in Java
 

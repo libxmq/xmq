@@ -421,8 +421,6 @@ bool query_xterm_bgcolor();
 KEY read_key(int *c);
 const char *render_format_to_string(XMQRenderFormat rt);
 int replace_xpath_content(XMQDoc *doq, const char *xpath, const char *content);
-void replace_entities(XmlDom *doc, const char *entity, const char *content, XMQNode *node_content);
-XMQNode *replace_entity(XmlDom *doc, XMQNode *node, const char *entity, const char *content, XMQNode *node_content);
 void restoreStdinTerminal();
 bool shell_safe(char *i);
 const char *skip_ansi_backwards(const char *i, const char *start);
@@ -3682,100 +3680,6 @@ int replace_xpath_content(XMQDoc *doq, const char *xpath, const char *content)
 }
 
 /** Merge the text node b into the text node a (like libxml2 xmlTextMerge), returns a. */
-static XMQNode *cli_text_merge(XMQNode *a, XMQNode *b)
-{
-    const char *t = xml_node_content(b);
-    if (t) xml_node_append_content(a, t, strlen(t));
-    xml_node_free(b);
-    return a;
-}
-
-XMQNode *replace_entity(XmlDom *doc, XMQNode *node, const char *entity, const char *content, XMQNode* node_content)
-{
-    if (!node) return NULL;
-
-    XMQNode *next = xml_node_next(node);
-
-    if (xml_node_kind(node) == XML_DOM_ENTITY_REF)
-    {
-        if (!strcmp(xml_node_name(node), entity))
-        {
-            if (content)
-            {
-                XMQNode *new_node = xml_node_new_text(doc, content);
-                xml_node_replace(node, new_node);
-                xml_node_free(node);
-                node = new_node;
-                next = xml_node_next(node);
-            }
-            else if (node_content)
-            {
-                XMQNode *new_node = xml_node_copy(doc, node_content, true);
-                xml_node_replace(node, new_node);
-                xml_node_free(node);
-                node = new_node;
-                xml_node_reconcile_ns(node);
-                next = xml_node_next(node);
-            }
-            else
-            {
-                // No content, eg --with-file of an empty file, the entity is replaced with nothing.
-                XMQNode *new_node = xml_node_new_text(doc, "");
-                xml_node_replace(node, new_node);
-                xml_node_free(node);
-                node = new_node;
-                next = xml_node_next(node);
-            }
-        }
-        if (xml_node_prev(node) != NULL && is_content_node(xml_node_prev(node)) && is_content_node(node))
-        {
-            node = cli_text_merge(xml_node_prev(node), node);
-            next = xml_node_next(node);
-
-            if (xml_node_next(node) != NULL && is_content_node(xml_node_next(node)))
-            {
-                node = cli_text_merge(node, xml_node_next(node));
-                next = xml_node_next(node);
-            }
-        }
-        return next;
-    }
-
-    XMQAttr *a = xml_first_attribute(node);
-    while (a)
-    {
-        if (xml_node_first_child(xml_attr_node(a)) != NULL)
-        {
-            XMQNode *i = xml_node_first_child(xml_attr_node(a));
-            while (i)
-            {
-                i = replace_entity(doc, i, entity, content, node_content);
-            }
-        }
-        a = xml_next_attribute(a);
-    }
-
-    XMQNode *i = xml_node_first_child(node);
-    while (i)
-    {
-        i = replace_entity(doc, i, entity, content, node_content);
-    }
-
-    return next;
-}
-
-void replace_entities(XmlDom *doc, const char *entity, const char *content, XMQNode* node_content)
-{
-    XMQNode* i = xml_node_first_child(xml_dom_document(doc));
-    if (!doc || !i) return;
-
-    while (i)
-    {
-        replace_entity(doc, i, entity, content, node_content);
-        i = xml_node_next(i);
-    }
-}
-
 bool cmd_replace(XMQCliCommand *command)
 {
     XmlDom* doc = xmq_get_dom(command->env->doc);
@@ -3800,7 +3704,8 @@ bool cmd_replace(XMQCliCommand *command)
     {
         verbose_("xmq=", "replacing entity %s", command->entity);
 
-        replace_entities(doc, command->entity, command->content, command->node_content);
+        if (command->content) xmqReplaceEntity(command->env->doc, command->entity, command->content);
+        else xmqReplaceEntityWithNode(command->env->doc, command->entity, command->node_doq, command->node_content);
     }
 
     return true;

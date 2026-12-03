@@ -104,6 +104,14 @@ public class XmlElement extends XmlNode implements XMQElement
         return n;
     }
 
+    @Override
+    public String changePrefix(String uri, String old_prefix, String new_prefix)
+    {
+        String chosen = XmlDocEdit.changePrefix(this, uri, old_prefix, new_prefix);
+        if (chosen == XmlDocEdit.DEFAULT_TAKEN) throw new IllegalStateException("namespace prefix already taken");
+        return chosen;
+    }
+
     /**
      * Search the namespace declared for the prefix on this element or its
      * ancestors, like libxml2 xmlSearchNs.

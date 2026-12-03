@@ -56,6 +56,23 @@ public interface XMQElement extends XMQNode
     XMQNS declareNs(String prefix, String uri);
 
     /**
+       Change the prefix of the namespace declaration of uri with old_prefix on this
+       element. The elements and attributes using the declaration get the new prefix.
+       If new_prefix is already taken here (in scope, declared below, or the reserved
+       xml and xmlns), the first free of new_prefix1, new_prefix2... is chosen. The
+       default namespace (null or "") cannot get a counter: changing to it fails if a
+       default namespace is declared here or below, an attribute uses the namespace,
+       or an element in no namespace would come into it. As xmqChangePrefix in C.
+       @param uri The namespace uri.
+       @param old_prefix The current prefix, null or "" for the default namespace.
+       @param new_prefix The requested prefix, null or "" for the default namespace.
+       @return The prefix actually chosen, "" for the default namespace, or null if this
+        element has no declaration of uri with old_prefix.
+       @throws IllegalStateException if the default namespace cannot be used.
+     */
+    String changePrefix(String uri, String old_prefix, String new_prefix);
+
+    /**
        Find the namespace declaration for the element itself or a given
        prefix, walking up to the root if needed, as in libxslt. A lookup of
        the empty prefix gives the default namespace.

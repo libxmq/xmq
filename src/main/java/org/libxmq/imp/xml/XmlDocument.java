@@ -186,6 +186,18 @@ public class XmlDocument extends XmlNode implements XMQDoc
         return int_subset_.getEntity(name);
     }
 
+    @Override
+    public int replaceEntity(String entity, String content)
+    {
+        return XmlDocEdit.replaceEntities(this, entity, content, null);
+    }
+
+    @Override
+    public int replaceEntity(String entity, org.libxmq.XMQNode node)
+    {
+        return XmlDocEdit.replaceEntities(this, entity, null, (XmlNode)node);
+    }
+
     /**
      * Returns the xml version.
      * @return The version, eg 1.0.

@@ -1084,50 +1084,8 @@ final class Cli
             System.err.print(XMQ.printException(e));
             throw new Exit(1);
         }
-        List<XmlNode> refs = new ArrayList<>();
-        collectEntities(doc, entity, refs);
-        for (XmlNode r : refs)
-        {
-            XmlNode parent = r.parent();
-            XmlNode replacement = text != null ? new XmlText(text) : copy(tree);
-            r.addPrevSibling(replacement);
-            r.unlink();
-            mergeText(parent);
-        }
-    }
-
-    // Merge adjacent text nodes, like xmlTextMerge after replacing an entity.
-    static void mergeText(XmlNode parent)
-    {
-        if (parent == null) return;
-        XmlNode i = parent.firstChild();
-        while (i != null)
-        {
-            XmlNode next = i.next();
-            if (next != null && i instanceof XmlText a && next instanceof XmlText b
-                && a.type() == XMQNodeType.TEXT && b.type() == XMQNodeType.TEXT)
-            {
-                a.setContent(a.content() + b.content());
-                b.unlink();
-                continue;
-            }
-            i = next;
-        }
-    }
-
-    // A deep copy of an element or text tree (the parts replace-entity --with-file needs).
-    static XmlNode copy(XmlNode n)
-    {
-        if (n instanceof XmlText t) return new XmlText(t.content());
-        if (n instanceof XmlEntityRef r) return new XmlEntityRef(r.name());
-        if (n instanceof XmlElement e)
-        {
-            XmlElement c = new XmlElement(e.name());
-            for (XmlAttr a : e.attributes()) c.setAttribute(a.name(), a.textContent());
-            for (XmlNode k = e.firstChild(); k != null; k = k.next()) c.appendRaw(copy(k));
-            return c;
-        }
-        return new XmlText(n.textContent());
+        if (text != null) doc.replaceEntity(entity, text);
+        else doc.replaceEntity(entity, tree);
     }
 
     // quote-c / unquote-c: replace the document with its text content quoted or unquoted.

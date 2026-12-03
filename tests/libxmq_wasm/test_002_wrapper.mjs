@@ -321,6 +321,36 @@ async function test(kind, x)
         x.xmqFreeLineConfig(lc);
     }
 
+    // The edits that were declared only before: entities, prefixes and printing to a file.
+    {
+        const compact = (os) => { x.xmqSetCompact(os, true); x.xmqSetFinalNewline(os, false); };
+        const e = parse(x, "r { a = &x; b = ('1' &x; '2') c(t = &x;) }", x.XMQ_CONTENT_XMQ);
+        eq(kind + " xmqReplaceEntity count", x.xmqReplaceEntity(e, "x", "Q"), 3);
+        eq(kind + " xmqReplaceEntity", print(x, e, x.XMQ_CONTENT_XMQ, compact), "r{a=Q b=1Q2 c(t=Q)}");
+        const part = parse(x, "p = part", x.XMQ_CONTENT_XMQ);
+        const w = parse(x, "r { &w; &w; }", x.XMQ_CONTENT_XMQ);
+        eq(kind + " xmqReplaceEntityWithNode count", x.xmqReplaceEntityWithNode(w, "w", part, x.xmqGetRootNode(part)), 2);
+        eq(kind + " xmqReplaceEntityWithNode", print(x, w, x.XMQ_CONTENT_XMQ, compact), "r{p=part p=part}");
+        const ns = parse(x, "a(xmlns:p=urn:p xmlns:q=urn:q){p:b=1 q:c=2}", x.XMQ_CONTENT_XMQ);
+        const root = x.xmqGetRootNode(ns);
+        const r1 = x.xmqChangePrefix(ns, root, "urn:p", "p", "q");
+        eq(kind + " xmqChangePrefix counter", r1.status + " " + r1.string, x.XMQ_OK + " q1");
+        const r2 = x.xmqChangePrefix(ns, root, "urn:nope", "p", "q");
+        eq(kind + " xmqChangePrefix not found", r2.status + " " + r2.string, x.XMQ_ERROR_NAMESPACE_NOT_FOUND + " null");
+        eq(kind + " xmqChangePrefix", print(x, ns, x.XMQ_CONTENT_XMQ, compact), "a(xmlns:q1=urn:p xmlns:q=urn:q){q1:b=1 q:c=2}");
+        const file = path.join(dir, "test_002_print_" + kind + ".xml");
+        const os = x.xmqNewOutputSettings();
+        x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XML);
+        compact(os);
+        x.xmqSetupPrintFile(os, file);
+        x.xmqPrint(ns, os);
+        x.xmqFreeOutputSettings(os);
+        eq(kind + " xmqSetupPrintFile", fs.readFileSync(file, "utf8"),
+           '<?xml version="1.0" encoding="utf-8"?>\n<a xmlns:q1="urn:p" xmlns:q="urn:q"><q1:b>1</q1:b><q:c>2</q:c></a>\n');
+        fs.rmSync(file);
+        for (const d of [e, part, w, ns]) x.xmqFreeDoc(d);
+    }
+
     // Handles: wrong types, freed handles, double free, dispose.
     throws(kind + " wrong handle type", () => x.xmqGetName(p), /node is not a XMQNode/);
     throws(kind + " a string as handle", () => x.xmqGetRootNode("doc"), /doq is not a XMQDoc/);

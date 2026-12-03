@@ -1456,6 +1456,14 @@ void xml_ns_set_uri(XmlNs *ns, const char *uri)
     ns->uri = u;
 }
 
+void xml_ns_set_prefix(XmlNs *ns, const char *prefix)
+{
+    if (ns->refcount < 0) return; // The static xml namespace.
+    char *p = prefix ? xml_dom_strdup(prefix) : NULL;
+    free(ns->prefix);
+    ns->prefix = p;
+}
+
 void xml_node_set_ns(XMQNode *node, XmlNs *ns)
 {
     if (node->ns == ns) return;

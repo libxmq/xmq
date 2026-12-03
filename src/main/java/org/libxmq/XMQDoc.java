@@ -61,4 +61,22 @@ public interface XMQDoc extends XMQNode
        @return The entity declaration or null.
      */
     XMQEntityDecl getEntity(String name);
+
+    /**
+       Replace every reference to the entity, in content and in attribute values,
+       with a text. Adjacent texts are merged. As xmqReplaceEntity in C.
+       @param entity The entity name.
+       @param content The text, null removes the references.
+       @return The number of references replaced.
+     */
+    int replaceEntity(String entity, String content);
+
+    /**
+       Replace every reference to the entity with a deep copy of a node, which can
+       belong to another document. As xmqReplaceEntityWithNode in C.
+       @param entity The entity name.
+       @param node The node to copy, null removes the references.
+       @return The number of references replaced.
+     */
+    int replaceEntity(String entity, XMQNode node);
 }

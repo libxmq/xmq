@@ -152,3 +152,22 @@ doc/HISTORY.md for when and why they were made.
     site gets a new converter page that uses the wasm package (xml, html, json, yaml or
     xmq in; xmq, xml, json or yaml out; optionally an ixml grammar or an xslt), while the
     playground stays on libxmq-lite, which is small and loads fast. Owner, 2026-12-03.
+27. D28 The functions that xmq.h declared but nothing implemented. They are implemented,
+    except `xmqLoggingXMQ`, which is removed. `xmqReplaceEntity` and
+    `xmqReplaceEntityWithNode` are the replace-entity code of the command line moved into
+    the library: content and attribute values, adjacent texts merged, a copy of the node
+    for every reference, NULL removes the references, and they return the count. Both
+    command lines call them, and Java gets the same pair as `XMQDoc.replaceEntity`.
+    `xmqChangePrefix` returns the prefix actually chosen: the requested prefix if it is
+    free, otherwise the first free of prefix1, prefix2... (taken means in scope there,
+    declared below, or the reserved xml and xmlns). The default namespace cannot get a
+    counter, so changing to it fails with XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN when
+    a default is declared there or below, an attribute uses the namespace, or an element
+    in no namespace would come into it; XMQ_ERROR_NAMESPACE_NOT_FOUND when the node has
+    no such declaration. Java has it as `XMQElement.changePrefix`, which returns null for
+    not found and throws IllegalStateException for the default. `xmqSetupPrintFile` opens
+    (truncates), writes and closes the file on each xmqPrint;
+    `xmqSetupPrintFileDescriptor` writes to the descriptor and never closes it.
+    `xmqParseReader` loses its reader_state parameter, the reader gets
+    `reader->reader_state`; Java has `XMQ.parseReader(java.io.Reader, InputSettings)`.
+    The file descriptor and print file functions are C only. Owner, 2026-12-03.

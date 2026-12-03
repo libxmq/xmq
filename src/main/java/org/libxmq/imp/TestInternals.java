@@ -27,7 +27,98 @@ public class TestInternals
         test_quote_removal();
         test_quotes();
         test_deep_dom();
+        test_doc_edit();
+        if (!all_ok_) System.exit(1);
+    }
 
+    private static boolean all_ok_ = true;
+
+    private static void expect(String got, String expected, String what)
+    {
+        if (got == null ? expected != null : !got.equals(expected))
+        {
+            System.err.println("ERROR: " + what + " expected \"" + expected + "\" but got \"" + got + "\"");
+            all_ok_ = false;
+        }
+    }
+
+    private static org.libxmq.XMQDoc parse(String xmq) throws Exception
+    {
+        return new org.libxmq.XMQ().parseBuffer(xmq, new org.libxmq.InputSettings());
+    }
+
+    private static String compact(org.libxmq.XMQDoc doc)
+    {
+        return new org.libxmq.XMQ().toXMQ(doc, new org.libxmq.OutputSettings().setCompact(true)).trim();
+    }
+
+    private static String change(org.libxmq.XMQDoc doc, String uri, String old_prefix, String new_prefix)
+    {
+        try
+        {
+            return doc.rootElement().changePrefix(uri, old_prefix, new_prefix);
+        }
+        catch (IllegalStateException e)
+        {
+            return "taken";
+        }
+    }
+
+    /**
+     * Tests replaceEntity, changePrefix and parseReader, the same cases as
+     * tests/test_009_entities_prefixes_files.c.
+     */
+    public static void test_doc_edit()
+    {
+        try
+        {
+            org.libxmq.XMQDoc doc = parse("r { a = &x; b = ('one ' &x; ' two') c(t = ('1' &x; '2')) d = &y; }");
+            expect("" + doc.replaceEntity("x", "Q"), "3", "replaceEntity count");
+            expect(compact(doc), "r{a=Q b='one Q two'c(t=1Q2)d=&y;}", "replaceEntity");
+            expect("" + doc.replaceEntity("x", "Q"), "0", "replaceEntity again");
+            expect("" + doc.replaceEntity("y", (String)null), "1", "replaceEntity null");
+            expect(compact(doc), "r{a=Q b='one Q two'c(t=1Q2)d=''}", "replaceEntity null");
+
+            org.libxmq.XMQDoc part = parse("p = part");
+            doc = parse("r { s1 { &w; } s2 { &w; } }");
+            expect("" + doc.replaceEntity("w", part.rootElement()), "2", "replaceEntity node count");
+            expect(compact(doc), "r{s1{p=part}s2{p=part}}", "replaceEntity node");
+            expect(compact(part), "p=part", "the inserted node is unchanged");
+
+            doc = parse("box(xmlns=urn:blue xmlns:ns1=urn:soft xmlns:ns2=urn:bar){ns1:flower=many ns2:soft=petal}");
+            expect(change(doc, "urn:soft", "ns1", "soft"), "soft", "a free prefix");
+            expect(change(doc, "urn:bar", "ns2", "soft"), "soft1", "a taken prefix gets a counter");
+            expect(change(doc, "urn:bar", "soft1", "soft"), "soft1", "its own prefix plus counter again");
+            expect(change(doc, "urn:bar", "soft1", "xml"), "xml1", "xml is reserved");
+            expect(change(doc, "urn:bar", "xml1", "bar"), "bar", "back to a free prefix");
+            expect(change(doc, "urn:soft", "soft", "soft"), "soft", "the same prefix");
+            expect(compact(doc), "box(xmlns=urn:blue xmlns:soft=urn:soft xmlns:bar=urn:bar){soft:flower=many bar:soft=petal}", "renamed");
+            expect(change(doc, "urn:blue", null, "blue"), "blue", "the default gets a prefix");
+            expect(compact(doc), "blue:box(xmlns:blue=urn:blue xmlns:soft=urn:soft xmlns:bar=urn:bar){soft:flower=many bar:soft=petal}", "default renamed");
+            expect(change(doc, "urn:blue", "blue", ""), "", "back to the default");
+            expect(compact(doc), "box(xmlns=urn:blue xmlns:soft=urn:soft xmlns:bar=urn:bar){soft:flower=many bar:soft=petal}", "default again");
+            expect(change(doc, "urn:soft", "soft", null), "taken", "the default is taken");
+            expect(change(doc, "urn:nope", "soft", "x"), null, "no such namespace");
+            expect(change(doc, "urn:soft", "ns1", "x"), null, "no such prefix");
+
+            doc = parse("a(xmlns:p=urn:p){p:b { c(xmlns:q=urn:q) { q:d = 1 } } }");
+            expect(change(doc, "urn:p", "p", "q"), "q1", "a prefix declared below is taken");
+            expect(compact(doc), "a(xmlns:q1=urn:p){q1:b{c(xmlns:q=urn:q){q:d=1}}}", "declared below");
+            expect(change(parse("a(xmlns:p=urn:p p:t=1){p:b=2}"), "urn:p", "p", null), "taken", "an attribute uses the namespace");
+            expect(change(parse("p:a(xmlns:p=urn:p){b=2}"), "urn:p", "p", null), "taken", "an element in no namespace");
+            doc = parse("p:a(xmlns:p=urn:p){p:b=2}");
+            expect(change(doc, "urn:p", "p", null), "", "the default is free");
+            expect(compact(doc), "a(xmlns=urn:p){b=2}", "to the default");
+
+            doc = new org.libxmq.XMQ().parseReader(new java.io.StringReader("car { model = 'Volvo 240' wheels = 4 }"),
+                                                   new org.libxmq.InputSettings());
+            expect(compact(doc), "car{model='Volvo 240'wheels=4}", "parseReader");
+        }
+        catch (Exception e)
+        {
+            System.err.println("ERROR: test_doc_edit " + e);
+            all_ok_ = false;
+        }
     }
 
     /**

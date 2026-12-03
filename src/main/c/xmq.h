@@ -425,6 +425,10 @@ typedef enum
     XMQ_ERROR_EXCLUDED_FROM_BUILD = 64,
     /** The xpath expression cannot be compiled or evaluated. */
     XMQ_ERROR_XPATH = 65,
+    /** The node has no declaration of the namespace with that prefix (xmqChangePrefix). */
+    XMQ_ERROR_NAMESPACE_NOT_FOUND = 66,
+    /** A file cannot be opened for writing (xmqSetupPrintFile). */
+    XMQ_ERROR_CANNOT_WRITE_FILE = 67,
     /** Warning, when parse succeeds, but it seems there is a mistake. */
     XMQ_WARNING_QUOTES_NEEDED = 1000
 } XMQStatus;
@@ -671,7 +675,8 @@ bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stop
 bool xmqTokenizeFile(XMQParseState *state, const char *file);
 
 /**
-   Tokenize xmq content read from a file descriptor. Not implemented yet, the function is declared but has no implementation.
+   Tokenize xmq content read from a file descriptor, until its end. The descriptor is not
+   closed.
 
    @param state The parse state with the callbacks.
    @param fd The file descriptor to read from.
@@ -1066,16 +1071,28 @@ XMQReturnAttr xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, cons
 */
 XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns);
 
+/** The prefix of the default namespace, for xmqChangePrefix. */
+#define XMQ_NO_PREFIX NULL
+
 /**
-   Change the prefix that was chosen automatically for a namespace.
-   Pass XMQ_NO_PREFIX to change the default prefix. Not implemented yet, the function is declared but has no implementation.
+   Change the prefix of a namespace declaration, eg one that was chosen automatically
+   (ns1, ns2...). The declaration of ns_uri with old_prefix on node gets a new prefix, and
+   so do all the elements and attributes that use it. If new_prefix is already used, that
+   is declared on node or an ancestor, or declared anywhere below node, the first of
+   new_prefix1, new_prefix2... that is free is chosen instead. The default namespace,
+   XMQ_NO_PREFIX (NULL) or "", cannot get a counter: changing to it fails with
+   XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN if a default namespace is declared there already,
+   an attribute uses the namespace (an attribute cannot be in the default namespace), or
+   an element in no namespace would come into it.
 
    @param doq The document.
-   @param node The node with the namespace declaration.
+   @param node The element with the namespace declaration.
    @param ns_uri The namespace uri.
-   @param old_prefix The current prefix.
-   @param new_prefix The new prefix.
-   @return The status, XMQ_ERROR_PREFIX_EXISTS if the new prefix is already used.
+   @param old_prefix The current prefix, or NULL (XMQ_NO_PREFIX) for the default namespace.
+   @param new_prefix The requested prefix, or NULL (XMQ_NO_PREFIX) for the default namespace.
+   @return The status, and the prefix that was chosen, "" for the default namespace, which
+           the caller frees. XMQ_ERROR_NAMESPACE_NOT_FOUND if node has no such declaration,
+           XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN if the default namespace cannot be used.
 */
 XMQReturnString xmqChangePrefix(XMQDoc *doq,
                                 XMQNode *node,
@@ -1124,17 +1141,17 @@ bool xmqParseFile(XMQDoc *doc, const char *file, const char *implicit_root, int 
 bool xmqParseBuffer(XMQDoc *doc, const char *start, const char *stop, const char *implicit_root, int flags);
 
 /**
-   Parse data fetched with a reader and create the document.
-   The xmq format permits multiple root nodes if an implicit root is supplied. Not implemented yet, the function is declared but has no implementation.
+   Parse xmq data fetched with a reader and create the document. The reader is called
+   with its reader_state until it returns 0, then the data is parsed like xmqParseBuffer.
+   The xmq format permits multiple root nodes if an implicit root is supplied.
 
    @param doc The document to populate.
    @param reader The reader that fetches the input data.
-   @param reader_state The state passed to the reader.
    @param implicit_root The implicit root, or NULL.
    @param flags The parse flags (XMQFlagBits), 0 for the defaults.
-   @return True if the parse succeeded.
+   @return True if the parse succeeded, otherwise see xmqDocError.
 */
-bool xmqParseReader(XMQDoc *doc, XMQReader *reader, void *reader_state, const char *implicit_root, int flags);
+bool xmqParseReader(XMQDoc *doc, XMQReader *reader, const char *implicit_root, int flags);
 
 /**
    Rename anonymous elements (elements with name _ ) by inferring a name from the
@@ -1317,15 +1334,18 @@ void xmqSetWriterError(XMQOutputSettings *os, XMQWriter error);
 void xmqSetupPrintStdOutStdErr(XMQOutputSettings *ps);
 
 /**
-   Set up the printer to print to a file. Not implemented yet, the function is declared but has no implementation.
+   Set up the printer to print to a file. Each xmqPrint creates the file (or truncates it),
+   writes it and closes it. If the file cannot be opened, xmqPrint prints nothing and sets
+   the error of the document, XMQ_ERROR_CANNOT_WRITE_FILE. Errors are printed on stderr.
 
    @param ps The output settings to modify.
-   @param file The file to print to.
+   @param file The file to print to, copied.
 */
 void xmqSetupPrintFile(XMQOutputSettings *ps, const char *file);
 
 /**
-   Set up the printer to print to a file descriptor. Not implemented yet, the function is declared but has no implementation.
+   Set up the printer to print to a file descriptor, which is not closed. Errors are
+   printed on stderr.
 
    @param ps The output settings to modify.
    @param fd The file descriptor to print to.
@@ -1837,22 +1857,24 @@ const char *xmqSelectionError(XMQSelection *selection);
 void xmqFreeSelection(XMQSelection *selection);
 
 /**
-   Replace each reference to an entity with a text. Not implemented yet, the function is declared but has no implementation.
+   Replace each reference to an entity, in content and in attribute values, with a text.
+   The text is merged with the texts next to it.
 
    @param doq The document.
    @param entity The entity name.
-   @param content The text to insert.
+   @param content The text to insert, NULL removes the references.
    @return The number of replacements.
 */
 int xmqReplaceEntity(XMQDoc *doq, const char *entity, const char *content);
 
 /**
-   Replace each reference to an entity with a copy of a node from another document. Not implemented yet, the function is declared but has no implementation.
+   Replace each reference to an entity, in content and in attribute values, with a copy
+   of a node, eg the root element of another document. The node itself is not changed.
 
    @param doq The document.
    @param entity The entity name.
    @param idoq The document with the node to insert.
-   @param inode The node to insert.
+   @param inode The node to insert, NULL removes the references.
    @return The number of replacements.
 */
 int xmqReplaceEntityWithNode(XMQDoc *doq, const char *entity, XMQDoc *idoq, XMQNode *inode);
@@ -1948,13 +1970,6 @@ bool xmqTracing();
    @param e True for human readable.
 */
 void xmqSetLogHumanReadable(bool e);
-
-/**
-   Check if logging is in xmq. Not implemented yet, the function is declared but has no implementation.
-
-   @return True if logging is in xmq.
-*/
-bool xmqLoggingXMQ();
 
 /**
    Parse a buffer with a given content type and create the document.

@@ -45,6 +45,9 @@ const exported = exportsFile === "-"
 const EXCLUDED = {
     xmqLinePrintf: "variable arguments (...) cannot be passed from javascript, build the document and use xmqLineDoc",
     xmqLineVPrintf: "a va_list cannot be made in javascript, build the document and use xmqLineDoc",
+    xmqParseReader: "an XMQReader calls back into C, read the text in javascript and use xmqParseBuffer",
+    xmqSetupPrintFileDescriptor: "a file descriptor of the wasm file system is not a javascript one, use xmqSetupPrintFile or xmqSetupPrintMemory",
+    xmqTokenizeFileDescriptor: "a file descriptor of the wasm file system is not a javascript one, use xmqTokenizeFile or xmqTokenizeBuffer",
 };
 
 // The handles. An owned handle is freed with its free function, a borrowed one (a node or
@@ -103,6 +106,8 @@ const STRUCT_RETURNS = {
     XMQReturnAttr: { size: 8, field: "attr", type: "XMQAttr" },
     XMQReturnXslt: { size: 8, field: "xslt", type: "XMQXslt" },
     XMQReturnXsd: { size: 8, field: "xsd", type: "XMQXsd" },
+    // A string that the caller frees: it is copied into javascript and freed.
+    XMQReturnString: { size: 8, field: "string", type: "string" },
 };
 
 const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "size_t": "number" };
@@ -430,7 +435,9 @@ function wrap(f)
         const s = STRUCT_RETURNS[ret];
         jsRet = ret;
         sret = s.size;
-        const value = OWNED[s.type]
+        const value = s.type === "string"
+            ? "jstrFree(peekPtr(rp + 4))"
+            : OWNED[s.type]
             ? "owned(" + s.type + ", peekPtr(rp + 4), " + resultDeps + ")"
             : "borrowed(" + s.type + ", peekPtr(rp + 4), " + ownerExpr + ")";
         result = "{ status: peek32(rp) as XMQStatus, " + s.field + ": " + value + " }";

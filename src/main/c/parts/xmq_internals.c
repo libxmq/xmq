@@ -222,6 +222,8 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_XSD_INVALID: return "document is not valid according to the xsd schema";
     case XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";
     case XMQ_ERROR_XPATH: return "the xpath cannot be compiled or evaluated";
+    case XMQ_ERROR_NAMESPACE_NOT_FOUND: return "no such namespace declaration";
+    case XMQ_ERROR_CANNOT_WRITE_FILE: return "cannot write file";
     case XMQ_ERROR_INVALID_NAMESPACE_URI: return "invalid namespace uri";
     case XMQ_ERROR_INVALID_NAMESPACE_PREFIX: return "invalid namespace prefix";
     case XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN: return "namespace prefix already taken";
@@ -308,15 +310,13 @@ XMQColor level_to_entity_color(Level level)
     return COLOR_none;
 }
 
-bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
+bool load_fd(XMQDoc *doq, int fd, size_t *out_fsize, const char **out_buffer)
 {
-    bool rc = true;
     // A fixed block, not a variable length array.
     char block[1024];
 
     MemBuffer *mb = new_membuffer();
 
-    int fd = 0;
     while (true) {
         ssize_t n = read(fd, block, sizeof(block));
         if (n == 0) {
@@ -327,21 +327,27 @@ bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
                 continue;
             }
             doq->errno_ = XMQ_ERROR_CANNOT_READ_FILE;
-            doq->error_ = build_error_message("xmq: Could not read stdin errno=%d\n", errno);
-            close(fd);
+            if (fd == 0) doq->error_ = build_error_message("xmq: Could not read stdin errno=%d\n", errno);
+            else doq->error_ = build_error_message("xmq: Could not read file descriptor %d errno=%d\n", fd, errno);
             free_membuffer_and_free_content(mb);
 
             return false;
         }
         membuffer_append_region(mb, block, block + n);
     }
-    close(fd);
 
     membuffer_append_null(mb);
 
     *out_fsize = mb->used_-1;
     *out_buffer = free_membuffer_but_return_trimmed_content(mb);
 
+    return true;
+}
+
+bool load_stdin(XMQDoc *doq, size_t *out_fsize, const char **out_buffer)
+{
+    bool rc = load_fd(doq, 0, out_fsize, out_buffer);
+    close(0);
     return rc;
 }
 

@@ -411,3 +411,24 @@ an element (the C one did), now it does. The tests xslt_008 and xslt_009 read
 next to the stylesheet. New test tests/test_cmd_008_relative_uris.sh (import of an
 import with include, document() at two levels, xs:include, run from another directory).
 
+## 2026-12-03: the functions that were only declared in xmq.h
+
+Eight functions were declared in xmq.h but implemented nowhere, so a program calling one
+did not link, and the wasm build had to exclude them (D28). Seven are implemented and
+`xmqLoggingXMQ` is removed. `xmqReplaceEntity` and `xmqReplaceEntityWithNode` are the
+replace-entity code moved from xmq-cli.c into xmq.c, counting the references; both
+command lines use them, and Java has `XMQDoc.replaceEntity` (the Java CLI copied
+elements without their namespaces, it now uses the dom copy). `xmqChangePrefix` renames a
+namespace declaration and returns the prefix chosen, with a counter when it is taken
+(new `xml_ns_set_prefix` in the dom, `XmlNs.setPrefix` and `XMQElement.changePrefix` in
+Java). `xmqSetupPrintFile`, `xmqSetupPrintFileDescriptor`, `xmqTokenizeFileDescriptor`
+(with `load_fd`, also used for stdin) and `xmqParseReader` (now without the reader_state
+parameter; Java `XMQ.parseReader`). New statuses XMQ_ERROR_NAMESPACE_NOT_FOUND and
+XMQ_ERROR_CANNOT_WRITE_FILE. Found on the way: the xml and html printers ignored the
+content writer (printing xml to stdout or a writer of your own printed nothing), now
+they write through it; the memory output of xmqTokenizeBuffer was not NUL terminated as
+the one of xmqPrint is. The wasm package wraps xmqReplaceEntity*, xmqChangePrefix (a new
+XMQReturnString result) and xmqSetupPrintFile, and excludes the file descriptor and
+reader functions with a reason; `not_implemented.txt` is empty. New test
+tests/test_009_entities_prefixes_files.c (also clean with ASan and UBSan), the same cases
+in Java TestInternals, and wasm checks in test_002.

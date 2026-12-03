@@ -69,6 +69,24 @@ public class XMQ
     }
 
     /**
+       Parse everything a reader gives, containing XMQ/XML/HTML/JSON/CLINES. The reader
+       is read to the end but not closed. As xmqParseReader in C.
+       @param reader The reader.
+       @param is The input settings, should white space be trimmed, should text nodes be merged etc.
+       @return A DOM document.
+       @throws IOException if the reader fails.
+       @throws ParseException if the parse failed.
+     */
+    public XMQDoc parseReader(java.io.Reader reader, InputSettings is) throws IOException, ParseException
+    {
+        StringBuilder sb = new StringBuilder();
+        char[] block = new char[4096];
+        int n;
+        while ((n = reader.read(block)) != -1) sb.append(block, 0, n);
+        return parseBuffer(sb.toString(), is);
+    }
+
+    /**
        Parse a buffer containing XMQ/XML/HTML/JSON/CLINES.
        @param buffer The string to parse.
        @param is The input settings, should white space be trimmed, should text nodes be merged etc.
