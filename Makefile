@@ -741,7 +741,7 @@ xmq_node_package: $(XMQJS)
 test_xmqjs: $(XMQJS)
 	@./tests/test_xmqjs.sh $(XMQJS) $(XMQJS_DIR)/test_output $(FILTER)
 
-# The C libxmq compiled with emscripten to wasm, for the npm package libxmq (D26):
+# The C libxmq compiled with emscripten to wasm, for the npm package libxmq (D39):
 # build/libxmq_wasm/libxmq.wasm with the glue libxmq.mjs (es module) and libxmq.cjs
 # (commonjs). It is built from dist/xmq.c, see scripts/build_libxmq_wasm.sh. The package,
 # with the typescript wrapper generated from xmq.h, is build/libxmq_wasm/package, see

@@ -2,7 +2,7 @@
 
 /**
  * The document that parse returns: an opaque XMQDoc that holds the parsed xmq as a tree
- * of plain arrays and strings in the style of JsonML (doc/DECISIONS.md D23). The tree is
+ * of plain arrays and strings in the style of JsonML (doc/DECISIONS.md D34). The tree is
  * internal to the library, it can change between versions.
  *
  *   text          "text"                     merged, a character reference is its character

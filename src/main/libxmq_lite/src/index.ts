@@ -5,7 +5,7 @@
  * (with the same error messages as the C xmq), pretty prints it as xmq, renders it as
  * syntax colored html, converts it to json and splits the source into tokens for syntax
  * coloring. It has no dependencies and needs no DOM. The parsed document is opaque, there
- * is no api to walk or change it (doc/DECISIONS.md D23). Embedded xml (<...> in xmq) is
+ * is no api to walk or change it (doc/DECISIONS.md D34). Embedded xml (<...> in xmq) is
  * parsed like C does, so a text that is xml is read too. A port of the Java
  * implementation of libxmq (org.libxmq), which gives the same output as the C
  * implementation.

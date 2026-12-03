@@ -1,6 +1,6 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
-// libxmq, the C libxmq as wasm, with the api of xmq.h (D26).
+// libxmq, the C libxmq as wasm, with the api of xmq.h (D39).
 //
 //   import { xmqInit, xmqOf, xmqGetRootNode, xmqGetName, xmqFreeDoc } from "libxmq";
 //   await xmqInit();
