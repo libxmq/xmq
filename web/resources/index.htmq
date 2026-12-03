@@ -37,7 +37,8 @@ html(lang = en)
                 a(href = library.html) = Library
                 a(href = c-api.html) = 'C api'
                 a(href = java-api.html) = 'Java api'
-                a(href = typescript-api.html) = 'TypeScript api'
+                a(href = typescript-api.html) = 'TS api'
+                a(href = typescript-lite-api.html) = 'TS api lite'
                 a(href = '#learn') = Learn
                 a(href = xmq.pdf) = Grammar
                 a(href = https://github.com/libxmq/xmq) = GitHub
@@ -935,7 +936,8 @@ html(lang = en)
                             li { a(href = library.html) = 'The library of ixml grammars and xslq transforms' }
                             li { a(href = c-api.html) = 'The C api, xmq.h' }
                             li { a(href = java-api.html) = 'The Java api, org.libxmq' }
-                            li { a(href = typescript-api.html) = 'The TypeScript api, libxmq-lite' }
+                            li { a(href = typescript-api.html) = 'The TypeScript api, libxmq (xmq.h in wasm)' }
+                            li { a(href = typescript-lite-api.html) = 'The TypeScript api of libxmq-lite' }
                             li { a(href = javadoc/org.libxmq/org/libxmq/package-summary.html) = Javadoc }
                             li { a(href = https://github.com/orgs/libxmq/discussions) = 'Forum and discussions' }
                             li { a(href = languages.html) = 'Comparison with other markup languages' }

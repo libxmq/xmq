@@ -256,9 +256,12 @@ scripts/generate_xmq_h_api_doc.sh build/web/c-api.html "$XMQ" > /dev/null
 cp web/resources/genjavaapi.xslq build/web/resources/genjavaapi.xslq
 scripts/generate_java_api_doc.sh build/web/java-api.html "$XMQ" > /dev/null
 
-# The TypeScript api page, made from src/main/libxmq_lite/src parsed with ixml:lang/typescript.
+# The TypeScript api pages, made from the sources parsed with ixml:lang/typescript: of
+# libxmq, the wasm wrapper of xmq.h (with the wrappers generated from xmq.h), and of
+# libxmq-lite (src/main/libxmq_lite/src).
 cp web/resources/gentypescriptapi.xslq build/web/resources/gentypescriptapi.xslq
-scripts/generate_typescript_api_doc.sh build/web/typescript-api.html "$XMQ" > /dev/null
+scripts/generate_typescript_api_doc.sh build/web/typescript-api.html "$XMQ" wasm > /dev/null
+scripts/generate_typescript_api_doc.sh build/web/typescript-lite-api.html "$XMQ" lite > /dev/null
 
 $XMQ web/upload.htmq to-html > build/web/upload.html
 

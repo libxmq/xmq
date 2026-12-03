@@ -7,7 +7,7 @@
 
    api {
        functions(A) { function { name ret doc params(A) { param { name type } } } }
-       enums(A)     { enum { name values(A) { value { name number } } } }
+       enums(A)     { enum { name doc values(A) { value { name number doc } } } }
        structs(A)   { struct { name fields(A) { field { name type } } } }
        callbacks(A) { callback { name ret params(A) { param { name type } } } }
    }
@@ -64,6 +64,11 @@ xsl:stylesheet(version   = 1.0
                         name {
                             xsl:value-of(select = 'init_declarator_list/init_declarator/declarator/descendant::IDENTIFIER[1]')
                         }
+                        doc {
+                            xsl:call-template(name = doc-of) {
+                                xsl:with-param(name = node select = ..)
+                            }
+                        }
                         values(A = '') {
                             xsl:for-each(select = 'declaration_specifiers/enum_specifier/enumerator_list/enumerator')
                             {
@@ -75,6 +80,11 @@ xsl:stylesheet(version   = 1.0
                                         xsl:for-each(select = 'constant_expression/descendant::*[text()][not(self::comment)]')
                                         {
                                             xsl:value-of(select = .)
+                                        }
+                                    }
+                                    doc {
+                                        xsl:call-template(name = doc-of) {
+                                            xsl:with-param(name = node select = .)
                                         }
                                     }
                                 }

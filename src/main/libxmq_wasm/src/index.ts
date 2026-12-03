@@ -8,6 +8,14 @@
 //   console.log(xmqGetName(xmqGetRootNode(doc)));
 //   xmqFreeDoc(doc);
 
+/**
+ * libxmq: the C library libxmq compiled to wasm, with the api of xmq.h. Every function
+ * has the name and the parameters of C, with javascript types: strings, handles of the C
+ * pointers, objects for the C structs and javascript functions for the callbacks. It
+ * reads and writes xmq, xml, html, json, yaml and clines, runs ixml, xslt 1.0, xsd 1.0
+ * and xpath, with the output and messages of the xmq command line. Call await xmqInit()
+ * first, and free documents and settings with their xmq.h free functions (or using).
+ */
 export { xmqInit, xmqIsInitialized, XMQHandle } from "./runtime.js";
 export type { XMQOut } from "./runtime.js";
 export { NS_NONE, NS_PARENT, NS_HERE, NS_ANCESTOR } from "./marshal.js";

@@ -1,13 +1,16 @@
-// Generate typescript-api.html, the documentation of the TypeScript api of libxmq for
-// javascript in src/main/libxmq_lite/src, see scripts/generate_typescript_api_doc.sh.
-// The input is ts-api { file(name) { source_file ... } ... } where each module was
-// parsed with ixml:lang/typescript, so a jsdoc /** ... */ is a jsdoc element and the
-// first child of the declaration it documents.
+// Generate the documentation page of a TypeScript api: typescript-lite-api.html for
+// libxmq-lite (src/main/libxmq_lite/src) and typescript-api.html for libxmq, the wasm
+// wrapper of xmq.h (src/main/libxmq_wasm, with the generated types.ts and xmq.ts), see
+// scripts/generate_typescript_api_doc.sh. The input is ts-api { file(name) {
+// source_file ... } ... } where each module was parsed with ixml:lang/typescript, so a
+// jsdoc /** ... */ is a jsdoc element and the first child of the declaration it documents.
 //
-// The api is what index.ts exports: its declarations with the modifier export, and the
-// names it re-exports with export { a, type B } from "./module.js", which are looked up
-// among the top level declarations of that module. (A renaming export { a as b } is not
-// used by index.ts and is not supported.)
+// The api is what index.ts exports: its declarations with the modifier export, the names
+// it re-exports with export { a, type B } from "./module.js", which are looked up among
+// the top level declarations of that module, and the exported declarations of a module
+// re-exported with export * from "./module.js". (A renaming export { a as b } is not used
+// by index.ts and is not supported.) An exported constant is listed with its declared
+// type, eg the constants of an enum of xmq.h with the type alias of the enum.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -18,6 +21,13 @@ xsl:stylesheet(version   = 1.0
     xsl:param(name = date)
     // The path to examples/typescript/examples.xmq, the examples linked from the page.
     xsl:param(name = examples)
+    // The npm package, the sources and the summary of the functions.
+    xsl:param(name   = package
+              select = '"libxmq-lite"')
+    xsl:param(name   = source
+              select = '"src/main/libxmq_lite/src"')
+    xsl:param(name   = teaser
+              select = '"Parse, print, render and convert."')
 
     xsl:variable(name = nl) {
         xsl:text = &#10;
@@ -33,7 +43,10 @@ xsl:stylesheet(version   = 1.0
 
     // The documented declarations.
     xsl:variable(name   = decls
-                 select = '$index/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and modifier = "export"] | /ts-api/file/source_file/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and key("exported", concat("./", ../../@name, ".js|", @name))]')
+                 select = '$index/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and modifier = "export"] | /ts-api/file/source_file/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and key("exported", concat("./", ../../@name, ".js|", @name))] | /ts-api/file/source_file/*[(self::function or self::interface or self::class or self::enum or self::type_alias) and modifier = "export" and concat("./", ../../@name, ".js") = $index/export_all/module]')
+    // The exported constants, listed with the type they are declared with.
+    xsl:variable(name   = consts
+                 select = '/ts-api/file/source_file/variables[modifier = "export" and const][../../@name = "index" or concat("./", ../../@name, ".js") = $index/export_all/module]/variable | /ts-api/file/source_file/variables[modifier = "export" and const]/variable[key("exported", concat("./", ../../../@name, ".js|", @name))]')
     xsl:variable(name   = functions
                  select = '$decls[self::function]')
     xsl:variable(name   = types
@@ -44,7 +57,11 @@ xsl:stylesheet(version   = 1.0
         html(lang = en) {
             head {
                 meta(charset = UTF-8)
-                title = 'TypeScript api · xmq'
+                title {
+                    'TypeScript api of '
+                    xsl:value-of(select = '$package')
+                    ' · xmq'
+                }
                 meta(name    = viewport
                      content = 'width=device-width, initial-scale=1')
                 meta(name    = color-scheme
@@ -74,7 +91,8 @@ xsl:stylesheet(version   = 1.0
                         a(href = library.html) = Library
                         a(href = c-api.html) = 'C api'
                         a(href = java-api.html) = 'Java api'
-                        a(href = typescript-api.html) = 'TypeScript api'
+                        a(href = typescript-api.html) = 'TS api'
+                        a(href = typescript-lite-api.html) = 'TS api lite'
                         a(href = https://github.com/libxmq/xmq) = GitHub
                         button(id      = themebutton
                                class   = theme
@@ -88,7 +106,9 @@ xsl:stylesheet(version   = 1.0
                     {
                         div(class = wrap)
                         {
-                            div(class = kicker) = 'libxmq-lite'
+                            div(class = kicker) {
+                                xsl:value-of(select = '$package')
+                            }
                             h1(class = tagline) {
                                 'The TypeScript'
                                 br
@@ -155,7 +175,9 @@ xsl:stylesheet(version   = 1.0
                                         h2 = Functions
                                         span(class = teaser) {
                                             span(class = libitem) = function
-                                            span(class = apiteaser) = 'Parse, print, render and convert.'
+                                            span(class = apiteaser) {
+                                                xsl:value-of(select = '$teaser')
+                                            }
                                         }
                                     }
                                     div(class = body)
@@ -182,7 +204,9 @@ xsl:stylesheet(version   = 1.0
                     div(class = wrap)
                     {
                         p {
-                            'Generated from src/main/libxmq_lite/src with '
+                            'Generated from '
+                            xsl:value-of(select = '$source')
+                            ' with '
                             a(href = resources/gentypescriptapi.xslq) = gentypescriptapi.xslq
                             xsl:if(test = '$date') {
                                 ' · last updated '
@@ -246,6 +270,39 @@ xsl:stylesheet(version   = 1.0
                 }
                 xsl:apply-templates(select = $members
                                     mode   = member)
+                xsl:variable(name   = constants
+                             select = '$consts[type/name = current()/@name]')
+                xsl:if(test = $constants)
+                {
+                    h3 = Constants
+                    pre(class = apisig) {
+                        xsl:for-each(select = $constants) {
+                            'const '
+                            b {
+                                xsl:value-of(select = @name)
+                            }
+                            xsl:if(test = 'NUMERIC_LITERAL or STRING_LITERAL or BIGINT_LITERAL or BOOLEAN_LITERAL') {
+                                ' = '
+                                xsl:apply-templates(select = '(NUMERIC_LITERAL | STRING_LITERAL | BIGINT_LITERAL | BOOLEAN_LITERAL)[1]'
+                                                    mode   = value)
+                            }
+                            xsl:variable(name = cdoc) {
+                                xsl:call-template(name = clean) {
+                                    xsl:with-param(name = text select = 'string(../jsdoc)')
+                                }
+                            }
+                            xsl:if(test = 'normalize-space($cdoc)') {
+                                '  // '
+                                xsl:call-template(name = summary) {
+                                    xsl:with-param(name = doc select = $cdoc)
+                                }
+                            }
+                            xsl:if(test = 'position() != last()') {
+                                xsl:value-of(select = $nl)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

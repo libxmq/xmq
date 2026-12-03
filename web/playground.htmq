@@ -39,7 +39,8 @@ html(lang = en)
                 a(href = library.html) = Library
                 a(href = c-api.html) = 'C api'
                 a(href = java-api.html) = 'Java api'
-                a(href = typescript-api.html) = 'TypeScript api'
+                a(href = typescript-api.html) = 'TS api'
+                a(href = typescript-lite-api.html) = 'TS api lite'
                 a(href = 'index.html#learn') = Learn
                 a(href = xmq.pdf) = Grammar
                 a(href = https://github.com/libxmq/xmq) = GitHub
@@ -117,7 +118,7 @@ html(lang = en)
                     }
                     p {
                         'See '
-                        a(href = typescript-api.html) = 'the TypeScript api'
+                        a(href = typescript-lite-api.html) = 'the TypeScript api'
                         ' of libxmq-lite.'
                     }
                     script(type = module) = '''import { parse, renderHtml, XMQParseError } from "libxmq-lite";

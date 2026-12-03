@@ -329,3 +329,18 @@ replaced or freed. `make libxmq_wasm` builds `build/libxmq_wasm/package`;
 `make test_libxmq_wasm` runs test_002_wrapper.mjs: coverage plus 483 checks in esm and
 cjs. Found in C on the way (TODO): the xml and html printers ignore the content writer,
 xmqLineDoc ends with a newline, xmqIXMLFromDoc crashes with a NULL error.
+
+## 2026-12-03: the README of the wasm libxmq, and two TypeScript api pages
+
+`src/main/libxmq_wasm/README.md`, in the package: loading in node, browsers and
+bundlers, how the types of xmq.h map to javascript, memory, errors, examples (xml to
+json, building a document and xpath, ixml, xslt and xsd; each was run against the
+package) and the file system limitation. The web documentation splits the TypeScript api
+in two pages, linked as "TS api" and "TS api lite": `typescript-api.html` is now libxmq,
+the wasm wrapper of xmq.h, made from its sources and the wrappers that `generate.mjs`
+makes from xmq.h (without emscripten), and `typescript-lite-api.html` is libxmq-lite.
+`gentypescriptapi.xslq` takes the package, the sources and the teaser as parameters,
+follows `export * from`, and lists the exported constants under their type; the
+generator passes the doc comments of the enums and their values from xmq.h (without
+doxygen's @brief).
+

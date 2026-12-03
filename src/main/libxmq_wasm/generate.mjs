@@ -3,7 +3,8 @@
 // Generate the typescript wrapper of xmq.h for the wasm package libxmq (D26):
 //   node src/main/libxmq_wasm/generate.mjs api.json exports.txt outdir
 // api.json is xmq.h as data (xmq_h_api.xslq), exports.txt the functions that the wasm
-// build exports (scripts/build_libxmq_wasm.sh). It writes outdir/types.ts (the enums and
+// build exports (scripts/build_libxmq_wasm.sh), or - for the functions of xmq.h that are
+// not in not_implemented.txt (the api page is made without emscripten). It writes outdir/types.ts (the enums and
 // the handle classes) and outdir/xmq.ts (the functions).
 //
 // Every function of xmq.h keeps its C name and its parameters, with javascript types:
@@ -29,7 +30,14 @@ if (!outDir)
 }
 
 const api = JSON.parse(fs.readFileSync(apiFile, "utf8"));
-const exported = new Set(fs.readFileSync(exportsFile, "utf8").split("\n").filter(l => l).map(l => l.slice(1)));
+function lines(file)
+{
+    return fs.readFileSync(file, "utf8").split("\n").filter(l => l !== "" && !l.startsWith("#"));
+}
+const notImplemented = new Set(lines(new URL("not_implemented.txt", import.meta.url)));
+const exported = exportsFile === "-"
+    ? new Set(api.functions.map(f => f.name).filter(n => !notImplemented.has(n)))
+    : new Set(lines(exportsFile).map(l => l.slice(1)));
 
 // The functions of xmq.h that are not wrapped, with the reason. A function that is not
 // implemented (src/main/libxmq_wasm/not_implemented.txt) is not exported by the wasm build,
@@ -73,6 +81,7 @@ const KEPT_STRINGS = {
 const PRINTS = new Set(["xmqPrint", "xmqTokenizeBuffer", "xmqTokenizeFile"]);
 
 const enums = new Map();
+const enumDocs = new Map();
 for (const e of api.enums)
 {
     let next = 0;
@@ -81,10 +90,11 @@ for (const e of api.enums)
     {
         const n = (typeof v.number === "number" || (typeof v.number === "string" && v.number !== "")) ? Number(v.number) : next;
         if (!Number.isInteger(n)) throw new Error("enum " + e.name + "." + v.name + ": cannot read the value " + JSON.stringify(v.number));
-        values.push({ name: v.name, number: n });
+        values.push({ name: v.name, number: n, doc: typeof v.doc === "string" ? v.doc : "" });
         next = n + 1;
     }
     enums.set(e.name, values);
+    enumDocs.set(e.name, typeof e.doc === "string" ? e.doc : "");
 }
 
 const STRUCT_RETURNS = {
@@ -508,7 +518,7 @@ function jsdoc(f, indent = "")
     for (const l of lines.slice(1)) if (l.trim() !== "") min = Math.min(min, l.match(/^ */)[0].length);
     if (!isFinite(min)) min = 0;
     const text = lines.map((l, i) => (i === 0 ? l.trim() : l.slice(min)).replace(/\s+$/, "").replace(/\*\//g, "* /"))
-        .join("\n").replace(/@return\b/g, "@returns").replace(/@code\n/g, "```c\n").replace(/@endcode/g, "```").trim();
+        .join("\n").replace(/@brief\s+/g, "").replace(/@return\b/g, "@returns").replace(/@code\n/g, "```c\n").replace(/@endcode/g, "```").trim();
     const all = [text, ...(notes.get(f.name) || [])].filter(s => s !== "");
     if (all.length === 0) return "";
     return indent + "/**\n" + all.join("\n\n").split("\n").map(l => indent + (l === "" ? " *" : " * " + l)).join("\n") + "\n" + indent + " */\n";
@@ -549,8 +559,14 @@ types.push("");
 for (const [name, values] of enums)
 {
     const distinct = [...new Set(values.map(v => v.number))];
+    types.push(jsdoc({ name: name, doc: enumDocs.get(name) }).replace(/\n$/, ""));
     types.push("export type " + name + " = " + distinct.join(" | ") + ";");
-    for (const v of values) types.push("export const " + v.name + ": " + name + " = " + v.number + ";");
+    for (const v of values)
+    {
+        const d = jsdoc({ name: v.name, doc: v.doc });
+        if (d !== "") types.push(d.replace(/\n$/, ""));
+        types.push("export const " + v.name + ": " + name + " = " + v.number + ";");
+    }
     types.push("");
 }
 
