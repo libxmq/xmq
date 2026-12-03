@@ -1,0 +1,4 @@
+# The cases of tests/libxmq_lite/test_015_embedded_xml.mjs that libxmq-lite prints
+# differently from C, with the reason (name|reason).
+tests/libxml2/test/valid/objednavka.xml in w|C aligns the = of names with non-ascii characters by bytes (PSČ), javascript and Java by characters, see doc/TODO.md "C aligns the = of names with non-ascii characters wrongly"
+tests/libxml2/test/valid/objednavka.xml after w|the same as objednavka.xml in w

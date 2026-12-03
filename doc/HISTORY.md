@@ -283,3 +283,12 @@ D25, IC-8: embedded xml is one token `embedded_xml` in a new grey color `XML`, s
 
 libxmq for javascript is now version 0.2.0: 0.1.0 on npm (2026-11-27) is the old DOM
 library, and the api of the minimal library is not compatible with it.
+
+## 2026-12-03: libxmq for javascript becomes libxmq-lite
+
+Decision D26: the typescript port is published as `libxmq-lite`, and the name `libxmq`
+is kept for a wrapper of the C library compiled to wasm, with the names of xmq.h. All js
+names were renamed: `src/main/libxmq_lite`, `make libxmq_lite`, `test_libxmq_lite` and
+`libxmq_lite_package`, `build/libxmq_lite`, `tests/libxmq_lite`,
+`scripts/build_libxmq_lite*.sh`; the examples import `libxmq-lite`, and the playground
+loads it from `libxmq-lite/`. The packed file is `libxmq-lite-0.2.0.tgz`.

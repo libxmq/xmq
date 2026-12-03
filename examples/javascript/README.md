@@ -1,6 +1,6 @@
-# libxmq for javascript in a browser
+# libxmq-lite in a browser
 
-`index.html` is a page that uses libxmq for javascript the way an editor would. As you
+`index.html` is a page that uses libxmq-lite the way an editor would. As you
 type, the xmq in the text area is:
 
 - syntax colored as it is written (`tokenizeHtml`), and the token at the cursor is shown
@@ -16,12 +16,12 @@ which reads xml as embedded xml like the `xmq` command line, and printed with `p
 
 The pages import the package as `libxmq` with an import map. A browser loads modules
 only over http, so `serve.mjs` serves the page and the package (built with
-`make libxmq_js`):
+`make libxmq_lite`):
 
 ```sh
-make libxmq_js
+make libxmq_lite
 node examples/javascript/serve.mjs        # http://127.0.0.1:8080/ and /to_xmq.html
 ```
 
-`tests/libxmq_js/test_010_browser.mjs` (part of `make test_libxmq_js`) loads the pages in
+`tests/libxmq_lite/test_010_browser.mjs` (part of `make test_libxmq_lite`) loads the pages in
 firefox (headless) and checks them.

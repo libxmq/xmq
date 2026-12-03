@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<!-- The page that tests/libxmq_lite/test_010_browser.mjs loads in firefox: it runs the
+     cases of /cases.json and the example pages, and posts the results to /result. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>libxmq browser test</title>
+<script type="importmap">
+{ "imports": { "libxmq-lite": "/libxmq-lite/esm/index.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as lib from "libxmq-lite";
+import { run_xmq } from "/cases.js";
+
+/** Wait until the element of the frame has content, the example fills it in. */
+async function wait_for(doc, id)
+{
+    for (let i = 0; i < 100; i++)
+    {
+        const e = doc.getElementById(id);
+        if (e !== null && e.textContent !== "") return e;
+        await new Promise(r => setTimeout(r, 50));
+    }
+    return doc.getElementById(id);
+}
+
+async function main()
+{
+    const cases = await (await fetch("/cases.json")).json();
+    const out = { userAgent: navigator.userAgent, xmq: {}, example: {}, to_xmq: {} };
+    for (const c of cases.xmq) out.xmq[c.name] = run_xmq(lib, c);
+    // The example page, with its scripts.
+    const ex = document.createElement("iframe");
+    await new Promise(resolve => { ex.onload = resolve; ex.src = "/example/index.html"; document.body.appendChild(ex); });
+    const d = ex.contentDocument;
+    for (const id of ["colored", "printed", "json", "token"])
+    {
+        const e = await wait_for(d, id);
+        out.example[id] = e === null ? null : { text: e.textContent, error: e.className === "error" };
+    }
+    // The colored parts: the elements of the colors, and the color of an element name as
+    // the browser computes it from the style.
+    for (const id of ["colored", "printed"])
+    {
+        const pre = d.querySelector("#" + id + " pre");
+        const en = d.querySelector("#" + id + " xmqEN");
+        out.example[id + "_colors"] = pre === null ? null : {
+            tags: [...new Set([...pre.querySelectorAll("*")].map(e => e.localName))].sort(),
+            en_color: en === null ? null : ex.contentWindow.getComputedStyle(en).color,
+        };
+    }
+    out.example.xmq = d.getElementById("xmq").value;
+    // A syntax error: the message is shown and the character of the error is selected.
+    const area = d.getElementById("xmq");
+    area.value = "a = (x)";
+    area.dispatchEvent(new Event("input"));
+    out.example.error = { text: d.getElementById("json").textContent, start: area.selectionStart, end: area.selectionEnd };
+
+    // The xml or xmq to xmq page: its xml, then compact, then xml that is not well formed.
+    const tx = document.createElement("iframe");
+    await new Promise(resolve => { tx.onload = resolve; tx.src = "/example/to_xmq.html"; document.body.appendChild(tx); });
+    const t = tx.contentDocument;
+    await wait_for(t, "xmq");
+    const result = () => ({ text: t.getElementById("xmq").textContent, error: t.getElementById("xmq").className === "error",
+                            colored: t.querySelector("#colored xmqEN") !== null });
+    out.to_xmq.input = t.getElementById("input").value;
+    out.to_xmq.pretty = result();
+    t.getElementById("compact").checked = true;
+    t.getElementById("compact").dispatchEvent(new Event("change"));
+    out.to_xmq.compact = result();
+    const input = t.getElementById("input");
+    input.value = "<a><b>x</c></a>";
+    input.dispatchEvent(new Event("input"));
+    out.to_xmq.bad = result();
+    await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+}
+
+main().catch(e => fetch("/result", { method: "POST", body: JSON.stringify({ fatal: String(e) + "\n" + e.stack }) }));
+</script>
+</body>
+</html>

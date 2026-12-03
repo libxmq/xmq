@@ -1,5 +1,5 @@
-# Build and run all the TypeScript examples against the locally built libxmq for javascript.
-# Run make libxmq_js in the root of the xmq source tree first.
+# Build and run all the TypeScript examples against the locally built libxmq-lite.
+# Run make libxmq_lite in the root of the xmq source tree first.
 
 EXAMPLES = $(patsubst %/Makefile,%,$(wildcard */Makefile))
 

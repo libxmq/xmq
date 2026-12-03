@@ -1,2 +1,0 @@
-# The format tests (tests/format_*.test) that libxmq for javascript prints differently,
-# with the reason (name|reason), see tests/test_libxmq_js.sh.

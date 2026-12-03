@@ -1,8 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Generate the api documentation page for the TypeScript api of libxmq for javascript,
-# what src/main/ecmascript/src/index.ts exports.
+# Generate the api documentation page for the TypeScript api of libxmq-lite,
+# what src/main/libxmq_lite/src/index.ts exports.
 #
 # Each module is parsed with the ixml grammar library/lang/typescript.ixml and cleaned up
 # with library/lang/typescript.xslq, which gives a jsdoc element for each /** ... */ as
@@ -29,7 +29,7 @@ trap 'rm -rf "$TMP"' EXIT
 # The combined document, with an entity for each parsed module.
 echo "ts-api {" > "$TMP/ts-api.xmq"
 set --
-for f in src/main/ecmascript/src/*.ts
+for f in src/main/libxmq_lite/src/*.ts
 do
     name=$(basename "$f" .ts)
     "$XMQ" library/lang/typescript.ixml "$f" transform library/lang/typescript.xslq to-xml > "$TMP/$name.xml" || exit 1

@@ -3,10 +3,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>libxmq for javascript</title>
-<!-- The page imports the package as "libxmq", serve.mjs serves it at ./libxmq/. -->
+<title>libxmq-lite</title>
+<!-- The page imports the package as "libxmq-lite", serve.mjs serves it at ./libxmq/. -->
 <script type="importmap">
-{ "imports": { "libxmq": "./libxmq/esm/index.js" } }
+{ "imports": { "libxmq-lite": "./libxmq-lite/esm/index.js" } }
 </script>
 <style>
 body { font-family: sans-serif; margin: 1em; max-width: 60em; }
@@ -16,7 +16,7 @@ pre.error, div.error pre { background: #fde8e8; }
 </style>
 </head>
 <body>
-<h1>libxmq for javascript</h1>
+<h1>libxmq-lite</h1>
 <p>Edit the xmq. It is colored, formatted and converted as you type, like an editor
 would do with libxmq.</p>
 <textarea id="xmq" rows="12" spellcheck="false">// A car.
@@ -43,7 +43,7 @@ car(id = 1)
 <pre id="json"></pre>
 
 <script type="module">
-import { parse, renderHtml, renderHtmlStyle, tokenizeHtml, tokens, toJson, XMQParseError } from "libxmq";
+import { parse, renderHtml, renderHtmlStyle, tokenizeHtml, tokens, toJson, XMQParseError } from "libxmq-lite";
 
 // The colors of renderHtml and tokenizeHtml, once for the page.
 const style = document.createElement("style");

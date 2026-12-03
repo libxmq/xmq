@@ -29,7 +29,7 @@ xmqj yet`.
 
 `printf 'a(x=1 x=2)\n' | xmq --xmq - to-xml` prints `<a x="1" x="2"/>`, an xml parser
 rejects it. Java (`xmqj`) does the same. The xmq parser should reject the duplicate
-attribute or decide which one is kept. libxmq for javascript keeps both like C, and
+attribute or decide which one is kept. libxmq-lite keeps both like C, and
 `toJson` keeps the last one. `web/resources/syntactic_sugar.xmq` has one
 (`element(value = 123 value = 123)`).
 
@@ -44,8 +44,8 @@ this works for 10000 levels. A smaller stack does not: a thread, an embedded sys
 the wasm build. `build/xmqjs` runs in a worker thread with a 64 MB stack for this reason.
 The Java CLI runs in a thread with a 1 GB stack (`Main.java`).
 
-libxmq for javascript has no recursion: the parse of a body is a loop with a counter of
-open bodies (`close_body` in `src/main/ecmascript/src/parser.ts`), and `print_nodes` in
+libxmq-lite has no recursion: the parse of a body is a loop with a counter of
+open bodies (`close_body` in `src/main/libxmq_lite/src/parser.ts`), and `print_nodes` in
 `printer.ts` keeps its own stack of the elements being printed. Investigate whether C
 (and then Java, they must stay identical) should do the same:
 
@@ -55,7 +55,7 @@ open bodies (`close_body` in `src/main/ecmascript/src/parser.ts`), and `print_no
   messages (`make test`, `make testcj`),
 - whether the wasm build could then use the normal stack and drop the worker thread.
 
-`tests/test_max_depth_parsers.sh` and `tests/libxmq_js/test_004_depth.mjs` test the depth
+`tests/test_max_depth_parsers.sh` and `tests/libxmq_lite/test_004_depth.mjs` test the depth
 limit.
 
 ## C aligns the = of names with non-ascii characters wrongly
@@ -71,7 +71,7 @@ xmqj a.xml to-xmq    # PSČ   = 1, aligned
 terminated string), then `j < stop` is false, every byte counts as a character and
 `current_indent` grows by the number of bytes. `find_element_key_max_width` counts the
 characters, so the padding is too small by the number of extra utf8 bytes. Java and
-libxmq for javascript count characters. `tests/libxml2/test/valid/objednavka.xml` shows it.
+libxmq-lite count characters. `tests/libxml2/test/valid/objednavka.xml` shows it.
 
 ## A default namespace is also used by the following siblings
 
@@ -156,7 +156,7 @@ printf "a = ('  ' &#9;)\n" | xmq --xmq - to-xmq          # a = '  '\n&#9;     th
 printf '<a bb=" &#9;"/>' | xmq --trim=none - to-xmq --compact   # a(bb=' '&#9;)
 ```
 
-The printer of Java and javascript does the same. `tests/libxmq_js/test_006_print_fuzz.mjs`
+The printer of Java and javascript does the same. `tests/libxmq_lite/test_006_print_fuzz.mjs`
 counts the xmq that C prints for its random xml and cannot read back (this bug and the
 names below) as C_INVALID_XMQ (54 of its 108000 cases).
 
@@ -176,7 +176,7 @@ printf '<p><img gentus?.?></p>' | xmq --html - to-xmq                  # ... img
 The same happens for an element with an empty prefix (`<:/>` in
 `tests/libxml2/test/namespaces/err_2.xml` prints as `:`). Should r1 allow the non-ascii
 letters of xml names, or should the printer refuse or escape such names? The printer of
-Java and javascript prints the same. `tests/libxmq_js/test_008_json.mjs` counts the xml and
+Java and javascript prints the same. `tests/libxmq_lite/test_008_json.mjs` counts the xml and
 html files that hit this or the tab bug above as C_INVALID_XMQ (14 files).
 
 ## The xml parser differs from libxml2 in entity values
@@ -203,10 +203,10 @@ with its own messages and positions. Port `xmlExpandPEsInEntityValue` from libxm
 then to Java; `tests/xml_diff/xml_parse_diff.c` should then cover entity
 values.
 
-## libxmq for javascript: the doctype is not checked
+## libxmq-lite: the doctype is not checked
 
 C and Java parse the doctype with the xml parser and report `doctype could not be
-parsed`; libxmq for javascript takes the doctype text as it is, so `parse` accepts xmq
+parsed`; libxmq-lite takes the doctype text as it is, so `parse` accepts xmq
 that C rejects, and prints the declarations of the internal subset as they were written,
 one per line like C, but not normalized like libxml2 does:
 
@@ -217,9 +217,9 @@ printf '!DOCTYPE = "r [<!ENTITY  a   \x27b\x27>]"\nr\n' | xmq --xmq - to-xmq   #
 
 javascript prints `!DOCTYPE = r` for the first (the broken internal subset is dropped) and
 `<!ENTITY  a   'b'>` for the second. `tests/fuzz_parse_print` counts the first as
-JS_DOCTYPE_NOT_CHECKED, and `tests/libxmq_js/print_expected_differences.txt` lists
+JS_DOCTYPE_NOT_CHECKED, and `tests/libxmq_lite/print_expected_differences.txt` lists
 `rec_att_default.xml` for the second. Since embedded xml is supported, the library has
-the xml parser of C (`src/main/ecmascript/src/xmlparser.ts`) with its doctype parser, so
+the xml parser of C (`src/main/libxmq_lite/src/xmlparser.ts`) with its doctype parser, so
 `parse` could check the doctype like Java's `XMQParseIntoDOM`: parse
 `<!DOCTYPE text><foo></foo>`, print the messages of the xml parser and throw
 `XMQ_ERROR_BAD_DOCTYPE`. The messages that C prints to stderr would have to go somewhere
@@ -365,7 +365,7 @@ xmq --xmq dd.xmq to-xmq     # x = 1 !DOCTYPE = b r
 xmqj --xmq dd.xmq to-xmq    # !DOCTYPE = a x = 1 !DOCTYPE = b r
 ```
 
-libxmq for javascript prints the same as Java. An xml document has at most one doctype,
+libxmq-lite prints the same as Java. An xml document has at most one doctype,
 before the root element. Should a second doctype (or a doctype after an element) be a
 syntax error, as the xml rules suggest, or should C, Java and javascript keep the last
 one? `make testcj` has no case for it.

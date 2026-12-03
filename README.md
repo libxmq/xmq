@@ -395,16 +395,16 @@ make xmq_node_package
 npm install -g build/xmq_node_package/xmqjs-*.tgz
 ```
 
-libxmq for javascript, a small part of libxmq in typescript for the browser and node:
+libxmq-lite, a small part of libxmq in typescript for the browser and node:
 parse xmq into a W3C DOM, print a DOM (also a web page) as xmq and convert it to json,
-see [src/main/ecmascript/README.md](src/main/ecmascript/README.md). The npm package is
-build/libxmq_js/libxmq-<version>.tgz (needs node and npm, no configure), the tests
+see [src/main/libxmq_lite/README.md](src/main/libxmq_lite/README.md). The npm package is
+build/libxmq_lite/libxmq-lite-<version>.tgz (needs node and npm, no configure), the tests
 compare it with xmq (and run it in firefox if it is installed):
 ```
 sudo apt install nodejs npm
-make libxmq_js_package
-make test_libxmq_js
-npm install build/libxmq_js/libxmq-*.tgz
+make libxmq_lite_package
+make test_libxmq_lite
+npm install build/libxmq_lite/libxmq-lite-*.tgz
 ```
 
 To a filc binary to detect and prevent memory errors from GNU/Linux AMD64:

@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Parse every TypeScript file of xmq itself (the .ts, .mts and .cts files tracked by
-# git: libxmq for javascript, its type tests and the TypeScript examples) using the
+# git: libxmq-lite, its type tests and the TypeScript examples) using the
 # TypeScript grammar library/lang/typescript.ixml, then clean every tree with
 # library/lang/typescript.xslq.
 #

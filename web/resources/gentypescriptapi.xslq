@@ -1,5 +1,5 @@
 // Generate typescript-api.html, the documentation of the TypeScript api of libxmq for
-// javascript in src/main/ecmascript/src, see scripts/generate_typescript_api_doc.sh.
+// javascript in src/main/libxmq_lite/src, see scripts/generate_typescript_api_doc.sh.
 // The input is ts-api { file(name) { source_file ... } ... } where each module was
 // parsed with ixml:lang/typescript, so a jsdoc /** ... */ is a jsdoc element and the
 // first child of the declaration it documents.
@@ -88,7 +88,7 @@ xsl:stylesheet(version   = 1.0
                     {
                         div(class = wrap)
                         {
-                            div(class = kicker) = 'libxmq for javascript'
+                            div(class = kicker) = 'libxmq-lite'
                             h1(class = tagline) {
                                 'The TypeScript'
                                 br
@@ -182,7 +182,7 @@ xsl:stylesheet(version   = 1.0
                     div(class = wrap)
                     {
                         p {
-                            'Generated from src/main/ecmascript/src with '
+                            'Generated from src/main/libxmq_lite/src with '
                             a(href = resources/gentypescriptapi.xslq) = gentypescriptapi.xslq
                             xsl:if(test = '$date') {
                                 ' · last updated '

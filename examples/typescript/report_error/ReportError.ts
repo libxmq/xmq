@@ -4,7 +4,7 @@
 // the offset is the position of the error in the text, where an editor puts a mark or the
 // cursor.
 
-import { parse, XMQParseError } from "libxmq";
+import { parse, XMQParseError } from "libxmq-lite";
 
 const text = "car {\n    model = Volvo\n    note  = ('Very ' fast)\n}\n";
 

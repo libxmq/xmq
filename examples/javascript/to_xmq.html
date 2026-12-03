@@ -3,10 +3,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>xml or xmq to xmq, libxmq for javascript</title>
-<!-- The page imports the package as "libxmq", serve.mjs serves it at ./libxmq/. -->
+<title>xml or xmq to xmq, libxmq-lite</title>
+<!-- The page imports the package as "libxmq-lite", serve.mjs serves it at ./libxmq/. -->
 <script type="importmap">
-{ "imports": { "libxmq": "./libxmq/esm/index.js" } }
+{ "imports": { "libxmq-lite": "./libxmq-lite/esm/index.js" } }
 </script>
 <style>
 body { font-family: sans-serif; margin: 1em; }
@@ -58,7 +58,7 @@ xml.</p>
 </div>
 
 <script type="module">
-import { parse, print, renderHtml, renderHtmlStyle, XMQParseError } from "libxmq";
+import { parse, print, renderHtml, renderHtmlStyle, XMQParseError } from "libxmq-lite";
 
 // The colors of renderHtml, once for the page.
 const style = document.createElement("style");

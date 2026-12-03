@@ -5,7 +5,7 @@
 // would color the range start..end with the color of the kind. In a web page,
 // tokenizeHtml gives the same text as colored html.
 
-import { tokens, type XMQToken } from "libxmq";
+import { tokens, type XMQToken } from "libxmq-lite";
 
 const text = "// A car.\ncar(id = 1) {\n    model = 'Volvo'\n    note  = ('Very ' &amp; 'fast')\n}\n";
 

@@ -1,7 +1,7 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // A differential fuzzer of the xmq parsers and pretty printers of C (build/default/release/xmq),
 // Java (build/xmqj, run in one JVM by FuzzCliDriver.java) and javascript (libxmq for
-// javascript, build/libxmq_js/package). Every round generates random xmq: elements,
+// javascript, build/libxmq_lite/package). Every round generates random xmq: elements,
 // key = value, attributes, namespaces, quotes of every kind of content and quote runs,
 // entities, compounds, comments, pis, doctypes, several roots, and also mutations (some
 // inserted, deleted or duplicated characters) of the generated xmq and of the xmq inputs
@@ -18,7 +18,7 @@
 // (C rejects the doctype, javascript does not check it, a known limitation in the README).
 // Every finding is saved under OUTPUT/SEED/case_N/ with the input and the outputs. A
 // round prints its counts; the test fails if there is any finding.
-//   node tests/fuzz_parse_print/fuzz_parse_print.mjs build/libxmq_js/package OUTPUT
+//   node tests/fuzz_parse_print/fuzz_parse_print.mjs build/libxmq_lite/package OUTPUT
 // Environment: CASES (cases per round, default 500), ROUNDS (default 1, 0 runs until
 // stopped), SEED (default random, printed so that a run can be repeated), XMQ, XMQJ_CLASSES
 // (default build/classes).
@@ -26,7 +26,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
-import { xmq_inputs } from "../libxmq_js/inputs.mjs";
+import { xmq_inputs } from "../libxmq_lite/inputs.mjs";
 
 const require = createRequire(import.meta.url);
 const pkg = path.resolve(process.argv[2]);

@@ -17,8 +17,8 @@ html(lang = en)
         link(rel  = stylesheet
              href = resources/site.css)
         script(src = resources/code.js) = ''
-        // libxmq for javascript, served at libxmq/ (build_web.sh copies the package).
-        script(type = importmap) = '{ "imports": { "libxmq": "./libxmq/esm/index.js" } }'
+        // libxmq-lite, served at libxmq/ (build_web.sh copies the package).
+        script(type = importmap) = '{ "imports": { "libxmq-lite": "./libxmq-lite/esm/index.js" } }'
     }
     body(onload = 'siteInit();')
     {
@@ -59,7 +59,7 @@ html(lang = en)
                 {
                     h2 = 'Convert xml or xmq to xmq in your browser'
                     p(class = lead) = 'Type or paste xml or xmq on the left, it is shown as xmq on the right as you type.
-                                       It runs in your browser with libxmq for javascript, nothing is sent to the server.
+                                       It runs in your browser with libxmq-lite, nothing is sent to the server.
                                        Xml is read like xmq reads embedded xml: the xml declaration and the doctype are
                                        dropped, the whitespace between elements is dropped and the text is kept as it is.
                                        A comment after the root element is an error.'
@@ -118,9 +118,9 @@ html(lang = en)
                     p {
                         'See '
                         a(href = typescript-api.html) = 'the TypeScript api'
-                        ' of libxmq for javascript.'
+                        ' of libxmq-lite.'
                     }
-                    script(type = module) = '''import { parse, renderHtml, XMQParseError } from "libxmq";
+                    script(type = module) = '''import { parse, renderHtml, XMQParseError } from "libxmq-lite";
 
                                                const input = document.getElementById("jsinput");
                                                const output = document.getElementById("jsoutput");

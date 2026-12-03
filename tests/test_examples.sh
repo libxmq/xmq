@@ -3,24 +3,24 @@
 #
 # Build the C examples in examples/c against a built libxmq.so, the Java examples in
 # examples/java against the built jar and the TypeScript examples in examples/typescript
-# against the built libxmq for javascript, run them and compare their output with
+# against the built libxmq-lite, run them and compare their output with
 # tests/examples/<name>.expected. The C and the Java version of an example print the
 # same. The TypeScript examples are examples of their own (an editor library, see
 # examples/typescript/examples.xmq) with tests/examples/<name>.typescript.expected. The examples
 # are copied to the output dir and built there, so the source tree is left clean. The
 # timing line printed by parse_with_ixml is removed before the compare. The Java
 # examples are skipped if the jar has not been built (make xmqj), the TypeScript
-# examples if libxmq for javascript has not been built (make libxmq_js).
+# examples if libxmq-lite has not been built (make libxmq_lite).
 #
 # Usage: tests/test_examples.sh [LIBDIR] [OUTPUT_DIR] [JAR] [LIBXMQ_JS]
 # The defaults are build/default/release, build/test_examples, build/xmq-<version>.jar
-# and build/libxmq_js.
+# and build/libxmq_lite.
 
 LIBDIR=$(realpath "${1:-build/default/release}")
 OUT=${2:-build/test_examples}
 VERSION=$(sed -n 's/^VERSION=//p' jproject.settings)
 JAR=${3:-build/xmq-$VERSION.jar}
-LIBXMQ_JS=${4:-build/libxmq_js}
+LIBXMQ_JS=${4:-build/libxmq_lite}
 ROOT=$(pwd)
 
 if [ ! -f "$LIBDIR/libxmq.so" ]
@@ -114,7 +114,7 @@ fi
 
 if [ ! -d "$LIBXMQ_JS/package" ] || [ ! -x "$LIBXMQ_JS/tools/node_modules/.bin/tsc" ]
 then
-    echo "Skipping the TypeScript examples, $LIBXMQ_JS not built, run make libxmq_js."
+    echo "Skipping the TypeScript examples, $LIBXMQ_JS not built, run make libxmq_lite."
 else
     LIBXMQ_JS=$(realpath "$LIBXMQ_JS")
     cp -r examples/typescript "$OUT/typescript"

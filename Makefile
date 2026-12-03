@@ -93,9 +93,9 @@ Build:
   xmqjc               Build build/xmqjc with javac directly instead of maven.
   xmqjs               Build build/xmqjs, the xmq command line in wasm for node (needs emcc).
   test_xmqjs          The test suite with xmqjs as xmq (node). FILTER=pattern selects tests.
-  libxmq_js           Build libxmq for javascript/typescript into build/libxmq_js/package (needs npm).
-  test_libxmq_js      The tests of libxmq for javascript (node, and firefox if installed).
-  libxmq_js_package   Pack libxmq for javascript into build/libxmq_js/libxmq-<version>.tgz.
+  libxmq_lite         Build libxmq-lite (typescript) into build/libxmq_lite/package (needs npm).
+  test_libxmq_lite    The tests of libxmq-lite (node, and firefox if installed).
+  libxmq_lite_package Pack libxmq-lite into build/libxmq_lite/libxmq-lite-<version>.tgz.
   xmq_node_package    Pack xmqjs and the grammar library into build/xmq_node_package/xmqjs-<version>.tgz.
   java                mvn package (unsigned).
   java_sign           mvn package, signed.
@@ -190,7 +190,7 @@ ifeq (,$(BUILDDIRS))
                 ifneq (testj,$(findstring testj,$(MAKECMDGOALS)))
                     ifneq (help,$(findstring help,$(MAKECMDGOALS)))
                         ifneq (xmq_node_package,$(findstring xmq_node_package,$(MAKECMDGOALS)))
-                            ifneq (libxmq_js,$(findstring libxmq_js,$(MAKECMDGOALS)))
+                            ifneq (libxmq_lite,$(findstring libxmq_lite,$(MAKECMDGOALS)))
                                 $(error Run configure first!)
                             endif
                         endif
@@ -613,7 +613,7 @@ clean:
 	@rm -rf xmq_browsing*
 	@rm -f build/xmqj
 	@rm -rf build/classes
-	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_js/package build/libxmq_js/test_output build/libxmq_js/libxmq-*.tgz
+	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_lite/package build/libxmq_lite/test_output build/libxmq_lite/libxmq-lite-*.tgz
 
 clean-all:
 	@echo "Removing build directory containing configuration and artifacts."
@@ -673,7 +673,7 @@ pom.xml: pom.xmq jproject.settings
 
 xmqj: build/xmqj
 
-.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_js test_libxmq_js libxmq_js_package fuzz_parse_print
+.PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_lite test_libxmq_lite libxmq_lite_package fuzz_parse_print
 
 # make/java/Makefile knows the java sources and only runs maven when build/xmqj is
 # older than them (or pom.xml, scripts/run.sh), so always ask it.
@@ -737,28 +737,28 @@ xmq_node_package: $(XMQJS)
 test_xmqjs: $(XMQJS)
 	@./tests/test_xmqjs.sh $(XMQJS) $(XMQJS_DIR)/test_output $(FILTER)
 
-# libxmq for javascript (src/main/ecmascript, typescript compiled with tsc): parse, format,
+# libxmq-lite (src/main/libxmq_lite, typescript compiled with tsc): parse, format,
 # syntax color and tokenize xmq for editors, and convert it to json. The npm package is
-# built in build/libxmq_js/package, the dev tools (typescript, @types/node) are installed
-# with npm into build/libxmq_js/tools. It needs no configure.
-LIBXMQ_JS:=build/libxmq_js
+# built in build/libxmq_lite/package, the dev tools (typescript, @types/node) are installed
+# with npm into build/libxmq_lite/tools. It needs no configure.
+LIBXMQ_LITE:=build/libxmq_lite
 
-libxmq_js:
-	@./scripts/build_libxmq_js.sh $(LIBXMQ_JS)
+libxmq_lite:
+	@./scripts/build_libxmq_lite.sh $(LIBXMQ_LITE)
 
-# The npm package of libxmq for javascript, build/libxmq_js/libxmq-<version>.tgz.
-libxmq_js_package: libxmq_js
-	@./scripts/build_libxmq_js_package.sh $(LIBXMQ_JS)/package $(LIBXMQ_JS)
+# The npm package of libxmq-lite, build/libxmq_lite/libxmq-lite-<version>.tgz.
+libxmq_lite_package: libxmq_lite
+	@./scripts/build_libxmq_lite_package.sh $(LIBXMQ_LITE)/package $(LIBXMQ_LITE)
 
-# The tests of libxmq for javascript in tests/libxmq_js, see tests/test_libxmq_js.sh.
-test_libxmq_js: libxmq_js
-	@./tests/test_libxmq_js.sh $(LIBXMQ_JS) $(LIBXMQ_JS)/test_output
+# The tests of libxmq-lite in tests/libxmq_lite, see tests/test_libxmq_lite.sh.
+test_libxmq_lite: libxmq_lite
+	@./tests/test_libxmq_lite.sh $(LIBXMQ_LITE) $(LIBXMQ_LITE)/test_output
 
 # A differential fuzzer of the xmq parsers and pretty printers of C, Java and javascript,
 # see tests/fuzz_parse_print/fuzz_parse_print.mjs. CASES=n cases per round (500), ROUNDS=n
 # (1, 0 runs until stopped), SEED=n repeats a run. The findings go to build/fuzz_parse_print.
-fuzz_parse_print: release xmqj libxmq_js
-	@NODE_PATH=$(CURDIR)/$(LIBXMQ_JS)/tools/node_modules node tests/fuzz_parse_print/fuzz_parse_print.mjs $(LIBXMQ_JS)/package build/fuzz_parse_print
+fuzz_parse_print: release xmqj libxmq_lite
+	@NODE_PATH=$(CURDIR)/$(LIBXMQ_LITE)/tools/node_modules node tests/fuzz_parse_print/fuzz_parse_print.mjs $(LIBXMQ_LITE)/package build/fuzz_parse_print
 
 # Builds xmqj, and the release xmq that the java command line is compared with.
 testj: build/xmqj release
@@ -792,7 +792,7 @@ web: build/web/index.html
 WEBXMQ:=build/default/release/xmq
 
 .PHONY: build/web/index.html
-build/web/index.html: libxmq_js
+build/web/index.html: libxmq_lite
 	@./scripts/build_web.sh
 
 push_edge:

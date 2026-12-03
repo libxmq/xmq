@@ -167,21 +167,21 @@ $XMQ web/index.htmq \
      replace-entity XSD_EXAMPLE_XSD --with-text-file=web/resources/xsd_example.xsd \
      to-html > build/web/index.html
 
-# The playground: libxmq for javascript in the browser, the upload and the ixml parse. The
-# page loads the package (make libxmq_js) from libxmq/.
+# The playground: libxmq-lite in the browser, the upload and the ixml parse. The
+# page loads the package (make libxmq_lite) from libxmq-lite/.
 $XMQ web/playground.htmq \
      replace-entity DATE "$TODAY" \
      to-html > build/web/playground.html
-if [ ! -f build/libxmq_js/package/esm/index.js ]
+if [ ! -f build/libxmq_lite/package/esm/index.js ]
 then
-    echo "build/libxmq_js/package not found, run make libxmq_js."
+    echo "build/libxmq_lite/package not found, run make libxmq_lite."
     exit 1
 fi
-rm -rf build/web/libxmq
-mkdir -p build/web/libxmq
-mkdir -p build/web/libxmq/esm
-cp build/libxmq_js/package/esm/*.js build/web/libxmq/esm/
-cp build/libxmq_js/package/LICENSE build/libxmq_js/package/package.json build/web/libxmq/
+rm -rf build/web/libxmq-lite
+mkdir -p build/web/libxmq-lite
+mkdir -p build/web/libxmq-lite/esm
+cp build/libxmq_lite/package/esm/*.js build/web/libxmq-lite/esm/
+cp build/libxmq_lite/package/LICENSE build/libxmq_lite/package/package.json build/web/libxmq-lite/
 
 mkdir -p build/web/ixml
 
@@ -256,7 +256,7 @@ scripts/generate_xmq_h_api_doc.sh build/web/c-api.html "$XMQ" > /dev/null
 cp web/resources/genjavaapi.xslq build/web/resources/genjavaapi.xslq
 scripts/generate_java_api_doc.sh build/web/java-api.html "$XMQ" > /dev/null
 
-# The TypeScript api page, made from src/main/ecmascript/src parsed with ixml:lang/typescript.
+# The TypeScript api page, made from src/main/libxmq_lite/src parsed with ixml:lang/typescript.
 cp web/resources/gentypescriptapi.xslq build/web/resources/gentypescriptapi.xslq
 scripts/generate_typescript_api_doc.sh build/web/typescript-api.html "$XMQ" > /dev/null
 
