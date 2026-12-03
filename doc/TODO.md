@@ -218,9 +218,13 @@ printf '!DOCTYPE = "r [<!ENTITY  a   \x27b\x27>]"\nr\n' | xmq --xmq - to-xmq   #
 javascript prints `!DOCTYPE = r` for the first (the broken internal subset is dropped) and
 `<!ENTITY  a   'b'>` for the second. `tests/fuzz_parse_print` counts the first as
 JS_DOCTYPE_NOT_CHECKED, and `tests/libxmq_js/print_expected_differences.txt` lists
-`rec_att_default.xml` for the second. A small doctype parser (the declarations of the
-internal subset, with the messages of libxml2) would fix both, but it grows the library
-(D23 keeps it small); decide whether it is worth it.
+`rec_att_default.xml` for the second. Since embedded xml is supported, the library has
+the xml parser of C (`src/main/ecmascript/src/xmlparser.ts`) with its doctype parser, so
+`parse` could check the doctype like Java's `XMQParseIntoDOM`: parse
+`<!DOCTYPE text><foo></foo>`, print the messages of the xml parser and throw
+`XMQ_ERROR_BAD_DOCTYPE`. The messages that C prints to stderr would have to go somewhere
+(the `XMQParseError`, or a warning callback). The normalized form of the declarations
+needs the printing of the dtd of C as well.
 
 ## transform drops the entity references of the input
 

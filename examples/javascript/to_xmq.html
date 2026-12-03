@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>xml or xmq to xmq, libxmq for javascript</title>
+<!-- The page imports the package as "libxmq", serve.mjs serves it at ./libxmq/. -->
+<script type="importmap">
+{ "imports": { "libxmq": "./libxmq/esm/index.js" } }
+</script>
+<style>
+body { font-family: sans-serif; margin: 1em; }
+.columns { display: flex; gap: 1em; }
+.columns > div { flex: 1; min-width: 0; }
+textarea, pre { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.9em; }
+pre { background: #f4f4f4; padding: 0.5em; overflow-x: auto; min-height: 1.5em; margin: 0; }
+pre.error { background: #fde8e8; }
+label { margin-right: 1em; }
+</style>
+</head>
+<body>
+<h1>xml or xmq to xmq</h1>
+<p>Type or paste xml or xmq on the left, the right side shows it as xmq. Xml is read as
+embedded xml, like the <code>xmq</code> command line reads <code>&lt;...&gt;</code> in xmq:
+the xml declaration, the doctype and comments before the root element are dropped, the
+whitespace between elements is dropped, and a cdata section is text. A comment after the
+root element is an error (the fragment ends with the root element). The text is not
+trimmed, unlike <code>xmq file.xml</code>, which trims the indentation of text read from
+xml.</p>
+<p>
+<label>Indentation <select id="indent"><option>4</option><option>2</option><option>8</option></select></label>
+<label><input type="checkbox" id="compact"> compact</label>
+<label><input type="checkbox" id="escape_newlines"> escape newlines</label>
+<a href="index.html">The editor example</a>
+</p>
+<div class="columns">
+<div>
+<h2>Input, xml or xmq</h2>
+<textarea id="input" rows="24" spellcheck="false">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!-- A car. --&gt;
+&lt;car id="1"&gt;
+    &lt;model&gt;Volvo&lt;/model&gt;
+    &lt;year&gt;1999&lt;/year&gt;
+    &lt;owners&gt;
+        &lt;name&gt;Anna Andersson&lt;/name&gt;
+        &lt;name&gt;Bertil Berg&lt;/name&gt;
+    &lt;/owners&gt;
+    &lt;note&gt;Very &amp;amp; fast&lt;/note&gt;
+&lt;/car&gt;
+</textarea>
+</div>
+<div>
+<h2>xmq</h2>
+<pre id="xmq"></pre>
+<h2>xmq, syntax colored</h2>
+<div id="colored"></div>
+</div>
+</div>
+
+<script type="module">
+import { parse, print, renderHtml, renderHtmlStyle, XMQParseError } from "libxmq";
+
+// The colors of renderHtml, once for the page.
+const style = document.createElement("style");
+style.textContent = renderHtmlStyle();
+document.head.appendChild(style);
+
+const input = document.getElementById("input");
+const out = document.getElementById("xmq");
+const colored = document.getElementById("colored");
+
+function update()
+{
+    const options = {
+        indent: Number(document.getElementById("indent").value),
+        compact: document.getElementById("compact").checked,
+        escapeNewlines: document.getElementById("escape_newlines").checked,
+    };
+    try
+    {
+        const doc = parse(input.value, { source: "input" });
+        out.textContent = print(doc, options);
+        out.className = "";
+        colored.innerHTML = renderHtml(doc, options);
+    }
+    catch (e)
+    {
+        if (!(e instanceof XMQParseError)) throw e;
+        // The message of the xmq command line, eg "input:3:5: error: error parsing xml".
+        out.textContent = e.message;
+        out.className = "error";
+        colored.innerHTML = "";
+    }
+}
+
+input.addEventListener("input", update);
+for (const id of ["indent", "compact", "escape_newlines"]) document.getElementById(id).addEventListener("change", update);
+update();
+</script>
+</body>
+</html>

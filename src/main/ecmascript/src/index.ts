@@ -6,7 +6,7 @@
  * syntax colored html, converts it to json and splits the source into tokens for syntax
  * coloring. It has no dependencies and needs no DOM. The parsed document is opaque, there
  * is no api to walk or change it (doc/DECISIONS.md D23). Embedded xml (<...> in xmq) is
- * not supported, the xmq specification marks it as optional. A port of the Java
+ * parsed like C does, so a text that is xml is read too. A port of the Java
  * implementation of libxmq (org.libxmq), which gives the same output as the C
  * implementation.
  */
@@ -35,13 +35,17 @@ export interface ParseOptions
 /**
  * Parse xmq into a document. A document can hold several nodes at the top, eg a = 1 b = 2,
  * and keeps the entity references (eg &nbsp;), the comments, the doctype and the
- * namespace prefixes as they were written.
+ * namespace prefixes as they were written. Embedded xml (eg a { <b>x</b> }) is parsed
+ * like the C xmq parses it: each fragment is an xml document whose root element is
+ * added, its whitespace-only text between elements is dropped (libxml2 NOBLANKS) and a
+ * cdata section is text. So xml text (one root element, after an optional xml
+ * declaration, doctype and comments, which are dropped) parses too, eg
+ * parse("<car><model>Volvo</model></car>") prints as car { model = Volvo }.
  * @param xmq The xmq text.
  * @param options The source name for the error messages.
  * @returns The document.
  * @throws XMQParseError If the xmq cannot be parsed, with the same message as the C xmq.
- *         Embedded xml (<...>) gives the error "this feature was excluded when xmq was
- *         built".
+ *         Embedded xml that is not well formed is "error parsing xml" at its <.
  */
 export function parse(xmq: string, options: ParseOptions = {}): XMQDoc
 {

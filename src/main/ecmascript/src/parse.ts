@@ -4,13 +4,14 @@
  * Parsing xmq into a document. XMQParseIntoDOM is a port of the Java XMQParseIntoDOM (a
  * port of the parse callbacks of the C xmq.c), it builds the tree of tree.ts, which
  * parse_xmq then turns into the nodes of an XMQDoc (xmqdoc.ts). Embedded xml (<...>) is
- * not supported (the xmq specification marks it as optional), it is a parse error.
+ * parsed with the xml parser of xmlparser.ts, like C.
  */
 
 import { ParseErrorCode } from "./errors.js";
 import { XMQParser } from "./parser.js";
 import { TAttr, TDocument, TElement, TNode, TNs, XML_NS } from "./tree.js";
 import { unQuote } from "./trim.js";
+import { XmlParseError, XmlParser } from "./xmlparser.js";
 import { tree_to_nodes, XMQDoc } from "./xmqdoc.js";
 
 /**
@@ -177,12 +178,39 @@ export class XMQParseIntoDOM extends XMQParser
     }
 
     /**
-     * XMQParseIntoDOM.do_embedded_xml: embedded xml is not supported, like a C xmq built
-     * without it (XMQ_ERROR_EXCLUDED_FROM_BUILD).
+     * XMQParseIntoDOM.do_embedded_xml (C parse_xmq_embedded_xml): parse the fragment as an
+     * xml document (no_cdata, no_blanks) and add its root element to the current element.
+     * Anything outside of the root element (the xml declaration, the doctype, comments) is
+     * dropped. Like C, a fragment that the xml parser rejects gives "error parsing xml",
+     * the messages of the xml parser are not shown.
      */
-    protected do_embedded_xml(): void
+    protected do_embedded_xml(start: number, stop: number): void
     {
-        throw this.error_here(ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD);
+        let node: TElement | null = null;
+        try
+        {
+            const p = new XmlParser(this.buffer_.substring(start, stop), this.source_, true, true);
+            p.no_blanks_ = true;
+            node = (p.parse_document().node as TDocument).rootElement();
+        }
+        catch (e)
+        {
+            if (!(e instanceof XmlParseError)) throw e;
+            node = null;
+        }
+        if (node === null)
+        {
+            throw this.error_here(ParseErrorCode.XMQ_ERROR_PARSING_XML);
+        }
+        node.unlink();
+        if (this.element_last_ === null)
+        {
+            // There is no implicit root (the C --root option is not supported).
+            this.element_last_ = node;
+            this.doc_.setRootElement(node);
+        }
+        if (node.parent === null) this.top().addChild(node);
+        this.element_last_ = node;
     }
 
     protected do_quote(start_line: number, start_col: number, start: number, stop: number): void

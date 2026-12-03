@@ -252,3 +252,18 @@ formatted view, json, the token at the cursor, the error selected), and
 instead of the seven DOM examples. Two C printer bugs found by the new paths are in
 TODO.md (a whitespace value with a tab, names that cannot be read back), and an old
 difference (two doctypes: C keeps the last, Java and javascript both).
+
+## 2026-12-03: embedded xml in libxmq for javascript, and a page from xml to xmq
+
+The owner changed D23 (IC-6): the library parses embedded xml like C, so a page can also
+take xml. The xml parser of C (`xmlparser.ts`, `xmluri.ts`) is back, without the entity
+expansion, with the xml declaration, its encoding and the NOBLANKS heuristic ported from
+C. The new `tests/libxmq_js/test_015_embedded_xml.mjs` embeds every xml file of the
+repository in xmq (in an element and at the top) and two mutations of each, and compares
+the parse and the print with C: SAME 3329, REJECT_SAME 2173, SKIP_NOT_UTF8 43, DIFF 2
+(objednavka.xml, the known C alignment bug of non-ascii names). It found and fixed: the
+unsupported encodings, a plain attribute named `xmlns:` taken for a namespace
+declaration (the tree marks declarations now), and the U+FFFD of a message whose context
+line C cuts inside a character. `examples/javascript/to_xmq.html` converts xml or xmq to
+xmq as you type; test_010 checks it in firefox. The package is 67 KB gzipped (44.6 KB
+without the xml parser).

@@ -11,6 +11,8 @@
 //            elements that the style colors, the token at the cursor is shown, and a
 //            syntax error shows the message of node and selects the character of the
 //            error.
+//   to_xmq   examples/javascript/to_xmq.html: the xmq of its xml, pretty and compact, is
+//            the print of node, and xml that is not well formed shows the error of node.
 // Every case is classified into OUTPUT/browser_results.txt (SAME, DIFF), the differences
 // are in OUTPUT/browser/. The test fails on any DIFF and on any failure of the example.
 // Without firefox the test is skipped (it says so). Firefox is $FIREFOX, default firefox in
@@ -181,13 +183,28 @@ if (example_errors.length === 0)
     if (ex.error.text !== msg) example_errors.push("the error message is not the one of node: " + ex.error.text);
     if (ex.error.start !== 5 || ex.error.end !== 6) example_errors.push("the error is not selected: " + ex.error.start + "-" + ex.error.end);
 }
+
+// The xml or xmq to xmq page: the xmq of its xml, pretty and compact, is the one of node,
+// and xml that is not well formed shows the message of node.
+const tx = got.to_xmq;
+if (!tx || typeof tx.input !== "string") example_errors.push("to_xmq.html did not load");
+else
+{
+    const doc = lib.parse(tx.input, { source: "input" });
+    if (tx.pretty.error || tx.pretty.text !== lib.print(doc, { indent: 4 })) example_errors.push("to_xmq.html #xmq is not the print of node: " + tx.pretty.text);
+    if (!tx.pretty.colored) example_errors.push("to_xmq.html #colored has no element name");
+    if (tx.compact.error || tx.compact.text !== lib.print(doc, { indent: 4, compact: true })) example_errors.push("to_xmq.html compact is not the compact print of node: " + tx.compact.text);
+    let msg = "";
+    try { lib.parse("<a><b>x</c></a>", { source: "input" }); } catch (e) { msg = e.message; }
+    if (!tx.bad.error || tx.bad.text !== msg) example_errors.push("to_xmq.html does not show the error of node: " + tx.bad.text);
+}
 fs.writeFileSync(path.join(path.dirname(output), "browser_results.txt"), results.join("\n") + "\n");
 
 const browser = (/Firefox\/[0-9.]+/.exec(got.userAgent) ?? [got.userAgent])[0];
 const summary = Object.entries(counts).map(([k, v]) => k + " " + v).join(", ");
 if (failures.length === 0 && example_errors.length === 0)
 {
-    console.log("OK: browser (" + browser + ": " + summary + ", the example page works)");
+    console.log("OK: browser (" + browser + ": " + summary + ", the example pages work)");
     process.exit(0);
 }
 console.log("ERR: browser (" + browser + ": " + summary + ")" +

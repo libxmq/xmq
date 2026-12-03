@@ -8,15 +8,12 @@
 // OUTPUT/parse_results.txt:
 //   SAME          both accept it
 //   REJECT_SAME   both reject it with the same message
-//   EMBEDDED_XML  C accepts it, javascript rejects it with "this feature was excluded when
-//                 xmq was built": it has embedded xml (<...>), which libxmq for javascript
-//                 does not support (doc/DECISIONS.md D23)
 //   C_NOT_XMQ     the content looks like xml or json, xmq --xmq rejects it with the error
 //                 "xmq: FILE: expected xmq source" (a forced type must match the detected
 //                 one). parse has no content detection, it reads any text as xmq, so there
 //                 is no C result to compare with; only the message of C is checked.
 //   REJECT_DIFF, ONLY_C_REJECTS, ONLY_JS_REJECTS
-// The test fails on any case that is not SAME, REJECT_SAME, EMBEDDED_XML or C_NOT_XMQ.
+// The test fails on any case that is not SAME, REJECT_SAME or C_NOT_XMQ.
 //   node tests/libxmq_js/test_003_parse.mjs build/libxmq_js/package OUTPUT_DIR
 // The xmq binary is $XMQ, default build/default/release/xmq.
 import { spawnSync } from "node:child_process";
@@ -70,10 +67,6 @@ for (const [name, text] of xmq_inputs())
             detail = "C:\n" + cmsg + (js_error ? "\nJS: " + js_error.message : "");
         }
     }
-    else if (js_error instanceof lib.XMQParseError && js_error.code === lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD)
-    {
-        cls = "EMBEDDED_XML";
-    }
     else if (js_error !== null)
     {
         cls = "ONLY_JS_REJECTS";
@@ -85,7 +78,7 @@ for (const [name, text] of xmq_inputs())
     }
     counts[cls] = (counts[cls] ?? 0) + 1;
     results.push(cls + " " + name);
-    if (cls !== "SAME" && cls !== "REJECT_SAME" && cls !== "EMBEDDED_XML" && cls !== "C_NOT_XMQ")
+    if (cls !== "SAME" && cls !== "REJECT_SAME" && cls !== "C_NOT_XMQ")
     {
         failures.push(name);
         fs.writeFileSync(path.join(output, name.replace(/[\/]/g, "_") + ".diff"), detail + "\n");

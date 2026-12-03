@@ -4,7 +4,7 @@ A small library for editors and pages that support [xmq](https://libxmq.org), in
 javascript with typescript types, for the browser and node. It can:
 
 - parse xmq, with the same error messages as the `xmq` command line and the offset of the
-  error in the text,
+  error in the text, also xmq with embedded xml (`<b>x</b>`) and so xml itself,
 - format xmq (pretty or compact), like `xmq FILE to-xmq`,
 - syntax color xmq as html, formatted or the text as it was written,
 - split xmq into tokens for the syntax coloring of an editor,
@@ -13,7 +13,7 @@ javascript with typescript types, for the browser and node. It can:
 It is a port of the Java implementation of libxmq and gives the same output as the C
 `xmq`. It has no dependencies and needs no DOM. It is not a library for xml work: the
 parsed document is opaque, there is no api to walk, change or create a document, and it
-reads only xmq.
+reads only xmq (xml as embedded xml).
 
 ```js
 import { parse, print, toJson, tokens, XMQParseError } from "libxmq";
@@ -90,9 +90,26 @@ document.getElementById("source").innerHTML = tokenizeHtml("car { model = Volvo 
 </script>
 ```
 
-`examples/javascript` in the libxmq sources is an editor page: it colors the xmq as you
+`examples/javascript` in the libxmq sources has an editor page: it colors the xmq as you
 type, formats it, shows the json and the token at the cursor, and selects the character of
-a syntax error (`node examples/javascript/serve.mjs`). The tests run it in firefox.
+a syntax error; and a page that converts xml or xmq to xmq as you type, `to_xmq.html`
+(`node examples/javascript/serve.mjs`). The tests run them in firefox.
+
+## Embedded xml
+
+Like the `xmq` command line, `parse` reads an xml fragment in xmq, eg
+`page { <b>bold</b> }`, with the xml parser of C (a port of libxml2), ported. The fragment
+ends with the end tag of its first element. It is parsed as an xml document: an xml
+declaration, a doctype (the internal subset declares entities) and comments may come before
+the element and are dropped; the element is added to the document. The whitespace-only
+text between elements is dropped (libxml2 NOBLANKS), and a cdata section is text. Nothing
+is validated, but the fragment must be well formed, otherwise the error is `error parsing
+xml` at its `<` (the details of the xml parser are not shown, as in C). Since a text that
+starts with `<` is a fragment, xml text parses too: `print(parse(xml))` converts xml to
+xmq. It is the xmq of the embedded xml, which keeps the text as it is; `xmq file.xml`
+reads the file as xml and trims the indentation of text. A comment or pi after the root
+element is an error, as in C. Like C, the end of the fragment is found by counting tags
+while skipping quoted strings, also in text: `<p>don't</p>` is not closed.
 
 ## Api
 
@@ -146,9 +163,6 @@ integer loses precision like any javascript number.
 
 ## Differences from the C and Java libxmq
 
-- Embedded xml and html (`<b>bold</b>` in xmq) is not supported, the xmq specification
-  marks it as optional. `parse` throws an `XMQParseError` with the code
-  `XMQ_ERROR_EXCLUDED_FROM_BUILD`. The tokenizers color it as a value.
 - `parse` does not check the doctype (C and Java report "doctype could not be parsed"),
   and the printer prints the declarations of the internal subset each on its own line like
   C, but as they were written, not in the normalized form of libxml2.
@@ -157,7 +171,8 @@ integer loses precision like any javascript number.
 
 ## Not included
 
-- Reading xml, html, json, yaml or clines, and printing anything but xmq, html and json.
+- Reading html, json, yaml or clines (xml only as embedded xml), and printing anything but
+  xmq, html and json.
 - Walking, changing or creating a document, entity expansion, ixml, xslt, xsd and the
   command line itself.
 - Coloring for a terminal (ansi) or tex (`render-terminal`, `render-tex`,

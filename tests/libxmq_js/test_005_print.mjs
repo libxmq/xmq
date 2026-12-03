@@ -8,9 +8,8 @@
 // Skipped, with the reason:
 //   SKIP_C_REJECTS     C cannot parse the input, there is nothing printed to compare with.
 //                      test_003_parse checks that javascript rejects it too.
-//   SKIP_JS_REJECTS    javascript cannot parse the input: it has embedded xml (<...>),
-//                      which is not supported (test_003_parse checks that this is the
-//                      only reason).
+//   SKIP_JS_REJECTS    javascript cannot parse the input, but C can (test_003_parse
+//                      fails on such cases).
 // The test fails on any DIFF that is not listed with the reason in
 // tests/libxmq_js/print_expected_differences.txt (name|options|reason, the options * are
 // all option sets).

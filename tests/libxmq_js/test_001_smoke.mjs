@@ -32,10 +32,15 @@ for (const [kind, lib] of [["esm", esm], ["cjs", cjs]])
     e = null;
     try { lib.tokens("a = '\u{1f600}\u{1f600}' (x)"); } catch (x) { e = x; }
     check(kind + " position after a surrogate pair", e && (e.line + ":" + e.column + " " + e.offset), "1:10 11");
-    // Embedded xml is not supported.
+    // Embedded xml: printf 'a { <b x="1">y<!--c--><i/></b> }' | xmq --xmq - to-xmq --compact
+    check(kind + " embedded xml", lib.print(lib.parse('a { <b x="1">y<!--c--><i/></b> }'), { compact: true }), "a{b(x=1){'y'/*c*/i}}");
+    // A fragment that is not well formed: printf 'a { <b>x</c> }' | xmq --xmq - to-xmq
     e = null;
-    try { lib.parse("a { <b>x</b> }"); } catch (x) { e = x; }
-    check(kind + " embedded xml", e && e.code, lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD);
+    try { lib.parse("a { <b>x</c> }"); } catch (x) { e = x; }
+    check(kind + " bad embedded xml", e && e.message, "-:1:5: error: error parsing xml\na { <b>x</c> }\n    ^");
+    // Xml at the top is one fragment, the xml declaration and the comments before the
+    // root element are dropped like in C.
+    check(kind + " xml", lib.print(lib.parse('<?xml version="1.0"?>\n<!-- c -->\n<r><a>1</a> <a>2</a></r>\n')), "r {\n    a = 1\n    a = 2\n}");
     // The same text as: printf "car(id=1){model=Volvo note='a b' nbsp=&nbsp;}\n" | xmq --xmq - to-xmq
     const doc = lib.parse("car(id=1){model=Volvo note='a b' nbsp=&nbsp;}");
     check(kind + " instanceof XMQDoc", doc instanceof lib.XMQDoc, true);

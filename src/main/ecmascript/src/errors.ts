@@ -160,7 +160,11 @@ export function generate_state_error_message(buffer: string, source: string, cod
     return cut_utf8(source + ":" + line + ":" + col + ": " + e_or_w + ": " + error + char_error + line_error, 2047);
 }
 
-/** The longest start of s that is at most max bytes in UTF-8, like a C snprintf into max+1 bytes. */
+/**
+ * The longest start of s that is at most max bytes in UTF-8, like a C snprintf into max+1
+ * bytes. When C cuts inside a character it writes the first bytes of it, which a UTF-8
+ * reader shows as one U+FFFD; so does this.
+ */
 function cut_utf8(s: string, max: number): string
 {
     if (s.length * 3 <= max || utf8_length(s) <= max) return s;
@@ -175,5 +179,5 @@ function cut_utf8(s: string, max: number): string
         n += b;
         i += w;
     }
-    return s.substring(0, i);
+    return s.substring(0, i) + (i < s.length && n < max ? "\ufffd" : "");
 }

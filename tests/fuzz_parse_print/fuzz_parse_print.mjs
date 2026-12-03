@@ -14,8 +14,7 @@
 //                 to-xmq of C.
 //   ROUNDTRIP     javascript print(parse(print(doc))) is print(doc): printing is stable.
 // Skipped, counted: C_NOT_XMQ (the content looks like xml or json, xmq --xmq rejects it
-// with "expected xmq source", javascript parse has no content detection), JS_EMBEDDED_XML
-// (javascript does not support embedded xml, doc/DECISIONS.md D23), JS_DOCTYPE_NOT_CHECKED
+// with "expected xmq source", javascript parse has no content detection), JS_DOCTYPE_NOT_CHECKED
 // (C rejects the doctype, javascript does not check it, a known limitation in the README).
 // Every finding is saved under OUTPUT/SEED/case_N/ with the input and the outputs. A
 // round prints its counts; the test fails if there is any finding.
@@ -326,10 +325,6 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
             // The content looks like xml or json, C --xmq rejects it, javascript has no
             // content detection.
             count("C_NOT_XMQ");
-        }
-        else if (cc[0].rc === 0 && c.js.error instanceof lib.XMQParseError && c.js.error.code === lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD)
-        {
-            count("JS_EMBEDDED_XML");
         }
         else if (cc[0].rc !== 0 && /error: doctype could not be parsed/.test(cc[0].err))
         {

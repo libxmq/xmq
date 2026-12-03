@@ -103,3 +103,22 @@ The api change is incompatible, the package is 0.x.
 compare parse errors, print, renderHtml, tokenizeHtml, tokens and toJson with C. The
 xml and html files of the suite are now converted to xmq by C first. A prefix is the
 part of a name before its last colon, like the C parser (`f:o:o` is the prefix `f:o`).
+
+## IC-6 2026-12-03 libxmq for javascript parses embedded xml again
+
+**Decision:** The owner changed D23: embedded xml (`<...>` in xmq) is supported like C
+supports it, so that a page can also take xml.
+
+**What changed:** `parse` parses an embedded fragment like C `parse_xmq_embedded_xml`: as
+an xml document with no_cdata and no_blanks, adding its root element. The parser is the
+ported xml parser of C (`xmlparser.ts` and `xmluri.ts`, restored from before IC-5, without
+the entity expansion), with three additions ported from C: the xml declaration, the
+encoding of the declaration (ISO-8859-1 converts, an unknown encoding is an error, C
+`xml_parser_prepare_input`) and the NOBLANKS heuristic (C `xml_are_blanks`). A fragment
+that is not well formed is `error parsing xml`, as in C. `XMQ_ERROR_EXCLUDED_FROM_BUILD`
+is no longer thrown. In the tree a namespace declaration is now marked
+(`[name, uri, true]`), since embedded xml can have a plain attribute named `xmlns:` (a
+malformed name that C keeps as an attribute). The message of an error on a line longer
+than 1023 bytes ends with U+FFFD where C cuts a character, as a UTF-8 reader shows the
+bytes of C. The package uses no `TextEncoder`/`TextDecoder` (lib es2020 has no types for
+them), `text.ts` has `utf8_encode` and `utf8_decode`.

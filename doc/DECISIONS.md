@@ -91,3 +91,7 @@ doc/HISTORY.md for when and why they were made.
     `toJson` (the only read-only way out of an XMQDoc), `tokenizeHtml`, and `tokens`,
     the tokens as data with UTF-16 offsets for editors. The examples are three editor
     examples: format, highlight and report an error.
+    Changed by the owner (2026-12-03): embedded xml is supported after all, like C
+    parses it (the fragment is an xml document, parsed without validation with the
+    ported xml parser, no_cdata and no_blanks, its root element is added to the tree), so
+    `parse` also reads xml text. Still no html input and no entity expansion.

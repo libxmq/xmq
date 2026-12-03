@@ -16,9 +16,8 @@
 //   DIFF          a different value, see OUTPUT/json/*.c and *.js
 // Skipped, with the reason:
 //   SKIP_C_REJECTS         C cannot read the input, or cannot turn it into xmq.
-//   SKIP_JS_REJECTS        javascript cannot parse the xmq: it has embedded xml (<...>),
-//                          which is not supported (test_003_parse checks that this is the
-//                          only reason).
+//   SKIP_JS_REJECTS        javascript cannot parse the xmq, but C can (test_003_parse
+//                          fails on such cases).
 //   C_INVALID_XMQ          C cannot parse the xmq that C printed from the xml file: names
 //                          that start with a non-ascii letter, html attribute names like
 //                          gentus?.?, a whitespace value with a tab (doc/TODO.md).

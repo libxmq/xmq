@@ -11,8 +11,10 @@
  *                                            namespace declarations last (as C prints them)
  *   attr value    "text" | null | parts      null: no value, parts: when it has entities
  *   parts         ["text" | ["&", name], ...]
- *   ns declaration ["xmlns" or "xmlns:p", uri | null]   null: a prefix that is used but
- *                                            never declared (nothing is printed, json null)
+ *   ns declaration ["xmlns" or "xmlns:p", uri | null, true]   null: a prefix that is used
+ *                                            but never declared (nothing is printed, json
+ *                                            null); marked with true, since embedded xml can
+ *                                            have a plain attribute named eg xmlns:
  *   entity        ["&", name]                a named entity reference, eg ["&", "nbsp"]
  *   comment       ["//", text]
  *   pi            ["?", target, data]
@@ -30,8 +32,8 @@ export type XEntity = ["&", string];
 export type XPart = string | XEntity;
 /** The value of an attribute: text, null for no value, or parts when it has entities. */
 export type XAttrValue = string | null | XPart[];
-/** An attribute or a namespace declaration. */
-export type XAttr = [string, XAttrValue];
+/** An attribute, or a namespace declaration (marked with true). */
+export type XAttr = [string, XAttrValue] | [string, string | null, true];
 /** A comment. */
 export type XComment = ["//", string];
 /** A processing instruction, target and data. */
@@ -114,7 +116,7 @@ export function children_of(e: XElement): XNode[]
 /** True if the attribute is a namespace declaration, xmlns or xmlns:prefix. */
 export function is_ns_decl(a: XAttr): boolean
 {
-    return a[0] === "xmlns" || a[0].startsWith("xmlns:");
+    return a.length === 3;
 }
 
 /** The attributes of an element that are not namespace declarations. */
@@ -167,7 +169,7 @@ function convert_node(n: TNode): XNode | null
     {
         const t = n as TElement;
         const attrs: XAttr[] = t.attributes.map(a => [qname(a.name, a.ns), attr_value(a)] as XAttr);
-        for (const d of t.nsDefs) attrs.push([d.prefix === null ? "xmlns" : "xmlns:" + d.prefix, d.uri]);
+        for (const d of t.nsDefs) attrs.push([d.prefix === null ? "xmlns" : "xmlns:" + d.prefix, d.uri, true]);
         return [qname(t.name, t.ns), attrs];
     }
     case "text": return n.content;

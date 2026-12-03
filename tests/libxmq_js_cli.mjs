@@ -114,7 +114,6 @@ function load()
     catch (e)
     {
         if (!(e instanceof lib.XMQParseError)) throw e;
-        if (e.code === lib.ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD) unsupported("embedded xml");
         process.stderr.write(e.message + "\n");
         process.exit(1);
     }
