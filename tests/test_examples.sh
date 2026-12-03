@@ -2,25 +2,28 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Build the C examples in examples/c against a built libxmq.so, the Java examples in
-# examples/java against the built jar and the TypeScript examples in examples/typescript
-# against the built libxmq-lite, run them and compare their output with
-# tests/examples/<name>.expected. The C and the Java version of an example print the
-# same. The TypeScript examples are examples of their own (an editor library, see
+# examples/java against the built jar, the examples of the wasm libxmq in examples/libxmq
+# against the built package and the TypeScript examples in examples/typescript against the
+# built libxmq-lite, run them and compare their output with tests/examples/<name>.expected.
+# The C, the Java and the wasm version of an example print the same (the wasm examples
+# have no line_printf, since xmqLinePrintf is not wrapped). The TypeScript examples are examples of their own (an editor library, see
 # examples/typescript/examples.xmq) with tests/examples/<name>.typescript.expected. The examples
 # are copied to the output dir and built there, so the source tree is left clean. The
 # timing line printed by parse_with_ixml is removed before the compare. The Java
 # examples are skipped if the jar has not been built (make xmqj), the TypeScript
-# examples if libxmq-lite has not been built (make libxmq_lite).
+# examples if libxmq-lite has not been built (make libxmq_lite), the wasm examples if the
+# package has not been built (make libxmq_wasm).
 #
-# Usage: tests/test_examples.sh [LIBDIR] [OUTPUT_DIR] [JAR] [LIBXMQ_JS]
-# The defaults are build/default/release, build/test_examples, build/xmq-<version>.jar
-# and build/libxmq_lite.
+# Usage: tests/test_examples.sh [LIBDIR] [OUTPUT_DIR] [JAR] [LIBXMQ_JS] [LIBXMQ_WASM]
+# The defaults are build/default/release, build/test_examples, build/xmq-<version>.jar,
+# build/libxmq_lite and build/libxmq_wasm.
 
 LIBDIR=$(realpath "${1:-build/default/release}")
 OUT=${2:-build/test_examples}
 VERSION=$(sed -n 's/^VERSION=//p' jproject.settings)
 JAR=${3:-build/xmq-$VERSION.jar}
 LIBXMQ_JS=${4:-build/libxmq_lite}
+LIBXMQ_WASM=${5:-build/libxmq_wasm}
 ROOT=$(pwd)
 
 if [ ! -f "$LIBDIR/libxmq.so" ]
@@ -138,6 +141,29 @@ else
             FAILED=1
         else
             check "$name" TypeScript "$OUT/$name.typescript.output"
+        fi
+    done
+fi
+
+if [ ! -f "$LIBXMQ_WASM/package/package.json" ]
+then
+    echo "Skipping the wasm libxmq examples, $LIBXMQ_WASM not built, run make libxmq_wasm."
+else
+    cp -r examples/libxmq "$OUT/libxmq"
+    rm -rf "$OUT/libxmq/node_modules"
+    mkdir -p "$OUT/libxmq/node_modules"
+    ln -sfn "$(realpath "$LIBXMQ_WASM/package")" "$OUT/libxmq/node_modules/libxmq"
+    for d in "$OUT"/libxmq/*/
+    do
+        name=$(basename "$d")
+        [ -f "$d/$name.mjs" ] || continue
+        (cd "$d" && node "$name.mjs") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.wasm.output"
+        if [ "${PIPESTATUS[0]}" != "0" ]
+        then
+            echo "ERROR: wasm example $name failed to run"
+            FAILED=1
+        else
+            check "$name" Wasm "$OUT/$name.wasm.output"
         fi
     done
 fi
