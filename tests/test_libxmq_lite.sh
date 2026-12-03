@@ -25,7 +25,7 @@
 # tests/libxmq_lite/format_expected_differences.txt (name|reason), it fails the run if it
 # passes.
 # Xml and html input of the format tests is not supported: the library reads only xmq
-# (doc/DECISIONS.md D59).
+# (doc/DECISIONS.md D61).
 
 BUILD="$1"
 OUTPUT="$2"

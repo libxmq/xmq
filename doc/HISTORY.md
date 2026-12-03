@@ -140,7 +140,7 @@ and kaffepot, and the xmq syntax faq.
 
 ## 2026-11-25: iterative dom and the xmq command line in wasm
 
-Freeing and moving a dom no longer recurses (D49, D50), and `make xmqjs` builds the xmq
+Freeing and moving a dom no longer recurses (D51, D52), and `make xmqjs` builds the xmq
 command line in wasm for node.
 
 ## 2026-11-25: json prints the entities of attribute values (C and Java)
@@ -195,7 +195,7 @@ the DOM and the print. It found the bugs of the entries around this one.
 ## 2026-11-26: an error when the forced input type does not match the content
 
 C rejected such input silently; it now prints `xmq: FILE: expected xmq source`, and Java
-selects the parser by the forced type too (D52).
+selects the parser by the forced type too (D54).
 
 ## 2026-11-26: a cdata section is text; the format tests on javascript
 
@@ -258,26 +258,26 @@ examples and tests no longer import org.libxmq.imp.xml.
 ## 2026-12-02: the TypeScript api page, examples and grammar
 
 The page `typescript-api.html`, 7 TypeScript examples in `examples/typescript`, a
-TypeScript 5 grammar `library/lang/typescript.ixml` (D56) and its highlighter.
+TypeScript 5 grammar `library/lang/typescript.ixml` (D58) and its highlighter.
 
 ## 2026-12-02: libxmq for javascript becomes a library for editors
 
-The DOM layer and the xml parser were removed (D59): the parser builds an opaque
+The DOM layer and the xml parser were removed (D61): the parser builds an opaque
 document, and `tokens` gives tokens with offsets. All tests compare with C.
 
 ## 2026-12-03: embedded xml in libxmq for javascript, and a page from xml to xmq
 
-The xml parser of C came back for embedded xml (D59), compared with C on every xml file
+The xml parser of C came back for embedded xml (D61), compared with C on every xml file
 of the repository. The playground moved to `playground.html`.
 
 ## 2026-12-03: embedded xml keeps the comments before its root element
 
-C, Java and javascript keep the comments and pis before the root of embedded xml (D62),
-and it is one `embedded_xml` token (D63). libxmq for javascript is 0.2.0.
+C, Java and javascript keep the comments and pis before the root of embedded xml (D64),
+and it is one `embedded_xml` token (D65). libxmq for javascript is 0.2.0.
 
 ## 2026-12-03: libxmq for javascript becomes libxmq-lite
 
-The typescript port is published as `libxmq-lite` (D64), and the name `libxmq` goes to
+The typescript port is published as `libxmq-lite` (D66), and the name `libxmq` goes to
 the C library compiled to wasm.
 
 ## 2026-12-03: the wasm build of libxmq
@@ -302,7 +302,7 @@ cjs and firefox) and compares them byte for byte: all the same.
 
 ## 2026-12-03: files, examples and the converter page of the wasm libxmq
 
-In node the wasm reads and writes real files (D65). 10 node examples in
+In node the wasm reads and writes real files (D67). 10 node examples in
 `examples/libxmq`, and a web page `converter.html` that uses the package.
 
 ## 2026-12-03: the converter page loads libxmq on request
@@ -323,5 +323,5 @@ directory; they now resolve against the file, as libxslt and libxml2 do.
 ## 2026-12-03: the functions that were only declared in xmq.h
 
 Seven functions declared in xmq.h but never implemented are now implemented in C and
-Java, and `xmqLoggingXMQ` is removed (D66). Fixed on the way: xml and html output ignored
+Java, and `xmqLoggingXMQ` is removed (D68). Fixed on the way: xml and html output ignored
 the content writer.

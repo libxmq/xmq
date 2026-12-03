@@ -1,7 +1,7 @@
 #!/bin/sh
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
-# Build the npm package libxmq (D64) in OUTPUT/package, from the wasm build in OUTPUT
+# Build the npm package libxmq (D66) in OUTPUT/package, from the wasm build in OUTPUT
 # (scripts/build_libxmq_wasm.sh) and the wrapper in src/main/libxmq_wasm:
 #   1. dist/xmq.h is preprocessed (gcc -E -C -dD, the comments are kept), parsed with the
 #      ixml grammar library/lang/c.ixml and turned into OUTPUT/api.json by xmq_h_api.xslq.
