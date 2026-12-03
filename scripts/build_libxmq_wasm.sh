@@ -68,15 +68,16 @@ COUNT=$(wc -l < "$OUT/exports.tmp")
 rm -f "$OUT/exports.tmp" "$OUT/declared.txt" "$OUT/defined.txt" "$OUT/not_implemented.txt"
 
 # The stack is 8 MB (the default is 64 KB) for the recursion of deeply nested documents,
-# like the native xmq. The functions of xmq.h that read files see the emscripten file
-# system; what they should see in a browser is decided later (D26). The wrapper passes
+# like the native xmq. The functions of xmq.h that read and write files see the emscripten
+# file system: in node xmqInit mounts the host file system into it with NODEFS (D27), in a
+# browser it is an empty in-memory file system. The wrapper passes
 # int64_t as BigInt (WASM_BIGINT) and adds its callbacks (xmqForeach, the writers, the
 # xslt and xsd loaders and messages) to the function table (ALLOW_TABLE_GROWTH).
 LDFLAGS="-O3 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createLibxmqModule \
  -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB \
- -sWASM_BIGINT=1 -sALLOW_TABLE_GROWTH=1 \
+ -sWASM_BIGINT=1 -sALLOW_TABLE_GROWTH=1 -lnodefs.js \
  -sEXPORTED_FUNCTIONS=@$OUT/exports.txt \
- -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,getValue,setValue,HEAPU8,addFunction,removeFunction"
+ -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,getValue,setValue,HEAPU8,addFunction,removeFunction,FS"
 
 echo "Linking wasm libxmq.mjs and libxmq.cjs"
 "$EMCC" $LDFLAGS -sEXPORT_ES6=1 -o "$OUT/link_esm/libxmq.mjs" "$OUT/obj/xmq.o" -lm

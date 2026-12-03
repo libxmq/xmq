@@ -143,6 +143,11 @@ returns, so C cleans up first.
 
 ## Examples
 
+More examples, ports of the C examples, are in
+[examples/libxmq](https://github.com/libxmq/xmq/tree/master/examples/libxmq), and the
+[converter](https://libxmq.org/converter.html) of the web site uses this package in the
+browser.
+
 Parse xml and print it as json:
 
 ```js
@@ -217,10 +222,22 @@ console.log(xmqValidate(xsd, doc) === XMQ_OK);
 
 ## Files
 
-The functions that read files (`xmqParseFile`, `xmqTokenizeFile`, the default loaders
-of xslt and xsd) see the in-memory file system of emscripten, which is empty, so they do
-not find your files, not even in node. Read the file yourself and use the buffer
-functions, eg `xmqParseBufferWithType`, and give xslt and xsd a `loader`.
+In node the functions of xmq.h that read and write files work on the real files, as in
+C: `xmqParseFile`, `xmqParseFileWithType`, `xmqTokenizeFile`, the default loaders of
+xslt (`xsl:import`, `xsl:include`, `document()`) and xsd (`xs:include`, `xs:import`),
+and `xsl:document`. `xmqInit` mounts the file system of the host into the wasm module,
+and a relative path is relative to `process.cwd()` at the time of the call.
+
+```js
+const doc = xmqNewDoc().doc;
+if (!xmqParseFileWithType(doc, "cars.xml", null, XMQ_CONTENT_DETECT, 0)) console.log(xmqDocError(doc));
+const { xslt } = xmqCompileXslt(stylesheet, null); // xsl:import reads the files next to it
+```
+
+A browser has no file system: those functions find no files there. Read or fetch the
+contents yourself, use the buffer functions, eg `xmqParseBufferWithType`, and give
+xslt and xsd a `loader` that returns a parsed document for a uri (a loader must be
+synchronous).
 
 ## Versions
 

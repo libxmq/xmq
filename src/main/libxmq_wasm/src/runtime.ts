@@ -31,6 +31,7 @@ export function wasm(): any
     {
         throw new Error("libxmq: call await xmqInit() before using the library");
     }
+    if (hostMounted) syncCwd(M);
     return M;
 }
 
@@ -60,8 +61,69 @@ export function xmqInit(wasmSource?: string | { readonly href: string } | ArrayB
         // The glue is esm/glue.js or cjs/glue.js, the wasm file is in the package root.
         options.locateFile = (path: string, prefix: string) => prefix + "../" + path;
     }
-    initPromise = createLibxmqModule(options).then((m: any) => { M = m; });
+    initPromise = createLibxmqModule(options).then((m: any) => { mountHost(m); M = m; });
     return initPromise;
+}
+
+const nodeProcess: any = (() =>
+{
+    const p = (globalThis as any).process;
+    return typeof p === "object" && p !== null && typeof p.versions === "object" && typeof p.versions.node === "string" ? p : null;
+})();
+let hostMounted = false;
+let wasmCwd = "";
+
+// In node the host file system is mounted into the module (D27): every directory of the
+// root at the same path, so absolute paths work, and the current directory of the module
+// follows process.cwd(), so relative paths work. On Windows the directories of the root
+// of the drive of the current directory are mounted, and a path is written with / and
+// without the drive. The root is listed through a NODEFS mount of it, removed afterwards.
+function mountHost(m: any)
+{
+    if (nodeProcess === null || m.FS === undefined || m.FS.filesystems === undefined || m.FS.filesystems.NODEFS === undefined) return;
+    const FS = m.FS;
+    const NODEFS = FS.filesystems.NODEFS;
+    const win = nodeProcess.platform === "win32";
+    const root = win ? String(nodeProcess.cwd()).substring(0, 3) : "/";
+    const probe = "/.libxmq_host_root";
+    let names: string[];
+    try
+    {
+        FS.mkdir(probe);
+        FS.mount(NODEFS, { root }, probe);
+        names = FS.readdir(probe).filter((n: string) => n !== "." && n !== ".." &&
+                                         (() => { try { return FS.isDir(FS.stat(probe + "/" + n).mode); } catch (e) { return false; } })());
+        FS.unmount(probe);
+        FS.rmdir(probe);
+    }
+    catch (e)
+    {
+        return;
+    }
+    for (const name of names)
+    {
+        const point = "/" + name;
+        try
+        {
+            if (!FS.analyzePath(point).exists) FS.mkdir(point);
+            FS.mount(NODEFS, { root: root + name }, point);
+        }
+        catch (e)
+        {
+            // A directory that emscripten cannot mount over, eg /dev or /proc.
+        }
+    }
+    hostMounted = true;
+    syncCwd(m);
+}
+
+function syncCwd(m: any)
+{
+    let cwd = String(nodeProcess.cwd());
+    if (cwd === wasmCwd) return;
+    wasmCwd = cwd;
+    if (nodeProcess.platform === "win32") cwd = cwd.substring(2).replace(/\\/g, "/");
+    try { m.FS.chdir(cwd); } catch (e) { /* not mounted */ }
 }
 
 /** True when xmqInit has finished. */

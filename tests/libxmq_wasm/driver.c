@@ -19,6 +19,14 @@
         xsd      DIR XSD XML                  in DIR: compile XSD, validate XML
         tokenize FILE                         color the tokens of FILE as html
 
+    The same with the file functions of xmq.h and the default loaders, which in node read
+    the real files (D27):
+
+        readfile CONTENT_TYPE FLAGS FILE      as read, with xmqParseFileWithType
+        tokenizefile FILE                     as tokenize, with xmqTokenizeFile
+        xsltfile DIR XSL XML                  as xslt, with xmqParseFileWithType and no settings
+        xsdfile  DIR XSD XML                  as xsd, with xmqParseFileWithType and no settings
+
     Every case starts with a line \001case N, the stderr written by libxmq during the case
     follows under == stderr. Files are read by the driver and parsed from buffers, and the
     xslt and xsd loaders read files the same way, since the wasm module has no file system.
@@ -74,9 +82,19 @@ static char *read_file(const char *path, size_t *len)
     return buf;
 }
 
+// The file ops use the file functions of xmq.h instead of reading the files themselves,
+// and no settings, that is the default loaders.
+static bool use_files = false;
+
 /** Parse a file into a new document with content detection, NULL if it cannot be read. */
 static XMQDoc *load(const char *path, XMQContentType ct, int flags, bool *ok)
 {
+    if (use_files)
+    {
+        XMQDoc *doc = xmqNewDoc().doc;
+        *ok = xmqParseFileWithType(doc, path, NULL, ct, flags);
+        return doc;
+    }
     size_t len;
     char *buf = read_file(path, &len);
     if (!buf) return NULL;
@@ -192,7 +210,7 @@ static void xsd_message(void *user_data, const char *message, bool is_warning)
 static void transform(XMQDoc *stylesheet, XMQDoc *doc)
 {
     XMQXsltSettings settings = { loader, NULL, xslt_message, NULL };
-    XMQReturnXslt rx = xmqCompileXslt(stylesheet, &settings);
+    XMQReturnXslt rx = xmqCompileXslt(stylesheet, use_files ? NULL : &settings);
     put_status("compile", rx.status);
     if (rx.status != XMQ_OK)
     {
@@ -302,7 +320,7 @@ static void case_xsd(char **f, int n)
         else
         {
             XMQXsdSettings settings = { loader, NULL, xsd_message, NULL };
-            XMQReturnXsd rs = xmqCompileXsd(xsd, &settings);
+            XMQReturnXsd rs = xmqCompileXsd(xsd, use_files ? NULL : &settings);
             put_status("compile", rs.status);
             if (rs.status != XMQ_OK) put_error(xsd);
             else
@@ -319,9 +337,13 @@ static void case_xsd(char **f, int n)
 static void case_tokenize(char **f, int n)
 {
     if (n < 2) { put("bad case\n"); return; }
-    size_t len;
-    char *buf = read_file(f[1], &len);
-    if (!buf) { put("cannot read\n"); return; }
+    size_t len = 0;
+    char *buf = NULL;
+    if (!use_files)
+    {
+        buf = read_file(f[1], &len);
+        if (!buf) { put("cannot read\n"); return; }
+    }
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetRenderFormat(os, XMQ_RENDER_HTML);
     xmqSetupDefaultColors(os);
@@ -331,7 +353,7 @@ static void case_tokenize(char **f, int n)
     xmqSetupParseCallbacksColorizeTokens(cb, XMQ_RENDER_HTML);
     XMQParseState *state = xmqNewParseState(cb, os);
     xmqSetStateSourceName(state, f[1]);
-    bool ok = xmqTokenizeBuffer(state, buf, buf + len);
+    bool ok = use_files ? xmqTokenizeFile(state, f[1]) : xmqTokenizeBuffer(state, buf, buf + len);
     free(buf);
     put_status("tokenize", ok);
     put_status("errno", xmqStateErrno(state));
@@ -397,6 +419,13 @@ int main(int argc, char **argv)
         int fd = open(argv[2], O_WRONLY | O_CREAT | O_TRUNC, 0644);
         dup2(fd, 2);
         close(fd);
+
+        const char *op = f[0];
+        size_t oplen = strlen(op);
+        use_files = oplen > 4 && !strcmp(op + oplen - 4, "file");
+        char opname[32];
+        snprintf(opname, sizeof(opname), "%.*s", (int)(use_files ? oplen - 4 : oplen), op);
+        f[0] = opname;
 
         if (!strcmp(f[0], "read")) case_read(f, n);
         else if (!strcmp(f[0], "ixml")) case_ixml(f, n);

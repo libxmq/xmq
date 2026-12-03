@@ -136,4 +136,19 @@ doc/HISTORY.md for when and why they were made.
     js, found through `import.meta.url` (or `__dirname` in commonjs); `xmqInit` takes an
     optional url or the bytes, for bundlers and servers that move it. Reading files
     (xmqParseFile, xslt document(), xsd includes, the ixml library) in the browser is
-    decided later. Owner, 2026-12-03.
+    decided later (D27). Owner, 2026-12-03.
+26. D27 Files, examples and the web page of the wasm `libxmq` (D26). In node, `xmqInit`
+    mounts the host file system into the wasm module (emscripten NODEFS), so the functions
+    of xmq.h that read or write files work on real files as in C: `xmqParseFile`,
+    `xmqTokenizeFile`, the default loaders of xslt (`xsl:import`, `xsl:include`,
+    `document()`) and xsd (`xs:include`, `xs:import`, `xs:redefine`), and `xsl:document`.
+    Relative paths are relative to the current directory of node. In a browser there is no
+    file system: the code reads files itself and uses the buffer functions and the loaders
+    of the settings. No file api of its own is added. The `ixml:` library names are
+    resolved by the command line only, not by libxmq, so in both cases a library grammar is
+    a file (or a buffer) like any other. The examples of the wasm package are node programs
+    in `examples/libxmq` (ports of examples of `examples/c`), run by the example tests;
+    `examples/javascript` and `examples/typescript` stay the libxmq-lite examples. The web
+    site gets a new converter page that uses the wasm package (xml, html, json, yaml or
+    xmq in; xmq, xml, json or yaml out; optionally an ixml grammar or an xslt), while the
+    playground stays on libxmq-lite, which is small and loads fast. Owner, 2026-12-03.

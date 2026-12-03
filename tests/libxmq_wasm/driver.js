@@ -5,7 +5,8 @@
 // package libxmq exactly like tests/libxmq_wasm/driver.c runs them with xmq.h, and writes
 // the same text, see driver.c for the cases. Keep the two drivers in step.
 //
-// It runs in node and in a browser, io gives the files:
+// It runs in node and in a browser, io gives the files (the ops readfile, tokenizefile,
+// xsltfile and xsdfile use the file functions of xmq.h instead, so they run in node only):
 //   io.readFile(path)  the bytes of a file (Uint8Array) or null, relative to io.cwd()
 //   io.chdir(dir)      the directory of the relative paths
 //   io.takeStderr()    what libxmq wrote to stderr since the last call
@@ -49,8 +50,17 @@ class Out
     }
 }
 
+// The file ops use the file functions of xmq.h instead of io, and no settings, that is the
+// default loaders.
+let useFiles = false;
+
 function load(x, io, path, ct, flags)
 {
+    if (useFiles)
+    {
+        const doc = x.xmqNewDoc().doc;
+        return { doc, ok: x.xmqParseFileWithType(doc, path, null, ct, flags) };
+    }
     const buf = io.readFile(path.startsWith("file://") ? path.substring(7) : path);
     if (buf === null) return null;
     const doc = x.xmqNewDoc().doc;
@@ -132,7 +142,7 @@ function settings(x, io, o, xsd)
 
 function transform(x, io, o, stylesheet, doc)
 {
-    const rx = x.xmqCompileXslt(stylesheet, settings(x, io, o, false));
+    const rx = x.xmqCompileXslt(stylesheet, useFiles ? null : settings(x, io, o, false));
     putStatus(o, "compile", rx.status);
     if (rx.status !== x.XMQ_OK)
     {
@@ -230,7 +240,7 @@ function caseXsd(x, io, o, f)
         else if (!xml.ok) putError(x, o, xml.doc);
         else
         {
-            const rs = x.xmqCompileXsd(xsd.doc, settings(x, io, o, true));
+            const rs = x.xmqCompileXsd(xsd.doc, useFiles ? null : settings(x, io, o, true));
             putStatus(o, "compile", rs.status);
             if (rs.status !== x.XMQ_OK) putError(x, o, xsd.doc);
             else
@@ -247,8 +257,8 @@ function caseXsd(x, io, o, f)
 function caseTokenize(x, io, o, f)
 {
     if (f.length < 2) { o.put("bad case\n"); return; }
-    const buf = io.readFile(f[1]);
-    if (buf === null) { o.put("cannot read\n"); return; }
+    const buf = useFiles ? null : io.readFile(f[1]);
+    if (!useFiles && buf === null) { o.put("cannot read\n"); return; }
     const os = x.xmqNewOutputSettings();
     x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
     x.xmqSetupDefaultColors(os);
@@ -258,7 +268,7 @@ function caseTokenize(x, io, o, f)
     x.xmqSetupParseCallbacksColorizeTokens(cb, x.XMQ_RENDER_HTML);
     const state = x.xmqNewParseState(cb, os);
     x.xmqSetStateSourceName(state, f[1]);
-    const ok = x.xmqTokenizeBuffer(state, buf);
+    const ok = useFiles ? x.xmqTokenizeFile(state, f[1]) : x.xmqTokenizeBuffer(state, buf);
     putStatus(o, "tokenize", ok);
     putStatus(o, "errno", x.xmqStateErrno(state));
     if (!ok)
@@ -285,7 +295,8 @@ export function runCase(x, io, nr, f)
     io.takeStderr();
     try
     {
-        const op = OPS[f[0]];
+        useFiles = f[0].length > 4 && f[0].endsWith("file");
+        const op = OPS[useFiles ? f[0].slice(0, -4) : f[0]];
         if (op === undefined) o.put("unknown case\n");
         else op(x, io, o, f);
     }

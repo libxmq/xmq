@@ -12,10 +12,15 @@
 //             in (a copy of) its directory, with the parameters of libxslt's runtest
 //   xsd       the schema and instance pairs of the libxml2 schema suite and the
 //             tests/xsd_*.test cases
-// The xslt and xsd loaders read the files in both drivers the same way (the wasm module
-// has no file system). All cases run in node through the es module build; every 10th case
-// also through the commonjs build, and every 25th in firefox (headless, skipped without
-// firefox) with the files fetched from a local server. Each run is classified per case into
+// In these the drivers read the files themselves and parse buffers, and the xslt and xsd
+// loaders are callbacks that read the files the same way. The same again through the file
+// functions of xmq.h and the default loaders, that in node read and write the real files
+// (D27): readfile (every 10th read case, and a missing file), tokenizefile (every 10th),
+// xsltfile and xsdfile (all). After the native run and after the es module run the files
+// in the xslt directories, with what xsl:document wrote, must be the same.
+// All cases run in node through the es module build; every 10th case also through the
+// commonjs build, and every 25th that does not use files in firefox (headless, skipped
+// without firefox) with the files fetched from a local server. Each run is classified per case into
 // OUTPUT/results.txt: SAME, DIFF, or EXPECTED (a difference listed with its reason in
 // tests/libxmq_wasm/expected_differences.txt); the outputs of a difference are in
 // OUTPUT/diff/. The test fails on a DIFF, and on an expected difference that is gone.
@@ -23,8 +28,7 @@
 // Not compared: what only the command line does (select, replace-entity and the other
 // editing commands, the xmq markers that cmd_transform replaces after a transform with an
 // internal function, render-terminal and render-tex), the ixml flags (all parses, trace,
-// completions), and the files written by xsl:document (the wasm module writes them to its
-// in-memory file system).
+// completions).
 //   node tests/libxmq_wasm/test_003_compare.mjs build/libxmq_wasm OUTPUT_DIR
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -175,6 +179,21 @@ for (const t of fs.readdirSync("tests").filter(n => /^xsd_.*\.test$/.test(n)).so
     cases.push(["xsd", path.join(OUT, "xsd"), n + ".xsd", n + ".input"]);
 }
 
+// The same through the file functions of xmq.h.
+{
+    const n = cases.length;
+    let reads = 0, tokenizes = 0;
+    for (let i = 0; i < n; i++)
+    {
+        const c = cases[i];
+        if (c[0] === "read" && reads++ % 10 === 0) cases.push(["readfile", ...c.slice(1)]);
+        if (c[0] === "tokenize" && tokenizes++ % 10 === 0) cases.push(["tokenizefile", ...c.slice(1)]);
+        if (c[0] === "xslt" || c[0] === "xsd") cases.push([c[0] + "file", ...c.slice(1)]);
+    }
+    cases.push(["readfile", String(DETECT), "0", "tests/libxmq_wasm/no_such_file.xml"]);
+    cases.push(["tokenizefile", "tests/libxmq_wasm/no_such_file.xmq"]);
+}
+
 const casesFile = path.join(OUT, "cases.txt");
 fs.writeFileSync(casesFile, cases.map(c => c.join("\t")).join("\n") + "\n");
 
@@ -198,6 +217,19 @@ const cOut = path.join(OUT, "native.out");
     }
 }
 const tNative = Date.now() - t0;
+
+// The files of the xslt directories after a run, path and contents.
+function snapshot(dir, res = new Map())
+{
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }))
+    {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) snapshot(p, res);
+        else res.set(p, fs.readFileSync(p));
+    }
+    return res;
+}
+const nativeFiles = snapshot(XSLT_RUN);
 
 // The outputs per case, split at \001case N\n.
 function split(buf)
@@ -280,6 +312,23 @@ copyXsltDirs();
 const t1 = Date.now();
 for (let i = 0; i < cases.length; i++) classify("esm", i, runCase(esm, nodeIo, i, cases[i]));
 const tEsm = Date.now() - t1;
+const wasmFiles = snapshot(XSLT_RUN);
+let written = 0;
+for (const [p, b] of nativeFiles)
+{
+    const w = wasmFiles.get(p);
+    if (w === undefined) failures.push("esm FILE " + p + " written by C only");
+    else if (Buffer.compare(w, b) !== 0) failures.push("esm FILE " + p + " differs");
+}
+for (const p of wasmFiles.keys())
+{
+    if (!nativeFiles.has(p)) failures.push("esm FILE " + p + " written by wasm only");
+}
+for (const d of xsltDirs)
+{
+    const copy = path.join(XSLT_RUN, d.replace(/\//g, "_"));
+    for (const p of nativeFiles.keys()) if (p.startsWith(copy + path.sep) && !fs.existsSync(path.join(d, p.substring(copy.length + 1)))) written++;
+}
 copyXsltDirs();
 for (let i = 0; i < cases.length; i += 10) classify("cjs", i, runCase(cjs, nodeIo, i, cases[i]));
 console.error = consoleError;
@@ -297,7 +346,7 @@ if (firefox !== null)
 {
     copyXsltDirs();
     const browserCases = [];
-    for (let i = 0; i < cases.length; i += 25) browserCases.push(i);
+    for (let i = 0; i < cases.length; i += 25) if (!cases[i][0].endsWith("file")) browserCases.push(i);
     const got = await runFirefox(firefox, browserCases);
     if (got.fatal !== undefined)
     {
@@ -398,7 +447,7 @@ for (const name of expected.keys())
 }
 fs.writeFileSync(path.join(OUT, "results.txt"), results.join("\n") + "\n");
 const summary = Object.entries(counts).sort().map(([k, v]) => k + " " + v).join(", ");
-const timing = "native " + (tNative / 1000).toFixed(0) + " s, wasm " + (tEsm / 1000).toFixed(0) + " s";
+const timing = written + " files written by xsl:document the same; native " + (tNative / 1000).toFixed(0) + " s, wasm " + (tEsm / 1000).toFixed(0) + " s";
 if (failures.length === 0)
 {
     console.log("OK: wasm against C, " + cases.length + " cases (" + summary + "; " + browserNote + "; " + timing + ")");
