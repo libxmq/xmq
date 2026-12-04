@@ -990,6 +990,10 @@ final class Cli
             return out;
         }
         if (!(result instanceof List<?> list)) throw fail("xmq: unknown xpath select result for " + xpath);
+        // Unlink in reverse order, ie deeper nodes first, so that a selected node is taken
+        // out of a selected ancestor before the ancestor is moved. The nodes are collected
+        // backwards and then added to the new document in document order.
+        List<XmlNode> nodes = new ArrayList<>();
         for (int i = list.size() - 1; i >= 0; i--)
         {
             XmlNode n = (XmlNode)list.get(i);
@@ -998,13 +1002,17 @@ final class Cli
                 XmlElement e = new XmlElement(a.name());
                 e.addChild(new XmlText(a.textContent()));
                 unlink(a);
-                out.appendRaw(e);
+                nodes.add(e);
             }
             else
             {
                 n.unlink();
-                out.appendRaw(n);
+                nodes.add(n);
             }
+        }
+        for (int i = nodes.size() - 1; i >= 0; i--)
+        {
+            out.appendRaw(nodes.get(i));
         }
         return out;
     }

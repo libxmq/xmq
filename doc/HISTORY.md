@@ -330,3 +330,8 @@ the content writer.
 
 C, Java, libxmq-lite and xmq.ixml reject `tag = <car>` and the printers quote such a value
 (D75). The specification example and the library test expectations now quote it.
+
+## 2026-12-04: select keeps the document order
+
+`select` gave its nodes in reverse document order in C and Java; it now keeps the order
+and still takes a selected node out of a selected ancestor.

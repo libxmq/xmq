@@ -3222,17 +3222,40 @@ static XmlXPathResult *cli_xpath(XMQDoc *doq, const char *xpath)
     return r;
 }
 
-static void cli_copy_to_top(XmlDom *new_doc, XMQNode *n)
+/** Nodes collected in reverse document order by select. */
+typedef struct
+{
+    XMQNode **nodes;
+    size_t size;
+    size_t capacity;
+} CliSelectNodes;
+
+static void cli_select_nodes_add(CliSelectNodes *ns, XMQNode *n)
+{
+    if (ns->size == ns->capacity)
+    {
+        ns->capacity = ns->capacity ? ns->capacity * 2 : 16;
+        ns->nodes = (XMQNode**)realloc(ns->nodes, ns->capacity * sizeof(XMQNode*));
+        assert(ns->nodes);
+    }
+    ns->nodes[ns->size++] = n;
+}
+
+/** Copy n (or the children of a document node) for select, which collects the copies in
+    reverse document order: the last child of a document is added first. */
+static void cli_copy_backwards(XmlDom *new_doc, CliSelectNodes *ns, XMQNode *n)
 {
     if (xml_node_kind(n) == XML_DOM_DOCUMENT)
     {
-        for (XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c))
+        XMQNode *last = NULL;
+        for (XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c)) last = c;
+        for (XMQNode *c = last; c; c = xml_node_prev(c))
         {
-            xml_add_root_child(new_doc, xml_node_copy(new_doc, c, true));
+            cli_select_nodes_add(ns, xml_node_copy(new_doc, c, true));
         }
         return;
     }
-    xml_add_root_child(new_doc, xml_node_copy(new_doc, n, true));
+    cli_select_nodes_add(ns, xml_node_copy(new_doc, n, true));
 }
 
 bool cmd_select(XMQCliCommand *command)
@@ -3268,7 +3291,10 @@ bool cmd_select(XMQCliCommand *command)
         int size = (int)xml_xpath_result_size(objects);
         bool whole_document = false;
 
-        // Copy and unlink in reverse order which means copy unlink deeper nodes first.
+        // Copy and unlink in reverse order, ie deeper nodes first, so that a selected node
+        // is taken out of a selected ancestor before the ancestor is copied. The copies are
+        // collected backwards and then added to the new document in document order.
+        CliSelectNodes copies = { NULL, 0, 0 };
         for(int i = size-1; i >= 0; i--)
         {
             XMQNode *n = xml_xpath_result_node(objects, i);
@@ -3282,7 +3308,7 @@ bool cmd_select(XMQCliCommand *command)
                 {
                     xml_node_append_child(new_node, xml_node_copy(new_doc, c, true));
                 }
-                xml_add_root_child(new_doc, new_node);
+                cli_select_nodes_add(&copies, new_node);
                 xml_node_free(n);
             }
             else if (xml_node_kind(n) == XML_DOM_NAMESPACE)
@@ -3291,16 +3317,21 @@ bool cmd_select(XMQCliCommand *command)
             }
             else if (xml_node_kind(n) == XML_DOM_DOCUMENT)
             {
-                cli_copy_to_top(new_doc, n);
+                cli_copy_backwards(new_doc, &copies, n);
                 whole_document = true;
             }
             else
             {
-                cli_copy_to_top(new_doc, n);
+                cli_copy_backwards(new_doc, &copies, n);
                 xml_node_free(n);
             }
         }
         (void)whole_document;
+        for (size_t i = copies.size; i > 0; i--)
+        {
+            xml_add_root_child(new_doc, copies.nodes[i-1]);
+        }
+        free(copies.nodes);
     }
     else
     {

@@ -91,6 +91,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "select_order" =~ $FILTER ]]
+then
+    tests/test_cmd_009_select_order.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 # The command tests, without those of the commands that xmqj does not have yet (for-each, heu).
 for i in tests/cmd_???_*.test
 do
