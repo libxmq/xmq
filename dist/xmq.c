@@ -100319,7 +100319,7 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_EXPECTED_JSON: return "expected json source";
     case XMQ_ERROR_PARSING_XML: return "error parsing xml";
     case XMQ_ERROR_PARSING_HTML: return "error parsing html";
-    case XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = /* or //";
+    case XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = < /* or //";
     case XMQ_ERROR_IXML_SYNTAX_ERROR: return "ixml syntax error";
     case XMQ_ERROR_XSLT_COMPILE: return "xslt stylesheet cannot be compiled";
     case XMQ_ERROR_XSLT_TRANSFORM: return "xslt transformation failed";
@@ -101064,10 +101064,11 @@ size_t count_xmq_slashes(const char *i, const char *stop, bool *found_asterisk)
     return i-start;
 }
 
-/** Check if a value can start with these two characters. */
+/** Check if a value can start with these two characters. A value cannot start with < since
+    that would be confused with embedded xml, which must stand alone and never follow =. */
 bool unsafe_value_start(char c, char cc)
 {
-    return c == '&' || c == '=' || (c == '/' && (cc == '/' || cc == '*'));
+    return c == '&' || c == '=' || c == '<' || (c == '/' && (cc == '/' || cc == '*'));
 }
 
 bool is_safe_value_char(const char *i, const char *stop)

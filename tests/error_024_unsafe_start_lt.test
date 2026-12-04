@@ -1,0 +1,8 @@
+START
+a = '<car>'
+b = <car>
+ERROR
+.../error_024_unsafe_start_lt.input:2:5: error: value cannot start with = < /* or //
+b = <car>
+    ^
+END

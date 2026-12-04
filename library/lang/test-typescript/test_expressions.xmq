@@ -105,7 +105,7 @@ source_file {
                                         shift {
                                             shift {
                                                 name            = a
-                                                SHL             = <<
+                                                SHL             = '<<'
                                                 NUMERIC_LITERAL = 2
                                             }
                                             SHR             = >>
@@ -672,7 +672,7 @@ source_file {
     expression_statement {
         assignment {
             name            = a
-            SHL_ASSIGN      = <<=
+            SHL_ASSIGN      = '<<='
             NUMERIC_LITERAL = 1
         }
     }

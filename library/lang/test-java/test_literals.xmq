@@ -310,7 +310,7 @@ compilation_unit {
                 {
                     relational {
                         INTEGER_LITERAL = 1
-                        LT              = <
+                        LT              = '<'
                         INTEGER_LITERAL = 2
                     }
                 }
@@ -319,7 +319,7 @@ compilation_unit {
                     logical_and {
                         relational {
                             INTEGER_LITERAL = 1
-                            LT              = <
+                            LT              = '<'
                             INTEGER_LITERAL = 2
                         }
                         AND = '&&'

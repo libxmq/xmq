@@ -74,7 +74,7 @@ compilation_unit {
                     expression_statement {
                         assignment {
                             name            = a
-                            SHL_ASSIGN      = <<=
+                            SHL_ASSIGN      = '<<='
                             INTEGER_LITERAL = 1
                         }
                     }
@@ -172,7 +172,7 @@ compilation_unit {
                                     logical_and {
                                         relational {
                                             name = a
-                                            LT   = <
+                                            LT   = '<'
                                             name = b
                                         }
                                         AND = '&&'
@@ -185,7 +185,7 @@ compilation_unit {
                                     AND = '&&'
                                     relational {
                                         name = e
-                                        LE   = <=
+                                        LE   = '<='
                                         name = f
                                     }
                                 }
@@ -206,7 +206,7 @@ compilation_unit {
                                 shift {
                                     shift {
                                         name            = a
-                                        SHL             = <<
+                                        SHL             = '<<'
                                         INTEGER_LITERAL = 1
                                     }
                                     SHR             = >>

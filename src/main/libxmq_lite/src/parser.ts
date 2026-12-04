@@ -53,7 +53,7 @@ function is_xmq_attribute_key_start(c: string): boolean
 /** XMQParser.unsafe_value_start: a value cannot start with these two characters. */
 function unsafe_value_start(c: string, cc: string): boolean
 {
-    return c === "&" || c === "=" || (c === "/" && (cc === "/" || cc === "*"));
+    return c === "&" || c === "=" || c === "<" || (c === "/" && (cc === "/" || cc === "*"));
 }
 
 /** XMQParser.is_xmq_element_start */

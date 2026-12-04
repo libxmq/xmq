@@ -4,7 +4,7 @@ c {
     preproc {
         pp = #include
         ' '
-        header = <stdio.h>
+        header = '<stdio.h>'
     }
     &#10;
     preproc {

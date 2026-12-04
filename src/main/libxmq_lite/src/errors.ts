@@ -50,7 +50,7 @@ export function parseErrorToString(code: ParseErrorCode): string
     case ParseErrorCode.XMQ_ERROR_INVALID_CHAR: return "unexpected character";
     case ParseErrorCode.XMQ_ERROR_BAD_DOCTYPE: return "doctype could not be parsed";
     case ParseErrorCode.XMQ_ERROR_PARSING_XML: return "error parsing xml";
-    case ParseErrorCode.XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = /* or //";
+    case ParseErrorCode.XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = < /* or //";
     case ParseErrorCode.XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED: return "embedded xml fragment is not closed";
     case ParseErrorCode.XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
     case ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";

@@ -85,7 +85,7 @@ compilation_unit {
                             ASSIGN = '='
                             relational {
                                 name = a
-                                LT   = <
+                                LT   = '<'
                                 name = b
                             }
                         }
@@ -97,7 +97,7 @@ compilation_unit {
                             logical_and {
                                 relational {
                                     name = a
-                                    LT   = <
+                                    LT   = '<'
                                     name = b
                                 }
                                 AND = '&&'
@@ -115,7 +115,7 @@ compilation_unit {
                             arguments {
                                 relational {
                                     name = a
-                                    LT   = <
+                                    LT   = '<'
                                     name = b
                                 }
                                 relational {
@@ -133,7 +133,7 @@ compilation_unit {
                             equality {
                                 relational {
                                     name = a
-                                    LT   = <
+                                    LT   = '<'
                                     name = b
                                 }
                                 EQ = '=='
@@ -616,7 +616,7 @@ compilation_unit {
                             conditional {
                                 relational {
                                     name = a
-                                    LT   = <
+                                    LT   = '<'
                                     name = b
                                 }
                                 name = c
@@ -1199,7 +1199,7 @@ compilation_unit {
                             ASSIGN = '='
                             relational {
                                 name = a
-                                LT   = <
+                                LT   = '<'
                                 shift {
                                     name = b
                                     SHR  = >>

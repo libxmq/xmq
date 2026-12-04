@@ -358,3 +358,8 @@ chosen, with a counter if taken; `xmqParseReader` has no reader_state; fd functi
 C return values are the errors; only programming errors throw. A buffer is one string or
 Uint8Array, an out parameter `XMQOut { value }`, int64_t a bigint, user_data any value.
 A parameter may be null when xmq.h says NULL; node handles are new objects (`.pointer`).
+
+## D75 2026-12-04 A value cannot start with <
+
+A value without quotes cannot start with `<`, since it would be confused with embedded xml
+(D45), which stands alone as a node and never follows `=`. Write `tag = '<car>'`.

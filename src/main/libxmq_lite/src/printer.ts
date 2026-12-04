@@ -530,7 +530,7 @@ function is_unsafe_value_start(s: string): boolean
     }
     const c = s.charAt(0);
     const cc = s.length > 1 ? s.charAt(1) : "";
-    return c === "&" || c === "=" || (c === "/" && (cc === "/" || cc === "*"));
+    return c === "&" || c === "=" || c === "<" || (c === "/" && (cc === "/" || cc === "*"));
 }
 
 /** Java XMQPrinter.is_xmq_text_value: true if the value can be printed without quotes. */

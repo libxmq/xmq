@@ -325,3 +325,8 @@ directory; they now resolve against the file, as libxslt and libxml2 do.
 Seven functions declared in xmq.h but never implemented are now implemented in C and
 Java, and `xmqLoggingXMQ` is removed (D73). Fixed on the way: xml and html output ignored
 the content writer.
+
+## 2026-12-04: a value cannot start with <
+
+C, Java, libxmq-lite and xmq.ixml reject `tag = <car>` and the printers quote such a value
+(D75). The specification example and the library test expectations now quote it.

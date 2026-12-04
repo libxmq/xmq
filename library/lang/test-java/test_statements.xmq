@@ -182,7 +182,7 @@ compilation_unit {
                     if {
                         relational {
                             name            = a
-                            LT              = <
+                            LT              = '<'
                             INTEGER_LITERAL = 0
                         }
                         expression_statement {
@@ -196,7 +196,7 @@ compilation_unit {
                     if {
                         relational {
                             name            = a
-                            LT              = <
+                            LT              = '<'
                             INTEGER_LITERAL = 0
                         }
                         block {
@@ -280,7 +280,7 @@ compilation_unit {
                         }
                         relational {
                             name            = a
-                            LT              = <
+                            LT              = '<'
                             INTEGER_LITERAL = 10
                         }
                     }
@@ -300,7 +300,7 @@ compilation_unit {
                         }
                         relational {
                             name            = i
-                            LT              = <
+                            LT              = '<'
                             INTEGER_LITERAL = 10
                         }
                         for_update {
@@ -364,7 +364,7 @@ compilation_unit {
                             }
                             relational {
                                 name            = i
-                                LT              = <
+                                LT              = '<'
                                 INTEGER_LITERAL = 3
                             }
                             for_update {

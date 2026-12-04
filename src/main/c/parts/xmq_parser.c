@@ -542,10 +542,11 @@ size_t count_xmq_slashes(const char *i, const char *stop, bool *found_asterisk)
     return i-start;
 }
 
-/** Check if a value can start with these two characters. */
+/** Check if a value can start with these two characters. A value cannot start with < since
+    that would be confused with embedded xml, which must stand alone and never follow =. */
 bool unsafe_value_start(char c, char cc)
 {
-    return c == '&' || c == '=' || (c == '/' && (cc == '/' || cc == '*'));
+    return c == '&' || c == '=' || c == '<' || (c == '/' && (cc == '/' || cc == '*'));
 }
 
 bool is_safe_value_char(const char *i, const char *stop)

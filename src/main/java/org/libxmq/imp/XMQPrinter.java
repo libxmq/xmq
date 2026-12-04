@@ -564,7 +564,7 @@ public class XMQPrinter
         }
         char c = s.charAt(0);
         char cc = s.length() > 1 ? s.charAt(1) : 0;
-        return c == '&' || c == '=' || (c == '/' && (cc == '/' || cc == '*'));
+        return c == '&' || c == '=' || c == '<' || (c == '/' && (cc == '/' || cc == '*'));
     }
 
     /** Mirrors C is_xmq_text_value. True if the value can be printed without quotes. */

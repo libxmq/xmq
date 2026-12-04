@@ -301,7 +301,7 @@ public abstract class XMQParser extends XMQParseCallbacks
     /** Check if a value can start with these two characters. */
     boolean unsafe_value_start(char c, char cc)
     {
-        return c == '&' || c == '=' || (c == '/' && (cc == '/' || cc == '*'));
+        return c == '&' || c == '=' || c == '<' || (c == '/' && (cc == '/' || cc == '*'));
     }
 
     int count_whitespace()

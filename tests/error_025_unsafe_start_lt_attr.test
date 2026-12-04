@@ -1,0 +1,7 @@
+START
+a(x = <y/>)
+ERROR
+.../error_025_unsafe_start_lt_attr.input:1:7: error: value cannot start with = < /* or //
+a(x = <y/>)
+      ^
+END

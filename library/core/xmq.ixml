@@ -48,8 +48,8 @@ name = ['a'-'z'; 'A'-'Z'; '_'], -namechar*, !namechar.
 -namechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
 
 { A text value runs to whitespace or one of ( ) { } ' ". It cannot start with
-  & = // or /* }
-text = !'//', !'/*', ~['&'; '='; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
+  & = < // or /*, since < would be confused with embedded xml. }
+text = !'//', !'/*', ~['&'; '='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
        safe*, !safe.
 -safe = ~[' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'].
 
