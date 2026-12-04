@@ -483,7 +483,7 @@ void test_xml_save()
     free_membuffer_and_free_content(mb);
 
     // Whole document with declaration, and formatted output.
-    char *doc = xml_save_doc(dom, "utf-8", false, NULL);
+    char *doc = xml_save_doc(dom, "utf-8", false, true, NULL);
     if (strcmp(doc, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<r x=\"1&#9;2&#10;3&quot;4'5&amp;6&lt;7\" y=\"v&e;\"/>\n"))
     {
         all_ok_ = false;
@@ -494,7 +494,7 @@ void test_xml_save()
     xml_node_remove_attr(root, "y", NULL);
     XMQNode *k = xml_node_append_child(root, xml_node_new_element(dom, "k", NULL));
     xml_node_append_child(k, xml_node_new_element(dom, "l", NULL));
-    doc = xml_save_doc(dom, NULL, true, NULL);
+    doc = xml_save_doc(dom, NULL, true, true, NULL);
     if (strcmp(doc, "<?xml version=\"1.0\"?>\n<r>\n  <k>\n    <l/>\n  </k>\n</r>\n"))
     {
         all_ok_ = false;
@@ -539,7 +539,7 @@ static void check_xml_parse(const char *in, size_t len, XmlParseSettings *settin
         xml_parse_error_free(&err);
         return;
     }
-    char *got = xml_save_doc(dom, "utf-8", false, NULL);
+    char *got = xml_save_doc(dom, "utf-8", false, true, NULL);
     if (strcmp(got, expected))
     {
         all_ok_ = false;
@@ -650,7 +650,7 @@ void test_xml_parser()
     for (int i = 0; i < 50000; ++i) membuffer_append(deep, "</a>");
     dom = xml_parse_buffer(deep->buffer_, deep->buffer_ + deep->used_, &st, &err);
     if (!dom) { all_ok_ = false; printf("ERROR: test_xml_parser deep document: %s\n", err.short_message); }
-    char *out = dom ? xml_save_doc(dom, "utf-8", false, NULL) : NULL;
+    char *out = dom ? xml_save_doc(dom, "utf-8", false, true, NULL) : NULL;
     MemBuffer *expect = new_membuffer();
     membuffer_append(expect, XML_DECL);
     for (int i = 0; i < 49999; ++i) membuffer_append(expect, "<a>");
@@ -682,7 +682,7 @@ static void check_html(const char *in, bool no_blanks, const char *expected_html
     free(html);
     if (expected_xml)
     {
-        char *xml = xml_save_doc(dom, "utf-8", false, NULL);
+        char *xml = xml_save_doc(dom, "utf-8", false, true, NULL);
         if (strcmp(xml, expected_xml))
         {
             all_ok_ = false;

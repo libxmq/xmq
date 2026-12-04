@@ -133,7 +133,7 @@ static void test_file(const char *file, const char *buf, size_t len, int options
     if (doc && dom)
     {
         xmlDocDumpMemoryEnc(doc, &expected, &expected_len, "utf-8");
-        got = xml_save_doc(dom, "utf-8", false, &got_len);
+        got = xml_save_doc(dom, "utf-8", false, true, &got_len);
         differs = !((size_t)expected_len == got_len && !memcmp(expected, got, got_len));
     }
 

@@ -58,7 +58,7 @@ final class Cli
 
         // Output settings of to/render commands.
         boolean compact, escape_tabs, escape_newlines, escape_non7bit, prefer_double_quotes, no_final_nl;
-        boolean omit_decl, render_raw, add_nl;
+        boolean add_decl, render_raw, add_nl;
         int indent = 4;
         // The coloring, like the C XMQCliCommand use_color, bg_dark_mode, bg_forced
         // and truecolor. Copied from the environment, then changed by --bg=.
@@ -324,7 +324,9 @@ final class Cli
             c.indent = Integer.parseInt(value);
             return;
         }
-        if (c.name.equals("to-xml") && name.equals("omit-decl") && value == null) { c.omit_decl = true; return; }
+        if (c.name.equals("to-xml") && name.equals("add-decl") && value == null) { c.add_decl = true; return; }
+        // The xml declaration is left out by default, --omit-decl is kept for old scripts.
+        if (c.name.equals("to-xml") && name.equals("omit-decl") && value == null) { c.add_decl = false; return; }
         if (render)
         {
             if (name.equals("nostyle") && value == null) { c.render_raw = true; return; }
@@ -622,7 +624,7 @@ final class Cli
             return IXMLAnalyzer.failureDocument(buf, start, stop, r.position(), r.error(), r.expected());
         }
         XmlDocument trace = EarleyTrace.toXml(r.grammar(), r.chart(), r.steps());
-        String text = ixml_trace_file.endsWith(".xml") ? XmlSave.docDump(trace, "utf-8") : XMQPrinter.toXmq(trace) + "\n";
+        String text = ixml_trace_file.endsWith(".xml") ? XmlSave.docDump(trace, "utf-8", false, false) : XMQPrinter.toXmq(trace) + "\n";
         try
         {
             Files.writeString(Path.of(ixml_trace_file), text, StandardCharsets.UTF_8);
@@ -1280,13 +1282,7 @@ final class Cli
         }
         case "to-xml" -> {
             XmlTrim.fixupHtmlBeforeWriteout(doc);
-            String x = XmlSave.docDump(doc, "utf-8");
-            if (c.omit_decl && x.startsWith("<?xml"))
-            {
-                int eol = x.indexOf('\n');
-                x = eol < 0 ? "" : x.substring(eol + 1);
-            }
-            return x;
+            return XmlSave.docDump(doc, "utf-8", false, c.add_decl);
         }
         case "to-clines" -> {
             return Clines.print(doc);

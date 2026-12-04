@@ -363,7 +363,7 @@ public class XMQ
     {
         if (doc instanceof XmlDocument d)
         {
-            return XmlSave.docDump(d, "utf-8");
+            return XmlSave.docDump(d, "utf-8", false, os != null && os.addDecl());
         }
         if (doc instanceof XmlElement e)
         {

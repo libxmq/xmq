@@ -513,8 +513,8 @@ document in Java, while C copies its children:
 
 ```
 echo '<r><x/></r>' > d.xml
-xmq  d.xml select / to-xml --omit-decl    # <r><x/></r>
-xmqj d.xml select / to-xml --omit-decl    # <?xml version="1.0" encoding="UTF-8"?>, then <r><x/></r>
+xmq  d.xml select / to-xml    # <r><x/></r>
+xmqj d.xml select / to-xml    # <?xml version="1.0" encoding="UTF-8"?>, then <r><x/></r>
 ```
 
 Java should move the children of the document node, like `cli_copy_backwards` in

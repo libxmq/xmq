@@ -296,7 +296,7 @@ static char *transcode(char *utf8, size_t *len, const char *encoding)
 /** xmlSaveFile / xmlDocDumpMemory: the document in its own encoding. */
 static char *save_xml(XmlDom *dom, size_t *len)
 {
-    char *utf8 = xml_save_doc(dom, NULL, false, len);
+    char *utf8 = xml_save_doc(dom, NULL, false, true, len);
     return transcode(utf8, len, xml_dom_encoding(dom));
 }
 

@@ -74,9 +74,23 @@ public final class XmlSave
      */
     public static String docDump(XmlDocument doc, String encoding, boolean format)
     {
+        return docDump(doc, encoding, format, true);
+    }
+
+    /**
+     * Dump a document like docDump(doc, encoding, format), with or without the xml
+     * declaration, like C xml_save_doc. Leaving it out is libxml2 XML_SAVE_NO_DECL.
+     * @param doc The document.
+     * @param encoding The encoding to put in the xml declaration, eg utf-8.
+     * @param format True to indent the output.
+     * @param add_decl True to write the xml declaration.
+     * @return The serialized document.
+     */
+    public static String docDump(XmlDocument doc, String encoding, boolean format, boolean add_decl)
+    {
         StringBuilder sb = new StringBuilder();
         XmlSave ctxt = new XmlSave(sb, 0, format ? 1 : 0);
-        ctxt.doc_content(doc, encoding);
+        ctxt.doc_content(doc, encoding, add_decl);
         return sb.toString();
     }
 
@@ -96,7 +110,22 @@ public final class XmlSave
         return sb.toString();
     }
 
-    void doc_content(XmlDocument doc, String encoding)
+    void doc_content(XmlDocument doc, String encoding, boolean add_decl)
+    {
+        if (add_decl)
+        {
+            decl(doc, encoding);
+        }
+        for (XmlNode child = doc.firstChild(); child != null; child = child.next())
+        {
+            level = 0;
+            node(child);
+            buf.append('\n');
+        }
+    }
+
+    /** The xml declaration of doc_content. */
+    void decl(XmlDocument doc, String encoding)
     {
         buf.append("<?xml version=");
         write_quoted(buf, doc.version() != null ? doc.version() : "1.0");
@@ -112,12 +141,6 @@ public final class XmlSave
         default -> { }
         }
         buf.append("?>\n");
-        for (XmlNode child = doc.firstChild(); child != null; child = child.next())
-        {
-            level = 0;
-            node(child);
-            buf.append('\n');
-        }
     }
 
     void indent()
@@ -137,7 +160,7 @@ public final class XmlSave
             boolean descended = false;
             switch (cur.type())
             {
-            case DOCUMENT, HTML_DOCUMENT -> doc_content((XmlDocument)cur, "UTF-8");
+            case DOCUMENT, HTML_DOCUMENT -> doc_content((XmlDocument)cur, "UTF-8", true);
             case DTD -> dtd((XmlDtd)cur);
             case ELEMENT_DECL, ATTRIBUTE_DECL, NOTATION_DECL, PE_REF -> buf.append(((XmlDtdDecl)cur).text());
             case ENTITY_DECL -> entity_decl(buf, (XmlEntityDecl)cur);
@@ -354,7 +377,7 @@ public final class XmlSave
             boolean descended = false;
             switch (cur.type())
             {
-            case DOCUMENT, HTML_DOCUMENT -> doc_content((XmlDocument)cur, encoding);
+            case DOCUMENT, HTML_DOCUMENT -> doc_content((XmlDocument)cur, encoding, true);
             case DTD -> dtd((XmlDtd)cur);
             case ELEMENT_DECL, ATTRIBUTE_DECL, NOTATION_DECL -> buf.append(((XmlDtdDecl)cur).text());
             case ENTITY_DECL -> entity_decl(buf, (XmlEntityDecl)cur);

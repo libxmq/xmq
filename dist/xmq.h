@@ -1268,7 +1268,16 @@ void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format);
 
 /**
    Set if the xml declaration <?xml version="1.0" encoding="utf-8"?> should be
-   left out when printing xml.
+   printed when printing xml. The default is to leave it out.
+
+   @param os The output settings to modify.
+   @param add_decl If true print the xml declaration.
+*/
+void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl);
+
+/**
+   Deprecated, the xml declaration is left out by default, use xmqSetAddDecl.
+   The same as xmqSetAddDecl(os, !omit_decl).
 
    @param os The output settings to modify.
    @param omit_decl If true do not print the xml declaration.
@@ -1364,8 +1373,9 @@ void xmqSetupPrintFileDescriptor(XMQOutputSettings *ps, int fd);
 void xmqSetupPrintMemory(XMQOutputSettings *ps, char **start, char **stop);
 
 /**
-   Set where to store the number of leading bytes of the memory output to skip, eg the
-   xml declaration when it should be omitted. Used together with xmqSetupPrintMemory.
+   Deprecated, the number of leading bytes of the memory output to skip is always 0 now
+   that the xml declaration is only printed when asked for (xmqSetAddDecl). Used together
+   with xmqSetupPrintMemory.
 
    @param ps The output settings to modify.
    @param skip Receives the number of bytes to skip.

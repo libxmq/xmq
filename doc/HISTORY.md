@@ -335,3 +335,8 @@ C, Java, libxmq-lite and xmq.ixml reject `tag = <car>` and the printers quote su
 
 `select` gave its nodes in reverse document order in C and Java; it now keeps the order
 and still takes a selected node out of a selected ancestor.
+
+## 2026-12-04: the xml declaration is only printed when asked for
+
+`to-xml` leaves out `<?xml ...?>` unless `--add-decl` is given (D76). The xml printer got a
+flag for it, which replaces the cut of the first 39 bytes that broke other declarations.

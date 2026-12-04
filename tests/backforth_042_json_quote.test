@@ -6,7 +6,6 @@ root {
     delta = (&#10;"      ")
 }
 FIRST
-<?xml version="1.0" encoding="utf-8"?>
 <root><alfa>bertil</alfa><beta>bertil</beta><gamma>bertil	anders</gamma><delta>
       </delta></root>
 SECOND

@@ -5,7 +5,6 @@ x {
    &nbsp;
 }
 OUTPUT
-<?xml version="1.0" encoding="utf-8"?>
 <x>&ff;&a;&nbsp;</x>
 END
 ARGS

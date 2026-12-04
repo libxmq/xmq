@@ -236,11 +236,18 @@ void test_print_file()
     free(s);
 
     // The xml printer writes through the writer too, and each print replaces the file.
+    // The xml declaration is only printed when asked for with xmqSetAddDecl.
     xmqSetOutputFormat(os, XMQ_CONTENT_XML);
+    xmqPrint(doc, os);
+    s = read_all("test_009_print.out");
+    all_ok &= expectString(test, s, "<car><model>Volvo</model></car>\n");
+    free(s);
+    xmqSetAddDecl(os, true);
     xmqPrint(doc, os);
     s = read_all("test_009_print.out");
     all_ok &= expectString(test, s, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<car><model>Volvo</model></car>\n");
     free(s);
+    xmqSetAddDecl(os, false);
 
     // A file that cannot be written.
     xmqSetupPrintFile(os, "no_such_dir/test_009_print.out");

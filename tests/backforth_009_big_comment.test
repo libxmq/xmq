@@ -10,7 +10,6 @@ INPUT
 */
 alfa
 FIRST
-<?xml version="1.0" encoding="utf-8"?>
 <!--Some xml:
 <foo><!-␐-Information-␐->
 <![CDATA[albert <bar>-␐-␐-␐-␐-</bar> ]]>

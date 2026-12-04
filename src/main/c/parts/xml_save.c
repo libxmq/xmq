@@ -433,22 +433,26 @@ static void xml_save_cdata(XmlSaveCtxt *ctxt, const char *content)
     }
 }
 
-static void xml_save_doc_internal(XmlSaveCtxt *ctxt, XmlDom *dom, const char *encoding)
+static void xml_save_doc_internal(XmlSaveCtxt *ctxt, XmlDom *dom, const char *encoding, bool add_decl)
 {
-    const char *version = xml_dom_version(dom);
-    int standalone = xml_dom_standalone(dom);
-    xml_save_put(ctxt, "<?xml version=\"");
-    xml_save_put(ctxt, version ? version : "1.0");
-    xml_save_putc(ctxt, '"');
-    if (encoding)
+    if (add_decl)
     {
-        xml_save_put(ctxt, " encoding=\"");
-        xml_save_put(ctxt, encoding);
+        // The xml declaration, left out like libxml2 does with XML_SAVE_NO_DECL.
+        const char *version = xml_dom_version(dom);
+        int standalone = xml_dom_standalone(dom);
+        xml_save_put(ctxt, "<?xml version=\"");
+        xml_save_put(ctxt, version ? version : "1.0");
         xml_save_putc(ctxt, '"');
+        if (encoding)
+        {
+            xml_save_put(ctxt, " encoding=\"");
+            xml_save_put(ctxt, encoding);
+            xml_save_putc(ctxt, '"');
+        }
+        if (standalone == 0) xml_save_put(ctxt, " standalone=\"no\"");
+        else if (standalone == 1) xml_save_put(ctxt, " standalone=\"yes\"");
+        xml_save_put(ctxt, "?>\n");
     }
-    if (standalone == 0) xml_save_put(ctxt, " standalone=\"no\"");
-    else if (standalone == 1) xml_save_put(ctxt, " standalone=\"yes\"");
-    xml_save_put(ctxt, "?>\n");
 
     for (const XMQNode *c = xml_node_first_child(xml_dom_document(dom)); c; c = xml_node_next(c))
     {
@@ -473,7 +477,7 @@ static void xml_save_node_internal(XmlSaveCtxt *ctxt, const XMQNode *cur)
         case XML_DOM_DOCUMENT:
         {
             XmlDom *dom = xml_node_dom(cur);
-            xml_save_doc_internal(ctxt, dom, xml_dom_encoding(dom));
+            xml_save_doc_internal(ctxt, dom, xml_dom_encoding(dom), true);
             break;
         }
         case XML_DOM_DTD:
@@ -736,7 +740,7 @@ static void xml_save_xhtml_node(XmlSaveCtxt *ctxt, const XMQNode *cur, const cha
         case XML_DOM_DOCUMENT:
         {
             XmlDom *dom = xml_node_dom(cur);
-            xml_save_doc_internal(ctxt, dom, encoding);
+            xml_save_doc_internal(ctxt, dom, encoding, true);
             break;
         }
         case XML_DOM_DTD:
@@ -1032,11 +1036,11 @@ bool xml_save_transcode(MemBuffer *out, const char *utf8, size_t len, const char
     return true;
 }
 
-void xml_save_doc_to(MemBuffer *mb, XmlDom *dom, const char *encoding, bool format)
+void xml_save_doc_to(MemBuffer *mb, XmlDom *dom, const char *encoding, bool format, bool add_decl)
 {
     if (!encoding) encoding = xml_dom_encoding(dom);
     XmlSaveCtxt ctxt = { mb, 0, format ? 1 : 0, encoding == NULL };
-    xml_save_doc_internal(&ctxt, dom, encoding);
+    xml_save_doc_internal(&ctxt, dom, encoding, add_decl);
 }
 
 void xml_save_node_to(MemBuffer *mb, const XMQNode *node, int level, bool format)
@@ -1055,10 +1059,10 @@ static char *xml_save_finish(MemBuffer *mb, size_t *out_len)
     return free_membuffer_but_return_trimmed_content(mb);
 }
 
-char *xml_save_doc(XmlDom *dom, const char *encoding, bool format, size_t *out_len)
+char *xml_save_doc(XmlDom *dom, const char *encoding, bool format, bool add_decl, size_t *out_len)
 {
     MemBuffer *mb = new_membuffer();
-    xml_save_doc_to(mb, dom, encoding, format);
+    xml_save_doc_to(mb, dom, encoding, format, add_decl);
     return xml_save_finish(mb, out_len);
 }
 

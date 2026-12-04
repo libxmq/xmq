@@ -911,9 +911,14 @@ void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format)
     os->output_format = output_format;
 }
 
+void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl)
+{
+    os->add_decl = add_decl;
+}
+
 void xmqSetOmitDecl(XMQOutputSettings *os, bool omit_decl)
 {
-    os->omit_decl = omit_decl;
+    os->add_decl = !omit_decl;
 }
 
 void xmqSetRenderFormat(XMQOutputSettings *os, XMQRenderFormat render_to)
@@ -3581,7 +3586,7 @@ void xmq_print_xml(XMQDoc *doq, XMQOutputSettings *output_settings)
     xmq_fixup_html_before_writeout(doq);
 
     size_t size = 0;
-    char *buffer = xml_save_doc(doq->dom_, "utf-8", false, &size);
+    char *buffer = xml_save_doc(doq->dom_, "utf-8", false, output_settings->add_decl, &size);
 
     // Through the content writer, so the output goes to memory, a file or stdout.
     if (size > 0 && output_settings->content.write) output_settings->content.write(output_settings->content.writer_state, buffer, buffer + size);
@@ -3942,12 +3947,8 @@ static void xmq_print_dispatch(XMQDoc *doq, XMQOutputSettings *output_settings)
         *output_settings->output_buffer_stop = buffer+size-1;
         if (output_settings->output_skip)
         {
+            // Nothing is skipped, the xml declaration is only printed when asked for.
             *output_settings->output_skip = 0;
-            if (output_settings->output_format == XMQ_CONTENT_XML && output_settings->omit_decl)
-            {
-                // Skip <?xml version="1.0" encoding="utf-8"?>\n
-                *output_settings->output_skip = 39;
-            }
         }
     }
 }

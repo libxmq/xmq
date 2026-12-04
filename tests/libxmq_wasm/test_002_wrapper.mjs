@@ -344,8 +344,12 @@ async function test(kind, x)
         compact(os);
         x.xmqSetupPrintFile(os, file);
         x.xmqPrint(ns, os);
-        x.xmqFreeOutputSettings(os);
         eq(kind + " xmqSetupPrintFile", fs.readFileSync(file, "utf8"),
+           '<a xmlns:q1="urn:p" xmlns:q="urn:q"><q1:b>1</q1:b><q:c>2</q:c></a>\n');
+        x.xmqSetAddDecl(os, true);
+        x.xmqPrint(ns, os);
+        x.xmqFreeOutputSettings(os);
+        eq(kind + " xmqSetAddDecl", fs.readFileSync(file, "utf8"),
            '<?xml version="1.0" encoding="utf-8"?>\n<a xmlns:q1="urn:p" xmlns:q="urn:q"><q1:b>1</q1:b><q:c>2</q:c></a>\n');
         fs.rmSync(file);
         for (const d of [e, part, w, ns]) x.xmqFreeDoc(d);

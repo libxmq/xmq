@@ -129,7 +129,7 @@ static void test_file(const char *file, const char *buf, size_t len, int options
             int el = 0;
             xmlDocDumpMemoryEnc(doc, &e, &el, "utf-8");
             size_t gl = 0;
-            char *g = xml_save_doc(dom, "utf-8", false, &gl);
+            char *g = xml_save_doc(dom, "utf-8", false, true, &gl);
             differs = !((size_t)el == gl && !memcmp(e, g, gl));
             xmlFree(e);
             free(g);
@@ -154,7 +154,7 @@ static void test_file(const char *file, const char *buf, size_t len, int options
         int expected_len = 0;
         xmlDocDumpMemoryEnc(doc, &expected, &expected_len, "utf-8");
         size_t got_len = 0;
-        char *got = xml_save_doc(dom, "utf-8", false, &got_len);
+        char *got = xml_save_doc(dom, "utf-8", false, true, &got_len);
         if ((size_t)expected_len == got_len && !memcmp(expected, got, got_len))
         {
             same_++;

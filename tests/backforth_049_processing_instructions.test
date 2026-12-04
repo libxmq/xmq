@@ -7,7 +7,6 @@ root {
     x = 1
 }
 FIRST
-<?xml version="1.0" encoding="utf-8"?>
 <?pi 1?>
 <root><?inner a b?><x>1</x></root>
 SECOND

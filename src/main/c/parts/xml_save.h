@@ -42,10 +42,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<stddef.h>
 
 /** Serialize the document. encoding NULL means use the dom's encoding; if that is NULL too,
-    no encoding is declared and all non-ascii characters are written as character references. */
-void xml_save_doc_to(MemBuffer *mb, XmlDom *dom, const char *encoding, bool format);
+    no encoding is declared and all non-ascii characters are written as character references.
+    The xml declaration <?xml version="1.0" encoding="..."?> is written only if add_decl is true. */
+void xml_save_doc_to(MemBuffer *mb, XmlDom *dom, const char *encoding, bool format, bool add_decl);
 /** Same as xml_save_doc_to but returns a malloced zero terminated string, length in *out_len (may be NULL). */
-char *xml_save_doc(XmlDom *dom, const char *encoding, bool format, size_t *out_len);
+char *xml_save_doc(XmlDom *dom, const char *encoding, bool format, bool add_decl, size_t *out_len);
 
 /** Serialize a node and its subtree (UTF-8, no xml declaration). */
 void xml_save_node_to(MemBuffer *mb, const XMQNode *node, int level, bool format);

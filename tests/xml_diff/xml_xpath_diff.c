@@ -571,7 +571,7 @@ static void test_expanded(const char *file, const char *buf, size_t len)
         int el = 0;
         xmlDocDumpMemoryEnc(doc, &e, &el, "utf-8");
         size_t gl = 0;
-        char *g = xml_save_doc(dom, "utf-8", false, &gl);
+        char *g = xml_save_doc(dom, "utf-8", false, true, &gl);
         bool same = (size_t)el == gl && !memcmp(e, g, gl);
         xmlFree(e);
         free(g);

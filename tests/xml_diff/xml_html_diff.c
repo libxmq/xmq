@@ -151,7 +151,7 @@ static void test_file(const char *file, const char *buf, size_t len, int noblank
     xmlChar *x = NULL;
     int xl = 0;
     xmlDocDumpMemoryEnc(doc, &x, &xl, "utf-8");
-    got = xml_save_doc(dom, "utf-8", false, &got_len);
+    got = xml_save_doc(dom, "utf-8", false, true, &got_len);
     compare(noblanks ? "xml-noblanks" : "xml", file, (const char*)x, (size_t)xl, got, got_len);
     free(got);
     xmlFree(x);

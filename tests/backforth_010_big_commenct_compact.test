@@ -12,7 +12,6 @@ foo {
 FIRST
 /*Some xml:*/*<foo><!--Information-->*/*<![CDATA[albert <bar>-----</bar> ]]>*/*Some xmq:*/*foo {*/*    // Information*/*    CDATA = '<![CDATA[albert]]>'*/*}*/alfa
 SECOND
-<?xml version="1.0" encoding="utf-8"?>
 <!--Some xml:
 <foo><!-␐-Information-␐->
 <![CDATA[albert <bar>-␐-␐-␐-␐-</bar> ]]>

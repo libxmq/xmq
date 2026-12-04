@@ -51,6 +51,7 @@ public class OutputSettings
     private boolean htmq_;
     private boolean prefer_double_quotes_;
     private boolean no_trim_;
+    private boolean add_decl_;
 
     /**
      * Create default output settings.
@@ -242,6 +243,29 @@ public class OutputSettings
     public boolean noTrim()
     {
         return no_trim_;
+    }
+
+    /**
+     * Set if the xml declaration {@code <?xml version="1.0" encoding="utf-8"?>} should be
+     * printed by toXML (the {@code --add-decl} option of to-xml). The default is to leave
+     * it out, like the C xmqSetAddDecl.
+     *
+     * @param a If true, then print the xml declaration.
+     * @return this {@code OutputSettings} instance, for method chaining
+     */
+    public OutputSettings setAddDecl(boolean a)
+    {
+        add_decl_ = a;
+        return this;
+    }
+
+    /**
+     * Returns the previously set add-decl setting.
+     * @return the add-decl setting
+     */
+    public boolean addDecl()
+    {
+        return add_decl_;
     }
 
 

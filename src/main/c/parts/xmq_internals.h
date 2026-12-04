@@ -184,7 +184,7 @@ struct XMQOutputSettings
 {
     int  add_indent;
     bool compact;
-    bool omit_decl;
+    bool add_decl; // If true, then print the <?xml ...?> declaration when printing xml.
     XMQColorMode color_mode;
     bool truecolor;
     bool prefer_double_quotes;

@@ -216,8 +216,8 @@ one-line form.
 .TP
 .BR "to-xml" " [options]"
 Write the document out as xml.
-The \fB<?xml ...?>\fP declaration is included by default; use
-\fB\-o\fP (or \fB\-\-omit-decl\fP) to suppress it.
+The \fB<?xml ...?>\fP declaration is left out by default; use
+\fB\-\-add-decl\fP to include it.
 
 .TP
 .BR "to-html" " [options]"
@@ -515,8 +515,13 @@ default.
 (to-*/render-*) Do not write a trailing newline.
 
 .TP
+.BR \-\-add-decl
+(to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
+
+.TP
 .BR \-o ", " \-\-omit-decl
-(to-xml only) Omit the leading \fB<?xml ...?>\fP declaration line.
+(to-xml only) Leave out the \fB<?xml ...?>\fP declaration, which is the default;
+kept for old scripts.
 
 .TP
 .BR \-\-indent=NUM

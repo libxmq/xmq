@@ -234,7 +234,7 @@ static int test_file(const char *file, int options)
     int expected_len = 0;
     xmlDocDumpMemoryEnc(doc, &expected, &expected_len, "utf-8");
     size_t got_len = 0;
-    char *got = xml_save_doc(dom, "utf-8", false, &got_len);
+    char *got = xml_save_doc(dom, "utf-8", false, true, &got_len);
     if ((size_t)expected_len != got_len || memcmp(expected, got, got_len))
     {
         show_diff("doc", file, (const char*)expected, got);
@@ -245,7 +245,7 @@ static int test_file(const char *file, int options)
 
     // Also the formatted dump.
     xmlDocDumpFormatMemoryEnc(doc, &expected, &expected_len, "utf-8", 1);
-    got = xml_save_doc(dom, "utf-8", true, &got_len);
+    got = xml_save_doc(dom, "utf-8", true, true, &got_len);
     if ((size_t)expected_len != got_len || memcmp(expected, got, got_len))
     {
         show_diff("formatted doc", file, (const char*)expected, got);

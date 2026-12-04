@@ -38,7 +38,7 @@ if [ "$ENGINE" = "yaep" ]; then SECOND=3; fi
 
 # A file ending with .xml gets the trace as xml.
 $PROG --traceixml="$OUTPUT/trace.xml" "$OUTPUT/formula.ixml" -i '1+2*3+4' > /dev/null || fail "parse failed (xml)"
-head -c 5 "$OUTPUT/trace.xml" | grep -q '<?xml' || fail "trace.xml is not xml"
+head -c 6 "$OUTPUT/trace.xml" | grep -q '<trace' || fail "trace.xml is not xml"
 
 # Every tree node marks an item as used in the web page.
 $PROG "$OUTPUT/trace.xmq" transform library/xmq-utils/render-trace-to-html.xslq to-html > "$OUTPUT/trace.html" || fail "html render failed"
