@@ -1,4 +1,4 @@
-{ v2a The xmq language in ixml.
+{ v2c The xmq language in ixml.
   by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
   Rewritten with the not operator ! and greedy tokens, so that the grammar
@@ -48,8 +48,8 @@ name = ['a'-'z'; 'A'-'Z'; '_'], -namechar*, !namechar.
 -namechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
 
 { A text value runs to whitespace or one of ( ) { } ' ". It cannot start with
-  & = // or /* }
-text = !'//', !'/*', ~['&'; '='; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
+  & = < // or /*, since < would be confused with embedded xml. }
+text = !'//', !'/*', ~['&'; '='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
        safe*, !safe.
 -safe = ~[' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'].
 
@@ -125,8 +125,11 @@ doctype = -'!DOCTYPE', ws, -'=', ws, -value.
 pi = -'?', @piname>name, ws, -'=', ws, -value.
 piname = -namechar+, !namechar.
 
-{ An embedded xml fragment, the text is the raw xml. }
-xml = xelement.
+{ An embedded xml fragment, the text is the raw xml. Comments, processing instructions
+  (the xml declaration too) and a doctype may come before its element. }
+xml = (xprolog, xs)*, xelement.
+-xprolog = xcomment | xpi | xdoctype.
+-xdoctype = '<!DOCTYPE', ~['>'; '[']*, ('[', ~[']']*, ']', xs)?, '>'.
 -xelement = '<', xname, xattr*, xs, ('/>' | '>', xcontent*, '</', xname, xs, '>').
 -xattr = xs, xname, xs, '=', xs, ('"', ~['"']*, '"' | "'", ~["'"]*, "'").
 -xcontent = ~['<']+, !~['<'] | xelement | xcomment | xcdata | xpi.

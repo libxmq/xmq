@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-02T17:59:31Z)
+library(created = 2026-12-04T00:02:20Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -291,10 +291,10 @@ library(created = 2026-12-02T17:59:31Z)
                           xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/xmq.ixml
-         size        = 6762
-         sha256      = e4170038ed010eb9f7e2e1e3121fbed65d8991d76ffc2ff96a209b8c00f0b41a
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 2a
+         size        = 7044
+         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
+         mtime       = 2026-12-04T00:02:18Z
+         version     = 2c
          summary     = 'The xmq language in ixml.'
          description = 'The xmq language in ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
@@ -344,10 +344,10 @@ library(created = 2026-12-02T17:59:31Z)
                         output as marker elements in the namespace https://libxmq.org/xmq/markers
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = core/xmq_v2.ixml
-         size        = 6762
-         sha256      = e4170038ed010eb9f7e2e1e3121fbed65d8991d76ffc2ff96a209b8c00f0b41a
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 2a
+         size        = 7044
+         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
+         mtime       = 2026-12-04T00:02:18Z
+         version     = 2c
          summary     = 'The xmq language in ixml.'
          description = 'The xmq language in ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
@@ -469,6 +469,39 @@ library(created = 2026-12-02T17:59:31Z)
                         xml, empty texts, unused namespace declarations, undeclared prefixes) is
                         output as marker elements in the namespace https://libxmq.org/xmq/markers
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
+    file(path        = core/xmq_v2c.ixml
+         size        = 7044
+         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
+         mtime       = 2026-12-04T00:02:18Z
+         version     = 2c
+         summary     = 'The xmq language in ixml.'
+         description = 'The xmq language in ixml.
+                        by Fredrik Öhrström (c) 2024-2026 spdx: MIT
+
+                        Rewritten with the not operator ! and greedy tokens, so that the grammar
+                        has a single parse and works with the LL(*) parser generator. A greedy
+                        token ends with !c where c is a rule that matches one character, eg
+                        name = ..., -namechar*, !namechar.
+
+                        The parse tree is turned into the xml dom of the xmq document by xmq.xslq:
+
+                            xmq xmq.ixml input.xmq transform xmq.xslq
+
+                        gives the same document as xmq input.xmq. The tree:
+
+                            xmq { node* }
+                            node = element(name) { attributes? children? }
+                                 | keyvalue(name) { attributes? value }
+                                 | quote | entity | comment { part+ } | line_comment
+                                 | doctype { value } | pi(name) { value } | xml
+                            attributes { attr(name) { value? }* }
+                            children { node* }
+                            value = text | quote | entity | compound { (quote | entity)* }
+
+                        Quotes, comments and texts keep their raw content (without the quote
+                        chars and comment markers), the incidental indentation is removed by
+                        xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
+                        eg nbsp or #10.')
     file(path        = data/csv.ixml
          size        = 290
          sha256      = 242304252c9b25ae494129783c7391aca8ef41c46d7bb4a3a30ea1b43658ad90
