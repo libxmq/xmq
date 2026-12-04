@@ -339,5 +339,6 @@ selected document node, like C, instead of the document node itself.
 
 ## 2026-12-04: the xml declaration is only printed when asked for
 
-`to-xml` leaves out `<?xml ...?>` unless `--add-decl` is given (D76). The xml printer got a
-flag for it, which replaces the cut of the first 39 bytes that broke other declarations.
+`to-xml` leaves out `<?xml ...?>` unless `--add-decl` is given (D76), and `--omit-decl` is
+removed. The xml printer got a flag for it, which replaces the cut of the first 39 bytes
+that broke other declarations.

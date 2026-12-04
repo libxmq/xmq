@@ -1276,15 +1276,6 @@ void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format);
 void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl);
 
 /**
-   Deprecated, the xml declaration is left out by default, use xmqSetAddDecl.
-   The same as xmqSetAddDecl(os, !omit_decl).
-
-   @param os The output settings to modify.
-   @param omit_decl If true do not print the xml declaration.
-*/
-void xmqSetOmitDecl(XMQOutputSettings *os, bool omit_decl);
-
-/**
    Set how xmq output is rendered: plain, or colorized for the terminal, html, htmq or tex.
 
    @param os The output settings to modify.
@@ -1371,16 +1362,6 @@ void xmqSetupPrintFileDescriptor(XMQOutputSettings *ps, int fd);
    @param stop Receives the end of the output.
 */
 void xmqSetupPrintMemory(XMQOutputSettings *ps, char **start, char **stop);
-
-/**
-   Deprecated, the number of leading bytes of the memory output to skip is always 0 now
-   that the xml declaration is only printed when asked for (xmqSetAddDecl). Used together
-   with xmqSetupPrintMemory.
-
-   @param ps The output settings to modify.
-   @param skip Receives the number of bytes to skip.
-*/
-void xmqSetupPrintSkip(XMQOutputSettings *ps, size_t *skip);
 
 /**
    Print the document according to the output settings.

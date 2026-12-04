@@ -202,7 +202,6 @@ interface PrintMemory
 {
     cells: number; // char *start, char *stop
     output: XMQOut<string | null>;
-    skip: { cell: number, out: XMQOut<number> } | null;
 }
 
 // The memory outputs of the output settings. The settings are found again after a print
@@ -218,7 +217,7 @@ function printMemoryOf(os: XMQOutputSettings): PrintMemory
         const cells = u32(m._malloc(8));
         poke32(cells, 0);
         poke32(cells + 4, 0);
-        pm = { cells, output: { value: null }, skip: null };
+        pm = { cells, output: { value: null } };
         printMemories.set(os, pm);
         const self = pm;
         keep(os, "printMemory", () =>
@@ -226,7 +225,6 @@ function printMemoryOf(os: XMQOutputSettings): PrintMemory
             const start = peekPtr(self.cells);
             if (start !== 0) wasm()._free(start);
             wasm()._free(self.cells);
-            if (self.skip !== null) wasm()._free(self.skip.cell);
         });
     }
     return pm;
@@ -246,22 +244,6 @@ export function printMemory(os: XMQOutputSettings, output: XMQOut<string | null>
 export function printMemoryStop(os: XMQOutputSettings): number
 {
     return printMemoryOf(os).cells + 4;
-}
-
-/** The size_t *skip of xmqSetupPrintSkip. @internal */
-export function printSkip(os: XMQOutputSettings, out: XMQOut<number>): number
-{
-    ptr(os, XMQOutputSettings, "ps");
-    if (out === null || typeof out !== "object") throw new TypeError("libxmq: the skip is not an XMQOut, eg { value: 0 }");
-    const pm = printMemoryOf(os);
-    if (pm.skip === null)
-    {
-        const cell = u32(wasm()._malloc(4));
-        poke32(cell, 0);
-        pm.skip = { cell, out };
-    }
-    pm.skip.out = out;
-    return pm.skip.cell;
 }
 
 /** After a print: move the printed text of the memory outputs of the arguments into their XMQOut. @internal */
@@ -290,7 +272,6 @@ function harvest(os: XMQOutputSettings)
         wasm()._free(start);
         poke32(pm.cells, 0);
         poke32(pm.cells + 4, 0);
-        if (pm.skip !== null) pm.skip.out.value = peekPtr(pm.skip.cell);
     }
 }
 

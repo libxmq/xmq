@@ -39,19 +39,19 @@ echo '<r a="1" b="2"><x>1</x><x>2</x><y><x>3</x></y></r>' > $OUTPUT/doc.xml
 
 check "elements" '<x>1</x>
 <x>2</x>
-<x>3</x>' $OUTPUT/doc.xml select //x to-xml --omit-decl
+<x>3</x>' $OUTPUT/doc.xml select //x to-xml
 
 check "attributes" '<a>1</a>
-<b>2</b>' $OUTPUT/doc.xml select '/r/@*' to-xml --omit-decl
+<b>2</b>' $OUTPUT/doc.xml select '/r/@*' to-xml
 
 check "nested" '<r a="1" b="2"/>
 <x>1</x>
 <x>2</x>
 <y/>
-<x>3</x>' $OUTPUT/doc.xml select '//*' to-xml --omit-decl
+<x>3</x>' $OUTPUT/doc.xml select '//*' to-xml
 
 check "element and its attribute" '<r b="2"><x>1</x><x>2</x><y><x>3</x></y></r>
-<a>1</a>' $OUTPUT/doc.xml select '/r | /r/@a' to-xml --omit-decl
+<a>1</a>' $OUTPUT/doc.xml select '/r | /r/@a' to-xml
 
 # The document node gives its top nodes (comments and pis too), not a document in the
 # document, and a selected descendant is taken out of it.

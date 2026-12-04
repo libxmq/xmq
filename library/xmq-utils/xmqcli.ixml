@@ -1,4 +1,4 @@
-{ v2a The xmq command line.
+{ v2b The xmq command line.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   The command line arguments (argv) are joined into a single line, which is
@@ -95,16 +95,16 @@ xsl = 'xsl'.
 helpname = 'help'.
 xslarg = fchar+.
 
-{ Command options: --name --name=value, the short aliases -c -n -p -o which
+{ Command options: --name --name=value, the short aliases -c -n -p which
   are given their long names, and other short options -x which keep their
   letters as name. }
 -copts = (s, coption>option)*.
 coption = -'--', @name, (-'=', @optvalue>value)?
         | @cshort>name
         | -'-', @cother>name.
-cshort = -'-', (-'c', +'compact' | -'n', +'no-final-nl' | -'p', +'pretty' | -'o', +'omit-decl').
-cother = ~['c'; 'n'; 'p'; 'o'; '-'; ' '; #9; #a; #d], schar*
-       | ['c'; 'n'; 'p'; 'o'], schar+.
+cshort = -'-', (-'c', +'compact' | -'n', +'no-final-nl' | -'p', +'pretty').
+cother = ~['c'; 'n'; 'p'; '-'; ' '; #9; #a; #d], schar*
+       | ['c'; 'n'; 'p'], schar+.
 
 { The options of name2, where --with-file=FILE and --with-text-file=FILE
   replace the second argument. }

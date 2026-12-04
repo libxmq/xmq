@@ -213,7 +213,6 @@ struct XMQOutputSettings
     MemBuffer *output_buffer;
     char **output_buffer_start;
     char **output_buffer_stop;
-    size_t *output_skip;
 
     const char *indentation_space; // If NULL use " " can be replaced with any other string.
     const char *explicit_space; // If NULL use " " can be replaced with any other string.

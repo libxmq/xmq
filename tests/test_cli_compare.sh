@@ -104,7 +104,7 @@ cmp1 --text "$O/t.txt" quote-c --add-nl to-text
 cmp1 --text "$O/q.txt" unquote-c to-text
 cmp1 "$O/a.xmq" to-xmq --indent=2
 cmp1 "$O/a.xmq" to-xmq --indent=0
-cmp1 "$O/a.xmq" to-xml -o
+cmp1 "$O/a.xmq" to-xml --add-decl
 cmp1 "$O/a.xmq" to-xmq -c -n
 cmp1 "$O/a.xmq" to-htmq
 cmp1 "$O/a.xmq" no-output

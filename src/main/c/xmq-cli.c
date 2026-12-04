@@ -965,13 +965,6 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
             command->add_decl = true;
             return true;
         }
-        if (!strcmp(arg, "-o") ||
-            !strcmp(arg, "--omit-decl"))
-        {
-            // The xml declaration is left out by default, the option is kept for old scripts.
-            command->add_decl = false;
-            return true;
-        }
     }
 
     if (group == XMQ_CLI_CMD_GROUP_QUOTE)

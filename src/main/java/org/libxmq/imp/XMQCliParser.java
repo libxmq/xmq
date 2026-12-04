@@ -242,30 +242,30 @@ public final class XMQCliParser
     private static final long[] A18 = { 0L, 72057594037927936L };
     private static final int[] S19 = ints("37,37");
     private static final long[] A19 = { 0L, 2251799813685248L };
-    private static final int[] S20 = ints("0,8,b,c,e,v,x,18,1a,2q,2s,31,35,16nz,188w,nvnj");
-    private static final long[] A20 = { -35188667065857L, -492615568982017L };
-    private static final int[] S21 = ints("2r,2r,32,34");
-    private static final long[] A21 = { 0L, 492615568982016L };
+    private static final int[] S20 = ints("0,8,b,c,e,v,x,18,1a,2q,2s,31,33,33,35,16nz,188w,nvnj");
+    private static final long[] A20 = { -35188667065857L, -351878080626689L };
+    private static final int[] S21 = ints("2r,2r,32,32,34,34");
+    private static final long[] A21 = { 0L, 351878080626688L };
     private static final int[] S22 = ints("2r,2r");
     private static final long[] A22 = { 0L, 34359738368L };
     private static final int[] S23 = ints("32,32");
     private static final long[] A23 = { 0L, 70368744177664L };
-    private static final int[] S24 = ints("33,33");
-    private static final long[] A24 = { 0L, 140737488355328L };
-    private static final int[] S25 = ints("1p,1p");
-    private static final long[] A25 = { 2305843009213693952L, 0L };
-    private static final int[] S26 = ints("1t,2i,2p,3e");
-    private static final long[] A26 = { 0L, 576460743847706622L };
-    private static final int[] S27 = ints("19,19,1c,1l,1t,2i,2n,2n,2p,3e");
-    private static final long[] A27 = { 287984085547089920L, 576460745995190270L };
-    private static final int[] S28 = ints("9,a,d,d,w,w,1p,1p,nvnk,nvnk");
-    private static final long[] A28 = { 2305843013508670976L, 0L };
-    private static final int[] S29 = ints("1a,1b,1m,1m");
-    private static final long[] A29 = { 288441482384244736L, 0L };
-    private static final int[] S30 = ints("0,8,b,c,e,v,x,19,1c,1l,1n,16nz,188w,nvnj");
-    private static final long[] A30 = { -288441486679221761L, -1L };
-    private static final int[] S31 = ints("0,8,b,c,e,v,x,x,z,12,14,18,1c,1l,1n,16nz,188w,nvnj");
-    private static final long[] A31 = { -288477237986993665L, -1L };
+    private static final int[] S24 = ints("1p,1p");
+    private static final long[] A24 = { 2305843009213693952L, 0L };
+    private static final int[] S25 = ints("1t,2i,2p,3e");
+    private static final long[] A25 = { 0L, 576460743847706622L };
+    private static final int[] S26 = ints("19,19,1c,1l,1t,2i,2n,2n,2p,3e");
+    private static final long[] A26 = { 287984085547089920L, 576460745995190270L };
+    private static final int[] S27 = ints("9,a,d,d,w,w,1p,1p,nvnk,nvnk");
+    private static final long[] A27 = { 2305843013508670976L, 0L };
+    private static final int[] S28 = ints("1a,1b,1m,1m");
+    private static final long[] A28 = { 288441482384244736L, 0L };
+    private static final int[] S29 = ints("0,8,b,c,e,v,x,19,1c,1l,1n,16nz,188w,nvnj");
+    private static final long[] A29 = { -288441486679221761L, -1L };
+    private static final int[] S30 = ints("0,8,b,c,e,v,x,x,z,12,14,18,1c,1l,1n,16nz,188w,nvnj");
+    private static final long[] A30 = { -288477237986993665L, -1L };
+    private static final int[] S31 = ints("33,33");
+    private static final long[] A31 = { 0L, 140737488355328L };
     private static final int[] S32 = ints("2p,2p");
     private static final long[] A32 = { 0L, 8589934592L };
     private static final int[] S33 = ints("2s,2s");
@@ -366,10 +366,10 @@ public final class XMQCliParser
     private static final int[][] D37 = dfa("-1,9,a,1,d,d,1,w,w,1,nvnk,nvnk,2;-1,0,8,2,9,a,1,b,c,2,d,d,1,e,v,2,w,w,1,x,18,2,19,19,3,1a,16nz,2,188w,nvnk,2;1;-1,0,8,4,9,a,2,b,c,4,d,d,2,e,v,4,w,w,2,x,18,4,19,19,5,1a,16nz,4,188w,nvnj,4,nvnk,nvnk,2;0;-1,9,a,2,d,d,2,w,w,2,1t,2i,4,2p,3e,4");
 
     // The lookahead dfa of coption.
-    private static final int[][] D39 = dfa("-1,19,19,1;-1,0,8,2,b,c,2,e,v,2,x,18,2,19,19,3,1a,2q,2,2r,2r,4,2s,31,2,32,32,4,33,33,4,34,34,4,35,16nz,2,188w,nvnj,2;2;0;-1,0,8,2,9,a,5,b,c,2,d,d,5,e,v,2,w,w,5,x,16nz,2,188w,nvnj,2,nvnk,nvnk,5;1");
+    private static final int[][] D39 = dfa("-1,19,19,1;-1,0,8,2,b,c,2,e,v,2,x,18,2,19,19,3,1a,2q,2,2r,2r,4,2s,31,2,32,32,4,33,33,2,34,34,4,35,16nz,2,188w,nvnj,2;2;0;-1,0,8,2,9,a,5,b,c,2,d,d,5,e,v,2,w,w,5,x,16nz,2,188w,nvnj,2,nvnk,nvnk,5;1");
 
     // The lookahead dfa of cother.
-    private static final int[][] D40 = dfa("-1,0,8,1,b,c,1,e,v,1,x,18,1,1a,2q,1,2r,2r,2,2s,31,1,32,34,2,35,16nz,1,188w,nvnj,1;0;1");
+    private static final int[][] D40 = dfa("-1,0,8,1,b,c,1,e,v,1,x,18,1,1a,2q,1,2r,2r,2,2s,31,1,32,32,2,33,33,1,34,34,2,35,16nz,1,188w,nvnj,1;0;1");
 
     // The lookahead dfa of /92.
     private static final int[][] D42 = dfa("-1,0,8,1,9,a,2,b,c,1,d,d,2,e,v,1,w,w,2,x,16nz,1,188w,nvnj,1,nvnk,nvnk,2;0;1");
@@ -378,7 +378,7 @@ public final class XMQCliParser
     private static final int[][] D44 = dfa("-1,0,8,1,9,a,2,b,c,1,d,d,2,e,v,1,w,w,2,x,16nz,1,188w,nvnj,1,nvnk,nvnk,2;0;1");
 
     // The lookahead dfa of /90.
-    private static final int[][] D46 = dfa("-1,2r,2r,1,32,32,2,33,33,3,34,34,4;0;1;3;2");
+    private static final int[][] D46 = dfa("-1,2r,2r,1,32,32,2,34,34,3;0;1;2");
 
     // The lookahead dfa of /89.
     private static final int[][] D47 = dfa("-1,9,a,1,d,d,1,w,w,1,1p,1p,2,3c,3c,1,nvnk,nvnk,1;1;0");
@@ -1179,7 +1179,7 @@ public final class XMQCliParser
         {
         case 0:
         {
-            if (!inset(S20, A20, peek(pos))) return fail("cother", "not #9-#a, #d, space, '-', 'c', 'n'-'p', #d800-#dfff");
+            if (!inset(S20, A20, peek(pos))) return fail("cother", "not #9-#a, #d, space, '-', 'c', 'n', 'p', #d800-#dfff");
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_91(elem, attr)) return false; // /91
@@ -1187,7 +1187,7 @@ public final class XMQCliParser
         }
         case 1:
         {
-            if (!inset(S21, A21, peek(pos))) return fail("cother", "'c', 'n'-'p'");
+            if (!inset(S21, A21, peek(pos))) return fail("cother", "'c', 'n', 'p'");
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_93(elem, attr)) return false; // /93
@@ -1294,13 +1294,6 @@ public final class XMQCliParser
             text(elem, attr, "pretty");
             return true;
         }
-        case 3:
-        {
-            if (!inset(S24, A24, peek(pos))) return fail("cshort", "'o'");
-            pos++;
-            text(elem, attr, "omit-decl");
-            return true;
-        }
         default:
             return fail("cshort", null);
         }
@@ -1328,7 +1321,7 @@ public final class XMQCliParser
     // /88
     private boolean eat_88(XmlElement elem, StringBuilder attr)
     {
-        if (!inset(S25, A25, peek(pos))) return fail("coption", "'='");
+        if (!inset(S24, A24, peek(pos))) return fail("coption", "'='");
         pos++;
         if (attr != null) { if (!eat_optvalue(elem, attr)) return false; }
         else
@@ -1382,7 +1375,7 @@ public final class XMQCliParser
     // name
     private boolean eat_name(XmlElement elem, StringBuilder attr)
     {
-        if (!inset(S26, A26, peek(pos))) return fail("name", "'A'-'Z', 'a'-'z'");
+        if (!inset(S25, A25, peek(pos))) return fail("name", "'A'-'Z', 'a'-'z'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_102(elem, attr)) return false; // /102
@@ -1396,13 +1389,13 @@ public final class XMQCliParser
         for (;;)
         {
             int c = peek(pos);
-            if (inset(S27, A27, c))
+            if (inset(S26, A26, c))
             {
                 chr(elem, attr, c);
                 pos++;
                 continue;
             }
-            if (!inset(S28, A28, c)) return fail("name", null);
+            if (!inset(S27, A27, c)) return fail("name", null);
             return true;
         }
     }
@@ -1437,7 +1430,7 @@ public final class XMQCliParser
         case 2:
         {
             if (!eat_33(elem, attr)) return false; // /33
-            if (!inset(S29, A29, peek(pos))) return fail("file", "'.'-'/', ':'");
+            if (!inset(S28, A28, peek(pos))) return fail("file", "'.'-'/', ':'");
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_34(elem, attr)) return false; // /34
@@ -1522,7 +1515,7 @@ public final class XMQCliParser
     // plain
     private boolean eat_plain(XmlElement elem, StringBuilder attr)
     {
-        if (!inset(S30, A30, peek(pos))) return fail("plain", "not #9-#a, #d, space, '.'-'/', ':', #d800-#dfff");
+        if (!inset(S29, A29, peek(pos))) return fail("plain", "not #9-#a, #d, space, '.'-'/', ':', #d800-#dfff");
         chr(elem, attr, in[pos]);
         pos++;
         return true;
@@ -1531,7 +1524,7 @@ public final class XMQCliParser
     // first
     private boolean eat_first(XmlElement elem, StringBuilder attr)
     {
-        if (!inset(S31, A31, peek(pos))) return fail("first", "not #9-#a, #d, space, '\"', #27, '-'-'/', ':', #d800-#dfff");
+        if (!inset(S30, A30, peek(pos))) return fail("first", "not #9-#a, #d, space, '\"', #27, '-'-'/', ':', #d800-#dfff");
         chr(elem, attr, in[pos]);
         pos++;
         return true;
@@ -1550,7 +1543,7 @@ public final class XMQCliParser
         if (!inset(S15, A15, peek(pos))) return fail("load", "'l'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("load", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("load", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S32, A32, peek(pos))) return fail("load", "'a'");
@@ -1621,8 +1614,8 @@ public final class XMQCliParser
     private boolean eat_94(XmlElement elem, StringBuilder attr)
     {
         if (!eat_s(elem, attr)) return false; // s
-        if (pos + 12 <= n && inset(S11, A11, in[pos + 0]) && inset(S11, A11, in[pos + 1]) && inset(S34, A34, in[pos + 2]) && inset(S35, A35, in[pos + 3]) && inset(S36, A36, in[pos + 4]) && inset(S13, A13, in[pos + 5]) && inset(S11, A11, in[pos + 6]) && inset(S37, A37, in[pos + 7]) && inset(S35, A35, in[pos + 8]) && inset(S15, A15, in[pos + 9]) && inset(S14, A14, in[pos + 10]) && inset(S25, A25, in[pos + 11])) return fail("ecopts", "not '-' '-' 'w' 'i' 't' 'h' '-' 'f' 'i' 'l' 'e' '='");
-        if (pos + 17 <= n && inset(S11, A11, in[pos + 0]) && inset(S11, A11, in[pos + 1]) && inset(S34, A34, in[pos + 2]) && inset(S35, A35, in[pos + 3]) && inset(S36, A36, in[pos + 4]) && inset(S13, A13, in[pos + 5]) && inset(S11, A11, in[pos + 6]) && inset(S36, A36, in[pos + 7]) && inset(S14, A14, in[pos + 8]) && inset(S18, A18, in[pos + 9]) && inset(S36, A36, in[pos + 10]) && inset(S11, A11, in[pos + 11]) && inset(S37, A37, in[pos + 12]) && inset(S35, A35, in[pos + 13]) && inset(S15, A15, in[pos + 14]) && inset(S14, A14, in[pos + 15]) && inset(S25, A25, in[pos + 16])) return fail("ecopts", "not '-' '-' 'w' 'i' 't' 'h' '-' 't' 'e' 'x' 't' '-' 'f' 'i' 'l' 'e' '='");
+        if (pos + 12 <= n && inset(S11, A11, in[pos + 0]) && inset(S11, A11, in[pos + 1]) && inset(S34, A34, in[pos + 2]) && inset(S35, A35, in[pos + 3]) && inset(S36, A36, in[pos + 4]) && inset(S13, A13, in[pos + 5]) && inset(S11, A11, in[pos + 6]) && inset(S37, A37, in[pos + 7]) && inset(S35, A35, in[pos + 8]) && inset(S15, A15, in[pos + 9]) && inset(S14, A14, in[pos + 10]) && inset(S24, A24, in[pos + 11])) return fail("ecopts", "not '-' '-' 'w' 'i' 't' 'h' '-' 'f' 'i' 'l' 'e' '='");
+        if (pos + 17 <= n && inset(S11, A11, in[pos + 0]) && inset(S11, A11, in[pos + 1]) && inset(S34, A34, in[pos + 2]) && inset(S35, A35, in[pos + 3]) && inset(S36, A36, in[pos + 4]) && inset(S13, A13, in[pos + 5]) && inset(S11, A11, in[pos + 6]) && inset(S36, A36, in[pos + 7]) && inset(S14, A14, in[pos + 8]) && inset(S18, A18, in[pos + 9]) && inset(S36, A36, in[pos + 10]) && inset(S11, A11, in[pos + 11]) && inset(S37, A37, in[pos + 12]) && inset(S35, A35, in[pos + 13]) && inset(S15, A15, in[pos + 14]) && inset(S14, A14, in[pos + 15]) && inset(S24, A24, in[pos + 16])) return fail("ecopts", "not '-' '-' 'w' 'i' 't' 'h' '-' 't' 'e' 'x' 't' '-' 'f' 'i' 'l' 'e' '='");
         if (attr != null) { if (!eat_coption(elem, attr)) return false; }
         else if (!eat_coption(element(elem, "option"), null)) return false;
         return true;
@@ -1640,7 +1633,7 @@ public final class XMQCliParser
             if (elem != null && elem.attribute("name") != null) return failDynamic("dynamic error D02: the attribute name occurs more than once on an element");
             if (elem != null) elem.setAttribute("name", v.toString());
         }
-        if (!inset(S25, A25, peek(pos))) return fail("withopt", "'='");
+        if (!inset(S24, A24, peek(pos))) return fail("withopt", "'='");
         pos++;
         if (attr != null) { if (!eat_optvalue(elem, attr)) return false; }
         else
@@ -2048,7 +2041,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name1", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name1", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name1", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         return true;
@@ -2105,7 +2098,7 @@ public final class XMQCliParser
         if (!inset(S37, A37, peek(pos))) return fail("name1", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name1", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name1", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S38, A38, peek(pos))) return fail("name1", "'r'");
@@ -2123,7 +2116,7 @@ public final class XMQCliParser
         if (!inset(S37, A37, peek(pos))) return fail("name1", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name1", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name1", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S38, A38, peek(pos))) return fail("name1", "'r'");
@@ -2258,10 +2251,10 @@ public final class XMQCliParser
         if (!inset(S38, A38, peek(pos))) return fail("name1", "'r'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name1", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name1", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name1", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name1", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S36, A36, peek(pos))) return fail("name1", "'t'");
@@ -2712,7 +2705,7 @@ public final class XMQCliParser
         if (!inset(S41, A41, peek(pos))) return fail("name0", "'u'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
@@ -2739,7 +2732,7 @@ public final class XMQCliParser
         if (!inset(S41, A41, peek(pos))) return fail("name0", "'u'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
@@ -2829,7 +2822,7 @@ public final class XMQCliParser
         if (!inset(S38, A38, peek(pos))) return fail("name0", "'r'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S34, A34, peek(pos))) return fail("name0", "'w'");
@@ -2901,13 +2894,13 @@ public final class XMQCliParser
         if (!inset(S23, A23, peek(pos))) return fail("name0", "'n'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S41, A41, peek(pos))) return fail("name0", "'u'");
@@ -2934,7 +2927,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S44, A44, peek(pos))) return fail("name0", "'k'");
@@ -3090,7 +3083,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3123,7 +3116,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3150,7 +3143,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3177,7 +3170,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3189,7 +3182,7 @@ public final class XMQCliParser
         if (!inset(S19, A19, peek(pos))) return fail("name0", "'s'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("name0", "'n'");
@@ -3204,7 +3197,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3231,7 +3224,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3258,7 +3251,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3282,7 +3275,7 @@ public final class XMQCliParser
         if (!inset(S36, A36, peek(pos))) return fail("name0", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!inset(S24, A24, peek(pos))) return fail("name0", "'o'");
+        if (!inset(S31, A31, peek(pos))) return fail("name0", "'o'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S11, A11, peek(pos))) return fail("name0", "'-'");
@@ -3704,7 +3697,7 @@ public final class XMQCliParser
     // /11
     private boolean eat_11(XmlElement elem, StringBuilder attr)
     {
-        if (!inset(S25, A25, peek(pos))) return fail("option", "'='");
+        if (!inset(S24, A24, peek(pos))) return fail("option", "'='");
         pos++;
         if (attr != null) { if (!eat_optvalue(elem, attr)) return false; }
         else

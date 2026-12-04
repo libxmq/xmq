@@ -30,7 +30,7 @@ IXML_NS = '{http://invisiblexml.org/NS}'
 
 def load(xmq, path):
     # The exit code is not checked, xmq exits with 1 for a document of a failed ixml parse.
-    out = subprocess.run([xmq, '--trim=none', path, 'to-xml', '--omit-decl'], capture_output=True)
+    out = subprocess.run([xmq, '--trim=none', path, 'to-xml'], capture_output=True)
     if not out.stdout.strip():
         return None
     try:

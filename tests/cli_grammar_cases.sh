@@ -30,7 +30,7 @@ check xmq\ help xmq\{command\(name=help\)\} help
 check xmq\ help\ to-xml xmq\{command\(name=help\)\{arg=to-xml\}\} help to-xml
 check xmq\ --help xmq\{option\(name=help\)\} --help
 check xmq\ -h xmq\{option\(name=help\)\} -h
-check xmq\ t.xml\ to-xml\ -o\ -n xmq\{file=t.xml\ command\(name=to-xml\)\{option\(name=omit-decl\)option\(name=no-final-nl\)\}\} t.xml to-xml -o -n
+check xmq\ t.xml\ to-xml\ --add-decl\ -n xmq\{file=t.xml\ command\(name=to-xml\)\{option\(name=add-decl\)option\(name=no-final-nl\)\}\} t.xml to-xml --add-decl -n
 check xmq\ \"my\ file.xml\"\ to-xmq xmq\{file=\'my\ file.xml\'command\(name=to-xmq\)\} my\ file.xml to-xmq
 check xmq\ t.xml\ save-to\ out.xmq xmq\{file=t.xml\ command\(name=save-to\)\{arg=out.xmq\}\} t.xml save-to out.xmq
 check xmq\ t.xml\ validate\ --silent\ schema.xsd xmq\{file=t.xml\ command\(name=validate\)\{option\(name=silent\)arg=schema.xsd\}\} t.xml validate --silent schema.xsd

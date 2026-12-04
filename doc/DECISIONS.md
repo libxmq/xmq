@@ -367,4 +367,4 @@ A value without quotes cannot start with `<`, since it would be confused with em
 ## D76 2026-12-04 The xml declaration is only printed when asked for
 
 `to-xml` and xmqPrint leave out `<?xml ...?>`; `to-xml --add-decl` and xmqSetAddDecl print
-it. `--omit-decl` and xmqSetOmitDecl are kept for old scripts and programs.
+it. `--omit-decl` (`-o`), xmqSetOmitDecl and xmqSetupPrintSkip are removed.

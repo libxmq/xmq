@@ -256,12 +256,6 @@ function wrap(f)
             rename(f, "stop", null);
             i++;
         }
-        else if (t === "size_t *" && f.name === "xmqSetupPrintSkip")
-        {
-            jsParams.push(n + ": XMQOut<number>");
-            args.push("printSkip(" + params[0].name + ", " + n + ")");
-            note(f, "The value of " + n + " is set by the next print to memory.");
-        }
         else if (t === "char * *")
         {
             jsParams.push(n + ": XMQOut<string | null> | null");
@@ -549,7 +543,7 @@ out.push("    freeAll, jstr, jstrFree, peek32, peekPtr, removeFunction, rethrow,
 out.push("} from \"./runtime.js\";");
 out.push("import {");
 out.push("    owned, borrowed, deps, keepGlobal, cns, cattrs, cmark, jmark, cwriter, nodeCallback, xsdMessageCallback,");
-out.push("    settingsXslt, settingsXsd, printMemory, printMemoryStop, printSkip, printed, savedBytes,");
+out.push("    settingsXslt, settingsXsd, printMemory, printMemoryStop, printed, savedBytes,");
 out.push("    XMQNS, XMQAttrList, XMQContentMark, XMQWriter, XMQXsltSettings, XMQXsdSettings,");
 out.push("    XMQNodeCallback, XMQXsdMessageCallback,");
 out.push("} from \"./marshal.js\";");

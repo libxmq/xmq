@@ -916,11 +916,6 @@ void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl)
     os->add_decl = add_decl;
 }
 
-void xmqSetOmitDecl(XMQOutputSettings *os, bool omit_decl)
-{
-    os->add_decl = !omit_decl;
-}
-
 void xmqSetRenderFormat(XMQOutputSettings *os, XMQRenderFormat render_to)
 {
     os->render_to = render_to;
@@ -1093,11 +1088,6 @@ void xmqSetupPrintMemory(XMQOutputSettings *os, char **start, char **stop)
     os->content.write = write_print_memory;
     os->error.writer_state = os->output_buffer;
     os->error.write = write_print_memory;
-}
-
-void xmqSetupPrintSkip(XMQOutputSettings *os, size_t *skip)
-{
-    os->output_skip = skip;
 }
 
 XMQParseCallbacks *xmqNewParseCallbacks()
@@ -3945,11 +3935,6 @@ static void xmq_print_dispatch(XMQDoc *doq, XMQOutputSettings *output_settings)
         *output_settings->output_buffer_start = buffer;
         // The output is NUL terminated, stop points to the NUL (not after it).
         *output_settings->output_buffer_stop = buffer+size-1;
-        if (output_settings->output_skip)
-        {
-            // Nothing is skipped, the xml declaration is only printed when asked for.
-            *output_settings->output_skip = 0;
-        }
     }
 }
 

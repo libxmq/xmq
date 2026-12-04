@@ -325,8 +325,6 @@ final class Cli
             return;
         }
         if (c.name.equals("to-xml") && name.equals("add-decl") && value == null) { c.add_decl = true; return; }
-        // The xml declaration is left out by default, --omit-decl is kept for old scripts.
-        if (c.name.equals("to-xml") && name.equals("omit-decl") && value == null) { c.add_decl = false; return; }
         if (render)
         {
             if (name.equals("nostyle") && value == null) { c.render_raw = true; return; }

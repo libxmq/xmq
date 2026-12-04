@@ -45,9 +45,9 @@ cat > $OUTPUT/doc.xml <<'XML'
 XML
 
 check "before expansion" 0 '<r a="1&at;2" c="A">Hello World!A&foo;B&el;B</r>' \
-      $OUTPUT/doc.xml select /r to-xml -o
+      $OUTPUT/doc.xml select /r to-xml
 check "all" 0 '<r a="1a bxyz2" c="A">Hello World!AxyzB<b x="xyz">inxyz</b>tailB</r>' \
-      $OUTPUT/doc.xml expand-entities select /r to-xml -o
+      $OUTPUT/doc.xml expand-entities select /r to-xml
 check "xpath sees the expansion" 0 "'1'" \
       $OUTPUT/doc.xml expand-entities select 'string(/r) = "Hello World!AxyzBinxyztailB" and count(//b) = 1'
 check "xpath before expansion" 0 "'1'" \
