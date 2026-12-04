@@ -505,3 +505,22 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 `make test_wine_64`. The local paths are built with mixed separators
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
+
+## Keep the types of an XPath 3.1 result in the DOM
+
+`select3` (XPath 3.1, planned) puts its result into the DOM, where every value becomes
+untyped text: `xs:integer` 3 and `xs:string` "3" give the same text node, and the date
+in `xs:date('2020-01-01')` loses its type. Maps, arrays and function items have no
+DOM form at all:
+
+```
+xmq foo.xml select3 "(3, '3', xs:date('2020-01-01'))"      # 3 3 2020-01-01
+xmq foo.xml select3 "map{'k':[1,'x']}"                     # error
+```
+
+Consider an option, eg `--add-types`, that wraps each item of the result sequence in
+an element of a libxmq namespace that tells the kind of item (atomic value, element,
+attribute, text, comment, pi, document, map with its entries, array with its members,
+function) and gives an atomic value its type in an `xsi:type` attribute, eg
+`atomic-value(xsi:type = xs:date) = 2020-01-01`. Map keys keep their type, so the keys 1
+and '1' stay apart.
