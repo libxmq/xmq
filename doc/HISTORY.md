@@ -334,7 +334,8 @@ C, Java, libxmq-lite and xmq.ixml reject `tag = <car>` and the printers quote su
 ## 2026-12-04: select keeps the document order
 
 `select` gave its nodes in reverse document order in C and Java; it now keeps the order
-and still takes a selected node out of a selected ancestor.
+and still takes a selected node out of a selected ancestor. xmqj gives the children of a
+selected document node, like C, instead of the document node itself.
 
 ## 2026-12-04: the xml declaration is only printed when asked for
 

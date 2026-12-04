@@ -1006,6 +1006,19 @@ final class Cli
                 unlink(a);
                 nodes.add(e);
             }
+            else if (n instanceof XmlDocument d)
+            {
+                // The document node gives its children, like C cli_copy_backwards, the
+                // last child is collected first.
+                XmlNode c = d.lastChild();
+                while (c != null)
+                {
+                    XmlNode prev = c.prev();
+                    c.unlink();
+                    nodes.add(c);
+                    c = prev;
+                }
+            }
             else
             {
                 n.unlink();

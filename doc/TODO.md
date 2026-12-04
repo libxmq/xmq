@@ -506,20 +506,6 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
 
-## xmqj select of the document node adds an xml declaration
-
-Selecting the document node, eg `/`, moves the whole document node into the new
-document in Java, while C copies its children:
-
-```
-echo '<r><x/></r>' > d.xml
-xmq  d.xml select / to-xml    # <r><x/></r>
-xmqj d.xml select / to-xml    # <?xml version="1.0" encoding="UTF-8"?>, then <r><x/></r>
-```
-
-Java should move the children of the document node, like `cli_copy_backwards` in
-xmq-cli.c.
-
 ## Keep the types of an XPath 3.1 result in the DOM
 
 `select3` (XPath 3.1, planned) puts its result into the DOM, where every value becomes
