@@ -140,6 +140,7 @@ do_part xml_html
 do_part xml_html_parser
 do_part xml_html_save
 do_part xml_xpath
+do_part xml_xpath31_parser
 do_part xml_uri
 do_part xml_unicode
 do_part xml_regexp

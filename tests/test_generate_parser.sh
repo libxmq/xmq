@@ -169,6 +169,15 @@ else
     echo "FAIL: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
+# The committed XPath 3.1 parser part must be what the generator produces.
+if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
+   && cmp -s "$OUTPUT/xml_xpath31_parser.c" src/main/c/parts/xml_xpath31_parser.c
+then
+    passed=$((passed+1))
+else
+    echo "FAIL: src/main/c/parts/xml_xpath31_parser.c is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    failed=$((failed+1))
+fi
 
 echo "Generated parsers passed: $passed failed: $failed (grammars skipped, not LL(*): $skipped)"
 [ "$failed" = "0" ]

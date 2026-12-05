@@ -39,6 +39,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/text.h"
 #include"parts/membuffer.h"
 #include"parts/xmq_printer.h"
+#include"parts/xml_xpath31_parser.h"
 
 // DEFINITIONS ///////////////////////////////////
 
@@ -68,6 +69,7 @@ void test_quote(int indent, bool compact, char *in, char *expected);
     X(test_move_elements) \
     X(test_navigation) \
     X(test_expand_entities) \
+    X(test_xpath31_parser) \
 
 #define X(name) void name();
     TESTS
@@ -921,6 +923,32 @@ void test_expand_entities()
     // The reference is kept.
     NAV_CHECK(xmqGetNodeType(xmqFirstChild(xmqGetRootNode(doc))) == XMQ_NODE_ENTITY_REF);
     xmqFreeDoc(doc);
+}
+
+// The generated XPath 3.1 parser builds the parse tree of library/lang/xpath31.ixml.
+void test_xpath31_parser()
+{
+#ifndef XMQ_NO_XPATH31
+    XMQDoc *doc = xmqNewDoc().doc;
+    Xp3SyntaxError err;
+    NAV_CHECK(xp3_parse_expression(doc, "1 + 2", NULL, &err));
+    XMQNode *root = xmqGetRootNode(doc);
+    NAV_CHECK(root && !strcmp(xmqGetName(root), "XPath"));
+    NAV_CHECK(!strcmp(xmqGetName(xmqFirstChild(root)), "Expr"));
+    xmqFreeDoc(doc);
+
+    // Only the part from start to stop is parsed.
+    const char *expr = "for $x in 1 to 3 return $x, garbage(";
+    doc = xmqNewDoc().doc;
+    NAV_CHECK(xp3_parse_expression(doc, expr, expr + 26, &err));
+    xmqFreeDoc(doc);
+
+    // A syntax error tells where it is.
+    doc = xmqNewDoc().doc;
+    NAV_CHECK(!xp3_parse_expression(doc, "1 +\n  * ]", NULL, &err));
+    NAV_CHECK(err.line == 2 && err.col == 5 && err.offset == 8 && err.message[0] != 0);
+    xmqFreeDoc(doc);
+#endif
 }
 
 int main(int argc, char **argv)

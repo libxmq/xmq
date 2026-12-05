@@ -54,8 +54,9 @@ or not yet implemented features.
 - `src/main/c/xmq.c`: main amalgamation entry; `src/main/c/parts/`: engine
   (yaep, see doc/YAEP.md), parsers, native xml stack (`xml_*`), xslq.
   `src/main/c/xmq-cli.c`: CLI, uses only the public `xmq.h` API
-  (no implementation accessors in xmq.h). `src/main/c/xmq-cli-parser.h` and
-  `imp/XMQCliParser.java` are committed generated files; regenerate with
+  (no implementation accessors in xmq.h). `src/main/c/xmq-cli-parser.h`,
+  `imp/XMQCliParser.java` and `parts/xml_xpath31_parser.c` (from
+  `library/lang/xpath31.ixml`) are committed generated files; regenerate with
   `make generate_parsers`.
   `src/main/java/org/libxmq/`: Java port; `imp/ixml/` analyzer + generators.
 - `library/<category>/`: grammars (`*.ixml`, `*.xslq`, `test-*/`).

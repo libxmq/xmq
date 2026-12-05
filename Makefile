@@ -463,6 +463,8 @@ generate_parsers: build/xmqj
 	build/xmqj generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
 	mv src/main/c/xmq-cli-parser.h.tmp src/main/c/xmq-cli-parser.h
 	@echo "Generated src/main/c/xmq-cli-parser.h"
+	scripts/generate_xpath31_parser.sh build/xmqj src/main/c/parts/xml_xpath31_parser.c
+	@echo "Generated src/main/c/parts/xml_xpath31_parser.c"
 	build/xmqj generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliParser.java.tmp src/main/java/org/libxmq/imp/XMQCliParser.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliParser.java"

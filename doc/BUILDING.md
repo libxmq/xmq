@@ -42,10 +42,13 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 - `make release` does not regenerate `dist/xmq.c`. Use `make dist`, or
   `make -C build/x86_64-pc-linux-gnu release $PWD/dist/xmq.c`. Commit the
   regenerated `dist/xmq.c` together with the part changes.
-- Generated files are committed: `src/main/c/xmq-cli-parser.h` and
-  `src/main/java/org/libxmq/imp/XMQCliParser.java`. Regenerate them with
-  `make generate_parsers` after changing `library/xmq-utils/xmqcli.ixml` or
-  the generators. `test_generate_parser.sh` fails if they are stale.
+- Generated files are committed: `src/main/c/xmq-cli-parser.h`,
+  `src/main/java/org/libxmq/imp/XMQCliParser.java` and the part
+  `src/main/c/parts/xml_xpath31_parser.c` (the XPath 3.1 parser, made by
+  `scripts/generate_xpath31_parser.sh`). Regenerate them with
+  `make generate_parsers` after changing `library/xmq-utils/xmqcli.ixml`,
+  `library/lang/xpath31.ixml` or the generators, and run `make dist` after the
+  part changed. `test_generate_parser.sh` fails if they are stale.
 - `src/main/c/xmq-cli.c` is the command line. It parses argv with the
   generated parser and walks the tree with the public `xmq.h` API
   (`xmqForeachRel`, `xmqGetName`, `xmqGetStringRel`...). The CLI uses only
@@ -59,7 +62,8 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
   `make test_generate_parser`.
 - After Java analyzer or generator changes: `make testj`,
   `make test_generate_parser`, and `make generate_parsers`, and check that
-  the regenerated `xmq-cli-parser.h` / `XMQCliParser.java` are unchanged or
+  the regenerated `xmq-cli-parser.h` / `XMQCliParser.java` /
+  `xml_xpath31_parser.c` are unchanged or
   intentionally updated.
 
 ## Locale, timeouts, resources
