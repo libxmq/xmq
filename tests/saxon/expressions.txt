@@ -36,3 +36,17 @@ count(//*) * 2 + count(//text()) div 3
 //text()[. = "1"]/..
 //* ! position()
 / ! count(*)
+count(//*) div count(//node()), count(//@*) div 7, -count(//*) idiv 3, count(//*) mod 7 div 3
+(//@*)[1] cast as xs:integer?
+//@* ! (. castable as xs:integer, . castable as xs:double, . castable as xs:NCName, . castable as xs:boolean)
+//@*[. castable as xs:double] ! xs:double(.)
+//@*[. castable as xs:decimal] ! (xs:decimal(.) * 3 div 7)
+//@*[. castable as xs:float] ! (xs:float(.) + 1)
+//*[1]/@* ! xs:token(.)
+//@*[. castable as xs:QName] ! xs:QName(.)
+//@*[. castable as xs:anyURI] ! (xs:anyURI(.) eq string(.))
+//text()[. castable as xs:hexBinary] ! xs:hexBinary(.)
+//@* instance of attribute()+, //* instance of element()*, (//*)[1] instance of element(), / instance of document-node()
+(//@*)[1] instance of xs:untypedAtomic, (//@* ! xs:untypedAtomic(.)) instance of xs:untypedAtomic*, string((//@*)[1]) instance of xs:string
+//text() ! (. treat as text())
+(//@*)[1] + 0.5, (//@*)[1] = 1, (//@*)[1] < "a"

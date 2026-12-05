@@ -40,6 +40,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/membuffer.h"
 #include"parts/xmq_printer.h"
 #include"parts/xml_xpath31_parser.h"
+#include"parts/xml_xpath31_decimal.h"
 
 // DEFINITIONS ///////////////////////////////////
 
@@ -70,6 +71,7 @@ void test_quote(int indent, bool compact, char *in, char *expected);
     X(test_navigation) \
     X(test_expand_entities) \
     X(test_xpath31_parser) \
+    X(test_xpath31_decimal) \
 
 #define X(name) void name();
     TESTS
@@ -948,6 +950,109 @@ void test_xpath31_parser()
     NAV_CHECK(!xp3_parse_expression(doc, "1 +\n  * ]", NULL, &err));
     NAV_CHECK(err.line == 2 && err.col == 5 && err.offset == 8 && err.message[0] != 0);
     xmqFreeDoc(doc);
+#endif
+}
+
+#ifndef XMQ_NO_XPATH31
+// Apply op to the decimals a and b (b is ignored by "neg") and compare the canonical result.
+static void check_decimal(const char *a, const char *op, const char *b, const char *expected)
+{
+    Xp3Dec x, y, r;
+    if (xp3_dec_parse(a, strlen(a), false, &x) != XP3_DEC_OK ||
+        xp3_dec_parse(b, strlen(b), false, &y) != XP3_DEC_OK)
+    {
+        all_ok_ = false;
+        printf("Decimal failed: cannot parse %s or %s\n", a, b);
+        return;
+    }
+    Xp3DecStatus st = XP3_DEC_OK;
+    if (!strcmp(op, "+")) st = xp3_dec_add(x, y, &r);
+    else if (!strcmp(op, "-")) st = xp3_dec_sub(x, y, &r);
+    else if (!strcmp(op, "*")) st = xp3_dec_mul(x, y, &r);
+    else if (!strcmp(op, "div")) st = xp3_dec_div(x, y, &r);
+    else if (!strcmp(op, "idiv")) st = xp3_dec_idiv(x, y, &r);
+    else if (!strcmp(op, "mod")) st = xp3_dec_mod(x, y, &r);
+    else if (!strcmp(op, "cmp"))
+    {
+        r = xp3_dec_from_int64(xp3_dec_cmp(x, y));
+    }
+    char got[XP3_DEC_STRING_SIZE];
+    if (st == XP3_DEC_OVERFLOW) snprintf(got, sizeof(got), "OVERFLOW");
+    else if (st == XP3_DEC_DIV_ZERO) snprintf(got, sizeof(got), "DIV_ZERO");
+    else xp3_dec_to_string(r, got, sizeof(got));
+    if (strcmp(got, expected))
+    {
+        all_ok_ = false;
+        printf("Decimal failed: %s %s %s expected %s got %s\n", a, op, b, expected, got);
+    }
+}
+
+static void check_decimal_double(double d, const char *expected)
+{
+    Xp3Dec r;
+    char got[XP3_DEC_STRING_SIZE];
+    if (xp3_dec_from_double(d, &r) != XP3_DEC_OK) snprintf(got, sizeof(got), "OVERFLOW");
+    else xp3_dec_to_string(r, got, sizeof(got));
+    if (strcmp(got, expected))
+    {
+        all_ok_ = false;
+        printf("Decimal failed: from double %.17g expected %s got %s\n", d, expected, got);
+    }
+}
+#endif
+
+// The 128 bit decimals of XPath 3.1, the division results are those of Saxon-HE.
+void test_xpath31_decimal()
+{
+#ifndef XMQ_NO_XPATH31
+    check_decimal("0.1", "+", "0.2", "0.3");
+    check_decimal("1.50", "+", "1.5", "3");
+    check_decimal("-1", "+", "1", "0");
+    check_decimal("0.001", "-", "1", "-0.999");
+    check_decimal("1.5", "*", "1.5", "2.25");
+    check_decimal("18446744073709551615", "+", "1", "18446744073709551616");
+    check_decimal("99999999999999999999999999999999999999", "+", "1", "100000000000000000000000000000000000000");
+    check_decimal("340282366920938463463374607431768211455", "+", "1", "OVERFLOW");
+    check_decimal("10000000000000000000000000000000000000", "*", "100", "OVERFLOW");
+    // Digits after the point are rounded away to make room.
+    check_decimal("12345678901234567890.123456789012345678", "*", "10", "123456789012345678901.23456789012345678");
+    check_decimal("1", "div", "3", "0.333333333333333333");
+    check_decimal("2", "div", "3", "0.666666666666666667");
+    check_decimal("-2", "div", "3", "-0.666666666666666667");
+    check_decimal("1", "div", "0.3", "3.333333333333333333");
+    check_decimal("1", "div", "30", "0.033333333333333333");
+    check_decimal("1", "div", "524288", "0.000001907348632812");
+    check_decimal("3", "div", "524288", "0.000005722045898437");
+    check_decimal("12345678901234567890.5", "div", "7", "1763668414462081127.2142857142857142857");
+    check_decimal("1.5", "div", "0.5", "3");
+    check_decimal("1", "div", "0", "DIV_ZERO");
+    check_decimal("10", "idiv", "3.3", "3");
+    check_decimal("-7", "idiv", "2", "-3");
+    check_decimal("10", "mod", "3.3", "0.1");
+    check_decimal("-10", "mod", "3.3", "-0.1");
+    check_decimal("1", "cmp", "1.000", "0");
+    check_decimal("-2", "cmp", "-10", "1");
+    check_decimal("0.1", "cmp", "0.09999999999999999999999999", "1");
+    check_decimal_double(0.5, "0.5");
+    check_decimal_double(-2.0, "-2");
+    check_decimal_double(1e30, "1000000000000000019884624838656");
+    check_decimal_double(0.1, "0.10000000000000000555111512312578270212");
+    check_decimal_double(1e40, "OVERFLOW");
+
+    int64_t i;
+    Xp3Dec d = xp3_dec_from_int64(INT64_MIN);
+    NAV_CHECK(xp3_dec_to_int64(d, &i) && i == INT64_MIN);
+    NAV_CHECK(!xp3_dec_to_int64(xp3_dec_neg(d), &i));
+    NAV_CHECK(xp3_dec_parse("1.5", 3, true, &d) == XP3_DEC_SYNTAX);
+    NAV_CHECK(xp3_dec_parse("+.5", 3, false, &d) == XP3_DEC_OK);
+    NAV_CHECK(xp3_dec_parse("-", 1, false, &d) == XP3_DEC_SYNTAX);
+    Xp3Dec q;
+    xp3_dec_parse("-2.5", 4, false, &d);
+    NAV_CHECK(xp3_dec_quantize(d, 0, XP3_ROUND_HALF_EVEN, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == -2);
+    NAV_CHECK(xp3_dec_quantize(d, 0, XP3_ROUND_HALF_CEILING, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == -2);
+    NAV_CHECK(xp3_dec_quantize(d, 0, XP3_ROUND_FLOOR, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == -3);
+    xp3_dec_parse("1250", 4, false, &d);
+    NAV_CHECK(xp3_dec_quantize(d, -2, XP3_ROUND_HALF_EVEN, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == 1200);
 #endif
 }
 

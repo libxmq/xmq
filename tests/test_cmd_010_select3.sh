@@ -54,9 +54,11 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
 
 check "help" 0 'Usage: xmq <input> select3 <xpath>
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
-document. Not finished: paths, sequences, arithmetic, comparisons, ! || and to work,
-with the functions count, string, string-length, number, boolean, not, true, false,
-position and last. The rest gives "select3 does not implement ... yet".' help select3
+document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
+atomic types except dates and durations, cast, castable, instance of, treat and the
+xs: constructor functions work, with the functions count, string, string-length,
+number, boolean, not, true, false, position and last. The rest gives "select3 does
+not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

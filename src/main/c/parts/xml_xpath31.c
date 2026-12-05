@@ -11,6 +11,7 @@
 
 #include"xml_xpath31.h"
 #include"xml_xpath31_parser.h"
+#include"xml_xpath31_decimal.h"
 #include"xmq_internals.h"
 
 #include<math.h>
@@ -40,16 +41,99 @@ typedef struct Xp3Block
 // The most items a range expression may create.
 #define XP3_MAX_RANGE 10000000
 
+/* The type of an item: a node or one of the built-in atomic types, without the date, time
+   and duration types for now. An atomic value is annotated with its own type, eg an
+   xs:int stays an xs:int, and held in the representation of its primitive type. */
 typedef enum
 {
     XP3_NODE,
-    XP3_STRING,
     XP3_UNTYPED,
-    XP3_INTEGER,
-    XP3_DECIMAL,
-    XP3_DOUBLE,
+    XP3_STRING, XP3_NORMALIZED_STRING, XP3_TOKEN, XP3_LANGUAGE, XP3_NMTOKEN, XP3_NAME,
+    XP3_NCNAME, XP3_ID, XP3_IDREF, XP3_ENTITY,
+    XP3_ANYURI,
     XP3_BOOLEAN,
+    XP3_DECIMAL, XP3_INTEGER, XP3_NON_POSITIVE_INTEGER, XP3_NEGATIVE_INTEGER, XP3_LONG,
+    XP3_INT, XP3_SHORT, XP3_BYTE, XP3_NON_NEGATIVE_INTEGER, XP3_UNSIGNED_LONG,
+    XP3_UNSIGNED_INT, XP3_UNSIGNED_SHORT, XP3_UNSIGNED_BYTE, XP3_POSITIVE_INTEGER,
+    XP3_FLOAT,
+    XP3_DOUBLE,
+    XP3_QNAME,
+    XP3_NOTATION,
+    XP3_HEX_BINARY,
+    XP3_BASE64_BINARY,
+    // No value has these types, they are used in sequence types and casts.
+    XP3_ANY_ATOMIC,
+    XP3_NUMERIC,
+    XP3_NUM_TYPES
 } Xp3Type;
+
+// The whitespace facet of a type.
+#define XP3_WS_PRESERVE 0
+#define XP3_WS_REPLACE 1
+#define XP3_WS_COLLAPSE 2
+
+typedef struct
+{
+    const char *name;   // The local name in the xs namespace.
+    int parent;         // The type it is derived from, -1 for xs:anyAtomicType.
+    int primitive;      // The primitive type, whose representation the values use.
+    int ws;
+    const char *min;    // The bounds of an integer type, NULL for none.
+    const char *max;
+} Xp3TypeInfo;
+
+static const Xp3TypeInfo xp3_types[XP3_NUM_TYPES] =
+{
+    { "node()", -1, XP3_NODE, XP3_WS_PRESERVE, NULL, NULL },
+    { "untypedAtomic", XP3_ANY_ATOMIC, XP3_UNTYPED, XP3_WS_PRESERVE, NULL, NULL },
+    { "string", XP3_ANY_ATOMIC, XP3_STRING, XP3_WS_PRESERVE, NULL, NULL },
+    { "normalizedString", XP3_STRING, XP3_STRING, XP3_WS_REPLACE, NULL, NULL },
+    { "token", XP3_NORMALIZED_STRING, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "language", XP3_TOKEN, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "NMTOKEN", XP3_TOKEN, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "Name", XP3_TOKEN, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "NCName", XP3_NAME, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "ID", XP3_NCNAME, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "IDREF", XP3_NCNAME, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "ENTITY", XP3_NCNAME, XP3_STRING, XP3_WS_COLLAPSE, NULL, NULL },
+    { "anyURI", XP3_ANY_ATOMIC, XP3_ANYURI, XP3_WS_COLLAPSE, NULL, NULL },
+    { "boolean", XP3_ANY_ATOMIC, XP3_BOOLEAN, XP3_WS_COLLAPSE, NULL, NULL },
+    { "decimal", XP3_ANY_ATOMIC, XP3_DECIMAL, XP3_WS_COLLAPSE, NULL, NULL },
+    { "integer", XP3_DECIMAL, XP3_DECIMAL, XP3_WS_COLLAPSE, NULL, NULL },
+    { "nonPositiveInteger", XP3_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, NULL, "0" },
+    { "negativeInteger", XP3_NON_POSITIVE_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, NULL, "-1" },
+    { "long", XP3_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, "-9223372036854775808", "9223372036854775807" },
+    { "int", XP3_LONG, XP3_DECIMAL, XP3_WS_COLLAPSE, "-2147483648", "2147483647" },
+    { "short", XP3_INT, XP3_DECIMAL, XP3_WS_COLLAPSE, "-32768", "32767" },
+    { "byte", XP3_SHORT, XP3_DECIMAL, XP3_WS_COLLAPSE, "-128", "127" },
+    { "nonNegativeInteger", XP3_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, "0", NULL },
+    { "unsignedLong", XP3_NON_NEGATIVE_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, "0", "18446744073709551615" },
+    { "unsignedInt", XP3_UNSIGNED_LONG, XP3_DECIMAL, XP3_WS_COLLAPSE, "0", "4294967295" },
+    { "unsignedShort", XP3_UNSIGNED_INT, XP3_DECIMAL, XP3_WS_COLLAPSE, "0", "65535" },
+    { "unsignedByte", XP3_UNSIGNED_SHORT, XP3_DECIMAL, XP3_WS_COLLAPSE, "0", "255" },
+    { "positiveInteger", XP3_NON_NEGATIVE_INTEGER, XP3_DECIMAL, XP3_WS_COLLAPSE, "1", NULL },
+    { "float", XP3_ANY_ATOMIC, XP3_FLOAT, XP3_WS_COLLAPSE, NULL, NULL },
+    { "double", XP3_ANY_ATOMIC, XP3_DOUBLE, XP3_WS_COLLAPSE, NULL, NULL },
+    { "QName", XP3_ANY_ATOMIC, XP3_QNAME, XP3_WS_COLLAPSE, NULL, NULL },
+    { "NOTATION", XP3_ANY_ATOMIC, XP3_NOTATION, XP3_WS_COLLAPSE, NULL, NULL },
+    { "hexBinary", XP3_ANY_ATOMIC, XP3_HEX_BINARY, XP3_WS_COLLAPSE, NULL, NULL },
+    { "base64Binary", XP3_ANY_ATOMIC, XP3_BASE64_BINARY, XP3_WS_COLLAPSE, NULL, NULL },
+    { "anyAtomicType", -1, XP3_ANY_ATOMIC, XP3_WS_PRESERVE, NULL, NULL },
+    { "numeric", XP3_ANY_ATOMIC, XP3_NUMERIC, XP3_WS_COLLAPSE, NULL, NULL },
+};
+
+typedef struct
+{
+    const char *uri;     // NULL for no namespace.
+    const char *prefix;  // NULL for no prefix.
+    const char *local;
+} Xp3QName;
+
+typedef struct
+{
+    const unsigned char *bytes;
+    size_t len;
+} Xp3Binary;
 
 typedef struct
 {
@@ -57,10 +141,12 @@ typedef struct
     union
     {
         XMQNode *n;
-        const char *s;
-        int64_t i;
-        double d;
+        const char *s;   // The string types, xs:untypedAtomic and xs:anyURI.
+        Xp3Dec dec;      // xs:decimal and the integer types.
+        double d;        // xs:double, and xs:float rounded to float.
         bool b;
+        Xp3QName q;      // xs:QName and xs:NOTATION.
+        Xp3Binary bin;   // xs:hexBinary and xs:base64Binary.
     } v;
 } Xp3Item;
 
@@ -97,6 +183,10 @@ typedef enum
     XA_STEP,
     XA_FILTER,    // E[p]...
     XA_CALL,
+    XA_CAST,      // cast as, and the constructor functions.
+    XA_CASTABLE,
+    XA_INSTANCE_OF,
+    XA_TREAT,
     XA_NOT_IMPLEMENTED,
 } Xp3AstKind;
 
@@ -134,6 +224,23 @@ typedef enum
     XP3_FN_NOT, XP3_FN_TRUE, XP3_FN_FALSE, XP3_FN_POSITION, XP3_FN_LAST,
 } Xp3Function;
 
+// The kinds of item types of a sequence type.
+typedef enum
+{
+    XP3_ST_ITEM,      // item()
+    XP3_ST_ATOMIC,    // An atomic type, or xs:anyAtomicType or xs:numeric.
+    XP3_ST_NODE,      // A kind test, held in a step.
+    XP3_ST_EMPTY,     // empty-sequence()
+} Xp3SeqTypeKind;
+
+typedef struct Xp3SeqType
+{
+    int kind;              // Xp3SeqTypeKind
+    int atomic;            // Xp3Type of XP3_ST_ATOMIC.
+    struct Xp3Ast *test;   // The step of XP3_ST_NODE, on the self axis.
+    char occurrence;       // 0 for exactly one, or ? * +.
+} Xp3SeqType;
+
 typedef struct Xp3Ast
 {
     int kind; // Xp3AstKind
@@ -141,13 +248,18 @@ typedef struct Xp3Ast
     struct Xp3Ast **kids;
     size_t num_kids;
     const char *str;      // A string literal, the source of a number, what is not implemented.
-    int64_t i;
+    Xp3Dec dec;           // An integer or decimal literal.
     double d;
     int test;             // Xp3Test
     bool wildcard_uri;    // *:local
     bool wildcard_local;  // prefix:* or Q{uri}*
     const char *uri;      // The namespace of a name test, NULL for no namespace.
     const char *local;
+    bool never;           // A kind test with a type name that no node of an untyped tree has.
+    struct Xp3Ast *element_test; // The element test of document-node(element(...)).
+    int type;             // The Xp3Type of a cast.
+    bool optional;        // A cast that accepts the empty sequence.
+    Xp3SeqType *seqtype;  // The sequence type of instance of and treat as.
 } Xp3Ast;
 
 typedef struct
@@ -180,6 +292,7 @@ static const XmlXPathNamespace xp3_predeclared[] =
 };
 
 #define XP3_FN_NS "http://www.w3.org/2005/xpath-functions"
+#define XP3_XS_NS "http://www.w3.org/2001/XMLSchema"
 
 static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
 #ifdef __GNUC__
@@ -297,19 +410,25 @@ static Xp3Item xp3_string_item(int type, const char *s)
     return it;
 }
 
-static Xp3Item xp3_integer_item(int64_t i)
+static Xp3Item xp3_dec_item(int type, Xp3Dec d)
 {
     Xp3Item it;
-    it.t = XP3_INTEGER;
-    it.v.i = i;
+    it.t = type;
+    it.v.dec = d;
     return it;
 }
 
+static Xp3Item xp3_integer_item(int64_t i)
+{
+    return xp3_dec_item(XP3_INTEGER, xp3_dec_from_int64(i));
+}
+
+/** An xs:double, or an xs:float that is rounded to float. */
 static Xp3Item xp3_double_item(int type, double d)
 {
     Xp3Item it;
     it.t = type;
-    it.v.d = d;
+    it.v.d = type == XP3_FLOAT ? (double)(float)d : d;
     return it;
 }
 
@@ -330,27 +449,76 @@ static Xp3Seq xp3_seq1(Xp3Ctx *c, Xp3Item it)
 
 static const char *xp3_type_name(int t)
 {
-    switch (t)
+    static const char *names[XP3_NUM_TYPES] =
     {
-    case XP3_NODE: return "node()";
-    case XP3_STRING: return "xs:string";
-    case XP3_UNTYPED: return "xs:untypedAtomic";
-    case XP3_INTEGER: return "xs:integer";
-    case XP3_DECIMAL: return "xs:decimal";
-    case XP3_DOUBLE: return "xs:double";
-    case XP3_BOOLEAN: return "xs:boolean";
+        "node()", "xs:untypedAtomic", "xs:string", "xs:normalizedString", "xs:token",
+        "xs:language", "xs:NMTOKEN", "xs:Name", "xs:NCName", "xs:ID", "xs:IDREF",
+        "xs:ENTITY", "xs:anyURI", "xs:boolean", "xs:decimal", "xs:integer",
+        "xs:nonPositiveInteger", "xs:negativeInteger", "xs:long", "xs:int", "xs:short",
+        "xs:byte", "xs:nonNegativeInteger", "xs:unsignedLong", "xs:unsignedInt",
+        "xs:unsignedShort", "xs:unsignedByte", "xs:positiveInteger", "xs:float",
+        "xs:double", "xs:QName", "xs:NOTATION", "xs:hexBinary", "xs:base64Binary",
+        "xs:anyAtomicType", "xs:numeric",
+    };
+    return t >= 0 && t < XP3_NUM_TYPES ? names[t] : "item()";
+}
+
+static int xp3_primitive(int t)
+{
+    return xp3_types[t].primitive;
+}
+
+/** Whether the type t is the type ancestor or derived from it. */
+static bool xp3_derives_from(int t, int ancestor)
+{
+    if (t == XP3_NODE) return false;
+    if (ancestor == XP3_ANY_ATOMIC) return true;
+    if (ancestor == XP3_NUMERIC)
+    {
+        int p = xp3_primitive(t);
+        return p == XP3_DECIMAL || p == XP3_FLOAT || p == XP3_DOUBLE;
     }
-    return "item()";
+    for (; t >= 0 && t != XP3_ANY_ATOMIC; t = xp3_types[t].parent)
+    {
+        if (t == ancestor) return true;
+    }
+    return false;
 }
 
 static bool xp3_is_numeric(int t)
 {
-    return t == XP3_INTEGER || t == XP3_DECIMAL || t == XP3_DOUBLE;
+    return t != XP3_NODE && xp3_derives_from(t, XP3_NUMERIC);
 }
 
+/** The types of decimal values: xs:decimal and the integer types. */
+static bool xp3_is_decimal(int t)
+{
+    return t != XP3_NODE && xp3_primitive(t) == XP3_DECIMAL;
+}
+
+static bool xp3_is_integer(int t)
+{
+    return xp3_derives_from(t, XP3_INTEGER);
+}
+
+/** xs:string and the types derived from it. */
+static bool xp3_is_string(int t)
+{
+    return t != XP3_NODE && xp3_primitive(t) == XP3_STRING;
+}
+
+/** The types that are compared as strings: the string types, xs:anyURI (promoted to
+    xs:string) and xs:untypedAtomic. */
+static bool xp3_is_stringlike(int t)
+{
+    return xp3_is_string(t) || t == XP3_ANYURI || t == XP3_UNTYPED;
+}
+
+/** The value of a numeric item as a double. */
 static double xp3_numeric_value(Xp3Item it)
 {
-    return it.t == XP3_INTEGER ? (double)it.v.i : it.v.d;
+    if (xp3_is_decimal(it.t)) return xp3_dec_to_double(it.v.dec);
+    return it.v.d;
 }
 
 // Nodes ////////////////////////////////////////////////////////////////////////////////
@@ -538,46 +706,17 @@ static bool xp3_parse_double(Xp3Ctx *c, const char *s, double *out)
     return true;
 }
 
-/** Parse the lexical form of xs:integer, false when it is not one or too large. */
-static bool xp3_parse_integer(Xp3Ctx *c, const char *s, int64_t *out, bool *overflow)
-{
-    const char *t = xp3_trim(c, s);
-    const char *p = t;
-    bool neg = false;
-    if (*p == '+' || *p == '-') { neg = *p == '-'; p++; }
-    if (!*p) return false;
-    uint64_t v = 0;
-    *overflow = false;
-    for (; *p; p++)
-    {
-        if (*p < '0' || *p > '9') return false;
-        unsigned d = (unsigned)(*p - '0');
-        if (v > (UINT64_C(9223372036854775808) - d) / 10) *overflow = true;
-        else v = v * 10 + d;
-    }
-    if (*overflow) return true;
-    if (neg)
-    {
-        if (v > UINT64_C(9223372036854775808)) { *overflow = true; return true; }
-        *out = v == UINT64_C(9223372036854775808) ? INT64_MIN : -(int64_t)v;
-    }
-    else
-    {
-        if (v > (uint64_t)INT64_MAX) { *overflow = true; return true; }
-        *out = (int64_t)v;
-    }
-    return true;
-}
-
-/** The shortest digits, at most max_digits, that give back d, and the decimal exponent of
-    the first digit. */
-static void xp3_shortest_digits(double d, int max_digits, char *digits, int *exponent)
+/** The shortest digits that give back d, as a double or (is_float) as a float, and the
+    decimal exponent of the first digit. */
+static void xp3_shortest_digits(double d, bool is_float, char *digits, int *exponent)
 {
     char buf[64];
+    int max_digits = is_float ? 9 : 17;
     for (int p = 1; p <= max_digits; p++)
     {
         snprintf(buf, sizeof(buf), "%.*e", p - 1, d);
-        if (strtod(buf, NULL) == d) break;
+        double back = strtod(buf, NULL);
+        if (is_float ? (float)back == (float)d : back == d) break;
     }
     // buf is d.ddde[+-]xx
     size_t n = 0;
@@ -590,11 +729,11 @@ static void xp3_shortest_digits(double d, int max_digits, char *digits, int *exp
 }
 
 /** Write d in plain decimal notation, no exponent, no trailing zeros. */
-static void xp3_plain_decimal(double d, int max_digits, char *out, size_t size)
+static void xp3_plain_decimal(double d, bool is_float, char *out, size_t size)
 {
     char digits[32];
     int e;
-    xp3_shortest_digits(fabs(d), max_digits, digits, &e);
+    xp3_shortest_digits(fabs(d), is_float, digits, &e);
     size_t nd = strlen(digits);
     size_t o = 0;
     char buf[512];
@@ -619,7 +758,9 @@ static void xp3_plain_decimal(double d, int max_digits, char *out, size_t size)
     snprintf(out, size, "%s", buf);
 }
 
-static const char *xp3_double_to_string(Xp3Ctx *c, double d)
+/** The canonical form of an xs:double or xs:float: plain from 1e-6 to 1e6, else with an
+    exponent. */
+static const char *xp3_double_to_string(Xp3Ctx *c, double d, bool is_float)
 {
     if (isnan(d)) return "NaN";
     if (isinf(d)) return d > 0 ? "INF" : "-INF";
@@ -628,41 +769,75 @@ static const char *xp3_double_to_string(Xp3Ctx *c, double d)
     double a = fabs(d);
     if (a >= 1e-6 && a < 1e6)
     {
-        xp3_plain_decimal(d, 17, out, sizeof(out));
+        xp3_plain_decimal(d, is_float, out, sizeof(out));
         return xp3_strdup(c, out);
     }
-    // The canonical form: one digit before the point, at least one after, and an exponent.
+    // One digit before the point, at least one after, and an exponent.
     char digits[32];
     int e;
-    xp3_shortest_digits(a, 17, digits, &e);
+    xp3_shortest_digits(a, is_float, digits, &e);
     snprintf(out, sizeof(out), "%s%c.%sE%d", d < 0 ? "-" : "", digits[0], digits[1] ? digits + 1 : "0", e);
     return xp3_strdup(c, out);
 }
 
-/** An xs:decimal is held as a double for now: at most 15 significant digits are written,
-    which hides the rounding of binary fractions, eg 0.1 + 0.2 is 0.3. */
-static const char *xp3_decimal_to_string(Xp3Ctx *c, double d)
+static const char *xp3_decimal_to_string(Xp3Ctx *c, Xp3Dec d)
 {
-    if (d == 0) return "0";
-    char out[512];
-    xp3_plain_decimal(d, 15, out, sizeof(out));
-    return xp3_strdup(c, out);
+    char buf[XP3_DEC_STRING_SIZE];
+    xp3_dec_to_string(d, buf, sizeof(buf));
+    return xp3_strdup(c, buf);
 }
 
-/** Cast an atomic value to xs:string. */
+static const char *xp3_binary_to_string(Xp3Ctx *c, int t, Xp3Binary b)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    if (t == XP3_HEX_BINARY)
+    {
+        char *s = (char*)xp3_alloc(c, b.len * 2 + 1);
+        for (size_t i = 0; i < b.len; i++)
+        {
+            s[2*i] = hex[b.bytes[i] >> 4];
+            s[2*i+1] = hex[b.bytes[i] & 15];
+        }
+        return s;
+    }
+    char *s = (char*)xp3_alloc(c, (b.len + 2) / 3 * 4 + 1);
+    size_t o = 0;
+    for (size_t i = 0; i < b.len; i += 3)
+    {
+        uint32_t v = (uint32_t)b.bytes[i] << 16;
+        if (i + 1 < b.len) v |= (uint32_t)b.bytes[i+1] << 8;
+        if (i + 2 < b.len) v |= b.bytes[i+2];
+        s[o++] = b64[(v >> 18) & 63];
+        s[o++] = b64[(v >> 12) & 63];
+        s[o++] = i + 1 < b.len ? b64[(v >> 6) & 63] : '=';
+        s[o++] = i + 2 < b.len ? b64[v & 63] : '=';
+    }
+    return s;
+}
+
+/** Cast an item to xs:string, a node gives its string value. */
 static const char *xp3_to_string(Xp3Ctx *c, Xp3Item it)
 {
-    char buf[32];
-    switch (it.t)
+    if (it.t == XP3_NODE) return xp3_string_value(c, it.v.n);
+    switch (xp3_primitive(it.t))
     {
-    case XP3_STRING: case XP3_UNTYPED: return it.v.s;
-    case XP3_INTEGER:
-        snprintf(buf, sizeof(buf), "%lld", (long long)it.v.i);
-        return xp3_strdup(c, buf);
-    case XP3_DECIMAL: return xp3_decimal_to_string(c, it.v.d);
-    case XP3_DOUBLE: return xp3_double_to_string(c, it.v.d);
+    case XP3_STRING: case XP3_UNTYPED: case XP3_ANYURI: return it.v.s;
+    case XP3_DECIMAL: return xp3_decimal_to_string(c, it.v.dec);
+    case XP3_FLOAT: return xp3_double_to_string(c, it.v.d, true);
+    case XP3_DOUBLE: return xp3_double_to_string(c, it.v.d, false);
     case XP3_BOOLEAN: return it.v.b ? "true" : "false";
-    case XP3_NODE: return xp3_string_value(c, it.v.n);
+    case XP3_QNAME: case XP3_NOTATION:
+        if (!it.v.q.prefix) return it.v.q.local;
+        {
+            size_t pn = strlen(it.v.q.prefix), ln = strlen(it.v.q.local);
+            char *s = (char*)xp3_alloc(c, pn + ln + 2);
+            memcpy(s, it.v.q.prefix, pn);
+            s[pn] = ':';
+            memcpy(s + pn + 1, it.v.q.local, ln + 1);
+            return s;
+        }
+    case XP3_HEX_BINARY: case XP3_BASE64_BINARY: return xp3_binary_to_string(c, it.t, it.v.bin);
     }
     return "";
 }
@@ -674,23 +849,6 @@ static size_t xp3_utf8_length(const char *s)
     return n;
 }
 
-/** Cast an untyped value to xs:double for arithmetic and comparisons, FORG0001 on failure. */
-static double xp3_untyped_to_double(Xp3Ctx *c, const char *s)
-{
-    double d;
-    if (!xp3_parse_double(c, s, &d)) xp3_raise(c, "FORG0001", "cannot cast \"%s\" to xs:double", s);
-    return d;
-}
-
-static bool xp3_untyped_to_boolean(Xp3Ctx *c, const char *s)
-{
-    const char *t = xp3_trim(c, s);
-    if (!strcmp(t, "true") || !strcmp(t, "1")) return true;
-    if (!strcmp(t, "false") || !strcmp(t, "0")) return false;
-    xp3_raise(c, "FORG0001", "cannot cast \"%s\" to xs:boolean", s);
-    return false;
-}
-
 // The effective boolean value ////////////////////////////////////////////////////////
 
 static bool xp3_ebv(Xp3Ctx *c, Xp3Seq s)
@@ -699,15 +857,402 @@ static bool xp3_ebv(Xp3Ctx *c, Xp3Seq s)
     if (s.it[0].t == XP3_NODE) return true;
     if (s.n > 1) xp3_raise(c, "FORG0006", "the effective boolean value of a sequence of %zu atomic values is not defined", s.n);
     Xp3Item it = s.it[0];
-    switch (it.t)
+    switch (xp3_primitive(it.t))
     {
     case XP3_BOOLEAN: return it.v.b;
-    case XP3_STRING: case XP3_UNTYPED: return it.v.s[0] != 0;
-    case XP3_INTEGER: return it.v.i != 0;
-    case XP3_DECIMAL: case XP3_DOUBLE: return !isnan(it.v.d) && it.v.d != 0;
+    case XP3_STRING: case XP3_UNTYPED: case XP3_ANYURI: return it.v.s[0] != 0;
+    case XP3_DECIMAL: return !xp3_dec_is_zero(it.v.dec);
+    case XP3_FLOAT: case XP3_DOUBLE: return !isnan(it.v.d) && it.v.d != 0;
     }
-    xp3_raise(c, "FORG0006", "no effective boolean value");
+    xp3_raise(c, "FORG0006", "%s has no effective boolean value", xp3_type_name(it.t));
     return false;
+}
+
+// Casting /////////////////////////////////////////////////////////////////////////////
+
+/** Decode the UTF-8 character at *p and move past it. */
+static int xp3_next_char(const char **p)
+{
+    const unsigned char *s = (const unsigned char*)*p;
+    int ch = s[0], n = 1;
+    if (ch >= 0xF0) { ch = ((ch & 7) << 18) | ((s[1] & 63) << 12) | ((s[2] & 63) << 6) | (s[3] & 63); n = 4; }
+    else if (ch >= 0xE0) { ch = ((ch & 15) << 12) | ((s[1] & 63) << 6) | (s[2] & 63); n = 3; }
+    else if (ch >= 0xC0) { ch = ((ch & 31) << 6) | (s[1] & 63); n = 2; }
+    *p += n;
+    return ch;
+}
+
+/** NameStartChar of XML 1.0 fifth edition, without the colon. */
+static bool xp3_is_name_start(int ch)
+{
+    return (ch >= 'A' && ch <= 'Z') || ch == '_' || (ch >= 'a' && ch <= 'z') ||
+        (ch >= 0xC0 && ch <= 0xD6) || (ch >= 0xD8 && ch <= 0xF6) || (ch >= 0xF8 && ch <= 0x2FF) ||
+        (ch >= 0x370 && ch <= 0x37D) || (ch >= 0x37F && ch <= 0x1FFF) || (ch >= 0x200C && ch <= 0x200D) ||
+        (ch >= 0x2070 && ch <= 0x218F) || (ch >= 0x2C00 && ch <= 0x2FEF) || (ch >= 0x3001 && ch <= 0xD7FF) ||
+        (ch >= 0xF900 && ch <= 0xFDCF) || (ch >= 0xFDF0 && ch <= 0xFFFD) || (ch >= 0x10000 && ch <= 0xEFFFF);
+}
+
+/** NameChar of XML 1.0 fifth edition, without the colon. */
+static bool xp3_is_name_char(int ch)
+{
+    return xp3_is_name_start(ch) || ch == '-' || ch == '.' || (ch >= '0' && ch <= '9') || ch == 0xB7 ||
+        (ch >= 0x300 && ch <= 0x36F) || (ch >= 0x203F && ch <= 0x2040);
+}
+
+/** Whether s is a Name (colons allowed), an NCName (no colon) or an Nmtoken. */
+static bool xp3_is_name(const char *s, bool colons, bool nmtoken)
+{
+    if (!*s) return false;
+    bool first = true;
+    while (*s)
+    {
+        int ch = xp3_next_char(&s);
+        bool ok = ch == ':' ? colons : (first && !nmtoken ? xp3_is_name_start(ch) : xp3_is_name_char(ch));
+        if (!ok) return false;
+        first = false;
+    }
+    return true;
+}
+
+static bool xp3_is_language(const char *s)
+{
+    // [a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*
+    bool first = true;
+    for (;;)
+    {
+        int n = 0;
+        while ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (!first && *s >= '0' && *s <= '9'))
+        {
+            s++;
+            n++;
+        }
+        if (n < 1 || n > 8) return false;
+        if (!*s) return true;
+        if (*s != '-') return false;
+        s++;
+        first = false;
+    }
+}
+
+/** Apply the whitespace facet: replace turns tab, newline and carriage return into spaces,
+    collapse also removes leading and trailing spaces and joins runs of them. */
+static const char *xp3_whitespace(Xp3Ctx *c, const char *s, int ws)
+{
+    if (ws == XP3_WS_PRESERVE) return s;
+    size_t n = strlen(s);
+    char *r = (char*)xp3_alloc(c, n + 1);
+    size_t o = 0;
+    bool space = false;
+    for (size_t i = 0; i < n; i++)
+    {
+        char ch = s[i];
+        if (xp3_is_ws((unsigned char)ch)) ch = ' ';
+        if (ws == XP3_WS_COLLAPSE && ch == ' ')
+        {
+            space = o > 0;
+            continue;
+        }
+        if (space)
+        {
+            r[o++] = ' ';
+            space = false;
+        }
+        r[o++] = ch;
+    }
+    r[o] = 0;
+    return r;
+}
+
+static int xp3_hex_digit(int ch)
+{
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+    return -1;
+}
+
+static int xp3_base64_digit(int ch)
+{
+    if (ch >= 'A' && ch <= 'Z') return ch - 'A';
+    if (ch >= 'a' && ch <= 'z') return ch - 'a' + 26;
+    if (ch >= '0' && ch <= '9') return ch - '0' + 52;
+    if (ch == '+') return 62;
+    if (ch == '/') return 63;
+    return -1;
+}
+
+static bool xp3_parse_hex(Xp3Ctx *c, const char *s, Xp3Binary *out)
+{
+    size_t n = strlen(s);
+    if (n % 2) return false;
+    unsigned char *b = (unsigned char*)xp3_alloc(c, n / 2 + 1);
+    for (size_t i = 0; i < n; i += 2)
+    {
+        int h = xp3_hex_digit(s[i]), l = xp3_hex_digit(s[i+1]);
+        if (h < 0 || l < 0) return false;
+        b[i/2] = (unsigned char)(h * 16 + l);
+    }
+    out->bytes = b;
+    out->len = n / 2;
+    return true;
+}
+
+/** The base64Binary lexical form of xsd: groups of four characters, spaces allowed between
+    the characters, padding only at the end with the unused bits zero. */
+static bool xp3_parse_base64(Xp3Ctx *c, const char *s, Xp3Binary *out)
+{
+    size_t n = strlen(s);
+    char *t = (char*)xp3_alloc(c, n + 1);
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++)
+    {
+        if (s[i] == ' ') continue;
+        t[k++] = s[i];
+    }
+    if (k % 4) return false;
+    size_t pad = 0;
+    if (k >= 1 && t[k-1] == '=') pad++;
+    if (k >= 2 && t[k-2] == '=') pad++;
+    for (size_t i = 0; i < k - pad; i++) if (xp3_base64_digit(t[i]) < 0) return false;
+    if (pad == 2 && (xp3_base64_digit(t[k-3]) & 15)) return false;
+    if (pad == 1 && (xp3_base64_digit(t[k-2]) & 3)) return false;
+    unsigned char *b = (unsigned char*)xp3_alloc(c, k / 4 * 3 + 1);
+    size_t o = 0;
+    for (size_t i = 0; i < k; i += 4)
+    {
+        uint32_t v = 0;
+        for (size_t j = 0; j < 4; j++) v = (v << 6) | (uint32_t)(t[i+j] == '=' ? 0 : xp3_base64_digit(t[i+j]));
+        b[o++] = (unsigned char)(v >> 16);
+        if (t[i+2] != '=') b[o++] = (unsigned char)(v >> 8);
+        if (t[i+3] != '=') b[o++] = (unsigned char)v;
+    }
+    out->bytes = b;
+    out->len = o;
+    return true;
+}
+
+/** The namespace of a prefix, NULL when it is not declared. */
+static const char *xp3_find_prefix(Xp3Ctx *c, const char *prefix)
+{
+    for (size_t i = 0; i < c->num_namespaces; i++)
+    {
+        if (!strcmp(c->namespaces[i].prefix, prefix)) return c->namespaces[i].uri;
+    }
+    for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
+    {
+        if (!strcmp(xp3_predeclared[i].prefix, prefix)) return xp3_predeclared[i].uri;
+    }
+    return NULL;
+}
+
+/** The value of an integer double, false when it is beyond 128 bits. */
+static bool xp3_dec_from_integral_double(double d, Xp3Dec *out)
+{
+    double a = fabs(d);
+    if (a >= 340282366920938463463374607431768211456.0) return false;
+    double hi = floor(a / 18446744073709551616.0);
+    double lo = a - hi * 18446744073709551616.0;
+    out->coef.hi = (uint64_t)hi;
+    out->coef.lo = (uint64_t)lo;
+    out->scale = 0;
+    out->neg = d < 0 && a != 0;
+    return true;
+}
+
+/** Check the bounds of an integer type. */
+static bool xp3_in_bounds(int t, Xp3Dec v)
+{
+    Xp3Dec b;
+    const Xp3TypeInfo *ti = &xp3_types[t];
+    if (ti->min && xp3_dec_parse(ti->min, strlen(ti->min), true, &b) == XP3_DEC_OK && xp3_dec_cmp(v, b) < 0) return false;
+    if (ti->max && xp3_dec_parse(ti->max, strlen(ti->max), true, &b) == XP3_DEC_OK && xp3_dec_cmp(v, b) > 0) return false;
+    return true;
+}
+
+/** Whether the integer type has bounds that fit in 64 bits, so that a larger value is
+    out of its range (FORG0001) and not too large for the implementation (FOCA0003). */
+static bool xp3_bounded(int t)
+{
+    return xp3_types[t].min && xp3_types[t].max;
+}
+
+/** Check the facets of a type derived from xs:string. */
+static bool xp3_string_facets(int t, const char *s)
+{
+    switch (t)
+    {
+    case XP3_LANGUAGE: return xp3_is_language(s);
+    case XP3_NMTOKEN: return xp3_is_name(s, true, true);
+    case XP3_NAME: return xp3_is_name(s, true, false);
+    case XP3_NCNAME: case XP3_ID: case XP3_IDREF: case XP3_ENTITY: return xp3_is_name(s, false, false);
+    }
+    return true;
+}
+
+/** Parse the lexical form s of the type t (not xs:numeric). Returns NULL, or the error code. */
+static const char *xp3_cast_from_string(Xp3Ctx *c, const char *s, int t, Xp3Item *out)
+{
+    const char *v = xp3_whitespace(c, s, xp3_types[t].ws);
+    out->t = t;
+    switch (xp3_primitive(t))
+    {
+    case XP3_STRING:
+        if (!xp3_string_facets(t, v)) return "FORG0001";
+        out->v.s = v;
+        return NULL;
+    case XP3_UNTYPED: case XP3_ANYURI:
+        out->v.s = v;
+        return NULL;
+    case XP3_BOOLEAN:
+        if (!strcmp(v, "true") || !strcmp(v, "1")) out->v.b = true;
+        else if (!strcmp(v, "false") || !strcmp(v, "0")) out->v.b = false;
+        else return "FORG0001";
+        return NULL;
+    case XP3_DECIMAL:
+    {
+        bool integer = xp3_is_integer(t);
+        Xp3DecStatus st = xp3_dec_parse(v, strlen(v), integer, &out->v.dec);
+        if (st == XP3_DEC_SYNTAX) return "FORG0001";
+        if (st == XP3_DEC_OVERFLOW) return integer ? (xp3_bounded(t) ? "FORG0001" : "FOCA0003") : "FOCA0001";
+        if (!xp3_in_bounds(t, out->v.dec)) return "FORG0001";
+        return NULL;
+    }
+    case XP3_FLOAT: case XP3_DOUBLE:
+    {
+        double d;
+        if (!xp3_parse_double(c, v, &d)) return "FORG0001";
+        *out = xp3_double_item(t, d);
+        return NULL;
+    }
+    case XP3_QNAME: case XP3_NOTATION:
+    {
+        if (!xp3_is_name(v, true, false)) return "FORG0001";
+        const char *colon = strchr(v, ':');
+        if (colon && (colon == v || strchr(colon + 1, ':') || !colon[1])) return "FORG0001";
+        out->v.q.prefix = NULL;
+        out->v.q.uri = NULL;
+        out->v.q.local = v;
+        if (colon)
+        {
+            const char *prefix = xp3_strndup(c, v, (size_t)(colon - v));
+            const char *uri = xp3_find_prefix(c, prefix);
+            if (!uri) return "FONS0004";
+            out->v.q.prefix = prefix;
+            out->v.q.uri = uri;
+            out->v.q.local = colon + 1;
+        }
+        return NULL;
+    }
+    case XP3_HEX_BINARY:
+        return xp3_parse_hex(c, v, &out->v.bin) ? NULL : "FORG0001";
+    case XP3_BASE64_BINARY:
+        return xp3_parse_base64(c, v, &out->v.bin) ? NULL : "FORG0001";
+    }
+    return "XPTY0004";
+}
+
+/** Cast an atomic value to the type t, following the casting table of F&O 19.1. Returns
+    NULL, or the error code. */
+static const char *xp3_cast_atomic(Xp3Ctx *c, Xp3Item in, int t, Xp3Item *out)
+{
+    if (t == XP3_NUMERIC)
+    {
+        // A union type: a value of a member type stays, others are cast to the first member
+        // that accepts them, xs:double.
+        if (xp3_is_numeric(in.t))
+        {
+            *out = in;
+            return NULL;
+        }
+        t = XP3_DOUBLE;
+    }
+    if (in.t == t)
+    {
+        *out = in;
+        return NULL;
+    }
+    int from = xp3_primitive(in.t);
+    int to = xp3_primitive(t);
+    if (from == XP3_STRING || from == XP3_UNTYPED)
+    {
+        return xp3_cast_from_string(c, in.v.s, t, out);
+    }
+    if (to == XP3_STRING || to == XP3_UNTYPED)
+    {
+        // The canonical form, checked against the facets of the target.
+        return xp3_cast_from_string(c, xp3_to_string(c, in), t, out);
+    }
+    out->t = t;
+    switch (to)
+    {
+    case XP3_ANYURI:
+        break;
+    case XP3_BOOLEAN:
+        if (from == XP3_DECIMAL) out->v.b = !xp3_dec_is_zero(in.v.dec);
+        else if (from == XP3_FLOAT || from == XP3_DOUBLE) out->v.b = in.v.d != 0 && !isnan(in.v.d);
+        else break;
+        return NULL;
+    case XP3_DECIMAL:
+    {
+        bool integer = xp3_is_integer(t);
+        Xp3Dec v;
+        if (from == XP3_DECIMAL) v = in.v.dec;
+        else if (from == XP3_BOOLEAN) v = xp3_dec_from_int64(in.v.b ? 1 : 0);
+        else if (from == XP3_FLOAT || from == XP3_DOUBLE)
+        {
+            if (isnan(in.v.d) || isinf(in.v.d)) return "FOCA0002";
+            if (integer)
+            {
+                if (!xp3_dec_from_integral_double(trunc(in.v.d), &v)) return xp3_bounded(t) ? "FORG0001" : "FOCA0003";
+            }
+            else if (xp3_dec_from_double(in.v.d, &v) != XP3_DEC_OK) return "FOCA0001";
+        }
+        else break;
+        if (integer && xp3_dec_quantize(v, 0, XP3_ROUND_DOWN, &v) != XP3_DEC_OK) return "FOCA0003";
+        if (!xp3_in_bounds(t, v)) return "FORG0001";
+        out->v.dec = v;
+        return NULL;
+    }
+    case XP3_FLOAT: case XP3_DOUBLE:
+        if (from == XP3_DECIMAL) *out = xp3_double_item(t, xp3_dec_to_double(in.v.dec));
+        else if (from == XP3_FLOAT || from == XP3_DOUBLE) *out = xp3_double_item(t, in.v.d);
+        else if (from == XP3_BOOLEAN) *out = xp3_double_item(t, in.v.b ? 1 : 0);
+        else break;
+        return NULL;
+    case XP3_QNAME:
+        if (from != XP3_QNAME) break;
+        out->v.q = in.v.q;
+        return NULL;
+    case XP3_NOTATION:
+        if (from != XP3_NOTATION) break;
+        out->v.q = in.v.q;
+        return NULL;
+    case XP3_HEX_BINARY: case XP3_BASE64_BINARY:
+        if (from != XP3_HEX_BINARY && from != XP3_BASE64_BINARY) break;
+        out->v.bin = in.v.bin;
+        return NULL;
+    }
+    return "XPTY0004";
+}
+
+/** Cast and raise the error, if any. */
+static Xp3Item xp3_cast_or_raise(Xp3Ctx *c, Xp3Item in, int t)
+{
+    Xp3Item out;
+    const char *code = xp3_cast_atomic(c, in, t, &out);
+    if (code)
+    {
+        const char *s = xp3_to_string(c, in);
+        if (!strcmp(code, "XPTY0004")) xp3_raise(c, code, "%s cannot be cast to %s", xp3_type_name(in.t), xp3_type_name(t));
+        xp3_raise(c, code, "cannot cast %s \"%.100s\" to %s", xp3_type_name(in.t), s, xp3_type_name(t));
+    }
+    return out;
+}
+
+/** Cast an untyped value to xs:double for arithmetic and comparisons, FORG0001 on failure. */
+static double xp3_untyped_to_double(Xp3Ctx *c, const char *s)
+{
+    return xp3_cast_or_raise(c, xp3_string_item(XP3_UNTYPED, s), XP3_DOUBLE).v.d;
 }
 
 // Building the syntax tree ////////////////////////////////////////////////////////////
@@ -870,6 +1415,34 @@ static Xp3Ast *xp3_build_ops(Xp3Ctx *c, XMQNode *n)
     return left;
 }
 
+// The results of xp3_lookup_type that are not an Xp3Type.
+#define XP3_TYPE_UNKNOWN -1
+#define XP3_TYPE_NOT_ATOMIC -2  // xs:anyType, xs:untyped, xs:anySimpleType.
+#define XP3_TYPE_LIST -3        // xs:NMTOKENS, xs:IDREFS, xs:ENTITIES.
+#define XP3_TYPE_LATER -4       // The date, time and duration types, not implemented yet.
+
+/** The type with the expanded name, or one of the XP3_TYPE_ results. */
+static int xp3_lookup_type(const char *uri, const char *local)
+{
+    if (!uri || strcmp(uri, XP3_XS_NS)) return XP3_TYPE_UNKNOWN;
+    for (int t = XP3_NODE + 1; t < XP3_NUM_TYPES; t++)
+    {
+        if (!strcmp(xp3_types[t].name, local)) return t;
+    }
+    static const char *later[] =
+    {
+        "dateTime", "dateTimeStamp", "date", "time", "duration", "dayTimeDuration",
+        "yearMonthDuration", "gYear", "gYearMonth", "gMonth", "gMonthDay", "gDay",
+    };
+    for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++)
+    {
+        if (!strcmp(later[i], local)) return XP3_TYPE_LATER;
+    }
+    if (!strcmp(local, "anyType") || !strcmp(local, "untyped") || !strcmp(local, "anySimpleType")) return XP3_TYPE_NOT_ATOMIC;
+    if (!strcmp(local, "NMTOKENS") || !strcmp(local, "IDREFS") || !strcmp(local, "ENTITIES")) return XP3_TYPE_LIST;
+    return XP3_TYPE_UNKNOWN;
+}
+
 static Xp3Ast *xp3_new_step(Xp3Ctx *c, int axis, int test)
 {
     Xp3Ast *a = xp3_new_ast(c, XA_STEP);
@@ -939,20 +1512,44 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
         {
             xp3_resolve_name(c, a, NULL, &step->uri, &step->local);
         }
-        if (a && xp3_next_element(a))
+        XMQNode *tn = a ? xp3_next_element(a) : NULL;
+        if (tn && xp3_named(tn, "TypeName"))
         {
-            step->kind = XA_NOT_IMPLEMENTED;
-            step->str = "a type name in a kind test";
+            // Without a schema an element is annotated xs:untyped and an attribute
+            // xs:untypedAtomic: the test only matches a type they derive from.
+            const char *uri, *local;
+            xp3_resolve_name(c, xp3_first_element(tn), NULL, &uri, &local);
+            bool xs = uri && !strcmp(uri, XP3_XS_NS);
+            bool element = step->test == XP3_TEST_ELEMENT;
+            bool matches = xs && (!strcmp(local, "anyType") ||
+                                  (element ? !strcmp(local, "untyped") :
+                                   (!strcmp(local, "untypedAtomic") || !strcmp(local, "anySimpleType") ||
+                                    !strcmp(local, "anyAtomicType"))));
+            if (!matches)
+            {
+                int known = xp3_lookup_type(uri, local);
+                if (known == XP3_TYPE_UNKNOWN && !(xs && !strcmp(local, "untyped")))
+                {
+                    xp3_raise(c, "XPST0008", "the type %s is not defined", local);
+                }
+                step->never = true;
+            }
         }
         return;
     }
     if (!strcmp(name, "DocumentTest"))
     {
         step->test = XP3_TEST_DOCUMENT;
-        if (xp3_first_element(t))
+        XMQNode *e = xp3_first_element(t);
+        if (e)
         {
-            step->kind = XA_NOT_IMPLEMENTED;
-            step->str = "document-node() with an element test";
+            step->element_test = xp3_new_step(c, XP3_AXIS_SELF, XP3_TEST_ELEMENT);
+            xp3_build_node_test(c, step->element_test, e);
+            if (step->element_test->kind == XA_NOT_IMPLEMENTED)
+            {
+                step->kind = XA_NOT_IMPLEMENTED;
+                step->str = step->element_test->str;
+            }
         }
         return;
     }
@@ -1106,8 +1703,29 @@ static Xp3Ast *xp3_build_call(Xp3Ctx *c, XMQNode *n)
         snprintf(what, sizeof(what), "the function %s%s#%zu", shown, local, call->num_kids);
         return xp3_not_implemented_ast(c, xp3_strdup(c, what));
     }
-    if (uri && (!strcmp(uri, "http://www.w3.org/2001/XMLSchema") ||
-                !strcmp(uri, "http://www.w3.org/2005/xpath-functions/math") ||
+    if (uri && !strcmp(uri, XP3_XS_NS))
+    {
+        // The constructor function of an atomic type, xs:T($arg) is ($arg cast as xs:T?).
+        int type = xp3_lookup_type(uri, local);
+        bool later = type == XP3_TYPE_LATER || type == XP3_TYPE_LIST;
+        if (!later && (type < 0 || type == XP3_ANY_ATOMIC || type == XP3_NOTATION))
+        {
+            xp3_raise(c, "XPST0017", "there is no constructor function xs:%s", local);
+        }
+        if (call->num_kids != 1) xp3_raise(c, "XPST0017", "xs:%s takes one argument, not %zu", local, call->num_kids);
+        Xp3Ast *cast = xp3_new_ast(c, XA_CAST);
+        cast->type = later ? XP3_TYPE_LATER : type;
+        if (later)
+        {
+            char what[200];
+            snprintf(what, sizeof(what), "the type xs:%s", local);
+            cast->str = xp3_strdup(c, what);
+        }
+        cast->optional = true;
+        xp3_add_kid(c, cast, call->kids[0]);
+        return cast;
+    }
+    if (uri && (!strcmp(uri, "http://www.w3.org/2005/xpath-functions/math") ||
                 !strcmp(uri, "http://www.w3.org/2005/xpath-functions/map") ||
                 !strcmp(uri, "http://www.w3.org/2005/xpath-functions/array")))
     {
@@ -1142,19 +1760,112 @@ static Xp3Ast *xp3_build_number(Xp3Ctx *c, XMQNode *n, const char *name)
 {
     const char *t = xp3_trim(c, xp3_elem_text(c, n));
     Xp3Ast *a;
-    if (!strcmp(name, "IntegerLiteral"))
+    if (!strcmp(name, "DoubleLiteral"))
     {
-        a = xp3_new_ast(c, XA_INTEGER);
-        bool overflow;
-        if (!xp3_parse_integer(c, t, &a->i, &overflow) || overflow)
-        {
-            xp3_raise(c, "FOAR0002", "the integer %s is too large, the limit is 64 bits", t);
-        }
+        a = xp3_new_ast(c, XA_DOUBLE);
+        a->d = strtod(t, NULL);
+        a->str = t;
         return a;
     }
-    a = xp3_new_ast(c, !strcmp(name, "DecimalLiteral") ? XA_DECIMAL : XA_DOUBLE);
-    a->d = strtod(t, NULL);
+    bool integer = !strcmp(name, "IntegerLiteral");
+    a = xp3_new_ast(c, integer ? XA_INTEGER : XA_DECIMAL);
     a->str = t;
+    if (xp3_dec_parse(t, strlen(t), integer, &a->dec) != XP3_DEC_OK)
+    {
+        xp3_raise(c, "FOAR0002", "the number %s is too large, the limit is 38 digits", t);
+    }
+    return a;
+}
+
+/** The type of a cast (SingleType) or of an AtomicOrUnionType, raises the static errors. */
+static int xp3_build_type_name(Xp3Ctx *c, XMQNode *name, bool cast, const char **later)
+{
+    const char *uri, *local;
+    xp3_resolve_name(c, name, NULL, &uri, &local);
+    int type = xp3_lookup_type(uri, local);
+    *later = NULL;
+    if (type == XP3_TYPE_LATER || type == XP3_TYPE_LIST)
+    {
+        char what[200];
+        snprintf(what, sizeof(what), "the type xs:%s", local);
+        *later = xp3_strdup(c, what);
+        return type;
+    }
+    if (cast && (type == XP3_ANY_ATOMIC || type == XP3_NOTATION ||
+                 (type == XP3_TYPE_NOT_ATOMIC && !strcmp(local, "anySimpleType"))))
+    {
+        xp3_raise(c, "XPST0080", "cannot cast to xs:%s", local);
+    }
+    // An unknown or non atomic type is XQST0052 in a cast (XPath 3.1 3.14.2), XPST0051 in a
+    // sequence type.
+    if (type < 0) xp3_raise(c, cast ? "XQST0052" : "XPST0051", "%s%s is not an atomic type", uri && !strcmp(uri, XP3_XS_NS) ? "xs:" : "", local);
+    return type;
+}
+
+/** E cast as T, E castable as T. */
+static Xp3Ast *xp3_build_cast(Xp3Ctx *c, XMQNode *n, int kind)
+{
+    XMQNode *e = xp3_first_element(n);
+    XMQNode *single = xp3_next_element(e);
+    XMQNode *name = xp3_first_element(single);
+    const char *later;
+    int type = xp3_build_type_name(c, name, true, &later);
+    Xp3Ast *a = xp3_new_ast(c, kind);
+    // A type that is not implemented yet: only a string can be cast to it.
+    a->type = later ? XP3_TYPE_LATER : type;
+    a->str = later;
+    a->optional = xp3_next_element(name) != NULL;
+    xp3_add_kid(c, a, xp3_build(c, e));
+    return a;
+}
+
+static Xp3SeqType *xp3_build_seqtype(Xp3Ctx *c, XMQNode *n, const char **later)
+{
+    Xp3SeqType *st = (Xp3SeqType*)xp3_alloc(c, sizeof(Xp3SeqType));
+    *later = NULL;
+    XMQNode *e = xp3_first_element(n);
+    if (xp3_named(e, "EmptySequenceTest"))
+    {
+        st->kind = XP3_ST_EMPTY;
+        return st;
+    }
+    XMQNode *occ = xp3_next_element(e);
+    if (occ && xp3_named(occ, "OccurrenceIndicator")) st->occurrence = xp3_trim(c, xp3_elem_text(c, occ))[0];
+    while (xp3_named(e, "ParenthesizedItemType")) e = xp3_first_element(e);
+    const char *name = xml_node_name(e);
+    if (!strcmp(name, "AnyItemTest"))
+    {
+        st->kind = XP3_ST_ITEM;
+    }
+    else if (!strcmp(name, "AtomicOrUnionType"))
+    {
+        st->kind = XP3_ST_ATOMIC;
+        st->atomic = xp3_build_type_name(c, xp3_first_element(e), false, later);
+    }
+    else if (strstr(name, "Function") || strstr(name, "Map") || strstr(name, "Array"))
+    {
+        *later = "function, map and array types";
+    }
+    else
+    {
+        st->kind = XP3_ST_NODE;
+        st->test = xp3_new_step(c, XP3_AXIS_SELF, XP3_TEST_NODE);
+        xp3_build_node_test(c, st->test, e);
+        if (st->test->kind == XA_NOT_IMPLEMENTED) *later = st->test->str;
+    }
+    return st;
+}
+
+/** E instance of T, E treat as T. */
+static Xp3Ast *xp3_build_seqtype_expr(Xp3Ctx *c, XMQNode *n, int kind)
+{
+    XMQNode *e = xp3_first_element(n);
+    const char *later;
+    Xp3SeqType *st = xp3_build_seqtype(c, xp3_next_element(e), &later);
+    if (later) return xp3_not_implemented_ast(c, later);
+    Xp3Ast *a = xp3_new_ast(c, kind);
+    a->seqtype = st;
+    xp3_add_kid(c, a, xp3_build(c, e));
     return a;
 }
 
@@ -1246,10 +1957,10 @@ static Xp3Ast *xp3_build(Xp3Ctx *c, XMQNode *n)
     else if (!strcmp(name, "LetExpr")) a = xp3_not_implemented_ast(c, "the let expression");
     else if (!strcmp(name, "QuantifiedExpr")) a = xp3_not_implemented_ast(c, "the some and every expressions");
     else if (!strcmp(name, "IfExpr")) a = xp3_not_implemented_ast(c, "the if expression");
-    else if (!strcmp(name, "InstanceofExpr")) a = xp3_not_implemented_ast(c, "instance of");
-    else if (!strcmp(name, "TreatExpr")) a = xp3_not_implemented_ast(c, "treat as");
-    else if (!strcmp(name, "CastableExpr")) a = xp3_not_implemented_ast(c, "castable as");
-    else if (!strcmp(name, "CastExpr")) a = xp3_not_implemented_ast(c, "cast as");
+    else if (!strcmp(name, "InstanceofExpr")) a = xp3_build_seqtype_expr(c, n, XA_INSTANCE_OF);
+    else if (!strcmp(name, "TreatExpr")) a = xp3_build_seqtype_expr(c, n, XA_TREAT);
+    else if (!strcmp(name, "CastableExpr")) a = xp3_build_cast(c, n, XA_CASTABLE);
+    else if (!strcmp(name, "CastExpr")) a = xp3_build_cast(c, n, XA_CAST);
     else if (!strcmp(name, "ArrowExpr")) a = xp3_not_implemented_ast(c, "the arrow operator =>");
     else if (!strcmp(name, "NamedFunctionRef")) a = xp3_not_implemented_ast(c, "named function references");
     else if (!strcmp(name, "InlineFunctionExpr")) a = xp3_not_implemented_ast(c, "inline functions");
@@ -1284,22 +1995,6 @@ static bool xp3_atomic_opt(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, const char *what, 
     return true;
 }
 
-static bool xp3_add_overflows(int64_t a, int64_t b)
-{
-    return (b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b);
-}
-
-static bool xp3_mul_overflows(int64_t a, int64_t b)
-{
-    if (a == 0 || b == 0) return false;
-    if (a == -1) return b == INT64_MIN;
-    if (b == -1) return a == INT64_MIN;
-    return (a > 0 && b > 0 && a > INT64_MAX / b) ||
-           (a < 0 && b < 0 && a < INT64_MAX / b) ||
-           (a > 0 && b < 0 && b < INT64_MIN / a) ||
-           (a < 0 && b > 0 && a < INT64_MIN / b);
-}
-
 static const char *xp3_op_name(int op)
 {
     switch (op)
@@ -1325,61 +2020,62 @@ static Xp3Item xp3_numeric_operand(Xp3Ctx *c, Xp3Item it, int op)
     return it;
 }
 
+/** Arithmetic on two decimals, the result is xs:integer when both are integers (except
+    for div) and xs:decimal otherwise. */
+static Xp3Item xp3_arith_decimal(Xp3Ctx *c, int op, Xp3Item x, Xp3Item y)
+{
+    Xp3Dec r;
+    Xp3DecStatus st = XP3_DEC_OK;
+    bool integers = xp3_is_integer(x.t) && xp3_is_integer(y.t);
+    switch (op)
+    {
+    case XP3_OP_ADD: st = xp3_dec_add(x.v.dec, y.v.dec, &r); break;
+    case XP3_OP_SUB: st = xp3_dec_sub(x.v.dec, y.v.dec, &r); break;
+    case XP3_OP_MUL: st = xp3_dec_mul(x.v.dec, y.v.dec, &r); break;
+    case XP3_OP_DIV: st = xp3_dec_div(x.v.dec, y.v.dec, &r); integers = false; break;
+    case XP3_OP_IDIV: st = xp3_dec_idiv(x.v.dec, y.v.dec, &r); integers = true; break;
+    case XP3_OP_MOD: st = xp3_dec_mod(x.v.dec, y.v.dec, &r); break;
+    }
+    if (st == XP3_DEC_DIV_ZERO) xp3_raise(c, "FOAR0001", "%s by zero", op == XP3_OP_MOD ? "modulus" : "division");
+    if (st == XP3_DEC_OVERFLOW)
+    {
+        xp3_raise(c, "FOAR0002", "the result of %s %s %s does not fit in 38 digits",
+                  xp3_to_string(c, x), xp3_op_name(op), xp3_to_string(c, y));
+    }
+    return xp3_dec_item(integers ? XP3_INTEGER : XP3_DECIMAL, r);
+}
+
 static Xp3Item xp3_arith(Xp3Ctx *c, int op, Xp3Item x, Xp3Item y)
 {
     x = xp3_numeric_operand(c, x, op);
     y = xp3_numeric_operand(c, y, op);
-    if (x.t == XP3_INTEGER && y.t == XP3_INTEGER)
-    {
-        int64_t a = x.v.i, b = y.v.i;
-        switch (op)
-        {
-        case XP3_OP_ADD:
-            if (xp3_add_overflows(a, b)) xp3_raise(c, "FOAR0002", "integer overflow in %lld + %lld", (long long)a, (long long)b);
-            return xp3_integer_item(a + b);
-        case XP3_OP_SUB:
-            if ((b == INT64_MIN && a >= 0) || (b != INT64_MIN && xp3_add_overflows(a, -b)))
-            {
-                xp3_raise(c, "FOAR0002", "integer overflow in %lld - %lld", (long long)a, (long long)b);
-            }
-            return xp3_integer_item(a - b);
-        case XP3_OP_MUL:
-            if (xp3_mul_overflows(a, b)) xp3_raise(c, "FOAR0002", "integer overflow in %lld * %lld", (long long)a, (long long)b);
-            return xp3_integer_item(a * b);
-        case XP3_OP_DIV:
-            if (b == 0) xp3_raise(c, "FOAR0001", "division by zero");
-            return xp3_double_item(XP3_DECIMAL, (double)a / (double)b);
-        case XP3_OP_IDIV:
-            if (b == 0) xp3_raise(c, "FOAR0001", "integer division by zero");
-            if (a == INT64_MIN && b == -1) xp3_raise(c, "FOAR0002", "integer overflow in idiv");
-            return xp3_integer_item(a / b);
-        case XP3_OP_MOD:
-            if (b == 0) xp3_raise(c, "FOAR0001", "modulus by zero");
-            if (b == -1) return xp3_integer_item(0);
-            return xp3_integer_item(a % b);
-        }
-    }
-    int t = (x.t == XP3_DOUBLE || y.t == XP3_DOUBLE) ? XP3_DOUBLE : XP3_DECIMAL;
+    if (xp3_is_decimal(x.t) && xp3_is_decimal(y.t)) return xp3_arith_decimal(c, op, x, y);
+    // Promote to xs:double, or to xs:float when neither is a double.
+    int t = (xp3_primitive(x.t) == XP3_DOUBLE || xp3_primitive(y.t) == XP3_DOUBLE) ? XP3_DOUBLE : XP3_FLOAT;
     double a = xp3_numeric_value(x), b = xp3_numeric_value(y);
+    if (t == XP3_FLOAT)
+    {
+        a = (float)a;
+        b = (float)b;
+    }
     switch (op)
     {
     case XP3_OP_ADD: return xp3_double_item(t, a + b);
     case XP3_OP_SUB: return xp3_double_item(t, a - b);
     case XP3_OP_MUL: return xp3_double_item(t, a * b);
-    case XP3_OP_DIV:
-        if (t == XP3_DECIMAL && b == 0) xp3_raise(c, "FOAR0001", "division by zero");
-        return xp3_double_item(t, a / b);
+    case XP3_OP_DIV: return xp3_double_item(t, a / b);
     case XP3_OP_IDIV:
     {
         if (b == 0) xp3_raise(c, "FOAR0001", "integer division by zero");
-        if (isnan(a) || isnan(b) || isinf(a)) xp3_raise(c, "FOAR0002", "idiv of %s", xp3_double_to_string(c, a));
-        double q = trunc(a / b);
-        if (q >= 9223372036854775808.0 || q < -9223372036854775808.0) xp3_raise(c, "FOAR0002", "the result of idiv is too large");
-        return xp3_integer_item((int64_t)q);
+        if (isnan(a) || isnan(b) || isinf(a)) xp3_raise(c, "FOAR0002", "idiv of %s", xp3_double_to_string(c, a, false));
+        Xp3Dec q;
+        if (!xp3_dec_from_integral_double(trunc(t == XP3_FLOAT ? (double)(float)(a / b) : a / b), &q))
+        {
+            xp3_raise(c, "FOAR0002", "the result of idiv is too large");
+        }
+        return xp3_dec_item(XP3_INTEGER, q);
     }
-    case XP3_OP_MOD:
-        if (t == XP3_DECIMAL && b == 0) xp3_raise(c, "FOAR0001", "modulus by zero");
-        return xp3_double_item(t, fmod(a, b));
+    case XP3_OP_MOD: return xp3_double_item(t, fmod(a, b));
     }
     return xp3_integer_item(0);
 }
@@ -1398,38 +2094,59 @@ static Xp3Seq xp3_eval_unary(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     if (!xp3_atomic_opt(c, a->kids[0], f, "operand", &x)) return xp3_empty();
     if (x.t == XP3_UNTYPED) x = xp3_double_item(XP3_DOUBLE, xp3_untyped_to_double(c, x.v.s));
     if (!xp3_is_numeric(x.t)) xp3_raise(c, "XPTY0004", "the unary %s is not defined for %s", a->op == XP3_OP_SUB ? "-" : "+", xp3_type_name(x.t));
-    if (a->op == XP3_OP_ADD) return xp3_seq1(c, x);
-    if (x.t == XP3_INTEGER)
+    // The result has the primitive type, or xs:integer for the integer types.
+    int t = xp3_is_integer(x.t) ? XP3_INTEGER : xp3_primitive(x.t);
+    if (xp3_is_decimal(x.t))
     {
-        if (x.v.i == INT64_MIN) xp3_raise(c, "FOAR0002", "integer overflow in unary minus");
-        return xp3_seq1(c, xp3_integer_item(-x.v.i));
+        return xp3_seq1(c, xp3_dec_item(t, a->op == XP3_OP_ADD ? x.v.dec : xp3_dec_neg(x.v.dec)));
     }
-    return xp3_seq1(c, xp3_double_item(x.t, -x.v.d));
+    return xp3_seq1(c, xp3_double_item(t, a->op == XP3_OP_ADD ? x.v.d : -x.v.d));
 }
 
 /** Compare two atomic values that have been prepared for comparison, returns -1, 0, 1 or
     2 for unordered (NaN). */
-static int xp3_compare_atomic(Xp3Ctx *c, Xp3Item x, Xp3Item y)
+static int xp3_compare_atomic(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
 {
-    bool xs = x.t == XP3_STRING || x.t == XP3_UNTYPED;
-    bool ys = y.t == XP3_STRING || y.t == XP3_UNTYPED;
-    if (xs && ys)
+    // Strings compare by codepoints, which is the byte order of UTF-8.
+    if (xp3_is_stringlike(x.t) && xp3_is_stringlike(y.t))
     {
         int r = strcmp(x.v.s, y.v.s);
         return r < 0 ? -1 : (r > 0 ? 1 : 0);
     }
     if (xp3_is_numeric(x.t) && xp3_is_numeric(y.t))
     {
-        if (x.t == XP3_INTEGER && y.t == XP3_INTEGER) return x.v.i < y.v.i ? -1 : (x.v.i > y.v.i ? 1 : 0);
+        if (xp3_is_decimal(x.t) && xp3_is_decimal(y.t)) return xp3_dec_cmp(x.v.dec, y.v.dec);
         double a = xp3_numeric_value(x), b = xp3_numeric_value(y);
+        // A decimal compared with a float is promoted to float.
+        if (xp3_primitive(x.t) != XP3_DOUBLE && xp3_primitive(y.t) != XP3_DOUBLE)
+        {
+            a = (float)a;
+            b = (float)b;
+        }
         if (isnan(a) || isnan(b)) return 2;
         return a < b ? -1 : (a > b ? 1 : 0);
     }
-    if (x.t == XP3_BOOLEAN && y.t == XP3_BOOLEAN)
+    int px = xp3_primitive(x.t), py = xp3_primitive(y.t);
+    if (px == XP3_BOOLEAN && py == XP3_BOOLEAN)
     {
         return x.v.b == y.v.b ? 0 : (x.v.b ? 1 : -1);
     }
-    xp3_raise(c, "XPTY0004", "%s and %s cannot be compared", xp3_type_name(x.t), xp3_type_name(y.t));
+    bool ordering = op != XP3_OP_EQ && op != XP3_OP_NE;
+    if (px == py && (px == XP3_QNAME || px == XP3_NOTATION) && !ordering)
+    {
+        // Equal when the namespace and the local name are, the prefix does not count.
+        const char *ux = x.v.q.uri ? x.v.q.uri : "", *uy = y.v.q.uri ? y.v.q.uri : "";
+        return !strcmp(ux, uy) && !strcmp(x.v.q.local, y.v.q.local) ? 0 : 1;
+    }
+    if (px == py && (px == XP3_HEX_BINARY || px == XP3_BASE64_BINARY))
+    {
+        size_t n = x.v.bin.len < y.v.bin.len ? x.v.bin.len : y.v.bin.len;
+        int r = n ? memcmp(x.v.bin.bytes, y.v.bin.bytes, n) : 0;
+        if (r == 0) r = x.v.bin.len < y.v.bin.len ? -1 : (x.v.bin.len > y.v.bin.len ? 1 : 0);
+        return r < 0 ? -1 : (r > 0 ? 1 : 0);
+    }
+    xp3_raise(c, "XPTY0004", "%s and %s cannot be compared%s", xp3_type_name(x.t), xp3_type_name(y.t),
+              ordering && px == py ? " by order" : "");
     return 0;
 }
 
@@ -1456,10 +2173,11 @@ static Xp3Seq xp3_eval_value_comp(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     // Untyped values are compared as strings.
     if (x.t == XP3_UNTYPED) x.t = XP3_STRING;
     if (y.t == XP3_UNTYPED) y.t = XP3_STRING;
-    return xp3_seq1(c, xp3_boolean_item(xp3_comparison_holds(xp3_compare_atomic(c, x, y), a->op)));
+    return xp3_seq1(c, xp3_boolean_item(xp3_comparison_holds(xp3_compare_atomic(c, x, y, a->op), a->op)));
 }
 
-/** One pair of a general comparison, with the casting rules for untyped values. */
+/** One pair of a general comparison: an untyped value is compared as a string with a
+    string or untyped value, as a double with a number, else cast to the other's type. */
 static bool xp3_general_pair(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
 {
     if (x.t == XP3_UNTYPED && y.t == XP3_UNTYPED)
@@ -1472,10 +2190,10 @@ static bool xp3_general_pair(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
         Xp3Item *u = x.t == XP3_UNTYPED ? &x : &y;
         Xp3Item other = x.t == XP3_UNTYPED ? y : x;
         if (xp3_is_numeric(other.t)) *u = xp3_double_item(XP3_DOUBLE, xp3_untyped_to_double(c, u->v.s));
-        else if (other.t == XP3_BOOLEAN) *u = xp3_boolean_item(xp3_untyped_to_boolean(c, u->v.s));
-        else u->t = XP3_STRING;
+        else if (xp3_is_stringlike(other.t)) u->t = XP3_STRING;
+        else *u = xp3_cast_or_raise(c, *u, xp3_primitive(other.t));
     }
-    return xp3_comparison_holds(xp3_compare_atomic(c, x, y), op);
+    return xp3_comparison_holds(xp3_compare_atomic(c, x, y, op), op);
 }
 
 static Xp3Seq xp3_eval_general_comp(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
@@ -1526,18 +2244,11 @@ static Xp3Seq xp3_eval_concat(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 
 static int64_t xp3_range_bound(Xp3Ctx *c, Xp3Item it)
 {
-    if (it.t == XP3_UNTYPED)
-    {
-        int64_t v;
-        bool overflow;
-        if (!xp3_parse_integer(c, it.v.s, &v, &overflow) || overflow)
-        {
-            xp3_raise(c, "FORG0001", "cannot cast \"%s\" to xs:integer", it.v.s);
-        }
-        return v;
-    }
-    if (it.t != XP3_INTEGER) xp3_raise(c, "XPTY0004", "the operands of to must be xs:integer, not %s", xp3_type_name(it.t));
-    return it.v.i;
+    if (it.t == XP3_UNTYPED) it = xp3_cast_or_raise(c, it, XP3_INTEGER);
+    if (!xp3_is_integer(it.t)) xp3_raise(c, "XPTY0004", "the operands of to must be xs:integer, not %s", xp3_type_name(it.t));
+    int64_t v;
+    if (!xp3_dec_to_int64(it.v.dec, &v)) xp3_raise(c, "XPDY0130", "the bound %s of a range is too large", xp3_to_string(c, it));
+    return v;
 }
 
 static Xp3Seq xp3_eval_range(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
@@ -1610,9 +2321,13 @@ static Xp3Seq xp3_apply_predicate(Xp3Ctx *c, Xp3Seq s, Xp3Ast *pred)
         f.size = s.n;
         Xp3Seq v = xp3_eval(c, pred, &f);
         bool keep;
-        if (v.n == 1 && xp3_is_numeric(v.it[0].t))
+        if (v.n == 1 && xp3_is_decimal(v.it[0].t))
         {
-            keep = xp3_numeric_value(v.it[0]) == (double)(i + 1);
+            keep = xp3_dec_cmp(v.it[0].v.dec, xp3_dec_from_uint64((uint64_t)(i + 1))) == 0;
+        }
+        else if (v.n == 1 && xp3_is_numeric(v.it[0].t))
+        {
+            keep = v.it[0].v.d == (double)(i + 1);
         }
         else
         {
@@ -1633,16 +2348,38 @@ static bool xp3_name_matches(Xp3Ast *st, XMQNode *n)
     return uri && !strcmp(uri, st->uri);
 }
 
+static bool xp3_test_matches(Xp3Ast *st, XMQNode *n);
+
+/** document-node(E): a single element child that matches E, and no text children. */
+static bool xp3_document_matches(Xp3Ast *element_test, XMQNode *doc)
+{
+    int elements = 0;
+    bool ok = false;
+    for (XMQNode *ch = xp3_first_child(doc); ch; ch = xp3_next_sibling(ch))
+    {
+        XmlNodeKind k = xml_node_kind(ch);
+        if (k == XML_DOM_TEXT || k == XML_DOM_CDATA) return false;
+        if (k == XML_DOM_ELEMENT)
+        {
+            elements++;
+            ok = xp3_test_matches(element_test, ch);
+        }
+    }
+    return elements == 1 && ok;
+}
+
 static bool xp3_test_matches(Xp3Ast *st, XMQNode *n)
 {
     XmlNodeKind k = xml_node_kind(n);
+    if (st->never) return false;
     switch (st->test)
     {
     case XP3_TEST_NODE: return true;
     case XP3_TEST_TEXT: return k == XML_DOM_TEXT || k == XML_DOM_CDATA;
     case XP3_TEST_COMMENT: return k == XML_DOM_COMMENT;
     case XP3_TEST_PI: return k == XML_DOM_PI && (!st->local || !strcmp(st->local, xml_node_name(n)));
-    case XP3_TEST_DOCUMENT: return k == XML_DOM_DOCUMENT;
+    case XP3_TEST_DOCUMENT:
+        return k == XML_DOM_DOCUMENT && (!st->element_test || xp3_document_matches(st->element_test, n));
     case XP3_TEST_NAMESPACE_NODE: return k == XML_DOM_NAMESPACE;
     case XP3_TEST_ELEMENT: return k == XML_DOM_ELEMENT && xp3_name_matches(st, n);
     case XP3_TEST_ATTRIBUTE: return k == XML_DOM_ATTRIBUTE && xp3_name_matches(st, n);
@@ -1841,7 +2578,7 @@ static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         if (s.n == 0) return xp3_seq1(c, xp3_integer_item(0));
         if (s.n > 1) xp3_raise(c, "XPTY0004", "fn:string-length takes at most one item, not %zu", s.n);
         Xp3Item it = s.it[0];
-        if (a->num_kids && it.t != XP3_STRING && it.t != XP3_UNTYPED)
+        if (a->num_kids && !xp3_is_stringlike(it.t))
         {
             xp3_raise(c, "XPTY0004", "fn:string-length takes a string, not %s", xp3_type_name(it.t));
         }
@@ -1852,17 +2589,10 @@ static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq s = xp3_atomize(c, xp3_arg_or_context(c, a, f));
         if (s.n == 0) return xp3_seq1(c, xp3_double_item(XP3_DOUBLE, NAN));
         if (s.n > 1) xp3_raise(c, "XPTY0004", "fn:number takes at most one item, not %zu", s.n);
-        Xp3Item it = s.it[0];
-        double d = NAN;
-        switch (it.t)
-        {
-        case XP3_INTEGER: d = (double)it.v.i; break;
-        case XP3_DECIMAL: case XP3_DOUBLE: d = it.v.d; break;
-        case XP3_BOOLEAN: d = it.v.b ? 1 : 0; break;
-        default:
-            if (!xp3_parse_double(c, it.v.s, &d)) d = NAN;
-        }
-        return xp3_seq1(c, xp3_double_item(XP3_DOUBLE, d));
+        // A value that cannot be cast to xs:double gives NaN.
+        Xp3Item d;
+        if (xp3_cast_atomic(c, s.it[0], XP3_DOUBLE, &d)) d = xp3_double_item(XP3_DOUBLE, NAN);
+        return xp3_seq1(c, d);
     }
     case XP3_FN_BOOLEAN:
         return xp3_seq1(c, xp3_boolean_item(xp3_ebv(c, xp3_eval(c, a->kids[0], f))));
@@ -1882,6 +2612,66 @@ static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+static Xp3Seq xp3_eval_cast(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
+    if (s.n == 0)
+    {
+        if (a->optional) return s;
+        xp3_raise(c, "XPTY0004", "an empty sequence cannot be cast to %s", xp3_type_name(a->type));
+    }
+    if (s.n > 1) xp3_raise(c, "XPTY0004", "a sequence of %zu items cannot be cast to %s", s.n, xp3_type_name(a->type));
+    if (a->type == XP3_TYPE_LATER)
+    {
+        if (xp3_is_string(s.it[0].t) || s.it[0].t == XP3_UNTYPED) xp3_not_implemented(c, a->str);
+        xp3_raise(c, "XPTY0004", "%s cannot be cast to %s", xp3_type_name(s.it[0].t), a->str + 9);
+    }
+    return xp3_seq1(c, xp3_cast_or_raise(c, s.it[0], a->type));
+}
+
+static Xp3Seq xp3_eval_castable(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
+    bool ok;
+    if (s.n == 0) ok = a->optional;
+    else if (s.n > 1) ok = false;
+    else if (a->type == XP3_TYPE_LATER)
+    {
+        if (xp3_is_string(s.it[0].t) || s.it[0].t == XP3_UNTYPED) xp3_not_implemented(c, a->str);
+        ok = false;
+    }
+    else
+    {
+        Xp3Item out;
+        ok = xp3_cast_atomic(c, s.it[0], a->type, &out) == NULL;
+    }
+    return xp3_seq1(c, xp3_boolean_item(ok));
+}
+
+static bool xp3_item_matches(Xp3SeqType *st, Xp3Item it)
+{
+    switch (st->kind)
+    {
+    case XP3_ST_ITEM: return true;
+    case XP3_ST_ATOMIC: return it.t != XP3_NODE && xp3_derives_from(it.t, st->atomic);
+    case XP3_ST_NODE: return it.t == XP3_NODE && xp3_test_matches(st->test, it.v.n);
+    }
+    return false;
+}
+
+static bool xp3_seq_matches(Xp3SeqType *st, Xp3Seq s)
+{
+    if (st->kind == XP3_ST_EMPTY) return s.n == 0;
+    switch (st->occurrence)
+    {
+    case 0: if (s.n != 1) return false; break;
+    case '?': if (s.n > 1) return false; break;
+    case '+': if (s.n < 1) return false; break;
+    }
+    for (size_t i = 0; i < s.n; i++) if (!xp3_item_matches(st, s.it[i])) return false;
+    return true;
+}
+
 static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     switch (a->kind)
@@ -1897,8 +2687,8 @@ static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         }
         return s;
     }
-    case XA_INTEGER: return xp3_seq1(c, xp3_integer_item(a->i));
-    case XA_DECIMAL: return xp3_seq1(c, xp3_double_item(XP3_DECIMAL, a->d));
+    case XA_INTEGER: return xp3_seq1(c, xp3_dec_item(XP3_INTEGER, a->dec));
+    case XA_DECIMAL: return xp3_seq1(c, xp3_dec_item(XP3_DECIMAL, a->dec));
     case XA_DOUBLE: return xp3_seq1(c, xp3_double_item(XP3_DOUBLE, a->d));
     case XA_STRING: return xp3_seq1(c, xp3_string_item(XP3_STRING, a->str));
     case XA_CONTEXT: return xp3_seq1(c, xp3_context_item(c, f));
@@ -1922,6 +2712,15 @@ static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     case XA_STEP: return xp3_eval_step(c, a, f);
     case XA_FILTER: return xp3_eval_filter(c, a, f);
     case XA_CALL: return xp3_eval_call(c, a, f);
+    case XA_CAST: return xp3_eval_cast(c, a, f);
+    case XA_CASTABLE: return xp3_eval_castable(c, a, f);
+    case XA_INSTANCE_OF: return xp3_seq1(c, xp3_boolean_item(xp3_seq_matches(a->seqtype, xp3_eval(c, a->kids[0], f))));
+    case XA_TREAT:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        if (!xp3_seq_matches(a->seqtype, s)) xp3_raise(c, "XPDY0050", "the value does not match the sequence type of treat as");
+        return s;
+    }
     case XA_NOT_IMPLEMENTED: xp3_not_implemented(c, a->str);
     }
     return xp3_empty();
@@ -2066,5 +2865,13 @@ void xp3_result_free(Xp3Result *r)
 #undef XP3_MAX_DEPTH
 #undef XP3_MAX_RANGE
 #undef XP3_FN_NS
+#undef XP3_XS_NS
+#undef XP3_WS_PRESERVE
+#undef XP3_WS_REPLACE
+#undef XP3_WS_COLLAPSE
+#undef XP3_TYPE_UNKNOWN
+#undef XP3_TYPE_NOT_ATOMIC
+#undef XP3_TYPE_LIST
+#undef XP3_TYPE_LATER
 
 #endif // XML_XPATH31_MODULE

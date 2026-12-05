@@ -8,11 +8,13 @@
    The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
    a syntax tree, which is evaluated on the context node. This is a first subset:
 
-   - Items are nodes and atomic values of the types xs:string, xs:untypedAtomic,
-     xs:integer (64 bit), xs:decimal (held as a double for now), xs:double and xs:boolean.
+   - Items are nodes and atomic values of the built-in types, except the date, time and
+     duration types. xs:decimal and xs:integer are exact with at most 38 digits
+     (xml_xpath31_decimal.h), xs:float and xs:double follow IEEE 754.
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
-     and node comparisons, union, intersect and except.
+     and node comparisons, union, intersect and except, cast as, castable as, instance of,
+     treat as and the constructor functions of the xs namespace.
    - Functions: count, string, string-length, number, boolean, not, true, false,
      position and last.
 

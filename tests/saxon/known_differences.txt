@@ -2,10 +2,13 @@
 # reason. A line is "document | expression", * is any document. The document of a
 # tests/select3_*.test case is OUTPUT_DIR/select3/NAME.xml, written here as select3/NAME.xml.
 
-# xs:decimal is a double in select3, written with 15 digits (doc/TODO.md "select3 holds an
-# xs:decimal in a double"), Saxon has exact decimals with 20 digits after the point.
-* | count(//*) * 2 + count(//text()) div 3
 
-# xs:integer has 64 bits in select3, an overflow is FOAR0002 (allowed by the
-# specification), Saxon has integers of any size.
-select3/select3_001_basics.xml | 9223372036854775807 + 1
+# Decimals and integers have at most 38 digits in select3 (D80), Saxon has no limit.
+select3/select3_001_basics.xml | 99999999999999999999999999999999999999 * 10
+select3/select3_002_types.xml | 1e100 cast as xs:decimal
+tests/libxslt/tests/exslt/date/duration.2.xml | //@*[. castable as xs:decimal] ! (xs:decimal(.) * 3 div 7)
+
+# An xs:float at a tie: select3 writes the shortest decimal that rounds to the value by
+# ties to even (9.850344E8 is halfway between two floats), Saxon one more digit
+# (9.8503437E8). Both cast back to the same value.
+* | //@*[. castable as xs:float] ! (xs:float(.) + 1)

@@ -24,7 +24,9 @@ END
 1 div 0
 => ERROR XPath error : FOAR0001 division by zero
 9223372036854775807 + 1
-=> ERROR XPath error : FOAR0002 integer overflow in 9223372036854775807 + 1
+=> '9223372036854775808'
+99999999999999999999999999999999999999 * 10
+=> ERROR XPath error : FOAR0002 the result of 99999999999999999999999999999999999999 * 10 does not fit in 38 digits
 "a" + 1
 => ERROR XPath error : XPTY0004 the operator + is not defined for xs:string
 () + 1
@@ -64,7 +66,7 @@ END
 //title = "x"
 => 'false'
 //title > 1
-=> ERROR XPath error : FORG0001 cannot cast "Alpha" to xs:double
+=> ERROR XPath error : FORG0001 cannot cast xs:untypedAtomic "Alpha" to xs:double
 //book[1] << //book[2], //book[1] is //book[1], () is //book[1]
 => 'true' ' true'
 # Paths and predicates.
@@ -130,7 +132,7 @@ upper-case("a")
 => ERROR xmq: select3 does not implement the function fn:upper-case#1 yet
 for $x in 1 return $x
 => ERROR xmq: select3 does not implement the for expression yet
-1 instance of xs:integer
-=> ERROR xmq: select3 does not implement instance of yet
+"2020-01-01" cast as xs:date
+=> ERROR xmq: select3 does not implement the type xs:date yet
 () and (for $x in 1 return $x)
 => 'false'

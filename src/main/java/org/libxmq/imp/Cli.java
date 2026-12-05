@@ -508,9 +508,11 @@ final class Cli
         case "XMQ_CLI_CMD_SELECT3" ->
             "Usage: xmq <input> select3 <xpath>\n"
             + "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
-            + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || and to work,\n"
-            + "with the functions count, string, string-length, number, boolean, not, true, false,\n"
-            + "position and last. The rest gives \"select3 does not implement ... yet\".\n";
+            + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
+            + "atomic types except dates and durations, cast, castable, instance of, treat and the\n"
+            + "xs: constructor functions work, with the functions count, string, string-length,\n"
+            + "number, boolean, not, true, false, position and last. The rest gives \"select3 does\n"
+            + "not implement ... yet\".\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";

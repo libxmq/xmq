@@ -384,3 +384,8 @@ run time. The analyzer's STACK_LIMIT stays 16.
 
 tests/qt3/qt3_runner.c calls xp3_evaluate directly and compares typed items, also for the
 expected values of assert-eq and assert-deep-eq. Run by `make test_qt3`, not by `make test`.
+
+## D80 2026-12-05 select3 holds xs:decimal and xs:integer in a 128 bit struct
+
+A coefficient in two uint64 (38 digits), a sign and a scale (0 for xs:integer), in portable
+C without __int128, which gcc lacks on 32 bit targets: it builds for i386, wasm32 and C++.

@@ -303,9 +303,11 @@ Keep only the node(s) matching the xpath expression (XPath 1.0).
 Select with an XPath 3.1 expression, with the document as context item. The result
 is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
-comparisons, \fB!\fP, \fB||\fP and \fBto\fP work, with the functions count, string,
-string-length, number, boolean, not, true, false, position and last. Anything else
-is reported as not implemented.
+comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types except the date, time and
+duration types, \fBcast as\fP, \fBcastable as\fP, \fBinstance of\fP, \fBtreat as\fP and the
+xs: constructor functions work, with the functions count, string, string-length,
+number, boolean, not, true, false, position and last. Anything else is reported as
+not implemented. An xs:decimal or xs:integer has at most 38 digits.
 
 .TP
 .BR "replace" " xpath=value"

@@ -209,7 +209,7 @@ static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, 
         bool have;
         if (!strcmp(type, "feature")) have = feature_supported(value);
         else if (!strcmp(type, "xml-version")) have = strstr(value, "1.0") != NULL;
-        else if (!strcmp(type, "xsd-version")) have = strstr(value, "1.0") != NULL;
+        else if (!strcmp(type, "xsd-version")) have = strstr(value, "1.1") != NULL;
         else have = false;
         if (have != want)
         {
@@ -222,9 +222,22 @@ static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, 
 
 // Comparing items ////////////////////////////////////////////////////////////////////
 
+/** xs:decimal and the integer types, their values are compared exactly as strings. */
+static bool is_decimal_type(const char *t)
+{
+    static const char *names[] =
+    {
+        "xs:decimal", "xs:integer", "xs:nonPositiveInteger", "xs:negativeInteger", "xs:long",
+        "xs:int", "xs:short", "xs:byte", "xs:nonNegativeInteger", "xs:unsignedLong",
+        "xs:unsignedInt", "xs:unsignedShort", "xs:unsignedByte", "xs:positiveInteger",
+    };
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) if (!strcmp(t, names[i])) return true;
+    return false;
+}
+
 static bool is_numeric_type(const char *t)
 {
-    return !strcmp(t, "xs:integer") || !strcmp(t, "xs:decimal") || !strcmp(t, "xs:double") || !strcmp(t, "xs:float");
+    return is_decimal_type(t) || !strcmp(t, "xs:double") || !strcmp(t, "xs:float");
 }
 
 static bool is_string_type(const char *t)
@@ -249,7 +262,7 @@ static bool items_equal(const Xp3Result *a, size_t i, const Xp3Result *b, size_t
     const char *sa = xp3_result_string(a, i), *sb = xp3_result_string(b, j);
     if (is_numeric_type(ta) && is_numeric_type(tb))
     {
-        if (!strcmp(ta, "xs:integer") && !strcmp(tb, "xs:integer")) return !strcmp(sa, sb);
+        if (is_decimal_type(ta) && is_decimal_type(tb)) return !strcmp(sa, sb);
         double x = to_double(sa), y = to_double(sb);
         if (isnan(x) && isnan(y)) return nan_equal;
         return x == y;
@@ -265,6 +278,10 @@ typedef struct
 {
     Xp3Result *result;  // NULL when the evaluation failed.
     Xp3Error error;
+    // The test, to evaluate it again inside an expression of an assertion.
+    const char *expr;
+    XMQNode *context;
+    const Xp3Settings *settings;
 } Outcome;
 
 static void set_verdict(Verdict *v, const char *status, const char *fmt, const char *a, const char *b)
@@ -342,6 +359,29 @@ static Xp3Result *expected_value(XMQNode *a, Verdict *v)
 
 static bool check(XMQNode *a, Outcome *o, Verdict *v);
 
+/** Evaluate before (the test) after, eg ( test ) instance of xs:int, which must give one
+    boolean. Returns 1 or 0, or -1 with the verdict set when it fails. */
+static int evaluate_around(Outcome *o, const char *before, const char *after, Verdict *v)
+{
+    // A newline ends a comment that the test might end with.
+    size_t n = strlen(before) + strlen(o->expr) + strlen(after) + 2;
+    char *expr = (char*)malloc(n);
+    snprintf(expr, n, "%s%s\n%s", before, o->expr, after);
+    Xp3Error err;
+    Xp3Result *r = xp3_evaluate(expr, o->context, o->settings, &err);
+    free(expr);
+    if (!r)
+    {
+        if (err.not_implemented) set_verdict(v, "NOTIMPL", "%s%s", err.message, NULL);
+        else set_verdict(v, "FAIL", "the assertion fails with %s %s", err.code, err.message);
+        return -1;
+    }
+    int holds = xp3_result_size(r) == 1 && !strcmp(xp3_result_type(r, 0), "xs:boolean") &&
+                !strcmp(xp3_result_string(r, 0), "true");
+    xp3_result_free(r);
+    return holds;
+}
+
 static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
 {
     if (!o->result)
@@ -397,9 +437,33 @@ static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
         free(got);
         return ok;
     }
-    if (!strcmp(name, "assert-eq") || !strcmp(name, "assert-deep-eq"))
+    if (!strcmp(name, "assert-eq"))
     {
-        bool deep = !strcmp(name, "assert-deep-eq");
+        // The result eq the expected value, or both are NaN.
+        char *want = text(a);
+        size_t n = strlen(want) + 16;
+        char *after = (char*)malloc(n);
+        snprintf(after, n, ") eq (%s)", want);
+        int holds = evaluate_around(o, "(", after, v);
+        free(after);
+        if (holds == 0)
+        {
+            Xp3Result *e = expected_value(a, v);
+            if (e && size == 1 && xp3_result_size(e) == 1 && items_equal(r, 0, e, 0, true)) holds = 1;
+            if (e)
+            {
+                char *got = result_text(r, ", ");
+                set_verdict(v, "FAIL", "expected %s got %s", want, got);
+                free(got);
+            }
+            xp3_result_free(e);
+        }
+        free(want);
+        return holds == 1;
+    }
+    if (!strcmp(name, "assert-deep-eq"))
+    {
+        bool deep = true;
         Xp3Result *e = expected_value(a, v);
         if (!e) return false;
         bool ok = deep ? xp3_result_size(e) == size : (size == 1 && xp3_result_size(e) == 1);
@@ -417,25 +481,19 @@ static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
     }
     if (!strcmp(name, "assert-type"))
     {
-        // Only a single atomic type for now, eg xs:string or xs:integer.
+        // (test) instance of the sequence type.
         char *want = text(a);
-        bool ok = false;
-        if (strchr(want, '(') || strchr(want, '*') || strchr(want, '+') || strchr(want, '?'))
+        size_t n = strlen(want) + 16;
+        char *after = (char*)malloc(n);
+        snprintf(after, n, ") instance of %s", want);
+        int holds = evaluate_around(o, "(", after, v);
+        if (holds == 0)
         {
-            set_verdict(v, "NOTIMPL", "assert-type %s%s", want, NULL);
-            free(want);
-            return false;
+            set_verdict(v, "FAIL", "expected type %s got %s", want, size == 1 ? xp3_result_type(r, 0) : "a sequence");
         }
-        if (size == 1 && !xp3_result_node(r, 0))
-        {
-            const char *t = xp3_result_type(r, 0);
-            ok = !strcmp(t, want) ||
-                 (!strcmp(want, "xs:decimal") && !strcmp(t, "xs:integer")) ||
-                 (!strcmp(want, "xs:anyAtomicType"));
-        }
-        if (!ok) set_verdict(v, "FAIL", "expected type %s got %s", want, size == 1 ? xp3_result_type(r, 0) : "a sequence");
+        free(after);
         free(want);
-        return ok;
+        return holds == 1;
     }
     set_verdict(v, "NOTIMPL", "the assertion %s%s", name, NULL);
     return false;
@@ -603,6 +661,9 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
             Outcome o;
             XMQNode *ctx = context ? xml_dom_document(xmq_get_dom(context)) : NULL;
             o.result = xp3_evaluate(expr, ctx, &settings, &o.error);
+            o.expr = expr;
+            o.context = ctx;
+            o.settings = &settings;
             Verdict cv;
             if (check(first_element(result), &o, &cv)) v.status = "PASS";
             else v = cv;
