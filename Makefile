@@ -514,6 +514,11 @@ teste: test_eclipse
 test_qt3: release
 	@for x in $(TESTDIRS); do ./tests/test_qt3.sh $${x}release $${x}release/test_output/qt3 || exit 1 ; done
 
+# select3 (XPath 3.1) against Saxon-HE, item by item, needs Saxon-HE 13.1 in ~/.m2 and a
+# JDK, optional dev test.
+test_saxon: release
+	@for x in $(TESTDIRS); do ./tests/test_saxon.sh $${x}release $${x}release/test_output/saxon || exit 1 ; done
+
 testdiff:
 	@echo "Running differential tests against libxml2"
 	@./tests/xml_diff/run.sh build/xml_diff

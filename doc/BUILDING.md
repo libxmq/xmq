@@ -15,6 +15,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | `tests/test_library.sh build/x86_64-pc-linux-gnu/release/xmq` | `library/*/test-*` | fast |
 | `make testcj` | C `xmq` vs Java `xmqj` byte for byte (stdout, stderr, exit code): `to-xml` on every xml file, `transform` on the libxslt suite, `validate` on the libxml2 schema suite | ~10 min, run in the background |
 | `make test_qt3` | the W3C QT3 test sets of `tests/qt3/test_sets.txt` with the XPath 3.1 evaluator of `select3`, the cases that do not pass yet are in `tests/qt3/known_failures.txt` (needs `3rdparty/fetch_and_build.sh qt3tests`, optional dev test) | seconds |
+| `make test_saxon` | `select3` against Saxon-HE set to XPath 3.1, item by item (types, values, node paths, error codes): the expressions of `tests/select3_*.test` and `tests/saxon/expressions.txt` on the xml files of the repository, the known differences are in `tests/saxon/known_differences.txt` (needs Saxon-HE 13.1 in `~/.m2` and a JDK, optional dev test) | ~15 s |
 | `make testdiff` | the differential harnesses in `tests/xml_diff`: every native part against the real libxml2/libxslt (needs `3rdparty/fetch_and_build.sh libxml2` and `libxslt`, optional dev test) | >10 min, background |
 | `make build_fuzz_clang`, `make run_fuzz_clang` | libFuzzer + ASan/UBSan harness `tests/fuzz/fuzz_xmq.c` over all parsers and printers | until stopped |
 | `make build_fuzz`, `make run_fuzz_xmq` / `run_fuzz_yaml` | AFL++ (fetched into `AFLplusplus/`) | until stopped |

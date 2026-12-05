@@ -1,0 +1,11 @@
+# The cases where select3 and Saxon-HE differ, for tests/test_saxon.sh, grouped by the
+# reason. A line is "document | expression", * is any document. The document of a
+# tests/select3_*.test case is OUTPUT_DIR/select3/NAME.xml, written here as select3/NAME.xml.
+
+# xs:decimal is a double in select3, written with 15 digits (doc/TODO.md "select3 holds an
+# xs:decimal in a double"), Saxon has exact decimals with 20 digits after the point.
+* | count(//*) * 2 + count(//text()) div 3
+
+# xs:integer has 64 bits in select3, an overflow is FOAR0002 (allowed by the
+# specification), Saxon has integers of any size.
+select3/select3_001_basics.xml | 9223372036854775807 + 1

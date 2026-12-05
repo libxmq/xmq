@@ -1,0 +1,38 @@
+count(//node()), count(//*), count(//@*), count(//text()), count(//comment())
+/*/*
+//*[1]
+//*[last()]
+//@*
+//*/@*[1]
+//*[@*]
+(//*)[position() mod 7 = 1]
+//*[not(*)] ! string-length(.)
+//text()/ancestor::*[1]
+//*[1]/following-sibling::*
+//*[last()]/preceding::*[1]
+//*[2]/preceding-sibling::node()
+//@*/..
+//*/@*/string()
+count(//*) * 2 + count(//text()) div 3
+//*[count(*) > 2]
+//*/descendant::text()[1]
+//*/ancestor-or-self::*[2]
+//comment()/following::node()[1]
+(//*)[1] << (//*)[last()], (//*)[1] is /*
+//* intersect //*[@*]
+//node() except //text()
+//*[@*] union //comment()
+//*/(@*, *)
+(//text())[1] || "|" || (//text())[last()]
+//*[@* = "1"]
+//@*[. = 1]
+//*[. > 10]
+//processing-instruction()
+/descendant::*[3]/preceding::node()
+/*/@*/following::*[1]
+//*[string-length(.) > 20][1] ! (string(.), string-length(.))
+(1 to count(//*)) ! (. * 2)
+//*[position() = last() - 1]
+//text()[. = "1"]/..
+//* ! position()
+/ ! count(*)
