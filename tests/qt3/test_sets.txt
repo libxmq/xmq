@@ -1,0 +1,3 @@
+# The QT3 test sets run by tests/test_qt3.sh, the names of catalog.xml.
+op-bang
+op-concat

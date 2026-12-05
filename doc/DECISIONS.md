@@ -379,3 +379,8 @@ visibility, so libxmq.so exports only the xmq* functions of xmq.h, not the inter
 library/lang/xpath31.ixml follows the specification, nested comments included, and keeps
 the decisions the analyzer cannot make statically; the generated C parser predicts them at
 run time. The analyzer's STACK_LIMIT stays 16.
+
+## D79 2026-12-05 The QT3 runner is a C program on the evaluator
+
+tests/qt3/qt3_runner.c calls xp3_evaluate directly and compares typed items, also for the
+expected values of assert-eq and assert-deep-eq. Run by `make test_qt3`, not by `make test`.

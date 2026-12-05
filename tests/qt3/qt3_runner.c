@@ -1,0 +1,713 @@
+/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
+
+/* Run test sets of the W3C QT3 test suite (3rdparty/qt3tests, fetched with
+   3rdparty/fetch_and_build.sh qt3tests) with the XPath 3.1 evaluator of select3.
+
+   Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS
+
+   TEST_SETS lists the names of the test sets to run, one per line. Every test case is
+   classified and written to RESULTS, one line per case: "set case STATUS detail".
+
+     PASS         the result satisfies the assertions.
+     FAIL         it does not.
+     WRONG_ERROR  an error was expected and raised, but with another code.
+     NOTIMPL      the evaluator, or this runner, does not implement what the case needs.
+     SKIP         the case does not apply: a spec dependency that is not XPath 3.1, or a
+                  feature that select3 will not have (eg schemaAware), see applies().
+
+   KNOWN_FAILURES lists the cases ("set case") that are expected not to pass, grouped by a
+   # comment with the reason. The run fails (exit 1) when a case that is not listed does
+   not pass, or when a listed case passes or is skipped (remove it from the list). */
+
+#include"xmq.h"
+#include"parts/xmq_internals.h"
+#include"parts/xml_dom.h"
+#include"parts/xml_xpath31.h"
+
+#include<math.h>
+#include<stdbool.h>
+#include<stdio.h>
+#include<stdlib.h>
+#include<string.h>
+
+typedef struct
+{
+    char **lines;
+    size_t n;
+} Lines;
+
+typedef struct
+{
+    XMQNode *node;     // The environment element.
+    const char *dir;   // The directory that its file references are relative to.
+} Env;
+
+typedef struct
+{
+    Env *envs;
+    size_t n;
+} Envs;
+
+typedef struct
+{
+    const char *status;
+    char detail[512];
+} Verdict;
+
+static int num_pass, num_fail, num_wrong_error, num_notimpl, num_skip, num_unexpected;
+
+static char *join_path(const char *dir, const char *file)
+{
+    size_t n = strlen(dir) + strlen(file) + 2;
+    char *p = (char*)malloc(n);
+    snprintf(p, n, "%s/%s", dir, file);
+    return p;
+}
+
+static char *dir_of(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    size_t n = slash ? (size_t)(slash - path) : 1;
+    char *d = (char*)malloc(n + 1);
+    if (slash) memcpy(d, path, n); else d[0] = '.';
+    d[n] = 0;
+    return d;
+}
+
+static Lines read_lines(const char *file, bool required)
+{
+    Lines l = { NULL, 0 };
+    FILE *f = fopen(file, "r");
+    if (!f)
+    {
+        if (required)
+        {
+            fprintf(stderr, "qt3_runner: cannot read %s\n", file);
+            exit(2);
+        }
+        return l;
+    }
+    char buf[4096];
+    while (fgets(buf, sizeof(buf), f))
+    {
+        size_t len = strlen(buf);
+        while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r' || buf[len-1] == ' ')) buf[--len] = 0;
+        if (len == 0 || buf[0] == '#') continue;
+        l.lines = (char**)realloc(l.lines, (l.n + 1) * sizeof(char*));
+        l.lines[l.n++] = strdup(buf);
+    }
+    fclose(f);
+    return l;
+}
+
+static bool in_lines(Lines *l, const char *s)
+{
+    for (size_t i = 0; i < l->n; i++) if (!strcmp(l->lines[i], s)) return true;
+    return false;
+}
+
+static XMQDoc *load_xml(const char *file)
+{
+    XMQDoc *doc = xmqNewDoc().doc;
+    if (!xmqParseFileWithType(doc, file, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE))
+    {
+        xmqFreeDoc(doc);
+        return NULL;
+    }
+    return doc;
+}
+
+static bool named(XMQNode *n, const char *name)
+{
+    return xml_node_kind(n) == XML_DOM_ELEMENT && !strcmp(xml_node_name(n), name);
+}
+
+static XMQNode *first_element(XMQNode *n)
+{
+    for (XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_ELEMENT) return c;
+    }
+    return NULL;
+}
+
+static XMQNode *next_element(XMQNode *n)
+{
+    for (XMQNode *c = xml_node_next(n); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_ELEMENT) return c;
+    }
+    return NULL;
+}
+
+static const char *attr(XMQNode *e, const char *name)
+{
+    XMQAttr *a = xml_node_get_attr(e, name, NULL);
+    return a ? xml_attr_simple_value(a) : NULL;
+}
+
+/** The text content of an element, malloced. */
+static char *text(XMQNode *e)
+{
+    char *s = xml_node_string_value(e);
+    return s ? s : strdup("");
+}
+
+static void add_env(Envs *envs, XMQNode *e, const char *dir)
+{
+    envs->envs = (Env*)realloc(envs->envs, (envs->n + 1) * sizeof(Env));
+    envs->envs[envs->n].node = e;
+    envs->envs[envs->n].dir = dir;
+    envs->n++;
+}
+
+static Env *find_env(Envs *a, Envs *b, const char *name)
+{
+    for (size_t i = 0; i < a->n; i++) if (attr(a->envs[i].node, "name") && !strcmp(attr(a->envs[i].node, "name"), name)) return &a->envs[i];
+    for (size_t i = 0; i < b->n; i++) if (attr(b->envs[i].node, "name") && !strcmp(attr(b->envs[i].node, "name"), name)) return &b->envs[i];
+    return NULL;
+}
+
+/** Whether a spec dependency value, eg "XP30+ XQ30+", includes XPath 3.1. */
+static bool spec_includes_xp31(const char *value)
+{
+    char buf[256];
+    snprintf(buf, sizeof(buf), "%s", value);
+    for (char *t = strtok(buf, " "); t; t = strtok(NULL, " "))
+    {
+        if (!strcmp(t, "XP31") || !strcmp(t, "XP31+") || !strcmp(t, "XP30+") ||
+            !strcmp(t, "XP20+") || !strcmp(t, "XP10+")) return true;
+    }
+    return false;
+}
+
+/** The features of decision 4 of the plan: XPath 3.1 with higher order functions, no
+    schema awareness or static typing. */
+static bool feature_supported(const char *f)
+{
+    return !strcmp(f, "higherOrderFunctions");
+}
+
+/** Check the dependencies of a test set or case, false with the reason when it does not apply. */
+static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, bool *spec_ok)
+{
+    for (XMQNode *d = first_element(parent); d; d = next_element(d))
+    {
+        if (!named(d, "dependency")) continue;
+        const char *type = attr(d, "type");
+        const char *value = attr(d, "value");
+        const char *satisfied = attr(d, "satisfied");
+        bool want = !satisfied || !strcmp(satisfied, "true");
+        if (!type || !value) continue;
+        if (!strcmp(type, "spec"))
+        {
+            *has_spec = true;
+            *spec_ok = spec_includes_xp31(value);
+            if (!*spec_ok) snprintf(reason, size, "spec %s", value);
+            continue;
+        }
+        bool have;
+        if (!strcmp(type, "feature")) have = feature_supported(value);
+        else if (!strcmp(type, "xml-version")) have = strstr(value, "1.0") != NULL;
+        else if (!strcmp(type, "xsd-version")) have = strstr(value, "1.0") != NULL;
+        else have = false;
+        if (have != want)
+        {
+            snprintf(reason, size, "%s%s %s", want ? "" : "not ", type, value);
+            return false;
+        }
+    }
+    return true;
+}
+
+// Comparing items ////////////////////////////////////////////////////////////////////
+
+static bool is_numeric_type(const char *t)
+{
+    return !strcmp(t, "xs:integer") || !strcmp(t, "xs:decimal") || !strcmp(t, "xs:double") || !strcmp(t, "xs:float");
+}
+
+static bool is_string_type(const char *t)
+{
+    return !strcmp(t, "xs:string") || !strcmp(t, "xs:untypedAtomic") || !strcmp(t, "xs:anyURI");
+}
+
+static double to_double(const char *s)
+{
+    if (!strcmp(s, "INF")) return INFINITY;
+    if (!strcmp(s, "-INF")) return -INFINITY;
+    if (!strcmp(s, "NaN")) return NAN;
+    return strtod(s, NULL);
+}
+
+/** Compare two atomic items, nan_equal for deep-equal (NaN equals NaN). */
+static bool items_equal(const Xp3Result *a, size_t i, const Xp3Result *b, size_t j, bool nan_equal)
+{
+    XMQNode *na = xp3_result_node(a, i), *nb = xp3_result_node(b, j);
+    if (na || nb) return na == nb;
+    const char *ta = xp3_result_type(a, i), *tb = xp3_result_type(b, j);
+    const char *sa = xp3_result_string(a, i), *sb = xp3_result_string(b, j);
+    if (is_numeric_type(ta) && is_numeric_type(tb))
+    {
+        if (!strcmp(ta, "xs:integer") && !strcmp(tb, "xs:integer")) return !strcmp(sa, sb);
+        double x = to_double(sa), y = to_double(sb);
+        if (isnan(x) && isnan(y)) return nan_equal;
+        return x == y;
+    }
+    if (is_string_type(ta) && is_string_type(tb)) return !strcmp(sa, sb);
+    if (!strcmp(ta, tb)) return !strcmp(sa, sb);
+    return false;
+}
+
+// Assertions ////////////////////////////////////////////////////////////////////////////
+
+typedef struct
+{
+    Xp3Result *result;  // NULL when the evaluation failed.
+    Xp3Error error;
+} Outcome;
+
+static void set_verdict(Verdict *v, const char *status, const char *fmt, const char *a, const char *b)
+{
+    v->status = status;
+    snprintf(v->detail, sizeof(v->detail), fmt, a ? a : "", b ? b : "");
+}
+
+static char *result_text(const Xp3Result *r, const char *sep)
+{
+    size_t cap = 64, len = 0;
+    char *s = (char*)malloc(cap);
+    s[0] = 0;
+    for (size_t i = 0; i < xp3_result_size(r); i++)
+    {
+        const char *v = xp3_result_string(r, i);
+        char *nv = NULL;
+        if (!v)
+        {
+            nv = xml_node_string_value(xp3_result_node(r, i));
+            v = nv ? nv : "";
+        }
+        size_t need = len + strlen(v) + strlen(sep) + 1;
+        if (need > cap)
+        {
+            while (need > cap) cap *= 2;
+            s = (char*)realloc(s, cap);
+        }
+        if (i > 0)
+        {
+            strcpy(s + len, sep);
+            len += strlen(sep);
+        }
+        strcpy(s + len, v);
+        len += strlen(v);
+        free(nv);
+    }
+    return s;
+}
+
+static char *normalize_space(const char *s)
+{
+    char *r = (char*)malloc(strlen(s) + 1);
+    size_t n = 0;
+    bool space = false;
+    for (; *s; s++)
+    {
+        if (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r')
+        {
+            space = n > 0;
+            continue;
+        }
+        if (space) r[n++] = ' ';
+        space = false;
+        r[n++] = *s;
+    }
+    r[n] = 0;
+    return r;
+}
+
+/** Evaluate an expected value of an assertion, without context. */
+static Xp3Result *expected_value(XMQNode *a, Verdict *v)
+{
+    char *expr = text(a);
+    Xp3Error err;
+    Xp3Result *r = xp3_evaluate(expr, NULL, NULL, &err);
+    if (!r)
+    {
+        if (err.not_implemented) set_verdict(v, "NOTIMPL", "the expected value needs %s%s", err.message, NULL);
+        else set_verdict(v, "FAIL", "the expected value %s fails: %s", expr, err.message);
+    }
+    free(expr);
+    return r;
+}
+
+static bool check(XMQNode *a, Outcome *o, Verdict *v);
+
+static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
+{
+    if (!o->result)
+    {
+        if (o->error.not_implemented) set_verdict(v, "NOTIMPL", "%s%s", o->error.message, NULL);
+        else set_verdict(v, "FAIL", "error %s %s", o->error.code, o->error.message);
+        return false;
+    }
+    const char *name = xml_node_name(a);
+    Xp3Result *r = o->result;
+    size_t size = xp3_result_size(r);
+    if (!strcmp(name, "assert-true") || !strcmp(name, "assert-false"))
+    {
+        const char *want = !strcmp(name, "assert-true") ? "true" : "false";
+        if (size == 1 && !strcmp(xp3_result_type(r, 0), "xs:boolean") && !strcmp(xp3_result_string(r, 0), want)) return true;
+        char *got = result_text(r, " ");
+        set_verdict(v, "FAIL", "expected %s got %s", want, got);
+        free(got);
+        return false;
+    }
+    if (!strcmp(name, "assert-empty"))
+    {
+        if (size == 0) return true;
+        set_verdict(v, "FAIL", "expected an empty sequence%s%s", NULL, NULL);
+        return false;
+    }
+    if (!strcmp(name, "assert-count"))
+    {
+        char *want = text(a);
+        char got[32];
+        snprintf(got, sizeof(got), "%zu", size);
+        bool ok = !strcmp(want, got);
+        if (!ok) set_verdict(v, "FAIL", "expected count %s got %s", want, got);
+        free(want);
+        return ok;
+    }
+    if (!strcmp(name, "assert-string-value"))
+    {
+        char *want = text(a);
+        char *got = result_text(r, " ");
+        const char *ns = attr(a, "normalize-space");
+        if (ns && !strcmp(ns, "true"))
+        {
+            char *w = normalize_space(want), *g = normalize_space(got);
+            free(want);
+            free(got);
+            want = w;
+            got = g;
+        }
+        bool ok = !strcmp(want, got);
+        if (!ok) set_verdict(v, "FAIL", "expected string \"%s\" got \"%s\"", want, got);
+        free(want);
+        free(got);
+        return ok;
+    }
+    if (!strcmp(name, "assert-eq") || !strcmp(name, "assert-deep-eq"))
+    {
+        bool deep = !strcmp(name, "assert-deep-eq");
+        Xp3Result *e = expected_value(a, v);
+        if (!e) return false;
+        bool ok = deep ? xp3_result_size(e) == size : (size == 1 && xp3_result_size(e) == 1);
+        for (size_t i = 0; ok && i < size; i++) ok = items_equal(r, i, e, i, deep);
+        if (!ok)
+        {
+            char *got = result_text(r, ", ");
+            char *want = text(a);
+            set_verdict(v, "FAIL", "expected %s got %s", want, got);
+            free(got);
+            free(want);
+        }
+        xp3_result_free(e);
+        return ok;
+    }
+    if (!strcmp(name, "assert-type"))
+    {
+        // Only a single atomic type for now, eg xs:string or xs:integer.
+        char *want = text(a);
+        bool ok = false;
+        if (strchr(want, '(') || strchr(want, '*') || strchr(want, '+') || strchr(want, '?'))
+        {
+            set_verdict(v, "NOTIMPL", "assert-type %s%s", want, NULL);
+            free(want);
+            return false;
+        }
+        if (size == 1 && !xp3_result_node(r, 0))
+        {
+            const char *t = xp3_result_type(r, 0);
+            ok = !strcmp(t, want) ||
+                 (!strcmp(want, "xs:decimal") && !strcmp(t, "xs:integer")) ||
+                 (!strcmp(want, "xs:anyAtomicType"));
+        }
+        if (!ok) set_verdict(v, "FAIL", "expected type %s got %s", want, size == 1 ? xp3_result_type(r, 0) : "a sequence");
+        free(want);
+        return ok;
+    }
+    set_verdict(v, "NOTIMPL", "the assertion %s%s", name, NULL);
+    return false;
+}
+
+static bool check(XMQNode *a, Outcome *o, Verdict *v)
+{
+    const char *name = xml_node_name(a);
+    if (!strcmp(name, "error"))
+    {
+        const char *code = attr(a, "code");
+        if (o->result)
+        {
+            set_verdict(v, "FAIL", "expected error %s%s", code, NULL);
+            return false;
+        }
+        if (o->error.not_implemented)
+        {
+            set_verdict(v, "NOTIMPL", "%s%s", o->error.message, NULL);
+            return false;
+        }
+        if (!code || !strcmp(code, "*") || !strcmp(code, o->error.code)) return true;
+        set_verdict(v, "WRONG_ERROR", "expected %s got %s", code, o->error.code);
+        return false;
+    }
+    if (!strcmp(name, "all-of"))
+    {
+        for (XMQNode *c = first_element(a); c; c = next_element(c)) if (!check(c, o, v)) return false;
+        return true;
+    }
+    if (!strcmp(name, "any-of"))
+    {
+        Verdict first;
+        first.status = NULL;
+        for (XMQNode *c = first_element(a); c; c = next_element(c))
+        {
+            Verdict cv;
+            if (check(c, o, &cv)) return true;
+            if (!first.status) first = cv;
+        }
+        *v = first;
+        return false;
+    }
+    if (!strcmp(name, "not"))
+    {
+        Verdict cv;
+        if (!check(first_element(a), o, &cv))
+        {
+            if (!strcmp(cv.status, "NOTIMPL")) { *v = cv; return false; }
+            return true;
+        }
+        set_verdict(v, "FAIL", "the assertion in not holds%s%s", NULL, NULL);
+        return false;
+    }
+    return check_value(a, o, v);
+}
+
+// Running ////////////////////////////////////////////////////////////////////////////////
+
+/** Set up the environment: the context document. False with a NOTIMPL verdict when it
+    needs something the runner does not do yet. */
+static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPathNamespace *nss, Verdict *v)
+{
+    settings->namespaces = nss;
+    settings->num_namespaces = 0;
+    for (XMQNode *e = first_element(env->node); e; e = next_element(e))
+    {
+        const char *n = xml_node_name(e);
+        if (!strcmp(n, "description") || !strcmp(n, "created") || !strcmp(n, "modified")) continue;
+        if (!strcmp(n, "source"))
+        {
+            const char *role = attr(e, "role");
+            const char *file = attr(e, "file");
+            if (!role || strcmp(role, ".") || !file)
+            {
+                set_verdict(v, "NOTIMPL", "the source %s%s", role ? role : "without a role", NULL);
+                return false;
+            }
+            char *path = join_path(env->dir, file);
+            *context = load_xml(path);
+            if (!*context)
+            {
+                set_verdict(v, "FAIL", "cannot load %s%s", path, NULL);
+                free(path);
+                return false;
+            }
+            free(path);
+            continue;
+        }
+        if (!strcmp(n, "namespace") && settings->num_namespaces < 32)
+        {
+            nss[settings->num_namespaces].prefix = attr(e, "prefix");
+            nss[settings->num_namespaces].uri = attr(e, "uri");
+            settings->num_namespaces++;
+            continue;
+        }
+        set_verdict(v, "NOTIMPL", "the environment element %s%s", n, NULL);
+        return false;
+    }
+    return true;
+}
+
+static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_envs, const char *set_dir,
+                     bool set_applies, const char *set_reason, Lines *known, FILE *out)
+{
+    const char *name = attr(tc, "name");
+    Verdict v;
+    v.status = "PASS";
+    v.detail[0] = 0;
+    char reason[256] = "";
+    bool has_spec = false, spec_ok = true;
+    bool case_applies = applies(tc, reason, sizeof(reason), &has_spec, &spec_ok);
+    if (has_spec)
+    {
+        // A spec dependency of the case replaces the one of the test set.
+        if (!spec_ok) case_applies = false;
+        else if (!set_applies && !strncmp(set_reason, "spec ", 5)) set_applies = true;
+    }
+    XMQDoc *context = NULL;
+    if (!set_applies || !case_applies)
+    {
+        set_verdict(&v, "SKIP", "%s%s", !case_applies ? reason : set_reason, NULL);
+    }
+    else
+    {
+        XmlXPathNamespace nss[32];
+        Xp3Settings settings;
+        settings.namespaces = nss;
+        settings.num_namespaces = 0;
+        bool ok = true;
+        for (XMQNode *e = first_element(tc); e && ok; e = next_element(e))
+        {
+            if (!named(e, "environment")) continue;
+            Env inline_env;
+            Env *env = NULL;
+            const char *ref = attr(e, "ref");
+            if (ref)
+            {
+                env = find_env(set_envs, cat_envs, ref);
+                if (!env)
+                {
+                    set_verdict(&v, "NOTIMPL", "the environment %s is not found%s", ref, NULL);
+                    ok = false;
+                    break;
+                }
+            }
+            else
+            {
+                inline_env.node = e;
+                inline_env.dir = set_dir;
+                env = &inline_env;
+            }
+            ok = setup_env(env, &context, &settings, nss, &v);
+        }
+        XMQNode *test = NULL, *result = NULL;
+        for (XMQNode *e = first_element(tc); e; e = next_element(e))
+        {
+            if (named(e, "test")) test = e;
+            if (named(e, "result")) result = e;
+        }
+        if (ok && test && attr(test, "file")) { set_verdict(&v, "NOTIMPL", "a test in a file%s%s", NULL, NULL); ok = false; }
+        if (ok && test && result)
+        {
+            char *expr = text(test);
+            Outcome o;
+            XMQNode *ctx = context ? xml_dom_document(xmq_get_dom(context)) : NULL;
+            o.result = xp3_evaluate(expr, ctx, &settings, &o.error);
+            Verdict cv;
+            if (check(first_element(result), &o, &cv)) v.status = "PASS";
+            else v = cv;
+            xp3_result_free(o.result);
+            free(expr);
+        }
+    }
+    if (context) xmqFreeDoc(context);
+
+    char key[512];
+    snprintf(key, sizeof(key), "%s %s", set, name);
+    bool listed = in_lines(known, key);
+    bool pass = !strcmp(v.status, "PASS");
+    bool skip = !strcmp(v.status, "SKIP");
+    if (pass) num_pass++;
+    else if (skip) num_skip++;
+    else if (!strcmp(v.status, "NOTIMPL")) num_notimpl++;
+    else if (!strcmp(v.status, "WRONG_ERROR")) num_wrong_error++;
+    else num_fail++;
+    fprintf(out, "%s %s %s%s%s\n", set, name, v.status, v.detail[0] ? " " : "", v.detail);
+    if (listed && (pass || skip))
+    {
+        printf("UNEXPECTED: %s is listed as a known failure but is %s, remove it from the list\n", key, v.status);
+        num_unexpected++;
+    }
+    if (!listed && !pass && !skip)
+    {
+        printf("UNEXPECTED: %s %s %s\n", key, v.status, v.detail);
+        num_unexpected++;
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 5)
+    {
+        fprintf(stderr, "Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS\n");
+        return 2;
+    }
+    const char *qt3 = argv[1];
+    Lines sets = read_lines(argv[2], true);
+    Lines known = read_lines(argv[3], false);
+    FILE *out = fopen(argv[4], "w");
+    if (!out)
+    {
+        fprintf(stderr, "qt3_runner: cannot write %s\n", argv[4]);
+        return 2;
+    }
+
+    char *catalog_file = join_path(qt3, "catalog.xml");
+    XMQDoc *catalog = load_xml(catalog_file);
+    if (!catalog)
+    {
+        fprintf(stderr, "qt3_runner: cannot load %s\n", catalog_file);
+        return 2;
+    }
+    XMQNode *cat_root = xml_dom_root_element(xmq_get_dom(catalog));
+    Envs cat_envs = { NULL, 0 };
+    for (XMQNode *e = first_element(cat_root); e; e = next_element(e))
+    {
+        if (named(e, "environment")) add_env(&cat_envs, e, qt3);
+    }
+
+    for (size_t s = 0; s < sets.n; s++)
+    {
+        const char *file = NULL;
+        for (XMQNode *e = first_element(cat_root); e; e = next_element(e))
+        {
+            if (named(e, "test-set") && attr(e, "name") && !strcmp(attr(e, "name"), sets.lines[s])) file = attr(e, "file");
+        }
+        if (!file)
+        {
+            fprintf(stderr, "qt3_runner: no test set %s in the catalog\n", sets.lines[s]);
+            return 2;
+        }
+        char *path = join_path(qt3, file);
+        char *set_dir = dir_of(path);
+        XMQDoc *ts = load_xml(path);
+        if (!ts)
+        {
+            fprintf(stderr, "qt3_runner: cannot load %s\n", path);
+            return 2;
+        }
+        XMQNode *root = xml_dom_root_element(xmq_get_dom(ts));
+        char set_reason[256] = "";
+        bool has_spec = false, spec_ok = true;
+        bool set_applies = applies(root, set_reason, sizeof(set_reason), &has_spec, &spec_ok);
+        if (has_spec && !spec_ok) set_applies = false;
+        Envs set_envs = { NULL, 0 };
+        for (XMQNode *e = first_element(root); e; e = next_element(e))
+        {
+            if (named(e, "environment")) add_env(&set_envs, e, set_dir);
+        }
+        for (XMQNode *e = first_element(root); e; e = next_element(e))
+        {
+            if (named(e, "test-case")) run_case(sets.lines[s], e, &set_envs, &cat_envs, set_dir, set_applies, set_reason, &known, out);
+        }
+        free(set_envs.envs);
+        xmqFreeDoc(ts);
+        free(set_dir);
+        free(path);
+    }
+    fclose(out);
+
+    printf("QT3: %d passed, %d failed, %d wrong error, %d not implemented, %d skipped, %d unexpected\n",
+           num_pass, num_fail, num_wrong_error, num_notimpl, num_skip, num_unexpected);
+    return num_unexpected ? 1 : 0;
+}

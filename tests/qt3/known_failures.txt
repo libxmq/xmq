@@ -1,0 +1,79 @@
+# The QT3 cases of tests/qt3/test_sets.txt that do not pass yet, grouped by the reason.
+# tests/test_qt3.sh fails when a listed case passes: then remove its line.
+
+# The constructor functions of the xs: types (xs:int, xs:float, xs:unsignedLong...).
+op-concat op-concatint2args-1
+op-concat op-concatint2args-2
+op-concat op-concatint2args-3
+op-concat op-concatint2args-4
+op-concat op-concatint2args-5
+op-concat op-concatintg2args-1
+op-concat op-concatintg2args-2
+op-concat op-concatintg2args-3
+op-concat op-concatintg2args-4
+op-concat op-concatintg2args-5
+op-concat op-concatdec2args-1
+op-concat op-concatdec2args-2
+op-concat op-concatdec2args-3
+op-concat op-concatdec2args-4
+op-concat op-concatdec2args-5
+op-concat op-concatdbl2args-1
+op-concat op-concatdbl2args-2
+op-concat op-concatdbl2args-3
+op-concat op-concatdbl2args-4
+op-concat op-concatdbl2args-5
+op-concat op-concatflt2args-1
+op-concat op-concatflt2args-2
+op-concat op-concatflt2args-3
+op-concat op-concatflt2args-4
+op-concat op-concatflt2args-5
+op-concat op-concatlng2args-1
+op-concat op-concatlng2args-2
+op-concat op-concatlng2args-3
+op-concat op-concatlng2args-4
+op-concat op-concatlng2args-5
+op-concat op-concatusht2args-1
+op-concat op-concatusht2args-2
+op-concat op-concatusht2args-3
+op-concat op-concatusht2args-4
+op-concat op-concatusht2args-5
+op-concat op-concatnint2args-1
+op-concat op-concatnint2args-2
+op-concat op-concatnint2args-3
+op-concat op-concatnint2args-4
+op-concat op-concatnint2args-5
+op-concat op-concatpint2args-1
+op-concat op-concatpint2args-2
+op-concat op-concatpint2args-3
+op-concat op-concatpint2args-4
+op-concat op-concatpint2args-5
+op-concat op-concatulng2args-1
+op-concat op-concatulng2args-2
+op-concat op-concatulng2args-3
+op-concat op-concatulng2args-4
+op-concat op-concatulng2args-5
+op-concat op-concatnpi2args-1
+op-concat op-concatnpi2args-2
+op-concat op-concatnpi2args-3
+op-concat op-concatnpi2args-4
+op-concat op-concatnpi2args-5
+op-concat op-concatnni2args-1
+op-concat op-concatnni2args-2
+op-concat op-concatnni2args-3
+op-concat op-concatnni2args-4
+op-concat op-concatnni2args-5
+op-concat op-concatsht2args-1
+op-concat op-concatsht2args-2
+op-concat op-concatsht2args-3
+op-concat op-concatsht2args-4
+op-concat op-concatsht2args-5
+
+# fn:upper-case.
+op-concat op-concat-9
+
+# Named function references (fn:concat#3).
+op-concat op-concat-18
+
+# instance of.
+op-concat K-ConcatOp-4
+op-concat K-ConcatOp-5

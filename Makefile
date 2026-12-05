@@ -509,6 +509,11 @@ teste: test_eclipse
 # Differential tests of the native xml parts against libxml2 and libxslt, needs
 # 3rdparty/fetch_and_build.sh libxml2 and 3rdparty/fetch_and_build.sh libxslt
 # FUZZ=count:seed sets the size of the html fuzz run (default 2000:1).
+# The QT3 test sets of tests/qt3/test_sets.txt with select3 (XPath 3.1), needs
+# 3rdparty/fetch_and_build.sh qt3tests, optional dev test.
+test_qt3: release
+	@for x in $(TESTDIRS); do ./tests/test_qt3.sh $${x}release $${x}release/test_output/qt3 || exit 1 ; done
+
 testdiff:
 	@echo "Running differential tests against libxml2"
 	@./tests/xml_diff/run.sh build/xml_diff
