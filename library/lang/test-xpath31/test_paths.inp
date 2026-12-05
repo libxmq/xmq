@@ -1,0 +1,3 @@
+(: Paths: root, descendants, steps, abbreviations and predicates. :)
+/, /a/b, //a, a//b, @id, @*, .., ./a, a/(b, c)/d, //*[@id = 'x']/../@class,
+a[1][last()], (1, 2)[. > 1], /union, (/) * 5

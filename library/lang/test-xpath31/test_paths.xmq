@@ -1,0 +1,209 @@
+XPath {
+    Expr {
+        PathExpr {
+            op = /
+        }
+        PathExpr {
+            op = /
+            RelativePathExpr {
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = a
+                        }
+                    }
+                }
+                op = /
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = b
+                        }
+                    }
+                }
+            }
+        }
+        PathExpr {
+            op = '//'
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+        }
+        RelativePathExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            op = '//'
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = b
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                AbbrevAttribute
+                NameTest {
+                    QName = id
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                AbbrevAttribute
+                NameTest {
+                    Wildcard
+                }
+            }
+        }
+        AxisStep {
+            AbbrevReverseStep
+        }
+        RelativePathExpr {
+            ContextItemExpr
+            op = /
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+        }
+        RelativePathExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            op = /
+            ParenthesizedExpr {
+                Expr {
+                    AxisStep {
+                        AbbrevForwardStep {
+                            NameTest {
+                                QName = b
+                            }
+                        }
+                    }
+                    AxisStep {
+                        AbbrevForwardStep {
+                            NameTest {
+                                QName = c
+                            }
+                        }
+                    }
+                }
+            }
+            op = /
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = d
+                    }
+                }
+            }
+        }
+        PathExpr {
+            op = '//'
+            RelativePathExpr {
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            Wildcard
+                        }
+                    }
+                    Predicate {
+                        ComparisonExpr {
+                            AxisStep {
+                                AbbrevForwardStep {
+                                    AbbrevAttribute
+                                    NameTest {
+                                        QName = id
+                                    }
+                                }
+                            }
+                            GeneralComp   = '='
+                            StringLiteral = x
+                        }
+                    }
+                }
+                op = /
+                AxisStep {
+                    AbbrevReverseStep
+                }
+                op = /
+                AxisStep {
+                    AbbrevForwardStep {
+                        AbbrevAttribute
+                        NameTest {
+                            QName = class
+                        }
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = a
+                }
+            }
+            Predicate {
+                IntegerLiteral = 1
+            }
+            Predicate {
+                FunctionCall {
+                    QName = last
+                    ArgumentList
+                }
+            }
+        }
+        PostfixExpr {
+            ParenthesizedExpr {
+                Expr {
+                    IntegerLiteral = 1
+                    IntegerLiteral = 2
+                }
+            }
+            Predicate {
+                ComparisonExpr {
+                    ContextItemExpr
+                    GeneralComp    = >
+                    IntegerLiteral = 1
+                }
+            }
+        }
+        PathExpr {
+            op = /
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = union
+                    }
+                }
+            }
+        }
+        MultiplicativeExpr {
+            ParenthesizedExpr {
+                PathExpr {
+                    op = /
+                }
+            }
+            op             = *
+            IntegerLiteral = 5
+        }
+    }
+}

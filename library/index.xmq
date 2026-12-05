@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-04T13:21:56Z)
+library(created = 2026-12-05T08:33:47Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -2696,6 +2696,366 @@ library(created = 2026-12-04T13:21:56Z)
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
                           xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+    file(path        = lang/xpath31.ixml
+         size        = 15487
+         sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
+         mtime       = 2026-12-05T08:21:01Z
+         version     = 0a
+         summary     = 'An XPath 3.1 grammar written in IXML.'
+         description = '''An XPath 3.1 grammar written in IXML.
+
+                          Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                          Permission is hereby granted, free of charge, to any person obtaining a copy
+                          of this software and associated documentation files (the "Software"), to deal
+                          in the Software without restriction, including without limitation the rights
+                          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                          copies of the Software, and to permit persons to whom the Software is
+                          furnished to do so, subject to the following conditions:
+
+                          The above copyright notice and this permission notice shall be included in all
+                          copies or substantial portions of the Software.
+
+                          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                          SOFTWARE.
+
+                          The grammar parses one XPath 3.1 expression, following the EBNF of appendix A of
+                          https://www.w3.org/TR/xpath-31/ with its extra-grammatical constraints. The element
+                          names are the names of the productions of the specification, eg OrExpr, AxisStep
+                          or SequenceType. It is written in the style of library/lang/java.ixml:
+
+                            - Whitespace and comments (ws) are placed at the end of each token, except in
+                              the first rule, which accepts leading white space. No rule may start with ws,
+                              otherwise whitespace can be split ambiguously. Comments (: ... :) nest and are
+                              dropped from the tree, like the whitespace.
+                            - Tokens use the not operator ! for maximal munch: a name cannot be followed by
+                              another name character, so a-b is one name and a - b a subtraction, and a
+                              keyword or a numeric literal cannot be followed by a name character, eg 10div 3
+                              is an error. A name followed by : and a name start character is a QName, so
+                              map{a:b} has the key a:b and needs the value after another colon.
+                            - XPath has no reserved words: div, if or for are element names where a name test
+                              is expected and operators or keywords where the syntax needs them. Only the
+                              reserved function names (A.3, eg if, node, element, map) cannot be called as
+                              functions, so if(1) is the start of an if expression and node() a kind test.
+                            - A lone slash (leading-lone-slash) is the root when the next character cannot
+                              start a relative path, otherwise the start of a path, so / * 5 is an error, like
+                              the specification says, and (/) * 5 a multiplication.
+                            - An occurrence indicator after a sequence type is taken greedily
+                              (occurrence-indicators), eg 4 treat as item() + - 5 is (4 treat as item()+) - 5.
+                            - The expressions keep an element for every precedence level they pass, eg the
+                              literal 1 is Expr { OrExpr { AndExpr { ... PostfixExpr { IntegerLiteral = 1 } } } },
+                              which suits the generated LL(*) parser. xpath31.xslq removes the levels without
+                              an operator.
+
+                          The tree after xpath31.xslq, eg for //book[price > 10] ! title:
+
+                            SimpleMapExpr {
+                                PathExpr {
+                                    op = '//'
+                                    AxisStep {
+                                        AbbrevForwardStep {
+                                            NameTest {
+                                                QName = book
+                                            }
+                                        }
+                                        Predicate {
+                                            ComparisonExpr {
+                                                AxisStep {
+                                                    AbbrevForwardStep {
+                                                        NameTest {
+                                                            QName = price
+                                                        }
+                                                    }
+                                                }
+                                                GeneralComp    = >
+                                                IntegerLiteral = 10
+                                            }
+                                        }
+                                    }
+                                }
+                                AxisStep {
+                                    AbbrevForwardStep {
+                                        NameTest {
+                                            QName = title
+                                        }
+                                    }
+                                }
+                            }
+
+                            - An operator is an element: op (+ - * div idiv mod intersect except / //),
+                              GeneralComp, ValueComp and NodeComp. The levels with a single operator (or, and,
+                              ||, to, union |, !, =>) have no operator element.
+                            - Names are QName = p:l or URIQualifiedName = Q{uri}l, as written. A wildcard is
+                              Wildcard with the children prefix, local or uri that it has.
+                            - Literals have their value: IntegerLiteral, DecimalLiteral and DoubleLiteral
+                              their source text, StringLiteral its string with the doubled quotes undone.
+
+                          Not checked by the grammar (the evaluator raises them): the static errors of names
+                          (unknown prefixes, functions and variables), the arity of a named function reference,
+                          and the parts that XPath 3.1 leaves to a host language.''')
+    file(path        = lang/xpath31.xslq
+         size        = 1561
+         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
+         mtime       = 2026-12-05T08:14:07Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar is written for the generated LL(*) parser, so an expression has an element
+                        for every precedence level it passes, eg the literal 1 is Expr { OrExpr { AndExpr {
+                        ... PostfixExpr { IntegerLiteral = 1 } } } }. This stylesheet removes the levels
+                        without an operator, the expression elements with a single child that is not an op,
+                        so 1 is IntegerLiteral = 1 and 1 + 2 is AdditiveExpr { IntegerLiteral = 1 op = +
+                        IntegerLiteral = 2 }. The other elements are copied.
+
+                          xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
+                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
+    file(path        = lang/xpath31_v0.ixml
+         size        = 15487
+         sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
+         mtime       = 2026-12-05T08:21:01Z
+         version     = 0a
+         summary     = 'An XPath 3.1 grammar written in IXML.'
+         description = '''An XPath 3.1 grammar written in IXML.
+
+                          Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                          Permission is hereby granted, free of charge, to any person obtaining a copy
+                          of this software and associated documentation files (the "Software"), to deal
+                          in the Software without restriction, including without limitation the rights
+                          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                          copies of the Software, and to permit persons to whom the Software is
+                          furnished to do so, subject to the following conditions:
+
+                          The above copyright notice and this permission notice shall be included in all
+                          copies or substantial portions of the Software.
+
+                          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                          SOFTWARE.
+
+                          The grammar parses one XPath 3.1 expression, following the EBNF of appendix A of
+                          https://www.w3.org/TR/xpath-31/ with its extra-grammatical constraints. The element
+                          names are the names of the productions of the specification, eg OrExpr, AxisStep
+                          or SequenceType. It is written in the style of library/lang/java.ixml:
+
+                            - Whitespace and comments (ws) are placed at the end of each token, except in
+                              the first rule, which accepts leading white space. No rule may start with ws,
+                              otherwise whitespace can be split ambiguously. Comments (: ... :) nest and are
+                              dropped from the tree, like the whitespace.
+                            - Tokens use the not operator ! for maximal munch: a name cannot be followed by
+                              another name character, so a-b is one name and a - b a subtraction, and a
+                              keyword or a numeric literal cannot be followed by a name character, eg 10div 3
+                              is an error. A name followed by : and a name start character is a QName, so
+                              map{a:b} has the key a:b and needs the value after another colon.
+                            - XPath has no reserved words: div, if or for are element names where a name test
+                              is expected and operators or keywords where the syntax needs them. Only the
+                              reserved function names (A.3, eg if, node, element, map) cannot be called as
+                              functions, so if(1) is the start of an if expression and node() a kind test.
+                            - A lone slash (leading-lone-slash) is the root when the next character cannot
+                              start a relative path, otherwise the start of a path, so / * 5 is an error, like
+                              the specification says, and (/) * 5 a multiplication.
+                            - An occurrence indicator after a sequence type is taken greedily
+                              (occurrence-indicators), eg 4 treat as item() + - 5 is (4 treat as item()+) - 5.
+                            - The expressions keep an element for every precedence level they pass, eg the
+                              literal 1 is Expr { OrExpr { AndExpr { ... PostfixExpr { IntegerLiteral = 1 } } } },
+                              which suits the generated LL(*) parser. xpath31.xslq removes the levels without
+                              an operator.
+
+                          The tree after xpath31.xslq, eg for //book[price > 10] ! title:
+
+                            SimpleMapExpr {
+                                PathExpr {
+                                    op = '//'
+                                    AxisStep {
+                                        AbbrevForwardStep {
+                                            NameTest {
+                                                QName = book
+                                            }
+                                        }
+                                        Predicate {
+                                            ComparisonExpr {
+                                                AxisStep {
+                                                    AbbrevForwardStep {
+                                                        NameTest {
+                                                            QName = price
+                                                        }
+                                                    }
+                                                }
+                                                GeneralComp    = >
+                                                IntegerLiteral = 10
+                                            }
+                                        }
+                                    }
+                                }
+                                AxisStep {
+                                    AbbrevForwardStep {
+                                        NameTest {
+                                            QName = title
+                                        }
+                                    }
+                                }
+                            }
+
+                            - An operator is an element: op (+ - * div idiv mod intersect except / //),
+                              GeneralComp, ValueComp and NodeComp. The levels with a single operator (or, and,
+                              ||, to, union |, !, =>) have no operator element.
+                            - Names are QName = p:l or URIQualifiedName = Q{uri}l, as written. A wildcard is
+                              Wildcard with the children prefix, local or uri that it has.
+                            - Literals have their value: IntegerLiteral, DecimalLiteral and DoubleLiteral
+                              their source text, StringLiteral its string with the doubled quotes undone.
+
+                          Not checked by the grammar (the evaluator raises them): the static errors of names
+                          (unknown prefixes, functions and variables), the arity of a named function reference,
+                          and the parts that XPath 3.1 leaves to a host language.''')
+    file(path        = lang/xpath31_v0.xslq
+         size        = 1561
+         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
+         mtime       = 2026-12-05T08:14:07Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar is written for the generated LL(*) parser, so an expression has an element
+                        for every precedence level it passes, eg the literal 1 is Expr { OrExpr { AndExpr {
+                        ... PostfixExpr { IntegerLiteral = 1 } } } }. This stylesheet removes the levels
+                        without an operator, the expression elements with a single child that is not an op,
+                        so 1 is IntegerLiteral = 1 and 1 + 2 is AdditiveExpr { IntegerLiteral = 1 op = +
+                        IntegerLiteral = 2 }. The other elements are copied.
+
+                          xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
+                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
+    file(path        = lang/xpath31_v0a.ixml
+         size        = 15487
+         sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
+         mtime       = 2026-12-05T08:21:01Z
+         version     = 0a
+         summary     = 'An XPath 3.1 grammar written in IXML.'
+         description = '''An XPath 3.1 grammar written in IXML.
+
+                          Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                          Permission is hereby granted, free of charge, to any person obtaining a copy
+                          of this software and associated documentation files (the "Software"), to deal
+                          in the Software without restriction, including without limitation the rights
+                          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                          copies of the Software, and to permit persons to whom the Software is
+                          furnished to do so, subject to the following conditions:
+
+                          The above copyright notice and this permission notice shall be included in all
+                          copies or substantial portions of the Software.
+
+                          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                          SOFTWARE.
+
+                          The grammar parses one XPath 3.1 expression, following the EBNF of appendix A of
+                          https://www.w3.org/TR/xpath-31/ with its extra-grammatical constraints. The element
+                          names are the names of the productions of the specification, eg OrExpr, AxisStep
+                          or SequenceType. It is written in the style of library/lang/java.ixml:
+
+                            - Whitespace and comments (ws) are placed at the end of each token, except in
+                              the first rule, which accepts leading white space. No rule may start with ws,
+                              otherwise whitespace can be split ambiguously. Comments (: ... :) nest and are
+                              dropped from the tree, like the whitespace.
+                            - Tokens use the not operator ! for maximal munch: a name cannot be followed by
+                              another name character, so a-b is one name and a - b a subtraction, and a
+                              keyword or a numeric literal cannot be followed by a name character, eg 10div 3
+                              is an error. A name followed by : and a name start character is a QName, so
+                              map{a:b} has the key a:b and needs the value after another colon.
+                            - XPath has no reserved words: div, if or for are element names where a name test
+                              is expected and operators or keywords where the syntax needs them. Only the
+                              reserved function names (A.3, eg if, node, element, map) cannot be called as
+                              functions, so if(1) is the start of an if expression and node() a kind test.
+                            - A lone slash (leading-lone-slash) is the root when the next character cannot
+                              start a relative path, otherwise the start of a path, so / * 5 is an error, like
+                              the specification says, and (/) * 5 a multiplication.
+                            - An occurrence indicator after a sequence type is taken greedily
+                              (occurrence-indicators), eg 4 treat as item() + - 5 is (4 treat as item()+) - 5.
+                            - The expressions keep an element for every precedence level they pass, eg the
+                              literal 1 is Expr { OrExpr { AndExpr { ... PostfixExpr { IntegerLiteral = 1 } } } },
+                              which suits the generated LL(*) parser. xpath31.xslq removes the levels without
+                              an operator.
+
+                          The tree after xpath31.xslq, eg for //book[price > 10] ! title:
+
+                            SimpleMapExpr {
+                                PathExpr {
+                                    op = '//'
+                                    AxisStep {
+                                        AbbrevForwardStep {
+                                            NameTest {
+                                                QName = book
+                                            }
+                                        }
+                                        Predicate {
+                                            ComparisonExpr {
+                                                AxisStep {
+                                                    AbbrevForwardStep {
+                                                        NameTest {
+                                                            QName = price
+                                                        }
+                                                    }
+                                                }
+                                                GeneralComp    = >
+                                                IntegerLiteral = 10
+                                            }
+                                        }
+                                    }
+                                }
+                                AxisStep {
+                                    AbbrevForwardStep {
+                                        NameTest {
+                                            QName = title
+                                        }
+                                    }
+                                }
+                            }
+
+                            - An operator is an element: op (+ - * div idiv mod intersect except / //),
+                              GeneralComp, ValueComp and NodeComp. The levels with a single operator (or, and,
+                              ||, to, union |, !, =>) have no operator element.
+                            - Names are QName = p:l or URIQualifiedName = Q{uri}l, as written. A wildcard is
+                              Wildcard with the children prefix, local or uri that it has.
+                            - Literals have their value: IntegerLiteral, DecimalLiteral and DoubleLiteral
+                              their source text, StringLiteral its string with the doubled quotes undone.
+
+                          Not checked by the grammar (the evaluator raises them): the static errors of names
+                          (unknown prefixes, functions and variables), the arity of a named function reference,
+                          and the parts that XPath 3.1 leaves to a host language.''')
+    file(path        = lang/xpath31_v0a.xslq
+         size        = 1561
+         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
+         mtime       = 2026-12-05T08:14:07Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
+         description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar is written for the generated LL(*) parser, so an expression has an element
+                        for every precedence level it passes, eg the literal 1 is Expr { OrExpr { AndExpr {
+                        ... PostfixExpr { IntegerLiteral = 1 } } } }. This stylesheet removes the levels
+                        without an operator, the expression elements with a single child that is not an op,
+                        so 1 is IntegerLiteral = 1 and 1 + 2 is AdditiveExpr { IntegerLiteral = 1 op = +
+                        IntegerLiteral = 2 }. The other elements are copied.
+
+                          xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
+                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
     file(path        = meas/metar-to-html.xslq
          size        = 96098
          sha256      = bb01042466131b12a9526537a21714eb33c9f580209c6dd151a61eb83e0ced94

@@ -1,0 +1,82 @@
+XPath {
+    Expr {
+        ForExpr {
+            SimpleForBinding {
+                QName = x
+                RangeExpr {
+                    IntegerLiteral = 1
+                    IntegerLiteral = 3
+                }
+            }
+            SimpleForBinding {
+                QName          = y
+                IntegerLiteral = 4
+            }
+            AdditiveExpr {
+                VarRef {
+                    QName = x
+                }
+                op = +
+                VarRef {
+                    QName = y
+                }
+            }
+        }
+        LetExpr {
+            SimpleLetBinding {
+                QName          = x
+                IntegerLiteral = 1
+            }
+            SimpleLetBinding {
+                QName          = y
+                IntegerLiteral = 2
+            }
+            AdditiveExpr {
+                VarRef {
+                    QName = x
+                }
+                op = +
+                VarRef {
+                    QName = y
+                }
+            }
+        }
+        QuantifiedExpr {
+            Quantifier = some
+            QuantifiedBinding {
+                QName = x
+                RangeExpr {
+                    IntegerLiteral = 1
+                    IntegerLiteral = 3
+                }
+            }
+            ComparisonExpr {
+                VarRef {
+                    QName = x
+                }
+                ValueComp      = eq
+                IntegerLiteral = 2
+            }
+        }
+        QuantifiedExpr {
+            Quantifier = every
+            QuantifiedBinding {
+                QName = x
+                ParenthesizedExpr {
+                    Expr {
+                        IntegerLiteral = 1
+                        IntegerLiteral = 2
+                    }
+                }
+            }
+            VarRef {
+                QName = x
+            }
+        }
+        IfExpr {
+            IntegerLiteral = 1
+            IntegerLiteral = 2
+            IntegerLiteral = 3
+        }
+    }
+}

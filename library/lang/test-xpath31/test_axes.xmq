@@ -1,0 +1,126 @@
+XPath {
+    Expr {
+        AxisStep {
+            ForwardAxis = child
+            NameTest {
+                QName = a
+            }
+        }
+        AxisStep {
+            ForwardAxis = descendant
+            NameTest {
+                QName = b
+            }
+        }
+        AxisStep {
+            ForwardAxis = attribute
+            NameTest {
+                QName = id
+            }
+        }
+        AxisStep {
+            ForwardAxis = self
+            AnyKindTest
+        }
+        AxisStep {
+            ForwardAxis = descendant-or-self
+            TextTest
+        }
+        AxisStep {
+            ForwardAxis = following-sibling
+            NameTest {
+                Wildcard
+            }
+            Predicate {
+                IntegerLiteral = 1
+            }
+        }
+        AxisStep {
+            ForwardAxis = following
+            CommentTest
+        }
+        AxisStep {
+            ForwardAxis = namespace
+            NameTest {
+                Wildcard
+            }
+        }
+        AxisStep {
+            ReverseAxis = parent
+            NameTest {
+                Wildcard
+            }
+        }
+        AxisStep {
+            ReverseAxis = ancestor
+            NameTest {
+                QName = div
+            }
+        }
+        AxisStep {
+            ReverseAxis = preceding-sibling
+            PITest
+        }
+        AxisStep {
+            ReverseAxis = preceding
+            PITest {
+                NCName = xml-stylesheet
+            }
+        }
+        AxisStep {
+            ReverseAxis = ancestor-or-self
+            ElementTest {
+                QName = a
+            }
+        }
+        AxisStep {
+            ForwardAxis = self
+            DocumentTest {
+                ElementTest {
+                    QName = a
+                }
+            }
+        }
+        AxisStep {
+            ForwardAxis = attribute
+            AttributeTest {
+                Wildcard
+                TypeName {
+                    QName = xs:ID
+                }
+            }
+        }
+        AxisStep {
+            ForwardAxis = self
+            SchemaElementTest {
+                QName = a
+            }
+        }
+        AxisStep {
+            ForwardAxis = attribute
+            SchemaAttributeTest {
+                QName = b
+            }
+        }
+        AxisStep {
+            ForwardAxis = namespace
+            NamespaceNodeTest
+        }
+        AxisStep {
+            ForwardAxis = self
+            ElementTest {
+                QName = a
+                TypeName {
+                    QName = xs:string
+                }
+                Nillable
+            }
+        }
+        AxisStep {
+            ForwardAxis = self
+            PITest {
+                StringLiteral = x
+            }
+        }
+    }
+}

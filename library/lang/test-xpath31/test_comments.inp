@@ -1,0 +1,2 @@
+(: Comments nest (: like this :) and are dropped. :) 1 (: a :) + (::) 2 (: b (: c :) :),
+f(:x:)

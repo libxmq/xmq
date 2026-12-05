@@ -1,0 +1,8 @@
+(: Sequence types: instance of, treat, cast and castable. :)
+1 instance of xs:integer, 1 instance of xs:integer*, 1 instance of item()+,
+() instance of empty-sequence(), 1 instance of function(*),
+1 instance of function(xs:int) as xs:int, 1 instance of map(*),
+1 instance of map(xs:string, item()*), 1 instance of array(*),
+1 instance of array(xs:int), 1 instance of (xs:int), 1 treat as xs:integer,
+4 treat as item() + - 5, '1' cast as xs:integer, '1' cast as xs:integer?,
+'1' castable as xs:integer

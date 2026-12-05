@@ -1,0 +1,143 @@
+XPath {
+    Expr {
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AtomicOrUnionType {
+                    QName = xs:integer
+                }
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AtomicOrUnionType {
+                    QName = xs:integer
+                }
+                OccurrenceIndicator = *
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AnyItemTest
+                OccurrenceIndicator = +
+            }
+        }
+        InstanceofExpr {
+            ParenthesizedExpr
+            SequenceType {
+                EmptySequenceTest
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AnyFunctionTest
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                TypedFunctionTest {
+                    SequenceType {
+                        AtomicOrUnionType {
+                            QName = xs:int
+                        }
+                    }
+                    SequenceType {
+                        AtomicOrUnionType {
+                            QName = xs:int
+                        }
+                    }
+                }
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AnyMapTest
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                TypedMapTest {
+                    AtomicOrUnionType {
+                        QName = xs:string
+                    }
+                    SequenceType {
+                        AnyItemTest
+                        OccurrenceIndicator = *
+                    }
+                }
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AnyArrayTest
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                TypedArrayTest {
+                    SequenceType {
+                        AtomicOrUnionType {
+                            QName = xs:int
+                        }
+                    }
+                }
+            }
+        }
+        InstanceofExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                ParenthesizedItemType {
+                    AtomicOrUnionType {
+                        QName = xs:int
+                    }
+                }
+            }
+        }
+        TreatExpr {
+            IntegerLiteral = 1
+            SequenceType {
+                AtomicOrUnionType {
+                    QName = xs:integer
+                }
+            }
+        }
+        AdditiveExpr {
+            TreatExpr {
+                IntegerLiteral = 4
+                SequenceType {
+                    AnyItemTest
+                    OccurrenceIndicator = +
+                }
+            }
+            op             = -
+            IntegerLiteral = 5
+        }
+        CastExpr {
+            StringLiteral = 1
+            SingleType {
+                QName = xs:integer
+            }
+        }
+        CastExpr {
+            StringLiteral = 1
+            SingleType {
+                QName               = xs:integer
+                OccurrenceIndicator = ?
+            }
+        }
+        CastableExpr {
+            StringLiteral = 1
+            SingleType {
+                QName = xs:integer
+            }
+        }
+    }
+}

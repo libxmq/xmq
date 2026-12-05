@@ -1,0 +1,20 @@
+XPath {
+    Expr {
+        IntegerLiteral = 1
+        DecimalLiteral = 12.5
+        DecimalLiteral = .5
+        DecimalLiteral = 5.
+        DoubleLiteral  = 1e3
+        DoubleLiteral  = 1.5E-3
+        DoubleLiteral  = .5e+2
+        StringLiteral  = 'a"b'
+        StringLiteral  = "it's"
+        StringLiteral
+        StringLiteral = 'a "q" b'
+        ParenthesizedExpr
+        ContextItemExpr
+        ParenthesizedExpr {
+            IntegerLiteral = 1
+        }
+    }
+}

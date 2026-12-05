@@ -1,0 +1,16 @@
+XPath {
+    Expr {
+        AdditiveExpr {
+            IntegerLiteral = 1
+            op             = +
+            IntegerLiteral = 2
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = f
+                }
+            }
+        }
+    }
+}

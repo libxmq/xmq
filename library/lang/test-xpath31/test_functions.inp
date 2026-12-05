@@ -1,0 +1,4 @@
+(: Function calls, references, inline functions, partial application and arrows. :)
+f(), f(1, 2), fn:concat('a', 'b'), if:f(), array:size([1]), concat#3, fn:concat#3,
+f(?, 1), $f(1)(2), function($a, $b as xs:integer) as xs:integer { $a + $b },
+function() {}, $a => f(1) => $g() => (h#1)()

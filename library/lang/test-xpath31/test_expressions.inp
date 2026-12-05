@@ -1,0 +1,6 @@
+(: The expressions that bind variables, and if. :)
+for $x in 1 to 3, $y in 4 return $x + $y,
+let $x := 1, $y := 2 return $x + $y,
+some $x in 1 to 3 satisfies $x eq 2,
+every $x in (1, 2) satisfies $x,
+if (1) then 2 else 3

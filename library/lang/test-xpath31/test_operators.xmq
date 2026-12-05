@@ -1,0 +1,217 @@
+XPath {
+    Expr {
+        OrExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            AndExpr {
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = b
+                        }
+                    }
+                }
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = c
+                        }
+                    }
+                }
+            }
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = eq
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = ne
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = lt
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = le
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = gt
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            ValueComp      = ge
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = '='
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = !=
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = '<'
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = '<='
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = >
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            IntegerLiteral = 1
+            GeneralComp    = >=
+            IntegerLiteral = 2
+        }
+        ComparisonExpr {
+            VarRef {
+                QName = a
+            }
+            NodeComp = is
+            VarRef {
+                QName = b
+            }
+        }
+        ComparisonExpr {
+            VarRef {
+                QName = a
+            }
+            NodeComp = '<<'
+            VarRef {
+                QName = b
+            }
+        }
+        ComparisonExpr {
+            VarRef {
+                QName = a
+            }
+            NodeComp = >>
+            VarRef {
+                QName = b
+            }
+        }
+        StringConcatExpr {
+            IntegerLiteral = 1
+            IntegerLiteral = 2
+            IntegerLiteral = 3
+        }
+        RangeExpr {
+            IntegerLiteral = 1
+            IntegerLiteral = 5
+        }
+        AdditiveExpr {
+            IntegerLiteral = 1
+            op             = +
+            IntegerLiteral = 2
+            op             = -
+            IntegerLiteral = 3
+        }
+        MultiplicativeExpr {
+            IntegerLiteral = 1
+            op             = *
+            IntegerLiteral = 2
+            op             = div
+            IntegerLiteral = 3
+            op             = idiv
+            IntegerLiteral = 4
+            op             = mod
+            IntegerLiteral = 5
+        }
+        UnionExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = b
+                    }
+                }
+            }
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = c
+                    }
+                }
+            }
+        }
+        IntersectExceptExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            op = intersect
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = b
+                    }
+                }
+            }
+            op = except
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = c
+                    }
+                }
+            }
+        }
+        UnaryExpr {
+            op             = -
+            op             = -
+            op             = +
+            IntegerLiteral = 1
+        }
+        SimpleMapExpr {
+            VarRef {
+                QName = x
+            }
+            ParenthesizedExpr {
+                AdditiveExpr {
+                    ContextItemExpr
+                    op             = +
+                    IntegerLiteral = 1
+                }
+            }
+        }
+        ComparisonExpr {
+            SimpleMapExpr {
+                IntegerLiteral = 1
+                IntegerLiteral = 2
+            }
+            GeneralComp    = !=
+            IntegerLiteral = 3
+        }
+    }
+}

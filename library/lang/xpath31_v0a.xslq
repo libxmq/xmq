@@ -1,0 +1,28 @@
+// v0a Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+// The grammar is written for the generated LL(*) parser, so an expression has an element
+// for every precedence level it passes, eg the literal 1 is Expr { OrExpr { AndExpr {
+// ... PostfixExpr { IntegerLiteral = 1 } } } }. This stylesheet removes the levels
+// without an operator, the expression elements with a single child that is not an op,
+// so 1 is IntegerLiteral = 1 and 1 + 2 is AdditiveExpr { IntegerLiteral = 1 op = +
+// IntegerLiteral = 2 }. The other elements are copied.
+//
+//   xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
+//   xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq
+
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:template(match = '@*|node()')
+    {
+        xsl:copy {
+            xsl:apply-templates(select = '@*|node()')
+        }
+    }
+
+    xsl:template(match = '*[count(*) = 1 and not(op) and (self::Expr or self::OrExpr or self::AndExpr or self::ComparisonExpr or self::StringConcatExpr or self::RangeExpr or self::AdditiveExpr or self::MultiplicativeExpr or self::UnionExpr or self::IntersectExceptExpr or self::InstanceofExpr or self::TreatExpr or self::CastableExpr or self::CastExpr or self::ArrowExpr or self::UnaryExpr or self::SimpleMapExpr or self::PathExpr or self::RelativePathExpr or self::PostfixExpr)]')
+    {
+        xsl:apply-templates(select = '*')
+    }
+}

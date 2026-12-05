@@ -1,0 +1,141 @@
+XPath {
+    Expr {
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = p:a
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    URIQualifiedName = 'Q{http://example.com/}a'
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    Wildcard
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    Wildcard {
+                        local = a
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    Wildcard {
+                        prefix = p
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    Wildcard {
+                        uri = http://example.com/
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = a-b
+                }
+            }
+        }
+        VarRef {
+            QName = a-1
+        }
+        AdditiveExpr {
+            VarRef {
+                QName = a
+            }
+            op             = -
+            IntegerLiteral = 1
+        }
+        MultiplicativeExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = div
+                    }
+                }
+            }
+            op = div
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = div
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = for
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = if
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = map
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = element
+                }
+            }
+        }
+        RelativePathExpr {
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = a
+                    }
+                }
+            }
+            op = /
+            AxisStep {
+                AbbrevForwardStep {
+                    NameTest {
+                        QName = if
+                    }
+                }
+            }
+        }
+        AxisStep {
+            AbbrevForwardStep {
+                NameTest {
+                    QName = text-x
+                }
+            }
+        }
+        VarRef {
+            URIQualifiedName = 'Q{http://x}y'
+        }
+    }
+}

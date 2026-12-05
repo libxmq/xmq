@@ -1,0 +1,3 @@
+(: Names: prefixed, URI qualified, wildcards, and keywords used as element names. :)
+p:a, Q{http://example.com/}a, *, *:a, p:*, Q{http://example.com/}*, a-b, $a-1,
+$a - 1, div div div, for, if, map, element, a/if, text-x, $Q{http://x}y

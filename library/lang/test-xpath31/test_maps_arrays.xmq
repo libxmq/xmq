@@ -1,0 +1,120 @@
+XPath {
+    Expr {
+        MapConstructor {
+            MapConstructorEntry {
+                StringLiteral  = a
+                IntegerLiteral = 1
+            }
+            MapConstructorEntry {
+                StringLiteral  = b
+                IntegerLiteral = 2
+            }
+        }
+        MapConstructor
+        MapConstructor {
+            MapConstructorEntry {
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = a:b
+                        }
+                    }
+                }
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = c
+                        }
+                    }
+                }
+            }
+        }
+        MapConstructor {
+            MapConstructorEntry {
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = a
+                        }
+                    }
+                }
+                AxisStep {
+                    AbbrevForwardStep {
+                        NameTest {
+                            QName = b
+                        }
+                    }
+                }
+            }
+        }
+        SquareArrayConstructor {
+            IntegerLiteral = 1
+            IntegerLiteral = 2
+            IntegerLiteral = 3
+        }
+        SquareArrayConstructor
+        CurlyArrayConstructor {
+            Expr {
+                IntegerLiteral = 1
+                IntegerLiteral = 2
+            }
+        }
+        CurlyArrayConstructor
+        PostfixExpr {
+            VarRef {
+                QName = m
+            }
+            Lookup {
+                KeySpecifier {
+                    NCName = a
+                }
+            }
+        }
+        PostfixExpr {
+            VarRef {
+                QName = m
+            }
+            Lookup {
+                KeySpecifier {
+                    IntegerLiteral = 1
+                }
+            }
+        }
+        PostfixExpr {
+            VarRef {
+                QName = m
+            }
+            Lookup {
+                KeySpecifier {
+                    ParenthesizedExpr {
+                        AdditiveExpr {
+                            IntegerLiteral = 1
+                            op             = +
+                            IntegerLiteral = 1
+                        }
+                    }
+                }
+            }
+        }
+        PostfixExpr {
+            VarRef {
+                QName = m
+            }
+            Lookup {
+                KeySpecifier {
+                    Wildcard
+                }
+            }
+        }
+        UnaryLookup {
+            KeySpecifier {
+                NCName = a
+            }
+        }
+        UnaryLookup {
+            KeySpecifier {
+                Wildcard
+            }
+        }
+    }
+}

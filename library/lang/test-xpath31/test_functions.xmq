@@ -1,0 +1,120 @@
+XPath {
+    Expr {
+        FunctionCall {
+            QName = f
+            ArgumentList
+        }
+        FunctionCall {
+            QName = f
+            ArgumentList {
+                IntegerLiteral = 1
+                IntegerLiteral = 2
+            }
+        }
+        FunctionCall {
+            QName = fn:concat
+            ArgumentList {
+                StringLiteral = a
+                StringLiteral = b
+            }
+        }
+        FunctionCall {
+            QName = if:f
+            ArgumentList
+        }
+        FunctionCall {
+            QName = array:size
+            ArgumentList {
+                SquareArrayConstructor {
+                    IntegerLiteral = 1
+                }
+            }
+        }
+        NamedFunctionRef {
+            QName          = concat
+            IntegerLiteral = 3
+        }
+        NamedFunctionRef {
+            QName          = fn:concat
+            IntegerLiteral = 3
+        }
+        FunctionCall {
+            QName = f
+            ArgumentList {
+                ArgumentPlaceholder
+                IntegerLiteral = 1
+            }
+        }
+        PostfixExpr {
+            VarRef {
+                QName = f
+            }
+            ArgumentList {
+                IntegerLiteral = 1
+            }
+            ArgumentList {
+                IntegerLiteral = 2
+            }
+        }
+        InlineFunctionExpr {
+            Param {
+                QName = a
+            }
+            Param {
+                QName = b
+                TypeDeclaration {
+                    SequenceType {
+                        AtomicOrUnionType {
+                            QName = xs:integer
+                        }
+                    }
+                }
+            }
+            SequenceType {
+                AtomicOrUnionType {
+                    QName = xs:integer
+                }
+            }
+            FunctionBody {
+                AdditiveExpr {
+                    VarRef {
+                        QName = a
+                    }
+                    op = +
+                    VarRef {
+                        QName = b
+                    }
+                }
+            }
+        }
+        InlineFunctionExpr {
+            FunctionBody
+        }
+        ArrowExpr {
+            VarRef {
+                QName = a
+            }
+            ArrowFunctionSpecifier {
+                QName = f
+            }
+            ArgumentList {
+                IntegerLiteral = 1
+            }
+            ArrowFunctionSpecifier {
+                VarRef {
+                    QName = g
+                }
+            }
+            ArgumentList
+            ArrowFunctionSpecifier {
+                ParenthesizedExpr {
+                    NamedFunctionRef {
+                        QName          = h
+                        IntegerLiteral = 1
+                    }
+                }
+            }
+            ArgumentList
+        }
+    }
+}

@@ -1,0 +1,8 @@
+(: The axes and the kind tests. :)
+child::a, descendant::b, attribute::id, self::node(), descendant-or-self::text(),
+following-sibling::*[1], following::comment(), namespace::*, parent::*,
+ancestor::div, preceding-sibling::processing-instruction(),
+preceding::processing-instruction(xml-stylesheet), ancestor-or-self::element(a),
+self::document-node(element(a)), attribute::attribute(*, xs:ID),
+self::schema-element(a), attribute::schema-attribute(b), namespace::namespace-node(),
+self::element(a, xs:string?), self::processing-instruction('x')

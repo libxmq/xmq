@@ -373,3 +373,9 @@ it. `--omit-decl` (`-o`), xmqSetOmitDecl and xmqSetupPrintSkip are removed.
 
 libxmq is compiled with `-fvisibility=hidden` and xmq.h declares its functions with default
 visibility, so libxmq.so exports only the xmq* functions of xmq.h, not the internal parts.
+
+## D78 2026-12-05 The XPath 3.1 parser uses run-time prediction
+
+library/lang/xpath31.ixml follows the specification, nested comments included, and keeps
+the decisions the analyzer cannot make statically; the generated C parser predicts them at
+run time. The analyzer's STACK_LIMIT stays 16.

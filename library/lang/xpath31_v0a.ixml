@@ -1,0 +1,336 @@
+{ v0a An XPath 3.1 grammar written in IXML.
+
+Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The grammar parses one XPath 3.1 expression, following the EBNF of appendix A of
+https://www.w3.org/TR/xpath-31/ with its extra-grammatical constraints. The element
+names are the names of the productions of the specification, eg OrExpr, AxisStep
+or SequenceType. It is written in the style of library/lang/java.ixml:
+
+  - Whitespace and comments (ws) are placed at the end of each token, except in
+    the first rule, which accepts leading white space. No rule may start with ws,
+    otherwise whitespace can be split ambiguously. Comments (: ... :) nest and are
+    dropped from the tree, like the whitespace.
+  - Tokens use the not operator ! for maximal munch: a name cannot be followed by
+    another name character, so a-b is one name and a - b a subtraction, and a
+    keyword or a numeric literal cannot be followed by a name character, eg 10div 3
+    is an error. A name followed by : and a name start character is a QName, so
+    map{a:b} has the key a:b and needs the value after another colon.
+  - XPath has no reserved words: div, if or for are element names where a name test
+    is expected and operators or keywords where the syntax needs them. Only the
+    reserved function names (A.3, eg if, node, element, map) cannot be called as
+    functions, so if(1) is the start of an if expression and node() a kind test.
+  - A lone slash (leading-lone-slash) is the root when the next character cannot
+    start a relative path, otherwise the start of a path, so / * 5 is an error, like
+    the specification says, and (/) * 5 a multiplication.
+  - An occurrence indicator after a sequence type is taken greedily
+    (occurrence-indicators), eg 4 treat as item() + - 5 is (4 treat as item()+) - 5.
+  - The expressions keep an element for every precedence level they pass, eg the
+    literal 1 is Expr { OrExpr { AndExpr { ... PostfixExpr { IntegerLiteral = 1 } } } },
+    which suits the generated LL(*) parser. xpath31.xslq removes the levels without
+    an operator.
+
+The tree after xpath31.xslq, eg for //book[price > 10] ! title:
+
+  SimpleMapExpr {
+      PathExpr {
+          op = '//'
+          AxisStep {
+              AbbrevForwardStep {
+                  NameTest {
+                      QName = book
+                  }
+              }
+              Predicate {
+                  ComparisonExpr {
+                      AxisStep {
+                          AbbrevForwardStep {
+                              NameTest {
+                                  QName = price
+                              }
+                          }
+                      }
+                      GeneralComp    = >
+                      IntegerLiteral = 10
+                  }
+              }
+          }
+      }
+      AxisStep {
+          AbbrevForwardStep {
+              NameTest {
+                  QName = title
+              }
+          }
+      }
+  }
+
+  - An operator is an element: op (+ - * div idiv mod intersect except / //),
+    GeneralComp, ValueComp and NodeComp. The levels with a single operator (or, and,
+    ||, to, union |, !, =>) have no operator element.
+  - Names are QName = p:l or URIQualifiedName = Q{uri}l, as written. A wildcard is
+    Wildcard with the children prefix, local or uri that it has.
+  - Literals have their value: IntegerLiteral, DecimalLiteral and DoubleLiteral
+    their source text, StringLiteral its string with the doubled quotes undone.
+
+Not checked by the grammar (the evaluator raises them): the static errors of names
+(unknown prefixes, functions and variables), the arity of a named function reference,
+and the parts that XPath 3.1 leaves to a host language. }
+
+XPath = ws, Expr.
+
+{ A.1 EBNF, [6] to [15]: sequences and the expressions that bind variables. }
+
+Expr = ExprSingle++COMMA.
+-ExprSingle = ForExpr | LetExpr | QuantifiedExpr | IfExpr | OrExpr.
+
+ForExpr = -FOR, SimpleForBinding++COMMA, -RETURN, ExprSingle.
+SimpleForBinding = -DOLLAR, EQName, -IN, ExprSingle.
+
+LetExpr = -LET, SimpleLetBinding++COMMA, -RETURN, ExprSingle.
+SimpleLetBinding = -DOLLAR, EQName, -ASSIGN, ExprSingle.
+
+QuantifiedExpr = Quantifier, QuantifiedBinding++COMMA, -SATISFIES, ExprSingle.
+Quantifier = ('some' | 'every'), !namechar, ws.
+QuantifiedBinding = -DOLLAR, EQName, -IN, ExprSingle.
+
+IfExpr = -IF, -LPAREN, Expr, -RPAREN, -THEN, ExprSingle, -ELSE, ExprSingle.
+
+{ [16] to [35]: the operators, from the lowest precedence to the highest. }
+
+OrExpr = AndExpr, (-OR, AndExpr)*.
+AndExpr = ComparisonExpr, (-AND, ComparisonExpr)*.
+ComparisonExpr = StringConcatExpr, ((ValueComp | GeneralComp | NodeComp), StringConcatExpr)?.
+StringConcatExpr = RangeExpr, (-CONCAT, RangeExpr)*.
+RangeExpr = AdditiveExpr, (-TO, AdditiveExpr)?.
+AdditiveExpr = MultiplicativeExpr, (^additive_op>op, MultiplicativeExpr)*.
+MultiplicativeExpr = UnionExpr, (^multiplicative_op>op, UnionExpr)*.
+UnionExpr = IntersectExceptExpr, (-UNION, IntersectExceptExpr)*.
+IntersectExceptExpr = InstanceofExpr, (^intersect_op>op, InstanceofExpr)*.
+InstanceofExpr = TreatExpr, (-INSTANCE, -OF, SequenceType)?.
+TreatExpr = CastableExpr, (-TREAT, -AS, SequenceType)?.
+CastableExpr = CastExpr, (-CASTABLE, -AS, SingleType)?.
+CastExpr = ArrowExpr, (-CAST, -AS, SingleType)?.
+ArrowExpr = UnaryExpr, (-ARROW, ArrowFunctionSpecifier, ArgumentList)*.
+UnaryExpr = ^sign_op>op*, SimpleMapExpr.
+SimpleMapExpr = PathExpr, (-BANG, PathExpr)*.
+
+-additive_op = ('+' | '-'), ws.
+-multiplicative_op = '*', ws | ('div' | 'idiv' | 'mod'), !namechar, ws.
+-intersect_op = ('intersect' | 'except'), !namechar, ws.
+-sign_op = ('+' | '-'), ws.
+
+GeneralComp = ('=', !'>' | '!=' | '<', !['<='] | '<=' | '>', !['>='] | '>='), ws.
+ValueComp = ('eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge'), !namechar, ws.
+NodeComp = ('is', !namechar | '<<' | '>>'), ws.
+
+{ [36] to [48]: paths. A lone slash is the root only when no relative path can
+  follow (leading-lone-slash). }
+
+PathExpr = ^slash>op, (RelativePathExpr | !relstart)
+         | ^dslash>op, RelativePathExpr
+         | RelativePathExpr.
+RelativePathExpr = StepExpr, ((^slash>op | ^dslash>op), StepExpr)*.
+-slash = '/', !'/', ws.
+-dslash = '//', ws.
+-relstart = ['A'-'Z'; '_'; 'a'-'z'; #C0-#D6; #D8-#F6; #F8-#2FF; #370-#37D; #37F-#1FFF;
+             #200C-#200D; #2070-#218F; #2C00-#2FEF; #3001-#D7FF; #F900-#FDCF;
+             #FDF0-#FFFD; #10000-#EFFFD; '0'-'9'; '*'; '@'; '.'; '$'; '('; '"'; "'";
+             '?'; '['].
+
+-StepExpr = PostfixExpr | AxisStep.
+AxisStep = (ReverseStep | ForwardStep), Predicate*.
+-ForwardStep = ForwardAxis, -AXIS, NodeTest | AbbrevForwardStep.
+ForwardAxis = ('child' | 'descendant' | 'attribute' | 'self' | 'descendant-or-self'
+              | 'following-sibling' | 'following' | 'namespace'), !namechar, ws.
+AbbrevForwardStep = AbbrevAttribute?, NodeTest.
+AbbrevAttribute = -'@', ws.
+-ReverseStep = ReverseAxis, -AXIS, NodeTest | AbbrevReverseStep.
+ReverseAxis = ('parent' | 'ancestor' | 'preceding-sibling' | 'preceding'
+              | 'ancestor-or-self'), !namechar, ws.
+AbbrevReverseStep = -'..', ws.
+
+-NodeTest = KindTest | NameTest.
+NameTest = EQName | Wildcard.
+Wildcard = (-'*', !colon_name
+           | ^ncname>prefix, -':*'
+           | -'*:', ^ncname>local
+           | ^braced_uri>uri, -'*'), ws.
+{ A name followed by : and a name start character is a QName, followed by :* a wildcard. }
+-colon_name = ':', namestart | ':*'.
+
+{ [49] to [76]: postfix expressions, primaries, function items, maps and arrays. }
+
+PostfixExpr = PrimaryExpr, (Predicate | ArgumentList | Lookup)*.
+ArgumentList = -LPAREN, (Argument++COMMA)?, -RPAREN.
+-Argument = ExprSingle | ArgumentPlaceholder.
+ArgumentPlaceholder = -'?', ws.
+Predicate = -LBRACKET, Expr, -RBRACKET.
+Lookup = -'?', ws, KeySpecifier.
+KeySpecifier = ^ncname>NCName, ws | IntegerLiteral | ParenthesizedExpr | ^star>Wildcard.
+-star = -'*', ws.
+ArrowFunctionSpecifier = EQName | VarRef | ParenthesizedExpr.
+
+-PrimaryExpr = IntegerLiteral | DecimalLiteral | DoubleLiteral | StringLiteral
+             | VarRef | ParenthesizedExpr | ContextItemExpr | FunctionCall
+             | NamedFunctionRef | InlineFunctionExpr | MapConstructor
+             | SquareArrayConstructor | CurlyArrayConstructor | UnaryLookup.
+
+VarRef = -DOLLAR, EQName.
+ParenthesizedExpr = -LPAREN, Expr?, -RPAREN.
+ContextItemExpr = -'.', !['.'; '0'-'9'], ws.
+
+{ reserved-function-names: if(1) is not a function call, node() is a kind test. }
+FunctionCall = !reserved, EQName, ArgumentList.
+NamedFunctionRef = !reserved, EQName, -'#', ws, IntegerLiteral.
+InlineFunctionExpr = -FUNCTION, -LPAREN, (Param++COMMA)?, -RPAREN, (-AS, SequenceType)?,
+                     FunctionBody.
+Param = -DOLLAR, EQName, TypeDeclaration?.
+TypeDeclaration = -AS, SequenceType.
+FunctionBody = -LBRACE, Expr?, -RBRACE.
+
+MapConstructor = -MAP, -LBRACE, (MapConstructorEntry++COMMA)?, -RBRACE.
+MapConstructorEntry = ExprSingle, -COLON, ExprSingle.
+SquareArrayConstructor = -LBRACKET, (ExprSingle++COMMA)?, -RBRACKET.
+CurlyArrayConstructor = -ARRAY, -LBRACE, Expr?, -RBRACE.
+UnaryLookup = -'?', ws, KeySpecifier.
+
+{ [77] to [111]: types. }
+
+SingleType = EQName, (^optional>OccurrenceIndicator | !'?').
+-optional = '?', ws.
+SequenceType = EmptySequenceTest
+             | ItemType, (OccurrenceIndicator | !['?*+']).
+EmptySequenceTest = -'empty-sequence', ws, -LPAREN, -RPAREN.
+OccurrenceIndicator = ['?*+'], ws.
+-ItemType = KindTest | AnyItemTest | AnyFunctionTest | TypedFunctionTest | AnyMapTest
+          | TypedMapTest | AnyArrayTest | TypedArrayTest | AtomicOrUnionType
+          | ParenthesizedItemType.
+AnyItemTest = -'item', ws, -LPAREN, -RPAREN.
+AtomicOrUnionType = EQName.
+ParenthesizedItemType = -LPAREN, ItemType, -RPAREN.
+
+-KindTest = DocumentTest | ElementTest | AttributeTest | SchemaElementTest
+          | SchemaAttributeTest | PITest | CommentTest | TextTest | NamespaceNodeTest
+          | AnyKindTest.
+AnyKindTest = -'node', ws, -LPAREN, -RPAREN.
+DocumentTest = -'document-node', ws, -LPAREN, (ElementTest | SchemaElementTest)?, -RPAREN.
+TextTest = -'text', ws, -LPAREN, -RPAREN.
+CommentTest = -'comment', ws, -LPAREN, -RPAREN.
+NamespaceNodeTest = -'namespace-node', ws, -LPAREN, -RPAREN.
+PITest = -'processing-instruction', ws, -LPAREN, (^ncname>NCName, ws | StringLiteral)?, -RPAREN.
+AttributeTest = -'attribute', ws, -LPAREN, ((EQName | ^star>Wildcard), (-COMMA, TypeName)?)?,
+                -RPAREN.
+SchemaAttributeTest = -'schema-attribute', ws, -LPAREN, EQName, -RPAREN.
+ElementTest = -'element', ws, -LPAREN,
+              ((EQName | ^star>Wildcard), (-COMMA, TypeName, Nillable?)?)?, -RPAREN.
+Nillable = -'?', ws.
+SchemaElementTest = -'schema-element', ws, -LPAREN, EQName, -RPAREN.
+TypeName = EQName.
+
+AnyFunctionTest = -FUNCTION, -LPAREN, -'*', ws, -RPAREN.
+TypedFunctionTest = -FUNCTION, -LPAREN, (SequenceType++COMMA)?, -RPAREN, -AS, SequenceType.
+AnyMapTest = -MAP, -LPAREN, -'*', ws, -RPAREN.
+TypedMapTest = -MAP, -LPAREN, AtomicOrUnionType, -COMMA, SequenceType, -RPAREN.
+AnyArrayTest = -ARRAY, -LPAREN, -'*', ws, -RPAREN.
+TypedArrayTest = -ARRAY, -LPAREN, SequenceType, -RPAREN.
+
+{ A.2 terminals: names, literals and whitespace. }
+
+-EQName = QName, ws | URIQualifiedName, ws.
+QName = ncname, ':', ncname | ncname, !colon_name.
+URIQualifiedName = 'Q{', ~['{}']*, '}', ncname.
+-braced_uri = -'Q{', ~['{}']*, -'}'.
+-ncname = !'Q{', namestart, namechar*, !namechar.
+
+{ The names of XML 1.0 (fifth edition) without the colon, like XML Names. }
+-namestart = ['A'-'Z'; '_'; 'a'-'z'; #C0-#D6; #D8-#F6; #F8-#2FF; #370-#37D; #37F-#1FFF;
+              #200C-#200D; #2070-#218F; #2C00-#2FEF; #3001-#D7FF; #F900-#FDCF;
+              #FDF0-#FFFD; #10000-#EFFFD].
+-namechar = ['A'-'Z'; '_'; 'a'-'z'; #C0-#D6; #D8-#F6; #F8-#2FF; #370-#37D; #37F-#1FFF;
+             #200C-#200D; #2070-#218F; #2C00-#2FEF; #3001-#D7FF; #F900-#FDCF;
+             #FDF0-#FFFD; #10000-#EFFFD; '-'; '.'; '0'-'9'; #B7; #300-#36F;
+             #203F-#2040].
+{ The character after a reserved function name, not a name character or a colon, so
+  that if-then( and if:f( can be called. }
+-notname = ~['A'-'Z'; '_'; 'a'-'z'; #C0-#D6; #D8-#F6; #F8-#2FF; #370-#37D; #37F-#1FFF;
+             #200C-#200D; #2070-#218F; #2C00-#2FEF; #3001-#D7FF; #F900-#FDCF;
+             #FDF0-#FFFD; #10000-#EFFFD; '-'; '.'; '0'-'9'; #B7; #300-#36F;
+             #203F-#2040; ':'].
+-reserved = 'array', notname | 'attribute', notname | 'comment', notname
+          | 'document-node', notname | 'element', notname | 'empty-sequence', notname
+          | 'function', notname | 'if', notname | 'item', notname | 'map', notname
+          | 'namespace-node', notname | 'node', notname
+          | 'processing-instruction', notname | 'schema-attribute', notname
+          | 'schema-element', notname | 'switch', notname | 'text', notname
+          | 'typeswitch', notname.
+
+IntegerLiteral = digits, !['.eE'; '0'-'9'], !namestart, ws.
+DecimalLiteral = ('.', digits | digits, '.', ['0'-'9']*), !['.eE'; '0'-'9'], !namestart, ws.
+DoubleLiteral = ('.', digits | digits, ('.', ['0'-'9']*)?), ['eE'], ['+-']?, digits,
+                !['.'; '0'-'9'], !namestart, ws.
+-digits = ['0'-'9']+.
+
+StringLiteral = -'"', (~['"'] | -'"', '"')*, -'"', !'"', ws
+              | -"'", (~["'"] | -"'", "'")*, -"'", !"'", ws.
+
+-ws = (-[' '; #9; #a; #d] | comment)*, !wsstart.
+-wsstart = [' '; #9; #a; #d] | '(:'.
+-comment = -'(:', (-~['(:'] | -'(', !':' | -':', !')' | comment)*, -':)'.
+
+{ The punctuation and the keywords. A keyword cannot be followed by a name character. }
+
+-COMMA = -',', ws.
+-DOLLAR = -'$', ws.
+-LPAREN = -'(', !':', ws.
+-RPAREN = -')', ws.
+-LBRACKET = -'[', ws.
+-RBRACKET = -']', ws.
+-LBRACE = -'{', ws.
+-RBRACE = -'}', ws.
+-COLON = -':', ![':='], ws.
+-ASSIGN = -':=', ws.
+-AXIS = -'::', ws.
+-CONCAT = -'||', ws.
+-UNION = (-'|', !'|' | -'union', !namechar), ws.
+-BANG = -'!', !'=', ws.
+-ARROW = -'=>', ws.
+
+-AND = -'and', !namechar, ws.
+-ARRAY = -'array', !namechar, ws.
+-AS = -'as', !namechar, ws.
+-CAST = -'cast', !namechar, ws.
+-CASTABLE = -'castable', !namechar, ws.
+-ELSE = -'else', !namechar, ws.
+-FOR = -'for', !namechar, ws.
+-FUNCTION = -'function', !namechar, ws.
+-IF = -'if', !namechar, ws.
+-IN = -'in', !namechar, ws.
+-INSTANCE = -'instance', !namechar, ws.
+-LET = -'let', !namechar, ws.
+-MAP = -'map', !namechar, ws.
+-OF = -'of', !namechar, ws.
+-OR = -'or', !namechar, ws.
+-RETURN = -'return', !namechar, ws.
+-SATISFIES = -'satisfies', !namechar, ws.
+-THEN = -'then', !namechar, ws.
+-TO = -'to', !namechar, ws.
+-TREAT = -'treat', !namechar, ws.

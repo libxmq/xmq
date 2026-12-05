@@ -1,0 +1,2 @@
+(: Numeric and string literals, the empty sequence and the context item. :)
+1, 12.5, .5, 5., 1e3, 1.5E-3, .5e+2, "a""b", 'it''s', "", 'a "q" b', (), ., (1)
