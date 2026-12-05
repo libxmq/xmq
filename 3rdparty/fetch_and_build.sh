@@ -6,6 +6,7 @@ then
     echo "fetch_and_build.sh libxml2      (only for the differential tests, make testdiff)"
     echo "fetch_and_build.sh libxslt      (only for the differential tests, make testdiff)"
     echo "fetch_and_build.sh rail         (the railroad diagrams of doc/xmq.tex, needs bison and flex)"
+    echo "fetch_and_build.sh qt3tests     (the W3C XPath and XQuery test suite, for XPath 3.1)"
     exit 0
 fi
 
@@ -103,5 +104,18 @@ then
         make rail CFLAGS="-DYYDEBUG -O -std=gnu89 -w" || exit 1
     fi
     cd ..
+    exit 0
+fi
+
+if [ "$1" = "qt3tests" ]
+then
+    # The W3C test suite of XPath and XQuery 1.0 to 3.1 (QT3), only test data, nothing to build.
+    # The tests that apply to XPath 3.1 are selected by their dependencies (eg spec XP31+).
+    if [ ! -d qt3tests ]; then
+        echo
+        echo Fetching qt3tests
+        echo
+        git clone --depth 1 https://github.com/w3c/qt3tests.git || exit 1
+    fi
     exit 0
 fi
