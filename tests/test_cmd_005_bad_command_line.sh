@@ -44,4 +44,6 @@ check "xmq: option \"--x\" not available for command \"select\"" pom.xml select 
 check "xmq: unrecognized global option: '--bogus'
 Try 'xmq --help' for more information" --bogus pom.xml
 
+check "xmq: Unknown command bogus" help bogus
+
 echo "OK: test cmd 005 bad command line"

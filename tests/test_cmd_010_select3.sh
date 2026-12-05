@@ -50,7 +50,7 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
     ^' $OUTPUT/doc.xml select3 '1 +
   * ]' to-xml
 
-check "help" 1 'Usage: xmq <input> select3 <xpath>
+check "help" 0 'Usage: xmq <input> select3 <xpath>
 Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the
 expression is parsed, a syntax error (XPST0003) is reported, but it is not
 evaluated yet.' help select3

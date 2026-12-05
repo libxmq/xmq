@@ -6174,7 +6174,8 @@ int main(int argc, const char **argv)
     if (load_command->print_help) cmd_help(NULL);
     if (load_command->next && load_command->next->cmd == XMQ_CLI_CMD_HELP)
     {
-        int help_rc = cmd_help(load_command->next);
+        // cmd_help returns true when the help was printed, which is exit code 0.
+        int help_rc = cmd_help(load_command->next) ? 0 : 1;
         free_all_cli_commands(load_command);
         return help_rc;
     }
