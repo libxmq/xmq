@@ -1,0 +1,63 @@
+#!/bin/bash
+# libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
+#
+# The select3 command (XPath 3.1). The expression is parsed with the generated parser of
+# library/lang/xpath31.ixml, a syntax error is XPST0003 with the line of the expression and
+# a ^ below the error. The evaluation is not implemented yet. Only run by the C test suite,
+# xmqj does not have select3. Skipped by tests/test.sh when xpath31 is excluded.
+
+PROG=$1
+OUTPUT=$2/test_cmd_010
+
+if [ -z "$2" ] || [ -z "$PROG" ]
+then
+    echo "Usage: tests/test_cmd_010_select3.sh [XMQ_BINARY] [OUTPUT_DIR]"
+    exit 1
+fi
+
+mkdir -p $OUTPUT
+
+FAILED=0
+
+# check NAME EXPECTED_RC EXPECTED_OUTPUT ARGS...
+check()
+{
+    NAME=$1
+    EXPECTED_RC=$2
+    EXPECTED=$3
+    shift 3
+    GOT=$($PROG "$@" 2>&1)
+    RC=$?
+    if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
+    then
+        echo "ERROR: test cmd 010 select3 $NAME (rc=$RC)"
+        diff <(echo "$EXPECTED") <(echo "$GOT")
+        FAILED=1
+    fi
+}
+
+echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
+
+check "not evaluated yet" 1 'xmq: select3 cannot evaluate XPath 3.1 expressions yet, for $x in //x return $x' \
+      $OUTPUT/doc.xml select3 'for $x in //x return $x' to-xml
+
+check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
+//x ]
+    ^' $OUTPUT/doc.xml select3 '//x ]' to-xml
+
+check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
+  * ]
+    ^' $OUTPUT/doc.xml select3 '1 +
+  * ]' to-xml
+
+check "help" 1 'Usage: xmq <input> select3 <xpath>
+Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the
+expression is parsed, a syntax error (XPST0003) is reported, but it is not
+evaluated yet.' help select3
+
+if [ "$FAILED" = "0" ]
+then
+    echo "OK: test cmd 010 select3"
+else
+    exit 1
+fi

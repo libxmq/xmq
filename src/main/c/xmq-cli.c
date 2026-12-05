@@ -27,6 +27,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/text.h"
 #include"parts/ixml.h"
 #include"parts/xml.h"
+#include"parts/xml_xpath31_parser.h"
 #include"parts/xmq_internals.h"
 #include"parts/yaep.h"
 #include"xmq-cli-join.h"
@@ -107,6 +108,7 @@ typedef enum
     XMQ_CLI_CMD_TRANSFORM,
     XMQ_CLI_CMD_VALIDATE,
     XMQ_CLI_CMD_SELECT,
+    XMQ_CLI_CMD_SELECT3,
     XMQ_CLI_CMD_FOR_EACH,
     XMQ_CLI_CMD_ADD,
     XMQ_CLI_CMD_ADD_ROOT,
@@ -356,6 +358,7 @@ bool cmd_output(XMQCliCommand *command);
 bool cmd_quote_unquote(XMQCliCommand *command);
 bool cmd_replace(XMQCliCommand *command);
 bool cmd_select(XMQCliCommand *command);
+bool cmd_select3(XMQCliCommand *command);
 bool cmd_statistics(XMQCliCommand *command);
 bool cmd_substitute(XMQCliCommand *command);
 bool cmd_to(XMQCliCommand *command);
@@ -538,6 +541,7 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "replace-entity")) return XMQ_CLI_CMD_REPLACE_ENTITY;
     if (!strcmp(s, "save-to")) return XMQ_CLI_CMD_SAVE_TO;
     if (!strcmp(s, "select")) return XMQ_CLI_CMD_SELECT;
+    if (!strcmp(s, "select3")) return XMQ_CLI_CMD_SELECT3;
     if (!strcmp(s, "statistics")) return XMQ_CLI_CMD_STATISTICS;
     if (!strcmp(s, "substitute-char-entities")) return XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES;
     if (!strcmp(s, "expand-entities")) return XMQ_CLI_CMD_EXPAND_ENTITIES;
@@ -598,6 +602,7 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_TRANSFORM: return "transform";
     case XMQ_CLI_CMD_VALIDATE: return "validate";
     case XMQ_CLI_CMD_SELECT: return "select";
+    case XMQ_CLI_CMD_SELECT3: return "select3";
     case XMQ_CLI_CMD_FOR_EACH: return "for-each";
     case XMQ_CLI_CMD_ADD: return "add";
     case XMQ_CLI_CMD_ADD_ROOT: return "add-root";
@@ -644,6 +649,7 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
     case XMQ_CLI_CMD_DELETE:
     case XMQ_CLI_CMD_REPLACE:
     case XMQ_CLI_CMD_SELECT:
+    case XMQ_CLI_CMD_SELECT3:
     case XMQ_CLI_CMD_ADD_ROOT:
         return XMQ_CLI_CMD_GROUP_XPATH;
 
@@ -2176,7 +2182,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "  render-html render-terminal render-tex\n"
            "  replace replace-entity\n"
            "  quote-c unquote-c\n"
-           "  select\n"
+           "  select select3\n"
            "  statistics\n"
            "  expand-entities substitute-char-entities substitute-entity\n"
            "  to-html to-htmq to-json to-lines to-text to-xmq to-yaml\n"
@@ -3342,6 +3348,39 @@ bool cmd_select(XMQCliCommand *command)
     return true;
 }
 
+bool cmd_select3(XMQCliCommand *command)
+{
+#ifdef XMQ_NO_XPATH31
+    fprintf(stderr, "xmq: select3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
+    return false;
+#else
+    const char *xpath = command->xpath;
+    verbose_("xmq=", "selecting with xpath 3.1");
+
+    XMQDoc *tree = xmqNewDoc().doc;
+    Xp3SyntaxError error;
+    bool ok = xp3_parse_expression(tree, xpath, NULL, &error);
+    xmqFreeDoc(tree);
+    if (!ok)
+    {
+        // Like the error of select, the line of the expression with a ^ below the error.
+        const char *line = xpath;
+        for (size_t l = 1; l < error.line; l++)
+        {
+            const char *nl = strchr(line, '\n');
+            if (!nl) break;
+            line = nl + 1;
+        }
+        const char *end = strchr(line, '\n');
+        int len = end ? (int)(end - line) : (int)strlen(line);
+        fprintf(stderr, "XPath error : XPST0003 %s\n%.*s\n%*s^\n", error.message, len, line, (int)error.col - 1, "");
+        return false;
+    }
+    fprintf(stderr, "xmq: select3 cannot evaluate XPath 3.1 expressions yet, %s\n", xpath);
+    return false;
+#endif
+}
+
 bool cmd_for_each(XMQCliCommand *command)
 {
     verbose_("xmq=", "for each");
@@ -3900,6 +3939,8 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
         return;
     case XMQ_CLI_CMD_SELECT:
         return;
+    case XMQ_CLI_CMD_SELECT3:
+        return;
     case XMQ_CLI_CMD_FOR_EACH:
         return;
     case XMQ_CLI_CMD_ADD_ROOT:
@@ -4253,6 +4294,13 @@ void print_command_help(XMQCliCmd c)
             "(steps -> step, branches -> branch, houses -> house, cities -> city)\n"
            "and an unnamed root is named with the --root=<name>\n"
             "option if given, or after the input file name if not.\n");
+        break;
+    case XMQ_CLI_CMD_SELECT3:
+        printf(
+            "Usage: xmq <input> select3 <xpath>\n"
+            "Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the\n"
+            "expression is parsed, a syntax error (XPST0003) is reported, but it is not\n"
+            "evaluated yet.\n");
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(
@@ -4791,6 +4839,8 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
         return cmd_validate(c);
     case XMQ_CLI_CMD_SELECT:
         return cmd_select(c);
+    case XMQ_CLI_CMD_SELECT3:
+        return cmd_select3(c);
     case XMQ_CLI_CMD_FOR_EACH:
         return cmd_for_each(c);
     case XMQ_CLI_CMD_ADD:

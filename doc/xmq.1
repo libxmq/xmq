@@ -296,7 +296,12 @@ Invoked without an expression the document is passed through unmodified.
 
 .TP
 .BR "select" " xpath-expression"
-Keep only the node(s) matching the xpath expression.
+Keep only the node(s) matching the xpath expression (XPath 1.0).
+
+.TP
+.BR "select3" " xpath-expression"
+Select with an XPath 3.1 expression. Not finished: the expression is parsed and a
+syntax error (XPST0003) is reported, but it is not evaluated yet.
 
 .TP
 .BR "replace" " xpath=value"

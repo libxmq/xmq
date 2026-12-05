@@ -52,6 +52,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // #define XMQ_NO_IXML          No ixml (the yaep engine, ixml grammars, xmqParseBufferWithIXML...).
 // #define XMQ_NO_HTML          No html parsing and printing (also not the xslt html output method),
 //                              htmq and render-html are xmq and are not affected.
+// #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3).
 
 #define _hideLBfromEditor {
 #define _hideRBfromEditor }
@@ -1904,9 +1905,9 @@ const char *xmqVersion();
 
 /**
    Get the optional parts compiled into this library, space separated, from
-   "xmq-printing json yaml xslt xsd ixml html". A part is missing when it was excluded with
-   XMQ_NO_XMQ_PRINTING, XMQ_NO_JSON, XMQ_NO_YAML, XMQ_NO_LIBXSLT, XMQ_NO_XSD, XMQ_NO_IXML or
-   XMQ_NO_HTML.
+   "xmq-printing json yaml xslt xsd ixml html xpath31". A part is missing when it was
+   excluded with XMQ_NO_XMQ_PRINTING, XMQ_NO_JSON, XMQ_NO_YAML, XMQ_NO_LIBXSLT, XMQ_NO_XSD,
+   XMQ_NO_IXML, XMQ_NO_HTML or XMQ_NO_XPATH31.
 
    @return The compiled in parts.
 */

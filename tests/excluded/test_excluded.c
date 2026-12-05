@@ -241,6 +241,11 @@ int main()
 #else
     check("features with html", strstr(f, " html") != NULL);
 #endif
+#ifdef XMQ_NO_XPATH31
+    check("features without xpath31", !strstr(f, " xpath31"));
+#else
+    check("features with xpath31", strstr(f, " xpath31") != NULL);
+#endif
 
     if (!failed) printf("OK\n");
     return failed;

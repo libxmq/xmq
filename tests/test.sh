@@ -77,7 +77,7 @@ then
     exit 0
 fi
 FULL=true
-for f in json yaml xslt xsd ixml html; do has_feature $f || FULL=false; done
+for f in json yaml xslt xsd ixml html xpath31; do has_feature $f || FULL=false; done
 # needs_features file: false (and a SKIP line) when the test file uses an excluded part.
 needs_features()
 {
@@ -89,6 +89,7 @@ needs_features()
     if ! has_feature xslt && uses "$1" 'transform|xsl'; then echo "SKIP: $1 (needs xslt)"; return 1; fi
     if ! has_feature xsd && uses "$1" 'validate|xsd|XMLSchema'; then echo "SKIP: $1 (needs xsd)"; return 1; fi
     if ! has_feature ixml && uses "$1" 'ixml|^IXML'; then echo "SKIP: $1 (needs ixml)"; return 1; fi
+    if ! has_feature xpath31 && uses "$1" 'select3'; then echo "SKIP: $1 (needs xpath31)"; return 1; fi
     # html, not htmq or render-html (they are xmq).
     if ! has_feature html && uses "$1" 'to-html|--html|\.html?\b|<html|doctype html|method="html"|method=.html'; then echo "SKIP: $1 (needs html)"; return 1; fi
     # Running a shell command (for-each --shell) is not implemented on windows.

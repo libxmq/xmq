@@ -10935,6 +10935,9 @@ const char *xmqFeatures()
 #ifndef XMQ_NO_HTML
         " html"
 #endif
+#ifndef XMQ_NO_XPATH31
+        " xpath31"
+#endif
         ;
 }
 

@@ -2,7 +2,8 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Build the dist style xmq.c (an amalgamation of the parts) with each of the defines that
-# exclude a part (XMQ_NO_XMQ_PRINTING, XMQ_NO_JSON, XMQ_NO_YAML, XMQ_NO_LIBXSLT, XMQ_NO_XSD, XMQ_NO_IXML, XMQ_NO_HTML),
+# exclude a part (XMQ_NO_XMQ_PRINTING, XMQ_NO_JSON, XMQ_NO_YAML, XMQ_NO_LIBXSLT, XMQ_NO_XSD, XMQ_NO_IXML, XMQ_NO_HTML,
+# XMQ_NO_XPATH31),
 # none and all of them, as C and as C++, and run tests/excluded/test_excluded.c against it.
 # A build must compile without warnings and link, and the excluded api must return errors.
 # Usage: tests/test_excluded.sh <build output dir>
@@ -23,7 +24,7 @@ CXX=${CXX:-g++}
 cp "$OUT/xmq-in-progress" "$OUT/xmq.c"
 cp "$ROOT/src/main/c/xmq.h" "$OUT/xmq.h"
 
-ALL="-DXMQ_NO_XMQ_PRINTING -DXMQ_NO_JSON -DXMQ_NO_YAML -DXMQ_NO_LIBXSLT -DXMQ_NO_XSD -DXMQ_NO_IXML -DXMQ_NO_HTML"
+ALL="-DXMQ_NO_XMQ_PRINTING -DXMQ_NO_JSON -DXMQ_NO_YAML -DXMQ_NO_LIBXSLT -DXMQ_NO_XSD -DXMQ_NO_IXML -DXMQ_NO_HTML -DXMQ_NO_XPATH31"
 # one NAME LANG DEFINES...: build and run one variant, write $OUT/excl_NAME_LANG.result.
 one()
 {
@@ -63,6 +64,7 @@ no_libxslt:-DXMQ_NO_LIBXSLT
 no_xsd:-DXMQ_NO_XSD
 no_ixml:-DXMQ_NO_IXML
 no_html:-DXMQ_NO_HTML
+no_xpath31:-DXMQ_NO_XPATH31
 all:$ALL"
 while IFS=: read -r name defines
 do
@@ -87,4 +89,4 @@ if [ "$failed" != "0" ]
 then
     exit 1
 fi
-echo "OK: excluded builds (none, each of XMQ_NO_XMQ_PRINTING/JSON/YAML/LIBXSLT/XSD/IXML/HTML and all, C and C++)"
+echo "OK: excluded builds (none, each of XMQ_NO_XMQ_PRINTING/JSON/YAML/LIBXSLT/XSD/IXML/HTML/XPATH31 and all, C and C++)"

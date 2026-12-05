@@ -5,7 +5,7 @@
 # into <output dir>/release, next to a copy of spec.inc, so that tests/test.sh can run on it.
 # tests/test.sh asks xmq --features and skips the tests that need an excluded part.
 # Usage: tests/build_without.sh <output dir> <name>...
-# where a name is XMQ_PRINTING, JSON, YAML, LIBXSLT, XSD, IXML or HTML, eg:
+# where a name is XMQ_PRINTING, JSON, YAML, LIBXSLT, XSD, IXML, HTML or XPATH31, eg:
 #   tests/build_without.sh build/without_ixml IXML
 #   tests/test.sh build/without_ixml/release build/without_ixml/release/test_output
 # (make test_without WITHOUT="IXML" does both.) JOBS=n parallel compiles.
@@ -13,7 +13,7 @@
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -z "$2" ]
 then
-    echo "Usage: tests/build_without.sh <output dir> <XMQ_PRINTING|JSON|YAML|LIBXSLT|XSD|IXML|HTML>..."
+    echo "Usage: tests/build_without.sh <output dir> <XMQ_PRINTING|JSON|YAML|LIBXSLT|XSD|IXML|HTML|XPATH31>..."
     exit 1
 fi
 OUT="$1"
@@ -26,8 +26,8 @@ DEFINES=""
 for n in "$@"
 do
     case "$n" in
-    XMQ_PRINTING|JSON|YAML|LIBXSLT|XSD|IXML|HTML) DEFINES="$DEFINES -DXMQ_NO_$n" ;;
-    *) echo "Unknown part to exclude: $n (XMQ_PRINTING JSON YAML LIBXSLT XSD IXML HTML)"; exit 1 ;;
+    XMQ_PRINTING|JSON|YAML|LIBXSLT|XSD|IXML|HTML|XPATH31) DEFINES="$DEFINES -DXMQ_NO_$n" ;;
+    *) echo "Unknown part to exclude: $n (XMQ_PRINTING JSON YAML LIBXSLT XSD IXML HTML XPATH31)"; exit 1 ;;
     esac
 done
 

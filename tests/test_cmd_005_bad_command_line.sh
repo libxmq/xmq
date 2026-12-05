@@ -34,7 +34,7 @@ xmq pom.xml selekt //x
                 ^
 Try 'xmq --help' for more information" pom.xml selekt //x
 
-check "xmq: bad command line, expected whitespace in s, found end of input
+check "xmq: bad command line, no alternative of name1 matches, found end of input
 xmq pom.xml select
                   ^
 Try 'xmq --help' for more information" pom.xml select
