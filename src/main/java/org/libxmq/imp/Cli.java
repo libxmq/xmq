@@ -519,6 +519,210 @@ final class Cli
         case "XMQ_CLI_CMD_NO_OUTPUT" ->
             "Usage: xmq <input> no-output\n"
             + "Do not print any output, can be used after for example validate.\n";
+        case "XMQ_CLI_CMD_BROWSER" ->
+            "Usage: xmq <input> browse\n"
+            + "       xmq <input> br\n"
+            + "Render the document as html and open it in the default web browser.\n";
+        case "XMQ_CLI_CMD_PAGER" ->
+            "Usage: xmq <input> page\n"
+            + "       xmq <input> pa\n"
+            + "Render the document for the terminal and show it in the built-in pager. The output\n"
+            + "must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\n"
+            + "keys and enter move a line, < and > jump to the start and the end.\n";
+        case "XMQ_CLI_CMD_PRINT" ->
+            "Usage: xmq <input> to-xml print\n"
+            + "Print the output of the previous to/render/tokenize command on stdout. This is what\n"
+            + "happens when no output command is given.\n";
+        case "XMQ_CLI_CMD_SAVE_TO" ->
+            "Usage: xmq <input> to-xml save-to <file>\n"
+            + "Write the output of the previous to/render/tokenize command to the file.\n";
+        case "XMQ_CLI_CMD_DELETE_ENTITY" ->
+            "Usage: xmq <input> delete-entity <name>\n"
+            + "Delete the entity, its declaration and its references.\n";
+        case "XMQ_CLI_CMD_REPLACE" ->
+            "Usage: xmq <input> replace <xpath>=<text>\n"
+            + "Replace the content of the nodes matching xpath with the text, eg\n"
+            + "  xmq pom.xml replace '//version=1.2' to-xml\n";
+        case "XMQ_CLI_CMD_REPLACE_ENTITY" ->
+            "Usage: xmq <input> replace-entity <name> <xmq>\n"
+            + "       xmq <input> replace-entity --with-file <name> <file>\n"
+            + "       xmq <input> replace-entity --with-text-file <name> <file>\n"
+            + "Replace the references to the entity with the xmq content, or with the parsed content of\n"
+            + "the file (xmq, xml, html, json...), or with the content of the file as text.\n";
+        case "XMQ_CLI_CMD_SUBSTITUTE_ENTITY" ->
+            "Usage: xmq <input> substitute-entity <name>\n"
+            + "Expand the references to the entity declared in the doctype with its replacement text,\n"
+            + "parsed as content, also inside attribute values.\n";
+        case "XMQ_CLI_CMD_EXPAND_ENTITIES" ->
+            "Usage: xmq <input> expand-entities\n"
+            + "Expand the references to all entities declared in the doctype, like substitute-entity.\n"
+            + "Character references, undeclared and external entities are kept.\n";
+        case "XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES" ->
+            "Usage: xmq <input> substitute-char-entities\n"
+            + "Replace the character references (&#65; and &#x41;) with the characters.\n";
+        case "XMQ_CLI_CMD_SELECT" ->
+            "Usage: xmq <input> select <xpath>\n"
+            + "Keep only the nodes matching the XPath 1.0 expression, in document order. A selected\n"
+            + "document node keeps its children.\n";
+        case "XMQ_CLI_CMD_FOR_EACH" ->
+            "Usage: xmq <input> for-each <xpath> --shell=<command>\n"
+            + "Run the command with /bin/sh for each node matching xpath. In the command ${.} is the\n"
+            + "text of the node, ${..} its name and ${name} the text of its child element name, eg\n"
+            + "  xmq pom.xml for-each //dependency --shell='echo ${artifactId} ${version}'\n";
+        case "XMQ_CLI_CMD_STATISTICS" ->
+            "Usage: xmq <input> statistics\n"
+            + "Print statistics about the document: the size of the source, the number of elements and\n"
+            + "text nodes and their sizes.\n";
+        case "XMQ_CLI_CMD_TOKENIZE" ->
+            "Usage: xmq <input> tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
+            + "Print the tokens of the xmq input, without building a document: colored for the\n"
+            + "terminal, as html or tex markup, or one token per line for debugging.\n";
+        case "XMQ_CLI_CMD_TRANSFORM" ->
+            "Usage: xmq <input> transform <file.xslq|file.xslt|xsl:name> [options]\n"
+            + "Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
+            + "transform, eg xsl:data/table-to-web.\n"
+            + "Options:\n"
+            + "  --param=NAME=VALUE        Set the parameter to the XPath expression VALUE.\n"
+            + "  --stringparam=NAME=VALUE  Set the parameter to the string VALUE.\n";
+        case "XMQ_CLI_CMD_QUOTE_C" ->
+            "Usage: xmq <input> quote-c [--add-nl]\n"
+            + "Replace the document with its text content quoted as a C string literal.\n"
+            + "--add-nl adds a newline after the literal.\n";
+        case "XMQ_CLI_CMD_UNQUOTE_C" ->
+            "Usage: xmq <input> unquote-c\n"
+            + "Replace the document, whose text content is a quoted C string literal, with the\n"
+            + "unquoted string.\n";
+        case "XMQ_CLI_CMD_TO_XMQ" ->
+            "Usage: xmq <input> to-xmq [options]\n"
+            + "Print the document as xmq. This is the default when no to/render command is given.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n";
+        case "XMQ_CLI_CMD_TO_HTMQ" ->
+            "Usage: xmq <input> to-htmq [options]\n"
+            + "Print the document as htmq.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n";
+        case "XMQ_CLI_CMD_TO_XML" ->
+            "Usage: xmq <input> to-xml [options]\n"
+            + "Print the document as xml.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --add-decl          Start with the <?xml ...?> declaration.\n";
+        case "XMQ_CLI_CMD_TO_HTML" ->
+            "Usage: xmq <input> to-html [options]\n"
+            + "Print the document as html, compact unless --pretty is given.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n";
+        case "XMQ_CLI_CMD_TO_JSON" ->
+            "Usage: xmq <input> to-json [options]\n"
+            + "Print the document as json, compact unless --pretty is given.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n";
+        case "XMQ_CLI_CMD_TO_YAML" ->
+            "Usage: xmq <input> to-yaml [options]\n"
+            + "Print the document as yaml, starting with the comment # we should stop using yaml\n"
+            + "unless the global option --we-should-stop-using-yaml is given.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n";
+        case "XMQ_CLI_CMD_TO_TEXT" ->
+            "Usage: xmq <input> to-text [options]\n"
+            + "Print the text content of the document.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n";
+        case "XMQ_CLI_CMD_TO_CLINES" ->
+            "Usage: xmq <input> to-clines [options]\n"
+            + "Print the document as clines, one path=value per line, eg /r/a=\"1\".\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n";
+        case "XMQ_CLI_CMD_RENDER_TERMINAL" ->
+            "Usage: xmq <input> render-terminal [options]\n"
+            + "Render the document as colored xmq for the terminal. This is the default when the\n"
+            + "output is a terminal.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n"
+            + "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
+            + "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
+            + "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
+            + "  --nostyle                Leave out the style (css or latex preamble).\n"
+            + "  --onlystyle              Print only the style.\n"
+            + "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
+            + "                           return, an explicit space, a tab, an indentation space and a newline.\n";
+        case "XMQ_CLI_CMD_RENDER_HTML" ->
+            "Usage: xmq <input> render-html [options]\n"
+            + "Render the document as colored xmq in a html page with css for a light and a dark theme.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n"
+            + "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
+            + "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
+            + "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
+            + "  --nostyle                Leave out the style (css or latex preamble).\n"
+            + "  --onlystyle              Print only the style.\n"
+            + "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
+            + "                           return, an explicit space, a tab, an indentation space and a newline.\n";
+        case "XMQ_CLI_CMD_RENDER_TEX" ->
+            "Usage: xmq <input> render-tex [options]\n"
+            + "Render the document as colored xmq in a LaTeX document.\n"
+            + "Options:\n"
+            + "  -p --pretty         Pretty print.\n"
+            + "  -c --compact        Print on a single line.\n"
+            + "  -n --no-final-nl    Do not end the output with a newline.\n"
+            + "  --indent=NUM        Indent with NUM spaces.\n"
+            + "  --escape-newlines   Escape newlines inside quotes.\n"
+            + "  --escape-tabs       Escape tabs.\n"
+            + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
+            + "  --prefer-double-quotes  Use double quotes where possible.\n"
+            + "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
+            + "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
+            + "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
+            + "  --nostyle                Leave out the style (css or latex preamble).\n"
+            + "  --onlystyle              Print only the style.\n"
+            + "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
+            + "                           return, an explicit space, a tab, an indentation space and a newline.\n";
         default -> "Help not written yet.\n";
         };
     }

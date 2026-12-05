@@ -37,7 +37,9 @@ check()
 check "delete" 0 'Usage: xmq <input> delete <xpath>
 Delete all nodes matching xpath.' help delete
 
-check "an alias" 0 'Help not written yet.' help browse
+check "an alias" 0 'Usage: xmq <input> browse
+       xmq <input> br
+Render the document as html and open it in the default web browser.' help br
 
 check "unknown command" 1 'xmq: Unknown command bogus' help bogus
 
