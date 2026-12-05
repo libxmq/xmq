@@ -186,6 +186,7 @@ becomes a node of its own after the element:
 printf "a(bb=('  ' &#9;))\n" | xmq --xmq - to-xmq        # a(bb = '  '\n  &#9;)  attributes are not closed
 printf "a = ('  ' &#9;)\n" | xmq --xmq - to-xmq          # a = '  '\n&#9;     the tab is outside of a
 printf '<a bb=" &#9;"/>' | xmq --trim=none - to-xmq --compact   # a(bb=' '&#9;)
+printf '<a>\t\t</a>' | xmq --trim=none -                       # a = &#9;\n&#9;     one tab is outside of a
 ```
 
 The printer of Java and javascript does the same. `tests/libxmq_lite/test_006_print_fuzz.mjs`
@@ -505,6 +506,21 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 `make test_wine_64`. The local paths are built with mixed separators
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
+
+## The ixml engine is quadratic in the number of distinct characters
+
+Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the
+number of distinct characters in the input, even for a one-line grammar. 4000 different
+CJK characters take 23 s and 1.3 GB, while 8000 characters of the same two characters take
+0.04 s. A grammar generated with `xmqj generate-parser --c` is fast on the same input. Two
+QT3 tests (re00284, re00984, 21000 and 36000 characters) do not finish with
+library/lang/xpath31.ixml in 300 s.
+
+```sh
+printf "s = \"'\", ~[\"'\"]*, \"'\"." > s.ixml
+python3 -c "print(\"'\" + ''.join(chr(0x4e00+i) for i in range(4000)) + \"'\", end='')" > in.txt
+time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
+```
 
 ## Keep the types of an XPath 3.1 result in the DOM
 
