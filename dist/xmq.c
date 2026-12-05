@@ -1684,12 +1684,16 @@ Xp3DecStatus xp3_dec_quantize(Xp3Dec d, int scale, Xp3Rounding mode, Xp3Dec *out
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
-     treat as and the constructor functions of the xs namespace.
+     treat as, the constructor functions of the xs namespace, variables, for, let, some,
+     every and if.
    - Functions: count, string, string-length, number, boolean, not, true, false,
-     position and last.
+     position, last, and the sequence functions empty, exists, head, tail, insert-before,
+     remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
+     one-or-more, exactly-one, data, error and deep-equal. Only the codepoint collation.
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
-   it is evaluated. Errors carry the code of the specification, eg XPTY0004. */
+   it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors
+   carry the code of the specification, eg XPTY0004. */
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"
@@ -54093,6 +54097,12 @@ typedef enum
     XA_CASTABLE,
     XA_INSTANCE_OF,
     XA_TREAT,
+    XA_VAR,       // $name, the value in the slot of the variable.
+    XA_FOR,       // for, kids are the bound sequence and the return expression.
+    XA_LET,
+    XA_SOME,
+    XA_EVERY,
+    XA_IF,        // kids are the condition, then and else.
     XA_NOT_IMPLEMENTED,
 } Xp3AstKind;
 
@@ -54126,8 +54136,13 @@ typedef enum
 
 typedef enum
 {
+    XP3_FN_NONE = -1, // A function of F&O 3.1 that is not implemented yet.
     XP3_FN_COUNT, XP3_FN_STRING, XP3_FN_STRING_LENGTH, XP3_FN_NUMBER, XP3_FN_BOOLEAN,
     XP3_FN_NOT, XP3_FN_TRUE, XP3_FN_FALSE, XP3_FN_POSITION, XP3_FN_LAST,
+    XP3_FN_EMPTY, XP3_FN_EXISTS, XP3_FN_HEAD, XP3_FN_TAIL, XP3_FN_INSERT_BEFORE, XP3_FN_REMOVE,
+    XP3_FN_REVERSE, XP3_FN_SUBSEQUENCE, XP3_FN_UNORDERED, XP3_FN_INDEX_OF, XP3_FN_DISTINCT_VALUES,
+    XP3_FN_ZERO_OR_ONE, XP3_FN_ONE_OR_MORE, XP3_FN_EXACTLY_ONE, XP3_FN_DATA, XP3_FN_ERROR,
+    XP3_FN_DEEP_EQUAL,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -54166,7 +54181,15 @@ typedef struct Xp3Ast
     int type;             // The Xp3Type of a cast.
     bool optional;        // A cast that accepts the empty sequence.
     Xp3SeqType *seqtype;  // The sequence type of instance of and treat as.
+    size_t slot;          // The variable of XA_VAR, XA_FOR, XA_LET, XA_SOME and XA_EVERY.
 } Xp3Ast;
+
+// A variable in scope while the expression is built.
+typedef struct
+{
+    const char *uri; // NULL for no namespace.
+    const char *local;
+} Xp3VarName;
 
 typedef struct
 {
@@ -54184,6 +54207,12 @@ typedef struct
     const XmlXPathNamespace *namespaces;
     size_t num_namespaces;
     size_t depth;
+    // The variables in scope while building, the slot of a variable is its index. The
+    // scopes nest like a stack, so a slot is free again when its scope ends.
+    Xp3VarName *scope;
+    size_t num_scope, cap_scope;
+    size_t num_slots;   // The most variables in scope at the same time.
+    Xp3Seq *vars;       // The values of the slots while evaluating.
 } Xp3Ctx;
 
 static const XmlXPathNamespace xp3_predeclared[] =
@@ -54198,6 +54227,8 @@ static const XmlXPathNamespace xp3_predeclared[] =
 };
 
 #define XP3_FN_NS "http://www.w3.org/2005/xpath-functions"
+#define XP3_ERR_NS "http://www.w3.org/2005/xqt-errors"
+#define XP3_CODEPOINT_COLLATION "http://www.w3.org/2005/xpath-functions/collation/codepoint"
 #define XP3_XS_NS "http://www.w3.org/2001/XMLSchema"
 
 static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
@@ -55564,6 +55595,235 @@ static Xp3Ast *xp3_build_path(Xp3Ctx *c, XMQNode *n)
     return xp3_build_relative_path(c, rel, root, op);
 }
 
+/* The functions of F&O 3.1 with their arities: a digit is an allowed number of
+   arguments, a digit followed by + that number or more. fn is XP3_FN_NONE for a function
+   that is not implemented yet. */
+typedef struct
+{
+    const char *name;
+    const char *arities;
+    int fn; // Xp3Function
+} Xp3FunctionInfo;
+
+static const Xp3FunctionInfo xp3_fn_functions[] =
+{
+    { "abs", "1", XP3_FN_NONE },
+    { "adjust-date-to-timezone", "12", XP3_FN_NONE },
+    { "adjust-dateTime-to-timezone", "12", XP3_FN_NONE },
+    { "adjust-time-to-timezone", "12", XP3_FN_NONE },
+    { "analyze-string", "23", XP3_FN_NONE },
+    { "apply", "2", XP3_FN_NONE },
+    { "available-environment-variables", "0", XP3_FN_NONE },
+    { "avg", "1", XP3_FN_NONE },
+    { "base-uri", "01", XP3_FN_NONE },
+    { "boolean", "1", XP3_FN_BOOLEAN },
+    { "ceiling", "1", XP3_FN_NONE },
+    { "codepoint-equal", "2", XP3_FN_NONE },
+    { "codepoints-to-string", "1", XP3_FN_NONE },
+    { "collation-key", "12", XP3_FN_NONE },
+    { "collection", "01", XP3_FN_NONE },
+    { "compare", "23", XP3_FN_NONE },
+    { "concat", "2+", XP3_FN_NONE },
+    { "contains", "23", XP3_FN_NONE },
+    { "contains-token", "23", XP3_FN_NONE },
+    { "count", "1", XP3_FN_COUNT },
+    { "current-date", "0", XP3_FN_NONE },
+    { "current-dateTime", "0", XP3_FN_NONE },
+    { "current-time", "0", XP3_FN_NONE },
+    { "data", "01", XP3_FN_DATA },
+    { "dateTime", "2", XP3_FN_NONE },
+    { "day-from-date", "1", XP3_FN_NONE },
+    { "day-from-dateTime", "1", XP3_FN_NONE },
+    { "days-from-duration", "1", XP3_FN_NONE },
+    { "deep-equal", "23", XP3_FN_DEEP_EQUAL },
+    { "default-collation", "0", XP3_FN_NONE },
+    { "default-language", "0", XP3_FN_NONE },
+    { "distinct-values", "12", XP3_FN_DISTINCT_VALUES },
+    { "doc", "1", XP3_FN_NONE },
+    { "doc-available", "1", XP3_FN_NONE },
+    { "document-uri", "01", XP3_FN_NONE },
+    { "element-with-id", "12", XP3_FN_NONE },
+    { "empty", "1", XP3_FN_EMPTY },
+    { "encode-for-uri", "1", XP3_FN_NONE },
+    { "ends-with", "23", XP3_FN_NONE },
+    { "environment-variable", "1", XP3_FN_NONE },
+    { "error", "0123", XP3_FN_ERROR },
+    { "escape-html-uri", "1", XP3_FN_NONE },
+    { "exactly-one", "1", XP3_FN_EXACTLY_ONE },
+    { "exists", "1", XP3_FN_EXISTS },
+    { "false", "0", XP3_FN_FALSE },
+    { "filter", "2", XP3_FN_NONE },
+    { "floor", "1", XP3_FN_NONE },
+    { "fold-left", "3", XP3_FN_NONE },
+    { "fold-right", "3", XP3_FN_NONE },
+    { "for-each", "2", XP3_FN_NONE },
+    { "for-each-pair", "3", XP3_FN_NONE },
+    { "format-date", "25", XP3_FN_NONE },
+    { "format-dateTime", "25", XP3_FN_NONE },
+    { "format-integer", "23", XP3_FN_NONE },
+    { "format-number", "23", XP3_FN_NONE },
+    { "format-time", "25", XP3_FN_NONE },
+    { "function-arity", "1", XP3_FN_NONE },
+    { "function-lookup", "2", XP3_FN_NONE },
+    { "function-name", "1", XP3_FN_NONE },
+    { "generate-id", "01", XP3_FN_NONE },
+    { "has-children", "01", XP3_FN_NONE },
+    { "head", "1", XP3_FN_HEAD },
+    { "hours-from-dateTime", "1", XP3_FN_NONE },
+    { "hours-from-duration", "1", XP3_FN_NONE },
+    { "hours-from-time", "1", XP3_FN_NONE },
+    { "id", "12", XP3_FN_NONE },
+    { "idref", "12", XP3_FN_NONE },
+    { "implicit-timezone", "0", XP3_FN_NONE },
+    { "in-scope-prefixes", "1", XP3_FN_NONE },
+    { "index-of", "23", XP3_FN_INDEX_OF },
+    { "innermost", "1", XP3_FN_NONE },
+    { "insert-before", "3", XP3_FN_INSERT_BEFORE },
+    { "iri-to-uri", "1", XP3_FN_NONE },
+    { "json-doc", "12", XP3_FN_NONE },
+    { "json-to-xml", "12", XP3_FN_NONE },
+    { "lang", "12", XP3_FN_NONE },
+    { "last", "0", XP3_FN_LAST },
+    { "load-xquery-module", "12", XP3_FN_NONE },
+    { "local-name", "01", XP3_FN_NONE },
+    { "local-name-from-QName", "1", XP3_FN_NONE },
+    { "lower-case", "1", XP3_FN_NONE },
+    { "matches", "23", XP3_FN_NONE },
+    { "max", "12", XP3_FN_NONE },
+    { "min", "12", XP3_FN_NONE },
+    { "minutes-from-dateTime", "1", XP3_FN_NONE },
+    { "minutes-from-duration", "1", XP3_FN_NONE },
+    { "minutes-from-time", "1", XP3_FN_NONE },
+    { "month-from-date", "1", XP3_FN_NONE },
+    { "month-from-dateTime", "1", XP3_FN_NONE },
+    { "months-from-duration", "1", XP3_FN_NONE },
+    { "name", "01", XP3_FN_NONE },
+    { "namespace-uri", "01", XP3_FN_NONE },
+    { "namespace-uri-for-prefix", "2", XP3_FN_NONE },
+    { "namespace-uri-from-QName", "1", XP3_FN_NONE },
+    { "nilled", "01", XP3_FN_NONE },
+    { "node-name", "01", XP3_FN_NONE },
+    { "normalize-space", "01", XP3_FN_NONE },
+    { "normalize-unicode", "12", XP3_FN_NONE },
+    { "not", "1", XP3_FN_NOT },
+    { "number", "01", XP3_FN_NUMBER },
+    { "one-or-more", "1", XP3_FN_ONE_OR_MORE },
+    { "outermost", "1", XP3_FN_NONE },
+    { "parse-ietf-date", "1", XP3_FN_NONE },
+    { "parse-json", "12", XP3_FN_NONE },
+    { "parse-xml", "1", XP3_FN_NONE },
+    { "parse-xml-fragment", "1", XP3_FN_NONE },
+    { "path", "01", XP3_FN_NONE },
+    { "position", "0", XP3_FN_POSITION },
+    { "prefix-from-QName", "1", XP3_FN_NONE },
+    { "QName", "2", XP3_FN_NONE },
+    { "random-number-generator", "01", XP3_FN_NONE },
+    { "remove", "2", XP3_FN_REMOVE },
+    { "replace", "34", XP3_FN_NONE },
+    { "resolve-QName", "2", XP3_FN_NONE },
+    { "resolve-uri", "12", XP3_FN_NONE },
+    { "reverse", "1", XP3_FN_REVERSE },
+    { "root", "01", XP3_FN_NONE },
+    { "round", "12", XP3_FN_NONE },
+    { "round-half-to-even", "12", XP3_FN_NONE },
+    { "seconds-from-dateTime", "1", XP3_FN_NONE },
+    { "seconds-from-duration", "1", XP3_FN_NONE },
+    { "seconds-from-time", "1", XP3_FN_NONE },
+    { "serialize", "12", XP3_FN_NONE },
+    { "sort", "123", XP3_FN_NONE },
+    { "starts-with", "23", XP3_FN_NONE },
+    { "static-base-uri", "0", XP3_FN_NONE },
+    { "string", "01", XP3_FN_STRING },
+    { "string-join", "12", XP3_FN_NONE },
+    { "string-length", "01", XP3_FN_STRING_LENGTH },
+    { "string-to-codepoints", "1", XP3_FN_NONE },
+    { "subsequence", "23", XP3_FN_SUBSEQUENCE },
+    { "substring", "23", XP3_FN_NONE },
+    { "substring-after", "23", XP3_FN_NONE },
+    { "substring-before", "23", XP3_FN_NONE },
+    { "sum", "12", XP3_FN_NONE },
+    { "tail", "1", XP3_FN_TAIL },
+    { "timezone-from-date", "1", XP3_FN_NONE },
+    { "timezone-from-dateTime", "1", XP3_FN_NONE },
+    { "timezone-from-time", "1", XP3_FN_NONE },
+    { "tokenize", "123", XP3_FN_NONE },
+    { "trace", "12", XP3_FN_NONE },
+    { "transform", "1", XP3_FN_NONE },
+    { "translate", "3", XP3_FN_NONE },
+    { "true", "0", XP3_FN_TRUE },
+    { "unordered", "1", XP3_FN_UNORDERED },
+    { "unparsed-text", "12", XP3_FN_NONE },
+    { "unparsed-text-available", "12", XP3_FN_NONE },
+    { "unparsed-text-lines", "12", XP3_FN_NONE },
+    { "upper-case", "1", XP3_FN_NONE },
+    { "uri-collection", "01", XP3_FN_NONE },
+    { "xml-to-json", "12", XP3_FN_NONE },
+    { "year-from-date", "1", XP3_FN_NONE },
+    { "year-from-dateTime", "1", XP3_FN_NONE },
+    { "years-from-duration", "1", XP3_FN_NONE },
+    { "zero-or-one", "1", XP3_FN_ZERO_OR_ONE },
+};
+
+static const Xp3FunctionInfo xp3_math_functions[] =
+{
+    { "acos", "1", XP3_FN_NONE }, { "asin", "1", XP3_FN_NONE }, { "atan", "1", XP3_FN_NONE },
+    { "atan2", "2", XP3_FN_NONE }, { "cos", "1", XP3_FN_NONE }, { "exp", "1", XP3_FN_NONE },
+    { "exp10", "1", XP3_FN_NONE }, { "log", "1", XP3_FN_NONE }, { "log10", "1", XP3_FN_NONE },
+    { "pi", "0", XP3_FN_NONE }, { "pow", "2", XP3_FN_NONE }, { "sin", "1", XP3_FN_NONE },
+    { "sqrt", "1", XP3_FN_NONE }, { "tan", "1", XP3_FN_NONE },
+};
+
+static const Xp3FunctionInfo xp3_map_functions[] =
+{
+    { "contains", "2", XP3_FN_NONE }, { "entry", "2", XP3_FN_NONE }, { "find", "2", XP3_FN_NONE },
+    { "for-each", "2", XP3_FN_NONE }, { "get", "2", XP3_FN_NONE }, { "keys", "1", XP3_FN_NONE },
+    { "merge", "12", XP3_FN_NONE }, { "put", "3", XP3_FN_NONE }, { "remove", "2", XP3_FN_NONE },
+    { "size", "1", XP3_FN_NONE },
+};
+
+static const Xp3FunctionInfo xp3_array_functions[] =
+{
+    { "append", "2", XP3_FN_NONE }, { "filter", "2", XP3_FN_NONE }, { "flatten", "1", XP3_FN_NONE },
+    { "fold-left", "3", XP3_FN_NONE }, { "fold-right", "3", XP3_FN_NONE },
+    { "for-each", "2", XP3_FN_NONE }, { "for-each-pair", "3", XP3_FN_NONE },
+    { "get", "2", XP3_FN_NONE }, { "head", "1", XP3_FN_NONE }, { "insert-before", "3", XP3_FN_NONE },
+    { "join", "1", XP3_FN_NONE }, { "put", "3", XP3_FN_NONE }, { "remove", "2", XP3_FN_NONE },
+    { "reverse", "1", XP3_FN_NONE }, { "size", "1", XP3_FN_NONE }, { "sort", "123", XP3_FN_NONE },
+    { "subarray", "23", XP3_FN_NONE }, { "tail", "1", XP3_FN_NONE },
+};
+
+static const struct
+{
+    const char *uri;
+    const char *prefix;
+    const Xp3FunctionInfo *functions;
+    size_t num_functions;
+} xp3_function_libraries[] =
+{
+    { XP3_FN_NS, "fn", xp3_fn_functions, sizeof(xp3_fn_functions) / sizeof(xp3_fn_functions[0]) },
+    { "http://www.w3.org/2005/xpath-functions/math", "math", xp3_math_functions,
+      sizeof(xp3_math_functions) / sizeof(xp3_math_functions[0]) },
+    { "http://www.w3.org/2005/xpath-functions/map", "map", xp3_map_functions,
+      sizeof(xp3_map_functions) / sizeof(xp3_map_functions[0]) },
+    { "http://www.w3.org/2005/xpath-functions/array", "array", xp3_array_functions,
+      sizeof(xp3_array_functions) / sizeof(xp3_array_functions[0]) },
+};
+
+static bool xp3_arity_allowed(const char *arities, size_t n)
+{
+    for (const char *p = arities; *p; p++)
+    {
+        size_t a = (size_t)(*p - '0');
+        if (p[1] == '+')
+        {
+            if (n >= a) return true;
+            p++;
+        }
+        else if (n == a) return true;
+    }
+    return false;
+}
+
 static Xp3Ast *xp3_build_call(Xp3Ctx *c, XMQNode *n)
 {
     XMQNode *name = xp3_first_element(n);
@@ -55578,36 +55838,28 @@ static Xp3Ast *xp3_build_call(Xp3Ctx *c, XMQNode *n)
         if (xp3_named(a, "ArgumentPlaceholder")) return xp3_not_implemented_ast(c, "partial function application");
         xp3_add_kid(c, call, xp3_build(c, a));
     }
-    static const struct { const char *name; int fn; size_t min, max; } functions[] =
+    for (size_t l = 0; uri && l < sizeof(xp3_function_libraries) / sizeof(xp3_function_libraries[0]); l++)
     {
-        { "count", XP3_FN_COUNT, 1, 1 },
-        { "string", XP3_FN_STRING, 0, 1 },
-        { "string-length", XP3_FN_STRING_LENGTH, 0, 1 },
-        { "number", XP3_FN_NUMBER, 0, 1 },
-        { "boolean", XP3_FN_BOOLEAN, 1, 1 },
-        { "not", XP3_FN_NOT, 1, 1 },
-        { "true", XP3_FN_TRUE, 0, 0 },
-        { "false", XP3_FN_FALSE, 0, 0 },
-        { "position", XP3_FN_POSITION, 0, 0 },
-        { "last", XP3_FN_LAST, 0, 0 },
-    };
-    const char *shown = uri && !strcmp(uri, XP3_FN_NS) ? xp3_strdup(c, "fn:") : "";
-    if (uri && !strcmp(uri, XP3_FN_NS))
-    {
-        for (size_t i = 0; i < sizeof(functions) / sizeof(functions[0]); i++)
+        if (strcmp(uri, xp3_function_libraries[l].uri)) continue;
+        const char *prefix = xp3_function_libraries[l].prefix;
+        for (size_t i = 0; i < xp3_function_libraries[l].num_functions; i++)
         {
-            if (strcmp(functions[i].name, local)) continue;
-            if (call->num_kids < functions[i].min || call->num_kids > functions[i].max)
+            const Xp3FunctionInfo *fi = &xp3_function_libraries[l].functions[i];
+            if (strcmp(fi->name, local)) continue;
+            if (!xp3_arity_allowed(fi->arities, call->num_kids))
             {
-                xp3_raise(c, "XPST0017", "fn:%s does not take %zu arguments", local, call->num_kids);
+                xp3_raise(c, "XPST0017", "%s:%s does not take %zu argument%s", prefix, local, call->num_kids, call->num_kids == 1 ? "" : "s");
             }
-            call->op = functions[i].fn;
+            if (fi->fn == XP3_FN_NONE)
+            {
+                char what[200];
+                snprintf(what, sizeof(what), "the function %s:%s#%zu", prefix, local, call->num_kids);
+                return xp3_not_implemented_ast(c, xp3_strdup(c, what));
+            }
+            call->op = fi->fn;
             return call;
         }
-        // Another function of the fn namespace, it may exist but is not implemented yet.
-        char what[200];
-        snprintf(what, sizeof(what), "the function %s%s#%zu", shown, local, call->num_kids);
-        return xp3_not_implemented_ast(c, xp3_strdup(c, what));
+        xp3_raise(c, "XPST0017", "there is no function %s:%s", prefix, local);
     }
     if (uri && !strcmp(uri, XP3_XS_NS))
     {
@@ -55631,16 +55883,52 @@ static Xp3Ast *xp3_build_call(Xp3Ctx *c, XMQNode *n)
         xp3_add_kid(c, cast, call->kids[0]);
         return cast;
     }
-    if (uri && (!strcmp(uri, "http://www.w3.org/2005/xpath-functions/math") ||
-                !strcmp(uri, "http://www.w3.org/2005/xpath-functions/map") ||
-                !strcmp(uri, "http://www.w3.org/2005/xpath-functions/array")))
-    {
-        char what[200];
-        snprintf(what, sizeof(what), "the function Q{%s}%s#%zu", uri, local, call->num_kids);
-        return xp3_not_implemented_ast(c, xp3_strdup(c, what));
-    }
     xp3_raise(c, "XPST0017", "unknown function Q{%s}%s#%zu", uri ? uri : "", local, call->num_kids);
     return NULL;
+}
+
+static bool xp3_same_uri(const char *a, const char *b)
+{
+    return !strcmp(a ? a : "", b ? b : "");
+}
+
+/** Bring a variable into scope, returns its slot. */
+static size_t xp3_push_var(Xp3Ctx *c, const char *uri, const char *local)
+{
+    if (c->num_scope == c->cap_scope)
+    {
+        size_t cap = c->cap_scope ? c->cap_scope * 2 : 8;
+        Xp3VarName *a = (Xp3VarName*)xp3_alloc(c, cap * sizeof(Xp3VarName));
+        if (c->num_scope) memcpy(a, c->scope, c->num_scope * sizeof(Xp3VarName));
+        c->scope = a;
+        c->cap_scope = cap;
+    }
+    c->scope[c->num_scope].uri = uri;
+    c->scope[c->num_scope].local = local;
+    c->num_scope++;
+    if (c->num_scope > c->num_slots) c->num_slots = c->num_scope;
+    return c->num_scope - 1;
+}
+
+/** The bindings of for, let, some and every, starting with the binding element b. They
+    are followed by the return or satisfies expression. Several bindings nest: for $x in
+    A, $y in B return R is for $x in A return for $y in B return R. The expression of a
+    binding sees the variables before it, but not its own. */
+static Xp3Ast *xp3_build_bindings(Xp3Ctx *c, XMQNode *b, int kind)
+{
+    if (++c->depth > XP3_MAX_DEPTH) xp3_raise(c, "XPDY0130", "the expression nests too deeply");
+    XMQNode *name = xp3_first_element(b);
+    const char *uri, *local;
+    xp3_resolve_name(c, name, NULL, &uri, &local);
+    Xp3Ast *a = xp3_new_ast(c, kind);
+    xp3_add_kid(c, a, xp3_build(c, xp3_next_element(name)));
+    a->slot = xp3_push_var(c, uri, local);
+    XMQNode *next = xp3_next_element(b);
+    bool more = xp3_named(next, xml_node_name(b));
+    xp3_add_kid(c, a, more ? xp3_build_bindings(c, next, kind) : xp3_build(c, next));
+    c->num_scope--;
+    c->depth--;
+    return a;
 }
 
 static Xp3Ast *xp3_build_postfix(Xp3Ctx *c, XMQNode *n)
@@ -55857,12 +56145,28 @@ static Xp3Ast *xp3_build(Xp3Ctx *c, XMQNode *n)
     {
         const char *uri, *local;
         xp3_resolve_name(c, xp3_first_element(n), NULL, &uri, &local);
-        xp3_raise(c, "XPST0008", "the variable $%s is not declared", local);
+        size_t i = c->num_scope;
+        while (i > 0 && !(xp3_same_uri(c->scope[i-1].uri, uri) && !strcmp(c->scope[i-1].local, local))) i--;
+        if (i == 0)
+        {
+            xp3_raise(c, "XPST0008", "the variable $%s%s%s%s is not declared", uri ? "Q{" : "", uri ? uri : "", uri ? "}" : "", local);
+        }
+        a = xp3_new_ast(c, XA_VAR);
+        a->slot = i - 1;
     }
-    else if (!strcmp(name, "ForExpr")) a = xp3_not_implemented_ast(c, "the for expression");
-    else if (!strcmp(name, "LetExpr")) a = xp3_not_implemented_ast(c, "the let expression");
-    else if (!strcmp(name, "QuantifiedExpr")) a = xp3_not_implemented_ast(c, "the some and every expressions");
-    else if (!strcmp(name, "IfExpr")) a = xp3_not_implemented_ast(c, "the if expression");
+    else if (!strcmp(name, "ForExpr")) a = xp3_build_bindings(c, xp3_first_element(n), XA_FOR);
+    else if (!strcmp(name, "LetExpr")) a = xp3_build_bindings(c, xp3_first_element(n), XA_LET);
+    else if (!strcmp(name, "QuantifiedExpr"))
+    {
+        XMQNode *q = xp3_first_element(n);
+        int kind = !strcmp(xp3_trim(c, xp3_elem_text(c, q)), "some") ? XA_SOME : XA_EVERY;
+        a = xp3_build_bindings(c, xp3_next_element(q), kind);
+    }
+    else if (!strcmp(name, "IfExpr"))
+    {
+        a = xp3_new_ast(c, XA_IF);
+        for (XMQNode *e = xp3_first_element(n); e; e = xp3_next_element(e)) xp3_add_kid(c, a, xp3_build(c, e));
+    }
     else if (!strcmp(name, "InstanceofExpr")) a = xp3_build_seqtype_expr(c, n, XA_INSTANCE_OF);
     else if (!strcmp(name, "TreatExpr")) a = xp3_build_seqtype_expr(c, n, XA_TREAT);
     else if (!strcmp(name, "CastableExpr")) a = xp3_build_cast(c, n, XA_CASTABLE);
@@ -56203,6 +56507,10 @@ static Xp3Seq xp3_eval_set_op(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     }
     else
     {
+        // Sort a copy, the operand may be the value of a variable.
+        Xp3Seq sorted = xp3_empty();
+        xp3_append(c, &sorted, &r);
+        r = sorted;
         xp3_sort_nodes(&r);
         for (size_t i = 0; i < l.n; i++)
         {
@@ -56465,8 +56773,319 @@ static Xp3Seq xp3_arg_or_context(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_seq1(c, xp3_context_item(c, f));
 }
 
+/** Argument i of a function call converted to one xs:integer, as the function conversion
+    rules do: atomized, an untyped value cast. */
+static Xp3Dec xp3_arg_integer(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
+{
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
+    if (s.n != 1) xp3_raise(c, "XPTY0004", "argument %zu of fn:%s is one xs:integer, not %zu items", i + 1, a->local, s.n);
+    Xp3Item it = s.it[0];
+    if (it.t == XP3_UNTYPED) it = xp3_cast_or_raise(c, it, XP3_INTEGER);
+    if (!xp3_is_integer(it.t)) xp3_raise(c, "XPTY0004", "argument %zu of fn:%s is an xs:integer, not %s", i + 1, a->local, xp3_type_name(it.t));
+    return it.v.dec;
+}
+
+/** An integer position, outside of int64 it is the nearest bound. */
+static int64_t xp3_position(Xp3Dec d)
+{
+    int64_t v;
+    if (xp3_dec_to_int64(d, &v)) return v;
+    return d.neg ? INT64_MIN : INT64_MAX;
+}
+
+/** Argument i converted to xs:double (or xs:double? when optional), false for (). */
+static bool xp3_arg_double(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f, bool optional, double *out)
+{
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
+    if (s.n == 0 && optional) return false;
+    if (s.n != 1) xp3_raise(c, "XPTY0004", "argument %zu of fn:%s is one xs:double, not %zu items", i + 1, a->local, s.n);
+    Xp3Item it = s.it[0];
+    if (it.t == XP3_UNTYPED) it = xp3_cast_or_raise(c, it, XP3_DOUBLE);
+    if (!xp3_is_numeric(it.t)) xp3_raise(c, "XPTY0004", "argument %zu of fn:%s is an xs:double, not %s", i + 1, a->local, xp3_type_name(it.t));
+    *out = xp3_numeric_value(it);
+    return true;
+}
+
+/** Argument i, when present, names the collation, only the codepoint collation exists. */
+static void xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
+{
+    if (a->num_kids <= i) return;
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
+    if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the collation of fn:%s is not one string", a->local);
+    if (strcmp(s.it[0].v.s, XP3_CODEPOINT_COLLATION)) xp3_raise(c, "FOCH0002", "select3 has only the codepoint collation, not %s", s.it[0].v.s);
+}
+
+/** fn:round of a double, half rounds towards positive infinity. */
+static double xp3_round_double(double d)
+{
+    if (isnan(d) || isinf(d)) return d;
+    double r = floor(d);
+    return d - r >= 0.5 ? r + 1 : r;
+}
+
+/** Whether two atomic values are equal by eq, false when they cannot be compared. An
+    untyped value compares as a string. NaN equals NaN when nan_equal, as in
+    distinct-values and deep-equal. */
+static bool xp3_atomic_equal(Xp3Ctx *c, Xp3Item x, Xp3Item y, bool nan_equal)
+{
+    if (x.t == XP3_UNTYPED) x.t = XP3_STRING;
+    if (y.t == XP3_UNTYPED) y.t = XP3_STRING;
+    int px = xp3_primitive(x.t), py = xp3_primitive(y.t);
+    bool comparable = (xp3_is_stringlike(x.t) && xp3_is_stringlike(y.t)) ||
+        (xp3_is_numeric(x.t) && xp3_is_numeric(y.t)) ||
+        (px == py && (px == XP3_BOOLEAN || px == XP3_QNAME || px == XP3_NOTATION ||
+                      px == XP3_HEX_BINARY || px == XP3_BASE64_BINARY));
+    if (!comparable) return false;
+    int r = xp3_compare_atomic(c, x, y, XP3_OP_EQ);
+    if (r == 2) return nan_equal && isnan(xp3_numeric_value(x)) && isnan(xp3_numeric_value(y));
+    return r == 0;
+}
+
+static bool xp3_deep_equal_nodes(Xp3Ctx *c, XMQNode *x, XMQNode *y);
+
+/** The next child from n on that counts for deep-equal, comments and processing
+    instructions do not. */
+static XMQNode *xp3_deep_child(XMQNode *n)
+{
+    while (n && (xml_node_kind(n) == XML_DOM_COMMENT || xml_node_kind(n) == XML_DOM_PI)) n = xp3_next_sibling(n);
+    return n;
+}
+
+static bool xp3_deep_equal_children(Xp3Ctx *c, XMQNode *x, XMQNode *y)
+{
+    XMQNode *a = xp3_deep_child(xp3_first_child(x));
+    XMQNode *b = xp3_deep_child(xp3_first_child(y));
+    while (a && b)
+    {
+        if (!xp3_deep_equal_nodes(c, a, b)) return false;
+        a = xp3_deep_child(xp3_next_sibling(a));
+        b = xp3_deep_child(xp3_next_sibling(b));
+    }
+    return !a && !b;
+}
+
+static bool xp3_same_name(XMQNode *x, XMQNode *y)
+{
+    return !strcmp(xml_node_name(x), xml_node_name(y)) && xp3_same_uri(xml_node_ns_uri(x), xml_node_ns_uri(y));
+}
+
+static bool xp3_same_string_value(Xp3Ctx *c, XMQNode *x, XMQNode *y)
+{
+    return !strcmp(xp3_string_value(c, x), xp3_string_value(c, y));
+}
+
+/** deep-equal of two nodes of an untyped tree (F&O 3.1 14.2.1). */
+static bool xp3_deep_equal_nodes(Xp3Ctx *c, XMQNode *x, XMQNode *y)
+{
+    XmlNodeKind kx = xml_node_kind(x), ky = xml_node_kind(y);
+    if (kx == XML_DOM_CDATA) kx = XML_DOM_TEXT;
+    if (ky == XML_DOM_CDATA) ky = XML_DOM_TEXT;
+    if (kx != ky) return false;
+    switch (kx)
+    {
+    case XML_DOM_DOCUMENT:
+        return xp3_deep_equal_children(c, x, y);
+    case XML_DOM_ELEMENT:
+    {
+        if (!xp3_same_name(x, y)) return false;
+        size_t nx = 0, ny = 0;
+        for (XMQAttr *at = xml_node_first_attr(x); at; at = xml_attr_next(at)) nx++;
+        for (XMQAttr *at = xml_node_first_attr(y); at; at = xml_attr_next(at)) ny++;
+        if (nx != ny) return false;
+        for (XMQAttr *at = xml_node_first_attr(x); at; at = xml_attr_next(at))
+        {
+            XMQNode *ax = xml_attr_node(at);
+            XMQAttr *bt = xml_node_first_attr(y);
+            while (bt && !xp3_same_name(ax, xml_attr_node(bt))) bt = xml_attr_next(bt);
+            if (!bt || !xp3_same_string_value(c, ax, xml_attr_node(bt))) return false;
+        }
+        return xp3_deep_equal_children(c, x, y);
+    }
+    case XML_DOM_ATTRIBUTE:
+    case XML_DOM_NAMESPACE:
+    case XML_DOM_PI:
+        return xp3_same_name(x, y) && xp3_same_string_value(c, x, y);
+    default:
+        return xp3_same_string_value(c, x, y);
+    }
+}
+
+static bool xp3_deep_equal(Xp3Ctx *c, Xp3Seq x, Xp3Seq y)
+{
+    if (x.n != y.n) return false;
+    for (size_t i = 0; i < x.n; i++)
+    {
+        Xp3Item a = x.it[i], b = y.it[i];
+        if ((a.t == XP3_NODE) != (b.t == XP3_NODE)) return false;
+        if (a.t == XP3_NODE ? !xp3_deep_equal_nodes(c, a.v.n, b.v.n) : !xp3_atomic_equal(c, a, b, true)) return false;
+    }
+    return true;
+}
+
+/** fn:error, the code is the local name of a QName in the err namespace, else the QName. */
+static void xp3_eval_error(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    const char *code = "FOER0000";
+    const char *message = "fn:error was called";
+    if (a->num_kids >= 1)
+    {
+        Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
+        if (s.n > 1) xp3_raise(c, "XPTY0004", "the error code of fn:error is one xs:QName, not %zu items", s.n);
+        if (s.n == 1)
+        {
+            if (xp3_primitive(s.it[0].t) != XP3_QNAME) xp3_raise(c, "XPTY0004", "the error code of fn:error is an xs:QName, not %s", xp3_type_name(s.it[0].t));
+            Xp3QName q = s.it[0].v.q;
+            char buf[300];
+            if (q.uri && !strcmp(q.uri, XP3_ERR_NS)) snprintf(buf, sizeof(buf), "%s", q.local);
+            else if (q.prefix) snprintf(buf, sizeof(buf), "%s:%s", q.prefix, q.local);
+            else if (q.uri && q.uri[0]) snprintf(buf, sizeof(buf), "Q{%s}%s", q.uri, q.local);
+            else snprintf(buf, sizeof(buf), "%s", q.local);
+            code = xp3_strdup(c, buf);
+        }
+    }
+    if (a->num_kids >= 2)
+    {
+        Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[1], f));
+        if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the description of fn:error is not one string");
+        message = s.it[0].v.s;
+    }
+    // The error object is evaluated, but select3 has no way to pass it on.
+    if (a->num_kids >= 3) xp3_eval(c, a->kids[2], f);
+    xp3_raise(c, code, "%s", message);
+}
+
+static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    switch (a->op)
+    {
+    case XP3_FN_EMPTY:
+        return xp3_seq1(c, xp3_boolean_item(xp3_eval(c, a->kids[0], f).n == 0));
+    case XP3_FN_EXISTS:
+        return xp3_seq1(c, xp3_boolean_item(xp3_eval(c, a->kids[0], f).n != 0));
+    case XP3_FN_HEAD:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        return s.n ? xp3_seq1(c, s.it[0]) : s;
+    }
+    case XP3_FN_TAIL:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 1; i < s.n; i++) xp3_seq_push(c, &r, s.it[i]);
+        return r;
+    }
+    case XP3_FN_INSERT_BEFORE:
+    {
+        Xp3Seq target = xp3_eval(c, a->kids[0], f);
+        int64_t p = xp3_position(xp3_arg_integer(c, a, 1, f));
+        Xp3Seq inserts = xp3_eval(c, a->kids[2], f);
+        size_t at = p < 1 ? 0 : ((uint64_t)p > target.n ? target.n : (size_t)(p - 1));
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < at; i++) xp3_seq_push(c, &r, target.it[i]);
+        xp3_append(c, &r, &inserts);
+        for (size_t i = at; i < target.n; i++) xp3_seq_push(c, &r, target.it[i]);
+        return r;
+    }
+    case XP3_FN_REMOVE:
+    {
+        Xp3Seq target = xp3_eval(c, a->kids[0], f);
+        int64_t p = xp3_position(xp3_arg_integer(c, a, 1, f));
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < target.n; i++)
+        {
+            if ((int64_t)i + 1 != p) xp3_seq_push(c, &r, target.it[i]);
+        }
+        return r;
+    }
+    case XP3_FN_REVERSE:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = s.n; i > 0; i--) xp3_seq_push(c, &r, s.it[i-1]);
+        return r;
+    }
+    case XP3_FN_SUBSEQUENCE:
+    {
+        // The items at the positions p with round(start) <= p < round(start) + round(length).
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        double start, length = INFINITY;
+        xp3_arg_double(c, a, 1, f, false, &start);
+        bool has_length = a->num_kids > 2 && xp3_arg_double(c, a, 2, f, false, &length);
+        start = xp3_round_double(start);
+        double end = has_length ? start + xp3_round_double(length) : INFINITY;
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < s.n; i++)
+        {
+            double p = (double)(i + 1);
+            if (start <= p && p < end) xp3_seq_push(c, &r, s.it[i]);
+        }
+        return r;
+    }
+    case XP3_FN_UNORDERED:
+        return xp3_eval(c, a->kids[0], f);
+    case XP3_FN_INDEX_OF:
+    {
+        Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
+        Xp3Seq search = xp3_atomize(c, xp3_eval(c, a->kids[1], f));
+        if (search.n != 1) xp3_raise(c, "XPTY0004", "argument 2 of fn:index-of is one atomic value, not %zu items", search.n);
+        xp3_arg_collation(c, a, 2, f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < s.n; i++)
+        {
+            if (xp3_atomic_equal(c, s.it[i], search.it[0], false)) xp3_seq_push(c, &r, xp3_integer_item((int64_t)i + 1));
+        }
+        return r;
+    }
+    case XP3_FN_DISTINCT_VALUES:
+    {
+        Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
+        xp3_arg_collation(c, a, 1, f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < s.n; i++)
+        {
+            bool seen = false;
+            for (size_t j = 0; j < r.n && !seen; j++) seen = xp3_atomic_equal(c, s.it[i], r.it[j], true);
+            if (!seen) xp3_seq_push(c, &r, s.it[i]);
+        }
+        return r;
+    }
+    case XP3_FN_ZERO_OR_ONE:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        if (s.n > 1) xp3_raise(c, "FORG0003", "fn:zero-or-one is called with %zu items", s.n);
+        return s;
+    }
+    case XP3_FN_ONE_OR_MORE:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        if (s.n == 0) xp3_raise(c, "FORG0004", "fn:one-or-more is called with an empty sequence");
+        return s;
+    }
+    case XP3_FN_EXACTLY_ONE:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        if (s.n != 1) xp3_raise(c, "FORG0005", "fn:exactly-one is called with %zu items", s.n);
+        return s;
+    }
+    case XP3_FN_DATA:
+        return xp3_atomize(c, xp3_arg_or_context(c, a, f));
+    case XP3_FN_ERROR:
+        xp3_eval_error(c, a, f);
+        break;
+    case XP3_FN_DEEP_EQUAL:
+    {
+        Xp3Seq x = xp3_eval(c, a->kids[0], f);
+        Xp3Seq y = xp3_eval(c, a->kids[1], f);
+        xp3_arg_collation(c, a, 2, f);
+        return xp3_seq1(c, xp3_boolean_item(xp3_deep_equal(c, x, y)));
+    }
+    }
+    return xp3_empty();
+}
+
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_EMPTY) return xp3_eval_sequence_function(c, a, f);
     switch (a->op)
     {
     case XP3_FN_COUNT:
@@ -56627,6 +57246,42 @@ static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         if (!xp3_seq_matches(a->seqtype, s)) xp3_raise(c, "XPDY0050", "the value does not match the sequence type of treat as");
         return s;
     }
+    case XA_VAR:
+    {
+        // A capacity of n makes a push onto the result copy the items first.
+        Xp3Seq s = c->vars[a->slot];
+        s.cap = s.n;
+        return s;
+    }
+    case XA_FOR:
+    {
+        Xp3Seq in = xp3_eval(c, a->kids[0], f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < in.n; i++)
+        {
+            c->vars[a->slot] = xp3_seq1(c, in.it[i]);
+            Xp3Seq s = xp3_eval(c, a->kids[1], f);
+            xp3_append(c, &r, &s);
+        }
+        return r;
+    }
+    case XA_LET:
+        c->vars[a->slot] = xp3_eval(c, a->kids[0], f);
+        return xp3_eval(c, a->kids[1], f);
+    case XA_SOME:
+    case XA_EVERY:
+    {
+        bool some = a->kind == XA_SOME;
+        Xp3Seq in = xp3_eval(c, a->kids[0], f);
+        for (size_t i = 0; i < in.n; i++)
+        {
+            c->vars[a->slot] = xp3_seq1(c, in.it[i]);
+            if (xp3_ebv(c, xp3_eval(c, a->kids[1], f)) == some) return xp3_seq1(c, xp3_boolean_item(some));
+        }
+        return xp3_seq1(c, xp3_boolean_item(!some));
+    }
+    case XA_IF:
+        return xp3_eval(c, a->kids[xp3_ebv(c, xp3_eval(c, a->kids[0], f)) ? 1 : 2], f);
     case XA_NOT_IMPLEMENTED: xp3_not_implemented(c, a->str);
     }
     return xp3_empty();
@@ -56706,6 +57361,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
 
     XmlDom *dom = xmq_get_dom(tree);
     Xp3Ast *ast = xp3_build(c, xml_dom_root_element(dom));
+    c->vars = (Xp3Seq*)xp3_alloc(c, (c->num_slots ? c->num_slots : 1) * sizeof(Xp3Seq));
 
     Xp3Focus f;
     memset(&f, 0, sizeof(f));
@@ -56771,6 +57427,8 @@ void xp3_result_free(Xp3Result *r)
 #undef XP3_MAX_DEPTH
 #undef XP3_MAX_RANGE
 #undef XP3_FN_NS
+#undef XP3_ERR_NS
+#undef XP3_CODEPOINT_COLLATION
 #undef XP3_XS_NS
 #undef XP3_WS_PRESERVE
 #undef XP3_WS_REPLACE

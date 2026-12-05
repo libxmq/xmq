@@ -40,8 +40,8 @@ echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
 
-check "not implemented yet" 1 'xmq: select3 does not implement the for expression yet' \
-      $OUTPUT/doc.xml select3 'for $x in //x return $x' to-xml
+check "not implemented yet" 1 'xmq: select3 does not implement maps yet' \
+      $OUTPUT/doc.xml select3 'map { 1: 2 }' to-xml
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
 //x ]
@@ -55,10 +55,11 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
 check "help" 0 'Usage: xmq <input> select3 <xpath>
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
 document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
-atomic types except dates and durations, cast, castable, instance of, treat and the
-xs: constructor functions work, with the functions count, string, string-length,
-number, boolean, not, true, false, position and last. The rest gives "select3 does
-not implement ... yet".' help select3
+atomic types except dates and durations, cast, castable, instance of, treat, the
+xs: constructor functions, for, let, some, every and if work, with the functions
+count, string, string-length, number, boolean, not, true, false, position, last and
+the sequence functions (empty, head, subsequence, distinct-values, deep-equal...).
+The rest gives "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

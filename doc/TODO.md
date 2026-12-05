@@ -561,15 +561,3 @@ on the generated parsers: collect the set of tokens that were possible at the fu
 position (not the last rule tried), skip hidden helper rules such as `ws` when reporting,
 and let a grammar give a rule a readable name. Improve the generators first, then the
 `select3` message; Saxon's messages for the same inputs are a reference.
-
-## select3 does not know which functions exist
-
-`select3` implements a few functions of the fn namespace. A call to any other fn function
-says "select3 does not implement the function fn:NAME#N yet", also for a function that
-does not exist, where XPath 3.1 requires the static error XPST0017:
-
-```
-xmq -i 'r' select3 'foo(1)'    # xmq: select3 does not implement the function fn:foo#1 yet
-```
-
-Add the list of the functions of F&O 3.1 with their arities, raise XPST0017 for the others.

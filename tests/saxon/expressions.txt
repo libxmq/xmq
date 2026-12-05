@@ -50,3 +50,12 @@ count(//*) div count(//node()), count(//@*) div 7, -count(//*) idiv 3, count(//*
 (//@*)[1] instance of xs:untypedAtomic, (//@* ! xs:untypedAtomic(.)) instance of xs:untypedAtomic*, string((//@*)[1]) instance of xs:string
 //text() ! (. treat as text())
 (//@*)[1] + 0.5, (//@*)[1] = 1, (//@*)[1] < "a"
+for $e in //*[@*] return count($e/@*)
+for $x in //*[@*], $a in $x/@* return string($a) || "=" || count($x/*)
+let $n := //*, $t := //text() return (count($n), count($t), count($n) > count($t))
+some $a in //@* satisfies $a castable as xs:integer, every $e in //* satisfies exists($e/..)
+//* ! (if (*) then count(*) else string-length(.))
+distinct-values(//@*), (//@*)[1] ! index-of(//@*, .)
+reverse(//*[@*])[1], head(//text()), tail(//*)[1], subsequence(//*, 2, 3), insert-before(//@*, 2, "x"), remove(//*, 1)[1]
+deep-equal(//*[1], //*[1]), deep-equal(/*/*[1], /*/*[2]), deep-equal(data(//@*), //@*/string()), deep-equal(/, /)
+zero-or-one((//*)[1]), exactly-one(/*), one-or-more(//*)[last()], data(//*[not(*)][1]), empty(//@*), exists(//comment())

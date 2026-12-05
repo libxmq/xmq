@@ -14,12 +14,16 @@
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
-     treat as and the constructor functions of the xs namespace.
+     treat as, the constructor functions of the xs namespace, variables, for, let, some,
+     every and if.
    - Functions: count, string, string-length, number, boolean, not, true, false,
-     position and last.
+     position, last, and the sequence functions empty, exists, head, tail, insert-before,
+     remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
+     one-or-more, exactly-one, data, error and deep-equal. Only the codepoint collation.
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
-   it is evaluated. Errors carry the code of the specification, eg XPTY0004. */
+   it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors
+   carry the code of the specification, eg XPTY0004. */
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"

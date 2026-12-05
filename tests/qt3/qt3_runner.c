@@ -479,6 +479,48 @@ static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
         xp3_result_free(e);
         return ok;
     }
+    if (!strcmp(name, "assert-permutation"))
+    {
+        // The same items as the expected sequence in any order.
+        Xp3Result *e = expected_value(a, v);
+        if (!e) return false;
+        bool ok = xp3_result_size(e) == size;
+        bool *used = (bool*)calloc(size ? size : 1, sizeof(bool));
+        for (size_t i = 0; ok && i < size; i++)
+        {
+            bool found = false;
+            for (size_t j = 0; j < size && !found; j++)
+            {
+                if (!used[j] && items_equal(r, i, e, j, true)) used[j] = found = true;
+            }
+            ok = found;
+        }
+        free(used);
+        if (!ok)
+        {
+            char *got = result_text(r, ", ");
+            char *want = text(a);
+            set_verdict(v, "FAIL", "expected a permutation of %s got %s", want, got);
+            free(got);
+            free(want);
+        }
+        xp3_result_free(e);
+        return ok;
+    }
+    if (!strcmp(name, "assert"))
+    {
+        // The effective boolean value of an expression over $result:
+        // let $result := (test) return boolean(assertion).
+        char *want = text(a);
+        size_t n = strlen(want) + 32;
+        char *after = (char*)malloc(n);
+        snprintf(after, n, ") return boolean(%s)", want);
+        int holds = evaluate_around(o, "let $result := (", after, v);
+        if (holds == 0) set_verdict(v, "FAIL", "the assertion %s does not hold", want, NULL);
+        free(after);
+        free(want);
+        return holds == 1;
+    }
     if (!strcmp(name, "assert-type"))
     {
         // (test) instance of the sequence type.

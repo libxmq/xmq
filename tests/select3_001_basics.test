@@ -130,8 +130,8 @@ Q{urn:x}f(1)
 => ERROR XPath error : XPST0017 unknown function Q{urn:x}f#1
 upper-case("a")
 => ERROR xmq: select3 does not implement the function fn:upper-case#1 yet
-for $x in 1 return $x
-=> ERROR xmq: select3 does not implement the for expression yet
+map { 1: 2 }
+=> ERROR xmq: select3 does not implement maps yet
 "2020-01-01" cast as xs:date
 => ERROR xmq: select3 does not implement the type xs:date yet
 () and (for $x in 1 return $x)
