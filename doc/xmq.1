@@ -305,8 +305,9 @@ syntax error (XPST0003) is reported, but it is not evaluated yet.
 
 .TP
 .BR "replace" " xpath=value"
-Replace the node(s) matching the xpath expression with the xmq content
-given after the \fB=\fP.
+Replace the content of the node(s) matching the xpath expression with the
+text given after the \fB=\fP. The text is not parsed, \fBreplace '//a=q{z=1}'\fP
+sets the content of \fIa\fP to the text \fBq{z=1}\fP.
 
 .TP
 .BR "replace-entity" " ENTITY new-content"
@@ -416,15 +417,12 @@ Output the document content as a C-quoted string literal (with quotes
 and escapes), suitable for embedding in C source.
 .TP
 .BR \-\-add-nl
-Append a trailing newline escape sequence to the quoted output.
+Append a newline after the closing quote of the quoted output.
 
 .TP
-.BR "unquote-c" " [options]"
+.BR unquote-c
 Interpret the input as a C string literal, decode its escapes and print
 the resulting plain content.
-.TP
-.BR \-\-add-nl
-Append a trailing newline to the output.
 .SS OUTPUT DESTINATION COMMANDS
 
 .TP
@@ -549,7 +547,7 @@ the output.
 
 .TP
 .BR \-\-add-nl
-(quote-c/unquote-c) Append a trailing newline escape to the quoted
+(quote-c only) Append a newline after the closing quote of the quoted
 output.
 
 .TP
