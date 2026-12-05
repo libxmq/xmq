@@ -401,6 +401,129 @@ final class Cli
 
     // ------------------------------------------------------------ performing
 
+    // The command of a name, like cmd_from in xmq-cli.c, null when unknown.
+    static String cmdFrom(String s)
+    {
+        if (s == null) return null;
+        return switch (s)
+        {
+        case "add" -> "XMQ_CLI_CMD_ADD";
+        case "add-root" -> "XMQ_CLI_CMD_ADD_ROOT";
+        case "br" -> "XMQ_CLI_CMD_BROWSER";
+        case "browse" -> "XMQ_CLI_CMD_BROWSER";
+        case "delete" -> "XMQ_CLI_CMD_DELETE";
+        case "delete-entity" -> "XMQ_CLI_CMD_DELETE_ENTITY";
+        case "for-each" -> "XMQ_CLI_CMD_FOR_EACH";
+        case "help" -> "XMQ_CLI_CMD_HELP";
+        case "check-library" -> "XMQ_CLI_CMD_CHECK_LIBRARY";
+        case "refresh-library" -> "XMQ_CLI_CMD_REFRESH_LIBRARY";
+        case "list-library" -> "XMQ_CLI_CMD_LIST_LIBRARY";
+        case "describe-library" -> "XMQ_CLI_CMD_DESCRIBE_LIBRARY";
+        case "load" -> "XMQ_CLI_CMD_LOAD";
+        case "no-output" -> "XMQ_CLI_CMD_NO_OUTPUT";
+        case "pa" -> "XMQ_CLI_CMD_PAGER";
+        case "page" -> "XMQ_CLI_CMD_PAGER";
+        case "print" -> "XMQ_CLI_CMD_PRINT";
+        case "render-html" -> "XMQ_CLI_CMD_RENDER_HTML";
+        case "render-terminal" -> "XMQ_CLI_CMD_RENDER_TERMINAL";
+        case "render-tex" -> "XMQ_CLI_CMD_RENDER_TEX";
+        case "replace" -> "XMQ_CLI_CMD_REPLACE";
+        case "replace-entity" -> "XMQ_CLI_CMD_REPLACE_ENTITY";
+        case "save-to" -> "XMQ_CLI_CMD_SAVE_TO";
+        case "select" -> "XMQ_CLI_CMD_SELECT";
+        case "select3" -> "XMQ_CLI_CMD_SELECT3";
+        case "statistics" -> "XMQ_CLI_CMD_STATISTICS";
+        case "substitute-char-entities" -> "XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES";
+        case "expand-entities" -> "XMQ_CLI_CMD_EXPAND_ENTITIES";
+        case "substitute-entity" -> "XMQ_CLI_CMD_SUBSTITUTE_ENTITY";
+        case "to-html" -> "XMQ_CLI_CMD_TO_HTML";
+        case "to-htmq" -> "XMQ_CLI_CMD_TO_HTMQ";
+        case "to-json" -> "XMQ_CLI_CMD_TO_JSON";
+        case "to-yaml" -> "XMQ_CLI_CMD_TO_YAML";
+        case "to-text" -> "XMQ_CLI_CMD_TO_TEXT";
+        case "to-xml" -> "XMQ_CLI_CMD_TO_XML";
+        case "to-xmq" -> "XMQ_CLI_CMD_TO_XMQ";
+        case "to-clines" -> "XMQ_CLI_CMD_TO_CLINES";
+        case "tokenize" -> "XMQ_CLI_CMD_TOKENIZE";
+        case "transform" -> "XMQ_CLI_CMD_TRANSFORM";
+        case "validate" -> "XMQ_CLI_CMD_VALIDATE";
+        case "quote-c" -> "XMQ_CLI_CMD_QUOTE_C";
+        case "unquote-c" -> "XMQ_CLI_CMD_UNQUOTE_C";
+        case "heu" -> "XMQ_CLI_CMD_HEU";
+        default -> null;
+        };
+    }
+
+    // The help of one command, like print_command_help in xmq-cli.c.
+    static String commandHelp(String cmd)
+    {
+        return switch (cmd)
+        {
+        case "XMQ_CLI_CMD_LOAD" ->
+            "Usage: xmq <input> load <file>\n"
+            + "       xmq <input> load --alias=WORK <file>\n"
+            + "Load a second document and store it under the alias. If no alias is given, then the first document is replaced.\n";
+        case "XMQ_CLI_CMD_ADD" ->
+            "Usage: xmq <input> add <xmq>\n"
+            + "Append the xmq to the DOM.\n";
+        case "XMQ_CLI_CMD_ADD_ROOT" ->
+            "Usage: xmq <input> add-root <root-element-name>\n"
+            + "Place a new root node below all existing nodes. Useful after a select.\n";
+        case "XMQ_CLI_CMD_CHECK_LIBRARY" ->
+            "Usage: xmq check-library\n"
+            + "List the library files (ixml grammars and xsl transforms) that refresh-library would\n"
+            + "download: new on https://libxmq.org/library or changed there more recently. The files\n"
+            + "are compared with the library xmq uses (see refresh-library) using the sha256 and\n"
+            + "modification time listed in https://libxmq.org/library/index.xmq\n";
+        case "XMQ_CLI_CMD_REFRESH_LIBRARY" ->
+            "Usage: xmq refresh-library\n"
+            + "Download the library files (ixml grammars and xsl transforms) that are new on\n"
+            + "https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.\n"
+            + "Files there are used before the library installed with xmq (share/xmq/library), so\n"
+            + "after make install the library can be refreshed without reinstalling.\n";
+        case "XMQ_CLI_CMD_LIST_LIBRARY" ->
+            "Usage: xmq list-library\n"
+            + "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n"
+            + "(or the installed library index, if libxmq.org cannot be reached) with their versions:\n"
+            + "  ixml:data/csv   v2abcd v1abc\n"
+            + "A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\n"
+            + "latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\n"
+            + "A published version only changes in its comments, for example:\n"
+            + "  xmq ixml:data/csv data.csv xsl:work/report_v2 to-text\n"
+            + "uses the latest csv grammar and the latest version 2 of the report.\n";
+        case "XMQ_CLI_CMD_DESCRIBE_LIBRARY" ->
+            "Usage: xmq describe-library <ixml:name|xsl:name>\n"
+            + "Print the description (the first comment) of a library grammar or transform and its\n"
+            + "versions, for example: xmq describe-library ixml:data/csv\n";
+        case "XMQ_CLI_CMD_HELP" ->
+            "Usage: xmq help <command>\n"
+            + "Print more detailed help about the command.\n";
+        case "XMQ_CLI_CMD_HEU" ->
+            "Usage: xmq <input.yml|input.json> heu [to-xmq to-yaml ...]\n"
+            + "Guess using a heuristic, names of unnamed elements (elements named _) by using the name of the parent:\n"
+            + "an unnamed child of an element named for example 'branches' is renamed 'branch'\n"
+            + "(steps -> step, branches -> branch, houses -> house, cities -> city)\n"
+            + "and an unnamed root is named with the --root=<name>\n"
+            + "option if given, or after the input file name if not.\n";
+        case "XMQ_CLI_CMD_SELECT3" ->
+            "Usage: xmq <input> select3 <xpath>\n"
+            + "Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the\n"
+            + "expression is parsed, a syntax error (XPST0003) is reported, but it is not\n"
+            + "evaluated yet.\n";
+        case "XMQ_CLI_CMD_DELETE" ->
+            "Usage: xmq <input> delete <xpath>\n"
+            + "Delete all nodes matching xpath.\n";
+        case "XMQ_CLI_CMD_VALIDATE" ->
+            "Usage: xmq <input> validate <xsd>\n"
+            + "Validate document against the supplied xsd. Exit with error if validation fails.\n";
+        case "XMQ_CLI_CMD_NO_OUTPUT" ->
+            "Usage: xmq <input> no-output\n"
+            + "Do not print any output, can be used after for example validate.\n";
+        default -> "Help not written yet.\n";
+        };
+    }
+
+
     void perform() throws Exit
     {
         // Like the C command line: add to-xmq when there is no to/render/tokenize
@@ -408,7 +531,19 @@ final class Cli
         boolean has_to = false, has_output = false, do_print = true;
         for (Command c : commands)
         {
-            if (c.name.equals("help")) { Main.printHelp(); return; }
+            if (c.name.equals("help"))
+            {
+                // Like cmd_help in xmq-cli.c: xmq help <command> prints the help of the command.
+                if (c.args.isEmpty()) { Main.printHelp(); return; }
+                String cmd = cmdFrom(c.args.get(0));
+                if (cmd == null)
+                {
+                    System.out.println("xmq: Unknown command " + c.args.get(0));
+                    throw new Exit(1);
+                }
+                System.out.print(commandHelp(cmd));
+                return;
+            }
             if (isTo(c.name)) { has_to = true; do_print = true; }
             if (c.name.equals("no-output")) do_print = false;
             if (c.name.equals("print") || c.name.equals("save-to") || c.name.equals("no-output")) has_output = true;
