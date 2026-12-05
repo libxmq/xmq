@@ -27,7 +27,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/text.h"
 #include"parts/ixml.h"
 #include"parts/xml.h"
-#include"parts/xml_xpath31_parser.h"
+#include"parts/xml_xpath31.h"
 #include"parts/xmq_internals.h"
 #include"parts/yaep.h"
 #include"xmq-cli-join.h"
@@ -3357,12 +3357,37 @@ bool cmd_select3(XMQCliCommand *command)
     const char *xpath = command->xpath;
     verbose_("xmq=", "selecting with xpath 3.1");
 
-    XMQDoc *tree = xmqNewDoc().doc;
-    Xp3SyntaxError error;
-    bool ok = xp3_parse_expression(tree, xpath, NULL, &error);
-    xmqFreeDoc(tree);
-    if (!ok)
+    XmlDom *doc = xmq_get_dom(command->env->doc);
+
+    // The prefixes declared on the root element can be used in the expression.
+    XmlXPathNamespace namespaces[64];
+    size_t num_namespaces = 0;
+    XMQNode *root = xml_dom_root_element(doc);
+    for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && num_namespaces < 64; ns = xml_ns_next_decl(ns))
     {
+        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0]) continue;
+        namespaces[num_namespaces].prefix = xml_ns_prefix(ns);
+        namespaces[num_namespaces].uri = xml_ns_uri(ns);
+        num_namespaces++;
+    }
+    Xp3Settings settings;
+    settings.namespaces = namespaces;
+    settings.num_namespaces = num_namespaces;
+
+    Xp3Error error;
+    Xp3Result *result = xp3_evaluate(xpath, xml_dom_document(doc), &settings, &error);
+    if (!result)
+    {
+        if (error.not_implemented)
+        {
+            fprintf(stderr, "xmq: select3 does not implement %s yet\n", error.message);
+            return false;
+        }
+        if (!error.has_position)
+        {
+            fprintf(stderr, "XPath error : %s %s\n", error.code, error.message);
+            return false;
+        }
         // Like the error of select, the line of the expression with a ^ below the error.
         const char *line = xpath;
         for (size_t l = 1; l < error.line; l++)
@@ -3373,11 +3398,79 @@ bool cmd_select3(XMQCliCommand *command)
         }
         const char *end = strchr(line, '\n');
         int len = end ? (int)(end - line) : (int)strlen(line);
-        fprintf(stderr, "XPath error : XPST0003 %s\n%.*s\n%*s^\n", error.message, len, line, (int)error.col - 1, "");
+        fprintf(stderr, "XPath error : %s %s\n%.*s\n%*s^\n", error.code, error.message, len, line, (int)error.col - 1, "");
         return false;
     }
-    fprintf(stderr, "xmq: select3 cannot evaluate XPath 3.1 expressions yet, %s\n", xpath);
-    return false;
+
+    // Like select: the selected nodes are copied to the top of a new document, an attribute
+    // becomes an element and an atomic value a text, adjacent atomic values are separated
+    // by a space. The items are handled from the last to the first, so that a selected node
+    // is taken out of the copy of a selected ancestor. They are unlinked, not freed, since
+    // the same node can be selected twice.
+    XmlDom *new_doc = xml_dom_new();
+    size_t size = xp3_result_size(result);
+    CliSelectNodes copies = { NULL, 0, 0 };
+    CliSelectNodes unlinked = { NULL, 0, 0 };
+    for (size_t i = size; i > 0; i--)
+    {
+        XMQNode *n = xp3_result_node(result, i - 1);
+        if (!n)
+        {
+            const char *value = xp3_result_string(result, i - 1);
+            bool before = i - 1 > 0 && xp3_result_node(result, i - 2) == NULL;
+            if (before)
+            {
+                size_t len = strlen(value);
+                char *spaced = (char*)malloc(len + 2);
+                spaced[0] = ' ';
+                memcpy(spaced + 1, value, len + 1);
+                cli_select_nodes_add(&copies, xml_node_new_text(new_doc, spaced));
+                free(spaced);
+            }
+            else
+            {
+                cli_select_nodes_add(&copies, xml_node_new_text(new_doc, value));
+            }
+        }
+        else if (is_attribute_node(n))
+        {
+            XMQNode *new_node = xml_node_new_element(new_doc, xml_node_name(n), NULL);
+            for (XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c))
+            {
+                xml_node_append_child(new_node, xml_node_copy(new_doc, c, true));
+            }
+            cli_select_nodes_add(&copies, new_node);
+        }
+        else if (xml_node_kind(n) == XML_DOM_NAMESPACE)
+        {
+            // Namespace nodes are not copied.
+        }
+        else if (xml_node_kind(n) == XML_DOM_DOCUMENT)
+        {
+            cli_copy_backwards(new_doc, &copies, n);
+        }
+        else
+        {
+            cli_copy_backwards(new_doc, &copies, n);
+            if (xml_node_parent(n))
+            {
+                xml_node_unlink(n);
+                cli_select_nodes_add(&unlinked, n);
+            }
+        }
+    }
+    for (size_t i = copies.size; i > 0; i--)
+    {
+        xml_add_root_child(new_doc, copies.nodes[i-1]);
+    }
+    free(copies.nodes);
+    for (size_t i = 0; i < unlinked.size; i++) xml_node_free(unlinked.nodes[i]);
+    free(unlinked.nodes);
+    xp3_result_free(result);
+
+    xmq_set_dom(command->env->doc, new_doc);
+    xml_dom_free(doc);
+    return true;
 #endif
 }
 
@@ -4298,9 +4391,10 @@ void print_command_help(XMQCliCmd c)
     case XMQ_CLI_CMD_SELECT3:
         printf(
             "Usage: xmq <input> select3 <xpath>\n"
-            "Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the\n"
-            "expression is parsed, a syntax error (XPST0003) is reported, but it is not\n"
-            "evaluated yet.\n");
+            "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
+            "document. Not finished: paths, sequences, arithmetic, comparisons, ! || and to work,\n"
+            "with the functions count, string, string-length, number, boolean, not, true, false,\n"
+            "position and last. The rest gives \"select3 does not implement ... yet\".\n");
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(

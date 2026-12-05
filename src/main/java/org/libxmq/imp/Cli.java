@@ -507,9 +507,10 @@ final class Cli
             + "option if given, or after the input file name if not.\n";
         case "XMQ_CLI_CMD_SELECT3" ->
             "Usage: xmq <input> select3 <xpath>\n"
-            + "Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the\n"
-            + "expression is parsed, a syntax error (XPST0003) is reported, but it is not\n"
-            + "evaluated yet.\n";
+            + "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
+            + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || and to work,\n"
+            + "with the functions count, string, string-length, number, boolean, not, true, false,\n"
+            + "position and last. The rest gives \"select3 does not implement ... yet\".\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";

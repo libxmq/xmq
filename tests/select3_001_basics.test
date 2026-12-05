@@ -1,0 +1,136 @@
+INPUT
+<library xmlns:p="urn:p"><book id="1" lang="en"><title>Alpha</title><price>12.5</price></book><book id="2"><title>Beta</title><price>8</price><p:note>n</p:note></book><!--c--></library>
+END
+# Sequences and literals.
+1, 2, 3
+=> '1' ' 2' ' 3'
+()
+=>
+(1, (), (2, 3))
+=> '1' ' 2' ' 3'
+"it''s", 'say "hi"'
+=> "it''s" ' say "hi"'
+1.5e6, 1e-7, 1.0E0, 2.50
+=> '1.5E6' ' 1.0E-7' ' 1' ' 2.5'
+# Arithmetic.
+1 + 2 * 3
+=> '7'
+10 div 4, 10 idiv 4, 10 mod 4, -10 mod 4
+=> '2.5' ' 2' ' 2' ' -2'
+0.1 + 0.2
+=> '0.3'
+1 div 0e0, -1 div 0e0, 0 div 0e0
+=> 'INF' ' -INF' ' NaN'
+1 div 0
+=> ERROR XPath error : FOAR0001 division by zero
+9223372036854775807 + 1
+=> ERROR XPath error : FOAR0002 integer overflow in 9223372036854775807 + 1
+"a" + 1
+=> ERROR XPath error : XPTY0004 the operator + is not defined for xs:string
+() + 1
+=>
+//book[1]/price * 2
+=> '25'
+# Ranges, the simple map and the string concatenation.
+1 to 5
+=> '1' ' 2' ' 3' ' 4' ' 5'
+5 to 1
+=>
+(1 to 10)[. mod 3 = 0]
+=> '3' ' 6' ' 9'
+(1 to 3) ! (. * .)
+=> '1' ' 4' ' 9'
+(1 to 4) ! position()
+=> '1' ' 2' ' 3' ' 4'
+('a', 'b', 'c') ! last()
+=> '3' ' 3' ' 3'
+'a' || 1 || () || true()
+=> 'a1true'
+//title ! string-length(.)
+=> '5' ' 4'
+1.5 to 2
+=> ERROR XPath error : XPTY0004 the operands of to must be xs:integer, not xs:decimal
+# Comparisons.
+1 eq 1.0, 1 lt 2, "a" lt "b", true() gt false()
+=> 'true' ' true' ' true' ' true'
+"a" = ("b", "a"), (1, 2) = (3, 4), (1, 2) != (1, 2)
+=> 'true' ' false' ' true'
+(1, 2) eq 1
+=> ERROR XPath error : XPTY0004 the left operand is a sequence of 2 items, expected at most one
+1 eq "1"
+=> ERROR XPath error : XPTY0004 xs:integer and xs:string cannot be compared
+//price = 8, //price > 10, //book/@id = "2"
+=> 'true' ' true' ' true'
+//title = "x"
+=> 'false'
+//title > 1
+=> ERROR XPath error : FORG0001 cannot cast "Alpha" to xs:double
+//book[1] << //book[2], //book[1] is //book[1], () is //book[1]
+=> 'true' ' true'
+# Paths and predicates.
+//title
+=> title=Alpha title=Beta
+//book/@id
+=> id=1 id=2
+//book[price > 10]/title/string()
+=> 'Alpha'
+(//title)[last()]
+=> title=Beta
+//title[1]
+=> title=Alpha title=Beta
+//book[2]/p:note, //p:*, //*:note
+=> p:note=n p:note=n p:note=n
+//book/(title, price)
+=> title=Alpha price=12.5 title=Beta price=8
+//book[1]/following::title
+=> title=Beta
+//book[2]/preceding::*
+=> book(id=1 lang=en)title=Alpha price=12.5
+//book[1]/@id/following::text()
+=> 'Alpha' '12.5' 'Beta' '8' 'n'
+//title/ancestor::*
+=> library(xmlns:p=urn:p){/*c*/}book(id=1 lang=en){title=Alpha price=12.5}book(id=2){title=Beta price=8 p:note=n}
+//price/preceding-sibling::node(), //title/following-sibling::*[1]
+=> title=Alpha title=Beta price=12.5 price=8
+//comment()
+=> /*c*/
+count(//node()), count(//@*), count(//text())
+=> '14' ' 3' ' 5'
+//title union //price except //book[2]/price
+=> title=Alpha price=12.5 title=Beta
+//title intersect //book[2]/*
+=> title=Beta
+//book/position()
+=> '1' ' 2'
+//book/@id/string()
+=> '1' ' 2'
+//book/(1, title)
+=> ERROR XPath error : XPTY0018 the result of / mixes nodes and atomic values
+(1, 2)/title
+=> ERROR XPath error : XPTY0019 the left side of / is not a node but xs:integer
+1 union 2
+=> ERROR XPath error : XPTY0004 the operands of union must be nodes, not xs:integer
+# Functions.
+count(//book), string(//title[. = "Beta"]), string-length("åäö"), number("1e3"), number("x")
+=> '2' ' Beta' ' 3' ' 1000' ' NaN'
+boolean(//book), boolean(""), not(()), true(), false()
+=> 'true' ' false' ' true' ' true' ' false'
+boolean((1, 2))
+=> ERROR XPath error : FORG0006 the effective boolean value of a sequence of 2 atomic values is not defined
+count(1, 2)
+=> ERROR XPath error : XPST0017 fn:count does not take 2 arguments
+# Static errors and what is not implemented yet.
+$x
+=> ERROR XPath error : XPST0008 the variable $x is not declared
+q:x
+=> ERROR XPath error : XPST0081 the prefix q is not declared
+Q{urn:x}f(1)
+=> ERROR XPath error : XPST0017 unknown function Q{urn:x}f#1
+upper-case("a")
+=> ERROR xmq: select3 does not implement the function fn:upper-case#1 yet
+for $x in 1 return $x
+=> ERROR xmq: select3 does not implement the for expression yet
+1 instance of xs:integer
+=> ERROR xmq: select3 does not implement instance of yet
+() and (for $x in 1 return $x)
+=> 'false'

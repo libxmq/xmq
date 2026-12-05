@@ -300,8 +300,12 @@ Keep only the node(s) matching the xpath expression (XPath 1.0).
 
 .TP
 .BR "select3" " xpath-expression"
-Select with an XPath 3.1 expression. Not finished: the expression is parsed and a
-syntax error (XPST0003) is reported, but it is not evaluated yet.
+Select with an XPath 3.1 expression, with the document as context item. The result
+is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
+values are separated by a space. Not finished: paths, sequences, arithmetic,
+comparisons, \fB!\fP, \fB||\fP and \fBto\fP work, with the functions count, string,
+string-length, number, boolean, not, true, false, position and last. Anything else
+is reported as not implemented.
 
 .TP
 .BR "replace" " xpath=value"

@@ -3,7 +3,7 @@
 #
 # The select3 command (XPath 3.1). The expression is parsed with the generated parser of
 # library/lang/xpath31.ixml, a syntax error is XPST0003 with the line of the expression and
-# a ^ below the error. The evaluation is not implemented yet. Only run by the C test suite,
+# a ^ below the error. The evaluation is tested by tests/select3_*.test. Only run by the C test suite,
 # xmqj does not have select3. Skipped by tests/test.sh when xpath31 is excluded.
 
 PROG=$1
@@ -38,7 +38,9 @@ check()
 
 echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
 
-check "not evaluated yet" 1 'xmq: select3 cannot evaluate XPath 3.1 expressions yet, for $x in //x return $x' \
+check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
+
+check "not implemented yet" 1 'xmq: select3 does not implement the for expression yet' \
       $OUTPUT/doc.xml select3 'for $x in //x return $x' to-xml
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
@@ -51,9 +53,10 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
   * ]' to-xml
 
 check "help" 0 'Usage: xmq <input> select3 <xpath>
-Select with an XPath 3.1 expression (select uses XPath 1.0). Not finished: the
-expression is parsed, a syntax error (XPST0003) is reported, but it is not
-evaluated yet.' help select3
+Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
+document. Not finished: paths, sequences, arithmetic, comparisons, ! || and to work,
+with the functions count, string, string-length, number, boolean, not, true, false,
+position and last. The rest gives "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

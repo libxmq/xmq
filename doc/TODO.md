@@ -561,3 +561,29 @@ on the generated parsers: collect the set of tokens that were possible at the fu
 position (not the last rule tried), skip hidden helper rules such as `ws` when reporting,
 and let a grammar give a rule a readable name. Improve the generators first, then the
 `select3` message; Saxon's messages for the same inputs are a reference.
+
+## select3 holds an xs:decimal in a double
+
+The evaluator of `select3` (src/main/c/parts/xml_xpath31.c) has no decimal arithmetic yet:
+an xs:decimal is a double, written with at most 15 significant digits. XPath 3.1 needs at
+least 18 digits and exact arithmetic:
+
+```
+xmq -i 'r' select3 '1 div 3' to-text          # 0.333333333333333, expected 0.333333333333333333
+xmq -i 'r' select3 '0.1 + 0.2 = 0.3' to-text  # false, expected true
+```
+
+Implement xs:decimal with at least 18 digits (a 128 bit integer and a scale), with FOAR0002
+on overflow, as planned for the data model of XPath 3.1.
+
+## select3 does not know which functions exist
+
+`select3` implements a few functions of the fn namespace. A call to any other fn function
+says "select3 does not implement the function fn:NAME#N yet", also for a function that
+does not exist, where XPath 3.1 requires the static error XPST0017:
+
+```
+xmq -i 'r' select3 'foo(1)'    # xmq: select3 does not implement the function fn:foo#1 yet
+```
+
+Add the list of the functions of F&O 3.1 with their arities, raise XPST0017 for the others.

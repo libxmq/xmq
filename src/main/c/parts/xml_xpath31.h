@@ -1,0 +1,72 @@
+/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
+
+#ifndef XML_XPATH31_H
+#define XML_XPATH31_H
+
+/* XPath 3.1 on the native dom (xml_dom.h), used by the command select3.
+
+   The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
+   a syntax tree, which is evaluated on the context node. This is a first subset:
+
+   - Items are nodes and atomic values of the types xs:string, xs:untypedAtomic,
+     xs:integer (64 bit), xs:decimal (held as a double for now), xs:double and xs:boolean.
+   - Expressions: the comma, (), paths with all axes except namespace, the name and kind
+     tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
+     and node comparisons, union, intersect and except.
+   - Functions: count, string, string-length, number, boolean, not, true, false,
+     position and last.
+
+   Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
+   it is evaluated. Errors carry the code of the specification, eg XPTY0004. */
+
+#ifndef BUILDING_DIST_XMQ
+#include"xml_dom.h"
+#include"xml_xpath.h"
+#endif
+
+#include<stdbool.h>
+#include<stddef.h>
+
+/** An error of an XPath 3.1 expression. */
+typedef struct Xp3Error
+{
+    /** The error code of the specification, eg XPST0003 or XPTY0004, "" when not_implemented. */
+    char code[16];
+    char message[256];
+    /** The expression uses a part of XPath 3.1 that is not implemented yet. */
+    bool not_implemented;
+    /** A syntax error (XPST0003) has a position, line and col start at 1. */
+    bool has_position;
+    size_t line, col;
+} Xp3Error;
+
+typedef struct Xp3Settings
+{
+    /** Prefixes that may be used in addition to the predeclared xml, xs, fn, math, map,
+        array and err. */
+    const XmlXPathNamespace *namespaces;
+    size_t num_namespaces;
+} Xp3Settings;
+
+typedef struct Xp3Result Xp3Result;
+
+/**
+   Evaluate the expression with the context node as context item (NULL for no context
+   item). Returns the result sequence, or NULL and fills in error.
+*/
+Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error);
+
+size_t xp3_result_size(const Xp3Result *r);
+/** The node of item i, or NULL when the item is an atomic value. */
+XMQNode *xp3_result_node(const Xp3Result *r, size_t i);
+/** The atomic value of item i cast to xs:string, or NULL when the item is a node. */
+const char *xp3_result_string(const Xp3Result *r, size_t i);
+/** The type of item i, eg xs:integer, or node() for a node. */
+const char *xp3_result_type(const Xp3Result *r, size_t i);
+void xp3_result_free(Xp3Result *r);
+
+#ifndef XMQ_NO_XPATH31
+#define XML_XPATH31_MODULE
+#endif
+
+#endif // XML_XPATH31_H
