@@ -41,6 +41,8 @@ Try 'xmq --help' for more information" pom.xml select
 
 check "xmq: option \"--x\" not available for command \"select\"" pom.xml select -x //a
 
+check "xmq: option \"--add-nl\" not available for command \"unquote-c\"" pom.xml unquote-c --add-nl
+
 check "xmq: unrecognized global option: '--bogus'
 Try 'xmq --help' for more information" --bogus pom.xml
 

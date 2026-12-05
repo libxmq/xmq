@@ -390,7 +390,7 @@ final class Cli
             }
             throw fail("No such tokenize " + optionString(name, value));
         }
-        if ((c.name.equals("quote-c") || c.name.equals("unquote-c")) && name.equals("add-nl") && value == null) { c.add_nl = true; return; }
+        if (c.name.equals("quote-c") && name.equals("add-nl") && value == null) { c.add_nl = true; return; }
         if (c.name.equals("replace-entity") && value == null)
         {
             if (name.equals("with-file")) { c.with_file = 1; return; }
@@ -1454,7 +1454,7 @@ final class Cli
         StringBuilder text = new StringBuilder();
         for (XmlNode n = doc.firstChild(); n != null; n = n.next()) text.append(n.textContent());
         String value = c.name.equals("quote-c") ? quoteC(text.toString()) : unquoteC(text.toString());
-        if (c.add_nl && c.name.equals("quote-c")) value += "\n";
+        if (c.add_nl) value += "\n";
         XmlDocument out = new XmlDocument();
         out.appendRaw(new XmlText(value));
         return out;

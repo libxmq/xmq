@@ -973,7 +973,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
     }
 
-    if (group == XMQ_CLI_CMD_GROUP_QUOTE)
+    if (command->cmd == XMQ_CLI_CMD_QUOTE_C)
     {
         if (!strcmp(arg, "--add-nl"))
         {
