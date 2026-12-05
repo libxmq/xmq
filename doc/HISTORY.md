@@ -342,3 +342,8 @@ selected document node, like C, instead of the document node itself.
 `to-xml` leaves out `<?xml ...?>` unless `--add-decl` is given (D76), and `--omit-decl` is
 removed. The xml printer got a flag for it, which replaces the cut of the first 39 bytes
 that broke other declarations.
+
+## 2026-12-05: libxmq.so exports only the public api
+
+libxmq.so exported 1788 symbols, the internal xml, yaep and helper functions included; it
+now exports the 155 functions of xmq.h (D77).

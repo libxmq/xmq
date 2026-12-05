@@ -65,6 +65,11 @@ endif
 
 CFLAGS += -DVERSION='"$(VERSION)"'
 
+# Only the public api (declared in xmq.h with default visibility) is exported from libxmq.so.
+ifneq ($(PLATFORM),WINAPI)
+CFLAGS += -fvisibility=hidden
+endif
+
 # The AFL++ wrapper (afl-clang-fast) adds the instrumentation itself,
 # so a plain optimization flag is enough for the fuzz build type.
 CFLAGS_fuzz ?= -O2 -g

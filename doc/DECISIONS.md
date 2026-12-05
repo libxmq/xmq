@@ -368,3 +368,8 @@ A value without quotes cannot start with `<`, since it would be confused with em
 
 `to-xml` and xmqPrint leave out `<?xml ...?>`; `to-xml --add-decl` and xmqSetAddDecl print
 it. `--omit-decl` (`-o`), xmqSetOmitDecl and xmqSetupPrintSkip are removed.
+
+## D77 2026-12-05 libxmq.so exports only the public api
+
+libxmq is compiled with `-fvisibility=hidden` and xmq.h declares its functions with default
+visibility, so libxmq.so exports only the xmq* functions of xmq.h, not the internal parts.

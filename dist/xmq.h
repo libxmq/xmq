@@ -68,6 +68,12 @@ extern "C" _hideLBfromEditor
 #include<stdlib.h>
 #include<stdint.h>
 
+// libxmq is built with -fvisibility=hidden, only the functions declared here are exported
+// from libxmq.so. The internal functions of the library stay hidden.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(default)
+#endif
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////// TYPES and STRUCTURES ///////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2366,6 +2372,10 @@ XMQStatus xmqValidate(XMQXsd *xsd, XMQDoc *doc);
    @param xsd The compiled schema to free.
 */
 void xmqFreeXsd(XMQXsd *xsd);
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif
 
 #ifdef __cplusplus
 _hideRBfromEditor

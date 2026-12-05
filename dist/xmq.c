@@ -76,6 +76,12 @@ be used in advertising or otherwise to promote the sale, use or other deal-
 ings in this Software without prior written authorization from him.
 */
 
+/* Compile with -fvisibility=hidden (gcc and clang) when xmq.c is built into a shared library.
+   xmq.h declares the public api with default visibility, so only the xmq* functions of
+   xmq.h are exported and the internal functions of the parts stay hidden (D77). Without
+   the flag every non-static internal function is exported too. This does not apply to
+   Windows dlls. */
+
 #include"xmq.h"
 
 #include<assert.h>
