@@ -6,9 +6,11 @@
      xp3_print expressions.txt doc.xml...
 
    Each document starts with "### file", or the single line "### file PARSE" when it cannot
-   be parsed. For each expression: "== expression", then a line per item, "xs:type value" for an
-   atomic value, "node PATH" for a node (PATH as fn:path() writes it), or a single line
-   "ERROR CODE", or "NOTIMPL what" when select3 does not implement the expression yet.
+   be parsed. For each expression: "== expression", then a line per item, "xs:type value"
+   for an atomic value, "node PATH" for a node (PATH as fn:path() writes it), "map(*) TEXT",
+   "array(*) TEXT" or "function(*) TEXT" with the canonical text of xp3_result_string, or
+   a single line "ERROR CODE", or "NOTIMPL what" when select3 does not implement the
+   expression yet.
    The document is parsed without whitespace trimming, like Saxon does. */
 
 #include"xmq.h"

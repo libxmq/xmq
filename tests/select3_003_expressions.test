@@ -93,8 +93,8 @@ fn:abs(1)
 math:pi()
 => '3.141592653589793'
 array:size(1)
-=> ERROR xmq: select3 does not implement the function array:size#1 yet
+=> ERROR XPath error : XPTY0004 argument 1 of array:size is not an array
 map:size(1)
-=> ERROR xmq: select3 does not implement the function map:size#1 yet
+=> ERROR XPath error : XPTY0004 argument 1 of map:size is not a map
 fn:concat("a")
 => ERROR XPath error : XPST0017 fn:concat does not take 1 argument

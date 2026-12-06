@@ -524,14 +524,14 @@ time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
 
 ## Keep the types of an XPath 3.1 result in the DOM
 
-`select3` (XPath 3.1, planned) puts its result into the DOM, where every value becomes
+`select3` (XPath 3.1) puts its result into the DOM, where every value becomes
 untyped text: `xs:integer` 3 and `xs:string` "3" give the same text node, and the date
 in `xs:date('2020-01-01')` loses its type. Maps, arrays and function items have no
-DOM form at all:
+DOM form at all, so they are an error in the result (they work inside the expression):
 
 ```
 xmq foo.xml select3 "(3, '3', xs:date('2020-01-01'))"      # 3 3 2020-01-01
-xmq foo.xml select3 "map{'k':[1,'x']}"                     # error
+xmq foo.xml select3 "map{'k':[1,'x']}"                     # xmq: select3 cannot put a map in the result
 ```
 
 Consider an option, eg `--add-types`, that wraps each item of the result sequence in
@@ -580,6 +580,24 @@ Saxon gives 0. 106 cases of the QT3 suite fail on this (tests/qt3/known_failures
 the group "The UCA collation"). The UCA needs the Unicode collation element table
 (allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
 alternate...; the fallback=yes parameter would allow a simpler approximation.
+
+## The built-in functions of select3 have no signatures
+
+A typed function test, `function(T) as R`, needs the signature of the function item it
+tests. Inline functions, maps, arrays, constructor functions and partial applications of
+them have one, but the built-in functions of F&O have no parameter and result types in
+`xml_xpath31.c` (the function table holds only the names and arities), so testing one is
+reported as not implemented:
+
+```
+xmq -i 'r' select3 'abs#1 instance of function(xs:integer) as xs:integer'
+xmq: select3 does not implement the signature of fn:abs#1 yet
+```
+
+13 QT3 cases (tests/qt3/known_failures.txt, the group "Typed function tests"). A fix
+adds the signatures of F&O 3.1 to the function table and returns them from
+`xp3_signature`. The same types would let a dynamic call of a built-in function apply
+the function conversion rules to its arguments.
 
 ## select3 has no external variables
 

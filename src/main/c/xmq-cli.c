@@ -3402,6 +3402,20 @@ bool cmd_select3(XMQCliCommand *command)
         return false;
     }
 
+    // A map, an array or a function has no place in a document.
+    for (size_t i = 0; i < xp3_result_size(result); i++)
+    {
+        const char *type = xp3_result_type(result, i);
+        const char *what = !strcmp(type, "map(*)") ? "a map" : !strcmp(type, "array(*)") ? "an array" :
+                           !strcmp(type, "function(*)") ? "a function" : NULL;
+        if (what)
+        {
+            fprintf(stderr, "xmq: select3 cannot put %s in the result\n", what);
+            xp3_result_free(result);
+            return false;
+        }
+    }
+
     // Like select: the selected nodes are copied to the top of a new document, an attribute
     // becomes an element and an atomic value a text, adjacent atomic values are separated
     // by a space. The items are handled from the last to the first, so that a selected node
@@ -4396,8 +4410,10 @@ void print_command_help(XMQCliCmd c)
             "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
             "for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings\n"
             "(without regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
-            "durations. Regex, maps, arrays, function items, formatting, normalize-unicode and\n"
-            "the uri and doc functions give \"select3 does not implement ... yet\".\n");
+            "durations. Inline functions, function references, maps, arrays, the lookup ? and the\n"
+            "map, array and higher order functions work, but the result cannot hold a map, an\n"
+            "array or a function. Regex, formatting, normalize-unicode and the uri and doc\n"
+            "functions give \"select3 does not implement ... yet\".\n");
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(

@@ -16,7 +16,9 @@
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
      treat as, the constructor functions of the xs namespace, variables, for, let, some,
-     every and if.
+     every and if; inline functions with closures, named function references, dynamic
+     calls, partial application, the arrow =>, map and array constructors and the lookup
+     ?, and the function, map and array sequence types.
    - Functions: count, string, string-length, number, boolean, not, true, false,
      position, last; the sequence functions empty, exists, head, tail, insert-before,
      remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
@@ -28,7 +30,10 @@
      generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,
      the component functions of dates, times and durations, adjust-*-to-timezone,
      current-dateTime, current-date, current-time, implicit-timezone and
-     parse-ietf-date. Only the codepoint collation.
+     parse-ietf-date; for-each, filter, fold-left, fold-right, for-each-pair, sort, apply,
+     function-lookup, function-name, function-arity, map:* and array:*. Only the
+     codepoint collation. A map, an array or a function in the result has the type map(*),
+     array(*) or function(*) and a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
    it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors
@@ -74,9 +79,11 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
 size_t xp3_result_size(const Xp3Result *r);
 /** The node of item i, or NULL when the item is an atomic value. */
 XMQNode *xp3_result_node(const Xp3Result *r, size_t i);
-/** The atomic value of item i cast to xs:string, or NULL when the item is a node. */
+/** The atomic value of item i cast to xs:string, or NULL when the item is a node. For a
+    map, an array or a function, a canonical text of it that the tests compare, eg
+    map{xs:string "a":(xs:integer "1")}. */
 const char *xp3_result_string(const Xp3Result *r, size_t i);
-/** The type of item i, eg xs:integer, or node() for a node. */
+/** The type of item i, eg xs:integer, node() for a node, map(*), array(*) or function(*). */
 const char *xp3_result_type(const Xp3Result *r, size_t i);
 void xp3_result_free(Xp3Result *r);
 

@@ -41,3 +41,6 @@ select3/select3_005_dates.xml | xs:yearMonthDuration("P1Y") div xs:yearMonthDura
 # incompatible types is FORG0006, Saxon gives XPTY0004.
 select3/select3_005_dates.xml | xs:dayTimeDuration("P1D") div 0
 select3/select3_005_dates.xml | sum((xs:yearMonthDuration("P1Y"), xs:dayTimeDuration("P1D")))
+# F&O 3.1 map:merge: a duplicates option that is not a permitted value is FOJS0005, Saxon
+# gives XPTY0004.
+select3/select3_006_functions.xml | map:merge((), map { "duplicates": "other" })

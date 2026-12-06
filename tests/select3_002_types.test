@@ -67,7 +67,7 @@ xs:float(1) instance of xs:numeric, "1" instance of xs:numeric, (-xs:byte(3)) in
 /r/n treat as element(n)
 => ERROR XPath error : XPDY0050 the value does not match the sequence type of treat as
 1 instance of map(*)
-=> ERROR xmq: select3 does not implement function, map and array types yet
+=> 'false'
 1 instance of xs:foo
 => ERROR XPath error : XPST0051 xs:foo is not an atomic type
 # Arithmetic and comparisons over the types.

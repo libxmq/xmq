@@ -71,3 +71,8 @@ outermost(//*[@*]) ! path(), innermost(//*[@*]) ! path(), root(//*[1]) instance 
 //*[not(*)][. castable as xs:dateTime] ! (xs:dateTime(.), adjust-dateTime-to-timezone(xs:dateTime(.), xs:dayTimeDuration("-PT3H30M")), xs:dateTime(.) - xs:dateTime("2000-01-01T00:00:00Z"), xs:date(xs:dateTime(.)))
 (//@*, //*[not(*)])[. castable as xs:duration] ! (xs:duration(.), xs:dayTimeDuration(xs:duration(.)), xs:yearMonthDuration(xs:duration(.)), seconds-from-duration(xs:duration(.)))
 (//@*, //*[not(*)])[. castable as xs:time or . castable as xs:gYear or . castable as xs:gMonthDay] ! (if (. castable as xs:time) then xs:time(.) + xs:dayTimeDuration("PT90M") else if (. castable as xs:gYear) then xs:gYear(.) else xs:gMonthDay(.))
+map:merge(//*[@*] ! map:entry(local-name(), count(@*)), map { "duplicates": "combine" })
+array { //@* ! string() }, [//*[not(*)][1] ! string(), count(//*)], sort(//@* ! local-name()) => distinct-values()
+let $by := function($e) { string-length(string($e)) } return sort(//*[not(*)], (), $by)[position() le 3], for-each-pair(//*, //@*, function($e, $a) { name($e) || "=" || $a })[position() le 5]
+fold-left(//*, map { }, function($m, $e) { map:put($m, local-name($e), ($m(local-name($e)), path($e))) }) ! map:keys(.) => sort()
+(//*)[1] => (function($e) { map { "name": name($e), "kids": array { $e/* ! local-name() }, "f": local-name#1 } })()

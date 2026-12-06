@@ -40,7 +40,10 @@ echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
 
-check "not implemented yet" 1 'xmq: select3 does not implement maps yet' \
+check "not implemented yet" 1 'xmq: select3 does not implement the function fn:matches#2 yet' \
+      $OUTPUT/doc.xml select3 'matches("a", "a")' to-xml
+
+check "a map in the result" 1 'xmq: select3 cannot put a map in the result' \
       $OUTPUT/doc.xml select3 'map { 1: 2 }' to-xml
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
@@ -58,8 +61,10 @@ document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
 atomic types, cast, castable, instance of, treat, the xs: constructor functions,
 for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings
 (without regex), numbers, math, aggregates, QNames, nodes, dates, times and
-durations. Regex, maps, arrays, function items, formatting, normalize-unicode and
-the uri and doc functions give "select3 does not implement ... yet".' help select3
+durations. Inline functions, function references, maps, arrays, the lookup ? and the
+map, array and higher order functions work, but the result cannot hold a map, an
+array or a function. Regex, formatting, normalize-unicode and the uri and doc
+functions give "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

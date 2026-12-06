@@ -464,6 +464,26 @@ static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
     if (!strcmp(name, "assert-deep-eq"))
     {
         bool deep = true;
+        bool function_items = false;
+        for (size_t i = 0; i < size; i++) if (strstr(xp3_result_type(r, i), "(*)")) function_items = true;
+        if (function_items)
+        {
+            // Maps and arrays are compared by fn:deep-equal of the evaluator.
+            char *want = text(a);
+            size_t n = strlen(want) + 16;
+            char *after = (char*)malloc(n);
+            snprintf(after, n, "), (%s))", want);
+            int holds = evaluate_around(o, "deep-equal((", after, v);
+            if (holds == 0)
+            {
+                char *got = result_text(r, ", ");
+                set_verdict(v, "FAIL", "expected %s got %s", want, got);
+                free(got);
+            }
+            free(after);
+            free(want);
+            return holds == 1;
+        }
         Xp3Result *e = expected_value(a, v);
         if (!e) return false;
         bool ok = deep ? xp3_result_size(e) == size : (size == 1 && xp3_result_size(e) == 1);

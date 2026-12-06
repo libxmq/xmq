@@ -131,7 +131,7 @@ Q{urn:x}f(1)
 matches("a", "a")
 => ERROR xmq: select3 does not implement the function fn:matches#2 yet
 map { 1: 2 }
-=> ERROR xmq: select3 does not implement maps yet
+=> ERROR xmq: select3 cannot put a map in the result
 "a b" cast as xs:NMTOKENS
 => ERROR xmq: select3 does not implement the type xs:NMTOKENS yet
 () and (for $x in 1 return $x)

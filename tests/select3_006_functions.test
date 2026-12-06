@@ -1,0 +1,144 @@
+INPUT
+<r><item n="1">apple</item><item n="2">pear</item><item n="3">fig</item></r>
+END
+# Inline functions, closures and dynamic calls.
+let $f := function($x) { $x * 2 } return $f(21)
+=> '42'
+let $k := 10, $add := function($x as xs:integer) as xs:integer { $x + $k } return (1 to 3) ! $add(.)
+=> '11' ' 12' ' 13'
+let $fact := function($f, $n) { if ($n le 1) then 1 else $n * $f($f, $n - 1) } return $fact($fact, 20)
+=> '2432902008176640000'
+let $outer := function($a) { function($b) { function($c) { $a || $b || $c } } } return $outer("x")("y")("z")
+=> 'xyz'
+function($x as xs:integer) { $x }("a")
+=> ERROR XPath error : XPTY0004 the argument is xs:string, which does not match the declared type
+function($x as xs:double) { $x }(/r/item[1]/@n), function($x as xs:double) { $x }(1), function($x as xs:string) { $x }(xs:anyURI("u"))
+=> '1' ' 1' ' u'
+function($x as xs:integer) as xs:string { $x }(1)
+=> ERROR XPath error : XPTY0004 the result of the function is xs:integer, which does not match the declared type
+function() { . }()
+=> ERROR XPath error : XPDY0002 there is no context item
+function($a, $a) { 1 }
+=> ERROR XPath error : XQST0039 the parameter $a is declared twice
+(function($x) { $x }, 1)(2)
+=> ERROR XPath error : XPTY0004 a dynamic call needs one function item, not a sequence
+abs#1(1, 2)
+=> ERROR XPath error : XPTY0004 the function takes 1 argument, not 2
+# Function references, partial application and the arrow operator.
+fn:abs#1(-3), upper-case#1("a"), xs:integer#1("12") + 1, concat#3("a", ?, "c")("b")
+=> '3' ' A' ' 13' ' abc'
+substring(?, 2)("abcd"), let $f := substring#3(?, 2, ?) return $f("abcd", 2)
+=> 'bcd' ' bc'
+foo#1
+=> ERROR XPath error : XPST0017 there is no function fn:foo
+count#2
+=> ERROR XPath error : XPST0017 fn:count does not take 2 arguments
+let $f := position#0 return /r/item ! $f()
+=> '1' ' 1' ' 1'
+(1, 2, 3) => sum(), "abc" => substring(2) => upper-case(), let $f := function($s, $n) { $s || $n } return "a" => $f(1), 2 => (function($x) { $x + 1 })()
+=> '6' ' BC' ' a1' ' 3'
+# Higher order functions.
+for-each(1 to 4, function($x) { $x * $x }), filter(1 to 10, function($x) { $x mod 3 = 0 })
+=> '1' ' 4' ' 9' ' 16' ' 3' ' 6' ' 9'
+filter(1 to 3, function($x) { $x })
+=> ERROR XPath error : XPTY0004 the result of the predicate is xs:integer, which does not match the declared type
+fold-left(1 to 5, "", function($acc, $x) { $acc || $x }), fold-right(1 to 5, "", function($x, $acc) { $acc || $x })
+=> '12345' ' 54321'
+for-each-pair(("a", "b", "c"), (1, 2), concat#2), for-each-pair(1 to 3, 4 to 6, function($a, $b) { $a * $b })
+=> 'a1' ' b2' ' 4' ' 10' ' 18'
+sort((3, -1, 2, -5)), sort((3, -1, 2, -5), (), abs#1), sort(/r/item, (), function($i) { string-length($i) }) ! string()
+=> '-5' ' -1' ' 2' ' 3' ' -1' ' 2' ' 3' ' -5' ' fig' ' pear' ' apple'
+sort((xs:double("NaN"), 2, 1, xs:double("NaN"))), sort(("b", "a", "C"), "http://www.w3.org/2005/xpath-functions/collation/codepoint")
+=> 'NaN' ' NaN' ' 1' ' 2' ' C' ' a' ' b'
+sort((1, "a"))
+=> ERROR XPath error : XPTY0004 xs:string and xs:integer cannot be compared
+apply(concat#3, ["a", "b", "c"]), apply(function() { 42 }, [])
+=> 'abc' ' 42'
+apply(concat#3, ["a", "b"])
+=> ERROR XPath error : FOAP0001 fn:apply of a function of 3 arguments with an array of 2 members
+function-name(substring#2), function-arity(substring#2), function-arity(function($a, $b) { 0 }), empty(function-name(function() { 0 })), function-arity(map { }), function-arity([])
+=> 'fn:substring' ' 2' ' 2' ' true' ' 1' ' 1'
+function-lookup(xs:QName("fn:abs"), 1)(-2), empty(function-lookup(xs:QName("fn:abs"), 5)), function-lookup(xs:QName("xs:date"), 1)("2024-01-01")
+=> '2' ' true' ' 2024-01-01'
+# Maps and the lookup operator.
+map { "a": 1, "b": (2, 3) }?b, map { 1: "x" }?1, map { "a": 1 }?("a", "b"), sort(map { "x": 1, "y": 2 }?*)
+=> '2' ' 3' ' x' ' 1' ' 1' ' 2'
+map { 1: "int", 1.0: "dec" }
+=> ERROR XPath error : XQDY0137 the key 1 occurs twice in the map constructor
+map { xs:double("NaN"): 1 }(xs:float("NaN")), map { 1: "one" }(1.0e0), map { xs:untypedAtomic("a"): 1 }("a"), map { xs:date("2024-01-01"): 1 }(xs:date("2024-01-01Z"))
+=> '1' ' one' ' 1'
+map:size(map { }), map:size(map { 1: 2, 3: 4 }), sort(map:keys(map { "b": 1, "a": 2 })), map:contains(map { "a": () }, "a"), map:get(map { "a": 1 }, "b")
+=> '0' ' 2' ' a' ' b' ' true'
+map:put(map { "a": 1 }, "b", 2)?*, map:size(map:remove(map { "a": 1, "b": 2, "c": 3 }, ("a", "c"))), map:entry("k", "v")?k
+=> '1' ' 2' ' 1' ' v'
+map:merge((map { "a": 1 }, map { "a": 2, "b": 3 }))?a, map:merge((map { "a": 1 }, map { "a": 2 }), map { "duplicates": "use-last" })?a, map:merge((map { "a": 1 }, map { "a": 2 }), map { "duplicates": "combine" })?a
+=> '1' ' 2' ' 1' ' 2'
+map:merge((map { "a": 1 }, map { "a": 2 }), map { "duplicates": "reject" })
+=> ERROR XPath error : FOJS0003 the key a occurs twice in map:merge
+map:merge((), map { "duplicates": "other" })
+=> ERROR XPath error : FOJS0005 the duplicates option of map:merge is not one of use-first, use-last, use-any, combine or reject
+sort(map:for-each(map { 1: 10, 2: 20 }, function($k, $v) { $k + $v })), map:find([map { "a": 1 }, map { "b": map { "a": 2 } }], "a")?*
+=> '11' ' 22' ' 1' ' 2'
+deep-equal(map { 1: [2, 3] }, map { 1: [2, 3] }), deep-equal(map { 1: 2 }, map { 1: 3 }), deep-equal([1, (2, 3)], [1, 2, 3])
+=> 'true' ' false' ' false'
+deep-equal(abs#1, abs#1)
+=> ERROR XPath error : FOTY0015 deep-equal cannot compare function items
+let $m := map { "a": map { "b": [10, 20] } } return ($m?a?b?2, $m("a")("b")(1))
+=> '20' ' 10'
+map { "a": 1, "a": 2 }
+=> ERROR XPath error : XQDY0137 the key a occurs twice in the map constructor
+1?a
+=> ERROR XPath error : XPTY0004 the lookup operator ? needs a map or an array, not xs:integer
+map { "a": 1 }?(1 to 2), (map { "a": 1 }, map { "a": 2 })?a
+=> '1' ' 2'
+# Arrays.
+[1, (2, 3), ()]?*, array { 1 to 3, 5 }?2, []?*, [[1, 2], [3]]?1?2, array:size([(), ()])
+=> '1' ' 2' ' 3' ' 2' ' 2' ' 2'
+[1, 2]?3
+=> ERROR XPath error : FOAY0001 the array of size 2 has no member 3
+[1, 2]?a
+=> ERROR XPath error : XPTY0004 an array is looked up with an xs:integer, not xs:string
+array:get([10, 20], 2), array:put([1, 2], 1, "x")?*, array:append([1], 2)?*, array:insert-before([1, 3], 2, 2)?*, array:remove([1, 2, 3], (1, 3))?*
+=> '20' ' x' ' 2' ' 1' ' 2' ' 1' ' 2' ' 3' ' 2'
+array:subarray([1, 2, 3, 4], 2)?*, array:subarray([1, 2, 3, 4], 2, 2)?*, array:subarray([1, 2], 3, 0)?*
+=> '2' ' 3' ' 4' ' 2' ' 3'
+array:subarray([1, 2], 2, -1)
+=> ERROR XPath error : FOAY0002 the length of array:subarray is negative
+array:head([1, 2]), array:tail([1, 2, 3])?*, array:reverse([1, (2, 3), 4])?2, array:join(([1], [2, 3]))?*, array:join(())?*
+=> '1' ' 2' ' 3' ' 2' ' 3' ' 1' ' 2' ' 3'
+array:head([])
+=> ERROR XPath error : FOAY0001 array:head of an empty array
+array:for-each([1, 2], function($m) { $m + 1 })?*, array:filter([1, 2, 3, 4], function($m) { $m mod 2 = 0 })?*, array:fold-left([1, 2, 3], 0, function($a, $m) { $a * 10 + $m }), array:fold-right([1, 2, 3], 0, function($m, $a) { $a * 10 + $m })
+=> '2' ' 3' ' 2' ' 4' ' 123' ' 321'
+array:for-each-pair([1, 2, 3], [10, 20], function($a, $b) { $a + $b })?*, array:sort([3, 1, 2])?*, array:sort([(2, 1), (1, 2), 1])?1, array:flatten(([1, [2, [3]]], 4))
+=> '11' ' 22' ' 1' ' 2' ' 3' ' 1' ' 1' ' 2' ' 3' ' 4'
+string-join(data([1, [2, "x"]])), [1, 2] = 2, sum([1, 2, 3])
+=> '12x' ' true' ' 6'
+[1](1), [1](0)
+=> ERROR XPath error : FOAY0001 the array of size 1 has no member 0
+string([1])
+=> ERROR XPath error : FOTY0014 an array has no string value
+boolean(map { })
+=> ERROR XPath error : FORG0006 a map has no effective boolean value
+# Sequence types.
+abs#1 instance of function(*), map { } instance of function(*), [] instance of function(*), 1 instance of function(*)
+=> 'true' ' true' ' true' ' false'
+map { 1: "a" } instance of map(xs:integer, xs:string), map { 1: "a" } instance of map(xs:string, item()*), map { } instance of map(xs:string, xs:integer)
+=> 'true' ' false' ' true'
+[1, 2] instance of array(xs:integer), [1, (2, 3)] instance of array(xs:integer), [] instance of array(xs:string)
+=> 'true' ' false' ' true'
+function($x as xs:integer) as xs:string { "" } instance of function(xs:integer) as xs:string, function($x as xs:integer) as xs:string { "" } instance of function(xs:string) as xs:string, function($x) { $x } instance of function(item()*) as item()*
+=> 'true' ' false' ' true'
+map { 1: "a" } instance of function(xs:integer) as xs:string?, [1] instance of function(xs:integer) as xs:integer, [1] instance of function(xs:string) as xs:integer
+=> 'true' ' true' ' false'
+abs#1 instance of function(xs:integer) as xs:integer
+=> ERROR xmq: select3 does not implement the signature of fn:abs#1 yet
+(function($f as function(xs:integer) as xs:integer) { $f(2) })(function($x) { $x * 5 })
+=> '10'
+# The result cannot hold a map, an array or a function.
+map { 1: 2 }
+=> ERROR xmq: select3 cannot put a map in the result
+[1]
+=> ERROR xmq: select3 cannot put an array in the result
+abs#1
+=> ERROR xmq: select3 cannot put a function in the result
