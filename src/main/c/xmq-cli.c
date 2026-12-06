@@ -4409,10 +4409,10 @@ void print_command_help(XMQCliCmd c)
             "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
             "for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings\n"
-            "(without regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
+            "(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
             "durations. Inline functions, function references, maps, arrays, the lookup ? and the\n"
             "map, array and higher order functions work, but the result cannot hold a map, an\n"
-            "array or a function. Regex, formatting, normalize-unicode and the uri and doc\n"
+            "array or a function. Formatting, normalize-unicode and the uri and doc\n"
             "functions give \"select3 does not implement ... yet\".\n");
         break;
     case XMQ_CLI_CMD_DELETE:

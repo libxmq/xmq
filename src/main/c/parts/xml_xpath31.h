@@ -23,8 +23,8 @@
      position, last; the sequence functions empty, exists, head, tail, insert-before,
      remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
      one-or-more, exactly-one, data, error and deep-equal; the string functions without
-     regular expressions and normalize-unicode (upper-case and lower-case use the tables
-     of xml_xpath31_case.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
+     normalize-unicode (upper-case and lower-case use the tables of xml_xpath31_case.h),
+     with matches, replace, tokenize and analyze-string (xml_xpath31_regex.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
      min, max and math:*; the QName functions; name, local-name, namespace-uri,
      node-name, nilled, root, has-children, innermost, outermost, path, lang,
      generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,

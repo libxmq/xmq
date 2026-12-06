@@ -615,3 +615,52 @@ fn-parse-ietf-date, fn-innermost and fn-outermost (tests/qt3/known_failures.txt,
 groups "The environment element param" and "The source $doc1"). A fix is a list of
 name and value pairs in Xp3Settings, bound to slots before the expression is built, and
 a command line option such as `select3 --var name=value`.
+
+## Rename xml_regexp to show that it belongs to the XSD validation
+
+`src/main/c/parts/xml_regexp.c` (and `imp/xml/XmlRegexp.java`) is the port of the libxml2
+regular expression automaton. Only the XSD validation (`xml_xsd10_*`) uses it, through
+the automata and exec api for content models and for the pattern facet. New code that
+needs regular expressions should use `xml_xpath31_regex` instead, the backtracking matcher
+of select3, which follows XSD 1.1 and F&O 3.1 more closely: see
+`tests/regex/expected_differences.txt` for the libxml2 behaviour the old engine keeps.
+
+The shared name invites new users, so rename the part to an XSD one, for example
+`xml_xsd10_regexp` with the functions `xml_xsd10_regexp_*` and `xml_xsd10_automata_*`,
+and the Java class `Xsd10Regexp` in the `xsd10` package. The rename touches the xsd10
+parts, `scripts/build_xmq_from_parts.sh`, the include list of `src/main/c/xmq.c`,
+`tests/xml_diff/xml_regexp_diff.c` and `tests/xml_diff/run.sh`, and `dist/xmq.c`.
+
+## The regular expressions of select3 use the Unicode 4.0.1 tables of libxml2
+
+`xml_xpath31_regex` takes the categories (`\p{Lu}`, `\w`...) and blocks (`\p{IsGreek}`)
+from `xml_unicode`, the tables that libxml2 generated from Unicode 4.0.1. The large
+ranges of CJK ideographs and Hangul syllables hold only their first and last character
+there, and blocks added after 4.0.1 are unknown names, which is FORX0002:
+
+```
+xmq -i 'r' select3 'matches(codepoints-to-string(13314), "\w")'
+false
+xmq -i 'r' select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}")'
+XPath error : FORX0002 invalid regular expression "\p{IsEmoticons}": unknown block IsEmoticons at offset 15
+```
+
+Two QT3 cases (re00984 and fn-replace-58 in tests/qt3/known_failures.txt). The XSD
+validation must keep the libxml2 tables (its differential test compares with libxml2),
+so a fix generates newer tables for xml_xpath31_regex only, like
+`scripts/generate_xml_xpath31_case_tables.py` does for the case mappings.
+
+## The regular expressions of select3 give up after 50 million steps
+
+`xml_xpath31_regex` is a backtracking matcher. An expression with nested loops over the
+same characters can take exponential time, so a search stops after `XP3_RE_MAX_STEPS`
+(50000000) steps with the error XPDY0130:
+
+```
+xmq -i 'r' select3 'matches(string-join((1 to 30) ! "a"), "^(a*)*b$")'
+XPath error : XPDY0130 the regular expression needs more than 50000000 steps of backtracking
+```
+
+The answer is false. A fix could memoize (instruction, position) pairs for
+expressions without back references, which bounds the work by the program size times
+the string length.

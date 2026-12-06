@@ -581,6 +581,7 @@ ifeq ($(FILTER),)
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
+	@for x in $(TESTDIRS); do ./tests/test_regex_xsd.sh $${x}release $${x}release/test_output/regex_xsd || exit 1 ; done
 	@$(MAKE) --no-print-directory test_xmq_grammar
 	@$(MAKE) --no-print-directory test_examples
 endif

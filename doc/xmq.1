@@ -306,11 +306,11 @@ values are separated by a space. Not finished: paths, sequences, arithmetic,
 comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types, \fBcast as\fP, \fBcastable as\fP,
 \fBinstance of\fP, \fBtreat as\fP, the xs: constructor functions, \fBfor\fP, \fBlet\fP,
 \fBsome\fP, \fBevery\fP and \fBif\fP work, with the F&O 3.1 functions on sequences, strings
-(without regular expressions), numbers, math, aggregates, QNames, nodes, dates, times
+(with regular expressions), numbers, math, aggregates, QNames, nodes, dates, times
 and durations. Inline functions, function references, partial application, \fB=>\fP,
 maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
-work, but the result cannot hold a map, an array or a function item. Regular
-expressions, format-number, format-integer, format-date, format-dateTime, format-time,
+work, but the result cannot hold a map, an array or a function item. The
+functions format-number, format-integer, format-date, format-dateTime, format-time,
 normalize-unicode and the uri and doc functions are reported as not implemented. An xs:decimal or xs:integer has at
 most 38 digits, the only collation is the codepoint collation, years have at most nine
 digits and seconds at most nine fraction digits. The implicit timezone is the local

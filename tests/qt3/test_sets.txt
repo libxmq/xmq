@@ -259,3 +259,8 @@ prod-MapConstructor
 prod-MapTest
 prod-NamedFunctionRef
 misc-HigherOrderFunctions
+fn-matches
+fn-matches.re
+fn-replace
+fn-tokenize
+fn-analyze-string

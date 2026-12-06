@@ -83,9 +83,11 @@ static void print_path(XMQNode *n)
     XMQNode *parent = xml_node_parent(n);
     if (!parent)
     {
+        // A node without a parent (eg the result of fn:analyze-string) is the root itself.
         fputs("Q{http://www.w3.org/2005/xpath-functions}root()", stdout);
+        return;
     }
-    else if (xml_node_kind(parent) != XML_DOM_DOCUMENT)
+    if (xml_node_kind(parent) != XML_DOM_DOCUMENT)
     {
         print_path(parent);
     }

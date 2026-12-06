@@ -8,6 +8,11 @@
 # the unicodedata of the Python that runs the script. The Unicode version is written into
 # the generated file.
 #
+# It also generates the case variants used by the flag i of the regular expressions
+# (xml_xpath31_regex.c): the characters connected by single character upper and lower
+# case mappings form a class, eg K, k and the Kelvin sign U+212A, and each character of a
+# class links to the next one, in a cycle.
+#
 # Usage: scripts/generate_xml_xpath31_case_tables.py [output_file]
 
 import os
@@ -52,6 +57,47 @@ out.append('')
 out.extend(table('xp3_upper_mappings', lambda s: s.upper()))
 out.append('')
 out.extend(table('xp3_lower_mappings', lambda s: s.lower()))
+def variants():
+    parent = {}
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+    members = set()
+    def union(a, b):
+        members.add(a)
+        members.add(b)
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+    for cp in range(0x110000):
+        if 0xD800 <= cp <= 0xDFFF:
+            continue
+        for mapped in (chr(cp).upper(), chr(cp).lower()):
+            if len(mapped) == 1 and ord(mapped) != cp:
+                union(cp, ord(mapped))
+    classes = {}
+    for cp in members:
+        classes.setdefault(find(cp), set()).add(cp)
+    links = []
+    for members in classes.values():
+        members = sorted(members)
+        for i, m in enumerate(members):
+            links.append((m, members[(i + 1) % len(members)]))
+    links.sort()
+    lines = ['static const Xp3CaseVariant xp3_case_variant_links[] =', '{']
+    lines.extend('    { 0x%04X, 0x%04X },' % l for l in links)
+    lines.append('};')
+    return lines
+
+out.append('')
+out.append('typedef struct')
+out.append('{')
+out.append('    uint32_t cp;')
+out.append('    uint32_t next; // The next character of the class of case variants.')
+out.append('} Xp3CaseVariant;')
+out.append('')
+out.extend(variants())
 out.append('''
 static size_t xp3_case_lookup(const Xp3CaseMapping *t, size_t n, uint32_t cp, uint32_t out[3])
 {
@@ -80,6 +126,34 @@ size_t xp3_case_upper(uint32_t cp, uint32_t out[3])
 size_t xp3_case_lower(uint32_t cp, uint32_t out[3])
 {
     return xp3_case_lookup(xp3_lower_mappings, sizeof(xp3_lower_mappings) / sizeof(xp3_lower_mappings[0]), cp, out);
+}
+
+size_t xp3_case_variants(uint32_t cp, uint32_t *out, size_t max)
+{
+    const Xp3CaseVariant *t = xp3_case_variant_links;
+    size_t n = sizeof(xp3_case_variant_links) / sizeof(xp3_case_variant_links[0]);
+    size_t lo = 0, hi = n;
+    while (lo < hi)
+    {
+        size_t mid = (lo + hi) / 2;
+        if (t[mid].cp < cp) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo == n || t[lo].cp != cp) return 0;
+    size_t count = 0;
+    for (uint32_t v = t[lo].next; v != cp && count < max; )
+    {
+        out[count++] = v;
+        size_t a = 0, b = n;
+        while (a < b)
+        {
+            size_t mid = (a + b) / 2;
+            if (t[mid].cp < v) a = mid + 1;
+            else b = mid;
+        }
+        v = t[a].next;
+    }
+    return count;
 }
 
 #endif // XML_XPATH31_CASE_MODULE''')

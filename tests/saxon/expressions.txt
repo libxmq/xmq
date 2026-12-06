@@ -76,3 +76,6 @@ array { //@* ! string() }, [//*[not(*)][1] ! string(), count(//*)], sort(//@* ! 
 let $by := function($e) { string-length(string($e)) } return sort(//*[not(*)], (), $by)[position() le 3], for-each-pair(//*, //@*, function($e, $a) { name($e) || "=" || $a })[position() le 5]
 fold-left(//*, map { }, function($m, $e) { map:put($m, local-name($e), ($m(local-name($e)), path($e))) }) ! map:keys(.) => sort()
 (//*)[1] => (function($e) { map { "name": name($e), "kids": array { $e/* ! local-name() }, "f": local-name#1 } })()
+//text()[matches(., "^\s*\p{Lu}")][1], //@*[matches(., "\d")] ! replace(., "(\d+)", "[$1]"), tokenize(normalize-space(string((//text())[1])), "\s")
+//@*[matches(., "^[a-z]+$", "i")] ! (replace(., "^(.)(.*)$", "$2$1"), replace(., "[aeiou]", "_", "i"), matches(., "(.)\1")), tokenize(string-join(//@*, ","), ",\s*")[position() le 20]
+(//*[not(*)])[position() le 5] ! analyze-string(string(.), "(\p{L})(\p{L}*)"), (//@*)[position() le 5] ! analyze-string(., "[\d.]+|\s+")

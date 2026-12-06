@@ -359,6 +359,157 @@ static Xp3Result *expected_value(XMQNode *a, Verdict *v)
 
 static bool check(XMQNode *a, Outcome *o, Verdict *v);
 
+// assert-xml ////////////////////////////////////////////////////////////////////////////
+
+typedef struct
+{
+    char *s;
+    size_t n, cap;
+} Buf;
+
+static void buf_add(Buf *b, const char *s)
+{
+    size_t len = strlen(s);
+    if (b->n + len + 1 > b->cap)
+    {
+        while (b->n + len + 1 > b->cap) b->cap = b->cap ? b->cap * 2 : 256;
+        b->s = (char*)realloc(b->s, b->cap);
+    }
+    memcpy(b->s + b->n, s, len + 1);
+    b->n += len;
+}
+
+static void buf_escaped(Buf *b, const char *s)
+{
+    for (; *s; s++)
+    {
+        char t[2] = { *s, 0 };
+        buf_add(b, *s == '<' ? "&lt;" : *s == '&' ? "&amp;" : *s == '"' ? "&quot;" : t);
+    }
+}
+
+static int compare_strings(const void *a, const void *b)
+{
+    return strcmp(*(char *const*)a, *(char *const*)b);
+}
+
+/** A canonical text of the node that ignores prefixes and namespace declarations, names
+    are Q{uri}local and the attributes are sorted, adjacent text is one text. */
+static void canonical_node(Buf *b, XMQNode *n)
+{
+    switch (xml_node_kind(n))
+    {
+    case XML_DOM_DOCUMENT:
+        for (XMQNode *k = xml_node_first_child(n); k; k = xml_node_next(k)) canonical_node(b, k);
+        break;
+    case XML_DOM_ELEMENT:
+    {
+        const char *uri = xml_node_ns_uri(n);
+        buf_add(b, "<Q{");
+        buf_add(b, uri ? uri : "");
+        buf_add(b, "}");
+        buf_add(b, xml_node_name(n));
+        char *attrs[256];
+        size_t na = 0;
+        for (XMQAttr *at = xml_node_first_attr(n); at && na < 256; at = xml_attr_next(at))
+        {
+            XMQNode *an = xml_attr_node(at);
+            Buf ab = { NULL, 0, 0 };
+            const char *auri = xml_node_ns_uri(an);
+            buf_add(&ab, " Q{");
+            buf_add(&ab, auri ? auri : "");
+            buf_add(&ab, "}");
+            buf_add(&ab, xml_attr_name(at));
+            buf_add(&ab, "=\"");
+            char *value = xml_node_string_value(an);
+            buf_escaped(&ab, value ? value : "");
+            free(value);
+            buf_add(&ab, "\"");
+            attrs[na++] = ab.s;
+        }
+        qsort(attrs, na, sizeof(char*), compare_strings);
+        for (size_t i = 0; i < na; i++)
+        {
+            buf_add(b, attrs[i]);
+            free(attrs[i]);
+        }
+        buf_add(b, ">");
+        for (XMQNode *k = xml_node_first_child(n); k; k = xml_node_next(k)) canonical_node(b, k);
+        buf_add(b, "</>");
+        break;
+    }
+    case XML_DOM_TEXT:
+    case XML_DOM_CDATA:
+        buf_escaped(b, xml_node_content(n) ? xml_node_content(n) : "");
+        break;
+    case XML_DOM_COMMENT:
+        buf_add(b, "<!--");
+        buf_add(b, xml_node_content(n) ? xml_node_content(n) : "");
+        buf_add(b, "-->");
+        break;
+    case XML_DOM_PI:
+        buf_add(b, "<?");
+        buf_add(b, xml_node_name(n));
+        buf_add(b, " ");
+        buf_add(b, xml_node_content(n) ? xml_node_content(n) : "");
+        buf_add(b, "?>");
+        break;
+    default:
+        break;
+    }
+}
+
+/** assert-xml: the result serialized is the expected xml, compared as canonical texts. */
+static bool check_xml(XMQNode *a, Outcome *o, Verdict *v)
+{
+    char *want = text(a);
+    const char *file = attr(a, "file");
+    if (file)
+    {
+        set_verdict(v, "NOTIMPL", "assert-xml with a file%s%s", NULL, NULL);
+        free(want);
+        return false;
+    }
+    Buf got = { NULL, 0, 0 };
+    buf_add(&got, "");
+    Xp3Result *r = o->result;
+    for (size_t i = 0; i < xp3_result_size(r); i++)
+    {
+        XMQNode *n = xp3_result_node(r, i);
+        if (n) canonical_node(&got, n);
+        else
+        {
+            if (i > 0 && !xp3_result_node(r, i - 1)) buf_add(&got, " ");
+            buf_escaped(&got, xp3_result_string(r, i));
+        }
+    }
+    // The expected value is a sequence of nodes, parsed inside a wrapper element.
+    size_t n = strlen(want) + 32;
+    char *wrapped = (char*)malloc(n);
+    snprintf(wrapped, n, "<qt3-wrap>%s</qt3-wrap>", want);
+    XMQDoc *doc = xmqNewDoc().doc;
+    bool ok = false;
+    if (!xmqParseBufferWithType(doc, wrapped, NULL, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE))
+    {
+        set_verdict(v, "FAIL", "the expected xml does not parse: %s%s", want, NULL);
+    }
+    else
+    {
+        Buf exp = { NULL, 0, 0 };
+        buf_add(&exp, "");
+        XMQNode *w = xml_dom_root_element(xmq_get_dom(doc));
+        for (XMQNode *k = xml_node_first_child(w); k; k = xml_node_next(k)) canonical_node(&exp, k);
+        ok = !strcmp(exp.s, got.s);
+        if (!ok) set_verdict(v, "FAIL", "expected xml %s got %s", exp.s, got.s);
+        free(exp.s);
+    }
+    xmqFreeDoc(doc);
+    free(wrapped);
+    free(got.s);
+    free(want);
+    return ok;
+}
+
 /** Evaluate before (the test) after, eg ( test ) instance of xs:int, which must give one
     boolean. Returns 1 or 0, or -1 with the verdict set when it fails. */
 static int evaluate_around(Outcome *o, const char *before, const char *after, Verdict *v)
@@ -541,6 +692,7 @@ static bool check_value(XMQNode *a, Outcome *o, Verdict *v)
         free(want);
         return holds == 1;
     }
+    if (!strcmp(name, "assert-xml")) return check_xml(a, o, v);
     if (!strcmp(name, "assert-type"))
     {
         // (test) instance of the sequence type.

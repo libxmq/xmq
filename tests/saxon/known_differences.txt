@@ -44,3 +44,7 @@ select3/select3_005_dates.xml | sum((xs:yearMonthDuration("P1Y"), xs:dayTimeDura
 # F&O 3.1 map:merge: a duplicates option that is not a permitted value is FOJS0005, Saxon
 # gives XPTY0004.
 select3/select3_006_functions.xml | map:merge((), map { "duplicates": "other" })
+
+# The regular expressions of select3 backtrack and give up after 50 million steps
+# (XPDY0130, see TODO.md), Saxon answers.
+select3/select3_007_regex.xml | matches(string-join((1 to 30) ! "a"), "^(a*)*b$")

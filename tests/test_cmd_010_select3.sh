@@ -40,8 +40,8 @@ echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
 
-check "not implemented yet" 1 'xmq: select3 does not implement the function fn:matches#2 yet' \
-      $OUTPUT/doc.xml select3 'matches("a", "a")' to-xml
+check "not implemented yet" 1 'xmq: select3 does not implement the function fn:format-number#2 yet' \
+      $OUTPUT/doc.xml select3 'format-number(1, "0")' to-xml
 
 check "a map in the result" 1 'xmq: select3 cannot put a map in the result' \
       $OUTPUT/doc.xml select3 'map { 1: 2 }' to-xml
@@ -60,10 +60,10 @@ Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is
 document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
 atomic types, cast, castable, instance of, treat, the xs: constructor functions,
 for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings
-(without regex), numbers, math, aggregates, QNames, nodes, dates, times and
+(with regex), numbers, math, aggregates, QNames, nodes, dates, times and
 durations. Inline functions, function references, maps, arrays, the lookup ? and the
 map, array and higher order functions work, but the result cannot hold a map, an
-array or a function. Regex, formatting, normalize-unicode and the uri and doc
+array or a function. Formatting, normalize-unicode and the uri and doc
 functions give "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]

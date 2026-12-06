@@ -1,18 +1,6 @@
 # The QT3 cases of tests/qt3/test_sets.txt that do not pass yet, grouped by the reason.
 # tests/test_qt3.sh fails when a listed case passes: then remove its line.
 
-# Functions not implemented yet: fn:analyze-string.
-fn-function-lookup fn-function-lookup-159
-fn-function-lookup fn-function-lookup-160
-fn-function-lookup fn-function-lookup-161
-fn-function-lookup fn-function-lookup-162
-fn-function-arity fn-function-arity-008
-fn-function-name fn-function-name-008
-prod-NamedFunctionRef function-literal-159
-prod-NamedFunctionRef function-literal-160
-prod-NamedFunctionRef function-literal-161
-prod-NamedFunctionRef function-literal-162
-
 # Functions not implemented yet: fn:available-environment-variables.
 fn-function-lookup fn-function-lookup-391
 fn-function-lookup fn-function-lookup-392
@@ -67,6 +55,10 @@ prod-NamedFunctionRef function-literal-243
 prod-NamedFunctionRef function-literal-244
 
 # Functions not implemented yet: fn:format-dateTime.
+prod-FunctionCall K-FunctionCallExpr-18
+prod-FunctionCall K-FunctionCallExpr-19
+prod-FunctionCall K-FunctionCallExpr-20
+prod-FunctionCall K-FunctionCallExpr-21
 fn-function-lookup fn-function-lookup-237
 fn-function-lookup fn-function-lookup-238
 fn-function-lookup fn-function-lookup-239
@@ -99,6 +91,8 @@ prod-NamedFunctionRef function-literal-060
 prod-NamedFunctionRef function-literal-064
 
 # Functions not implemented yet: fn:format-time.
+prod-FunctionCall K-FunctionCallExpr-16a
+prod-FunctionCall K-FunctionCallExpr-17a
 fn-function-lookup fn-function-lookup-245
 fn-function-lookup fn-function-lookup-246
 fn-function-lookup fn-function-lookup-247
@@ -123,38 +117,13 @@ fn-function-lookup fn-function-lookup-761
 fn-function-lookup fn-function-lookup-762
 fn-function-lookup fn-function-lookup-764
 
-# Functions not implemented yet: fn:matches.
-prod-FunctionCall K-FunctionCallExpr-16a
-prod-FunctionCall K-FunctionCallExpr-17a
-prod-FunctionCall K-FunctionCallExpr-18
-prod-FunctionCall K-FunctionCallExpr-19
-prod-FunctionCall K-FunctionCallExpr-20
-prod-FunctionCall K-FunctionCallExpr-21
-fn-string-join fn-string-join-29
-fn-generate-id generate-id-001
-fn-generate-id generate-id-002
-fn-generate-id generate-id-003
-fn-generate-id generate-id-004
-fn-generate-id generate-id-005
-fn-generate-id generate-id-006
-fn-generate-id generate-id-019
-fn-function-lookup fn-function-lookup-147
-fn-function-lookup fn-function-lookup-148
-fn-function-lookup fn-function-lookup-149
-fn-function-lookup fn-function-lookup-150
-prod-NamedFunctionRef function-literal-147
-prod-NamedFunctionRef function-literal-148
-prod-NamedFunctionRef function-literal-149
-prod-NamedFunctionRef function-literal-150
-misc-HigherOrderFunctions xqhof10
-misc-HigherOrderFunctions xqhof12
-
 # Functions not implemented yet: fn:normalize-unicode.
 fn-codepoint-equal fn-codepoint-equal-22
 fn-function-lookup fn-function-lookup-117
 fn-function-lookup fn-function-lookup-118
 fn-function-lookup fn-function-lookup-119
 fn-function-lookup fn-function-lookup-120
+prod-ArrowPostfix ArrowPostfix-015
 prod-NamedFunctionRef function-literal-117
 prod-NamedFunctionRef function-literal-118
 prod-NamedFunctionRef function-literal-119
@@ -190,16 +159,6 @@ fn-function-lookup fn-function-lookup-756
 fn-function-lookup fn-function-lookup-757
 fn-function-lookup fn-function-lookup-758
 
-# Functions not implemented yet: fn:replace.
-fn-function-lookup fn-function-lookup-151
-fn-function-lookup fn-function-lookup-152
-fn-function-lookup fn-function-lookup-153
-fn-function-lookup fn-function-lookup-154
-prod-NamedFunctionRef function-literal-151
-prod-NamedFunctionRef function-literal-152
-prod-NamedFunctionRef function-literal-153
-prod-NamedFunctionRef function-literal-154
-
 # Functions not implemented yet: fn:resolve-uri.
 fn-function-lookup fn-function-lookup-163
 fn-function-lookup fn-function-lookup-164
@@ -223,36 +182,6 @@ prod-NamedFunctionRef function-literal-400
 # Functions not implemented yet: fn:static-base-uri.
 fn-function-lookup fn-function-lookup-415
 prod-NamedFunctionRef function-literal-415
-
-# Functions not implemented yet: fn:tokenize.
-fn-function-lookup fn-function-lookup-155
-fn-function-lookup fn-function-lookup-156
-fn-function-lookup fn-function-lookup-157
-fn-function-lookup fn-function-lookup-158
-fn-function-lookup fn-function-lookup-752
-fn-function-lookup fn-function-lookup-753
-array-filter array-filter-002
-array-for-each array-for-each-002
-array-for-each array-for-each-003
-array-sort array-sort-012
-array-sort array-sort-012a
-prod-ArrowPostfix ArrowPostfix-003
-prod-ArrowPostfix ArrowPostfix-004
-prod-ArrowPostfix ArrowPostfix-005
-prod-ArrowPostfix ArrowPostfix-006
-prod-ArrowPostfix ArrowPostfix-015
-prod-ArrowPostfix ArrowPostfix-027
-prod-ArrowPostfix ArrowPostfix-028
-prod-ArrowPostfix ArrowPostfix-029
-prod-ArrowPostfix ArrowPostfix-030
-prod-ArrowPostfix ArrowPostfix-032
-prod-ArrowPostfix ArrowPostfix-101
-prod-NamedFunctionRef function-literal-155
-prod-NamedFunctionRef function-literal-155a
-prod-NamedFunctionRef function-literal-156
-prod-NamedFunctionRef function-literal-156a
-prod-NamedFunctionRef function-literal-157
-prod-NamedFunctionRef function-literal-158
 
 # Functions not implemented yet: fn:transform.
 fn-function-lookup fn-function-lookup-765
@@ -282,13 +211,12 @@ fn-function-lookup fn-function-lookup-375
 prod-NamedFunctionRef function-literal-373
 prod-NamedFunctionRef function-literal-375
 
-# The assertion assert-xml.
-prod-ForClause ForExpr007
+# Assert-xml with a file.
 prod-ForClause ForExpr013
-prod-ForClause ForExpr016
-prod-ForClause ForExpr025
-fn-root fn-root-14
-fn-root fn-root-15
+
+# The Unicode tables of xml_unicode (Unicode 4.0.1 from libxml2) used by the regular expressions: the large ranges (CJK, Hangul) only have their first and last character, and newer blocks like IsEmoticons are missing.
+fn-matches.re re00984
+fn-replace fn-replace-58
 
 # The default element namespace.
 prod-CastExpr K2-SeqExprCast-201

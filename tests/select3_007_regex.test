@@ -1,0 +1,55 @@
+INPUT
+<r><s>The cat sat on the mat.</s><d>2026-12-06</d></r>
+END
+# fn:matches, the anchors, the flags and the character classes.
+matches(/r/s, "cat"), matches(/r/s, "^cat"), matches(/r/s, "^The.*\.$"), matches((), "a")
+=> 'true' ' false' ' true' ' false'
+matches("abc", "^[a-c]+$"), matches("a-b", "^[a\-b]+$"), matches("Ab", "^[^a-z][a-z]$"), matches("é1", "^\p{L}\p{Nd}$")
+=> 'true' ' true' ' true' ' true'
+matches("Hello", "hello", "i"), matches(codepoints-to-string(8490), "k", "i"), matches("a+", "a+", "q"), matches("a.b", ".", "q"), matches("a b", "a b", "x"), matches("a b", "a\s b", "x")
+=> 'true' ' true' ' true' ' true' ' false' ' true'
+matches(codepoints-to-string((97, 10, 98)), "a.b"), matches(codepoints-to-string((97, 10, 98)), "a.b", "s"), matches(codepoints-to-string((97, 10, 98)), "^b$", "m")
+=> 'false' ' true' ' true'
+matches("aaa", "a{2,3}"), matches("abab", "^(ab){2}$"), matches("aXa", "^(a)X\1$"), matches("abcabc", "^(?:abc){2}$")
+=> 'true' ' true' ' true' ' true'
+matches("a", "[a-z-[aeiou]]"), matches("b", "[a-z-[aeiou]]"), matches("x", "\p{IsBasicLatin}"), matches("\i", "^\\i$")
+=> 'false' ' true' ' true' ' true'
+matches("a", "(")
+=> ERROR XPath error : FORX0002 invalid regular expression "(": missing ) at offset 1
+matches("a", "a", "g")
+=> ERROR XPath error : FORX0001 invalid flag g
+matches("a", "\p{Foo}")
+=> ERROR XPath error : FORX0002 invalid regular expression "\p{Foo}": unknown character category Foo at offset 7
+matches(string-join((1 to 30) ! "a"), "^(a*)*b$")
+=> ERROR XPath error : XPDY0130 the regular expression needs more than 50000000 steps of backtracking
+# fn:replace.
+replace("The cat sat", "at", "og"), replace("abc", "(a)(b)", "$2$1"), replace("aaa", "a+?", "-"), replace("abcd", "(?:b)(c)", "[$1]")
+=> 'The cog sog' ' bac' ' ---' ' a[c]d'
+replace("a.b.c", ".", "-", "q"), replace("abc", "B", "x", "i"), replace("2026-12-06", "(\d+)-(\d+)-(\d+)", "$3/$2/$1"), replace("a$b", "\$", "\\")
+=> 'a-b-c' ' axc' ' 06/12/2026' ' a\b'
+replace("abc", "b", "$")
+=> ERROR XPath error : FORX0004 in the replacement string $ must be followed by a digit
+replace("abc", "x*", "-")
+=> ERROR XPath error : FORX0003 the regular expression "x*" of fn:replace matches the empty string
+replace("aaa", "a*?", "-")
+=> ERROR XPath error : FORX0003 the regular expression "a*?" of fn:replace matches the empty string
+replace("abc", "(b)", "$12")
+=> 'ab2c'
+# fn:tokenize.
+tokenize("  a  b c "), tokenize("a,b,,c", ","), tokenize("a1b22c", "\d+"), tokenize("", ",")
+=> 'a' ' b' ' c' ' a' ' b' ' ' ' c' ' a' ' b' ' c'
+tokenize("abc", "x*")
+=> ERROR XPath error : FORX0003 the regular expression "x*" of fn:tokenize matches the empty string
+tokenize("abc", "")
+=> ERROR XPath error : FORX0003 the regular expression "" of fn:tokenize matches the empty string
+# fn:analyze-string.
+analyze-string(/r/s, "(c)(a)t")
+=> analyze-string-result(xmlns=http://www.w3.org/2005/xpath-functions){non-match='The 'match{group(nr=1)=c group(nr=2)=a't'}non-match=' sat on the mat.'}
+analyze-string("a1b", "\d")
+=> analyze-string-result(xmlns=http://www.w3.org/2005/xpath-functions){non-match=a match=1 non-match=b}
+analyze-string("2026-12-06", "(\d+)-((\d+)-(\d+))")
+=> analyze-string-result(xmlns=http://www.w3.org/2005/xpath-functions){match{group(nr=1)=2026'-'group(nr=2){group(nr=3)=12'-'group(nr=4)=06}}}
+analyze-string("", "a")
+=> analyze-string-result(xmlns=http://www.w3.org/2005/xpath-functions)
+analyze-string("abc", "x*")
+=> ERROR XPath error : FORX0003 the regular expression "x*" of fn:analyze-string matches the empty string

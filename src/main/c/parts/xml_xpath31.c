@@ -14,6 +14,7 @@
 #include"xml_xpath31_decimal.h"
 #include"xml_xpath31_case.h"
 #include"xml_xpath31_datetime.h"
+#include"xml_xpath31_regex.h"
 #include"xmq_internals.h"
 
 #include<math.h>
@@ -333,6 +334,8 @@ typedef enum
     XP3_FN_ARRAY_REMOVE, XP3_FN_ARRAY_INSERT_BEFORE, XP3_FN_ARRAY_HEAD, XP3_FN_ARRAY_TAIL, XP3_FN_ARRAY_REVERSE,
     XP3_FN_ARRAY_JOIN, XP3_FN_ARRAY_FOR_EACH, XP3_FN_ARRAY_FILTER, XP3_FN_ARRAY_FOLD_LEFT,
     XP3_FN_ARRAY_FOLD_RIGHT, XP3_FN_ARRAY_FOR_EACH_PAIR, XP3_FN_ARRAY_SORT, XP3_FN_ARRAY_FLATTEN,
+    // Regular expressions, xp3_eval_regex_function.
+    XP3_FN_MATCHES, XP3_FN_REPLACE, XP3_FN_TOKENIZE, XP3_FN_ANALYZE_STRING,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -434,6 +437,12 @@ typedef struct Xp3Fn
     size_t num_args;
 } Xp3Fn;
 
+typedef struct Xp3CompiledRegex
+{
+    const char *pattern, *flags;
+    Xp3Regex *re;
+} Xp3CompiledRegex;
+
 // A function body while it is built: its variables start at base in the scope.
 typedef struct
 {
@@ -456,6 +465,14 @@ typedef struct
     size_t num_slots;   // The most variables in scope at the same time.
     Xp3Seq *vars;       // The values of the slots while evaluating.
     Xp3Seq *closure;    // The captured variables of the inline function being evaluated.
+    // The regular expressions compiled so far, freed with the arena.
+    struct Xp3CompiledRegex *regexes;
+    size_t num_regexes, cap_regexes;
+    // The nodes made by the evaluation (fn:analyze-string): a document that owns them and
+    // the parentless roots, given to the result or freed on an error.
+    XmlDom *constructed;
+    XMQNode **roots;
+    size_t num_roots, cap_roots;
     // The inline functions being built, innermost last.
     Xp3BuildFrame *frames;
     size_t num_frames, cap_frames;
@@ -1979,7 +1996,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "adjust-date-to-timezone", "12", XP3_FN_ADJUST_DATE_TO_TIMEZONE },
     { "adjust-dateTime-to-timezone", "12", XP3_FN_ADJUST_DATETIME_TO_TIMEZONE },
     { "adjust-time-to-timezone", "12", XP3_FN_ADJUST_TIME_TO_TIMEZONE },
-    { "analyze-string", "23", XP3_FN_NONE },
+    { "analyze-string", "23", XP3_FN_ANALYZE_STRING },
     { "apply", "2", XP3_FN_APPLY },
     { "available-environment-variables", "0", XP3_FN_NONE },
     { "avg", "1", XP3_FN_AVG },
@@ -2056,7 +2073,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "local-name", "01", XP3_FN_LOCAL_NAME },
     { "local-name-from-QName", "1", XP3_FN_LOCAL_NAME_FROM_QNAME },
     { "lower-case", "1", XP3_FN_LOWER_CASE },
-    { "matches", "23", XP3_FN_NONE },
+    { "matches", "23", XP3_FN_MATCHES },
     { "max", "12", XP3_FN_MAX },
     { "min", "12", XP3_FN_MIN },
     { "minutes-from-dateTime", "1", XP3_FN_MINUTES_FROM_DATETIME },
@@ -2087,7 +2104,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "QName", "2", XP3_FN_QNAME },
     { "random-number-generator", "01", XP3_FN_NONE },
     { "remove", "2", XP3_FN_REMOVE },
-    { "replace", "34", XP3_FN_NONE },
+    { "replace", "34", XP3_FN_REPLACE },
     { "resolve-QName", "2", XP3_FN_RESOLVE_QNAME },
     { "resolve-uri", "12", XP3_FN_NONE },
     { "reverse", "1", XP3_FN_REVERSE },
@@ -2114,7 +2131,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "timezone-from-date", "1", XP3_FN_TIMEZONE_FROM_DATE },
     { "timezone-from-dateTime", "1", XP3_FN_TIMEZONE_FROM_DATETIME },
     { "timezone-from-time", "1", XP3_FN_TIMEZONE_FROM_TIME },
-    { "tokenize", "123", XP3_FN_NONE },
+    { "tokenize", "123", XP3_FN_TOKENIZE },
     { "trace", "12", XP3_FN_TRACE },
     { "transform", "1", XP3_FN_NONE },
     { "translate", "3", XP3_FN_TRANSLATE },
@@ -6482,8 +6499,321 @@ static Xp3Seq xp3_eval_hof_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+// Regular expressions ///////////////////////////////////////////////////////////////////
+
+/** The compiled expression of the pattern and flags, compiled once per evaluation. Raises
+    FORX0001 for invalid flags and FORX0002 for an invalid expression. */
+static Xp3Regex *xp3_regex(Xp3Ctx *c, const char *pattern, const char *flags)
+{
+    for (size_t i = 0; i < c->num_regexes; i++)
+    {
+        if (!strcmp(c->regexes[i].pattern, pattern) && !strcmp(c->regexes[i].flags, flags)) return c->regexes[i].re;
+    }
+    Xp3RegexStatus status;
+    char msg[256];
+    Xp3Regex *re = xp3_regex_compile(pattern, flags, 0, &status, msg, sizeof(msg));
+    if (!re)
+    {
+        if (status == XP3_RE_BAD_FLAGS) xp3_raise(c, "FORX0001", "%s", msg);
+        if (status == XP3_RE_LIMIT) xp3_raise(c, "XPDY0130", "%s", msg);
+        if (status == XP3_RE_MEMORY) xp3_raise(c, "XPDY0130", "out of memory");
+        xp3_raise(c, "FORX0002", "invalid regular expression \"%s\": %s", pattern, msg);
+    }
+    if (c->num_regexes == c->cap_regexes)
+    {
+        size_t cap = c->cap_regexes ? c->cap_regexes * 2 : 8;
+        Xp3CompiledRegex *r = (Xp3CompiledRegex*)realloc(c->regexes, cap * sizeof(Xp3CompiledRegex));
+        if (!r)
+        {
+            xp3_regex_free(re);
+            xp3_raise(c, "XPDY0130", "out of memory");
+        }
+        c->regexes = r;
+        c->cap_regexes = cap;
+    }
+    c->regexes[c->num_regexes].pattern = pattern;
+    c->regexes[c->num_regexes].flags = flags;
+    c->regexes[c->num_regexes].re = re;
+    c->num_regexes++;
+    return re;
+}
+
+/** The bytes of the UTF-8 character at s. */
+static size_t xp3_utf8_char_length(const char *s)
+{
+    size_t n = 1;
+    while (s[n] && ((unsigned char)s[n] & 0xC0) == 0x80) n++;
+    return n;
+}
+
+static void xp3_free_regexes(Xp3Ctx *c)
+{
+    for (size_t i = 0; i < c->num_regexes; i++) xp3_regex_free(c->regexes[i].re);
+    free(c->regexes);
+    c->regexes = NULL;
+    c->num_regexes = c->cap_regexes = 0;
+}
+
+/** The next match at or after start, false when there is none; groups has room for the groups. */
+static bool xp3_regex_next(Xp3Ctx *c, Xp3Regex *re, const char *s, size_t len, size_t start, long *groups)
+{
+    Xp3RegexStatus status;
+    int r = xp3_regex_search(re, s, len, start, groups, &status);
+    if (r < 0)
+    {
+        if (status == XP3_RE_MEMORY) xp3_raise(c, "XPDY0130", "out of memory");
+        xp3_raise(c, "XPDY0130", "the regular expression needs more than %d steps of backtracking", XP3_RE_MAX_STEPS);
+    }
+    return r == 1;
+}
+
+/** FORX0003 when the expression matches the empty string, for replace, tokenize and
+    analyze-string. */
+static void xp3_regex_not_empty(Xp3Ctx *c, Xp3Ast *a, Xp3Regex *re, const char *pattern)
+{
+    Xp3RegexStatus status;
+    if (xp3_regex_matches_empty(re, &status)) xp3_raise(c, "FORX0003", "the regular expression \"%s\" of fn:%s matches the empty string", pattern, a->local);
+    if (status != XP3_RE_OK) xp3_raise(c, "XPDY0130", "the regular expression needs too many steps of backtracking");
+}
+
+static long *xp3_regex_groups(Xp3Ctx *c, Xp3Regex *re)
+{
+    return (long*)xp3_alloc(c, 2 * (xp3_regex_num_groups(re) + 1) * sizeof(long));
+}
+
+/** Append the replacement of fn:replace for the match in groups: $N is group N, \$ and \\
+    are $ and \. FORX0004 for any other $ or \. With literal (the flag q) as is. */
+static void xp3_append_replacement(Xp3Ctx *c, Xp3StrBuf *b, const char *repl, bool literal, const char *s, long *groups, size_t num_groups)
+{
+    if (literal)
+    {
+        xp3_sb_str(c, b, repl);
+        return;
+    }
+    for (const char *p = repl; *p; p++)
+    {
+        if (*p == '\\')
+        {
+            if (p[1] != '\\' && p[1] != '$') xp3_raise(c, "FORX0004", "in the replacement string \\ must be followed by \\ or $%s", "");
+            xp3_sb_add(c, b, ++p, 1);
+        }
+        else if (*p == '$')
+        {
+            if (!(p[1] >= '0' && p[1] <= '9')) xp3_raise(c, "FORX0004", "in the replacement string $ must be followed by a digit%s", "");
+            // The digits after $ form N, while N is above both the groups and 9 the last
+            // digit is taken as a character.
+            const char *d = p + 1;
+            size_t nd = 0;
+            while (d[nd] >= '0' && d[nd] <= '9') nd++;
+            size_t used = nd;
+            for (;;)
+            {
+                unsigned long n = 0;
+                bool big = false;
+                for (size_t i = 0; i < used; i++)
+                {
+                    n = n * 10 + (unsigned long)(d[i] - '0');
+                    if (n > 1000000) big = true;
+                }
+                if (big || (n > num_groups && n > 9 && used > 1))
+                {
+                    used--;
+                    continue;
+                }
+                if (n <= num_groups && groups[2 * n] >= 0) xp3_sb_add(c, b, s + groups[2 * n], (size_t)(groups[2 * n + 1] - groups[2 * n]));
+                break;
+            }
+            p += used;
+        }
+        else xp3_sb_add(c, b, p, 1);
+    }
+}
+
+/** The document that holds the nodes made by the evaluation (fn:analyze-string). */
+static XmlDom *xp3_constructed_dom(Xp3Ctx *c)
+{
+    if (!c->constructed)
+    {
+        c->constructed = xml_dom_new();
+        if (!c->constructed) xp3_raise(c, "XPDY0130", "out of memory");
+    }
+    return c->constructed;
+}
+
+/** Keep a parentless node made by the evaluation, it is freed with the result. */
+static void xp3_keep_root(Xp3Ctx *c, XMQNode *n)
+{
+    if (c->num_roots == c->cap_roots)
+    {
+        size_t cap = c->cap_roots ? c->cap_roots * 2 : 8;
+        XMQNode **r = (XMQNode**)realloc(c->roots, cap * sizeof(XMQNode*));
+        if (!r)
+        {
+            xml_node_free(n);
+            xp3_raise(c, "XPDY0130", "out of memory");
+        }
+        c->roots = r;
+        c->cap_roots = cap;
+    }
+    c->roots[c->num_roots++] = n;
+}
+
+static void xp3_free_constructed(XMQNode **roots, size_t num_roots, XmlDom *dom)
+{
+    for (size_t i = 0; i < num_roots; i++) xml_node_free(roots[i]);
+    free(roots);
+    if (dom) xml_dom_free(dom);
+}
+
+static void xp3_append_text(XmlDom *dom, XMQNode *parent, const char *s, long from, long to)
+{
+    if (to > from) xml_node_append_child(parent, xml_node_new_text_len(dom, s + from, (size_t)(to - from)));
+}
+
+/** The content of a fn:match or fn:group from..to, with the groups inside the group
+    parent as fn:group elements. A group outside the range (the last iteration of an
+    enclosing repetition did not include it) is left out. */
+static void xp3_append_groups(Xp3Ctx *c, Xp3Regex *re, XmlNs *ns, XMQNode *parent, const char *s, long *groups,
+                              long from, long to, size_t parent_group)
+{
+    XmlDom *dom = c->constructed;
+    long at = from;
+    size_t num = xp3_regex_num_groups(re);
+    for (size_t g = parent_group + 1; g <= num; g++)
+    {
+        if (xp3_regex_group_parent(re, g) != parent_group) continue;
+        long gs = groups[2 * g], ge = groups[2 * g + 1];
+        if (gs < 0 || gs < at || ge > to) continue;
+        xp3_append_text(dom, parent, s, at, gs);
+        XMQNode *e = xml_node_new_element(dom, "group", ns);
+        xml_node_append_child(parent, e);
+        char nr[32];
+        snprintf(nr, sizeof(nr), "%zu", g);
+        xml_node_append_attr(e, "nr", NULL, nr);
+        xp3_append_groups(c, re, ns, e, s, groups, gs, ge, g);
+        at = ge;
+    }
+    xp3_append_text(dom, parent, s, at, to);
+}
+
+static Xp3Seq xp3_eval_regex_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    if (a->op == XP3_FN_TOKENIZE && a->num_kids == 1)
+    {
+        // tokenize($input) is tokenize(normalize-space($input), ' ').
+        Xp3Seq r = xp3_empty();
+        const char *in = xp3_arg_string(c, a, 0, f);
+        const char *p = in;
+        while (*p)
+        {
+            while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+            const char *start = p;
+            while (*p && !(*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
+            if (p > start) xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, start, (size_t)(p - start))));
+        }
+        return r;
+    }
+    const char *input = xp3_arg_string(c, a, 0, f);
+    const char *pattern = xp3_arg_string_one(c, a, 1, f);
+    size_t flags_arg = a->op == XP3_FN_REPLACE ? 3 : 2;
+    const char *flags = a->num_kids > flags_arg ? xp3_arg_string_one(c, a, flags_arg, f) : "";
+    const char *replacement = a->op == XP3_FN_REPLACE ? xp3_arg_string_one(c, a, 2, f) : NULL;
+    Xp3Regex *re = xp3_regex(c, pattern, flags);
+    size_t len = strlen(input);
+    long *groups = xp3_regex_groups(c, re);
+    switch (a->op)
+    {
+    case XP3_FN_MATCHES:
+        return xp3_seq1(c, xp3_boolean_item(xp3_regex_next(c, re, input, len, 0, groups)));
+    case XP3_FN_REPLACE:
+    {
+        xp3_regex_not_empty(c, a, re, pattern);
+        bool literal = strchr(flags, 'q') != NULL;
+        Xp3StrBuf b = { NULL, 0, 0 };
+        xp3_sb_add(c, &b, "", 0);
+        size_t at = 0;
+        while (at <= len && xp3_regex_next(c, re, input, len, at, groups))
+        {
+            xp3_sb_add(c, &b, input + at, (size_t)groups[0] - at);
+            xp3_append_replacement(c, &b, replacement, literal, input, groups, xp3_regex_num_groups(re));
+            at = (size_t)groups[1];
+            if (groups[1] == groups[0])
+            {
+                // An empty match in context, eg $ with the flag m, the next character is kept.
+                if (at >= len) break;
+                size_t n = xp3_utf8_char_length(input + at);
+                xp3_sb_add(c, &b, input + at, n);
+                at += n;
+            }
+        }
+        if (at < len) xp3_sb_add(c, &b, input + at, len - at);
+        return xp3_seq1(c, xp3_string_item(XP3_STRING, b.s));
+    }
+    case XP3_FN_TOKENIZE:
+    {
+        xp3_regex_not_empty(c, a, re, pattern);
+        Xp3Seq r = xp3_empty();
+        if (!len) return r;
+        size_t at = 0, from = 0;
+        while (at <= len && xp3_regex_next(c, re, input, len, at, groups))
+        {
+            if (groups[1] == groups[0])
+            {
+                if ((size_t)groups[1] >= len) break;
+                at = (size_t)groups[1] + xp3_utf8_char_length(input + groups[1]);
+                continue;
+            }
+            xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, input + from, (size_t)groups[0] - from)));
+            at = from = (size_t)groups[1];
+        }
+        xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, input + from, len - from)));
+        return r;
+    }
+    case XP3_FN_ANALYZE_STRING:
+    {
+        xp3_regex_not_empty(c, a, re, pattern);
+        XmlDom *dom = xp3_constructed_dom(c);
+        XMQNode *root = xml_node_new_element(dom, "analyze-string-result", NULL);
+        xp3_keep_root(c, root);
+        XmlNs *ns = xml_ns_declare(root, NULL, XP3_FN_NS);
+        xml_node_set_ns(root, ns);
+        size_t at = 0;
+        long from = 0;
+        while (at <= len && xp3_regex_next(c, re, input, len, at, groups))
+        {
+            if (groups[1] == groups[0])
+            {
+                if ((size_t)groups[1] >= len) break;
+                at = (size_t)groups[1] + xp3_utf8_char_length(input + groups[1]);
+                continue;
+            }
+            if (groups[0] > from)
+            {
+                XMQNode *nm = xml_node_new_element(dom, "non-match", ns);
+                xml_node_append_child(root, nm);
+                xp3_append_text(dom, nm, input, from, groups[0]);
+            }
+            XMQNode *m = xml_node_new_element(dom, "match", ns);
+            xml_node_append_child(root, m);
+            xp3_append_groups(c, re, ns, m, input, groups, groups[0], groups[1], 0);
+            at = (size_t)groups[1];
+            from = groups[1];
+        }
+        if ((size_t)from < len)
+        {
+            XMQNode *nm = xml_node_new_element(dom, "non-match", ns);
+            xml_node_append_child(root, nm);
+            xp3_append_text(dom, nm, input, from, (long)len);
+        }
+        return xp3_seq1(c, xp3_node_item(root));
+    }
+    }
+    return xp3_empty();
+}
+
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_MATCHES) return xp3_eval_regex_function(c, a, f);
     if (a->op >= XP3_FN_FOR_EACH) return xp3_eval_hof_function(c, a, f);
     if (a->op >= XP3_FN_DATETIME) return xp3_eval_date_function(c, a, f);
     if (a->op >= XP3_FN_QNAME) return xp3_eval_node_function(c, a, f);
@@ -6702,6 +7032,10 @@ struct Xp3Result
 {
     Xp3ResultItem *items;
     size_t size;
+    // The nodes made by the evaluation, see Xp3Ctx.
+    XmlDom *constructed;
+    XMQNode **roots;
+    size_t num_roots;
 };
 
 /** The implicit timezone of the environment and the current dateTime. */
@@ -6876,6 +7210,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
             free(result);
         }
         xmqFreeDoc(tree);
+        xp3_free_regexes(c);
+        xp3_free_constructed(c->roots, c->num_roots, c->constructed);
         xp3_free_blocks(c);
         return NULL;
     }
@@ -6920,7 +7256,11 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         }
         result->size = i + 1;
     }
+    result->constructed = c->constructed;
+    result->roots = c->roots;
+    result->num_roots = c->num_roots;
     xmqFreeDoc(tree);
+    xp3_free_regexes(c);
     xp3_free_blocks(c);
     return result;
 }
@@ -6950,6 +7290,7 @@ void xp3_result_free(Xp3Result *r)
     if (!r) return;
     for (size_t i = 0; i < r->size; i++) free(r->items[i].string);
     free(r->items);
+    xp3_free_constructed(r->roots, r->num_roots, r->constructed);
     free(r);
 }
 
