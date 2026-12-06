@@ -389,3 +389,9 @@ expected values of assert-eq and assert-deep-eq. Run by `make test_qt3`, not by 
 
 A coefficient in two uint64 (38 digits), a sign and a scale (0 for xs:integer), in portable
 C without __int128, which gcc lacks on 32 bit targets: it builds for i386, wasm32 and C++.
+
+## D81 2026-12-06 select3 dates have nine digit years and nanoseconds
+
+Years in an int64 limited to nine digits, XSD 1.1 numbering (year 0 is 1 BCE), seconds kept
+to nanoseconds, more digits are truncated. Saxon's xs:dateTimeStamp for an xs:dateTime is
+counted as INTEGRAL by tests/saxon/compare.py.
