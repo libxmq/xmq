@@ -631,24 +631,22 @@ and the Java class `Xsd10Regexp` in the `xsd10` package. The rename touches the 
 parts, `scripts/build_xmq_from_parts.sh`, the include list of `src/main/c/xmq.c`,
 `tests/xml_diff/xml_regexp_diff.c` and `tests/xml_diff/run.sh`, and `dist/xmq.c`.
 
-## The regular expressions of select3 use the Unicode 4.0.1 tables of libxml2
+## The blocks of the select3 regular expressions are those of Unicode 4.0.1
 
-`xml_xpath31_regex` takes the categories (`\p{Lu}`, `\w`...) and blocks (`\p{IsGreek}`)
-from `xml_unicode`, the tables that libxml2 generated from Unicode 4.0.1. The large
-ranges of CJK ideographs and Hangul syllables hold only their first and last character
-there, and blocks added after 4.0.1 are unknown names, which is FORX0002:
+`xml_xpath31_regex` takes the categories (`\p{Lu}`, `\d`, `\w`) from the Unicode tables
+of text.c, which the ixml engine uses too, but the blocks (`\p{IsGreek}`) from
+`xml_unicode`, the tables that libxml2 generated from Unicode 4.0.1. Blocks added after
+4.0.1 are unknown names, which is FORX0002:
 
 ```
-xmq -i 'r' select3 'matches(codepoints-to-string(13314), "\w")'
-false
 xmq -i 'r' select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}")'
 XPath error : FORX0002 invalid regular expression "\p{IsEmoticons}": unknown block IsEmoticons at offset 15
 ```
 
-Two QT3 cases (re00984 and fn-replace-58 in tests/qt3/known_failures.txt). The XSD
-validation must keep the libxml2 tables (its differential test compares with libxml2),
-so a fix generates newer tables for xml_xpath31_regex only, like
-`scripts/generate_xml_xpath31_case_tables.py` does for the case mappings.
+One QT3 case (fn-replace-58 in tests/qt3/known_failures.txt). The XSD validation must
+keep the libxml2 blocks (its differential test compares with libxml2), so a fix generates
+the blocks of Blocks.txt for xml_xpath31_regex only, next to the categories of text.c
+(`make generate_categories`).
 
 ## The regular expressions of select3 give up after 50 million steps
 

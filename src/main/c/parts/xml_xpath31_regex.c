@@ -6,6 +6,7 @@
 #include"xml_xpath31_case.h"
 #include"xml_unicode.h"
 #include"xml_chars.h"
+#include"text.h"
 
 #include<stdint.h>
 #include<stdio.h>
@@ -18,6 +19,8 @@
 #define XP3_RE_MAX_PROGRAM 1000000
 // A larger count of a quantifier {n,m} is a counted loop instead of copies of the operand.
 #define XP3_RE_MAX_COPIES 16
+// The most category tables of an item: \w is P, Z and C, that is 15 categories.
+#define XP3_RE_MAX_PARTS 16
 // Counts above this are taken as this, no string is that long.
 #define XP3_RE_HUGE_COUNT 1000000000000000L
 
@@ -38,9 +41,9 @@ typedef enum
     XP3_RE_ITEM_SPACE,    // \s
     XP3_RE_ITEM_INITNAME, // \i
     XP3_RE_ITEM_NAMECHAR, // \c
-    XP3_RE_ITEM_DIGIT,    // \d
-    XP3_RE_ITEM_WORD,     // \w
-    XP3_RE_ITEM_CATEGORY, // \p{Lu}, cat is the index in xp3_re_categories.
+    XP3_RE_ITEM_DIGIT,    // \d, the parts are Nd.
+    XP3_RE_ITEM_WORD,     // \w, a character in none of the parts P, Z and C.
+    XP3_RE_ITEM_CATEGORY, // \p{Lu}, a character in one of the parts.
     XP3_RE_ITEM_BLOCK,    // \p{IsBasicLatin}
 } Xp3ReItemKind;
 
@@ -49,8 +52,12 @@ typedef struct
     int kind;
     bool neg;            // \S \I \C \D \W \P{..}
     uint32_t lo, hi;
-    int cat;
     const char *block;
+    // The Unicode categories of text.c (the tables of the ixml engine) of \p{..}, \d and
+    // \w, looked up when the expression is compiled.
+    int num_parts;
+    UnicodeCategoryRange *parts[XP3_RE_MAX_PARTS];
+    size_t part_lens[XP3_RE_MAX_PARTS];
 } Xp3ReItem;
 
 /* [items] or [^items], with an optional subtraction -[sub]. */
@@ -62,32 +69,29 @@ typedef struct Xp3ReSet
     struct Xp3ReSet *sub;
 } Xp3ReSet;
 
-typedef int (*Xp3ReCatFunc)(int code);
-
-typedef struct
+/** Add the tables of the category (eg Lu, or L for Lu Ll Lt Lm Lo) to the item, false
+    when there is no such category. */
+static bool xp3_re_add_category(Xp3ReItem *it, const char *name)
 {
-    const char *name;
-    Xp3ReCatFunc fn;   // NULL for Cn, which xml_unicode does not have.
-} Xp3ReCategory;
+    const char **parts = unicode_lookup_category_parts(name);
+    if (!parts) return false;
+    for (; *parts; parts++)
+    {
+        UnicodeCategoryRange *r;
+        size_t n;
+        if (it->num_parts == XP3_RE_MAX_PARTS || !unicode_get_category_part(*parts, &r, &n)) return false;
+        it->parts[it->num_parts] = r;
+        it->part_lens[it->num_parts] = n;
+        it->num_parts++;
+    }
+    return true;
+}
 
-static const Xp3ReCategory xp3_re_categories[] =
+static bool xp3_re_in_parts(const Xp3ReItem *it, uint32_t c)
 {
-    { "L", xml_ucs_is_cat_l }, { "Lu", xml_ucs_is_cat_lu }, { "Ll", xml_ucs_is_cat_ll },
-    { "Lt", xml_ucs_is_cat_lt }, { "Lm", xml_ucs_is_cat_lm }, { "Lo", xml_ucs_is_cat_lo },
-    { "M", xml_ucs_is_cat_m }, { "Mn", xml_ucs_is_cat_mn }, { "Mc", xml_ucs_is_cat_mc },
-    { "Me", xml_ucs_is_cat_me }, { "N", xml_ucs_is_cat_n }, { "Nd", xml_ucs_is_cat_nd },
-    { "Nl", xml_ucs_is_cat_nl }, { "No", xml_ucs_is_cat_no }, { "P", xml_ucs_is_cat_p },
-    { "Pc", xml_ucs_is_cat_pc }, { "Pd", xml_ucs_is_cat_pd }, { "Ps", xml_ucs_is_cat_ps },
-    { "Pe", xml_ucs_is_cat_pe }, { "Pi", xml_ucs_is_cat_pi }, { "Pf", xml_ucs_is_cat_pf },
-    { "Po", xml_ucs_is_cat_po }, { "Z", xml_ucs_is_cat_z }, { "Zs", xml_ucs_is_cat_zs },
-    { "Zl", xml_ucs_is_cat_zl }, { "Zp", xml_ucs_is_cat_zp }, { "S", xml_ucs_is_cat_s },
-    { "Sm", xml_ucs_is_cat_sm }, { "Sc", xml_ucs_is_cat_sc }, { "Sk", xml_ucs_is_cat_sk },
-    { "So", xml_ucs_is_cat_so }, { "C", xml_ucs_is_cat_c }, { "Cc", xml_ucs_is_cat_cc },
-    { "Cf", xml_ucs_is_cat_cf }, { "Co", xml_ucs_is_cat_co }, { "Cn", NULL },
-};
-
-#define XP3_RE_CAT_C 31
-#define XP3_RE_CAT_CN 35
+    for (int i = 0; i < it->num_parts; i++) if (category_has_code((int)c, it->parts[i], it->part_lens[i])) return true;
+    return false;
+}
 
 // The program ///////////////////////////////////////////////////////////////////////////
 
@@ -315,23 +319,6 @@ static bool xp3_re_name_char(uint32_t c)
         (c >= 0x300 && c <= 0x36F) || (c >= 0x203F && c <= 0x2040);
 }
 
-static bool xp3_re_category(int cat, uint32_t c, int mode)
-{
-    int code = (int)c;
-    if (cat == XP3_RE_CAT_CN || (cat == XP3_RE_CAT_C && mode != XP3_RE_XSD))
-    {
-        // Cn, the code points not assigned in xml_unicode, which libxml2 leaves empty.
-        if (mode == XP3_RE_XSD) return false;
-        bool assigned = xml_ucs_is_cat_l(code) || xml_ucs_is_cat_m(code) || xml_ucs_is_cat_n(code) ||
-            xml_ucs_is_cat_p(code) || xml_ucs_is_cat_z(code) || xml_ucs_is_cat_s(code) ||
-            xml_ucs_is_cat_cc(code) || xml_ucs_is_cat_cf(code) || xml_ucs_is_cat_co(code) ||
-            (c >= 0xD800 && c <= 0xDFFF);
-        if (cat == XP3_RE_CAT_CN) return !assigned;
-        return !assigned || xml_ucs_is_cat_c(code);
-    }
-    return xp3_re_categories[cat].fn(code) != 0;
-}
-
 static bool xp3_re_item_matches(const Xp3ReItem *it, uint32_t c, int mode)
 {
     bool r = false;
@@ -352,12 +339,9 @@ static bool xp3_re_item_matches(const Xp3ReItem *it, uint32_t c, int mode)
         }
         else r = xp3_re_name_char(c);
         break;
-    case XP3_RE_ITEM_DIGIT: r = xml_ucs_is_cat_nd(code) != 0; break;
-    case XP3_RE_ITEM_WORD:
-        // [#x0000-#x10FFFF]-[\p{P}\p{Z}\p{C}]
-        r = !(xml_ucs_is_cat_p(code) || xml_ucs_is_cat_z(code) || xp3_re_category(XP3_RE_CAT_C, c, mode));
-        break;
-    case XP3_RE_ITEM_CATEGORY: r = xp3_re_category(it->cat, c, mode); break;
+    case XP3_RE_ITEM_DIGIT: case XP3_RE_ITEM_CATEGORY: r = xp3_re_in_parts(it, c); break;
+    // [#x0000-#x10FFFF]-[\p{P}\p{Z}\p{C}]
+    case XP3_RE_ITEM_WORD: r = !xp3_re_in_parts(it, c); break;
     case XP3_RE_ITEM_BLOCK: r = xml_ucs_is_block(code, it->block) == 1; break;
     }
     return it->neg ? !r : r;
@@ -443,12 +427,19 @@ static bool xp3_re_parse_property(Xp3ReParser *ps, Xp3ReItem *it)
         it->block = copy;
         return true;
     }
-    for (size_t i = 0; i < sizeof(xp3_re_categories) / sizeof(xp3_re_categories[0]); i++)
+    // LC and the other names of text.c that XSD does not have are not categories here.
+    static const char *names[] =
     {
-        if (!strcmp(xp3_re_categories[i].name, name))
+        "L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc",
+        "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Z", "Zs", "Zl", "Zp", "S", "Sm", "Sc", "Sk", "So", "C",
+        "Cc", "Cf", "Co", "Cn",
+    };
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    {
+        if (!strcmp(names[i], name))
         {
             it->kind = XP3_RE_ITEM_CATEGORY;
-            it->cat = (int)i;
+            if (!xp3_re_add_category(it, name)) return xp3_re_fail(ps, XP3_RE_SYNTAX, "unknown character category %s", name);
             return true;
         }
     }
@@ -484,8 +475,17 @@ static bool xp3_re_parse_escape(Xp3ReParser *ps, bool *single, uint32_t *cp, Xp3
     case 's': case 'S': it->kind = XP3_RE_ITEM_SPACE; break;
     case 'i': case 'I': it->kind = XP3_RE_ITEM_INITNAME; break;
     case 'c': case 'C': it->kind = XP3_RE_ITEM_NAMECHAR; break;
-    case 'd': case 'D': it->kind = XP3_RE_ITEM_DIGIT; break;
-    case 'w': case 'W': it->kind = XP3_RE_ITEM_WORD; break;
+    case 'd': case 'D':
+        it->kind = XP3_RE_ITEM_DIGIT;
+        if (!xp3_re_add_category(it, "Nd")) return xp3_re_fail(ps, XP3_RE_SYNTAX, "no category Nd%s", NULL);
+        break;
+    case 'w': case 'W':
+        it->kind = XP3_RE_ITEM_WORD;
+        if (!xp3_re_add_category(it, "P") || !xp3_re_add_category(it, "Z") || !xp3_re_add_category(it, "C"))
+        {
+            return xp3_re_fail(ps, XP3_RE_SYNTAX, "no category P, Z or C%s", NULL);
+        }
+        break;
     case 'p': case 'P':
         if (!xp3_re_parse_property(ps, it)) return false;
         break;
@@ -1446,7 +1446,6 @@ bool xp3_regex_matches_empty(Xp3Regex *re, Xp3RegexStatus *status)
 #undef XP3_RE_MAX_PROGRAM
 #undef XP3_RE_MAX_COPIES
 #undef XP3_RE_HUGE_COUNT
-#undef XP3_RE_CAT_C
-#undef XP3_RE_CAT_CN
+#undef XP3_RE_MAX_PARTS
 
 #endif // XML_XPATH31_REGEX_MODULE

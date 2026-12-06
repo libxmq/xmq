@@ -15,9 +15,10 @@
    The expression is parsed into a tree and compiled into a program for a backtracking
    matcher, which keeps its own stack (no recursion over the input) and stops with
    XP3_RE_LIMIT after XP3_RE_MAX_STEPS steps, so that a catastrophic expression like
-   (a*)*b gives an error instead of a hang. The categories \p{..} and blocks \p{Is..}
-   use xml_unicode (Unicode 4.0.1, like the XSD regular expressions of xml_regexp), the
-   flag i the case variants of xml_xpath31_case.
+   (a*)*b gives an error instead of a hang. The categories \p{..}, \d and \w use the
+   Unicode categories of text.c (the tables of the ixml engine), the blocks \p{Is..} use
+   xml_unicode (Unicode 4.0.1, like the XSD regular expressions of xml_regexp), the flag i
+   the case variants of xml_xpath31_case.
 
    New code that needs regular expressions should use this part, not xml_regexp, which is
    the libxml2 automaton kept for the XSD validation. */

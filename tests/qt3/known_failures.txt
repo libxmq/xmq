@@ -214,8 +214,7 @@ prod-NamedFunctionRef function-literal-375
 # Assert-xml with a file.
 prod-ForClause ForExpr013
 
-# The Unicode tables of xml_unicode (Unicode 4.0.1 from libxml2) used by the regular expressions: the large ranges (CJK, Hangul) only have their first and last character, and newer blocks like IsEmoticons are missing.
-fn-matches.re re00984
+# The blocks of the regular expressions come from xml_unicode (Unicode 4.0.1 from libxml2), newer blocks like IsEmoticons are missing.
 fn-replace fn-replace-58
 
 # The default element namespace.

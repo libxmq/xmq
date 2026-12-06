@@ -399,5 +399,5 @@ counted as INTEGRAL by tests/saxon/compare.py.
 ## D82 2026-12-06 select3 has its own regular expression engine
 
 xml_xpath31_regex is a backtracking matcher with a step limit (XPDY0130) for XSD 1.1 plus F&O
-3.1 syntax and flags, sharing the Unicode tables of xml_unicode. xml_regexp, the libxml2
-automaton, stays for the XSD validation only and should get an XSD name (TODO).
+3.1 syntax and flags, with the Unicode categories of text.c (as ixml) and the blocks of xml_unicode.
+xml_regexp, the libxml2 automaton, stays for the XSD validation only and should get an XSD name (TODO).

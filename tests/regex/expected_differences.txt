@@ -171,3 +171,22 @@ match: [^α-ωxx]*[^b]((^|[\s$^](Ω+)?.{0,1}))
 match: [^\]x\p{Lu}]*[^^]
 match: [^x]x{2}||[\w]\i{0}.
 
+# The categories come from the Unicode tables of text.c (Unicode 16), those of libxml2 are
+# Unicode 4.0.1 where the CJK ideographs between U+4E00 and U+9FA5 are not letters:
+# \p{L} matches "中" here and not in libxml2.
+match: \P{L}
+match: \P{L}{1,3}
+match: \p{L}*
+match: (){0,1}[-a-z\-^]{2,}(([-0-90-9](#+).)[-bé\s-[x]]\i*)|(\p{L}*)
+match: ([^\p{Lu}a-c^]+[é$é]?)b{0}\p{L}|c{2,}
+match: [\w]+中?\P{L}{2,}|#\+-
+match: (中..|#1{0}中*|\p{L})*.[^\-\s]
+match: \P{L}{0,1}
+match: \p{L}{1,3}(\]|(.)*){0,1}
+match: \P{L}{2}
+match: ()(|\w:*|)中|.*\p{L}{2}[^-]
+match: \p{L}{0,1}
+match: |Ω\p{L}{1,3}
+match: ()[-a-c]\P{L}
+match: [^\p{Lu}][éx\p{Lu}]{1,3}|.?\P{L}|[^-a-]
+match: é{0}\p{L}\P{IsBasicLatin}|[\d\]\p{Lu}-]{0,1}x
