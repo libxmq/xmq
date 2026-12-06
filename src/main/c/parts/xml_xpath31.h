@@ -33,9 +33,10 @@
      parse-ietf-date; for-each, filter, fold-left, fold-right, for-each-pair, sort, apply,
      function-lookup, function-name, function-arity, map:* and array:*; format-number,
      format-integer, format-date, format-time and format-dateTime in English
-     (xml_xpath31_format.h). External variables and decimal formats come in Xp3Settings.
-     Only the
-     codepoint collation. A map, an array or a function in the result has the type map(*),
+     (xml_xpath31_format.h); parse-json, json-doc, json-to-xml and xml-to-json
+     (xml_xpath31_json.h) and serialize with every method (xml_xpath31_serialize.h).
+     External variables, decimal formats and the resources of json-doc come in
+     Xp3Settings. Only the codepoint collation. A map, an array or a function in the result has the type map(*),
      array(*) or function(*) and a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
@@ -82,6 +83,13 @@ typedef struct Xp3NamedDecimalFormat
     Xp3DecimalFormat format;
 } Xp3NamedDecimalFormat;
 
+/** A resource of fn:json-doc: the URI uri is read from the local file. */
+typedef struct Xp3Resource
+{
+    const char *uri;
+    const char *file;
+} Xp3Resource;
+
 /** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
 {
@@ -95,6 +103,10 @@ typedef struct Xp3Settings
         same character XQST0098, a zero-digit that is not the zero of a digit family XQST0097. */
     const Xp3NamedDecimalFormat *decimal_formats;
     size_t num_decimal_formats;
+    /** The resources that fn:json-doc reads instead of the URI. Other URIs are read as a
+        relative path (from the current directory) or a file: URI. */
+    const Xp3Resource *resources;
+    size_t num_resources;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

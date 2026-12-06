@@ -4414,7 +4414,8 @@ void print_command_help(XMQCliCmd c)
             "durations, and format-number, format-integer and format-date/time (English).\n"
             "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
             "array and higher order functions work, but the result cannot hold a map, an\n"
-            "array or a function. Normalize-unicode and the uri and doc functions give\n"
+            "array or a function. Parse-json, json-doc (local files), json-to-xml, xml-to-json\n"
+            "and serialize work. Normalize-unicode and the uri and doc functions give\n"
             "\"select3 does not implement ... yet\".\n");
         break;
     case XMQ_CLI_CMD_DELETE:

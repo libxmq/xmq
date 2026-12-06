@@ -407,3 +407,8 @@ xml_regexp, the libxml2 automaton, stays for the XSD validation only and should 
 Xp3Settings lists external variables (a QName and an XPath expression evaluated without a
 context item) and decimal formats (named or unnamed). The QT3 runner fills them from
 param and decimal-format; a command line option for variables is later work.
+
+## D84 2026-12-06 json-doc of select3 reads Xp3Settings resources and local files
+
+Xp3Settings lists resources (a URI and the file that holds it), filled by the QT3 runner from
+resource. Other URIs are a relative path or a file: URI; http and others are FOUT1170.

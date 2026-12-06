@@ -44,15 +44,6 @@ fn-function-lookup fn-function-lookup-390
 prod-NamedFunctionRef function-literal-389
 prod-NamedFunctionRef function-literal-390
 
-# Functions not implemented yet: fn:json-doc.
-fn-function-lookup fn-function-lookup-736
-fn-function-lookup fn-function-lookup-738
-
-# Functions not implemented yet: fn:json-to-xml.
-fn-function-lookup fn-function-lookup-740
-fn-function-lookup fn-function-lookup-741
-fn-function-lookup fn-function-lookup-742
-
 # Functions not implemented yet: fn:load-xquery-module.
 fn-function-lookup fn-function-lookup-759
 fn-function-lookup fn-function-lookup-761
@@ -71,17 +62,6 @@ prod-NamedFunctionRef function-literal-118
 prod-NamedFunctionRef function-literal-119
 prod-NamedFunctionRef function-literal-120
 
-# Functions not implemented yet: fn:parse-json.
-fn-function-lookup fn-function-lookup-744
-fn-function-lookup fn-function-lookup-745
-fn-function-lookup fn-function-lookup-746
-fn-function-lookup fn-function-lookup-747
-array-sort array-sort-023
-array-sort array-sort-024
-prod-Lookup Lookup-232
-prod-Lookup Lookup-233
-prod-Lookup Lookup-234
-
 # Functions not implemented yet: fn:parse-xml-fragment.
 fn-function-lookup fn-function-lookup-395
 fn-function-lookup fn-function-lookup-396
@@ -95,6 +75,10 @@ fn-function-lookup fn-function-lookup-394
 fn-sort fn-sort-spec-6
 prod-NamedFunctionRef function-literal-393
 prod-NamedFunctionRef function-literal-394
+fn-serialize serialize-xml-137b
+fn-serialize serialize-xml-138b
+fn-serialize serialize-adaptive-002
+fn-serialize serialize-adaptive-003
 
 # Functions not implemented yet: fn:random-number-generator.
 fn-function-lookup fn-function-lookup-756
@@ -111,19 +95,10 @@ prod-NamedFunctionRef function-literal-164
 prod-NamedFunctionRef function-literal-165
 prod-NamedFunctionRef function-literal-166
 
-# Functions not implemented yet: fn:serialize.
-fn-function-lookup fn-function-lookup-397
-fn-function-lookup fn-function-lookup-398
-fn-function-lookup fn-function-lookup-399
-fn-function-lookup fn-function-lookup-400
-prod-NamedFunctionRef function-literal-397
-prod-NamedFunctionRef function-literal-398
-prod-NamedFunctionRef function-literal-399
-prod-NamedFunctionRef function-literal-400
-
 # Functions not implemented yet: fn:static-base-uri.
 fn-function-lookup fn-function-lookup-415
 prod-NamedFunctionRef function-literal-415
+fn-json-to-xml json-to-xml-041
 
 # Functions not implemented yet: fn:transform.
 fn-function-lookup fn-function-lookup-765
@@ -146,6 +121,16 @@ fn-function-lookup fn-function-lookup-377
 fn-function-lookup fn-function-lookup-379
 prod-NamedFunctionRef function-literal-377
 prod-NamedFunctionRef function-literal-379
+fn-json-to-xml json-to-xml-008
+fn-json-to-xml json-to-xml-009
+fn-json-to-xml json-to-xml-010
+fn-json-to-xml json-to-xml-011
+fn-json-to-xml json-to-xml-012
+fn-parse-json fn-parse-json-101
+fn-parse-json fn-parse-json-102
+fn-parse-json fn-parse-json-103
+fn-parse-json fn-parse-json-104
+fn-parse-json fn-parse-json-105
 
 # Functions not implemented yet: fn:uri-collection.
 fn-function-lookup fn-function-lookup-373
@@ -198,7 +183,7 @@ array-sort array-sort-collation-5
 array-sort array-sort-collation-6
 array-sort array-sort-collation-7
 
-# The environment element resource.
+# The environment element collection.
 fn-function-lookup fn-function-lookup-002
 fn-function-lookup fn-function-lookup-004
 fn-function-lookup fn-function-lookup-006
@@ -246,8 +231,6 @@ fn-function-lookup fn-function-lookup-384
 fn-function-lookup fn-function-lookup-386
 fn-function-lookup fn-function-lookup-388
 fn-function-lookup fn-function-lookup-800
-map-find map-find-101
-map-find map-find-102
 prod-NamedFunctionRef function-literal-002
 prod-NamedFunctionRef function-literal-004
 prod-NamedFunctionRef function-literal-006
@@ -344,6 +327,32 @@ fn-element-with-id fn-element-with-id-2
 fn-element-with-id fn-element-with-id-3
 fn-element-with-id fn-element-with-id-4
 fn-element-with-id fn-element-with-id-5
+fn-serialize serialize-xml-001
+fn-serialize serialize-xml-002
+fn-serialize serialize-xml-011
+fn-serialize serialize-xml-012
+fn-serialize serialize-xml-101
+fn-serialize serialize-xml-102
+fn-serialize serialize-xml-103
+fn-serialize serialize-xml-104
+fn-serialize serialize-xml-105
+fn-serialize serialize-xml-106
+fn-serialize serialize-xml-106a
+fn-serialize serialize-xml-107
+fn-serialize serialize-xml-107a
+fn-serialize serialize-xml-109
+fn-serialize serialize-xml-119
+fn-serialize serialize-xml-123
+fn-serialize serialize-xml-124
+fn-serialize serialize-xml-125
+fn-serialize serialize-xml-126
+fn-serialize serialize-xml-127
+fn-serialize serialize-xml-127a
+fn-serialize serialize-xml-128
+fn-serialize serialize-xml-129
+fn-serialize serialize-xml-130
+fn-serialize serialize-xml-131
+fn-serialize serialize-xml-131a
 
 # The environment element static-base-uri.
 fn-substring-before fn-substring-before-23
@@ -353,6 +362,8 @@ fn-function-lookup fn-function-lookup-737
 fn-function-lookup fn-function-lookup-739
 fn-function-lookup fn-function-lookup-743
 prod-NamedFunctionRef function-literal-416
+fn-json-doc json-doc-error-031
+fn-json-doc json-doc-error-032
 
 # The list types xs:NMTOKENS, xs:IDREFS and xs:ENTITIES.
 prod-InstanceofExpr instanceof111
@@ -366,6 +377,9 @@ fn-function-lookup fn-function-lookup-528
 prod-NamedFunctionRef function-literal-524
 prod-NamedFunctionRef function-literal-526
 prod-NamedFunctionRef function-literal-528
+
+# The source $doc.
+fn-serialize serialize-json-009b
 
 # The source $doc1.
 fn-innermost fn-innermost-009
@@ -447,8 +461,43 @@ fn-outermost fn-outermost-052
 fn-outermost fn-outermost-053
 fn-outermost fn-outermost-054
 
+# The source $e.
+fn-serialize serialize-xml-140b
+
+# The source $params.
+fn-serialize serialize-xml-003b
+fn-serialize serialize-xml-004b
+fn-serialize serialize-xml-005b
+fn-serialize serialize-xml-006b
+fn-serialize serialize-xml-007b
+fn-serialize serialize-xml-007c
+fn-serialize serialize-xml-008b
+fn-serialize serialize-xml-009b
+fn-serialize serialize-xml-014b
+fn-serialize serialize-xml-015b
+fn-serialize serialize-xml-016b
+fn-serialize serialize-xml-017b
+fn-serialize serialize-xml-018b
+fn-serialize serialize-xml-019b
+fn-serialize serialize-xml-020b
+fn-serialize serialize-xml-021b
+fn-serialize serialize-xml-022b
+fn-serialize serialize-xml-023b
+fn-serialize serialize-xml-024b
+fn-serialize serialize-xml-025b
+fn-serialize serialize-xml-026b
+fn-serialize serialize-xml-027b
+fn-serialize serialize-xml-028b
+fn-serialize serialize-xml-029b
+fn-serialize serialize-xml-030b
+fn-serialize serialize-xml-031b
+fn-serialize serialize-xml-032b
+fn-serialize serialize-xml-033b
+fn-serialize serialize-xml-034b
+
 # The source without a role.
 fn-for-each for-each-005
+fn-serialize serialize-json-127
 
 # Typed function tests (function(T) as R) of built-in functions, which have no signatures in select3 yet.
 prod-InstanceofExpr instanceof122

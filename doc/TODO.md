@@ -612,10 +612,11 @@ XPath error : XPST0008 the variable $d is not declared
 ```
 
 An option such as `select3 --var name=expression` would fill the list. A variable can
-also not be bound to a document node: the QT3 runner reports the 78 cases whose
-environment has a source with a role like `$doc1` as not implemented (fn-innermost and
-fn-outermost, the group "The source $doc1" in tests/qt3/known_failures.txt). A fix is a
-node value in Xp3Variable next to the expression.
+also not be bound to a document node: the QT3 runner reports the 109 cases whose
+environment has a source with a role like `$doc1` or `$params` as not implemented
+(fn-innermost, fn-outermost and fn-serialize, the groups "The source $..." in
+tests/qt3/known_failures.txt). A fix is a node value in Xp3Variable next to the
+expression.
 
 ## The formatting functions of select3 know only English
 
@@ -633,6 +634,34 @@ xmq -i 'r' select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
 
 The QT3 runner skips the 26 cases that need German, French or Italian, the
 olson-timezone feature or the Chinese numbering that starts with 一.
+
+## fn:serialize of select3 has no Unicode normalization
+
+`xml_xpath31_serialize` supports only the normalization form `none`; NFC, NFD, NFKC, NFKD
+and fully-normalized are the error SESU0011, since the Unicode normalization tables are
+missing (the same tables would give `fn:normalize-unicode`, which is not implemented):
+
+```
+xmq -i 'r' select3 'serialize(/, map{"normalization-form":"NFC"})'
+XPath error : SESU0011 the normalization form NFC is not supported
+```
+
+## fn:parse-json of select3 ignores the option liberal, json-doc reads only local files
+
+`parse-json`, `json-doc` and `json-to-xml` are strict also with `liberal` true(), which
+F&O allows. `json-doc` reads a resource of `Xp3Settings.resources`, a relative path (from
+the current directory, there is no static base URI) or a `file:` URI; any other URI, eg
+http, is FOUT1170:
+
+```
+xmq -i 'r' select3 'json-doc("http://example.org/x.json")'
+XPath error : FOUT1170 the resource "http://example.org/x.json" cannot be read, select3 reads only local files
+```
+
+The functions parse-xml, parse-xml-fragment, unparsed-text, unparsed-text-lines,
+unparsed-text-available and static-base-uri are not implemented; the QT3 runner lists the
+cases that need them in tests/qt3/known_failures.txt (eg fn-json-to-xml with
+unparsed-text, fn-serialize with parse-xml).
 
 ## Rename xml_regexp to show that it belongs to the XSD validation
 

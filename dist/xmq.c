@@ -1953,6 +1953,171 @@ char *xp3_format_date(const Xp3DateTime *value, Xp3DateKind kind, const char *pi
 #define XML_XPATH31_FORMAT_MODULE
 #endif
 
+// PART H XML_XPATH31_JSON ////////////////////////////////////////
+
+/* The JSON text parser of XPath 3.1, used by xml_xpath31.c for fn:parse-json, json-doc
+   and json-to-xml (F&O 3.1 section 17.5).
+
+   The input is a JSON-text of RFC 7159: any value surrounded by whitespace, after an
+   optional byte order mark. The parser is strict also when the option liberal is true,
+   which F&O allows (the extensions accepted are implementation-defined). The result is a
+   tree that keeps every string in its escaped form (the text between the quotes) and every
+   number as its text, since the functions treat escapes and numbers differently; the
+   escapes are already checked, xp3_json_string_char decodes them. */
+
+#include<stdbool.h>
+#include<stddef.h>
+#include<stdint.h>
+
+typedef enum
+{
+    XP3_JSON_OK,
+    XP3_JSON_SYNTAX,   // Not a JSON text (FOJS0001).
+    XP3_JSON_DEPTH,    // Nested deeper than XP3_JSON_MAX_DEPTH.
+    XP3_JSON_MEMORY,
+} Xp3JsonStatus;
+
+typedef enum
+{
+    XP3_JSON_OBJECT,
+    XP3_JSON_ARRAY,
+    XP3_JSON_STRING,
+    XP3_JSON_NUMBER,
+    XP3_JSON_TRUE,
+    XP3_JSON_FALSE,
+    XP3_JSON_NULL,
+} Xp3JsonKind;
+
+// The deepest nesting of arrays and objects.
+#define XP3_JSON_MAX_DEPTH 1000
+
+typedef struct Xp3JsonValue
+{
+    int kind;              // Xp3JsonKind
+    // A string: the text between the quotes, escapes not decoded. A number: its text.
+    const char *text;
+    size_t len;
+    // The members of an array, the values of an object.
+    struct Xp3JsonValue **kids;
+    size_t num_kids;
+    // The keys of an object, escaped like a string.
+    const char **keys;
+    size_t *key_lens;
+} Xp3JsonValue;
+
+typedef struct Xp3JsonDoc Xp3JsonDoc;
+
+/** Parse the JSON text of len bytes (UTF-8). Returns the document, or NULL with the status
+    and a message in error. */
+Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, Xp3JsonStatus *status, char *error, size_t error_size);
+Xp3JsonValue *xp3_json_root(Xp3JsonDoc *doc);
+void xp3_json_free(Xp3JsonDoc *doc);
+
+/** Decode the character at p of an escaped JSON string that ends at end: its code point,
+    whether it was an escape, and the bytes it takes. 𝄞 is one escape of the
+    code point U+1D11E, a surrogate that is not part of such a pair is an escape of its own
+    code point. */
+size_t xp3_json_string_char(const char *p, const char *end, uint32_t *cp, bool *escaped);
+
+#ifndef XMQ_NO_XPATH31
+#define XML_XPATH31_JSON_MODULE
+#endif
+
+// PART H XML_XPATH31_SERIALIZE ////////////////////////////////////////
+
+/* The xml, xhtml, html and text output methods of Serialization 3.1, used by fn:serialize
+   of xml_xpath31.c (which does the json and adaptive methods itself and the steps of the
+   sequence normalization that need items).
+
+   The input is the sequence after the atomic values became strings: nodes (not attributes)
+   and strings. The rest of the normalization is done here: a document node is replaced by
+   its children, adjacent texts are joined and empty texts dropped. The encoding phase is
+   skipped (fn:serialize returns a string), but a character that the encoding cannot
+   represent is written as a character reference, or is the error SERE0008 where that is
+   not possible. The encodings are UTF-8, UTF-16, UTF-32, US-ASCII and ISO-8859-1.
+   normalization-form supports only none (the Unicode normalization tables are missing). */
+
+#ifndef BUILDING_DIST_XMQ
+#include"xml_dom.h"
+#endif
+
+#include<stdbool.h>
+#include<stddef.h>
+#include<stdint.h>
+
+typedef enum
+{
+    XP3_SER_XML,
+    XP3_SER_XHTML,
+    XP3_SER_HTML,
+    XP3_SER_TEXT,
+} Xp3SerMethod;
+
+/** An expanded QName, uri NULL for no namespace. */
+typedef struct
+{
+    const char *uri;
+    const char *local;
+} Xp3SerName;
+
+/** A character map entry: the character ch is written as str. */
+typedef struct
+{
+    uint32_t ch;
+    const char *str;
+} Xp3SerCharMap;
+
+typedef struct
+{
+    int method;                     // Xp3SerMethod
+    bool indent;
+    bool omit_xml_declaration;
+    bool undeclare_prefixes;
+    bool escape_uri_attributes;
+    bool include_content_type;
+    bool byte_order_mark;
+    int standalone;                 // -1 omit, 0 no, 1 yes.
+    const char *doctype_system;     // NULL when absent.
+    const char *doctype_public;
+    const char *version;            // The version parameter, eg "1.0".
+    double html_version;            // The requested html version.
+    const char *encoding;
+    const char *media_type;         // NULL for the default of the method.
+    const char *normalization_form; // NULL for none.
+    const Xp3SerName *cdata;
+    size_t num_cdata;
+    const Xp3SerName *suppress;
+    size_t num_suppress;
+    const Xp3SerCharMap *maps;
+    size_t num_maps;
+} Xp3SerParams;
+
+/** One item of the sequence to serialize: a node, or a string when node is NULL. */
+typedef struct
+{
+    const XMQNode *node;
+    const char *text;
+} Xp3SerItem;
+
+/** The defaults of fn:serialize: the xml method, no declaration, html version 5, utf-8. */
+void xp3_ser_defaults(Xp3SerParams *p);
+/** The highest code point the encoding can represent, 0 when it is not supported. */
+uint32_t xp3_ser_encoding_max(const char *encoding);
+/** The string of the character map for ch, or NULL. */
+const char *xp3_ser_char_map(const Xp3SerParams *p, uint32_t ch);
+/** Check the parameters of a method that are not checked by the item rules: the encoding
+    (SESU0007), version (SESU0013), normalization-form (SESU0011) and the combinations
+    (SEPM0009, SEPM0010). Returns false with the code and a message. */
+bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t error_size);
+/** Serialize the items. Returns a string allocated with malloc, or NULL with the error code
+    (eg SEPM0004, or XPDY0130 when out of memory) and a message. */
+char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t num_items, char code[16],
+                        char *error, size_t error_size);
+
+#ifndef XMQ_NO_XPATH31
+#define XML_XPATH31_SERIALIZE_MODULE
+#endif
+
 // PART H XML_XPATH31 ////////////////////////////////////////
 
 /* XPath 3.1 on the native dom (xml_dom.h), used by the command select3.
@@ -1985,9 +2150,10 @@ char *xp3_format_date(const Xp3DateTime *value, Xp3DateKind kind, const char *pi
      parse-ietf-date; for-each, filter, fold-left, fold-right, for-each-pair, sort, apply,
      function-lookup, function-name, function-arity, map:* and array:*; format-number,
      format-integer, format-date, format-time and format-dateTime in English
-     (xml_xpath31_format.h). External variables and decimal formats come in Xp3Settings.
-     Only the
-     codepoint collation. A map, an array or a function in the result has the type map(*),
+     (xml_xpath31_format.h); parse-json, json-doc, json-to-xml and xml-to-json
+     (xml_xpath31_json.h) and serialize with every method (xml_xpath31_serialize.h).
+     External variables, decimal formats and the resources of json-doc come in
+     Xp3Settings. Only the codepoint collation. A map, an array or a function in the result has the type map(*),
      array(*) or function(*) and a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
@@ -2034,6 +2200,13 @@ typedef struct Xp3NamedDecimalFormat
     Xp3DecimalFormat format;
 } Xp3NamedDecimalFormat;
 
+/** A resource of fn:json-doc: the URI uri is read from the local file. */
+typedef struct Xp3Resource
+{
+    const char *uri;
+    const char *file;
+} Xp3Resource;
+
 /** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
 {
@@ -2047,6 +2220,10 @@ typedef struct Xp3Settings
         same character XQST0098, a zero-digit that is not the zero of a digit family XQST0097. */
     const Xp3NamedDecimalFormat *decimal_formats;
     size_t num_decimal_formats;
+    /** The resources that fn:json-doc reads instead of the URI. Other URIs are read as a
+        relative path (from the current directory) or a file: URI. */
+    const Xp3Resource *resources;
+    size_t num_resources;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -64170,6 +64347,1484 @@ char *xp3_format_date(const Xp3DateTime *value, Xp3DateKind kind, const char *pi
 
 #endif // XML_XPATH31_FORMAT_MODULE
 
+// PART C XML_XPATH31_JSON_C ////////////////////////////////////////
+
+#ifdef XML_XPATH31_JSON_MODULE
+
+// The values and arrays of a document are taken from blocks that are freed together.
+typedef struct Xp3JsonBlock
+{
+    struct Xp3JsonBlock *next;
+    size_t used, size;
+} Xp3JsonBlock;
+
+struct Xp3JsonDoc
+{
+    Xp3JsonBlock *blocks;
+    Xp3JsonValue *root;
+};
+
+typedef struct
+{
+    Xp3JsonDoc *doc;
+    const char *start, *p, *end;
+    Xp3JsonStatus status;
+    char *error;
+    size_t error_size;
+} Xp3JsonParser;
+
+static void *xp3_json_alloc(Xp3JsonParser *jp, size_t n)
+{
+    n = (n + 15) & ~(size_t)15;
+    Xp3JsonBlock *b = jp->doc->blocks;
+    if (!b || b->used + n > b->size)
+    {
+        size_t size = n > 65536 ? n : 65536;
+        b = (Xp3JsonBlock*)malloc(sizeof(Xp3JsonBlock) + 16 + size);
+        if (!b) return NULL;
+        b->next = jp->doc->blocks;
+        b->used = 0;
+        b->size = size;
+        jp->doc->blocks = b;
+    }
+    char *base = (char*)(b + 1);
+    base += (16 - ((uintptr_t)base & 15)) & 15;
+    void *r = base + b->used;
+    b->used += n;
+    memset(r, 0, n);
+    return r;
+}
+
+static bool xp3_json_fail(Xp3JsonParser *jp, Xp3JsonStatus st, const char *fmt, ...)
+{
+    if (jp->status != XP3_JSON_OK) return false;
+    jp->status = st;
+    if (jp->error_size)
+    {
+        va_list ap;
+        va_start(ap, fmt);
+        vsnprintf(jp->error, jp->error_size, fmt, ap);
+        va_end(ap);
+        size_t n = strlen(jp->error);
+        if (st == XP3_JSON_SYNTAX && n < jp->error_size) snprintf(jp->error + n, jp->error_size - n, " at offset %zu", (size_t)(jp->p - jp->start));
+    }
+    return false;
+}
+
+static void xp3_json_ws(Xp3JsonParser *jp)
+{
+    while (jp->p < jp->end && (*jp->p == ' ' || *jp->p == '\t' || *jp->p == '\n' || *jp->p == '\r')) jp->p++;
+}
+
+static int xp3_json_hex(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static bool xp3_json_hex4(const char *p, const char *end, uint32_t *v)
+{
+    if (end - p < 4) return false;
+    uint32_t r = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        int h = xp3_json_hex(p[i]);
+        if (h < 0) return false;
+        r = r * 16 + (uint32_t)h;
+    }
+    *v = r;
+    return true;
+}
+
+/** A string at the quote, its escaped text in text and len. */
+static bool xp3_json_string(Xp3JsonParser *jp, const char **text, size_t *len)
+{
+    jp->p++;
+    const char *s = jp->p;
+    while (jp->p < jp->end && *jp->p != '"')
+    {
+        unsigned char ch = (unsigned char)*jp->p;
+        if (ch < 0x20) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a control character must be escaped in a JSON string");
+        if (ch == '\\')
+        {
+            if (jp->p + 1 >= jp->end) break;
+            char e = jp->p[1];
+            if (e == 'u')
+            {
+                uint32_t v;
+                if (!xp3_json_hex4(jp->p + 2, jp->end, &v)) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "\\u must be followed by four hexadecimal digits");
+                jp->p += 6;
+                continue;
+            }
+            if (!strchr("\"\\/bfnrt", e) || !e) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "invalid escape \\%c in a JSON string", e);
+            jp->p += 2;
+            continue;
+        }
+        jp->p++;
+    }
+    if (jp->p >= jp->end) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a JSON string is not terminated");
+    *text = s;
+    *len = (size_t)(jp->p - s);
+    jp->p++;
+    return true;
+}
+
+static bool xp3_json_digits(Xp3JsonParser *jp)
+{
+    const char *s = jp->p;
+    while (jp->p < jp->end && *jp->p >= '0' && *jp->p <= '9') jp->p++;
+    return jp->p > s;
+}
+
+static bool xp3_json_number(Xp3JsonParser *jp, Xp3JsonValue *v)
+{
+    const char *s = jp->p;
+    if (*jp->p == '-') jp->p++;
+    if (jp->p < jp->end && *jp->p == '0') jp->p++;
+    else if (!(jp->p < jp->end && *jp->p >= '1' && *jp->p <= '9') || !xp3_json_digits(jp))
+    {
+        return xp3_json_fail(jp, XP3_JSON_SYNTAX, "invalid JSON number");
+    }
+    if (jp->p < jp->end && *jp->p == '.')
+    {
+        jp->p++;
+        if (!xp3_json_digits(jp)) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a JSON number needs digits after the decimal point");
+    }
+    if (jp->p < jp->end && (*jp->p == 'e' || *jp->p == 'E'))
+    {
+        jp->p++;
+        if (jp->p < jp->end && (*jp->p == '+' || *jp->p == '-')) jp->p++;
+        if (!xp3_json_digits(jp)) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a JSON number needs digits in the exponent");
+    }
+    v->kind = XP3_JSON_NUMBER;
+    v->text = s;
+    v->len = (size_t)(jp->p - s);
+    return true;
+}
+
+static bool xp3_json_literal(Xp3JsonParser *jp, const char *word)
+{
+    size_t n = strlen(word);
+    if ((size_t)(jp->end - jp->p) < n || memcmp(jp->p, word, n)) return false;
+    jp->p += n;
+    return true;
+}
+
+// A growing list of values (and keys) while an array or object is read, kept in the
+// blocks of the document.
+typedef struct
+{
+    Xp3JsonValue **v;
+    const char **k;
+    size_t *kl;
+    size_t n, cap;
+} Xp3JsonList;
+
+static bool xp3_json_list_add(Xp3JsonParser *jp, Xp3JsonList *l, Xp3JsonValue *v, const char *key, size_t key_len, bool keyed)
+{
+    if (l->n == l->cap)
+    {
+        size_t cap = l->cap ? l->cap * 2 : 8;
+        Xp3JsonValue **nv = (Xp3JsonValue**)xp3_json_alloc(jp, cap * sizeof(Xp3JsonValue*));
+        const char **nk = keyed ? (const char**)xp3_json_alloc(jp, cap * sizeof(const char*)) : NULL;
+        size_t *nkl = keyed ? (size_t*)xp3_json_alloc(jp, cap * sizeof(size_t)) : NULL;
+        if (!nv || (keyed && (!nk || !nkl))) return xp3_json_fail(jp, XP3_JSON_MEMORY, "out of memory");
+        if (l->n) memcpy(nv, l->v, l->n * sizeof(Xp3JsonValue*));
+        if (keyed && l->n)
+        {
+            memcpy(nk, l->k, l->n * sizeof(const char*));
+            memcpy(nkl, l->kl, l->n * sizeof(size_t));
+        }
+        l->v = nv;
+        l->k = nk;
+        l->kl = nkl;
+        l->cap = cap;
+    }
+    l->v[l->n] = v;
+    if (keyed)
+    {
+        l->k[l->n] = key;
+        l->kl[l->n] = key_len;
+    }
+    l->n++;
+    return true;
+}
+
+static Xp3JsonValue *xp3_json_value(Xp3JsonParser *jp, size_t depth);
+
+static bool xp3_json_container(Xp3JsonParser *jp, Xp3JsonValue *v, size_t depth)
+{
+    bool object = *jp->p == '{';
+    char close = object ? '}' : ']';
+    if (depth >= XP3_JSON_MAX_DEPTH) return xp3_json_fail(jp, XP3_JSON_DEPTH, "JSON nested deeper than %d levels", XP3_JSON_MAX_DEPTH);
+    jp->p++;
+    v->kind = object ? XP3_JSON_OBJECT : XP3_JSON_ARRAY;
+    Xp3JsonList l;
+    memset(&l, 0, sizeof(l));
+    xp3_json_ws(jp);
+    if (jp->p < jp->end && *jp->p == close) jp->p++;
+    else
+    {
+        for (;;)
+        {
+            const char *key = NULL;
+            size_t key_len = 0;
+            xp3_json_ws(jp);
+            if (object)
+            {
+                if (jp->p >= jp->end || *jp->p != '"') return xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected a string key in a JSON object");
+                if (!xp3_json_string(jp, &key, &key_len)) return false;
+                xp3_json_ws(jp);
+                if (jp->p >= jp->end || *jp->p != ':') return xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected : after a key in a JSON object");
+                jp->p++;
+            }
+            Xp3JsonValue *kid = xp3_json_value(jp, depth + 1);
+            if (!kid) return false;
+            if (!xp3_json_list_add(jp, &l, kid, key, key_len, object)) return false;
+            xp3_json_ws(jp);
+            if (jp->p < jp->end && *jp->p == ',')
+            {
+                jp->p++;
+                continue;
+            }
+            if (jp->p < jp->end && *jp->p == close)
+            {
+                jp->p++;
+                break;
+            }
+            return xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected , or %c in a JSON %s", close, object ? "object" : "array");
+        }
+    }
+    v->kids = l.v;
+    v->num_kids = l.n;
+    v->keys = l.k;
+    v->key_lens = l.kl;
+    return true;
+}
+
+static Xp3JsonValue *xp3_json_value(Xp3JsonParser *jp, size_t depth)
+{
+    xp3_json_ws(jp);
+    Xp3JsonValue *v = (Xp3JsonValue*)xp3_json_alloc(jp, sizeof(Xp3JsonValue));
+    if (!v)
+    {
+        xp3_json_fail(jp, XP3_JSON_MEMORY, "out of memory");
+        return NULL;
+    }
+    if (jp->p >= jp->end)
+    {
+        xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected a JSON value");
+        return NULL;
+    }
+    bool ok;
+    char ch = *jp->p;
+    if (ch == '{' || ch == '[') ok = xp3_json_container(jp, v, depth);
+    else if (ch == '"')
+    {
+        v->kind = XP3_JSON_STRING;
+        ok = xp3_json_string(jp, &v->text, &v->len);
+    }
+    else if (ch == '-' || (ch >= '0' && ch <= '9')) ok = xp3_json_number(jp, v);
+    else if (xp3_json_literal(jp, "true")) { v->kind = XP3_JSON_TRUE; ok = true; }
+    else if (xp3_json_literal(jp, "false")) { v->kind = XP3_JSON_FALSE; ok = true; }
+    else if (xp3_json_literal(jp, "null")) { v->kind = XP3_JSON_NULL; ok = true; }
+    else ok = xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected a JSON value");
+    return ok ? v : NULL;
+}
+
+Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, Xp3JsonStatus *status, char *error, size_t error_size)
+{
+    if (error_size) error[0] = 0;
+    Xp3JsonDoc *doc = (Xp3JsonDoc*)calloc(1, sizeof(Xp3JsonDoc));
+    if (!doc)
+    {
+        *status = XP3_JSON_MEMORY;
+        if (error_size) snprintf(error, error_size, "out of memory");
+        return NULL;
+    }
+    Xp3JsonParser jp;
+    jp.doc = doc;
+    jp.start = jp.p = text;
+    jp.end = text + len;
+    jp.status = XP3_JSON_OK;
+    jp.error = error;
+    jp.error_size = error_size;
+    // The byte order mark U+FEFF.
+    if (len >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3)) jp.p += 3;
+    doc->root = xp3_json_value(&jp, 0);
+    if (doc->root)
+    {
+        xp3_json_ws(&jp);
+        if (jp.p < jp.end) xp3_json_fail(&jp, XP3_JSON_SYNTAX, "unexpected text after the JSON value");
+    }
+    if (jp.status != XP3_JSON_OK)
+    {
+        *status = jp.status;
+        xp3_json_free(doc);
+        return NULL;
+    }
+    *status = XP3_JSON_OK;
+    return doc;
+}
+
+Xp3JsonValue *xp3_json_root(Xp3JsonDoc *doc)
+{
+    return doc->root;
+}
+
+void xp3_json_free(Xp3JsonDoc *doc)
+{
+    if (!doc) return;
+    Xp3JsonBlock *b = doc->blocks;
+    while (b)
+    {
+        Xp3JsonBlock *next = b->next;
+        free(b);
+        b = next;
+    }
+    free(doc);
+}
+
+size_t xp3_json_string_char(const char *p, const char *end, uint32_t *cp, bool *escaped)
+{
+    unsigned char c = (unsigned char)*p;
+    if (c != '\\')
+    {
+        *escaped = false;
+        size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        if ((size_t)(end - p) < n) n = (size_t)(end - p);
+        uint32_t v = n == 1 ? c : n == 2 ? (c & 0x1F) : n == 3 ? (c & 0x0F) : (c & 0x07);
+        for (size_t i = 1; i < n; i++) v = (v << 6) | ((unsigned char)p[i] & 0x3F);
+        *cp = v;
+        return n;
+    }
+    *escaped = true;
+    char e = p[1];
+    switch (e)
+    {
+    case 'b': *cp = 8; return 2;
+    case 'f': *cp = 12; return 2;
+    case 'n': *cp = 10; return 2;
+    case 'r': *cp = 13; return 2;
+    case 't': *cp = 9; return 2;
+    case 'u':
+    {
+        uint32_t v = 0;
+        xp3_json_hex4(p + 2, end, &v);
+        uint32_t lo;
+        if (v >= 0xD800 && v <= 0xDBFF && end - p >= 12 && p[6] == '\\' && p[7] == 'u' &&
+            xp3_json_hex4(p + 8, end, &lo) && lo >= 0xDC00 && lo <= 0xDFFF)
+        {
+            *cp = 0x10000 + ((v - 0xD800) << 10) + (lo - 0xDC00);
+            return 12;
+        }
+        *cp = v;
+        return 6;
+    }
+    default: *cp = (unsigned char)e; return 2;
+    }
+}
+
+#endif // XML_XPATH31_JSON_MODULE
+
+// PART C XML_XPATH31_SERIALIZE_C ////////////////////////////////////////
+
+#ifdef XML_XPATH31_SERIALIZE_MODULE
+
+#define XP3_SER_XHTML_NS "http://www.w3.org/1999/xhtml"
+#define XP3_SER_SVG_NS "http://www.w3.org/2000/svg"
+#define XP3_SER_MATHML_NS "http://www.w3.org/1998/Math/MathML"
+#define XP3_SER_XML_NS "http://www.w3.org/XML/1998/namespace"
+// The deepest nesting of elements that is serialized.
+#define XP3_SER_MAX_DEPTH 10000
+
+// The output buffer and the error ////////////////////////////////////////////////////////
+
+typedef struct
+{
+    const char *prefix; // NULL for the default namespace.
+    const char *uri;    // "" for an undeclaration.
+} Xp3SerBinding;
+
+typedef struct
+{
+    const Xp3SerParams *p;
+    char *s;
+    size_t n, cap;
+    bool failed;
+    char *code;
+    char *error;
+    size_t error_size;
+    uint32_t max_cp;
+    // The namespace bindings written so far, innermost last.
+    Xp3SerBinding *bindings;
+    size_t num_bindings, cap_bindings;
+    size_t depth;
+} Xp3Ser;
+
+static bool xp3_ser_fail(Xp3Ser *w, const char *code, const char *fmt, ...)
+{
+    if (w->failed) return false;
+    w->failed = true;
+    snprintf(w->code, 16, "%s", code);
+    if (w->error_size)
+    {
+        va_list ap;
+        va_start(ap, fmt);
+        vsnprintf(w->error, w->error_size, fmt, ap);
+        va_end(ap);
+    }
+    return false;
+}
+
+static void xp3_ser_add(Xp3Ser *w, const char *s, size_t len)
+{
+    if (w->failed) return;
+    if (w->n + len + 1 > w->cap)
+    {
+        size_t cap = w->cap ? w->cap * 2 : 256;
+        while (cap < w->n + len + 1) cap *= 2;
+        char *t = (char*)realloc(w->s, cap);
+        if (!t)
+        {
+            xp3_ser_fail(w, "XPDY0130", "out of memory");
+            return;
+        }
+        w->s = t;
+        w->cap = cap;
+    }
+    memcpy(w->s + w->n, s, len);
+    w->n += len;
+    w->s[w->n] = 0;
+}
+
+static void xp3_ser_str(Xp3Ser *w, const char *s)
+{
+    xp3_ser_add(w, s, strlen(s));
+}
+
+static void xp3_ser_ref(Xp3Ser *w, uint32_t cp)
+{
+    char b[16];
+    snprintf(b, sizeof(b), "&#x%X;", (unsigned)cp);
+    xp3_ser_str(w, b);
+}
+
+/** The code point at s and its length in bytes. */
+static size_t xp3_ser_char(const char *s, uint32_t *cp)
+{
+    unsigned char c = (unsigned char)*s;
+    size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+    uint32_t v = n == 1 ? c : n == 2 ? (c & 0x1F) : n == 3 ? (c & 0x0F) : (c & 0x07);
+    for (size_t i = 1; i < n; i++)
+    {
+        if (!s[i])
+        {
+            n = i;
+            break;
+        }
+        v = (v << 6) | ((unsigned char)s[i] & 0x3F);
+    }
+    *cp = v;
+    return n;
+}
+
+// The parameters ////////////////////////////////////////////////////////////////////////
+
+void xp3_ser_defaults(Xp3SerParams *p)
+{
+    memset(p, 0, sizeof(*p));
+    p->method = XP3_SER_XML;
+    p->omit_xml_declaration = true;
+    p->escape_uri_attributes = true;
+    p->include_content_type = true;
+    p->standalone = -1;
+    p->version = "1.0";
+    p->html_version = 5.0;
+    p->encoding = "utf-8";
+}
+
+uint32_t xp3_ser_encoding_max(const char *encoding)
+{
+    static const char *unicode[] = { "utf-8", "utf8", "utf-16", "utf-16be", "utf-16le", "utf-32", "utf-32be", "utf-32le" };
+    static const char *ascii[] = { "us-ascii", "ascii", "iso646-us", "ansi_x3.4-1968" };
+    static const char *latin1[] = { "iso-8859-1", "latin1", "iso_8859-1", "l1" };
+    for (size_t i = 0; i < sizeof(unicode) / sizeof(unicode[0]); i++) if (!strcasecmp(encoding, unicode[i])) return 0x10FFFF;
+    for (size_t i = 0; i < sizeof(ascii) / sizeof(ascii[0]); i++) if (!strcasecmp(encoding, ascii[i])) return 0x7F;
+    for (size_t i = 0; i < sizeof(latin1) / sizeof(latin1[0]); i++) if (!strcasecmp(encoding, latin1[i])) return 0xFF;
+    return 0;
+}
+
+const char *xp3_ser_char_map(const Xp3SerParams *p, uint32_t ch)
+{
+    for (size_t i = 0; i < p->num_maps; i++) if (p->maps[i].ch == ch) return p->maps[i].str;
+    return NULL;
+}
+
+bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t error_size)
+{
+    Xp3Ser w;
+    memset(&w, 0, sizeof(w));
+    w.code = code;
+    w.error = error;
+    w.error_size = error_size;
+    if (!xp3_ser_encoding_max(p->encoding)) return xp3_ser_fail(&w, "SESU0007", "the encoding %s is not supported", p->encoding);
+    if (p->normalization_form && strcmp(p->normalization_form, "none"))
+    {
+        return xp3_ser_fail(&w, "SESU0011", "the normalization form %s is not supported", p->normalization_form);
+    }
+    bool xml = p->method == XP3_SER_XML || p->method == XP3_SER_XHTML;
+    if (xml)
+    {
+        if (strcmp(p->version, "1.0") && strcmp(p->version, "1.1")) return xp3_ser_fail(&w, "SESU0013", "the xml version %s is not supported", p->version);
+        if (p->omit_xml_declaration && (p->standalone >= 0 || (strcmp(p->version, "1.0") && p->doctype_system)))
+        {
+            return xp3_ser_fail(&w, "SEPM0009", "the xml declaration is omitted, so standalone cannot be set%s",
+                                p->standalone >= 0 ? "" : " and a doctype needs version 1.0");
+        }
+        if (p->undeclare_prefixes && !strcmp(p->version, "1.0"))
+        {
+            return xp3_ser_fail(&w, "SEPM0010", "undeclare-prefixes needs the xml version 1.1%s", "");
+        }
+    }
+    if (p->method == XP3_SER_HTML && (p->html_version < 1.0 || p->html_version > 5.0))
+    {
+        return xp3_ser_fail(&w, "SESU0013", "the html version %g is not supported", p->html_version);
+    }
+    return true;
+}
+
+// Html elements //////////////////////////////////////////////////////////////////////////
+
+static bool xp3_ser_in_list(const char *name, const char *const *list)
+{
+    for (size_t i = 0; list[i]; i++) if (!strcasecmp(name, list[i])) return true;
+    return false;
+}
+
+static const char *const xp3_ser_html4_empty[] =
+{
+    "area", "base", "basefont", "br", "col", "embed", "frame", "hr", "img", "input", "isindex", "link",
+    "meta", "param", NULL
+};
+
+static const char *const xp3_ser_html5_void[] =
+{
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "keygen", "link", "meta", "param", "source",
+    "track", "wbr", "basefont", "frame", "isindex", NULL
+};
+
+// The phrasing elements of HTML5 and the inline elements of HTML 4.01.
+static const char *const xp3_ser_html_inline[] =
+{
+    "a", "abbr", "acronym", "applet", "area", "audio", "b", "basefont", "bdi", "bdo", "big", "br", "button",
+    "canvas", "cite", "code", "data", "datalist", "dfn", "em", "embed", "font", "i", "iframe", "img",
+    "input", "kbd", "label", "link", "map", "mark", "math", "meter", "noscript", "object", "output",
+    "picture", "progress", "q", "ruby", "s", "samp", "script", "select", "slot", "small", "span", "strike",
+    "strong", "sub", "sup", "svg", "template", "textarea", "time", "tt", "u", "var", "video", "wbr", NULL
+};
+
+static const char *const xp3_ser_html_formatted[] = { "pre", "script", "style", "title", "textarea", NULL };
+
+// The elements of HTML5, to recognize an element in no namespace in xhtml with html version 5.
+static const char *const xp3_ser_html5_elements[] =
+{
+    "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi", "bdo", "blockquote",
+    "body", "br", "button", "canvas", "caption", "cite", "code", "col", "colgroup", "data", "datalist",
+    "dd", "del", "details", "dfn", "dialog", "div", "dl", "dt", "em", "embed", "fieldset", "figcaption",
+    "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html",
+    "i", "iframe", "img", "input", "ins", "kbd", "keygen", "label", "legend", "li", "link", "main", "map",
+    "mark", "menu", "meta", "meter", "nav", "noscript", "object", "ol", "optgroup", "option", "output", "p",
+    "param", "picture", "pre", "progress", "q", "rp", "rt", "ruby", "s", "samp", "script", "section",
+    "select", "slot", "small", "source", "span", "strong", "style", "sub", "summary", "sup", "table",
+    "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "time", "title", "tr", "track", "u",
+    "ul", "var", "video", "wbr", NULL
+};
+
+// The URI attributes (Serialization 3.1 appendix D): attribute, then its elements.
+static const char *const xp3_ser_uri_attrs[][12] =
+{
+    { "action", "form", NULL }, { "archive", "object", NULL }, { "background", "body", NULL },
+    { "cite", "blockquote", "del", "ins", "q", NULL }, { "classid", "object", NULL },
+    { "codebase", "applet", "object", NULL }, { "data", "object", NULL },
+    { "datasrc", "button", "div", "input", "object", "select", "span", "table", "textarea", NULL },
+    { "for", "script", NULL }, { "formaction", "button", "input", NULL }, { "href", "a", "area", "base", "link", NULL },
+    { "icon", "command", NULL }, { "longdesc", "frame", "iframe", "img", NULL }, { "manifest", "html", NULL },
+    { "name", "a", NULL }, { "poster", "video", NULL }, { "profile", "head", NULL },
+    { "src", "audio", "embed", "frame", "iframe", "img", "input", "script", "source", "track", "video", NULL },
+    { "usemap", "img", "input", "object", NULL }, { "value", "input", NULL },
+};
+
+static bool xp3_ser_is_uri_attr(const char *element, const char *attr)
+{
+    for (size_t i = 0; i < sizeof(xp3_ser_uri_attrs) / sizeof(xp3_ser_uri_attrs[0]); i++)
+    {
+        if (strcasecmp(xp3_ser_uri_attrs[i][0], attr)) continue;
+        for (size_t j = 1; xp3_ser_uri_attrs[i][j]; j++) if (!strcasecmp(xp3_ser_uri_attrs[i][j], element)) return true;
+    }
+    return false;
+}
+
+static const char *xp3_ser_ns_uri(const XMQNode *n)
+{
+    const char *u = xml_node_ns_uri(n);
+    return u && u[0] ? u : NULL;
+}
+
+/** Is the element serialized as an html element (html method) or recognized as one (xhtml)? */
+static bool xp3_ser_html_element(Xp3Ser *w, const XMQNode *e)
+{
+    const char *uri = xp3_ser_ns_uri(e);
+    if (w->p->method == XP3_SER_HTML) return !uri || (w->p->html_version >= 5.0 && !strcmp(uri, XP3_SER_XHTML_NS));
+    if (w->p->method == XP3_SER_XHTML)
+    {
+        if (uri) return !strcmp(uri, XP3_SER_XHTML_NS);
+        return w->p->html_version >= 5.0 && xp3_ser_in_list(xml_node_name(e), xp3_ser_html5_elements);
+    }
+    return false;
+}
+
+static bool xp3_ser_expected_empty(Xp3Ser *w, const XMQNode *e)
+{
+    if (!xp3_ser_html_element(w, e)) return false;
+    return xp3_ser_in_list(xml_node_name(e), w->p->html_version >= 5.0 ? xp3_ser_html5_void : xp3_ser_html4_empty);
+}
+
+static bool xp3_ser_name_listed(Xp3Ser *w, const XMQNode *e, const Xp3SerName *list, size_t n)
+{
+    const char *uri = xp3_ser_ns_uri(e);
+    const char *local = xml_node_name(e);
+    bool html = w->p->method == XP3_SER_HTML || w->p->method == XP3_SER_XHTML;
+    for (size_t i = 0; i < n; i++)
+    {
+        const char *lu = list[i].uri && list[i].uri[0] ? list[i].uri : NULL;
+        if (!strcmp(list[i].local, local) && ((!lu && !uri) || (lu && uri && !strcmp(lu, uri)))) return true;
+        if (!html || strcasecmp(list[i].local, local)) continue;
+        if (!lu && !uri) return true;
+        if (w->p->html_version >= 5.0 && ((!lu && uri && !strcmp(uri, XP3_SER_XHTML_NS)) || (!uri && lu && !strcmp(lu, XP3_SER_XHTML_NS)))) return true;
+    }
+    return false;
+}
+
+// Characters ////////////////////////////////////////////////////////////////////////////
+
+typedef enum
+{
+    XP3_ESC_TEXT,
+    XP3_ESC_ATTR,
+    XP3_ESC_HTML_TEXT,
+    XP3_ESC_HTML_ATTR,
+    XP3_ESC_NONE,     // The text method, and script and style in html: character maps only.
+} Xp3EscMode;
+
+/** Write a text or attribute value with character maps and the escaping of the mode. */
+static void xp3_ser_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
+{
+    const char *run = s;
+    for (const char *p = s; *p && !w->failed; )
+    {
+        uint32_t cp;
+        size_t len = xp3_ser_char(p, &cp);
+        const char *mapped = xp3_ser_char_map(w->p, cp);
+        const char *rep = NULL;
+        bool ref = false;
+        if (mapped) rep = mapped;
+        else if (mode == XP3_ESC_NONE)
+        {
+            if (cp > w->max_cp)
+            {
+                xp3_ser_fail(w, "SERE0008", "the character U+%04X cannot be written in the encoding %s", (unsigned)cp, w->p->encoding);
+                return;
+            }
+        }
+        else if (cp == '&')
+        {
+            if (!(mode == XP3_ESC_HTML_ATTR && p[1] == '{')) rep = "&amp;";
+        }
+        else if (cp == '<') { if (mode != XP3_ESC_HTML_ATTR) rep = "&lt;"; }
+        else if (cp == '>') rep = "&gt;";
+        else if (cp == '"' && (mode == XP3_ESC_ATTR || mode == XP3_ESC_HTML_ATTR)) rep = "&quot;";
+        else if ((cp == '\n' || cp == '\t') && mode == XP3_ESC_ATTR) ref = true;
+        else if (cp == '\r' || cp == 0x85 || cp == 0x2028) ref = mode != XP3_ESC_HTML_TEXT || cp == '\r';
+        else if ((cp < 0x20 && cp != '\n' && cp != '\t') || (cp >= 0x7F && cp <= 0x9F))
+        {
+            if ((mode == XP3_ESC_HTML_TEXT || mode == XP3_ESC_HTML_ATTR) && w->p->html_version < 5.0)
+            {
+                xp3_ser_fail(w, "SERE0014", "the character U+%04X is not allowed in html before version 5", (unsigned)cp);
+                return;
+            }
+            ref = true;
+        }
+        else if (cp > w->max_cp) ref = true;
+        if (rep || ref)
+        {
+            xp3_ser_add(w, run, (size_t)(p - run));
+            if (rep) xp3_ser_str(w, rep);
+            else xp3_ser_ref(w, cp);
+            run = p + len;
+        }
+        p += len;
+    }
+    if (!w->failed) xp3_ser_str(w, run);
+}
+
+/** Text that cannot hold character references: names, comments, processing instructions. */
+static void xp3_ser_raw(Xp3Ser *w, const char *s, const char *what)
+{
+    for (const char *p = s; *p; )
+    {
+        uint32_t cp;
+        size_t len = xp3_ser_char(p, &cp);
+        if (cp > w->max_cp)
+        {
+            xp3_ser_fail(w, "SERE0008", "the character U+%04X of %s cannot be written in the encoding %s", (unsigned)cp, what, w->p->encoding);
+            return;
+        }
+        p += len;
+    }
+    xp3_ser_str(w, s);
+}
+
+/** The text of a cdata section element: CDATA sections, split at ]]> and around the
+    characters that the encoding cannot represent. */
+static void xp3_ser_cdata(Xp3Ser *w, const char *s)
+{
+    if (!*s) return;
+    bool open = false;
+    for (const char *p = s; *p && !w->failed; )
+    {
+        uint32_t cp;
+        size_t len = xp3_ser_char(p, &cp);
+        if (cp > w->max_cp)
+        {
+            if (open) xp3_ser_str(w, "]]>");
+            open = false;
+            xp3_ser_ref(w, cp);
+            p += len;
+            continue;
+        }
+        if (!open)
+        {
+            xp3_ser_str(w, "<![CDATA[");
+            open = true;
+        }
+        if (!strncmp(p, "]]>", 3))
+        {
+            xp3_ser_str(w, "]]]]><![CDATA[>");
+            p += 3;
+            continue;
+        }
+        xp3_ser_add(w, p, len);
+        p += len;
+    }
+    if (open) xp3_ser_str(w, "]]>");
+}
+
+/** URI escaping of an attribute value: the characters outside the printable ascii range are
+    percent encoded in utf-8 (fn:escape-html-uri), then the value is escaped. */
+static void xp3_ser_uri_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
+{
+    size_t n = 0;
+    for (const char *p = s; *p; p++) n += ((unsigned char)*p < 32 || (unsigned char)*p > 126) ? 3 : 1;
+    char *t = (char*)malloc(n + 1);
+    if (!t)
+    {
+        xp3_ser_fail(w, "XPDY0130", "out of memory");
+        return;
+    }
+    size_t k = 0;
+    for (const char *p = s; *p; p++)
+    {
+        unsigned char ch = (unsigned char)*p;
+        if (ch < 32 || ch > 126) k += (size_t)snprintf(t + k, 4, "%%%02X", ch);
+        else t[k++] = (char)ch;
+    }
+    t[k] = 0;
+    xp3_ser_escaped(w, t, mode);
+    free(t);
+}
+
+// Namespaces ///////////////////////////////////////////////////////////////////////////
+
+static const char *xp3_ser_bound(Xp3Ser *w, const char *prefix)
+{
+    for (size_t i = w->num_bindings; i > 0; i--)
+    {
+        const Xp3SerBinding *b = &w->bindings[i - 1];
+        if ((!prefix && !b->prefix) || (prefix && b->prefix && !strcmp(prefix, b->prefix))) return b->uri;
+    }
+    return NULL;
+}
+
+static void xp3_ser_bind(Xp3Ser *w, const char *prefix, const char *uri)
+{
+    if (w->num_bindings == w->cap_bindings)
+    {
+        size_t cap = w->cap_bindings ? w->cap_bindings * 2 : 16;
+        Xp3SerBinding *b = (Xp3SerBinding*)realloc(w->bindings, cap * sizeof(Xp3SerBinding));
+        if (!b)
+        {
+            xp3_ser_fail(w, "XPDY0130", "out of memory");
+            return;
+        }
+        w->bindings = b;
+        w->cap_bindings = cap;
+    }
+    w->bindings[w->num_bindings].prefix = prefix;
+    w->bindings[w->num_bindings].uri = uri;
+    w->num_bindings++;
+}
+
+static bool xp3_ser_is_html5_ns(const char *uri)
+{
+    return uri && (!strcmp(uri, XP3_SER_XHTML_NS) || !strcmp(uri, XP3_SER_SVG_NS) || !strcmp(uri, XP3_SER_MATHML_NS));
+}
+
+/** html version 5 (xhtml and html): an element in the xhtml, svg or mathml namespace is
+    written without its prefix (prefix normalization). */
+static bool xp3_ser_unprefixed(Xp3Ser *w, const XMQNode *e)
+{
+    return (w->p->method == XP3_SER_XHTML || w->p->method == XP3_SER_HTML) && w->p->html_version >= 5.0 &&
+        xp3_ser_is_html5_ns(xp3_ser_ns_uri(e));
+}
+
+static void xp3_ser_decl(Xp3Ser *w, const char *prefix, const char *uri)
+{
+    const char *cur = xp3_ser_bound(w, prefix);
+    if (!cur) cur = "";
+    if (!strcmp(cur, uri)) return;
+    // A prefix is only undeclared with undeclare-prefixes in xml 1.1.
+    if (prefix && !uri[0] && !w->p->undeclare_prefixes) return;
+    xp3_ser_str(w, prefix ? " xmlns:" : " xmlns");
+    if (prefix) xp3_ser_str(w, prefix);
+    xp3_ser_str(w, "=\"");
+    xp3_ser_escaped(w, uri, XP3_ESC_ATTR);
+    xp3_ser_str(w, "\"");
+    xp3_ser_bind(w, prefix, uri);
+}
+
+/** Is the prefix used by an attribute of the element? */
+static bool xp3_ser_attr_prefix(const XMQNode *e, const char *prefix)
+{
+    for (XMQAttr *a = xml_node_first_attr(e); a; a = xml_attr_next(a))
+    {
+        const char *ap = xml_node_ns_prefix(xml_attr_node(a));
+        if (ap && !strcmp(ap, prefix)) return true;
+    }
+    return false;
+}
+
+/** Write the namespace declarations that the element needs: its in-scope namespaces (the
+    declarations on it and its ancestors, the closest first) that differ from what the
+    output has declared so far, then the namespaces of its name and attributes. */
+static void xp3_ser_namespaces(Xp3Ser *w, const XMQNode *e, bool html_element)
+{
+    bool unprefixed = xp3_ser_unprefixed(w, e);
+    // The in-scope declarations, closest first, a prefix only once.
+    const XmlNs *seen[256];
+    size_t num_seen = 0;
+    for (const XMQNode *a = e; a && xml_node_kind(a) == XML_DOM_ELEMENT; a = xml_node_parent(a))
+    {
+        for (const XmlNs *ns = xml_node_first_ns_decl(a); ns; ns = xml_ns_next_decl(ns))
+        {
+            const char *prefix = xml_ns_prefix(ns);
+            const char *uri = xml_ns_uri(ns);
+            if (!uri || (prefix && !strcmp(prefix, "xml"))) continue;
+            bool dup = false;
+            for (size_t i = 0; i < num_seen && !dup; i++)
+            {
+                const char *sp = xml_ns_prefix(seen[i]);
+                dup = (!sp && !prefix) || (sp && prefix && !strcmp(sp, prefix));
+            }
+            if (dup || num_seen == sizeof(seen) / sizeof(seen[0])) continue;
+            seen[num_seen++] = ns;
+        }
+    }
+    const char *own_uri = xp3_ser_ns_uri(e);
+    const char *own_prefix = unprefixed ? NULL : xml_node_ns_prefix(e);
+    for (size_t i = num_seen; i > 0; i--)
+    {
+        const char *prefix = xml_ns_prefix(seen[i - 1]);
+        const char *uri = xml_ns_uri(seen[i - 1]);
+        if (!prefix)
+        {
+            // The default namespace is the namespace of an element without prefix.
+            if (unprefixed || (own_uri && !own_prefix) || html_element) continue;
+            if (!uri[0] && !xp3_ser_bound(w, NULL)) continue;
+        }
+        else if ((w->p->method == XP3_SER_XHTML || w->p->method == XP3_SER_HTML) && w->p->html_version >= 5.0 &&
+                 xp3_ser_is_html5_ns(uri) && !xp3_ser_attr_prefix(e, prefix))
+        {
+            continue;
+        }
+        else if (w->p->method == XP3_SER_HTML && own_prefix && !strcmp(prefix, own_prefix) && !xp3_ser_attr_prefix(e, prefix))
+        {
+            continue;
+        }
+        xp3_ser_decl(w, prefix, uri);
+    }
+    const char *bound_default = xp3_ser_bound(w, NULL);
+    if (html_element && w->p->method == XP3_SER_HTML && own_uri)
+    {
+        if (!bound_default || strcmp(bound_default, own_uri)) xp3_ser_decl(w, NULL, own_uri);
+    }
+    else if (own_uri) xp3_ser_decl(w, own_prefix, own_uri);
+    // An element in no namespace undeclares a default namespace that an ancestor declared,
+    // as the xml method does, also an HTML element (eg inside an XML island).
+    else if (!own_prefix && bound_default && bound_default[0]) xp3_ser_decl(w, NULL, "");
+    for (XMQAttr *a = xml_node_first_attr(e); a; a = xml_attr_next(a))
+    {
+        const XMQNode *an = xml_attr_node(a);
+        const char *ap = xml_node_ns_prefix(an);
+        const char *au = xp3_ser_ns_uri(an);
+        if (ap && au && strcmp(ap, "xml")) xp3_ser_decl(w, ap, au);
+    }
+}
+
+// Nodes /////////////////////////////////////////////////////////////////////////////////
+
+static void xp3_ser_node(Xp3Ser *w, const XMQNode *n, bool indent, size_t level, bool html_raw, bool in_cdata);
+
+static void xp3_ser_newline(Xp3Ser *w, size_t level)
+{
+    xp3_ser_str(w, "\n");
+    for (size_t i = 0; i < level && !w->failed; i++) xp3_ser_str(w, "  ");
+}
+
+static bool xp3_ser_ws_only(const char *s)
+{
+    for (; *s; s++) if (*s != ' ' && *s != '\t' && *s != '\n' && *s != '\r') return false;
+    return true;
+}
+
+static bool xp3_ser_is_textlike(const XMQNode *n)
+{
+    XmlNodeKind k = xml_node_kind(n);
+    return k == XML_DOM_TEXT || k == XML_DOM_CDATA || k == XML_DOM_ENTITY_REF;
+}
+
+/** The text of a text, cdata or entity reference node, malloced. */
+static char *xp3_ser_text_of(const XMQNode *n)
+{
+    if (xml_node_kind(n) == XML_DOM_ENTITY_REF) return xml_node_string_value(n);
+    const char *c = xml_node_content(n);
+    return strdup(c ? c : "");
+}
+
+static bool xp3_ser_is_inline(Xp3Ser *w, const XMQNode *e)
+{
+    if (xml_node_kind(e) != XML_DOM_ELEMENT || !xp3_ser_html_element(w, e)) return false;
+    const char *name = xml_node_name(e);
+    if (!strcasecmp(name, "ins") || !strcasecmp(name, "del"))
+    {
+        for (const XMQNode *c = xml_node_first_child(e); c; c = xml_node_next(c)) if (xml_node_kind(c) == XML_DOM_ELEMENT) return false;
+        return true;
+    }
+    if (w->p->method == XP3_SER_HTML && !xml_html_element(name)) return true; // An unknown html element is like span.
+    return xp3_ser_in_list(name, xp3_ser_html_inline);
+}
+
+/** May whitespace be added in the content of the element (and its descendants)? Not in
+    the elements of suppress-indentation, the formatted html elements, or with
+    xml:space="preserve". */
+static bool xp3_ser_indent_allowed(Xp3Ser *w, const XMQNode *e)
+{
+    if (xp3_ser_name_listed(w, e, w->p->suppress, w->p->num_suppress)) return false;
+    if (w->p->method != XP3_SER_XML && xp3_ser_html_element(w, e) && xp3_ser_in_list(xml_node_name(e), xp3_ser_html_formatted)) return false;
+    XMQAttr *space = xml_node_get_attr(e, "space", XP3_SER_XML_NS);
+    if (space)
+    {
+        const char *v = xml_attr_simple_value(space);
+        if (v && !strcmp(v, "preserve")) return false;
+    }
+    return true;
+}
+
+/** Are the children of the element only elements, comments, processing instructions and
+    whitespace, with no inline html element, so that each can start on a new line? */
+static bool xp3_ser_element_only(Xp3Ser *w, const XMQNode *e)
+{
+    bool any = false;
+    for (const XMQNode *c = xml_node_first_child(e); c; c = xml_node_next(c))
+    {
+        if (xp3_ser_is_textlike(c))
+        {
+            char *t = xp3_ser_text_of(c);
+            bool ws = !t || xp3_ser_ws_only(t);
+            free(t);
+            if (!ws) return false;
+        }
+        else if (xml_node_kind(c) == XML_DOM_ELEMENT)
+        {
+            if (xp3_ser_is_inline(w, c)) return false;
+            any = true;
+        }
+    }
+    return any;
+}
+
+static void xp3_ser_qname(Xp3Ser *w, const XMQNode *n, bool unprefixed)
+{
+    const char *prefix = unprefixed ? NULL : xml_node_ns_prefix(n);
+    if (prefix)
+    {
+        xp3_ser_raw(w, prefix, "a name");
+        xp3_ser_str(w, ":");
+    }
+    xp3_ser_raw(w, xml_node_name(n), "a name");
+}
+
+/** Is this meta element an http-equiv content-type, which the added meta replaces? */
+static bool xp3_ser_is_content_type_meta(Xp3Ser *w, const XMQNode *m)
+{
+    if (xml_node_kind(m) != XML_DOM_ELEMENT || strcasecmp(xml_node_name(m), "meta") || !xp3_ser_html_element(w, m)) return false;
+    XMQAttr *a = xml_node_get_attr(m, "http-equiv", NULL);
+    if (!a) return false;
+    char *v = xml_node_string_value(xml_attr_node(a));
+    if (!v) return false;
+    char *s = v;
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
+    size_t len = strlen(s);
+    while (len && (s[len-1] == ' ' || s[len-1] == '\t' || s[len-1] == '\n' || s[len-1] == '\r')) len--;
+    bool r = len == 12 && !strncasecmp(s, "content-type", 12);
+    free(v);
+    return r;
+}
+
+static void xp3_ser_upper(Xp3Ser *w, const char *s)
+{
+    for (; *s; s++)
+    {
+        char c = (*s >= 'a' && *s <= 'z') ? (char)(*s - 32) : *s;
+        xp3_ser_add(w, &c, 1);
+    }
+}
+
+static void xp3_ser_content_type_meta(Xp3Ser *w, const XMQNode *head, bool indent, size_t level)
+{
+    if (indent) xp3_ser_newline(w, level);
+    xp3_ser_str(w, "<");
+    const char *prefix = xp3_ser_unprefixed(w, head) ? NULL : xml_node_ns_prefix(head);
+    if (prefix && w->p->method == XP3_SER_XHTML)
+    {
+        xp3_ser_str(w, prefix);
+        xp3_ser_str(w, ":");
+    }
+    xp3_ser_str(w, "meta http-equiv=\"Content-Type\" content=\"");
+    xp3_ser_escaped(w, w->p->media_type ? w->p->media_type : "text/html", XP3_ESC_ATTR);
+    xp3_ser_str(w, "; charset=");
+    xp3_ser_upper(w, w->p->encoding);
+    xp3_ser_str(w, w->p->method == XP3_SER_XHTML ? "\" />" : "\">");
+}
+
+static void xp3_ser_attributes(Xp3Ser *w, const XMQNode *e, bool html_element)
+{
+    bool html = w->p->method == XP3_SER_HTML;
+    bool raw = html && html_element && (!strcasecmp(xml_node_name(e), "script") || !strcasecmp(xml_node_name(e), "style"));
+    for (XMQAttr *a = xml_node_first_attr(e); a && !w->failed; a = xml_attr_next(a))
+    {
+        const XMQNode *an = xml_attr_node(a);
+        const char *name = xml_node_name(an);
+        bool plain = !xp3_ser_ns_uri(an);
+        char *v = xml_node_string_value(an);
+        const char *value = v ? v : "";
+        xp3_ser_str(w, " ");
+        xp3_ser_qname(w, an, false);
+        if (html && html_element && plain && xml_html_is_boolean_attr(name) && !strcasecmp(value, name))
+        {
+            free(v);
+            continue;
+        }
+        xp3_ser_str(w, "=\"");
+        Xp3EscMode mode = html && html_element ? XP3_ESC_HTML_ATTR : XP3_ESC_ATTR;
+        if (raw) mode = XP3_ESC_HTML_ATTR;
+        if (w->p->escape_uri_attributes && w->p->method != XP3_SER_XML && html_element && plain &&
+            xp3_ser_is_uri_attr(xml_node_name(e), name))
+        {
+            xp3_ser_uri_escaped(w, value, mode);
+        }
+        else xp3_ser_escaped(w, value, mode);
+        xp3_ser_str(w, "\"");
+        free(v);
+    }
+}
+
+static void xp3_ser_element(Xp3Ser *w, const XMQNode *e, bool indent, size_t level, bool html_raw, bool in_cdata)
+{
+    if (++w->depth > XP3_SER_MAX_DEPTH)
+    {
+        xp3_ser_fail(w, "XPDY0130", "the elements are nested deeper than %d levels", XP3_SER_MAX_DEPTH);
+        return;
+    }
+    (void)in_cdata;
+    size_t mark = w->num_bindings;
+    bool html_element = xp3_ser_html_element(w, e);
+    bool unprefixed = xp3_ser_unprefixed(w, e);
+    bool html_syntax = w->p->method == XP3_SER_HTML;
+    xp3_ser_str(w, "<");
+    xp3_ser_qname(w, e, unprefixed || (html_syntax && html_element && !xp3_ser_ns_uri(e)));
+    xp3_ser_namespaces(w, e, html_element);
+    xp3_ser_attributes(w, e, html_element);
+    const char *name = xml_node_name(e);
+    bool head = html_element && w->p->include_content_type && !strcasecmp(name, "head") && w->p->method != XP3_SER_XML;
+    bool has_children = false;
+    for (const XMQNode *c = xml_node_first_child(e); c && !has_children; c = xml_node_next(c))
+    {
+        XmlNodeKind k = xml_node_kind(c);
+        has_children = k == XML_DOM_ELEMENT || k == XML_DOM_COMMENT || k == XML_DOM_PI || xp3_ser_is_textlike(c);
+    }
+    if (html_syntax && html_element)
+    {
+        bool is_void = xp3_ser_in_list(name, w->p->html_version >= 5.0 ? xp3_ser_html5_void : xp3_ser_html4_empty);
+        xp3_ser_str(w, ">");
+        if (is_void && !has_children)
+        {
+            w->num_bindings = mark;
+            w->depth--;
+            return;
+        }
+    }
+    else if (!has_children && !head)
+    {
+        if (w->p->method == XP3_SER_XHTML && html_element)
+        {
+            if (xp3_ser_expected_empty(w, e)) xp3_ser_str(w, " />");
+            else
+            {
+                xp3_ser_str(w, "></");
+                xp3_ser_qname(w, e, unprefixed);
+                xp3_ser_str(w, ">");
+            }
+        }
+        // With the html method an element that is not an HTML element is an XML island,
+        // written as by the xml method (Serialization 3.1 section 7.1).
+        else xp3_ser_str(w, "/>");
+        w->num_bindings = mark;
+        w->depth--;
+        return;
+    }
+    else xp3_ser_str(w, ">");
+    bool sub_indent = indent && xp3_ser_indent_allowed(w, e);
+    bool kids_indent = sub_indent && xp3_ser_element_only(w, e);
+    bool raw = html_raw || (html_syntax && html_element && (!strcasecmp(name, "script") || !strcasecmp(name, "style")));
+    bool cdata = w->p->method != XP3_SER_HTML || !html_element ? xp3_ser_name_listed(w, e, w->p->cdata, w->p->num_cdata) : false;
+    if (head) xp3_ser_content_type_meta(w, e, kids_indent || (indent && !has_children), level + 1);
+    for (const XMQNode *c = xml_node_first_child(e); c && !w->failed; c = xml_node_next(c))
+    {
+        if (head && xp3_ser_is_content_type_meta(w, c)) continue;
+        if (kids_indent)
+        {
+            if (xp3_ser_is_textlike(c)) continue;
+            xp3_ser_newline(w, level + 1);
+        }
+        xp3_ser_node(w, c, sub_indent, level + 1, raw, cdata);
+    }
+    if (kids_indent || (head && indent && !has_children)) xp3_ser_newline(w, level);
+    xp3_ser_str(w, "</");
+    xp3_ser_qname(w, e, unprefixed || (html_syntax && html_element && !xp3_ser_ns_uri(e)));
+    xp3_ser_str(w, ">");
+    w->num_bindings = mark;
+    w->depth--;
+}
+
+static void xp3_ser_node(Xp3Ser *w, const XMQNode *n, bool indent, size_t level, bool html_raw, bool in_cdata)
+{
+    bool html = w->p->method == XP3_SER_HTML;
+    switch (xml_node_kind(n))
+    {
+    case XML_DOM_ELEMENT:
+        xp3_ser_element(w, n, indent, level, html_raw, in_cdata);
+        break;
+    case XML_DOM_TEXT: case XML_DOM_CDATA: case XML_DOM_ENTITY_REF:
+    {
+        char *t = xp3_ser_text_of(n);
+        if (!t)
+        {
+            xp3_ser_fail(w, "XPDY0130", "out of memory");
+            break;
+        }
+        // The text of an XML island (an element that is not an HTML element) is escaped as by
+        // the xml method.
+        const XMQNode *parent = xml_node_parent(n);
+        bool island = html && parent && xml_node_kind(parent) == XML_DOM_ELEMENT && !xp3_ser_html_element(w, parent);
+        if (in_cdata) xp3_ser_cdata(w, t);
+        else xp3_ser_escaped(w, t, html_raw ? XP3_ESC_NONE : html && !island ? XP3_ESC_HTML_TEXT : XP3_ESC_TEXT);
+        free(t);
+        break;
+    }
+    case XML_DOM_COMMENT:
+    {
+        const char *t = xml_node_content(n);
+        xp3_ser_str(w, "<!--");
+        xp3_ser_raw(w, t ? t : "", "a comment");
+        xp3_ser_str(w, "-->");
+        break;
+    }
+    case XML_DOM_PI:
+    {
+        const char *t = xml_node_content(n);
+        if (html && t && strchr(t, '>'))
+        {
+            xp3_ser_fail(w, "SERE0015", "the processing instruction %s contains > which the html method cannot write", xml_node_name(n));
+            break;
+        }
+        xp3_ser_str(w, "<?");
+        xp3_ser_raw(w, xml_node_name(n), "a name");
+        if (t && t[0])
+        {
+            xp3_ser_str(w, " ");
+            xp3_ser_raw(w, t, "a processing instruction");
+        }
+        xp3_ser_str(w, html ? ">" : "?>");
+        break;
+    }
+    case XML_DOM_DOCUMENT:
+        for (const XMQNode *c = xml_node_first_child(n); c && !w->failed; c = xml_node_next(c)) xp3_ser_node(w, c, indent, level, html_raw, in_cdata);
+        break;
+    default:
+        break;
+    }
+}
+
+// The normalized sequence: nodes and the joined texts.
+typedef struct
+{
+    Xp3SerItem *items;
+    size_t n, cap;
+    char *text;      // The text being joined.
+    size_t text_len;
+    bool oom;
+} Xp3SerSeq;
+
+static void xp3_ser_seq_push(Xp3SerSeq *s, const XMQNode *node, const char *text)
+{
+    if (s->oom) return;
+    if (s->n == s->cap)
+    {
+        size_t cap = s->cap ? s->cap * 2 : 16;
+        Xp3SerItem *t = (Xp3SerItem*)realloc(s->items, cap * sizeof(Xp3SerItem));
+        if (!t)
+        {
+            s->oom = true;
+            return;
+        }
+        s->items = t;
+        s->cap = cap;
+    }
+    s->items[s->n].node = node;
+    s->items[s->n].text = text;
+    s->n++;
+}
+
+static void xp3_ser_seq_text(Xp3SerSeq *s, const char *t)
+{
+    if (s->oom || !t[0]) return;
+    size_t len = strlen(t);
+    char *r = (char*)realloc(s->text, s->text_len + len + 1);
+    if (!r)
+    {
+        s->oom = true;
+        return;
+    }
+    memcpy(r + s->text_len, t, len + 1);
+    s->text = r;
+    s->text_len += len;
+}
+
+static void xp3_ser_seq_flush(Xp3SerSeq *s)
+{
+    if (!s->text) return;
+    xp3_ser_seq_push(s, NULL, s->text);
+    if (s->oom) free(s->text);
+    s->text = NULL;
+    s->text_len = 0;
+}
+
+static void xp3_ser_seq_node(Xp3SerSeq *s, const XMQNode *n)
+{
+    XmlNodeKind k = xml_node_kind(n);
+    if (k == XML_DOM_DOCUMENT)
+    {
+        for (const XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c)) xp3_ser_seq_node(s, c);
+    }
+    else if (xp3_ser_is_textlike(n))
+    {
+        char *t = xp3_ser_text_of(n);
+        if (!t) s->oom = true;
+        else xp3_ser_seq_text(s, t);
+        free(t);
+    }
+    else if (k == XML_DOM_ELEMENT || k == XML_DOM_COMMENT || k == XML_DOM_PI)
+    {
+        xp3_ser_seq_flush(s);
+        xp3_ser_seq_push(s, n, NULL);
+    }
+}
+
+static void xp3_ser_seq_free(Xp3SerSeq *s)
+{
+    for (size_t i = 0; i < s->n; i++) if (!s->items[i].node) free((char*)s->items[i].text);
+    free(s->items);
+    free(s->text);
+}
+
+static void xp3_ser_doctype(Xp3Ser *w, const XMQNode *first)
+{
+    const Xp3SerParams *p = w->p;
+    if (p->method == XP3_SER_HTML)
+    {
+        if (!p->doctype_public && !p->doctype_system) return;
+        xp3_ser_str(w, "<!DOCTYPE html");
+    }
+    else
+    {
+        if (!p->doctype_system) return;
+        xp3_ser_str(w, "<!DOCTYPE ");
+        xp3_ser_qname(w, first, xp3_ser_unprefixed(w, first));
+    }
+    if (p->doctype_public)
+    {
+        xp3_ser_str(w, " PUBLIC \"");
+        xp3_ser_raw(w, p->doctype_public, "the doctype");
+        xp3_ser_str(w, "\"");
+    }
+    else xp3_ser_str(w, " SYSTEM");
+    if (p->doctype_system)
+    {
+        xp3_ser_str(w, strchr(p->doctype_system, '"') ? " '" : " \"");
+        xp3_ser_raw(w, p->doctype_system, "the doctype");
+        xp3_ser_str(w, strchr(p->doctype_system, '"') ? "'" : "\"");
+    }
+    xp3_ser_str(w, ">");
+}
+
+/** html version 5: the html element first, with only whitespace before it, gets
+    <!DOCTYPE html> when no doctype parameter is given. */
+static bool xp3_ser_html5_doctype(Xp3Ser *w, const XMQNode *first, bool ws_before)
+{
+    const Xp3SerParams *p = w->p;
+    if (p->method != XP3_SER_HTML && p->method != XP3_SER_XHTML) return false;
+    if (p->html_version < 5.0 || p->doctype_system || (p->method == XP3_SER_HTML && p->doctype_public)) return false;
+    return ws_before && xp3_ser_html_element(w, first) && !strcasecmp(xml_node_name(first), "html");
+}
+
+char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t num_items, char code[16],
+                        char *error, size_t error_size)
+{
+    Xp3Ser w;
+    memset(&w, 0, sizeof(w));
+    w.p = p;
+    w.code = code;
+    w.error = error;
+    w.error_size = error_size;
+    if (!xp3_ser_check(p, code, error, error_size)) return NULL;
+    w.max_cp = xp3_ser_encoding_max(p->encoding);
+    Xp3SerSeq s;
+    memset(&s, 0, sizeof(s));
+    for (size_t i = 0; i < num_items; i++)
+    {
+        if (items[i].node) xp3_ser_seq_node(&s, items[i].node);
+        else xp3_ser_seq_text(&s, items[i].text);
+    }
+    xp3_ser_seq_flush(&s);
+    if (s.oom)
+    {
+        xp3_ser_seq_free(&s);
+        xp3_ser_fail(&w, "XPDY0130", "out of memory");
+        return NULL;
+    }
+    if (p->byte_order_mark && w.max_cp == 0x10FFFF) xp3_ser_str(&w, "\xEF\xBB\xBF");
+    if (p->method == XP3_SER_TEXT)
+    {
+        for (size_t i = 0; i < s.n && !w.failed; i++)
+        {
+            if (!s.items[i].node) xp3_ser_escaped(&w, s.items[i].text, XP3_ESC_NONE);
+            else if (xml_node_kind(s.items[i].node) == XML_DOM_ELEMENT)
+            {
+                char *t = xml_node_string_value(s.items[i].node);
+                xp3_ser_escaped(&w, t ? t : "", XP3_ESC_NONE);
+                free(t);
+            }
+        }
+    }
+    else
+    {
+        size_t elements = 0, texts = 0;
+        for (size_t i = 0; i < s.n; i++)
+        {
+            if (!s.items[i].node) texts++;
+            else if (xml_node_kind(s.items[i].node) == XML_DOM_ELEMENT) elements++;
+        }
+        bool xml = p->method == XP3_SER_XML || p->method == XP3_SER_XHTML;
+        if (xml && (p->doctype_system || p->standalone >= 0) && (texts || elements != 1))
+        {
+            xp3_ser_seq_free(&s);
+            xp3_ser_fail(&w, "SEPM0004", "a doctype or standalone needs a single element and no text at the top%s", "");
+            free(w.s);
+            return NULL;
+        }
+        if (xml && !p->omit_xml_declaration)
+        {
+            xp3_ser_str(&w, "<?xml version=\"");
+            xp3_ser_str(&w, p->version);
+            xp3_ser_str(&w, "\" encoding=\"");
+            xp3_ser_upper(&w, p->encoding);
+            xp3_ser_str(&w, "\"");
+            if (p->standalone >= 0) xp3_ser_str(&w, p->standalone ? " standalone=\"yes\"" : " standalone=\"no\"");
+            xp3_ser_str(&w, "?>");
+            if (p->indent) xp3_ser_str(&w, "\n");
+        }
+        bool first_element = true, ws_before = true;
+        for (size_t i = 0; i < s.n && !w.failed; i++)
+        {
+            const XMQNode *n = s.items[i].node;
+            if (!n)
+            {
+                if (!xp3_ser_ws_only(s.items[i].text)) ws_before = false;
+                xp3_ser_escaped(&w, s.items[i].text, p->method == XP3_SER_HTML ? XP3_ESC_HTML_TEXT : XP3_ESC_TEXT);
+                continue;
+            }
+            if (i > 0 && p->indent && s.items[i - 1].node) xp3_ser_str(&w, "\n");
+            if (xml_node_kind(n) == XML_DOM_ELEMENT && first_element)
+            {
+                first_element = false;
+                if (xp3_ser_html5_doctype(&w, n, ws_before))
+                {
+                    xp3_ser_str(&w, "<!DOCTYPE ");
+                    xp3_ser_str(&w, p->method == XP3_SER_HTML ? "html" : xml_node_name(n));
+                    xp3_ser_str(&w, ">");
+                    if (p->indent) xp3_ser_str(&w, "\n");
+                }
+                else if (p->doctype_system || (p->method == XP3_SER_HTML && p->doctype_public))
+                {
+                    xp3_ser_doctype(&w, n);
+                    if (p->indent) xp3_ser_str(&w, "\n");
+                }
+            }
+            xp3_ser_node(&w, n, p->indent, 0, false, false);
+        }
+    }
+    xp3_ser_seq_free(&s);
+    free(w.bindings);
+    if (w.failed)
+    {
+        free(w.s);
+        return NULL;
+    }
+    if (!w.s) return strdup("");
+    return w.s;
+}
+
+#undef XP3_SER_XHTML_NS
+#undef XP3_SER_SVG_NS
+#undef XP3_SER_MATHML_NS
+#undef XP3_SER_XML_NS
+#undef XP3_SER_MAX_DEPTH
+
+#endif // XML_XPATH31_SERIALIZE_MODULE
+
 // PART C XML_XPATH31_C ////////////////////////////////////////
 
 #ifdef XML_XPATH31_MODULE
@@ -64482,6 +66137,8 @@ typedef enum
     XP3_FN_MATCHES, XP3_FN_REPLACE, XP3_FN_TOKENIZE, XP3_FN_ANALYZE_STRING,
     // Formatting, xp3_eval_format_function.
     XP3_FN_FORMAT_INTEGER, XP3_FN_FORMAT_NUMBER, XP3_FN_FORMAT_DATE, XP3_FN_FORMAT_TIME, XP3_FN_FORMAT_DATETIME,
+    // Json and serialization, xp3_eval_json_function.
+    XP3_FN_PARSE_JSON, XP3_FN_JSON_DOC, XP3_FN_JSON_TO_XML, XP3_FN_XML_TO_JSON, XP3_FN_SERIALIZE,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -64632,6 +66289,14 @@ typedef struct
     size_t num_decimal_formats;
     XMQDoc **var_trees;
     size_t num_var_trees;
+    // The resources of json-doc, the documents made by json-to-xml (given to the result or
+    // freed on an error) and the parsed JSON texts, freed at the end.
+    const Xp3Resource *resources;
+    size_t num_resources;
+    XmlDom **docs;
+    size_t num_docs, cap_docs;
+    struct Xp3JsonDoc **json_docs;
+    size_t num_json_docs, cap_json_docs;
 } Xp3Ctx;
 
 static const XmlXPathNamespace xp3_predeclared[] =
@@ -66217,8 +67882,8 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "innermost", "1", XP3_FN_INNERMOST },
     { "insert-before", "3", XP3_FN_INSERT_BEFORE },
     { "iri-to-uri", "1", XP3_FN_IRI_TO_URI },
-    { "json-doc", "12", XP3_FN_NONE },
-    { "json-to-xml", "12", XP3_FN_NONE },
+    { "json-doc", "12", XP3_FN_JSON_DOC },
+    { "json-to-xml", "12", XP3_FN_JSON_TO_XML },
     { "lang", "12", XP3_FN_LANG },
     { "last", "0", XP3_FN_LAST },
     { "load-xquery-module", "12", XP3_FN_NONE },
@@ -66247,7 +67912,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "one-or-more", "1", XP3_FN_ONE_OR_MORE },
     { "outermost", "1", XP3_FN_OUTERMOST },
     { "parse-ietf-date", "1", XP3_FN_PARSE_IETF_DATE },
-    { "parse-json", "12", XP3_FN_NONE },
+    { "parse-json", "12", XP3_FN_PARSE_JSON },
     { "parse-xml", "1", XP3_FN_NONE },
     { "parse-xml-fragment", "1", XP3_FN_NONE },
     { "path", "01", XP3_FN_PATH },
@@ -66266,7 +67931,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "seconds-from-dateTime", "1", XP3_FN_SECONDS_FROM_DATETIME },
     { "seconds-from-duration", "1", XP3_FN_SECONDS_FROM_DURATION },
     { "seconds-from-time", "1", XP3_FN_SECONDS_FROM_TIME },
-    { "serialize", "12", XP3_FN_NONE },
+    { "serialize", "12", XP3_FN_SERIALIZE },
     { "sort", "123", XP3_FN_SORT },
     { "starts-with", "23", XP3_FN_STARTS_WITH },
     { "static-base-uri", "0", XP3_FN_NONE },
@@ -66294,7 +67959,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "unparsed-text-lines", "12", XP3_FN_NONE },
     { "upper-case", "1", XP3_FN_UPPER_CASE },
     { "uri-collection", "01", XP3_FN_NONE },
-    { "xml-to-json", "12", XP3_FN_NONE },
+    { "xml-to-json", "12", XP3_FN_XML_TO_JSON },
     { "year-from-date", "1", XP3_FN_YEAR_FROM_DATE },
     { "year-from-dateTime", "1", XP3_FN_YEAR_FROM_DATETIME },
     { "years-from-duration", "1", XP3_FN_YEARS_FROM_DURATION },
@@ -70810,11 +72475,13 @@ static void xp3_keep_root(Xp3Ctx *c, XMQNode *n)
     c->roots[c->num_roots++] = n;
 }
 
-static void xp3_free_constructed(XMQNode **roots, size_t num_roots, XmlDom *dom)
+static void xp3_free_constructed(XMQNode **roots, size_t num_roots, XmlDom *dom, XmlDom **docs, size_t num_docs)
 {
     for (size_t i = 0; i < num_roots; i++) xml_node_free(roots[i]);
     free(roots);
     if (dom) xml_dom_free(dom);
+    for (size_t i = 0; i < num_docs; i++) xml_dom_free(docs[i]);
+    free(docs);
 }
 
 static void xp3_append_text(XmlDom *dom, XMQNode *parent, const char *s, long from, long to)
@@ -71107,8 +72774,1415 @@ static Xp3Seq xp3_eval_format_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+// Json and serialization /////////////////////////////////////////////////////////////////
+
+#define XP3_OUTPUT_NS "http://www.w3.org/2010/xslt-xquery-serialization"
+
+static bool xp3_is_ws_string(const char *s)
+{
+    for (; *s; s++) if (!xp3_is_ws((unsigned char)*s)) return false;
+    return true;
+}
+
+/** Decode the UTF-8 character at s (n bytes left): its length, 0 when it is not valid. */
+static size_t xp3_utf8_decode(const unsigned char *s, size_t n, uint32_t *cp)
+{
+    unsigned char c0 = s[0];
+    size_t len;
+    uint32_t v, min;
+    if (c0 < 0x80) { *cp = c0; return 1; }
+    else if (c0 >= 0xC2 && c0 < 0xE0) { len = 2; v = c0 & 0x1F; min = 0x80; }
+    else if (c0 >= 0xE0 && c0 < 0xF0) { len = 3; v = c0 & 0x0F; min = 0x800; }
+    else if (c0 >= 0xF0 && c0 < 0xF5) { len = 4; v = c0 & 0x07; min = 0x10000; }
+    else return 0;
+    if (n < len) return 0;
+    for (size_t i = 1; i < len; i++)
+    {
+        if ((s[i] & 0xC0) != 0x80) return 0;
+        v = (v << 6) | (s[i] & 0x3F);
+    }
+    if (v < min || v > 0x10FFFF || (v >= 0xD800 && v <= 0xDFFF)) return 0;
+    *cp = v;
+    return len;
+}
+
+/** The value of an option in the options map, NULL when the map does not have it. */
+static Xp3Seq *xp3_option(Xp3Ctx *c, Xp3Map *m, const char *name)
+{
+    if (!m) return NULL;
+    size_t e = xp3_map_find(c, m, xp3_string_item(XP3_STRING, name));
+    return e == SIZE_MAX ? NULL : &m->e[e].value;
+}
+
+static const char *xp3_option_what(Xp3Ctx *c, const char *name, const char *fn)
+{
+    char w[128];
+    snprintf(w, sizeof(w), "option %s of fn:%s", name, fn);
+    return xp3_strdup(c, w);
+}
+
+/** An option of type xs:boolean, or xs:boolean? when optional (the empty sequence gives the
+    default). */
+static bool xp3_option_boolean(Xp3Ctx *c, Xp3Map *m, const char *name, bool optional, bool def, const char *fn)
+{
+    Xp3Seq *v = xp3_option(c, m, name);
+    if (!v) return def;
+    Xp3Seq s = xp3_coerce(c, *v, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_BOOLEAN, optional ? '?' : 0), xp3_option_what(c, name, fn));
+    return s.n ? s.it[0].v.b : def;
+}
+
+/** An option of type xs:string, or xs:string? when optional, NULL when it is not given. */
+static const char *xp3_option_string(Xp3Ctx *c, Xp3Map *m, const char *name, bool optional, const char *fn)
+{
+    Xp3Seq *v = xp3_option(c, m, name);
+    if (!v) return NULL;
+    Xp3Seq s = xp3_coerce(c, *v, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_STRING, optional ? '?' : 0), xp3_option_what(c, name, fn));
+    return s.n ? s.it[0].v.s : NULL;
+}
+
+// What to do with the duplicate keys of a JSON object.
+#define XP3_DUP_REJECT 0
+#define XP3_DUP_USE_FIRST 1
+#define XP3_DUP_USE_LAST 2
+#define XP3_DUP_RETAIN 3
+
+typedef struct
+{
+    bool escape;
+    bool has_fallback;
+    Xp3Item fallback;
+    int duplicates;
+} Xp3JsonOptions;
+
+/** The options of parse-json and json-doc, or of json-to-xml, in argument i. */
+static void xp3_json_options(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, size_t i, Xp3JsonOptions *o)
+{
+    bool to_xml = a->op == XP3_FN_JSON_TO_XML;
+    const char *fn = a->local;
+    Xp3Map *m = a->num_kids > i ? xp3_arg_map(c, a, i, f) : NULL;
+    memset(o, 0, sizeof(*o));
+    // The parser is strict also with liberal, which F&O allows.
+    xp3_option_boolean(c, m, "liberal", false, false, fn);
+    o->escape = xp3_option_boolean(c, m, "escape", false, false, fn);
+    bool validate = to_xml && xp3_option_boolean(c, m, "validate", false, false, fn);
+    const char *dup = xp3_option_string(c, m, "duplicates", false, fn);
+    o->duplicates = to_xml ? (validate ? XP3_DUP_REJECT : XP3_DUP_RETAIN) : XP3_DUP_USE_FIRST;
+    if (dup)
+    {
+        if (!strcmp(dup, "reject")) o->duplicates = XP3_DUP_REJECT;
+        else if (!strcmp(dup, "use-first")) o->duplicates = XP3_DUP_USE_FIRST;
+        else if (!to_xml && !strcmp(dup, "use-last")) o->duplicates = XP3_DUP_USE_LAST;
+        else if (to_xml && !strcmp(dup, "retain") && !validate) o->duplicates = XP3_DUP_RETAIN;
+        else xp3_raise(c, "FOJS0005", "\"%s\" is not a valid value of the option duplicates of fn:%s", dup, fn);
+    }
+    Xp3Seq *fb = xp3_option(c, m, "fallback");
+    if (fb)
+    {
+        Xp3SeqType *st = xp3_new_seqtype(c, XP3_ST_FUNCTION, 0, 0);
+        st->num_params = 1;
+        Xp3Seq s = xp3_coerce(c, *fb, st, xp3_option_what(c, "fallback", fn));
+        if (o->escape) xp3_raise(c, "FOJS0005", "fn:%s cannot have both the option fallback and escape true()", fn);
+        o->has_fallback = true;
+        o->fallback = s.it[0];
+    }
+    if (validate) xp3_raise(c, "FOJS0004", "fn:json-to-xml cannot validate, select3 is not schema aware%s", "");
+}
+
+/** The text of a JSON string token: the escapes decoded, or with the option escape the
+    special characters escaped. A character that is not an XML character goes to the
+    fallback function, or becomes U+FFFD. */
+static const char *xp3_json_text(Xp3Ctx *c, const char *raw, size_t len, const Xp3JsonOptions *o)
+{
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    const char *end = raw + len;
+    for (const char *p = raw; p < end; )
+    {
+        uint32_t cp;
+        bool esc;
+        size_t n = xp3_json_string_char(p, end, &cp, &esc);
+        bool xml_ok = xp3_is_xml_char(cp);
+        if (o->escape)
+        {
+            if (cp < 0x20 || (cp >= 0x7F && cp <= 0x9F) || !xml_ok || cp == '\\')
+            {
+                const char *two = cp == 8 ? "\\b" : cp == 12 ? "\\f" : cp == 10 ? "\\n" : cp == 13 ? "\\r" :
+                    cp == 9 ? "\\t" : cp == '\\' ? "\\\\" : NULL;
+                char six[16];
+                if (!two)
+                {
+                    snprintf(six, sizeof(six), "\\u%04X", (unsigned)cp);
+                    two = six;
+                }
+                xp3_sb_str(c, &b, two);
+            }
+            else xp3_sb_char(c, &b, cp);
+        }
+        else if (xml_ok) xp3_sb_char(c, &b, cp);
+        else if (o->has_fallback)
+        {
+            Xp3Seq r = xp3_call1(c, o->fallback, xp3_seq1(c, xp3_string_item(XP3_STRING, xp3_strndup(c, p, n))));
+            r = xp3_coerce(c, r, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_STRING, 0), "result of the fallback function");
+            xp3_sb_str(c, &b, r.it[0].v.s);
+        }
+        else xp3_sb_char(c, &b, 0xFFFD);
+        p += n;
+    }
+    return b.s;
+}
+
+static double xp3_json_number_value(Xp3Ctx *c, const Xp3JsonValue *v)
+{
+    double d = 0;
+    xp3_parse_double(c, xp3_strndup(c, v->text, v->len), &d);
+    return d;
+}
+
+/** parse-json: a JSON value as an XDM value. */
+static Xp3Seq xp3_json_to_xdm(Xp3Ctx *c, const Xp3JsonValue *v, const Xp3JsonOptions *o)
+{
+    switch (v->kind)
+    {
+    case XP3_JSON_OBJECT:
+    {
+        Xp3Map *m = xp3_map_new(c, v->num_kids);
+        for (size_t i = 0; i < v->num_kids; i++)
+        {
+            Xp3Item key = xp3_string_item(XP3_STRING, xp3_json_text(c, v->keys[i], v->key_lens[i], o));
+            if (xp3_map_find(c, m, key) != SIZE_MAX)
+            {
+                if (o->duplicates == XP3_DUP_REJECT) xp3_raise(c, "FOJS0003", "the JSON object has the key \"%s\" twice", key.v.s);
+                if (o->duplicates == XP3_DUP_USE_FIRST) continue;
+            }
+            xp3_map_set(c, m, key, xp3_json_to_xdm(c, v->kids[i], o));
+        }
+        return xp3_seq1(c, xp3_map_item(m));
+    }
+    case XP3_JSON_ARRAY:
+    {
+        Xp3Array *arr = xp3_array_new(c, v->num_kids);
+        for (size_t i = 0; i < v->num_kids; i++) arr->m[i] = xp3_json_to_xdm(c, v->kids[i], o);
+        return xp3_seq1(c, xp3_array_item(arr));
+    }
+    case XP3_JSON_STRING:
+        return xp3_seq1(c, xp3_string_item(XP3_STRING, xp3_json_text(c, v->text, v->len, o)));
+    case XP3_JSON_NUMBER:
+        return xp3_seq1(c, xp3_double_item(XP3_DOUBLE, xp3_json_number_value(c, v)));
+    case XP3_JSON_TRUE:
+    case XP3_JSON_FALSE:
+        return xp3_seq1(c, xp3_boolean_item(v->kind == XP3_JSON_TRUE));
+    default:
+        return xp3_empty();
+    }
+}
+
+/** Parse a JSON text, FOJS0001 when it is not one. The document is freed by the caller. */
+static Xp3JsonDoc *xp3_json_parse_or_raise(Xp3Ctx *c, const char *text, size_t len, const char *fn)
+{
+    char error[256];
+    Xp3JsonStatus st;
+    Xp3JsonDoc *doc = xp3_json_parse(text, len, &st, error, sizeof(error));
+    if (!doc)
+    {
+        if (st == XP3_JSON_MEMORY) xp3_raise(c, "XPDY0130", "out of memory");
+        xp3_raise(c, st == XP3_JSON_DEPTH ? "XPDY0130" : "FOJS0001", "fn:%s: %s", fn, error);
+    }
+    return doc;
+}
+
+/** Keep a parsed JSON text until the end of the evaluation. */
+static void xp3_keep_json(Xp3Ctx *c, Xp3JsonDoc *doc)
+{
+    if (c->num_json_docs == c->cap_json_docs)
+    {
+        size_t cap = c->cap_json_docs ? c->cap_json_docs * 2 : 4;
+        Xp3JsonDoc **d = (Xp3JsonDoc**)realloc(c->json_docs, cap * sizeof(Xp3JsonDoc*));
+        if (!d)
+        {
+            xp3_json_free(doc);
+            xp3_raise(c, "XPDY0130", "out of memory");
+        }
+        c->json_docs = d;
+        c->cap_json_docs = cap;
+    }
+    c->json_docs[c->num_json_docs++] = doc;
+}
+
+static void xp3_free_json_docs(Xp3Ctx *c)
+{
+    for (size_t i = 0; i < c->num_json_docs; i++) xp3_json_free(c->json_docs[i]);
+    free(c->json_docs);
+    c->json_docs = NULL;
+    c->num_json_docs = c->cap_json_docs = 0;
+}
+
+/** Keep a document made by the evaluation (fn:json-to-xml), it is freed with the result. */
+static void xp3_keep_doc(Xp3Ctx *c, XmlDom *dom)
+{
+    if (c->num_docs == c->cap_docs)
+    {
+        size_t cap = c->cap_docs ? c->cap_docs * 2 : 4;
+        XmlDom **d = (XmlDom**)realloc(c->docs, cap * sizeof(XmlDom*));
+        if (!d)
+        {
+            xml_dom_free(dom);
+            xp3_raise(c, "XPDY0130", "out of memory");
+        }
+        c->docs = d;
+        c->cap_docs = cap;
+    }
+    c->docs[c->num_docs++] = dom;
+}
+
+/** json-to-xml: the element of a JSON value. */
+static XMQNode *xp3_json_element(Xp3Ctx *c, XmlDom *dom, XmlNs *ns, const Xp3JsonValue *v, const Xp3JsonOptions *o)
+{
+    static const char *names[] = { "map", "array", "string", "number", "boolean", "boolean", "null" };
+    XMQNode *e = xml_node_new_element(dom, names[v->kind], ns);
+    if (!e) xp3_raise(c, "XPDY0130", "out of memory");
+    if (!ns)
+    {
+        // The outermost element declares the fn namespace as the default namespace.
+        xml_dom_set_root_element(dom, e);
+        ns = xml_ns_declare(e, NULL, XP3_FN_NS);
+        xml_node_set_ns(e, ns);
+    }
+    switch (v->kind)
+    {
+    case XP3_JSON_OBJECT:
+    {
+        Xp3Map *seen = xp3_map_new(c, v->num_kids);
+        for (size_t i = 0; i < v->num_kids; i++)
+        {
+            const char *key = xp3_json_text(c, v->keys[i], v->key_lens[i], o);
+            Xp3Item k = xp3_string_item(XP3_STRING, key);
+            if (xp3_map_find(c, seen, k) != SIZE_MAX)
+            {
+                if (o->duplicates == XP3_DUP_REJECT) xp3_raise(c, "FOJS0003", "the JSON object has the key \"%s\" twice", key);
+                if (o->duplicates == XP3_DUP_USE_FIRST) continue;
+            }
+            else xp3_map_set(c, seen, k, xp3_empty());
+            XMQNode *kid = xp3_json_element(c, dom, ns, v->kids[i], o);
+            xml_node_append_child(e, kid);
+            xml_node_append_attr(kid, "key", NULL, key);
+            if (o->escape && strchr(key, '\\')) xml_node_append_attr(kid, "escaped-key", NULL, "true");
+        }
+        break;
+    }
+    case XP3_JSON_ARRAY:
+        for (size_t i = 0; i < v->num_kids; i++) xml_node_append_child(e, xp3_json_element(c, dom, ns, v->kids[i], o));
+        break;
+    case XP3_JSON_STRING:
+    {
+        const char *s = xp3_json_text(c, v->text, v->len, o);
+        if (s[0]) xml_node_append_child(e, xml_node_new_text(dom, s));
+        if (o->escape && strchr(s, '\\')) xml_node_append_attr(e, "escaped", NULL, "true");
+        break;
+    }
+    case XP3_JSON_NUMBER:
+        xml_node_append_child(e, xml_node_new_text_len(dom, v->text, v->len));
+        break;
+    case XP3_JSON_TRUE: case XP3_JSON_FALSE:
+        xml_node_append_child(e, xml_node_new_text(dom, v->kind == XP3_JSON_TRUE ? "true" : "false"));
+        break;
+    default:
+        break;
+    }
+    return e;
+}
+
+/** Read the resource of json-doc as UTF-8 text: a resource of the settings, or a file
+    given as a relative path or a file: URI. The encoding is UTF-8, or UTF-16 or UTF-32
+    with a byte order mark. A character that is not an XML character is replaced by its
+    JSON escape. FOUT1170 when it cannot be read, FOUT1190 when it cannot be decoded. */
+static const char *xp3_read_resource(Xp3Ctx *c, const char *href, size_t *out_len)
+{
+    if (strchr(href, '#')) xp3_raise(c, "FOUT1170", "the URI \"%s\" has a fragment identifier", href);
+    for (const char *p = href; *p; p++)
+    {
+        if (*p == '%' && !(isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])))
+        {
+            xp3_raise(c, "FOUT1170", "\"%s\" is not a valid URI", href);
+        }
+    }
+    const char *file = NULL;
+    for (size_t i = 0; i < c->num_resources; i++)
+    {
+        if (!strcmp(c->resources[i].uri, href)) file = c->resources[i].file;
+    }
+    if (!file)
+    {
+        const char *colon = strchr(href, ':');
+        const char *slash = strchr(href, '/');
+        bool scheme = colon && (!slash || colon < slash) && colon > href;
+        if (!scheme) file = href;
+        else if (!strncmp(href, "file://", 7)) file = href + 7;
+        else if (!strncmp(href, "file:", 5)) file = href + 5;
+        else xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read, select3 reads only local files", href);
+        if (!file[0]) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
+    }
+    FILE *in = fopen(file, "rb");
+    if (!in) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
+    Xp3StrBuf raw = { NULL, 0, 0 };
+    xp3_sb_add(c, &raw, "", 0);
+    char buf[65536];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) xp3_sb_add(c, &raw, buf, n);
+    bool err = ferror(in);
+    fclose(in);
+    if (err) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
+    const unsigned char *s = (const unsigned char*)raw.s;
+    size_t len = raw.n;
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    size_t i = 0;
+    int unit = 1;
+    bool big = false;
+    if (len >= 4 && !memcmp(s, "\x00\x00\xFE\xFF", 4)) { unit = 4; big = true; i = 4; }
+    else if (len >= 4 && !memcmp(s, "\xFF\xFE\x00\x00", 4)) { unit = 4; i = 4; }
+    else if (len >= 2 && !memcmp(s, "\xFE\xFF", 2)) { unit = 2; big = true; i = 2; }
+    else if (len >= 2 && !memcmp(s, "\xFF\xFE", 2)) { unit = 2; i = 2; }
+    else if (len >= 3 && !memcmp(s, "\xEF\xBB\xBF", 3)) i = 3;
+    while (i < len)
+    {
+        uint32_t cp;
+        if (unit == 4)
+        {
+            if (len - i < 4) xp3_raise(c, "FOUT1190", "the resource \"%s\" is not valid UTF-32", href);
+            cp = big ? ((uint32_t)s[i] << 24 | (uint32_t)s[i+1] << 16 | (uint32_t)s[i+2] << 8 | s[i+3])
+                     : ((uint32_t)s[i+3] << 24 | (uint32_t)s[i+2] << 16 | (uint32_t)s[i+1] << 8 | s[i]);
+            i += 4;
+        }
+        else if (unit == 2)
+        {
+            if (len - i < 2) xp3_raise(c, "FOUT1190", "the resource \"%s\" is not valid UTF-16", href);
+            cp = big ? ((uint32_t)s[i] << 8 | s[i+1]) : ((uint32_t)s[i+1] << 8 | s[i]);
+            i += 2;
+            if (cp >= 0xD800 && cp <= 0xDBFF && len - i >= 2)
+            {
+                uint32_t lo = big ? ((uint32_t)s[i] << 8 | s[i+1]) : ((uint32_t)s[i+1] << 8 | s[i]);
+                if (lo >= 0xDC00 && lo <= 0xDFFF)
+                {
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                    i += 2;
+                }
+            }
+        }
+        else
+        {
+            size_t k = xp3_utf8_decode(s + i, len - i, &cp);
+            if (!k) xp3_raise(c, "FOUT1190", "the resource \"%s\" is not valid UTF-8", href);
+            i += k;
+        }
+        if (cp > 0x10FFFF) xp3_raise(c, "FOUT1190", "the resource \"%s\" cannot be decoded", href);
+        if (!xp3_is_xml_char(cp) && cp <= 0xFFFF)
+        {
+            char e[16];
+            snprintf(e, sizeof(e), "\\u%04X", (unsigned)cp);
+            xp3_sb_str(c, &b, e);
+        }
+        else xp3_sb_char(c, &b, cp);
+    }
+    *out_len = b.n;
+    return b.s;
+}
+
+// xml-to-json //////////////////////////////////////////////////////////////////////////
+
+static const char *xp3_json_kinds[] = { "map", "array", "string", "number", "boolean", "null", NULL };
+
+static int xp3_json_kind_of(XMQNode *e)
+{
+    const char *uri = xml_node_ns_uri(e);
+    if (xml_node_kind(e) != XML_DOM_ELEMENT || !uri || strcmp(uri, XP3_FN_NS)) return -1;
+    for (int i = 0; xp3_json_kinds[i]; i++) if (!strcmp(xml_node_name(e), xp3_json_kinds[i])) return i;
+    return -1;
+}
+
+/** An xs:boolean in the lexical space, whitespace collapsed: 1 true, 0 false, -1 invalid. */
+static int xp3_xsd_boolean(Xp3Ctx *c, const char *s)
+{
+    const char *t = xp3_trim(c, s);
+    if (!strcmp(t, "true") || !strcmp(t, "1")) return 1;
+    if (!strcmp(t, "false") || !strcmp(t, "0")) return 0;
+    return -1;
+}
+
+/** Check the JSON escapes of an escaped string or key, FOJS0007 for an invalid one. Returns
+    the text with the escapes decoded, for comparing keys. */
+static const char *xp3_check_escapes(Xp3Ctx *c, const char *s)
+{
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    const char *end = s + strlen(s);
+    for (const char *p = s; p < end; )
+    {
+        if (*p == '\\')
+        {
+            char e = p[1];
+            bool ok = e && strchr("\"\\/bfnrtu", e);
+            if (e == 'u')
+            {
+                for (int k = 2; k < 6 && ok; k++) ok = isxdigit((unsigned char)p[k]) != 0;
+            }
+            if (!ok) xp3_raise(c, "FOJS0007", "the escaped string \"%s\" has an invalid JSON escape", s);
+        }
+        uint32_t cp;
+        bool esc;
+        size_t n = xp3_json_string_char(p, end, &cp, &esc);
+        xp3_sb_char(c, &b, cp);
+        p += n;
+    }
+    return b.s;
+}
+
+/** Append a string of xml-to-json in quotes: escaped means that its JSON escapes are kept. */
+static void xp3_json_quote_x2j(Xp3Ctx *c, Xp3StrBuf *b, const char *s, bool escaped)
+{
+    xp3_sb_str(c, b, "\"");
+    for (const char *p = s; *p; )
+    {
+        if (escaped && *p == '\\')
+        {
+            size_t n = p[1] == 'u' ? 6 : 2;
+            xp3_sb_add(c, b, p, n);
+            p += n;
+            continue;
+        }
+        const char *q = p;
+        int cp = xp3_next_char(&p);
+        switch (cp)
+        {
+        case '"': xp3_sb_str(c, b, "\\\""); break;
+        case '\\': xp3_sb_str(c, b, "\\\\"); break;
+        case 8: xp3_sb_str(c, b, "\\b"); break;
+        case 12: xp3_sb_str(c, b, "\\f"); break;
+        case 10: xp3_sb_str(c, b, "\\n"); break;
+        case 13: xp3_sb_str(c, b, "\\r"); break;
+        case 9: xp3_sb_str(c, b, "\\t"); break;
+        case '/':
+            // The solidus is escaped also in an unescaped string (F&O bug 29665).
+            xp3_sb_str(c, b, "\\/");
+            break;
+        default:
+            if ((cp >= 1 && cp <= 31) || (cp >= 127 && cp <= 159))
+            {
+                char u[16];
+                snprintf(u, sizeof(u), "\\u%04X", (unsigned)cp);
+                xp3_sb_str(c, b, u);
+            }
+            else xp3_sb_add(c, b, q, (size_t)(p - q));
+        }
+    }
+    xp3_sb_str(c, b, "\"");
+}
+
+/** The text content of a string, number, boolean or null element: no element children
+    (FOJS0006), comments and processing instructions are skipped. */
+static const char *xp3_x2j_text(Xp3Ctx *c, XMQNode *e)
+{
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k))
+    {
+        XmlNodeKind kind = xml_node_kind(k);
+        if (kind == XML_DOM_ELEMENT) xp3_raise(c, "FOJS0006", "the %s element of fn:xml-to-json cannot have element children", xml_node_name(e));
+        if (kind == XML_DOM_TEXT || kind == XML_DOM_CDATA) xp3_sb_str(c, &b, xp3_string_value(c, k));
+    }
+    return b.s;
+}
+
+static void xp3_x2j(Xp3Ctx *c, Xp3StrBuf *b, XMQNode *e, int parent, size_t depth)
+{
+    if (depth > XP3_MAX_DEPTH) xp3_raise(c, "XPDY0130", "the input of fn:xml-to-json is nested deeper than %d levels", XP3_MAX_DEPTH);
+    int kind = xp3_json_kind_of(e);
+    if (kind < 0)
+    {
+        xp3_raise(c, "FOJS0006", "the element %s is not an element of the XML representation of JSON", xml_node_name(e));
+    }
+    const char *name = xml_node_name(e);
+    // The attributes: key and escaped-key in a map (or on the outermost element), escaped on
+    // a string, no others in no namespace or the fn namespace.
+    bool escaped = false;
+    for (XMQAttr *at = xml_node_first_attr(e); at; at = xml_attr_next(at))
+    {
+        XMQNode *an = xml_attr_node(at);
+        const char *auri = xml_node_ns_uri(an);
+        const char *aname = xml_node_name(an);
+        if (auri && auri[0] && strcmp(auri, XP3_FN_NS)) continue;
+        bool ok = false;
+        if (!auri || !auri[0])
+        {
+            if (!strcmp(aname, "key")) ok = parent != 2;
+            else if (!strcmp(aname, "escaped-key")) ok = parent != 2 && xp3_xsd_boolean(c, xp3_string_value(c, an)) >= 0;
+            else if (!strcmp(aname, "escaped") && kind == 2)
+            {
+                int v = xp3_xsd_boolean(c, xp3_string_value(c, an));
+                ok = v >= 0;
+                escaped = v == 1;
+            }
+        }
+        if (!ok) xp3_raise(c, "FOJS0006", "the attribute %s is not allowed on the %s element of fn:xml-to-json", aname, name);
+    }
+    if (parent == 1 && !xml_node_get_attr(e, "key", NULL))
+    {
+        xp3_raise(c, "FOJS0006", "the %s element in a map of fn:xml-to-json needs a key attribute", name);
+    }
+    if (kind == 0 || kind == 1)
+    {
+        xp3_sb_str(c, b, kind == 0 ? "{" : "[");
+        Xp3Map *keys = kind == 0 ? xp3_map_new(c, 8) : NULL;
+        bool first = true;
+        for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k))
+        {
+            XmlNodeKind nk = xml_node_kind(k);
+            if (nk == XML_DOM_COMMENT || nk == XML_DOM_PI) continue;
+            if (nk == XML_DOM_TEXT || nk == XML_DOM_CDATA)
+            {
+                if (!xp3_is_ws_string(xp3_string_value(c, k))) xp3_raise(c, "FOJS0006", "the %s element of fn:xml-to-json cannot contain text", name);
+                continue;
+            }
+            if (!first) xp3_sb_str(c, b, ",");
+            first = false;
+            if (kind == 0)
+            {
+                XMQAttr *ka = xml_node_get_attr(k, "key", NULL);
+                const char *key = ka ? xp3_string_value(c, xml_attr_node(ka)) : "";
+                XMQAttr *ea = xml_node_get_attr(k, "escaped-key", NULL);
+                bool key_escaped = ea && xp3_xsd_boolean(c, xp3_string_value(c, xml_attr_node(ea))) == 1;
+                const char *normal = key_escaped ? xp3_check_escapes(c, key) : key;
+                Xp3Item nk_item = xp3_string_item(XP3_STRING, normal);
+                if (xp3_map_find(c, keys, nk_item) != SIZE_MAX)
+                {
+                    xp3_raise(c, "FOJS0006", "the map of fn:xml-to-json has the key \"%s\" twice", normal);
+                }
+                xp3_map_set(c, keys, nk_item, xp3_empty());
+                xp3_json_quote_x2j(c, b, key, key_escaped);
+                xp3_sb_str(c, b, ":");
+            }
+            xp3_x2j(c, b, k, kind == 0 ? 1 : 2, depth + 1);
+        }
+        xp3_sb_str(c, b, kind == 0 ? "}" : "]");
+        return;
+    }
+    const char *text = xp3_x2j_text(c, e);
+    switch (kind)
+    {
+    case 2:
+        if (escaped) xp3_check_escapes(c, text);
+        xp3_json_quote_x2j(c, b, text, escaped);
+        break;
+    case 3:
+    {
+        double d;
+        if (!xp3_parse_double(c, xp3_trim(c, text), &d) || isinf(d) || isnan(d))
+        {
+            xp3_raise(c, "FOJS0006", "the number element of fn:xml-to-json holds \"%s\", which is not a finite xs:double", text);
+        }
+        xp3_sb_str(c, b, xp3_double_to_string(c, d, false));
+        break;
+    }
+    case 4:
+    {
+        int v = xp3_xsd_boolean(c, text);
+        if (v < 0) xp3_raise(c, "FOJS0006", "the boolean element of fn:xml-to-json holds \"%s\", which is not an xs:boolean", text);
+        xp3_sb_str(c, b, v ? "true" : "false");
+        break;
+    }
+    default:
+        for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k))
+        {
+            XmlNodeKind nk = xml_node_kind(k);
+            if (nk != XML_DOM_COMMENT && nk != XML_DOM_PI) xp3_raise(c, "FOJS0006", "the null element of fn:xml-to-json must be empty%s", "");
+        }
+        xp3_sb_str(c, b, "null");
+    }
+}
+
+// serialize ////////////////////////////////////////////////////////////////////////////
+
+// The methods after those of xml_xpath31_serialize.
+#define XP3_SER_JSON 10
+#define XP3_SER_ADAPTIVE 11
+
+typedef struct
+{
+    Xp3SerParams ser;
+    int method;                 // Xp3SerMethod, XP3_SER_JSON or XP3_SER_ADAPTIVE.
+    const char *item_separator; // NULL when absent.
+    bool allow_duplicate_names;
+    int json_node_method;       // Xp3SerMethod
+} Xp3SerOptions;
+
+static const char *xp3_ser_param_names[] =
+{
+    "allow-duplicate-names", "byte-order-mark", "cdata-section-elements", "doctype-public",
+    "doctype-system", "encoding", "escape-uri-attributes", "html-version", "include-content-type",
+    "indent", "item-separator", "json-node-output-method", "media-type", "method",
+    "normalization-form", "omit-xml-declaration", "standalone", "suppress-indentation",
+    "undeclare-prefixes", "use-character-maps", "version", NULL
+};
+
+static bool xp3_ser_param_known(const char *name)
+{
+    for (size_t i = 0; xp3_ser_param_names[i]; i++) if (!strcmp(name, xp3_ser_param_names[i])) return true;
+    return false;
+}
+
+/** The method of a method or json-node-output-method parameter, -1 when unknown. */
+static int xp3_ser_method_named(const char *name, bool json_node)
+{
+    static const char *names[] = { "xml", "xhtml", "html", "text" };
+    for (int i = 0; i < 4; i++) if (!strcmp(name, names[i])) return i;
+    if (!json_node && !strcmp(name, "json")) return XP3_SER_JSON;
+    if (!json_node && !strcmp(name, "adaptive")) return XP3_SER_ADAPTIVE;
+    return -1;
+}
+
+/** Set a parameter from the map of fn:serialize. */
+static void xp3_ser_param_from_map(Xp3Ctx *c, Xp3SerOptions *o, Xp3Map *m, const char *name)
+{
+    Xp3SerParams *p = &o->ser;
+    const char *fn = "serialize";
+    Xp3Seq *v = xp3_option(c, m, name);
+    if (!v) return;
+    const char *what = xp3_option_what(c, name, fn);
+    if (!strcmp(name, "allow-duplicate-names")) o->allow_duplicate_names = xp3_option_boolean(c, m, name, true, false, fn);
+    else if (!strcmp(name, "byte-order-mark")) p->byte_order_mark = xp3_option_boolean(c, m, name, true, false, fn);
+    else if (!strcmp(name, "escape-uri-attributes")) p->escape_uri_attributes = xp3_option_boolean(c, m, name, true, true, fn);
+    else if (!strcmp(name, "include-content-type")) p->include_content_type = xp3_option_boolean(c, m, name, true, true, fn);
+    else if (!strcmp(name, "indent")) p->indent = xp3_option_boolean(c, m, name, true, false, fn);
+    else if (!strcmp(name, "omit-xml-declaration")) p->omit_xml_declaration = xp3_option_boolean(c, m, name, true, true, fn);
+    else if (!strcmp(name, "undeclare-prefixes")) p->undeclare_prefixes = xp3_option_boolean(c, m, name, true, false, fn);
+    else if (!strcmp(name, "standalone"))
+    {
+        Xp3Seq s = xp3_coerce(c, *v, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_BOOLEAN, '?'), what);
+        p->standalone = s.n ? (s.it[0].v.b ? 1 : 0) : -1;
+    }
+    else if (!strcmp(name, "doctype-public") || !strcmp(name, "doctype-system"))
+    {
+        const char *s = xp3_option_string(c, m, name, true, fn);
+        if (s && !s[0]) s = NULL;
+        if (name[8] == 'p') p->doctype_public = s;
+        else p->doctype_system = s;
+    }
+    else if (!strcmp(name, "encoding")) { const char *s = xp3_option_string(c, m, name, true, fn); if (s) p->encoding = s; }
+    else if (!strcmp(name, "media-type")) p->media_type = xp3_option_string(c, m, name, true, fn);
+    else if (!strcmp(name, "normalization-form")) p->normalization_form = xp3_option_string(c, m, name, true, fn);
+    else if (!strcmp(name, "version")) { const char *s = xp3_option_string(c, m, name, true, fn); if (s) p->version = s; }
+    else if (!strcmp(name, "item-separator")) o->item_separator = xp3_option_string(c, m, name, true, fn);
+    else if (!strcmp(name, "html-version"))
+    {
+        Xp3Seq s = xp3_coerce(c, *v, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_DECIMAL, '?'), what);
+        if (s.n) p->html_version = xp3_numeric_value(s.it[0]);
+    }
+    else if (!strcmp(name, "method") || !strcmp(name, "json-node-output-method"))
+    {
+        bool json_node = name[0] == 'j';
+        Xp3Seq s = xp3_atomize(c, *v);
+        if (s.n == 0) return;
+        if (s.n > 1) xp3_raise(c, "XPTY0004", "the %s is a sequence of %zu items", what, s.n);
+        Xp3Item it = s.it[0];
+        int method = -1;
+        if (it.t == XP3_QNAME)
+        {
+            xp3_raise(c, "SEPM0016", "the %s Q{%s}%s is not a method of select3", what, it.v.q.uri ? it.v.q.uri : "", it.v.q.local);
+        }
+        if (!xp3_is_stringlike(it.t)) xp3_raise(c, "XPTY0004", "the %s is an xs:string or xs:QName, not %s", what, xp3_type_name(it.t));
+        method = xp3_ser_method_named(it.v.s, json_node);
+        if (method < 0) xp3_raise(c, "SEPM0016", "\"%s\" is not a valid %s", it.v.s, what);
+        if (json_node) o->json_node_method = method;
+        else o->method = method;
+    }
+    else if (!strcmp(name, "cdata-section-elements") || !strcmp(name, "suppress-indentation"))
+    {
+        Xp3Seq s = xp3_coerce(c, *v, xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_QNAME, '*'), what);
+        Xp3SerName *names = (Xp3SerName*)xp3_alloc(c, (s.n ? s.n : 1) * sizeof(Xp3SerName));
+        for (size_t i = 0; i < s.n; i++)
+        {
+            names[i].uri = s.it[i].v.q.uri;
+            names[i].local = s.it[i].v.q.local;
+        }
+        if (name[0] == 'c') { p->cdata = names; p->num_cdata = s.n; }
+        else { p->suppress = names; p->num_suppress = s.n; }
+    }
+    else if (!strcmp(name, "use-character-maps"))
+    {
+        if (v->n == 0) return;
+        if (v->n > 1 || v->it[0].t != XP3_MAP) xp3_raise(c, "XPTY0004", "the %s is a map(xs:string, xs:string)", what);
+        Xp3Map *cm = v->it[0].v.map;
+        Xp3SerCharMap *maps = (Xp3SerCharMap*)xp3_alloc(c, (cm->n ? cm->n : 1) * sizeof(Xp3SerCharMap));
+        for (size_t i = 0; i < cm->n; i++)
+        {
+            Xp3Item k = cm->e[i].key;
+            Xp3Seq val = cm->e[i].value;
+            if (!xp3_derives_from(k.t, XP3_STRING)) xp3_raise(c, "XPTY0004", "a key of the %s is %s, not an xs:string", what, xp3_type_name(k.t));
+            if (val.n != 1 || !xp3_derives_from(val.it[0].t, XP3_STRING))
+            {
+                xp3_raise(c, "XPTY0004", "the value of \"%s\" in the %s is not one xs:string", k.v.s, what);
+            }
+            if (xp3_utf8_length(k.v.s) != 1) xp3_raise(c, "SEPM0016", "the key \"%s\" of the %s is not one character", k.v.s, what);
+            const char *kp = k.v.s;
+            maps[i].ch = (uint32_t)xp3_next_char(&kp);
+            maps[i].str = val.it[0].v.s;
+        }
+        p->maps = maps;
+        p->num_maps = cm->n;
+    }
+}
+
+/** A yes-no value of a serialization-parameters element: 1, 0, or -1 when invalid. */
+static int xp3_ser_yes_no(Xp3Ctx *c, const char *s)
+{
+    const char *t = xp3_trim(c, s);
+    if (!strcmp(t, "yes") || !strcmp(t, "true") || !strcmp(t, "1")) return 1;
+    if (!strcmp(t, "no") || !strcmp(t, "false") || !strcmp(t, "0")) return 0;
+    return -1;
+}
+
+/** Resolve a QName of a value attribute with the namespaces of the element e; with
+    use_default an unprefixed name is in the default namespace. */
+static bool xp3_ser_resolve_qname(Xp3Ctx *c, XMQNode *e, const char *s, bool use_default, Xp3SerName *out)
+{
+    const char *colon = strchr(s, ':');
+    const char *prefix = colon ? xp3_strndup(c, s, (size_t)(colon - s)) : NULL;
+    const char *local = colon ? colon + 1 : s;
+    if (!xp3_is_name(local, false, false) || (prefix && !xp3_is_name(prefix, false, false))) return false;
+    out->local = local;
+    out->uri = NULL;
+    if (prefix || use_default)
+    {
+        XmlNs *ns = xml_ns_lookup_prefix(e, prefix);
+        if (prefix && (!ns || !xml_ns_uri(ns) || !xml_ns_uri(ns)[0])) return false;
+        if (ns && xml_ns_uri(ns) && xml_ns_uri(ns)[0]) out->uri = xml_ns_uri(ns);
+    }
+    return true;
+}
+
+/** The value attribute of a parameter element, the only attribute in no namespace it may
+    have, and no element children (SEPM0017). */
+static const char *xp3_ser_param_value(Xp3Ctx *c, XMQNode *e, const char *name)
+{
+    const char *value = NULL;
+    for (XMQAttr *at = xml_node_first_attr(e); at; at = xml_attr_next(at))
+    {
+        XMQNode *an = xml_attr_node(at);
+        const char *uri = xml_node_ns_uri(an);
+        if (uri && uri[0]) continue;
+        if (strcmp(xml_node_name(an), "value")) xp3_raise(c, "SEPM0017", "the parameter element %s has the attribute %s", name, xml_node_name(an));
+        value = xp3_string_value(c, an);
+    }
+    for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k))
+    {
+        if (xml_node_kind(k) == XML_DOM_ELEMENT) xp3_raise(c, "SEPM0017", "the parameter element %s has an element child", name);
+    }
+    if (!value) xp3_raise(c, "SEPM0017", "the parameter element %s has no value attribute", name);
+    return value;
+}
+
+static void xp3_ser_character_maps(Xp3Ctx *c, Xp3SerOptions *o, XMQNode *e)
+{
+    for (XMQAttr *at = xml_node_first_attr(e); at; at = xml_attr_next(at))
+    {
+        const char *uri = xml_node_ns_uri(xml_attr_node(at));
+        if (!uri || !uri[0]) xp3_raise(c, "SEPM0017", "the use-character-maps element cannot have the attribute %s", xml_attr_name(at));
+    }
+    size_t n = 0;
+    for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k)) if (xml_node_kind(k) == XML_DOM_ELEMENT) n++;
+    Xp3SerCharMap *maps = (Xp3SerCharMap*)xp3_alloc(c, (n ? n : 1) * sizeof(Xp3SerCharMap));
+    size_t num = 0;
+    for (XMQNode *k = xp3_first_child(e); k; k = xp3_next_sibling(k))
+    {
+        XmlNodeKind kind = xml_node_kind(k);
+        if (kind == XML_DOM_TEXT || kind == XML_DOM_CDATA)
+        {
+            if (!xp3_is_ws_string(xp3_string_value(c, k))) xp3_raise(c, "SEPM0017", "the use-character-maps element contains text%s", "");
+            continue;
+        }
+        if (kind != XML_DOM_ELEMENT) continue;
+        const char *uri = xml_node_ns_uri(k);
+        if (!uri || strcmp(uri, XP3_OUTPUT_NS) || strcmp(xml_node_name(k), "character-map"))
+        {
+            xp3_raise(c, "SEPM0017", "the use-character-maps element cannot contain the element %s", xml_node_name(k));
+        }
+        const char *ch = NULL, *str = NULL;
+        for (XMQAttr *at = xml_node_first_attr(k); at; at = xml_attr_next(at))
+        {
+            XMQNode *an = xml_attr_node(at);
+            const char *auri = xml_node_ns_uri(an);
+            if (auri && auri[0]) continue;
+            if (!strcmp(xml_node_name(an), "character")) ch = xp3_string_value(c, an);
+            else if (!strcmp(xml_node_name(an), "map-string")) str = xp3_string_value(c, an);
+            else xp3_raise(c, "SEPM0017", "the character-map element cannot have the attribute %s", xml_node_name(an));
+        }
+        if (!ch || !str || xp3_utf8_length(ch) != 1) xp3_raise(c, "SEPM0017", "a character-map element needs a character of one character and a map-string%s", "");
+        const char *cp = ch;
+        uint32_t code = (uint32_t)xp3_next_char(&cp);
+        for (size_t i = 0; i < num; i++)
+        {
+            if (maps[i].ch == code) xp3_raise(c, "SEPM0018", "the character \"%s\" has two character maps", ch);
+        }
+        maps[num].ch = code;
+        maps[num].str = str;
+        num++;
+    }
+    o->ser.maps = maps;
+    o->ser.num_maps = num;
+}
+
+/** Set the parameters from an output:serialization-parameters element (Serialization 3.1
+    section 3.1): SEPM0017 for an element that is not valid, SEPM0019 for a parameter given
+    twice. */
+static void xp3_ser_params_from_element(Xp3Ctx *c, Xp3SerOptions *o, XMQNode *root)
+{
+    Xp3SerParams *p = &o->ser;
+    for (XMQAttr *at = xml_node_first_attr(root); at; at = xml_attr_next(at))
+    {
+        const char *uri = xml_node_ns_uri(xml_attr_node(at));
+        if (!uri || !uri[0]) xp3_raise(c, "SEPM0017", "the serialization-parameters element cannot have the attribute %s", xml_attr_name(at));
+    }
+    for (XMQNode *e = xp3_first_child(root); e; e = xp3_next_sibling(e))
+    {
+        XmlNodeKind kind = xml_node_kind(e);
+        if (kind == XML_DOM_TEXT || kind == XML_DOM_CDATA)
+        {
+            if (!xp3_is_ws_string(xp3_string_value(c, e))) xp3_raise(c, "SEPM0017", "the serialization-parameters element contains text%s", "");
+            continue;
+        }
+        if (kind != XML_DOM_ELEMENT) continue;
+        const char *uri = xml_node_ns_uri(e);
+        const char *name = xml_node_name(e);
+        for (XMQNode *prev = xp3_first_child(root); prev != e; prev = xp3_next_sibling(prev))
+        {
+            if (xml_node_kind(prev) != XML_DOM_ELEMENT || strcmp(xml_node_name(prev), name)) continue;
+            const char *pu = xml_node_ns_uri(prev);
+            if (xp3_same_uri(pu && pu[0] ? pu : NULL, uri && uri[0] ? uri : NULL))
+            {
+                xp3_raise(c, "SEPM0019", "the serialization parameter %s is given twice", name);
+            }
+        }
+        if (!uri || !uri[0]) xp3_raise(c, "SEPM0017", "the serialization parameter %s is in no namespace", name);
+        if (strcmp(uri, XP3_OUTPUT_NS)) continue;
+        if (!xp3_ser_param_known(name)) xp3_raise(c, "SEPM0017", "there is no serialization parameter %s", name);
+        if (!strcmp(name, "use-character-maps"))
+        {
+            xp3_ser_character_maps(c, o, e);
+            continue;
+        }
+        const char *value = xp3_ser_param_value(c, e, name);
+        int yn = xp3_ser_yes_no(c, value);
+        bool yes_no = true;
+        if (!strcmp(name, "allow-duplicate-names")) o->allow_duplicate_names = yn == 1;
+        else if (!strcmp(name, "byte-order-mark")) p->byte_order_mark = yn == 1;
+        else if (!strcmp(name, "escape-uri-attributes")) p->escape_uri_attributes = yn == 1;
+        else if (!strcmp(name, "include-content-type")) p->include_content_type = yn == 1;
+        else if (!strcmp(name, "indent")) p->indent = yn == 1;
+        else if (!strcmp(name, "omit-xml-declaration")) p->omit_xml_declaration = yn == 1;
+        else if (!strcmp(name, "undeclare-prefixes")) p->undeclare_prefixes = yn == 1;
+        else
+        {
+            yes_no = false;
+            if (!strcmp(name, "standalone"))
+            {
+                if (!strcmp(xp3_trim(c, value), "omit")) p->standalone = -1;
+                else if (yn < 0) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid value of standalone", value);
+                else p->standalone = yn;
+            }
+            else if (!strcmp(name, "doctype-public")) p->doctype_public = value[0] ? value : NULL;
+            else if (!strcmp(name, "doctype-system")) p->doctype_system = value[0] ? value : NULL;
+            else if (!strcmp(name, "encoding")) p->encoding = xp3_trim(c, value);
+            else if (!strcmp(name, "media-type")) p->media_type = value;
+            else if (!strcmp(name, "normalization-form")) p->normalization_form = xp3_trim(c, value);
+            else if (!strcmp(name, "version")) p->version = value;
+            else if (!strcmp(name, "item-separator")) o->item_separator = value;
+            else if (!strcmp(name, "html-version"))
+            {
+                Xp3Item d;
+                if (xp3_cast_atomic(c, xp3_string_item(XP3_STRING, value), XP3_DECIMAL, &d))
+                {
+                    xp3_raise(c, "SEPM0017", "\"%s\" is not a valid html-version", value);
+                }
+                p->html_version = xp3_numeric_value(d);
+            }
+            else if (!strcmp(name, "method") || !strcmp(name, "json-node-output-method"))
+            {
+                bool json_node = name[0] == 'j';
+                const char *t = xp3_trim(c, value);
+                Xp3SerName q;
+                if (strchr(t, ':'))
+                {
+                    if (!xp3_ser_resolve_qname(c, e, t, false, &q)) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid %s", value, name);
+                    xp3_raise(c, "SEPM0016", "the %s %s is not a method of select3", name, t);
+                }
+                int method = xp3_ser_method_named(t, json_node);
+                if (method < 0) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid %s", value, name);
+                if (json_node) o->json_node_method = method;
+                else o->method = method;
+            }
+            else if (!strcmp(name, "cdata-section-elements") || !strcmp(name, "suppress-indentation"))
+            {
+                Xp3Seq tokens = xp3_tokens(c, xp3_seq1(c, xp3_string_item(XP3_STRING, value)));
+                Xp3SerName *names = (Xp3SerName*)xp3_alloc(c, (tokens.n ? tokens.n : 1) * sizeof(Xp3SerName));
+                for (size_t i = 0; i < tokens.n; i++)
+                {
+                    if (!xp3_ser_resolve_qname(c, e, tokens.it[i].v.s, true, &names[i]))
+                    {
+                        xp3_raise(c, "SEPM0017", "\"%s\" is not a valid QName of %s", tokens.it[i].v.s, name);
+                    }
+                }
+                if (name[0] == 'c') { p->cdata = names; p->num_cdata = tokens.n; }
+                else { p->suppress = names; p->num_suppress = tokens.n; }
+            }
+        }
+        if (yes_no && yn < 0) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid value of %s", value, name);
+    }
+}
+
+/** The parameters of fn:serialize: argument 1 is an output:serialization-parameters
+    element, a map, or empty. */
+static void xp3_ser_options(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3SerOptions *o)
+{
+    memset(o, 0, sizeof(*o));
+    xp3_ser_defaults(&o->ser);
+    o->method = XP3_SER_XML;
+    o->json_node_method = XP3_SER_XML;
+    if (a->num_kids < 2) return;
+    Xp3Seq s = xp3_eval(c, a->kids[1], f);
+    if (s.n == 0) return;
+    if (s.n > 1) xp3_raise(c, "XPTY0004", "the parameters of fn:serialize are one element or map, not %zu items", s.n);
+    Xp3Item it = s.it[0];
+    if (it.t == XP3_MAP)
+    {
+        for (size_t i = 0; xp3_ser_param_names[i]; i++) xp3_ser_param_from_map(c, o, it.v.map, xp3_ser_param_names[i]);
+        return;
+    }
+    if (it.t == XP3_NODE && xml_node_kind(it.v.n) == XML_DOM_ELEMENT && !strcmp(xml_node_name(it.v.n), "serialization-parameters") &&
+        xml_node_ns_uri(it.v.n) && !strcmp(xml_node_ns_uri(it.v.n), XP3_OUTPUT_NS))
+    {
+        xp3_ser_params_from_element(c, o, it.v.n);
+        return;
+    }
+    xp3_raise(c, "XPTY0004", "the parameters of fn:serialize are an output:serialization-parameters element or a map, not %s",
+              it.t == XP3_NODE ? "this node" : xp3_type_name(it.t));
+}
+
+/** Serialize nodes and strings with the xml, xhtml, html or text method. */
+static const char *xp3_ser_run(Xp3Ctx *c, const Xp3SerParams *p, const Xp3SerItem *items, size_t n)
+{
+    char code[16], error[512];
+    char *r = xp3_ser_serialize(p, items, n, code, error, sizeof(error));
+    if (!r) xp3_raise(c, code, "%s", error);
+    const char *s = xp3_strdup(c, r);
+    free(r);
+    return s;
+}
+
+/** Append s with the character maps applied, as the text method writes it. */
+static void xp3_ser_mapped(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerParams *p, const char *s)
+{
+    for (const char *q = s; *q; )
+    {
+        const char *start = q;
+        int cp = xp3_next_char(&q);
+        const char *m = xp3_ser_char_map(p, (uint32_t)cp);
+        if (m) xp3_sb_str(c, b, m);
+        else xp3_sb_add(c, b, start, (size_t)(q - start));
+    }
+}
+
+/** A string of the json method: the character maps, then the JSON escapes. A character
+    that the encoding cannot represent is escaped too. */
+static void xp3_ser_json_string(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerParams *p, const char *s, uint32_t max_cp)
+{
+    xp3_sb_str(c, b, "\"");
+    for (const char *q = s; *q; )
+    {
+        const char *start = q;
+        uint32_t cp = (uint32_t)xp3_next_char(&q);
+        const char *m = xp3_ser_char_map(p, cp);
+        const char *esc = cp == '"' ? "\\\"" : cp == '\\' ? "\\\\" : cp == '/' ? "\\/" : cp == 8 ? "\\b" : cp == 12 ? "\\f" :
+            cp == 10 ? "\\n" : cp == 13 ? "\\r" : cp == 9 ? "\\t" : NULL;
+        char u[16];
+        if (m) xp3_sb_str(c, b, m);
+        else if (esc) xp3_sb_str(c, b, esc);
+        else if ((cp >= 1 && cp <= 31) || (cp >= 127 && cp <= 159) || cp > max_cp)
+        {
+            if (cp > 0xFFFF) snprintf(u, sizeof(u), "\\u%04X\\u%04X", (unsigned)(0xD800 + ((cp - 0x10000) >> 10)), (unsigned)(0xDC00 + ((cp - 0x10000) & 0x3FF)));
+            else snprintf(u, sizeof(u), "\\u%04X", (unsigned)cp);
+            xp3_sb_str(c, b, u);
+        }
+        else xp3_sb_add(c, b, start, (size_t)(q - start));
+    }
+    xp3_sb_str(c, b, "\"");
+}
+
+static void xp3_ser_json_value(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Seq s, size_t level, uint32_t max_cp);
+
+static void xp3_ser_json_newline(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, size_t level)
+{
+    if (!o->ser.indent) return;
+    xp3_sb_str(c, b, "\n");
+    for (size_t i = 0; i < level; i++) xp3_sb_str(c, b, "  ");
+}
+
+static void xp3_ser_json_item(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Item it, size_t level, uint32_t max_cp)
+{
+    if (level > XP3_MAX_DEPTH) xp3_raise(c, "XPDY0130", "the value of fn:serialize is nested deeper than %d levels", XP3_MAX_DEPTH);
+    if (it.t == XP3_MAP)
+    {
+        Xp3Map *m = it.v.map;
+        Xp3Map *names = xp3_map_new(c, m->n);
+        xp3_sb_str(c, b, "{");
+        for (size_t i = 0; i < m->n; i++)
+        {
+            const char *key = xp3_to_string(c, m->e[i].key);
+            Xp3Item k = xp3_string_item(XP3_STRING, key);
+            if (xp3_map_find(c, names, k) != SIZE_MAX && !o->allow_duplicate_names)
+            {
+                xp3_raise(c, "SERE0022", "two keys of the map have the string value \"%s\"", key);
+            }
+            xp3_map_set(c, names, k, xp3_empty());
+            if (i) xp3_sb_str(c, b, ",");
+            xp3_ser_json_newline(c, b, o, level + 1);
+            xp3_ser_json_string(c, b, &o->ser, key, max_cp);
+            xp3_sb_str(c, b, o->ser.indent ? ": " : ":");
+            xp3_ser_json_value(c, b, o, m->e[i].value, level + 1, max_cp);
+        }
+        if (m->n) xp3_ser_json_newline(c, b, o, level);
+        xp3_sb_str(c, b, "}");
+    }
+    else if (it.t == XP3_ARRAY)
+    {
+        Xp3Array *arr = it.v.arr;
+        xp3_sb_str(c, b, "[");
+        for (size_t i = 0; i < arr->n; i++)
+        {
+            if (i) xp3_sb_str(c, b, ",");
+            xp3_ser_json_newline(c, b, o, level + 1);
+            xp3_ser_json_value(c, b, o, arr->m[i], level + 1, max_cp);
+        }
+        if (arr->n) xp3_ser_json_newline(c, b, o, level);
+        xp3_sb_str(c, b, "]");
+    }
+    else if (it.t == XP3_FUNCTION) xp3_raise(c, "SERE0021", "the json method cannot serialize a function%s", "");
+    else if (it.t == XP3_NODE)
+    {
+        if (xp3_is_attr_or_ns(it.v.n)) xp3_raise(c, "SENR0001", "an attribute or namespace node cannot be serialized%s", "");
+        Xp3SerParams np;
+        xp3_ser_defaults(&np);
+        np.method = o->json_node_method;
+        Xp3SerItem item = { it.v.n, NULL };
+        xp3_ser_json_string(c, b, &o->ser, xp3_ser_run(c, &np, &item, 1), max_cp);
+    }
+    else if (it.t == XP3_BOOLEAN) xp3_sb_str(c, b, it.v.b ? "true" : "false");
+    else if (xp3_is_numeric(it.t))
+    {
+        if ((it.t == XP3_DOUBLE || it.t == XP3_FLOAT) && (isnan(it.v.d) || isinf(it.v.d)))
+        {
+            xp3_raise(c, "SERE0020", "the json method cannot serialize the number %s", xp3_to_string(c, it));
+        }
+        xp3_sb_str(c, b, xp3_to_string(c, it));
+    }
+    else xp3_ser_json_string(c, b, &o->ser, xp3_to_string(c, it), max_cp);
+}
+
+static void xp3_ser_json_value(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Seq s, size_t level, uint32_t max_cp)
+{
+    if (s.n == 0) xp3_sb_str(c, b, "null");
+    else if (s.n > 1) xp3_raise(c, "SERE0023", "the json method cannot serialize a sequence of %zu items", s.n);
+    else xp3_ser_json_item(c, b, o, s.it[0], level, max_cp);
+}
+
+static void xp3_ser_adaptive_seq(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Seq s);
+
+static void xp3_ser_adaptive_item(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Item it)
+{
+    if (++c->depth > XP3_MAX_DEPTH) xp3_raise(c, "XPDY0130", "the value of fn:serialize is nested deeper than %d levels", XP3_MAX_DEPTH);
+    const Xp3SerParams *p = &o->ser;
+    if (it.t == XP3_NODE)
+    {
+        XMQNode *n = it.v.n;
+        if (xml_node_kind(n) == XML_DOM_ATTRIBUTE)
+        {
+            Xp3StrBuf t = { NULL, 0, 0 };
+            xp3_sb_str(c, &t, xp3_node_qname(c, n));
+            xp3_sb_str(c, &t, "=\"");
+            for (const char *q = xp3_string_value(c, n); *q; q++)
+            {
+                if (*q == '"') xp3_sb_str(c, &t, "&quot;");
+                else if (*q == '&') xp3_sb_str(c, &t, "&amp;");
+                else if (*q == '<') xp3_sb_str(c, &t, "&lt;");
+                else xp3_sb_add(c, &t, q, 1);
+            }
+            xp3_sb_str(c, &t, "\"");
+            xp3_ser_mapped(c, b, p, t.s);
+        }
+        else if (xml_node_kind(n) == XML_DOM_NAMESPACE)
+        {
+            const char *prefix = xml_node_name(n);
+            xp3_sb_str(c, b, prefix && prefix[0] ? "xmlns:" : "xmlns");
+            if (prefix && prefix[0]) xp3_sb_str(c, b, prefix);
+            xp3_sb_str(c, b, "=\"");
+            xp3_sb_str(c, b, xp3_string_value(c, n));
+            xp3_sb_str(c, b, "\"");
+        }
+        else
+        {
+            Xp3SerParams np = *p;
+            np.method = XP3_SER_XML;
+            np.byte_order_mark = false;
+            Xp3SerItem item = { n, NULL };
+            xp3_sb_str(c, b, xp3_ser_run(c, &np, &item, 1));
+        }
+    }
+    else if (it.t == XP3_ARRAY)
+    {
+        xp3_sb_str(c, b, "[");
+        for (size_t i = 0; i < it.v.arr->n; i++)
+        {
+            if (i) xp3_sb_str(c, b, ",");
+            xp3_ser_adaptive_seq(c, b, o, it.v.arr->m[i]);
+        }
+        xp3_sb_str(c, b, "]");
+    }
+    else if (it.t == XP3_MAP)
+    {
+        xp3_sb_str(c, b, "map{");
+        for (size_t i = 0; i < it.v.map->n; i++)
+        {
+            if (i) xp3_sb_str(c, b, ",");
+            xp3_ser_adaptive_item(c, b, o, it.v.map->e[i].key);
+            xp3_sb_str(c, b, ":");
+            xp3_ser_adaptive_seq(c, b, o, it.v.map->e[i].value);
+        }
+        xp3_sb_str(c, b, "}");
+    }
+    else if (it.t == XP3_FUNCTION)
+    {
+        Xp3Fn *fn = it.v.fn;
+        static const struct { const char *uri, *prefix; } known[] =
+        {
+            { XP3_FN_NS, "fn" }, { XP3_MATH_NS, "math" }, { "http://www.w3.org/2005/xpath-functions/map", "map" },
+            { "http://www.w3.org/2005/xpath-functions/array", "array" }, { XP3_XS_NS, "xs" },
+        };
+        if (!fn->local) xp3_sb_str(c, b, "(anonymous-function)");
+        else
+        {
+            const char *prefix = NULL;
+            for (size_t i = 0; i < sizeof(known) / sizeof(known[0]) && fn->uri; i++) if (!strcmp(fn->uri, known[i].uri)) prefix = known[i].prefix;
+            if (prefix)
+            {
+                xp3_sb_str(c, b, prefix);
+                xp3_sb_str(c, b, ":");
+            }
+            else
+            {
+                xp3_sb_str(c, b, "Q{");
+                xp3_sb_str(c, b, fn->uri ? fn->uri : "");
+                xp3_sb_str(c, b, "}");
+            }
+            xp3_sb_str(c, b, fn->local);
+        }
+        char ar[32];
+        snprintf(ar, sizeof(ar), "#%zu", fn->arity);
+        xp3_sb_str(c, b, ar);
+    }
+    else
+    {
+        Xp3StrBuf t = { NULL, 0, 0 };
+        xp3_sb_add(c, &t, "", 0);
+        if (it.t == XP3_BOOLEAN) xp3_sb_str(c, &t, it.v.b ? "true()" : "false()");
+        else if (xp3_is_stringlike(it.t))
+        {
+            xp3_sb_str(c, &t, "\"");
+            for (const char *q = it.v.s; *q; q++)
+            {
+                if (*q == '"') xp3_sb_str(c, &t, "\"\"");
+                else xp3_sb_add(c, &t, q, 1);
+            }
+            xp3_sb_str(c, &t, "\"");
+        }
+        else if (xp3_is_decimal(it.t)) xp3_sb_str(c, &t, xp3_to_string(c, it));
+        else if (it.t == XP3_DOUBLE)
+        {
+            Xp3DecimalFormat df;
+            xp3_decimal_format_default(&df);
+            df.infinity = "INF";
+            Xp3FmtNumber num;
+            memset(&num, 0, sizeof(num));
+            num.d = it.v.d;
+            Xp3FmtStatus st;
+            char error[256];
+            char *r = xp3_format_number(num, "0.0##########################e0", &df, &st, error, sizeof(error));
+            if (!r) xp3_raise(c, "XPDY0130", "out of memory");
+            xp3_sb_str(c, &t, r);
+            free(r);
+        }
+        else if (it.t == XP3_QNAME || it.t == XP3_NOTATION)
+        {
+            xp3_sb_str(c, &t, "Q{");
+            xp3_sb_str(c, &t, it.v.q.uri ? it.v.q.uri : "");
+            xp3_sb_str(c, &t, "}");
+            xp3_sb_str(c, &t, it.v.q.local);
+        }
+        else
+        {
+            xp3_sb_str(c, &t, xp3_type_name(xp3_primitive(it.t)));
+            xp3_sb_str(c, &t, "(\"");
+            xp3_sb_str(c, &t, xp3_to_string(c, it));
+            xp3_sb_str(c, &t, "\")");
+        }
+        xp3_ser_mapped(c, b, p, t.s);
+    }
+    c->depth--;
+}
+
+static void xp3_ser_adaptive_seq(Xp3Ctx *c, Xp3StrBuf *b, const Xp3SerOptions *o, Xp3Seq s)
+{
+    if (s.n == 1)
+    {
+        xp3_ser_adaptive_item(c, b, o, s.it[0]);
+        return;
+    }
+    xp3_sb_str(c, b, "(");
+    for (size_t i = 0; i < s.n; i++)
+    {
+        if (i) xp3_sb_str(c, b, ",");
+        xp3_ser_adaptive_item(c, b, o, s.it[i]);
+    }
+    xp3_sb_str(c, b, ")");
+}
+
+/** fn:serialize of the sequence s. */
+static const char *xp3_serialize_seq(Xp3Ctx *c, Xp3Seq s, Xp3SerOptions *o)
+{
+    if (o->method == XP3_SER_JSON || o->method == XP3_SER_ADAPTIVE)
+    {
+        Xp3SerParams check = o->ser;
+        check.method = XP3_SER_TEXT;
+        char code[16], error[256];
+        if (!xp3_ser_check(&check, code, error, sizeof(error))) xp3_raise(c, code, "%s", error);
+        Xp3StrBuf b = { NULL, 0, 0 };
+        xp3_sb_add(c, &b, "", 0);
+        if (o->method == XP3_SER_JSON)
+        {
+            if (o->ser.byte_order_mark && xp3_ser_encoding_max(o->ser.encoding) == 0x10FFFF) xp3_sb_str(c, &b, "\xEF\xBB\xBF");
+            xp3_ser_json_value(c, &b, o, s, 0, xp3_ser_encoding_max(o->ser.encoding));
+        }
+        else
+        {
+            const char *sep = o->item_separator ? o->item_separator : "\n";
+            for (size_t i = 0; i < s.n; i++)
+            {
+                if (i) xp3_sb_str(c, &b, sep);
+                xp3_ser_adaptive_item(c, &b, o, s.it[i]);
+            }
+        }
+        return b.s;
+    }
+    // Sequence normalization: arrays flattened, atomic values as strings, joined with a
+    // space or separated by the item separator.
+    Xp3Seq flat = xp3_empty();
+    xp3_flatten(c, s, &flat);
+    o->ser.method = o->method;
+    Xp3SerItem *items = (Xp3SerItem*)xp3_alloc(c, (2 * flat.n + 1) * sizeof(Xp3SerItem));
+    size_t n = 0;
+    if (flat.n == 0) items[n++].text = "";
+    bool prev_string = false;
+    for (size_t i = 0; i < flat.n; i++)
+    {
+        Xp3Item it = flat.it[i];
+        if (it.t != XP3_NODE && xp3_is_function_item(it.t))
+        {
+            static const char *methods[] = { "xml", "xhtml", "html", "text" };
+            xp3_raise(c, "SENR0001", "%s cannot be serialized with the %s method", xp3_function_item_kind(it.t), methods[o->method]);
+        }
+        if (it.t == XP3_NODE && xp3_is_attr_or_ns(it.v.n)) xp3_raise(c, "SENR0001", "an attribute or namespace node cannot be serialized%s", "");
+        bool is_string = it.t != XP3_NODE;
+        if (i > 0)
+        {
+            if (o->item_separator) items[n++].text = o->item_separator;
+            else if (is_string && prev_string) items[n++].text = " ";
+        }
+        if (is_string) items[n++].text = xp3_to_string(c, it);
+        else items[n++].node = it.v.n;
+        prev_string = is_string;
+    }
+    return xp3_ser_run(c, &o->ser, items, n);
+}
+
+static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    switch (a->op)
+    {
+    case XP3_FN_PARSE_JSON: case XP3_FN_JSON_DOC: case XP3_FN_JSON_TO_XML:
+    {
+        const char *arg = xp3_arg_string_opt(c, a, 0, f);
+        Xp3JsonOptions o;
+        xp3_json_options(c, a, f, 1, &o);
+        if (!arg) return xp3_empty();
+        size_t len = strlen(arg);
+        if (a->op == XP3_FN_JSON_DOC) arg = xp3_read_resource(c, arg, &len);
+        Xp3JsonDoc *doc = xp3_json_parse_or_raise(c, arg, len, a->local);
+        // The parsed text is freed at the end of the evaluation, also after an error.
+        xp3_keep_json(c, doc);
+        if (a->op != XP3_FN_JSON_TO_XML) return xp3_json_to_xdm(c, xp3_json_root(doc), &o);
+        XmlDom *dom = xml_dom_new();
+        if (!dom) xp3_raise(c, "XPDY0130", "out of memory");
+        xp3_keep_doc(c, dom);
+        xp3_json_element(c, dom, NULL, xp3_json_root(doc), &o);
+        return xp3_seq1(c, xp3_node_item(xml_dom_document(dom)));
+    }
+    case XP3_FN_XML_TO_JSON:
+    {
+        XMQNode *n;
+        bool has = xp3_arg_node_opt(c, a, 0, f, &n);
+        Xp3Map *m = a->num_kids > 1 ? xp3_arg_map(c, a, 1, f) : NULL;
+        xp3_option_boolean(c, m, "indent", false, false, "xml-to-json");
+        if (!has) return xp3_empty();
+        if (xml_node_kind(n) == XML_DOM_DOCUMENT)
+        {
+            XMQNode *only = NULL;
+            for (XMQNode *k = xp3_first_child(n); k; k = xp3_next_sibling(k))
+            {
+                XmlNodeKind kind = xml_node_kind(k);
+                if (kind == XML_DOM_TEXT || kind == XML_DOM_CDATA || (kind == XML_DOM_ELEMENT && only))
+                {
+                    xp3_raise(c, "FOJS0006", "the document of fn:xml-to-json must have one element and no text%s", "");
+                }
+                if (kind == XML_DOM_ELEMENT) only = k;
+            }
+            if (!only) xp3_raise(c, "FOJS0006", "the document of fn:xml-to-json has no element%s", "");
+            n = only;
+        }
+        if (xml_node_kind(n) != XML_DOM_ELEMENT) xp3_raise(c, "FOJS0006", "the input of fn:xml-to-json is not a document or element node%s", "");
+        Xp3StrBuf b = { NULL, 0, 0 };
+        xp3_sb_add(c, &b, "", 0);
+        xp3_x2j(c, &b, n, 0, 0);
+        return xp3_seq1(c, xp3_string_item(XP3_STRING, b.s));
+    }
+    case XP3_FN_SERIALIZE:
+    {
+        Xp3Seq s = xp3_eval(c, a->kids[0], f);
+        Xp3SerOptions o;
+        xp3_ser_options(c, a, f, &o);
+        return xp3_seq1(c, xp3_string_item(XP3_STRING, xp3_serialize_seq(c, s, &o)));
+    }
+    }
+    return xp3_empty();
+}
+
+#undef XP3_DUP_REJECT
+#undef XP3_DUP_USE_FIRST
+#undef XP3_DUP_USE_LAST
+#undef XP3_DUP_RETAIN
+#undef XP3_SER_JSON
+#undef XP3_SER_ADAPTIVE
+#undef XP3_OUTPUT_NS
+
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_PARSE_JSON) return xp3_eval_json_function(c, a, f);
     if (a->op >= XP3_FN_FORMAT_INTEGER) return xp3_eval_format_function(c, a, f);
     if (a->op >= XP3_FN_MATCHES) return xp3_eval_regex_function(c, a, f);
     if (a->op >= XP3_FN_FOR_EACH) return xp3_eval_hof_function(c, a, f);
@@ -71333,6 +74407,8 @@ struct Xp3Result
     XmlDom *constructed;
     XMQNode **roots;
     size_t num_roots;
+    XmlDom **docs;
+    size_t num_docs;
 };
 
 /** The implicit timezone of the environment and the current dateTime. */
@@ -71540,6 +74616,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         c->num_namespaces = settings->num_namespaces;
         c->decimal_formats = settings->decimal_formats;
         c->num_decimal_formats = settings->num_decimal_formats;
+        c->resources = settings->resources;
+        c->num_resources = settings->num_resources;
     }
     size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;
@@ -71553,7 +74631,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         xmqFreeDoc(tree);
         xp3_free_var_trees(c);
         xp3_free_regexes(c);
-        xp3_free_constructed(c->roots, c->num_roots, c->constructed);
+        xp3_free_constructed(c->roots, c->num_roots, c->constructed, c->docs, c->num_docs);
+        xp3_free_json_docs(c);
         xp3_free_blocks(c);
         return NULL;
     }
@@ -71631,7 +74710,10 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     result->constructed = c->constructed;
     result->roots = c->roots;
     result->num_roots = c->num_roots;
+    result->docs = c->docs;
+    result->num_docs = c->num_docs;
     xmqFreeDoc(tree);
+    xp3_free_json_docs(c);
     xp3_free_var_trees(c);
     xp3_free_regexes(c);
     xp3_free_blocks(c);
@@ -71663,7 +74745,7 @@ void xp3_result_free(Xp3Result *r)
     if (!r) return;
     for (size_t i = 0; i < r->size; i++) free(r->items[i].string);
     free(r->items);
-    xp3_free_constructed(r->roots, r->num_roots, r->constructed);
+    xp3_free_constructed(r->roots, r->num_roots, r->constructed, r->docs, r->num_docs);
     free(r);
 }
 

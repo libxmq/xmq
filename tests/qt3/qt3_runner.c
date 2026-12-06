@@ -182,10 +182,10 @@ static bool spec_includes_xp31(const char *value)
 }
 
 /** The features of decision 4 of the plan: XPath 3.1 with higher order functions, no
-    schema awareness or static typing. */
+    schema awareness or static typing; fn:serialize. */
 static bool feature_supported(const char *f)
 {
-    return !strcmp(f, "higherOrderFunctions");
+    return !strcmp(f, "higherOrderFunctions") || !strcmp(f, "serialization");
 }
 
 /** Whether format-integer has the numbering sequence that starts with the first
@@ -381,6 +381,12 @@ static bool check(XMQNode *a, Outcome *o, Verdict *v);
 
 // assert-xml ////////////////////////////////////////////////////////////////////////////
 
+static bool is_whitespace(const char *s)
+{
+    for (; s && *s; s++) if (*s != ' ' && *s != '\t' && *s != '\n' && *s != '\r') return false;
+    return true;
+}
+
 typedef struct
 {
     char *s;
@@ -518,7 +524,15 @@ static bool check_xml(XMQNode *a, Outcome *o, Verdict *v)
         Buf exp = { NULL, 0, 0 };
         buf_add(&exp, "");
         XMQNode *w = xml_dom_root_element(xmq_get_dom(doc));
-        for (XMQNode *k = xml_node_first_child(w); k; k = xml_node_next(k)) canonical_node(&exp, k);
+        // Whitespace between the expected nodes only lays out the catalog, when there are
+        // elements it is not part of the value.
+        bool has_element = false;
+        for (XMQNode *k = xml_node_first_child(w); k; k = xml_node_next(k)) has_element |= xml_node_kind(k) == XML_DOM_ELEMENT;
+        for (XMQNode *k = xml_node_first_child(w); k; k = xml_node_next(k))
+        {
+            if (has_element && xml_node_kind(k) == XML_DOM_TEXT && is_whitespace(xml_node_content(k))) continue;
+            canonical_node(&exp, k);
+        }
         ok = !strcmp(exp.s, got.s);
         if (!ok) set_verdict(v, "FAIL", "expected xml %s got %s", exp.s, got.s);
         free(exp.s);
@@ -749,6 +763,8 @@ static bool check(XMQNode *a, Outcome *o, Verdict *v)
             set_verdict(v, "NOTIMPL", "%s%s", o->error.message, NULL);
             return false;
         }
+        // The error has only the local part of its code: Q{}USER9999 is USER9999.
+        if (code && !strncmp(code, "Q{", 2) && strchr(code, '}')) code = strchr(code, '}') + 1;
         if (!code || !strcmp(code, "*") || !strcmp(code, o->error.code)) return true;
         set_verdict(v, "WRONG_ERROR", "expected %s got %s", code, o->error.code);
         return false;
@@ -842,9 +858,11 @@ static void read_decimal_format(XMQNode *e, Xp3NamedDecimalFormat *d)
 
 // The most external variables and decimal formats of a case.
 #define MAX_VARS 16
+// The most resources of a case.
+#define MAX_RESOURCES 64
 
 static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPathNamespace *nss, Xp3Variable *vars,
-                      Xp3NamedDecimalFormat *formats, Verdict *v)
+                      Xp3NamedDecimalFormat *formats, Xp3Resource *resources, Verdict *v)
 {
     settings->namespaces = nss;
     settings->num_namespaces = 0;
@@ -897,6 +915,24 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
             settings->num_variables++;
             continue;
         }
+        // The schema of the fn namespace is the one test drivers are expected to know (the
+        // json-ns environment): its cases need only the prefix, those that need its types
+        // depend on the feature schemaImport.
+        if (!strcmp(n, "schema") && attr(e, "role") && !strcmp(attr(e, "role"), "import") && !attr(e, "file") &&
+            attr(e, "uri") && !strcmp(attr(e, "uri"), "http://www.w3.org/2005/xpath-functions"))
+        {
+            continue;
+        }
+        if (!strcmp(n, "resource") && settings->num_resources < MAX_RESOURCES && attr(e, "uri") && attr(e, "file"))
+        {
+            // The file name is freed with the resources after the case.
+            Xp3Resource *r = &resources[settings->num_resources];
+            r->uri = attr(e, "uri");
+            r->file = join_path(env->dir, attr(e, "file"));
+            settings->resources = resources;
+            settings->num_resources++;
+            continue;
+        }
         if (!strcmp(n, "decimal-format") && settings->num_decimal_formats < MAX_VARS)
         {
             read_decimal_format(e, &formats[settings->num_decimal_formats]);
@@ -936,6 +972,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
         XmlXPathNamespace nss[32];
         Xp3Variable vars[MAX_VARS];
         Xp3NamedDecimalFormat formats[MAX_VARS];
+        Xp3Resource resources[MAX_RESOURCES];
         Xp3Settings settings;
         memset(&settings, 0, sizeof(settings));
         settings.namespaces = nss;
@@ -963,7 +1000,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
                 inline_env.dir = set_dir;
                 env = &inline_env;
             }
-            ok = setup_env(env, &context, &settings, nss, vars, formats, &v);
+            ok = setup_env(env, &context, &settings, nss, vars, formats, resources, &v);
         }
         XMQNode *test = NULL, *result = NULL;
         for (XMQNode *e = first_element(tc); e; e = next_element(e))
@@ -987,6 +1024,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
             xp3_result_free(o.result);
             free(expr);
         }
+        for (size_t i = 0; i < settings.num_resources; i++) free((char*)resources[i].file);
     }
     if (context) xmqFreeDoc(context);
 

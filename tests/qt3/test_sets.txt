@@ -269,3 +269,8 @@ fn-format-dateTime
 fn-format-integer
 fn-format-number
 fn-format-time
+fn-json-doc
+fn-json-to-xml
+fn-parse-json
+fn-serialize
+fn-xml-to-json

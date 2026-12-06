@@ -1,0 +1,81 @@
+INPUT
+<r>x</r>
+END
+# fn:parse-json: objects become maps, arrays arrays, numbers xs:double and null the empty sequence.
+parse-json('{"a":[1,2.5,true,null],"b":"x"}')?a?*, parse-json('{"a":1}') instance of map(xs:string, xs:double), parse-json('-1.5e2'), parse-json('"\u00e9\t"') = codepoints-to-string((233, 9))
+=> '1' ' 2.5' ' true' ' true' ' -150' ' true'
+parse-json('{"a":1,"a":2}')?a, parse-json('{"a":1,"a":2}', map{'duplicates':'use-last'})?a, count(parse-json('[]')?*), parse-json(()), parse-json('  null  ')
+=> '1' ' 2' ' 0'
+parse-json('"a\\b\u0001\/"', map{'escape':true()}), parse-json('"\uDEAD!"', map{'fallback':function($s){'[' || $s || ']'}}), string-to-codepoints(parse-json('"\u0000"'))
+=> 'a\\b\u0001/' ' [\uDEAD]!' ' 65533'
+parse-json('[1,]')
+=> ERROR XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3
+parse-json('{"a":1,"a":2}', map{'duplicates':'reject'})
+=> ERROR XPath error : FOJS0003 the JSON object has the key "a" twice
+parse-json('1', map{'duplicates':'retain'})
+=> ERROR XPath error : FOJS0005 "retain" is not a valid value of the option duplicates of fn:parse-json
+parse-json('1', map{'escape':'yes'})
+=> ERROR XPath error : XPTY0004 the option escape of fn:parse-json is xs:string, which does not match the declared type
+parse-json('"x"', map{'escape':true(), 'fallback':function($s){$s}})
+=> ERROR XPath error : FOJS0005 fn:parse-json cannot have both the option fallback and escape true()
+# fn:json-doc reads local files, FOUT1170 for other URIs.
+json-doc('http://example.org/x.json')
+=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.json" cannot be read, select3 reads only local files
+json-doc('no-such-file.json')
+=> ERROR XPath error : FOUT1170 the resource "no-such-file.json" cannot be read
+json-doc('a.json#frag')
+=> ERROR XPath error : FOUT1170 the URI "a.json#frag" has a fragment identifier
+# fn:json-to-xml gives a document with the elements of the fn namespace.
+serialize(json-to-xml('{"a":[1,"x",true,null],"b":{}}'))
+=> '<map xmlns="http://www.w3.org/2005/xpath-functions"><array key="a"><number>1</number><string>x</string><boolean>true</boolean><null/></array><map key="b"/></map>'
+serialize(json-to-xml('{"k\\":"a\\b"}', map{'escape':true()})), json-to-xml('[1]')/*/namespace-uri(), json-to-xml('{"a":1,"a":2}', map{'duplicates':'use-first'})//*:number/string()
+=> '<map xmlns="http://www.w3.org/2005/xpath-functions"><string escaped="true" key="k\\" escaped-key="true">a\\b</string></map>' ' http://www.w3.org/2005/xpath-functions' ' 1'
+json-to-xml('{"a":1,"a":2}', map{'duplicates':'reject'})
+=> ERROR XPath error : FOJS0003 the JSON object has the key "a" twice
+json-to-xml('1', map{'duplicates':'use-last'})
+=> ERROR XPath error : FOJS0005 "use-last" is not a valid value of the option duplicates of fn:json-to-xml
+json-to-xml('1', map{'validate':true()})
+=> ERROR XPath error : FOJS0004 fn:json-to-xml cannot validate, select3 is not schema aware
+# fn:xml-to-json writes the XML representation of JSON as JSON.
+xml-to-json(json-to-xml('{"a":[1,"x/y",true,null],"b":{"c":2.50e1}}')), xml-to-json(json-to-xml('"a\\b"', map{'escape':true()})), xml-to-json(())
+=> '{"a":[1,"x\/y",true,null],"b":{"c":25}}' ' "a\\b"'
+xml-to-json(json-to-xml('"q\"\u0007\u0080"')), xml-to-json(json-to-xml('[1]')/*), xml-to-json(json-to-xml('[" true "]')/*/*)
+=> '"q\"�\u0080"' ' [1]' ' " true "'
+xml-to-json(json-to-xml('1')/*/text())
+=> ERROR XPath error : FOJS0006 the input of fn:xml-to-json is not a document or element node
+xml-to-json(json-to-xml('{"a":1}')/*/*)
+=> '1'
+xml-to-json(json-to-xml('"\\x"', map{'escape':true()}))
+=> '"\\x"'
+# fn:serialize with the xml, html, xhtml and text methods.
+serialize(/), serialize(/, map{'omit-xml-declaration':false()}), serialize((1, 2, 'a')), serialize((1, 2, 'a'), map{'item-separator':'|'})
+=> '<r>x</r>' ' <?xml version="1.0" encoding="UTF-8"?><r>x</r>' ' 1 2 a' ' 1|2|a'
+serialize(/, map{'method':'html'}), serialize(/, map{'method':'xhtml'}), serialize((/, 'a'), map{'method':'text'}), serialize(/, map{'method':'xml', 'doctype-system':'r.dtd'})
+=> '<r>x</r>' ' <r>x</r>' ' xa' ' <!DOCTYPE r SYSTEM "r.dtd"><r>x</r>'
+serialize(/, map{'use-character-maps':map{'x':'X&lt;'}}), serialize('a<b&c'), serialize(/, map{'cdata-section-elements':QName('','r'), 'indent':true()})
+=> '<r>X&lt;</r>' ' a&lt;b&amp;c' ' <r><![CDATA[x]]></r>'
+serialize(json-to-xml('[[], "a<b"]'), map{'method':'html'})
+=> '<array xmlns="http://www.w3.org/2005/xpath-functions"><array/><string>a&lt;b</string></array>'
+serialize(map{'a':1})
+=> ERROR XPath error : SENR0001 a map cannot be serialized with the xml method
+serialize(/, map{'method':'foo'})
+=> ERROR XPath error : SEPM0016 "foo" is not a valid option method of fn:serialize
+serialize(/, map{'indent':'yes'})
+=> ERROR XPath error : XPTY0004 the option indent of fn:serialize is xs:string, which does not match the declared type
+serialize(/, map{'encoding':'ebcdic'})
+=> ERROR XPath error : SESU0007 the encoding ebcdic is not supported
+serialize(/, map{'normalization-form':'NFC'})
+=> ERROR XPath error : SESU0011 the normalization form NFC is not supported
+# fn:serialize with the json and adaptive methods.
+serialize(map{'a':[1, 2.5, true(), ()]}, map{'method':'json'}), serialize('é/"', map{'method':'json', 'encoding':'us-ascii'}), serialize(/, map{'method':'json'})
+=> '{"a":[1,2.5,true,null]}' ' "\u00E9\/\""' ' "<r>x<\/r>"'
+serialize((1, 'a"b', 2.5e0, xs:date('2020-01-01'), [1, (2, 3)], map{'a':true()}, concat#3, QName('u', 'p:l')), map{'method':'adaptive', 'item-separator':' '})
+=> '1 "a""b" 2.5e0 xs:date("2020-01-01") [1,(2,3)] map{"a":true()} fn:concat#3 Q{u}l'
+serialize((1, 2), map{'method':'json'})
+=> ERROR XPath error : SERE0023 the json method cannot serialize a sequence of 2 items
+serialize(1 div 0e0, map{'method':'json'})
+=> ERROR XPath error : SERE0020 the json method cannot serialize the number INF
+serialize(map{1:1, '1':2}, map{'method':'json'})
+=> ERROR XPath error : SERE0022 two keys of the map have the string value "1"
+serialize(concat#3, map{'method':'json'})
+=> ERROR XPath error : SERE0021 the json method cannot serialize a function
