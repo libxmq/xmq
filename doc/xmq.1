@@ -303,15 +303,16 @@ Keep only the node(s) matching the xpath expression (XPath 1.0).
 Select with an XPath 3.1 expression, with the document as context item. The result
 is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
-comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types except the date, time and
-duration types, \fBcast as\fP, \fBcastable as\fP, \fBinstance of\fP, \fBtreat as\fP, the
-xs: constructor functions, \fBfor\fP, \fBlet\fP, \fBsome\fP, \fBevery\fP and \fBif\fP work,
-with the F&O 3.1 functions on sequences, strings (without regular expressions),
-numbers, math, aggregates, QNames and nodes. The date, time and duration types,
-regular expressions, maps, arrays, function items, format-number, format-integer,
-normalize-unicode and the uri and doc functions are reported as not implemented.
-An xs:decimal or xs:integer has at most 38 digits, and the only collation is the
-codepoint collation.
+comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types, \fBcast as\fP, \fBcastable as\fP,
+\fBinstance of\fP, \fBtreat as\fP, the xs: constructor functions, \fBfor\fP, \fBlet\fP,
+\fBsome\fP, \fBevery\fP and \fBif\fP work, with the F&O 3.1 functions on sequences, strings
+(without regular expressions), numbers, math, aggregates, QNames, nodes, dates, times
+and durations. Regular expressions, maps, arrays, function items, format-number,
+format-integer, format-date, format-dateTime, format-time, normalize-unicode and the uri
+and doc functions are reported as not implemented. An xs:decimal or xs:integer has at
+most 38 digits, the only collation is the codepoint collation, years have at most nine
+digits and seconds at most nine fraction digits. The implicit timezone is the local
+timezone, set by the environment variable TZ.
 
 .TP
 .BR "replace" " xpath=value"

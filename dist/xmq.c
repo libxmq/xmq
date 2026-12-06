@@ -1689,6 +1689,124 @@ size_t xp3_case_lower(uint32_t cp, uint32_t out[3]);
 #define XML_XPATH31_CASE_MODULE
 #endif
 
+// PART H XML_XPATH31_DATETIME ////////////////////////////////////////
+
+/* The date, time and duration values of XPath 3.1 (F&O 3.1 chapters 8 to 10), used by
+   xml_xpath31.c.
+
+   A date or time value (xs:dateTime, date, time, gYearMonth, gYear, gMonthDay, gDay and
+   gMonth) holds all the components of a dateTime. The components that its type does not
+   have are those of its starting instant, the reference 1972-12-31T00:00:00 that F&O uses
+   for comparisons: a gMonth --05 is held as 1972-05-01T00:00:00, a time 10:00:00 as
+   1972-12-31T10:00:00. Years follow XSD 1.1: year 0 is 1 BCE, and they are limited to
+   nine digits. Seconds keep nine fraction digits (nanoseconds), more are truncated.
+
+   A duration is a number of months and a number of seconds with nanoseconds, all with the
+   same sign. An xs:yearMonthDuration has no seconds, an xs:dayTimeDuration no months.
+
+   Timezones and the timeline: a value without a timezone is placed on the timeline with
+   the implicit timezone, given in minutes east of UTC. */
+
+#include<stdbool.h>
+#include<stddef.h>
+#include<stdint.h>
+
+/** The kinds of date and time values, each is a type of xs. */
+typedef enum
+{
+    XP3_DT_DATETIME,
+    XP3_DT_DATE,
+    XP3_DT_TIME,
+    XP3_DT_GYEARMONTH,
+    XP3_DT_GYEAR,
+    XP3_DT_GMONTHDAY,
+    XP3_DT_GDAY,
+    XP3_DT_GMONTH,
+} Xp3DateKind;
+
+/** The kinds of durations. */
+typedef enum
+{
+    XP3_DU_DURATION,
+    XP3_DU_YEARMONTH,
+    XP3_DU_DAYTIME,
+} Xp3DurationKind;
+
+typedef struct Xp3DateTime
+{
+    int64_t year;
+    uint32_t nanos;
+    int16_t tz;        // Minutes east of UTC, when has_tz.
+    uint8_t month, day, hour, minute, second;
+    bool has_tz;
+} Xp3DateTime;
+
+typedef struct Xp3Duration
+{
+    int64_t months;
+    int64_t seconds;
+    int32_t nanos;     // The same sign as seconds.
+} Xp3Duration;
+
+typedef enum
+{
+    XP3_DT_OK,
+    XP3_DT_SYNTAX,     // Not a lexical form of the type, or an invalid date (FORG0001).
+    XP3_DT_RANGE,      // A year beyond nine digits (FODT0001) or a duration beyond 64 bits (FODT0002).
+} Xp3DtStatus;
+
+/** The largest year, and the smallest is its negation. */
+#define XP3_DT_MAX_YEAR 999999999
+/** A buffer of this size holds any value written by xp3_dt_to_string and xp3_du_to_string. */
+#define XP3_DT_STRING_SIZE 64
+
+/** Parse the lexical form of the kind, without whitespace. A dateTime or time of 24:00:00
+    becomes 00:00:00 of the next day. */
+Xp3DtStatus xp3_dt_parse(const char *s, Xp3DateKind kind, Xp3DateTime *out);
+/** Write the canonical form. */
+void xp3_dt_to_string(const Xp3DateTime *d, Xp3DateKind kind, char *buf, size_t size);
+/** Keep the components of the kind and set the others to those of the starting instant. */
+void xp3_dt_normalize(Xp3DateTime *d, Xp3DateKind kind);
+/** Whether the year is a leap year, and the days of the month. */
+bool xp3_dt_is_leap(int64_t year);
+int xp3_dt_days_in_month(int64_t year, int month);
+
+/** The point on the timeline: seconds since 1970-01-01T00:00:00Z and nanoseconds 0..999999999. */
+void xp3_dt_timeline(const Xp3DateTime *d, int implicit_tz, int64_t *seconds, int32_t *nanos);
+/** Build the value of a point on the timeline, shown in the timezone tz (minutes). */
+Xp3DtStatus xp3_dt_from_timeline(int64_t seconds, int32_t nanos, bool has_tz, int tz, Xp3DateTime *out);
+/** -1, 0 or 1. */
+int xp3_dt_compare(const Xp3DateTime *a, const Xp3DateTime *b, int implicit_tz);
+
+/** Add months (F&O 10.8.4, the day is clamped to the end of the month), or seconds and
+    nanoseconds, to a dateTime. */
+Xp3DtStatus xp3_dt_add_months(Xp3DateTime *d, int64_t months);
+Xp3DtStatus xp3_dt_add_seconds(Xp3DateTime *d, int64_t seconds, int32_t nanos);
+/** a - b as a dayTimeDuration. */
+Xp3DtStatus xp3_dt_subtract(const Xp3DateTime *a, const Xp3DateTime *b, int implicit_tz, Xp3Duration *out);
+/** Move the value to the timezone tz (minutes), or remove its timezone when has_tz is
+    false; a value without a timezone keeps its local time (F&O 10.7). */
+Xp3DtStatus xp3_dt_adjust(Xp3DateTime *d, bool has_tz, int tz);
+
+/** Parse an RFC 1123 style date of fn:parse-ietf-date into a dateTime with the timezone of
+    the input (a name becomes its offset, none is Z). */
+Xp3DtStatus xp3_dt_parse_ietf(const char *s, Xp3DateTime *out);
+
+/** Parse the lexical form of the kind of duration, without whitespace. */
+Xp3DtStatus xp3_du_parse(const char *s, Xp3DurationKind kind, Xp3Duration *out);
+void xp3_du_to_string(Xp3Duration d, Xp3DurationKind kind, char *buf, size_t size);
+/** Compare the seconds parts, -1, 0 or 1. */
+int xp3_du_compare_seconds(Xp3Duration a, Xp3Duration b);
+/** a + b, both parts, XP3_DT_RANGE on overflow. */
+Xp3DtStatus xp3_du_add(Xp3Duration a, Xp3Duration b, Xp3Duration *out);
+Xp3Duration xp3_du_neg(Xp3Duration d);
+/** A duration of the given seconds and nanoseconds, false when the seconds do not fit. */
+bool xp3_du_seconds_from_parts(bool neg, uint64_t seconds, uint32_t nanos, Xp3Duration *out);
+
+#ifndef XMQ_NO_XPATH31
+#define XML_XPATH31_DATETIME_MODULE
+#endif
+
 // PART H XML_XPATH31 ////////////////////////////////////////
 
 /* XPath 3.1 on the native dom (xml_dom.h), used by the command select3.
@@ -1696,9 +1814,10 @@ size_t xp3_case_lower(uint32_t cp, uint32_t out[3]);
    The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
    a syntax tree, which is evaluated on the context node. This is a first subset:
 
-   - Items are nodes and atomic values of the built-in types, except the date, time and
-     duration types. xs:decimal and xs:integer are exact with at most 38 digits
-     (xml_xpath31_decimal.h), xs:float and xs:double follow IEEE 754.
+   - Items are nodes and atomic values of the built-in types. xs:decimal and xs:integer are
+     exact with at most 38 digits (xml_xpath31_decimal.h), xs:float and xs:double follow
+     IEEE 754, the date, time and duration values are those of xml_xpath31_datetime.h. The
+     implicit timezone is the local timezone of the environment (TZ).
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
@@ -1712,8 +1831,10 @@ size_t xp3_case_lower(uint32_t cp, uint32_t out[3]);
      of xml_xpath31_case.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
      min, max and math:*; the QName functions; name, local-name, namespace-uri,
      node-name, nilled, root, has-children, innermost, outermost, path, lang,
-     generate-id, id, idref, element-with-id and trace (which writes to stderr). Only
-     the codepoint collation.
+     generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,
+     the component functions of dates, times and durations, adjust-*-to-timezone,
+     current-dateTime, current-date, current-time, implicit-timezone and
+     parse-ietf-date. Only the codepoint collation.
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
    it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors
@@ -56963,6 +57084,843 @@ size_t xp3_case_lower(uint32_t cp, uint32_t out[3])
 
 #endif // XML_XPATH31_CASE_MODULE
 
+// PART C XML_XPATH31_DATETIME_C ////////////////////////////////////////
+
+#ifdef XML_XPATH31_DATETIME_MODULE
+
+#define XP3_NANOS 1000000000
+// The largest number of seconds a dateTime is moved by, beyond it the year is out of range.
+#define XP3_DT_MAX_SECONDS 40000000000000000LL
+
+static int64_t xp3_dt_fdiv(int64_t a, int64_t b)
+{
+    int64_t q = a / b;
+    if ((a % b != 0) && ((a < 0) != (b < 0))) q--;
+    return q;
+}
+
+static int64_t xp3_dt_fmod(int64_t a, int64_t b)
+{
+    return a - xp3_dt_fdiv(a, b) * b;
+}
+
+bool xp3_dt_is_leap(int64_t year)
+{
+    return xp3_dt_fmod(year, 4) == 0 && (xp3_dt_fmod(year, 100) != 0 || xp3_dt_fmod(year, 400) == 0);
+}
+
+int xp3_dt_days_in_month(int64_t year, int month)
+{
+    static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month == 2 && xp3_dt_is_leap(year)) return 29;
+    return days[month - 1];
+}
+
+/** The days since 1970-01-01 of a date of the proleptic Gregorian calendar (H. Hinnant). */
+static int64_t xp3_dt_days_from_civil(int64_t y, int m, int d)
+{
+    y -= m <= 2;
+    int64_t era = xp3_dt_fdiv(y, 400);
+    int64_t yoe = y - era * 400;
+    int64_t doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+static void xp3_dt_civil_from_days(int64_t z, int64_t *year, int *month, int *day)
+{
+    z += 719468;
+    int64_t era = xp3_dt_fdiv(z, 146097);
+    int64_t doe = z - era * 146097;
+    int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int64_t mp = (5 * doy + 2) / 153;
+    *day = (int)(doy - (153 * mp + 2) / 5 + 1);
+    *month = (int)(mp < 10 ? mp + 3 : mp - 9);
+    *year = yoe + era * 400 + (*month <= 2);
+}
+
+void xp3_dt_normalize(Xp3DateTime *d, Xp3DateKind kind)
+{
+    switch (kind)
+    {
+    case XP3_DT_DATETIME:
+        return;
+    case XP3_DT_DATE:
+        d->hour = d->minute = d->second = 0;
+        d->nanos = 0;
+        return;
+    case XP3_DT_TIME:
+        d->year = 1972;
+        d->month = 12;
+        d->day = 31;
+        return;
+    case XP3_DT_GYEARMONTH:
+        d->day = 1;
+        break;
+    case XP3_DT_GYEAR:
+        d->month = 1;
+        d->day = 1;
+        break;
+    case XP3_DT_GMONTHDAY:
+        d->year = 1972;
+        break;
+    case XP3_DT_GDAY:
+        d->year = 1972;
+        d->month = 12;
+        break;
+    case XP3_DT_GMONTH:
+        d->year = 1972;
+        d->day = 1;
+        break;
+    }
+    d->hour = d->minute = d->second = 0;
+    d->nanos = 0;
+}
+
+// Parsing //////////////////////////////////////////////////////////////////////////////
+
+static bool xp3_dt_digit(char ch)
+{
+    return ch >= '0' && ch <= '9';
+}
+
+/** Exactly two digits. */
+static bool xp3_dt_two(const char **p, int *out)
+{
+    const char *s = *p;
+    if (!xp3_dt_digit(s[0]) || !xp3_dt_digit(s[1])) return false;
+    *out = (s[0] - '0') * 10 + (s[1] - '0');
+    *p = s + 2;
+    return true;
+}
+
+static bool xp3_dt_char(const char **p, char ch)
+{
+    if (**p != ch) return false;
+    (*p)++;
+    return true;
+}
+
+/** A year: an optional minus, four digits or more without a leading zero. */
+static Xp3DtStatus xp3_dt_year(const char **p, int64_t *out)
+{
+    const char *s = *p;
+    bool neg = xp3_dt_char(&s, '-');
+    const char *start = s;
+    while (xp3_dt_digit(*s)) s++;
+    size_t n = (size_t)(s - start);
+    if (n < 4 || (n > 4 && *start == '0')) return XP3_DT_SYNTAX;
+    if (n > 9) return XP3_DT_RANGE;
+    int64_t y = 0;
+    for (const char *q = start; q < s; q++) y = y * 10 + (*q - '0');
+    *out = neg ? -y : y;
+    *p = s;
+    return XP3_DT_OK;
+}
+
+/** Seconds: two digits and an optional fraction, of which nine digits are kept. */
+static bool xp3_dt_seconds(const char **p, int *seconds, uint32_t *nanos)
+{
+    if (!xp3_dt_two(p, seconds)) return false;
+    *nanos = 0;
+    if (**p != '.') return true;
+    (*p)++;
+    if (!xp3_dt_digit(**p)) return false;
+    uint32_t scale = XP3_NANOS / 10;
+    for (; xp3_dt_digit(**p); (*p)++)
+    {
+        *nanos += (uint32_t)(**p - '0') * scale;
+        scale /= 10;
+    }
+    return true;
+}
+
+/** An optional timezone at the end: Z or +hh:mm, at most 14:00. */
+static bool xp3_dt_timezone(const char **p, Xp3DateTime *d)
+{
+    d->has_tz = false;
+    d->tz = 0;
+    if (**p == 0) return true;
+    if (xp3_dt_char(p, 'Z'))
+    {
+        d->has_tz = true;
+        return true;
+    }
+    char sign = **p;
+    if (sign != '+' && sign != '-') return false;
+    (*p)++;
+    int h, m;
+    if (!xp3_dt_two(p, &h) || !xp3_dt_char(p, ':') || !xp3_dt_two(p, &m)) return false;
+    if (m > 59 || h > 14 || (h == 14 && m > 0)) return false;
+    d->has_tz = true;
+    d->tz = (int16_t)((sign == '-' ? -1 : 1) * (h * 60 + m));
+    return true;
+}
+
+static bool xp3_dt_time(const char **p, Xp3DateTime *d, bool *end_of_day)
+{
+    int h, m, s;
+    if (!xp3_dt_two(p, &h) || !xp3_dt_char(p, ':') || !xp3_dt_two(p, &m) || !xp3_dt_char(p, ':')) return false;
+    if (!xp3_dt_seconds(p, &s, &d->nanos)) return false;
+    if (m > 59 || s > 59) return false;
+    *end_of_day = false;
+    if (h == 24)
+    {
+        // 24:00:00 is the end of the day, the start of the next.
+        if (m || s || d->nanos) return false;
+        *end_of_day = true;
+        h = 0;
+    }
+    else if (h > 23) return false;
+    d->hour = (uint8_t)h;
+    d->minute = (uint8_t)m;
+    d->second = (uint8_t)s;
+    return true;
+}
+
+Xp3DtStatus xp3_dt_parse(const char *s, Xp3DateKind kind, Xp3DateTime *out)
+{
+    Xp3DateTime d;
+    memset(&d, 0, sizeof(d));
+    d.year = 1972;
+    d.month = 12;
+    d.day = 31;
+    int month = 1, day = 1;
+    bool end_of_day = false;
+    const char *p = s;
+    if (kind == XP3_DT_DATETIME || kind == XP3_DT_DATE || kind == XP3_DT_GYEARMONTH || kind == XP3_DT_GYEAR)
+    {
+        Xp3DtStatus st = xp3_dt_year(&p, &d.year);
+        if (st != XP3_DT_OK) return st;
+        if (kind != XP3_DT_GYEAR && (!xp3_dt_char(&p, '-') || !xp3_dt_two(&p, &month))) return XP3_DT_SYNTAX;
+        if ((kind == XP3_DT_DATETIME || kind == XP3_DT_DATE) && (!xp3_dt_char(&p, '-') || !xp3_dt_two(&p, &day))) return XP3_DT_SYNTAX;
+        if (kind == XP3_DT_DATETIME && (!xp3_dt_char(&p, 'T') || !xp3_dt_time(&p, &d, &end_of_day))) return XP3_DT_SYNTAX;
+    }
+    else if (kind == XP3_DT_TIME)
+    {
+        if (!xp3_dt_time(&p, &d, &end_of_day)) return XP3_DT_SYNTAX;
+        end_of_day = false;
+        month = 12;
+        day = 31;
+    }
+    else if (kind == XP3_DT_GDAY)
+    {
+        if (!xp3_dt_char(&p, '-') || !xp3_dt_char(&p, '-') || !xp3_dt_char(&p, '-') || !xp3_dt_two(&p, &day)) return XP3_DT_SYNTAX;
+        month = 12;
+    }
+    else
+    {
+        if (!xp3_dt_char(&p, '-') || !xp3_dt_char(&p, '-') || !xp3_dt_two(&p, &month)) return XP3_DT_SYNTAX;
+        if (kind == XP3_DT_GMONTHDAY && (!xp3_dt_char(&p, '-') || !xp3_dt_two(&p, &day))) return XP3_DT_SYNTAX;
+    }
+    if (!xp3_dt_timezone(&p, &d) || *p) return XP3_DT_SYNTAX;
+    if (month < 1 || month > 12 || day < 1 || day > xp3_dt_days_in_month(d.year, month)) return XP3_DT_SYNTAX;
+    d.month = (uint8_t)month;
+    d.day = (uint8_t)day;
+    xp3_dt_normalize(&d, kind);
+    if (end_of_day)
+    {
+        Xp3DtStatus st = xp3_dt_add_seconds(&d, 86400, 0);
+        if (st != XP3_DT_OK) return st;
+    }
+    *out = d;
+    return XP3_DT_OK;
+}
+
+// Writing //////////////////////////////////////////////////////////////////////////////
+
+/** Append ".fraction" without trailing zeros, nothing for zero nanoseconds. */
+static size_t xp3_dt_fraction(char *buf, size_t size, uint32_t nanos)
+{
+    if (!nanos || size < 12) return 0;
+    char f[16];
+    snprintf(f, sizeof(f), ".%09u", (unsigned)nanos);
+    size_t n = strlen(f);
+    while (f[n - 1] == '0') n--;
+    memcpy(buf, f, n);
+    buf[n] = 0;
+    return n;
+}
+
+void xp3_dt_to_string(const Xp3DateTime *d, Xp3DateKind kind, char *buf, size_t size)
+{
+    char tmp[XP3_DT_STRING_SIZE];
+    size_t n = 0;
+    long long ay = (long long)(d->year < 0 ? -d->year : d->year);
+    const char *sign = d->year < 0 ? "-" : "";
+    switch (kind)
+    {
+    case XP3_DT_DATETIME:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "%s%04lld-%02d-%02dT%02d:%02d:%02d", sign, ay, d->month, d->day, d->hour, d->minute, d->second);
+        n += xp3_dt_fraction(tmp + n, sizeof(tmp) - n, d->nanos);
+        break;
+    case XP3_DT_DATE:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "%s%04lld-%02d-%02d", sign, ay, d->month, d->day);
+        break;
+    case XP3_DT_TIME:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "%02d:%02d:%02d", d->hour, d->minute, d->second);
+        n += xp3_dt_fraction(tmp + n, sizeof(tmp) - n, d->nanos);
+        break;
+    case XP3_DT_GYEARMONTH:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "%s%04lld-%02d", sign, ay, d->month);
+        break;
+    case XP3_DT_GYEAR:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "%s%04lld", sign, ay);
+        break;
+    case XP3_DT_GMONTHDAY:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "--%02d-%02d", d->month, d->day);
+        break;
+    case XP3_DT_GDAY:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "---%02d", d->day);
+        break;
+    case XP3_DT_GMONTH:
+        n = (size_t)snprintf(tmp, sizeof(tmp), "--%02d", d->month);
+        break;
+    }
+    if (d->has_tz)
+    {
+        if (d->tz == 0) snprintf(tmp + n, sizeof(tmp) - n, "Z");
+        else
+        {
+            int a = d->tz < 0 ? -d->tz : d->tz;
+            snprintf(tmp + n, sizeof(tmp) - n, "%c%02d:%02d", d->tz < 0 ? '-' : '+', a / 60, a % 60);
+        }
+    }
+    snprintf(buf, size, "%s", tmp);
+}
+
+// The timeline /////////////////////////////////////////////////////////////////////////
+
+/** The seconds of the local time since 1970-01-01T00:00:00, without the timezone. */
+static int64_t xp3_dt_local_seconds(const Xp3DateTime *d)
+{
+    return xp3_dt_days_from_civil(d->year, d->month, d->day) * 86400 + d->hour * 3600 + d->minute * 60 + d->second;
+}
+
+/** Set the date and time from local seconds, the timezone is not changed. */
+static Xp3DtStatus xp3_dt_set_local_seconds(Xp3DateTime *d, int64_t local)
+{
+    int64_t days = xp3_dt_fdiv(local, 86400);
+    int64_t rest = local - days * 86400;
+    int64_t year;
+    int month, day;
+    xp3_dt_civil_from_days(days, &year, &month, &day);
+    if (year > XP3_DT_MAX_YEAR || year < -XP3_DT_MAX_YEAR) return XP3_DT_RANGE;
+    d->year = year;
+    d->month = (uint8_t)month;
+    d->day = (uint8_t)day;
+    d->hour = (uint8_t)(rest / 3600);
+    d->minute = (uint8_t)(rest / 60 % 60);
+    d->second = (uint8_t)(rest % 60);
+    return XP3_DT_OK;
+}
+
+void xp3_dt_timeline(const Xp3DateTime *d, int implicit_tz, int64_t *seconds, int32_t *nanos)
+{
+    *seconds = xp3_dt_local_seconds(d) - (int64_t)(d->has_tz ? d->tz : implicit_tz) * 60;
+    *nanos = (int32_t)d->nanos;
+}
+
+Xp3DtStatus xp3_dt_from_timeline(int64_t seconds, int32_t nanos, bool has_tz, int tz, Xp3DateTime *out)
+{
+    Xp3DateTime d;
+    memset(&d, 0, sizeof(d));
+    d.has_tz = has_tz;
+    d.tz = (int16_t)(has_tz ? tz : 0);
+    d.nanos = (uint32_t)nanos;
+    if (seconds > XP3_DT_MAX_SECONDS || seconds < -XP3_DT_MAX_SECONDS) return XP3_DT_RANGE;
+    Xp3DtStatus st = xp3_dt_set_local_seconds(&d, seconds + (int64_t)d.tz * 60);
+    if (st == XP3_DT_OK) *out = d;
+    return st;
+}
+
+int xp3_dt_compare(const Xp3DateTime *a, const Xp3DateTime *b, int implicit_tz)
+{
+    int64_t sa, sb;
+    int32_t na, nb;
+    xp3_dt_timeline(a, implicit_tz, &sa, &na);
+    xp3_dt_timeline(b, implicit_tz, &sb, &nb);
+    if (sa != sb) return sa < sb ? -1 : 1;
+    if (na != nb) return na < nb ? -1 : 1;
+    return 0;
+}
+
+// Arithmetic ///////////////////////////////////////////////////////////////////////////
+
+Xp3DtStatus xp3_dt_add_months(Xp3DateTime *d, int64_t months)
+{
+    // More months than the whole range of years always overflow.
+    if (months > 24LL * XP3_DT_MAX_YEAR || months < -24LL * XP3_DT_MAX_YEAR) return XP3_DT_RANGE;
+    int64_t m = (int64_t)d->month - 1 + months;
+    int64_t year = d->year + xp3_dt_fdiv(m, 12);
+    if (year > XP3_DT_MAX_YEAR || year < -XP3_DT_MAX_YEAR) return XP3_DT_RANGE;
+    int month = (int)xp3_dt_fmod(m, 12) + 1;
+    int last = xp3_dt_days_in_month(year, month);
+    d->year = year;
+    d->month = (uint8_t)month;
+    if (d->day > last) d->day = (uint8_t)last;
+    return XP3_DT_OK;
+}
+
+Xp3DtStatus xp3_dt_add_seconds(Xp3DateTime *d, int64_t seconds, int32_t nanos)
+{
+    if (seconds > XP3_DT_MAX_SECONDS || seconds < -XP3_DT_MAX_SECONDS) return XP3_DT_RANGE;
+    int64_t total_nanos = (int64_t)d->nanos + nanos;
+    int64_t carry = xp3_dt_fdiv(total_nanos, XP3_NANOS);
+    Xp3DateTime r = *d;
+    r.nanos = (uint32_t)(total_nanos - carry * XP3_NANOS);
+    Xp3DtStatus st = xp3_dt_set_local_seconds(&r, xp3_dt_local_seconds(d) + seconds + carry);
+    if (st == XP3_DT_OK) *d = r;
+    return st;
+}
+
+/** A duration of seconds and nanoseconds, given the same sign. */
+static Xp3Duration xp3_du_make(int64_t seconds, int64_t nanos)
+{
+    seconds += xp3_dt_fdiv(nanos, XP3_NANOS);
+    nanos = xp3_dt_fmod(nanos, XP3_NANOS);
+    if (seconds < 0 && nanos > 0)
+    {
+        seconds++;
+        nanos -= XP3_NANOS;
+    }
+    Xp3Duration r;
+    r.months = 0;
+    r.seconds = seconds;
+    r.nanos = (int32_t)nanos;
+    return r;
+}
+
+Xp3DtStatus xp3_dt_subtract(const Xp3DateTime *a, const Xp3DateTime *b, int implicit_tz, Xp3Duration *out)
+{
+    int64_t sa, sb;
+    int32_t na, nb;
+    xp3_dt_timeline(a, implicit_tz, &sa, &na);
+    xp3_dt_timeline(b, implicit_tz, &sb, &nb);
+    *out = xp3_du_make(sa - sb, (int64_t)na - nb);
+    return XP3_DT_OK;
+}
+
+Xp3DtStatus xp3_dt_adjust(Xp3DateTime *d, bool has_tz, int tz)
+{
+    if (!has_tz)
+    {
+        d->has_tz = false;
+        d->tz = 0;
+        return XP3_DT_OK;
+    }
+    if (d->has_tz)
+    {
+        Xp3DtStatus st = xp3_dt_add_seconds(d, (int64_t)(tz - d->tz) * 60, 0);
+        if (st != XP3_DT_OK) return st;
+    }
+    d->has_tz = true;
+    d->tz = (int16_t)tz;
+    return XP3_DT_OK;
+}
+
+// fn:parse-ietf-date ///////////////////////////////////////////////////////////////////
+
+static bool xp3_dt_space(char ch)
+{
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
+}
+
+static bool xp3_dt_skip_space(const char **p)
+{
+    const char *s = *p;
+    while (xp3_dt_space(**p)) (*p)++;
+    return *p != s;
+}
+
+/** A word of letters, matched against the names without case, returns the index or -1. */
+static int xp3_dt_name(const char **p, const char *const *names, size_t num)
+{
+    const char *s = *p;
+    size_t n = 0;
+    while ((s[n] >= 'a' && s[n] <= 'z') || (s[n] >= 'A' && s[n] <= 'Z')) n++;
+    for (size_t i = 0; i < num; i++)
+    {
+        if (strlen(names[i]) != n) continue;
+        size_t j = 0;
+        for (; j < n; j++)
+        {
+            char x = s[j], y = names[i][j];
+            if (x >= 'A' && x <= 'Z') x = (char)(x - 'A' + 'a');
+            if (y >= 'A' && y <= 'Z') y = (char)(y - 'A' + 'a');
+            if (x != y) break;
+        }
+        if (j == n)
+        {
+            *p = s + n;
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/** One to max digits. */
+static bool xp3_dt_digits(const char **p, int min, int max, int *out, int *count)
+{
+    int v = 0, n = 0;
+    while (n < max && xp3_dt_digit(**p))
+    {
+        v = v * 10 + (**p - '0');
+        (*p)++;
+        n++;
+    }
+    if (n < min || xp3_dt_digit(**p)) return false;
+    *out = v;
+    if (count) *count = n;
+    return true;
+}
+
+static const char *const xp3_dt_months[] =
+{
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+};
+
+/** dsep ::= S | (S? "-" S?) */
+static bool xp3_dt_dsep(const char **p)
+{
+    bool space = xp3_dt_skip_space(p);
+    if (xp3_dt_char(p, '-'))
+    {
+        xp3_dt_skip_space(p);
+        return true;
+    }
+    return space;
+}
+
+static bool xp3_dt_ietf_time(const char **p, Xp3DateTime *d, int *offset)
+{
+    int h, m, s = 0;
+    if (!xp3_dt_digits(p, 1, 2, &h, NULL) || !xp3_dt_char(p, ':') || !xp3_dt_digits(p, 2, 2, &m, NULL)) return false;
+    d->nanos = 0;
+    if (xp3_dt_char(p, ':'))
+    {
+        if (!xp3_dt_digits(p, 2, 2, &s, NULL)) return false;
+        if (**p == '.')
+        {
+            (*p)++;
+            if (!xp3_dt_digit(**p)) return false;
+            uint32_t scale = XP3_NANOS / 10;
+            for (; xp3_dt_digit(**p); (*p)++)
+            {
+                d->nanos += (uint32_t)(**p - '0') * scale;
+                scale /= 10;
+            }
+        }
+    }
+    if (h > 24 || m > 59 || s > 59 || (h == 24 && (m || s || d->nanos))) return false;
+    d->hour = (uint8_t)h;
+    d->minute = (uint8_t)m;
+    d->second = (uint8_t)s;
+    // The timezone, (S? timezone)?
+    *offset = 0;
+    const char *save = *p;
+    xp3_dt_skip_space(p);
+    static const char *const names[] = { "UT", "UTC", "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT" };
+    static const int offsets[] = { 0, 0, 0, -5, -4, -6, -5, -7, -6, -8, -7 };
+    int i = xp3_dt_name(p, names, sizeof(names) / sizeof(names[0]));
+    if (i >= 0)
+    {
+        *offset = offsets[i] * 60;
+        return true;
+    }
+    char sign = **p;
+    if (sign != '+' && sign != '-')
+    {
+        *p = save;
+        return true;
+    }
+    (*p)++;
+    // tzoffset ::= ("+"|"-") tzhours ":"? tzminutes?, tzhours one or two digits, tzminutes two.
+    int th, tm = 0, nh;
+    if (!xp3_dt_digits(p, 1, 4, &th, &nh)) return false;
+    if (nh > 2)
+    {
+        tm = th % 100;
+        th /= 100;
+    }
+    else if (xp3_dt_char(p, ':') && xp3_dt_digit(**p))
+    {
+        if (!xp3_dt_digits(p, 2, 2, &tm, NULL)) return false;
+    }
+    if (tm > 59 || th > 14 || (th == 14 && tm > 0)) return false;
+    *offset = (sign == '-' ? -1 : 1) * (th * 60 + tm);
+    // An optional "(" tzname ")" after an offset.
+    save = *p;
+    xp3_dt_skip_space(p);
+    if (xp3_dt_char(p, '('))
+    {
+        xp3_dt_skip_space(p);
+        if (xp3_dt_name(p, names, sizeof(names) / sizeof(names[0])) < 0) return false;
+        xp3_dt_skip_space(p);
+        if (!xp3_dt_char(p, ')')) return false;
+    }
+    else *p = save;
+    return true;
+}
+
+static bool xp3_dt_ietf_year(const char **p, int64_t *year)
+{
+    int y, n;
+    if (!xp3_dt_digits(p, 2, 4, &y, &n) || n == 3) return false;
+    *year = n == 2 ? 1900 + y : y;
+    return true;
+}
+
+Xp3DtStatus xp3_dt_parse_ietf(const char *s, Xp3DateTime *out)
+{
+    static const char *const days[] =
+    {
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+    };
+    Xp3DateTime d;
+    memset(&d, 0, sizeof(d));
+    const char *p = s;
+    int offset = 0, day, month;
+    xp3_dt_skip_space(&p);
+    if (xp3_dt_name(&p, days, sizeof(days) / sizeof(days[0])) >= 0)
+    {
+        xp3_dt_char(&p, ',');
+        if (!xp3_dt_skip_space(&p)) return XP3_DT_SYNTAX;
+    }
+    if (xp3_dt_digit(*p))
+    {
+        // datespec S time
+        if (!xp3_dt_digits(&p, 1, 2, &day, NULL) || !xp3_dt_dsep(&p)) return XP3_DT_SYNTAX;
+        month = xp3_dt_name(&p, xp3_dt_months, 12);
+        if (month < 0 || !xp3_dt_dsep(&p) || !xp3_dt_ietf_year(&p, &d.year)) return XP3_DT_SYNTAX;
+        if (!xp3_dt_skip_space(&p) || !xp3_dt_ietf_time(&p, &d, &offset)) return XP3_DT_SYNTAX;
+    }
+    else
+    {
+        // asctime ::= monthname dsep daynum S time S year
+        month = xp3_dt_name(&p, xp3_dt_months, 12);
+        if (month < 0 || !xp3_dt_dsep(&p) || !xp3_dt_digits(&p, 1, 2, &day, NULL)) return XP3_DT_SYNTAX;
+        if (!xp3_dt_skip_space(&p) || !xp3_dt_ietf_time(&p, &d, &offset)) return XP3_DT_SYNTAX;
+        if (!xp3_dt_skip_space(&p) || !xp3_dt_ietf_year(&p, &d.year)) return XP3_DT_SYNTAX;
+    }
+    xp3_dt_skip_space(&p);
+    if (*p) return XP3_DT_SYNTAX;
+    month++;
+    if (day < 1 || day > xp3_dt_days_in_month(d.year, month)) return XP3_DT_SYNTAX;
+    d.month = (uint8_t)month;
+    d.day = (uint8_t)day;
+    bool end_of_day = d.hour == 24;
+    if (end_of_day) d.hour = 0;
+    d.has_tz = true;
+    d.tz = (int16_t)offset;
+    if (end_of_day && xp3_dt_add_seconds(&d, 86400, 0) != XP3_DT_OK) return XP3_DT_SYNTAX;
+    *out = d;
+    return XP3_DT_OK;
+}
+
+// Durations ////////////////////////////////////////////////////////////////////////////
+
+/** v = v * m + a without overflow of int64, all non negative. */
+static bool xp3_du_mul_add(int64_t *v, int64_t m, int64_t a)
+{
+    if (m && *v > (INT64_MAX - a) / m) return false;
+    *v = *v * m + a;
+    return true;
+}
+
+/** Digits into a non negative int64, false when there are none, RANGE status on overflow. */
+static bool xp3_du_number(const char **p, int64_t *out, bool *overflow)
+{
+    const char *s = *p;
+    int64_t v = 0;
+    while (xp3_dt_digit(**p))
+    {
+        if (!xp3_du_mul_add(&v, 10, **p - '0')) *overflow = true;
+        (*p)++;
+    }
+    *out = v;
+    return *p != s;
+}
+
+Xp3DtStatus xp3_du_parse(const char *s, Xp3DurationKind kind, Xp3Duration *out)
+{
+    const char *p = s;
+    bool neg = xp3_dt_char(&p, '-');
+    if (!xp3_dt_char(&p, 'P')) return XP3_DT_SYNTAX;
+    int64_t years = 0, months = 0, days = 0, hours = 0, minutes = 0, seconds = 0;
+    uint32_t nanos = 0;
+    bool overflow = false, any = false;
+    // The date part, Y M D in this order.
+    static const char date_designators[] = "YMD";
+    int next = 0;
+    while (*p && *p != 'T')
+    {
+        int64_t v;
+        if (!xp3_du_number(&p, &v, &overflow)) return XP3_DT_SYNTAX;
+        const char *d = strchr(date_designators + next, *p);
+        if (!*p || !d) return XP3_DT_SYNTAX;
+        next = (int)(d - date_designators) + 1;
+        if (*d == 'Y') years = v;
+        else if (*d == 'M') months = v;
+        else days = v;
+        if (kind == XP3_DU_YEARMONTH && *d == 'D') return XP3_DT_SYNTAX;
+        if (kind == XP3_DU_DAYTIME && *d != 'D') return XP3_DT_SYNTAX;
+        p++;
+        any = true;
+    }
+    if (xp3_dt_char(&p, 'T'))
+    {
+        if (kind == XP3_DU_YEARMONTH || !*p) return XP3_DT_SYNTAX;
+        static const char time_designators[] = "HMS";
+        next = 0;
+        while (*p)
+        {
+            int64_t v;
+            if (!xp3_du_number(&p, &v, &overflow)) return XP3_DT_SYNTAX;
+            uint32_t frac = 0;
+            bool has_fraction = false;
+            if (*p == '.')
+            {
+                p++;
+                if (!xp3_dt_digit(*p)) return XP3_DT_SYNTAX;
+                uint32_t scale = XP3_NANOS / 10;
+                for (; xp3_dt_digit(*p); p++)
+                {
+                    frac += (uint32_t)(*p - '0') * scale;
+                    scale /= 10;
+                }
+                has_fraction = true;
+            }
+            const char *d = strchr(time_designators + next, *p);
+            if (!*p || !d || (has_fraction && *d != 'S')) return XP3_DT_SYNTAX;
+            next = (int)(d - time_designators) + 1;
+            if (*d == 'H') hours = v;
+            else if (*d == 'M') minutes = v;
+            else
+            {
+                seconds = v;
+                nanos = frac;
+            }
+            p++;
+            any = true;
+        }
+    }
+    if (!any || *p) return XP3_DT_SYNTAX;
+    if (overflow) return XP3_DT_RANGE;
+    // The months are years * 12 + months, the seconds ((days * 24 + hours) * 60 + minutes) * 60 + seconds.
+    int64_t total_months = years, total_seconds = days;
+    if (!xp3_du_mul_add(&total_months, 12, months) ||
+        !xp3_du_mul_add(&total_seconds, 24, hours) ||
+        !xp3_du_mul_add(&total_seconds, 60, minutes) ||
+        !xp3_du_mul_add(&total_seconds, 60, seconds))
+    {
+        return XP3_DT_RANGE;
+    }
+    out->months = neg ? -total_months : total_months;
+    out->seconds = neg ? -total_seconds : total_seconds;
+    out->nanos = neg ? -(int32_t)nanos : (int32_t)nanos;
+    return XP3_DT_OK;
+}
+
+void xp3_du_to_string(Xp3Duration d, Xp3DurationKind kind, char *buf, size_t size)
+{
+    char tmp[XP3_DT_STRING_SIZE];
+    size_t n = 0;
+    bool neg = d.months < 0 || d.seconds < 0 || d.nanos < 0;
+    uint64_t months = (uint64_t)(d.months < 0 ? -(d.months + 1) : d.months) + (d.months < 0 ? 1 : 0);
+    uint64_t secs = (uint64_t)(d.seconds < 0 ? -(d.seconds + 1) : d.seconds) + (d.seconds < 0 ? 1 : 0);
+    uint32_t nanos = (uint32_t)(d.nanos < 0 ? -d.nanos : d.nanos);
+    if (kind == XP3_DU_YEARMONTH) secs = nanos = 0;
+    if (kind == XP3_DU_DAYTIME) months = 0;
+    if (!months && !secs && !nanos)
+    {
+        snprintf(buf, size, "%s", kind == XP3_DU_YEARMONTH ? "P0M" : "PT0S");
+        return;
+    }
+    n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%sP", neg ? "-" : "");
+    if (months / 12) n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%lluY", (unsigned long long)(months / 12));
+    if (months % 12) n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%lluM", (unsigned long long)(months % 12));
+    uint64_t days = secs / 86400, h = secs / 3600 % 24, m = secs / 60 % 60, s = secs % 60;
+    if (days) n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%lluD", (unsigned long long)days);
+    if (h || m || s || nanos)
+    {
+        n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "T");
+        if (h) n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%lluH", (unsigned long long)h);
+        if (m) n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%lluM", (unsigned long long)m);
+        if (s || nanos)
+        {
+            n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "%llu", (unsigned long long)s);
+            n += xp3_dt_fraction(tmp + n, sizeof(tmp) - n, nanos);
+            n += (size_t)snprintf(tmp + n, sizeof(tmp) - n, "S");
+        }
+    }
+    snprintf(buf, size, "%s", tmp);
+}
+
+int xp3_du_compare_seconds(Xp3Duration a, Xp3Duration b)
+{
+    if (a.seconds != b.seconds) return a.seconds < b.seconds ? -1 : 1;
+    if (a.nanos != b.nanos) return a.nanos < b.nanos ? -1 : 1;
+    return 0;
+}
+
+static bool xp3_du_add_int64(int64_t a, int64_t b, int64_t *out)
+{
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) return false;
+    *out = a + b;
+    return true;
+}
+
+Xp3DtStatus xp3_du_add(Xp3Duration a, Xp3Duration b, Xp3Duration *out)
+{
+    Xp3Duration r;
+    if (!xp3_du_add_int64(a.months, b.months, &r.months)) return XP3_DT_RANGE;
+    int64_t nanos = (int64_t)a.nanos + b.nanos;
+    int64_t carry = nanos / XP3_NANOS;
+    nanos -= carry * XP3_NANOS;
+    int64_t secs;
+    if (!xp3_du_add_int64(a.seconds, b.seconds, &secs) || !xp3_du_add_int64(secs, carry, &secs)) return XP3_DT_RANGE;
+    // Give the nanoseconds the sign of the seconds.
+    if (secs > 0 && nanos < 0)
+    {
+        secs--;
+        nanos += XP3_NANOS;
+    }
+    else if (secs < 0 && nanos > 0)
+    {
+        secs++;
+        nanos -= XP3_NANOS;
+    }
+    r.seconds = secs;
+    r.nanos = (int32_t)nanos;
+    *out = r;
+    return XP3_DT_OK;
+}
+
+Xp3Duration xp3_du_neg(Xp3Duration d)
+{
+    d.months = -d.months;
+    d.seconds = -d.seconds;
+    d.nanos = -d.nanos;
+    return d;
+}
+
+bool xp3_du_seconds_from_parts(bool neg, uint64_t seconds, uint32_t nanos, Xp3Duration *out)
+{
+    if (seconds > (uint64_t)INT64_MAX) return false;
+    out->months = 0;
+    out->seconds = neg ? -(int64_t)seconds : (int64_t)seconds;
+    out->nanos = neg ? -(int32_t)nanos : (int32_t)nanos;
+    return true;
+}
+
+#undef XP3_NANOS
+#undef XP3_DT_MAX_SECONDS
+
+#endif // XML_XPATH31_DATETIME_MODULE
+
 // PART C XML_XPATH31_C ////////////////////////////////////////
 
 #ifdef XML_XPATH31_MODULE
@@ -56982,8 +57940,7 @@ typedef struct Xp3Block
 // The most items a range expression may create.
 #define XP3_MAX_RANGE 10000000
 
-/* The type of an item: a node or one of the built-in atomic types, without the date, time
-   and duration types for now. An atomic value is annotated with its own type, eg an
+/* The type of an item: a node or one of the built-in atomic types. An atomic value is annotated with its own type, eg an
    xs:int stays an xs:int, and held in the representation of its primitive type. */
 typedef enum
 {
@@ -57002,6 +57959,9 @@ typedef enum
     XP3_NOTATION,
     XP3_HEX_BINARY,
     XP3_BASE64_BINARY,
+    XP3_DATETIME, XP3_DATETIME_STAMP, XP3_DATE, XP3_TIME, XP3_GYEARMONTH, XP3_GYEAR,
+    XP3_GMONTHDAY, XP3_GDAY, XP3_GMONTH,
+    XP3_DURATION, XP3_YEARMONTH_DURATION, XP3_DAYTIME_DURATION,
     // No value has these types, they are used in sequence types and casts.
     XP3_ANY_ATOMIC,
     XP3_NUMERIC,
@@ -57059,6 +58019,18 @@ static const Xp3TypeInfo xp3_types[XP3_NUM_TYPES] =
     { "NOTATION", XP3_ANY_ATOMIC, XP3_NOTATION, XP3_WS_COLLAPSE, NULL, NULL },
     { "hexBinary", XP3_ANY_ATOMIC, XP3_HEX_BINARY, XP3_WS_COLLAPSE, NULL, NULL },
     { "base64Binary", XP3_ANY_ATOMIC, XP3_BASE64_BINARY, XP3_WS_COLLAPSE, NULL, NULL },
+    { "dateTime", XP3_ANY_ATOMIC, XP3_DATETIME, XP3_WS_COLLAPSE, NULL, NULL },
+    { "dateTimeStamp", XP3_DATETIME, XP3_DATETIME, XP3_WS_COLLAPSE, NULL, NULL },
+    { "date", XP3_ANY_ATOMIC, XP3_DATE, XP3_WS_COLLAPSE, NULL, NULL },
+    { "time", XP3_ANY_ATOMIC, XP3_TIME, XP3_WS_COLLAPSE, NULL, NULL },
+    { "gYearMonth", XP3_ANY_ATOMIC, XP3_GYEARMONTH, XP3_WS_COLLAPSE, NULL, NULL },
+    { "gYear", XP3_ANY_ATOMIC, XP3_GYEAR, XP3_WS_COLLAPSE, NULL, NULL },
+    { "gMonthDay", XP3_ANY_ATOMIC, XP3_GMONTHDAY, XP3_WS_COLLAPSE, NULL, NULL },
+    { "gDay", XP3_ANY_ATOMIC, XP3_GDAY, XP3_WS_COLLAPSE, NULL, NULL },
+    { "gMonth", XP3_ANY_ATOMIC, XP3_GMONTH, XP3_WS_COLLAPSE, NULL, NULL },
+    { "duration", XP3_ANY_ATOMIC, XP3_DURATION, XP3_WS_COLLAPSE, NULL, NULL },
+    { "yearMonthDuration", XP3_DURATION, XP3_DURATION, XP3_WS_COLLAPSE, NULL, NULL },
+    { "dayTimeDuration", XP3_DURATION, XP3_DURATION, XP3_WS_COLLAPSE, NULL, NULL },
     { "anyAtomicType", -1, XP3_ANY_ATOMIC, XP3_WS_PRESERVE, NULL, NULL },
     { "numeric", XP3_ANY_ATOMIC, XP3_NUMERIC, XP3_WS_COLLAPSE, NULL, NULL },
 };
@@ -57088,6 +58060,8 @@ typedef struct
         bool b;
         Xp3QName q;      // xs:QName and xs:NOTATION.
         Xp3Binary bin;   // xs:hexBinary and xs:base64Binary.
+        Xp3DateTime dt;  // The date and time types, see xml_xpath31_datetime.h.
+        Xp3Duration du;  // The duration types.
     } v;
 } Xp3Item;
 
@@ -57192,6 +58166,16 @@ typedef enum
     XP3_FN_NAME, XP3_FN_LOCAL_NAME, XP3_FN_NAMESPACE_URI, XP3_FN_NODE_NAME, XP3_FN_NILLED,
     XP3_FN_ROOT, XP3_FN_HAS_CHILDREN, XP3_FN_INNERMOST, XP3_FN_OUTERMOST, XP3_FN_PATH, XP3_FN_LANG,
     XP3_FN_GENERATE_ID, XP3_FN_ID, XP3_FN_IDREF, XP3_FN_ELEMENT_WITH_ID, XP3_FN_TRACE,
+    // Dates, times and durations, xp3_eval_date_function.
+    XP3_FN_DATETIME, XP3_FN_YEARS_FROM_DURATION, XP3_FN_MONTHS_FROM_DURATION, XP3_FN_DAYS_FROM_DURATION,
+    XP3_FN_HOURS_FROM_DURATION, XP3_FN_MINUTES_FROM_DURATION, XP3_FN_SECONDS_FROM_DURATION,
+    XP3_FN_YEAR_FROM_DATETIME, XP3_FN_MONTH_FROM_DATETIME, XP3_FN_DAY_FROM_DATETIME,
+    XP3_FN_HOURS_FROM_DATETIME, XP3_FN_MINUTES_FROM_DATETIME, XP3_FN_SECONDS_FROM_DATETIME,
+    XP3_FN_TIMEZONE_FROM_DATETIME, XP3_FN_YEAR_FROM_DATE, XP3_FN_MONTH_FROM_DATE, XP3_FN_DAY_FROM_DATE,
+    XP3_FN_TIMEZONE_FROM_DATE, XP3_FN_HOURS_FROM_TIME, XP3_FN_MINUTES_FROM_TIME, XP3_FN_SECONDS_FROM_TIME,
+    XP3_FN_TIMEZONE_FROM_TIME, XP3_FN_ADJUST_DATETIME_TO_TIMEZONE, XP3_FN_ADJUST_DATE_TO_TIMEZONE,
+    XP3_FN_ADJUST_TIME_TO_TIMEZONE, XP3_FN_CURRENT_DATETIME, XP3_FN_CURRENT_DATE, XP3_FN_CURRENT_TIME,
+    XP3_FN_IMPLICIT_TIMEZONE, XP3_FN_PARSE_IETF_DATE,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -57262,6 +58246,10 @@ typedef struct
     size_t num_scope, cap_scope;
     size_t num_slots;   // The most variables in scope at the same time.
     Xp3Seq *vars;       // The values of the slots while evaluating.
+    // The implicit timezone in minutes east of UTC, and the current dateTime, which stays
+    // the same during an evaluation.
+    int implicit_tz;
+    Xp3DateTime now;
 } Xp3Ctx;
 
 static const XmlXPathNamespace xp3_predeclared[] =
@@ -57419,6 +58407,22 @@ static Xp3Item xp3_double_item(int type, double d)
     return it;
 }
 
+static Xp3Item xp3_date_item(int type, Xp3DateTime d)
+{
+    Xp3Item it;
+    it.t = type;
+    it.v.dt = d;
+    return it;
+}
+
+static Xp3Item xp3_duration_item(int type, Xp3Duration d)
+{
+    Xp3Item it;
+    it.t = type;
+    it.v.du = d;
+    return it;
+}
+
 static Xp3Item xp3_boolean_item(bool b)
 {
     Xp3Item it;
@@ -57445,7 +58449,9 @@ static const char *xp3_type_name(int t)
         "xs:byte", "xs:nonNegativeInteger", "xs:unsignedLong", "xs:unsignedInt",
         "xs:unsignedShort", "xs:unsignedByte", "xs:positiveInteger", "xs:float",
         "xs:double", "xs:QName", "xs:NOTATION", "xs:hexBinary", "xs:base64Binary",
-        "xs:anyAtomicType", "xs:numeric",
+        "xs:dateTime", "xs:dateTimeStamp", "xs:date", "xs:time", "xs:gYearMonth", "xs:gYear",
+        "xs:gMonthDay", "xs:gDay", "xs:gMonth", "xs:duration", "xs:yearMonthDuration",
+        "xs:dayTimeDuration", "xs:anyAtomicType", "xs:numeric",
     };
     return t >= 0 && t < XP3_NUM_TYPES ? names[t] : "item()";
 }
@@ -57499,6 +58505,40 @@ static bool xp3_is_string(int t)
 static bool xp3_is_stringlike(int t)
 {
     return xp3_is_string(t) || t == XP3_ANYURI || t == XP3_UNTYPED;
+}
+
+/** The date and time types, the kind of their values in xml_xpath31_datetime.h or -1. */
+static int xp3_date_kind(int t)
+{
+    switch (t == XP3_NODE ? -1 : xp3_primitive(t))
+    {
+    case XP3_DATETIME: return XP3_DT_DATETIME;
+    case XP3_DATE: return XP3_DT_DATE;
+    case XP3_TIME: return XP3_DT_TIME;
+    case XP3_GYEARMONTH: return XP3_DT_GYEARMONTH;
+    case XP3_GYEAR: return XP3_DT_GYEAR;
+    case XP3_GMONTHDAY: return XP3_DT_GMONTHDAY;
+    case XP3_GDAY: return XP3_DT_GDAY;
+    case XP3_GMONTH: return XP3_DT_GMONTH;
+    }
+    return -1;
+}
+
+static bool xp3_is_date(int t)
+{
+    return xp3_date_kind(t) >= 0;
+}
+
+static bool xp3_is_duration(int t)
+{
+    return t != XP3_NODE && xp3_primitive(t) == XP3_DURATION;
+}
+
+static int xp3_duration_kind(int t)
+{
+    if (t == XP3_YEARMONTH_DURATION) return XP3_DU_YEARMONTH;
+    if (t == XP3_DAYTIME_DURATION) return XP3_DU_DAYTIME;
+    return XP3_DU_DURATION;
 }
 
 /** The value of a numeric item as a double. */
@@ -57825,6 +58865,18 @@ static const char *xp3_to_string(Xp3Ctx *c, Xp3Item it)
             return s;
         }
     case XP3_HEX_BINARY: case XP3_BASE64_BINARY: return xp3_binary_to_string(c, it.t, it.v.bin);
+    case XP3_DURATION:
+    {
+        char buf[XP3_DT_STRING_SIZE];
+        xp3_du_to_string(it.v.du, (Xp3DurationKind)xp3_duration_kind(it.t), buf, sizeof(buf));
+        return xp3_strdup(c, buf);
+    }
+    }
+    if (xp3_is_date(it.t))
+    {
+        char buf[XP3_DT_STRING_SIZE];
+        xp3_dt_to_string(&it.v.dt, (Xp3DateKind)xp3_date_kind(it.t), buf, sizeof(buf));
+        return xp3_strdup(c, buf);
     }
     return "";
 }
@@ -58134,6 +59186,18 @@ static const char *xp3_cast_from_string(Xp3Ctx *c, const char *s, int t, Xp3Item
         return xp3_parse_hex(c, v, &out->v.bin) ? NULL : "FORG0001";
     case XP3_BASE64_BINARY:
         return xp3_parse_base64(c, v, &out->v.bin) ? NULL : "FORG0001";
+    case XP3_DURATION:
+    {
+        Xp3DtStatus st = xp3_du_parse(v, (Xp3DurationKind)xp3_duration_kind(t), &out->v.du);
+        return st == XP3_DT_OK ? NULL : (st == XP3_DT_RANGE ? "FODT0002" : "FORG0001");
+    }
+    }
+    if (xp3_is_date(t))
+    {
+        Xp3DtStatus st = xp3_dt_parse(v, (Xp3DateKind)xp3_date_kind(t), &out->v.dt);
+        if (st != XP3_DT_OK) return st == XP3_DT_RANGE ? "FODT0001" : "FORG0001";
+        if (t == XP3_DATETIME_STAMP && !out->v.dt.has_tz) return "FORG0001";
+        return NULL;
     }
     return "XPTY0004";
 }
@@ -58217,6 +59281,23 @@ static const char *xp3_cast_atomic(Xp3Ctx *c, Xp3Item in, int t, Xp3Item *out)
     case XP3_HEX_BINARY: case XP3_BASE64_BINARY:
         if (from != XP3_HEX_BINARY && from != XP3_BASE64_BINARY) break;
         out->v.bin = in.v.bin;
+        return NULL;
+    case XP3_DURATION:
+        if (from != XP3_DURATION) break;
+        out->v.du = in.v.du;
+        if (t == XP3_YEARMONTH_DURATION) out->v.du.seconds = out->v.du.nanos = 0;
+        if (t == XP3_DAYTIME_DURATION) out->v.du.months = 0;
+        return NULL;
+    }
+    if (xp3_is_date(t) && xp3_is_date(in.t))
+    {
+        // A dateTime casts to every date and time type, a date to all except time, the
+        // others only to their own type.
+        int kf = xp3_date_kind(in.t), kt = xp3_date_kind(t);
+        if (kf != kt && kf != XP3_DT_DATETIME && (kf != XP3_DT_DATE || kt == XP3_DT_TIME)) return "XPTY0004";
+        out->v.dt = in.v.dt;
+        xp3_dt_normalize(&out->v.dt, (Xp3DateKind)kt);
+        if (t == XP3_DATETIME_STAMP && !out->v.dt.has_tz) return "FORG0001";
         return NULL;
     }
     return "XPTY0004";
@@ -58406,7 +59487,7 @@ static Xp3Ast *xp3_build_ops(Xp3Ctx *c, XMQNode *n)
 #define XP3_TYPE_UNKNOWN -1
 #define XP3_TYPE_NOT_ATOMIC -2  // xs:anyType, xs:untyped, xs:anySimpleType.
 #define XP3_TYPE_LIST -3        // xs:NMTOKENS, xs:IDREFS, xs:ENTITIES.
-#define XP3_TYPE_LATER -4       // The date, time and duration types, not implemented yet.
+#define XP3_TYPE_LATER -4       // A type that is not implemented yet, the list types.
 
 /** The type with the expanded name, or one of the XP3_TYPE_ results. */
 static int xp3_lookup_type(const char *uri, const char *local)
@@ -58415,15 +59496,6 @@ static int xp3_lookup_type(const char *uri, const char *local)
     for (int t = XP3_NODE + 1; t < XP3_NUM_TYPES; t++)
     {
         if (!strcmp(xp3_types[t].name, local)) return t;
-    }
-    static const char *later[] =
-    {
-        "dateTime", "dateTimeStamp", "date", "time", "duration", "dayTimeDuration",
-        "yearMonthDuration", "gYear", "gYearMonth", "gMonth", "gMonthDay", "gDay",
-    };
-    for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++)
-    {
-        if (!strcmp(later[i], local)) return XP3_TYPE_LATER;
     }
     if (!strcmp(local, "anyType") || !strcmp(local, "untyped") || !strcmp(local, "anySimpleType")) return XP3_TYPE_NOT_ATOMIC;
     if (!strcmp(local, "NMTOKENS") || !strcmp(local, "IDREFS") || !strcmp(local, "ENTITIES")) return XP3_TYPE_LIST;
@@ -58658,9 +59730,9 @@ typedef struct
 static const Xp3FunctionInfo xp3_fn_functions[] =
 {
     { "abs", "1", XP3_FN_ABS },
-    { "adjust-date-to-timezone", "12", XP3_FN_NONE },
-    { "adjust-dateTime-to-timezone", "12", XP3_FN_NONE },
-    { "adjust-time-to-timezone", "12", XP3_FN_NONE },
+    { "adjust-date-to-timezone", "12", XP3_FN_ADJUST_DATE_TO_TIMEZONE },
+    { "adjust-dateTime-to-timezone", "12", XP3_FN_ADJUST_DATETIME_TO_TIMEZONE },
+    { "adjust-time-to-timezone", "12", XP3_FN_ADJUST_TIME_TO_TIMEZONE },
     { "analyze-string", "23", XP3_FN_NONE },
     { "apply", "2", XP3_FN_NONE },
     { "available-environment-variables", "0", XP3_FN_NONE },
@@ -58677,14 +59749,14 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "contains", "23", XP3_FN_CONTAINS },
     { "contains-token", "23", XP3_FN_CONTAINS_TOKEN },
     { "count", "1", XP3_FN_COUNT },
-    { "current-date", "0", XP3_FN_NONE },
-    { "current-dateTime", "0", XP3_FN_NONE },
-    { "current-time", "0", XP3_FN_NONE },
+    { "current-date", "0", XP3_FN_CURRENT_DATE },
+    { "current-dateTime", "0", XP3_FN_CURRENT_DATETIME },
+    { "current-time", "0", XP3_FN_CURRENT_TIME },
     { "data", "01", XP3_FN_DATA },
-    { "dateTime", "2", XP3_FN_NONE },
-    { "day-from-date", "1", XP3_FN_NONE },
-    { "day-from-dateTime", "1", XP3_FN_NONE },
-    { "days-from-duration", "1", XP3_FN_NONE },
+    { "dateTime", "2", XP3_FN_DATETIME },
+    { "day-from-date", "1", XP3_FN_DAY_FROM_DATE },
+    { "day-from-dateTime", "1", XP3_FN_DAY_FROM_DATETIME },
+    { "days-from-duration", "1", XP3_FN_DAYS_FROM_DURATION },
     { "deep-equal", "23", XP3_FN_DEEP_EQUAL },
     { "default-collation", "0", XP3_FN_DEFAULT_COLLATION },
     { "default-language", "0", XP3_FN_NONE },
@@ -58719,12 +59791,12 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "generate-id", "01", XP3_FN_GENERATE_ID },
     { "has-children", "01", XP3_FN_HAS_CHILDREN },
     { "head", "1", XP3_FN_HEAD },
-    { "hours-from-dateTime", "1", XP3_FN_NONE },
-    { "hours-from-duration", "1", XP3_FN_NONE },
-    { "hours-from-time", "1", XP3_FN_NONE },
+    { "hours-from-dateTime", "1", XP3_FN_HOURS_FROM_DATETIME },
+    { "hours-from-duration", "1", XP3_FN_HOURS_FROM_DURATION },
+    { "hours-from-time", "1", XP3_FN_HOURS_FROM_TIME },
     { "id", "12", XP3_FN_ID },
     { "idref", "12", XP3_FN_IDREF },
-    { "implicit-timezone", "0", XP3_FN_NONE },
+    { "implicit-timezone", "0", XP3_FN_IMPLICIT_TIMEZONE },
     { "in-scope-prefixes", "1", XP3_FN_IN_SCOPE_PREFIXES },
     { "index-of", "23", XP3_FN_INDEX_OF },
     { "innermost", "1", XP3_FN_INNERMOST },
@@ -58741,12 +59813,12 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "matches", "23", XP3_FN_NONE },
     { "max", "12", XP3_FN_MAX },
     { "min", "12", XP3_FN_MIN },
-    { "minutes-from-dateTime", "1", XP3_FN_NONE },
-    { "minutes-from-duration", "1", XP3_FN_NONE },
-    { "minutes-from-time", "1", XP3_FN_NONE },
-    { "month-from-date", "1", XP3_FN_NONE },
-    { "month-from-dateTime", "1", XP3_FN_NONE },
-    { "months-from-duration", "1", XP3_FN_NONE },
+    { "minutes-from-dateTime", "1", XP3_FN_MINUTES_FROM_DATETIME },
+    { "minutes-from-duration", "1", XP3_FN_MINUTES_FROM_DURATION },
+    { "minutes-from-time", "1", XP3_FN_MINUTES_FROM_TIME },
+    { "month-from-date", "1", XP3_FN_MONTH_FROM_DATE },
+    { "month-from-dateTime", "1", XP3_FN_MONTH_FROM_DATETIME },
+    { "months-from-duration", "1", XP3_FN_MONTHS_FROM_DURATION },
     { "name", "01", XP3_FN_NAME },
     { "namespace-uri", "01", XP3_FN_NAMESPACE_URI },
     { "namespace-uri-for-prefix", "2", XP3_FN_NAMESPACE_URI_FOR_PREFIX },
@@ -58759,7 +59831,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "number", "01", XP3_FN_NUMBER },
     { "one-or-more", "1", XP3_FN_ONE_OR_MORE },
     { "outermost", "1", XP3_FN_OUTERMOST },
-    { "parse-ietf-date", "1", XP3_FN_NONE },
+    { "parse-ietf-date", "1", XP3_FN_PARSE_IETF_DATE },
     { "parse-json", "12", XP3_FN_NONE },
     { "parse-xml", "1", XP3_FN_NONE },
     { "parse-xml-fragment", "1", XP3_FN_NONE },
@@ -58776,9 +59848,9 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "root", "01", XP3_FN_ROOT },
     { "round", "12", XP3_FN_ROUND },
     { "round-half-to-even", "12", XP3_FN_ROUND_HALF_TO_EVEN },
-    { "seconds-from-dateTime", "1", XP3_FN_NONE },
-    { "seconds-from-duration", "1", XP3_FN_NONE },
-    { "seconds-from-time", "1", XP3_FN_NONE },
+    { "seconds-from-dateTime", "1", XP3_FN_SECONDS_FROM_DATETIME },
+    { "seconds-from-duration", "1", XP3_FN_SECONDS_FROM_DURATION },
+    { "seconds-from-time", "1", XP3_FN_SECONDS_FROM_TIME },
     { "serialize", "12", XP3_FN_NONE },
     { "sort", "123", XP3_FN_NONE },
     { "starts-with", "23", XP3_FN_STARTS_WITH },
@@ -58793,9 +59865,9 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "substring-before", "23", XP3_FN_SUBSTRING_BEFORE },
     { "sum", "12", XP3_FN_SUM },
     { "tail", "1", XP3_FN_TAIL },
-    { "timezone-from-date", "1", XP3_FN_NONE },
-    { "timezone-from-dateTime", "1", XP3_FN_NONE },
-    { "timezone-from-time", "1", XP3_FN_NONE },
+    { "timezone-from-date", "1", XP3_FN_TIMEZONE_FROM_DATE },
+    { "timezone-from-dateTime", "1", XP3_FN_TIMEZONE_FROM_DATETIME },
+    { "timezone-from-time", "1", XP3_FN_TIMEZONE_FROM_TIME },
     { "tokenize", "123", XP3_FN_NONE },
     { "trace", "12", XP3_FN_TRACE },
     { "transform", "1", XP3_FN_NONE },
@@ -58808,9 +59880,9 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "upper-case", "1", XP3_FN_UPPER_CASE },
     { "uri-collection", "01", XP3_FN_NONE },
     { "xml-to-json", "12", XP3_FN_NONE },
-    { "year-from-date", "1", XP3_FN_NONE },
-    { "year-from-dateTime", "1", XP3_FN_NONE },
-    { "years-from-duration", "1", XP3_FN_NONE },
+    { "year-from-date", "1", XP3_FN_YEAR_FROM_DATE },
+    { "year-from-dateTime", "1", XP3_FN_YEAR_FROM_DATETIME },
+    { "years-from-duration", "1", XP3_FN_YEARS_FROM_DURATION },
     { "zero-or-one", "1", XP3_FN_ZERO_OR_ONE },
 };
 
@@ -59305,8 +60377,159 @@ static Xp3Item xp3_arith_decimal(Xp3Ctx *c, int op, Xp3Item x, Xp3Item y)
     return xp3_dec_item(integers ? XP3_INTEGER : XP3_DECIMAL, r);
 }
 
+/** The seconds of a duration as an exact decimal. */
+static Xp3Dec xp3_du_to_dec(Xp3Duration d)
+{
+    bool neg = d.seconds < 0 || d.nanos < 0;
+    uint64_t secs = d.seconds < 0 ? (uint64_t)(-(d.seconds + 1)) + 1 : (uint64_t)d.seconds;
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s%llu.%09d", neg ? "-" : "", (unsigned long long)secs, d.nanos < 0 ? -d.nanos : d.nanos);
+    Xp3Dec r;
+    xp3_dec_parse(buf, strlen(buf), false, &r);
+    return r;
+}
+
+/** A dayTimeDuration of a decimal number of seconds, rounded to nanoseconds. False when it
+    does not fit. */
+static bool xp3_du_from_dec(Xp3Dec v, Xp3Duration *out)
+{
+    if (xp3_dec_quantize(v, 9, XP3_ROUND_HALF_EVEN, &v) != XP3_DEC_OK) return false;
+    char buf[XP3_DEC_STRING_SIZE];
+    xp3_dec_to_string(v, buf, sizeof(buf));
+    const char *p = buf;
+    bool neg = *p == '-';
+    if (neg) p++;
+    uint64_t secs = 0;
+    for (; *p >= '0' && *p <= '9'; p++)
+    {
+        if (secs > (UINT64_MAX - 9) / 10) return false;
+        secs = secs * 10 + (uint64_t)(*p - '0');
+    }
+    uint32_t nanos = 0, scale = 100000000;
+    if (*p == '.') for (p++; *p >= '0' && *p <= '9'; p++, scale /= 10) nanos += (uint32_t)(*p - '0') * scale;
+    return xp3_du_seconds_from_parts(neg, secs, nanos, out);
+}
+
+/** A number for the arithmetic on durations as an xs:double, untyped is cast to it. */
+static bool xp3_duration_factor(Xp3Ctx *c, Xp3Item it, double *out)
+{
+    if (it.t == XP3_UNTYPED) it = xp3_double_item(XP3_DOUBLE, xp3_untyped_to_double(c, it.v.s));
+    if (!xp3_is_numeric(it.t)) return false;
+    *out = xp3_numeric_value(it);
+    return true;
+}
+
+/** A duration multiplied (or divided when divide) by a number, F&O 10.6.3-10.6.6. */
+static Xp3Item xp3_scale_duration(Xp3Ctx *c, Xp3Item du, double factor, bool divide)
+{
+    if (isnan(factor)) xp3_raise(c, "FOCA0005", "a duration cannot be %s by NaN", divide ? "divided" : "multiplied");
+    if (divide && factor == 0) xp3_raise(c, "FODT0002", "a duration divided by zero overflows");
+    if (isinf(factor) && !divide) xp3_raise(c, "FODT0002", "a duration multiplied by %s overflows", factor > 0 ? "INF" : "-INF");
+    Xp3Duration r;
+    memset(&r, 0, sizeof(r));
+    if (du.t == XP3_YEARMONTH_DURATION)
+    {
+        // Rounded to the nearest month, a tie toward +INF.
+        double m = divide ? (double)du.v.du.months / factor : (double)du.v.du.months * factor;
+        m = floor(m + 0.5);
+        if (!(fabs(m) < 9.2e18)) xp3_raise(c, "FODT0002", "the duration overflows");
+        r.months = (int64_t)m;
+        return xp3_duration_item(XP3_YEARMONTH_DURATION, r);
+    }
+    // Only a division reaches here with an infinite factor, which makes zero, as does a
+    // zero duration.
+    if (isinf(factor) || (!du.v.du.seconds && !du.v.du.nanos)) return xp3_duration_item(XP3_DAYTIME_DURATION, r);
+    Xp3Dec f, v;
+    if (xp3_dec_from_double(factor, &f) != XP3_DEC_OK)
+    {
+        // A factor too large or too small for a decimal: the result overflows or is zero.
+        if ((fabs(factor) >= 1) != divide) xp3_raise(c, "FODT0002", "the duration overflows");
+        return xp3_duration_item(XP3_DAYTIME_DURATION, r);
+    }
+    Xp3DecStatus st = divide ? xp3_dec_div(xp3_du_to_dec(du.v.du), f, &v) : xp3_dec_mul(xp3_du_to_dec(du.v.du), f, &v);
+    if (st != XP3_DEC_OK || !xp3_du_from_dec(v, &r)) xp3_raise(c, "FODT0002", "the duration overflows");
+    return xp3_duration_item(XP3_DAYTIME_DURATION, r);
+}
+
+/** The arithmetic on dates, times and durations, F&O 10.6 and 10.8. */
+static Xp3Item xp3_arith_temporal(Xp3Ctx *c, int op, Xp3Item x, Xp3Item y)
+{
+    int kx = xp3_date_kind(x.t), ky = xp3_date_kind(y.t);
+    bool ym_x = x.t == XP3_YEARMONTH_DURATION, ym_y = y.t == XP3_YEARMONTH_DURATION;
+    bool dt_x = x.t == XP3_DAYTIME_DURATION, dt_y = y.t == XP3_DAYTIME_DURATION;
+    double factor;
+    // A duration plus a date is the date plus the duration.
+    if (op == XP3_OP_ADD && (ym_x || dt_x) && ky >= 0)
+    {
+        Xp3Item t = x;
+        x = y;
+        y = t;
+        int k = kx;
+        kx = ky;
+        ky = k;
+        bool b = ym_x;
+        ym_x = ym_y;
+        ym_y = b;
+        b = dt_x;
+        dt_x = dt_y;
+        dt_y = b;
+    }
+    bool add_sub = op == XP3_OP_ADD || op == XP3_OP_SUB;
+    if (add_sub && (kx == XP3_DT_DATETIME || kx == XP3_DT_DATE || kx == XP3_DT_TIME) && (dt_y || (ym_y && kx != XP3_DT_TIME)))
+    {
+        Xp3DateTime d = x.v.dt;
+        Xp3Duration du = op == XP3_OP_SUB ? xp3_du_neg(y.v.du) : y.v.du;
+        Xp3DtStatus st = ym_y ? xp3_dt_add_months(&d, du.months) : xp3_dt_add_seconds(&d, du.seconds, du.nanos);
+        if (st != XP3_DT_OK) xp3_raise(c, "FODT0001", "the result of %s %s %s is out of the range of years", xp3_to_string(c, x), xp3_op_name(op), xp3_to_string(c, y));
+        // A date or time is added to as a dateTime, then the date or time is taken from it.
+        xp3_dt_normalize(&d, (Xp3DateKind)kx);
+        return xp3_date_item(xp3_primitive(x.t), d);
+    }
+    if (op == XP3_OP_SUB && (kx == XP3_DT_DATETIME || kx == XP3_DT_DATE || kx == XP3_DT_TIME) && kx == ky)
+    {
+        Xp3Duration du;
+        xp3_dt_subtract(&x.v.dt, &y.v.dt, c->implicit_tz, &du);
+        return xp3_duration_item(XP3_DAYTIME_DURATION, du);
+    }
+    if (add_sub && ((ym_x && ym_y) || (dt_x && dt_y)))
+    {
+        Xp3Duration du;
+        if (xp3_du_add(x.v.du, op == XP3_OP_SUB ? xp3_du_neg(y.v.du) : y.v.du, &du) != XP3_DT_OK)
+        {
+            xp3_raise(c, "FODT0002", "the result of %s %s %s overflows", xp3_to_string(c, x), xp3_op_name(op), xp3_to_string(c, y));
+        }
+        return xp3_duration_item(x.t, du);
+    }
+    if ((op == XP3_OP_MUL || op == XP3_OP_DIV) && (ym_x || dt_x) && xp3_duration_factor(c, y, &factor))
+    {
+        return xp3_scale_duration(c, x, factor, op == XP3_OP_DIV);
+    }
+    if (op == XP3_OP_MUL && (ym_y || dt_y) && xp3_duration_factor(c, x, &factor))
+    {
+        return xp3_scale_duration(c, y, factor, false);
+    }
+    if (op == XP3_OP_DIV && ((ym_x && ym_y) || (dt_x && dt_y)))
+    {
+        Xp3Dec a = ym_x ? xp3_dec_from_int64(x.v.du.months) : xp3_du_to_dec(x.v.du);
+        Xp3Dec b = ym_x ? xp3_dec_from_int64(y.v.du.months) : xp3_du_to_dec(y.v.du);
+        Xp3Dec r;
+        Xp3DecStatus st = xp3_dec_div(a, b, &r);
+        if (st == XP3_DEC_DIV_ZERO) xp3_raise(c, "FOAR0001", "division by a zero duration");
+        if (st != XP3_DEC_OK) xp3_raise(c, "FOAR0002", "the result of %s div %s does not fit", xp3_to_string(c, x), xp3_to_string(c, y));
+        return xp3_dec_item(XP3_DECIMAL, r);
+    }
+    xp3_raise(c, "XPTY0004", "the operator %s is not defined for %s and %s", xp3_op_name(op), xp3_type_name(x.t), xp3_type_name(y.t));
+    return x;
+}
+
+static bool xp3_is_temporal(int t)
+{
+    return xp3_is_date(t) || xp3_is_duration(t);
+}
+
 static Xp3Item xp3_arith(Xp3Ctx *c, int op, Xp3Item x, Xp3Item y)
 {
+    if (xp3_is_temporal(x.t) || xp3_is_temporal(y.t)) return xp3_arith_temporal(c, op, x, y);
     x = xp3_numeric_operand(c, x, op);
     y = xp3_numeric_operand(c, y, op);
     if (xp3_is_decimal(x.t) && xp3_is_decimal(y.t)) return xp3_arith_decimal(c, op, x, y);
@@ -59405,8 +60628,24 @@ static int xp3_compare_atomic(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
         if (r == 0) r = x.v.bin.len < y.v.bin.len ? -1 : (x.v.bin.len > y.v.bin.len ? 1 : 0);
         return r < 0 ? -1 : (r > 0 ? 1 : 0);
     }
+    int kx = xp3_date_kind(x.t);
+    if (kx >= 0 && kx == xp3_date_kind(y.t) &&
+        (!ordering || kx == XP3_DT_DATETIME || kx == XP3_DT_DATE || kx == XP3_DT_TIME))
+    {
+        return xp3_dt_compare(&x.v.dt, &y.v.dt, c->implicit_tz);
+    }
+    if (xp3_is_duration(x.t) && xp3_is_duration(y.t))
+    {
+        // All durations compare for equality, only two of the same subtype by order.
+        if (!ordering) return x.v.du.months == y.v.du.months && !xp3_du_compare_seconds(x.v.du, y.v.du) ? 0 : 1;
+        if (x.t == XP3_YEARMONTH_DURATION && y.t == XP3_YEARMONTH_DURATION)
+        {
+            return x.v.du.months < y.v.du.months ? -1 : (x.v.du.months > y.v.du.months ? 1 : 0);
+        }
+        if (x.t == XP3_DAYTIME_DURATION && y.t == XP3_DAYTIME_DURATION) return xp3_du_compare_seconds(x.v.du, y.v.du);
+    }
     xp3_raise(c, "XPTY0004", "%s and %s cannot be compared%s", xp3_type_name(x.t), xp3_type_name(y.t),
-              ordering && px == py ? " by order" : "");
+              ordering && (px == py || (xp3_is_duration(x.t) && xp3_is_duration(y.t))) ? " by order" : "");
     return 0;
 }
 
@@ -59451,7 +60690,7 @@ static bool xp3_general_pair(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
         Xp3Item other = x.t == XP3_UNTYPED ? y : x;
         if (xp3_is_numeric(other.t)) *u = xp3_double_item(XP3_DOUBLE, xp3_untyped_to_double(c, u->v.s));
         else if (xp3_is_stringlike(other.t)) u->t = XP3_STRING;
-        else *u = xp3_cast_or_raise(c, *u, xp3_primitive(other.t));
+        else *u = xp3_cast_or_raise(c, *u, other.t);
     }
     return xp3_comparison_holds(xp3_compare_atomic(c, x, y, op), op);
 }
@@ -59890,7 +61129,9 @@ static bool xp3_atomic_equal(Xp3Ctx *c, Xp3Item x, Xp3Item y, bool nan_equal)
     bool comparable = (xp3_is_stringlike(x.t) && xp3_is_stringlike(y.t)) ||
         (xp3_is_numeric(x.t) && xp3_is_numeric(y.t)) ||
         (px == py && (px == XP3_BOOLEAN || px == XP3_QNAME || px == XP3_NOTATION ||
-                      px == XP3_HEX_BINARY || px == XP3_BASE64_BINARY));
+                      px == XP3_HEX_BINARY || px == XP3_BASE64_BINARY)) ||
+        (xp3_is_date(x.t) && xp3_date_kind(x.t) == xp3_date_kind(y.t)) ||
+        (xp3_is_duration(x.t) && xp3_is_duration(y.t));
     if (!comparable) return false;
     int r = xp3_compare_atomic(c, x, y, XP3_OP_EQ);
     if (r == 2) return nan_equal && isnan(xp3_numeric_value(x)) && isnan(xp3_numeric_value(y));
@@ -60640,9 +61881,15 @@ static Xp3Seq xp3_aggregate_values(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 
 static Xp3Item xp3_sum(Xp3Ctx *c, Xp3Ast *a, Xp3Seq s)
 {
+    // Numbers, or yearMonthDurations, or dayTimeDurations.
+    int kind = 0;
     for (size_t i = 0; i < s.n; i++)
     {
-        if (!xp3_is_numeric(s.it[i].t)) xp3_raise(c, "FORG0006", "fn:%s of %s is not defined", a->local, xp3_type_name(s.it[i].t));
+        int t = s.it[i].t;
+        int k = xp3_is_numeric(t) ? 1 : (t == XP3_YEARMONTH_DURATION ? 2 : (t == XP3_DAYTIME_DURATION ? 3 : 0));
+        if (!k) xp3_raise(c, "FORG0006", "fn:%s of %s is not defined", a->local, xp3_type_name(t));
+        if (i && k != kind) xp3_raise(c, "FORG0006", "fn:%s of %s and %s is not defined", a->local, xp3_type_name(s.it[0].t), xp3_type_name(t));
+        kind = k;
     }
     // One item is the result as it is, eg an xs:unsignedShort stays one.
     Xp3Item r = s.it[0];
@@ -60661,9 +61908,13 @@ static int xp3_minmax_promotion(Xp3Ctx *c, Xp3Ast *a, Xp3Seq s)
     {
         int t = s.it[i].t;
         int p = xp3_primitive(t);
-        // 1 numbers, 2 strings, else the primitive type, which must be ordered.
+        // 1 numbers, 2 strings, 3 and 4 the two ordered durations, else the primitive type,
+        // which must be ordered.
         int k = xp3_is_numeric(t) ? 1 : (xp3_is_stringlike(t) ? 2 : p + 10);
-        if (k >= 10 && p != XP3_BOOLEAN && p != XP3_HEX_BINARY && p != XP3_BASE64_BINARY)
+        if (t == XP3_YEARMONTH_DURATION) k = 3;
+        if (t == XP3_DAYTIME_DURATION) k = 4;
+        if (k >= 10 && p != XP3_BOOLEAN && p != XP3_HEX_BINARY && p != XP3_BASE64_BINARY &&
+            p != XP3_DATETIME && p != XP3_DATE && p != XP3_TIME)
         {
             xp3_raise(c, "FORG0006", "fn:%s of %s is not defined", a->local, xp3_type_name(t));
         }
@@ -61325,8 +62576,165 @@ static Xp3Seq xp3_eval_node_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+// Dates, times and durations ///////////////////////////////////////////////////////////
+
+/** Zero or one atomic value of the type t (or a type derived from it), untyped is cast to t. */
+static bool xp3_arg_typed_opt(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f, int t, Xp3Item *out)
+{
+    Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
+    if (s.n == 0) return false;
+    if (s.n > 1) xp3_raise(c, "XPTY0004", "argument %zu of %s:%s is a sequence of %zu items, expected at most one", i + 1, xp3_fn_prefix(a), a->local, s.n);
+    Xp3Item it = s.it[0];
+    if (it.t == XP3_UNTYPED) it = xp3_cast_or_raise(c, it, t);
+    if (!xp3_derives_from(it.t, t))
+    {
+        xp3_raise(c, "XPTY0004", "argument %zu of %s:%s is %s, expected %s", i + 1, xp3_fn_prefix(a), a->local, xp3_type_name(it.t), xp3_type_name(t));
+    }
+    *out = it;
+    return true;
+}
+
+/** Seconds and nanoseconds as an xs:decimal, both with the same sign. */
+static Xp3Item xp3_seconds_decimal(int64_t seconds, int32_t nanos)
+{
+    Xp3Duration d;
+    d.months = 0;
+    d.seconds = seconds;
+    d.nanos = nanos;
+    return xp3_dec_item(XP3_DECIMAL, xp3_du_to_dec(d));
+}
+
+static Xp3Item xp3_timezone_duration(int tz)
+{
+    Xp3Duration d;
+    memset(&d, 0, sizeof(d));
+    d.seconds = (int64_t)tz * 60;
+    return xp3_duration_item(XP3_DAYTIME_DURATION, d);
+}
+
+/** fn:adjust-dateTime-to-timezone and the date and time variants. */
+static Xp3Seq xp3_eval_adjust(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, int t)
+{
+    Xp3Item it;
+    if (!xp3_arg_typed_opt(c, a, 0, f, t, &it)) return xp3_empty();
+    bool has_tz = true;
+    int tz = c->implicit_tz;
+    if (a->num_kids > 1)
+    {
+        Xp3Item d;
+        has_tz = xp3_arg_typed_opt(c, a, 1, f, XP3_DAYTIME_DURATION, &d);
+        if (has_tz)
+        {
+            if (d.v.du.nanos || d.v.du.seconds % 60 || d.v.du.seconds < -14 * 3600 || d.v.du.seconds > 14 * 3600)
+            {
+                xp3_raise(c, "FODT0003", "%s is not a valid timezone", xp3_to_string(c, d));
+            }
+            tz = (int)(d.v.du.seconds / 60);
+        }
+    }
+    Xp3DateTime dt = it.v.dt;
+    if (xp3_dt_adjust(&dt, has_tz, tz) != XP3_DT_OK) xp3_raise(c, "FODT0001", "the adjusted %s is out of the range of years", xp3_type_name(t));
+    xp3_dt_normalize(&dt, (Xp3DateKind)xp3_date_kind(t));
+    return xp3_seq1(c, xp3_date_item(t, dt));
+}
+
+/** fn:dateTime($date, $time). */
+static Xp3Seq xp3_eval_date_time(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    Xp3Item d, t;
+    bool has_d = xp3_arg_typed_opt(c, a, 0, f, XP3_DATE, &d);
+    bool has_t = xp3_arg_typed_opt(c, a, 1, f, XP3_TIME, &t);
+    if (!has_d || !has_t) return xp3_empty();
+    Xp3DateTime r = d.v.dt;
+    r.hour = t.v.dt.hour;
+    r.minute = t.v.dt.minute;
+    r.second = t.v.dt.second;
+    r.nanos = t.v.dt.nanos;
+    if (t.v.dt.has_tz)
+    {
+        if (r.has_tz && r.tz != t.v.dt.tz) xp3_raise(c, "FORG0008", "the date and the time have different timezones");
+        r.has_tz = true;
+        r.tz = t.v.dt.tz;
+    }
+    return xp3_seq1(c, xp3_date_item(XP3_DATETIME, r));
+}
+
+static Xp3Seq xp3_eval_date_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    Xp3Item it;
+    int op = a->op;
+    switch (op)
+    {
+    case XP3_FN_DATETIME:
+        return xp3_eval_date_time(c, a, f);
+    case XP3_FN_YEARS_FROM_DURATION: case XP3_FN_MONTHS_FROM_DURATION: case XP3_FN_DAYS_FROM_DURATION:
+    case XP3_FN_HOURS_FROM_DURATION: case XP3_FN_MINUTES_FROM_DURATION: case XP3_FN_SECONDS_FROM_DURATION:
+    {
+        if (!xp3_arg_typed_opt(c, a, 0, f, XP3_DURATION, &it)) return xp3_empty();
+        Xp3Duration d = it.v.du;
+        // The components keep the sign of the duration.
+        switch (op)
+        {
+        case XP3_FN_YEARS_FROM_DURATION: return xp3_seq1(c, xp3_integer_item(d.months / 12));
+        case XP3_FN_MONTHS_FROM_DURATION: return xp3_seq1(c, xp3_integer_item(d.months % 12));
+        case XP3_FN_DAYS_FROM_DURATION: return xp3_seq1(c, xp3_integer_item(d.seconds / 86400));
+        case XP3_FN_HOURS_FROM_DURATION: return xp3_seq1(c, xp3_integer_item(d.seconds / 3600 % 24));
+        case XP3_FN_MINUTES_FROM_DURATION: return xp3_seq1(c, xp3_integer_item(d.seconds / 60 % 60));
+        }
+        return xp3_seq1(c, xp3_seconds_decimal(d.seconds % 60, d.nanos));
+    }
+    case XP3_FN_YEAR_FROM_DATETIME: case XP3_FN_MONTH_FROM_DATETIME: case XP3_FN_DAY_FROM_DATETIME:
+    case XP3_FN_HOURS_FROM_DATETIME: case XP3_FN_MINUTES_FROM_DATETIME: case XP3_FN_SECONDS_FROM_DATETIME:
+    case XP3_FN_TIMEZONE_FROM_DATETIME: case XP3_FN_YEAR_FROM_DATE: case XP3_FN_MONTH_FROM_DATE:
+    case XP3_FN_DAY_FROM_DATE: case XP3_FN_TIMEZONE_FROM_DATE: case XP3_FN_HOURS_FROM_TIME:
+    case XP3_FN_MINUTES_FROM_TIME: case XP3_FN_SECONDS_FROM_TIME: case XP3_FN_TIMEZONE_FROM_TIME:
+    {
+        int t = op <= XP3_FN_TIMEZONE_FROM_DATETIME ? XP3_DATETIME : (op <= XP3_FN_TIMEZONE_FROM_DATE ? XP3_DATE : XP3_TIME);
+        if (!xp3_arg_typed_opt(c, a, 0, f, t, &it)) return xp3_empty();
+        Xp3DateTime d = it.v.dt;
+        switch (op)
+        {
+        case XP3_FN_YEAR_FROM_DATETIME: case XP3_FN_YEAR_FROM_DATE: return xp3_seq1(c, xp3_integer_item(d.year));
+        case XP3_FN_MONTH_FROM_DATETIME: case XP3_FN_MONTH_FROM_DATE: return xp3_seq1(c, xp3_integer_item(d.month));
+        case XP3_FN_DAY_FROM_DATETIME: case XP3_FN_DAY_FROM_DATE: return xp3_seq1(c, xp3_integer_item(d.day));
+        case XP3_FN_HOURS_FROM_DATETIME: case XP3_FN_HOURS_FROM_TIME: return xp3_seq1(c, xp3_integer_item(d.hour));
+        case XP3_FN_MINUTES_FROM_DATETIME: case XP3_FN_MINUTES_FROM_TIME: return xp3_seq1(c, xp3_integer_item(d.minute));
+        case XP3_FN_SECONDS_FROM_DATETIME: case XP3_FN_SECONDS_FROM_TIME: return xp3_seq1(c, xp3_seconds_decimal(d.second, (int32_t)d.nanos));
+        }
+        if (!d.has_tz) return xp3_empty();
+        return xp3_seq1(c, xp3_timezone_duration(d.tz));
+    }
+    case XP3_FN_ADJUST_DATETIME_TO_TIMEZONE:
+        return xp3_eval_adjust(c, a, f, XP3_DATETIME);
+    case XP3_FN_ADJUST_DATE_TO_TIMEZONE:
+        return xp3_eval_adjust(c, a, f, XP3_DATE);
+    case XP3_FN_ADJUST_TIME_TO_TIMEZONE:
+        return xp3_eval_adjust(c, a, f, XP3_TIME);
+    case XP3_FN_CURRENT_DATETIME:
+        return xp3_seq1(c, xp3_date_item(XP3_DATETIME_STAMP, c->now));
+    case XP3_FN_CURRENT_DATE: case XP3_FN_CURRENT_TIME:
+    {
+        Xp3DateTime d = c->now;
+        xp3_dt_normalize(&d, op == XP3_FN_CURRENT_DATE ? XP3_DT_DATE : XP3_DT_TIME);
+        return xp3_seq1(c, xp3_date_item(op == XP3_FN_CURRENT_DATE ? XP3_DATE : XP3_TIME, d));
+    }
+    case XP3_FN_IMPLICIT_TIMEZONE:
+        return xp3_seq1(c, xp3_timezone_duration(c->implicit_tz));
+    case XP3_FN_PARSE_IETF_DATE:
+    {
+        const char *s = xp3_arg_string_opt(c, a, 0, f);
+        if (!s) return xp3_empty();
+        Xp3DateTime d;
+        if (xp3_dt_parse_ietf(s, &d) != XP3_DT_OK) xp3_raise(c, "FORG0010", "\"%.100s\" is not a valid IETF date", s);
+        return xp3_seq1(c, xp3_date_item(XP3_DATETIME, d));
+    }
+    }
+    return xp3_empty();
+}
+
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_DATETIME) return xp3_eval_date_function(c, a, f);
     if (a->op >= XP3_FN_QNAME) return xp3_eval_node_function(c, a, f);
     if (a->op >= XP3_FN_ABS) return xp3_eval_numeric_function(c, a, f);
     if (a->op >= XP3_FN_CODEPOINTS_TO_STRING) return xp3_eval_string_function(c, a, f);
@@ -61555,6 +62963,44 @@ struct Xp3Result
     size_t size;
 };
 
+/** The implicit timezone of the environment and the current dateTime. */
+static void xp3_init_clock(Xp3Ctx *c)
+{
+    time_t now = time(NULL);
+    struct tm local, utc;
+    struct tm *p = localtime(&now);
+    if (p) local = *p;
+    p = p ? gmtime(&now) : NULL;
+    c->implicit_tz = 0;
+    if (p)
+    {
+        utc = *p;
+        Xp3DateTime l, u;
+        memset(&l, 0, sizeof(l));
+        memset(&u, 0, sizeof(u));
+        l.year = local.tm_year + 1900;
+        l.month = (uint8_t)(local.tm_mon + 1);
+        l.day = (uint8_t)local.tm_mday;
+        l.hour = (uint8_t)local.tm_hour;
+        l.minute = (uint8_t)local.tm_min;
+        l.second = (uint8_t)(local.tm_sec > 59 ? 59 : local.tm_sec);
+        u.year = utc.tm_year + 1900;
+        u.month = (uint8_t)(utc.tm_mon + 1);
+        u.day = (uint8_t)utc.tm_mday;
+        u.hour = (uint8_t)utc.tm_hour;
+        u.minute = (uint8_t)utc.tm_min;
+        u.second = l.second;
+        Xp3Duration d;
+        xp3_dt_subtract(&l, &u, 0, &d);
+        // Whole minutes within the range of timezones.
+        if (d.seconds >= -14 * 3600 && d.seconds <= 14 * 3600) c->implicit_tz = (int)(d.seconds / 60);
+    }
+    if (xp3_dt_from_timeline((int64_t)now, 0, true, c->implicit_tz, &c->now) != XP3_DT_OK)
+    {
+        xp3_dt_parse("1970-01-01T00:00:00Z", XP3_DT_DATETIME, &c->now);
+    }
+}
+
 static char *xp3_heap_strdup(const char *s)
 {
     size_t n = strlen(s);
@@ -61604,6 +63050,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         return NULL;
     }
 
+    xp3_init_clock(c);
     XmlDom *dom = xmq_get_dom(tree);
     Xp3Ast *ast = xp3_build(c, xml_dom_root_element(dom));
     c->vars = (Xp3Seq*)xp3_alloc(c, (c->num_slots ? c->num_slots : 1) * sizeof(Xp3Seq));

@@ -67,3 +67,7 @@ sum(//*[not(*)] ! string-length(.)), avg(//* ! count(*)), max(//* ! count(@*)), 
 //*[not(*)][number(.) = number(.)] ! (abs(number(.)), round(number(.)), floor(number(.) div 3), ceiling(number(.) div 3), round-half-to-even(number(.) div 7, 2))
 outermost(//*[@*]) ! path(), innermost(//*[@*]) ! path(), root(//*[1]) instance of document-node(), has-children((//*)[last()])
 (//*)[1] ! (lang("en"), resolve-QName("x", .), namespace-uri-for-prefix("xml", .)), encode-for-uri(string((//@*)[1])), escape-html-uri(string((//@*)[1]))
+//@*[. castable as xs:date] ! (xs:date(.), xs:date(.) + xs:yearMonthDuration("P13M"), year-from-date(xs:date(.)), xs:date(.) - xs:date("2000-01-01"))
+//*[not(*)][. castable as xs:dateTime] ! (xs:dateTime(.), adjust-dateTime-to-timezone(xs:dateTime(.), xs:dayTimeDuration("-PT3H30M")), xs:dateTime(.) - xs:dateTime("2000-01-01T00:00:00Z"), xs:date(xs:dateTime(.)))
+(//@*, //*[not(*)])[. castable as xs:duration] ! (xs:duration(.), xs:dayTimeDuration(xs:duration(.)), xs:yearMonthDuration(xs:duration(.)), seconds-from-duration(xs:duration(.)))
+(//@*, //*[not(*)])[. castable as xs:time or . castable as xs:gYear or . castable as xs:gMonthDay] ! (if (. castable as xs:time) then xs:time(.) + xs:dayTimeDuration("PT90M") else if (. castable as xs:gYear) then xs:gYear(.) else xs:gMonthDay(.))

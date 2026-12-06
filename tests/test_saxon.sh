@@ -14,7 +14,8 @@
 #   - the expressions of tests/saxon/expressions.txt on the xml files of the repository
 #     that have no doctype and are smaller than 200 kB. Documents with a doctype are left
 #     out, since select3 never expands entities and Saxon does.
-# The documents are parsed without whitespace trimming on both sides.
+# The documents are parsed without whitespace trimming on both sides, and the implicit
+# timezone of both sides is UTC (TZ).
 #
 # Needs Saxon-HE 13.1 and xmlresolver 6.0.23 in ~/.m2 (or SAXON_CP set to the class path)
 # and a JDK, else the test is skipped. Optional dev test, not part of make test.
@@ -38,6 +39,7 @@ then
     exit 0
 fi
 
+export TZ=UTC
 mkdir -p "$OUTPUT/classes" "$OUTPUT/select3"
 javac -nowarn -d "$OUTPUT/classes" -cp "$SAXON_CP" tests/saxon/Xp31Saxon.java || exit 1
 cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/xp3_print" tests/saxon/xp3_print.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1

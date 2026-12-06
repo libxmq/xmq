@@ -580,3 +580,20 @@ Saxon gives 0. 106 cases of the QT3 suite fail on this (tests/qt3/known_failures
 the group "The UCA collation"). The UCA needs the Unicode collation element table
 (allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
 alternate...; the fallback=yes parameter would allow a simpler approximation.
+
+## select3 has no external variables
+
+An XPath 3.1 expression can refer to variables that the caller binds, but `select3` and
+`xp3_evaluate` (Xp3Settings) have no way to bind them, so such a variable is XPST0008:
+
+```
+xmq -i 'r' select3 '$d'
+XPath error : XPST0008 the variable $d is not declared
+```
+
+The QT3 runner reports the 118 cases whose environment binds a variable (a `param`
+element, or a source document with a role like `$doc1`) as not implemented, in the sets
+fn-parse-ietf-date, fn-innermost and fn-outermost (tests/qt3/known_failures.txt, the
+groups "The environment element param" and "The source $doc1"). A fix is a list of
+name and value pairs in Xp3Settings, bound to slots before the expression is built, and
+a command line option such as `select3 --var name=value`.

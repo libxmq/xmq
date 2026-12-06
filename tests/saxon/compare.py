@@ -7,9 +7,10 @@
 #
 #   SAME         the same items (types, values, node paths) or the same error code.
 #   INTEGRAL     the same values, but where select3 has an xs:decimal with an integer
-#                value (eg 4 div 2) Saxon has an xs:integer. F&O allows a function to
-#                return a value of a type derived from its declared type, Saxon does that,
-#                select3 gives the declared type. Not a failure.
+#                value (eg 4 div 2) Saxon has an xs:integer, or where select3 has an
+#                xs:dateTime with a timezone Saxon has an xs:dateTimeStamp. F&O allows a
+#                function to return a value of a type derived from its declared type, Saxon
+#                does that, select3 gives the declared type. Not a failure.
 #   NOTIMPL      select3 does not implement the expression yet.
 #   DIFF         both give a result, but they differ.
 #   REJECT       one side gives an error, the other a result.
@@ -75,6 +76,8 @@ def is_error(lines):
     return len(lines) == 1 and lines[0].startswith('ERROR ')
 
 def integral(a, b):
+    if a.startswith('xs:dateTime ') and b.startswith('xs:dateTimeStamp '):
+        return a[12:] == b[17:]
     return a.startswith('xs:decimal ') and b.startswith('xs:integer ') and a[11:] == b[11:]
 
 def classify(c, s):

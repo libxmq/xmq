@@ -8,9 +8,10 @@
    The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
    a syntax tree, which is evaluated on the context node. This is a first subset:
 
-   - Items are nodes and atomic values of the built-in types, except the date, time and
-     duration types. xs:decimal and xs:integer are exact with at most 38 digits
-     (xml_xpath31_decimal.h), xs:float and xs:double follow IEEE 754.
+   - Items are nodes and atomic values of the built-in types. xs:decimal and xs:integer are
+     exact with at most 38 digits (xml_xpath31_decimal.h), xs:float and xs:double follow
+     IEEE 754, the date, time and duration values are those of xml_xpath31_datetime.h. The
+     implicit timezone is the local timezone of the environment (TZ).
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
@@ -24,8 +25,10 @@
      of xml_xpath31_case.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
      min, max and math:*; the QName functions; name, local-name, namespace-uri,
      node-name, nilled, root, has-children, innermost, outermost, path, lang,
-     generate-id, id, idref, element-with-id and trace (which writes to stderr). Only
-     the codepoint collation.
+     generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,
+     the component functions of dates, times and durations, adjust-*-to-timezone,
+     current-dateTime, current-date, current-time, implicit-timezone and
+     parse-ietf-date. Only the codepoint collation.
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
    it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors

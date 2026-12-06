@@ -18,3 +18,26 @@ tests/libxslt/tests/exslt/date/duration.2.xml | //@*[. castable as xs:decimal] !
 # number("+INF") is INF in select3 and NaN in Saxon.
 tests/libxml2/test/xsdtest/xsdtest.xml | //*[not(*)][number(.) = number(.)] ! (abs(number(.)), round(number(.)), floor(number(.) div 3), ceiling(number(.) div 3), round-half-to-even(number(.) div 7, 2))
 tests/libxml2/test/xsdtest/xsdtestsuite.xml | //*[not(*)][number(.) = number(.)] ! (abs(number(.)), round(number(.)), floor(number(.) div 3), ceiling(number(.) div 3), round-half-to-even(number(.) div 7, 2))
+
+# Years have at most nine digits and durations at most 2^63 seconds in select3, Saxon has
+# larger limits (years of ten digits), and wraps around in date arithmetic on large years
+# (9990001-12-31 - 2000-01-01 is -P646924476D).
+select3/select3_005_dates.xml | xs:dayTimeDuration("P99999999999999999999D")
+select3/select3_005_dates.xml | xs:date("1000000000-01-01")
+select3/select3_005_dates.xml | xs:date("999999999-12-31") + xs:dayTimeDuration("P1D")
+tests/libxml2/test/xsdtest/xsdtest.xml | (//@*, //*[not(*)])[. castable as xs:time or . castable as xs:gYear or . castable as xs:gMonthDay] ! (if (. castable as xs:time) then xs:time(.) + xs:dayTimeDuration("PT90M") else if (. castable as xs:gYear) then xs:gYear(.) else xs:gMonthDay(.))
+tests/libxml2/test/xsdtest/xsdtestsuite.xml | (//@*, //*[not(*)])[. castable as xs:time or . castable as xs:gYear or . castable as xs:gMonthDay] ! (if (. castable as xs:time) then xs:time(.) + xs:dayTimeDuration("PT90M") else if (. castable as xs:gYear) then xs:gYear(.) else xs:gMonthDay(.))
+tests/libxslt/tests/general/bug-219.xml | (//@*, //*[not(*)])[. castable as xs:time or . castable as xs:gYear or . castable as xs:gMonthDay] ! (if (. castable as xs:time) then xs:time(.) + xs:dayTimeDuration("PT90M") else if (. castable as xs:gYear) then xs:gYear(.) else xs:gMonthDay(.))
+tests/libxslt/tests/exslt/date/date.1.xml | //@*[. castable as xs:date] ! (xs:date(.), xs:date(.) + xs:yearMonthDuration("P13M"), year-from-date(xs:date(.)), xs:date(.) - xs:date("2000-01-01"))
+
+# The precision of durations is implementation defined: select3 keeps nanoseconds and
+# divides with 18 digits after the point, Saxon keeps the exact double of a product and
+# divides with 20 digits.
+select3/select3_005_dates.xml | xs:yearMonthDuration("P1Y6M") * 1.5, xs:yearMonthDuration("P1M") div 2, xs:dayTimeDuration("PT1H") div 7, 2 * xs:dayTimeDuration("PT1.5S"), xs:yearMonthDuration("P1M") * -0.5
+select3/select3_005_dates.xml | xs:yearMonthDuration("P1Y") div xs:yearMonthDuration("P5M"), xs:dayTimeDuration("P1D") div xs:dayTimeDuration("PT1H"), xs:dayTimeDuration("PT1S") div xs:dayTimeDuration("PT3S")
+
+# Error codes where select3 follows F&O 3.1 and Saxon differs: a duration divided by zero
+# overflows (FODT0002, op:divide-dayTimeDuration), Saxon gives FOAR0001; fn:sum of
+# incompatible types is FORG0006, Saxon gives XPTY0004.
+select3/select3_005_dates.xml | xs:dayTimeDuration("P1D") div 0
+select3/select3_005_dates.xml | sum((xs:yearMonthDuration("P1Y"), xs:dayTimeDuration("P1D")))

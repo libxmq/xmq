@@ -1,0 +1,108 @@
+INPUT
+<r><d>2024-02-29</d><dt>2024-02-29T23:30:00+02:00</dt><dur>P1Y2M</dur><t> 10:15:00 </t></r>
+END
+# Constructors and casts.
+xs:date("2024-02-29"), xs:dateTime("2024-02-29T24:00:00"), xs:time("24:00:00"), xs:time("10:15:30.1230Z"), xs:date(" 2024-02-29 ")
+=> '2024-02-29' ' 2024-03-01T00:00:00' ' 00:00:00' ' 10:15:30.123Z' ' 2024-02-29'
+xs:gYearMonth("2024-02+14:00"), xs:gYear("-0044"), xs:gMonthDay("--02-29"), xs:gDay("---31Z"), xs:gMonth("--12-05:00")
+=> '2024-02+14:00' ' -0044' ' --02-29' ' ---31Z' ' --12-05:00'
+xs:date("2023-02-29")
+=> ERROR XPath error : FORG0001 cannot cast xs:string "2023-02-29" to xs:date
+xs:dateTime("2024-01-01T10:00:00") castable as xs:dateTimeStamp, xs:dateTimeStamp("2024-01-01T10:00:00Z") instance of xs:dateTime, "2024-01-01+15:00" castable as xs:date
+=> 'false' ' true' ' false'
+xs:date(xs:dateTime("2024-02-29T23:30:00+02:00")), xs:time(xs:dateTime("2024-02-29T23:30:00.5")), xs:gYear(xs:date("2024-02-29")), xs:gMonthDay(xs:date("2024-02-29")), xs:dateTime(xs:date("2024-02-29Z"))
+=> '2024-02-29+02:00' ' 23:30:00.5' ' 2024' ' --02-29' ' 2024-02-29T00:00:00Z'
+xs:time("10:00:00") cast as xs:date
+=> ERROR XPath error : XPTY0004 xs:time cannot be cast to xs:date
+xs:duration("P1Y2M3DT4H5M6.5S"), xs:yearMonthDuration("P25M"), xs:dayTimeDuration("PT36H"), xs:duration("-P0D"), xs:yearMonthDuration("P0Y"), xs:dayTimeDuration("-PT0.000001S")
+=> 'P1Y2M3DT4H5M6.5S' ' P2Y1M' ' P1DT12H' ' PT0S' ' P0M' ' -PT0.000001S'
+xs:yearMonthDuration(xs:duration("P1Y2M3D")), xs:dayTimeDuration(xs:duration("P1Y2M3DT1H")), xs:duration(xs:dayTimeDuration("PT0S")), xs:dayTimeDuration(xs:yearMonthDuration("P1Y"))
+=> 'P1Y2M' ' P3DT1H' ' PT0S' ' PT0S'
+xs:duration("P1Y2M3DT")
+=> ERROR XPath error : FORG0001 cannot cast xs:string "P1Y2M3DT" to xs:duration
+xs:dayTimeDuration("P1Y")
+=> ERROR XPath error : FORG0001 cannot cast xs:string "P1Y" to xs:dayTimeDuration
+xs:dayTimeDuration("P99999999999999999999D")
+=> ERROR XPath error : FODT0002 cannot cast xs:string "P99999999999999999999D" to xs:dayTimeDuration
+xs:date("1000000000-01-01")
+=> ERROR XPath error : FODT0001 cannot cast xs:string "1000000000-01-01" to xs:date
+# Comparisons, the implicit timezone is UTC.
+xs:date("2024-02-29") lt xs:date("2024-03-01"), xs:dateTime("2024-01-01T00:00:00Z") eq xs:dateTime("2024-01-01T02:00:00+02:00"), xs:time("23:00:00-01:00") gt xs:time("23:00:00Z"), xs:gDay("---01") eq xs:gDay("---01Z"), xs:dateTime("2024-01-01T00:00:00") eq xs:dateTime("2024-01-01T00:00:00Z")
+=> 'true' ' true' ' true' ' true' ' true'
+xs:gYear("2024") lt xs:gYear("2025")
+=> ERROR XPath error : XPTY0004 xs:gYear and xs:gYear cannot be compared by order
+xs:duration("P1Y") eq xs:yearMonthDuration("P12M"), xs:dayTimeDuration("P1D") eq xs:duration("PT24H"), xs:yearMonthDuration("P1Y") lt xs:yearMonthDuration("P13M"), xs:duration("P0M") eq xs:dayTimeDuration("PT0S"), xs:dayTimeDuration("PT1S") ge xs:dayTimeDuration("PT0.999S")
+=> 'true' ' true' ' true' ' true' ' true'
+xs:duration("P1Y") lt xs:duration("P2Y")
+=> ERROR XPath error : XPTY0004 xs:duration and xs:duration cannot be compared by order
+xs:yearMonthDuration("P1Y") lt xs:dayTimeDuration("P1D")
+=> ERROR XPath error : XPTY0004 xs:yearMonthDuration and xs:dayTimeDuration cannot be compared by order
+/r/d = xs:date("2024-02-29"), /r/dt > xs:dateTime("2024-02-29T21:00:00Z"), /r/t = xs:time("10:15:00"), /r/dur = xs:yearMonthDuration("P14M")
+=> 'true' ' true' ' true' ' true'
+/r/d eq xs:date("2024-02-29")
+=> ERROR XPath error : XPTY0004 xs:string and xs:date cannot be compared
+# Arithmetic.
+xs:date("2024-01-31") + xs:yearMonthDuration("P1M"), xs:date("2023-01-31") + xs:yearMonthDuration("P1M"), xs:dateTime("2024-02-29T23:30:00Z") + xs:dayTimeDuration("PT45M"), xs:yearMonthDuration("-P1Y") + xs:date("2024-02-29")
+=> '2024-02-29' ' 2023-02-28' ' 2024-03-01T00:15:00Z' ' 2023-02-28'
+xs:time("23:00:00") + xs:dayTimeDuration("PT2H30M"), xs:time("01:00:00") - xs:dayTimeDuration("PT2H"), xs:date("2024-03-01") - xs:dayTimeDuration("PT1S"), xs:date("0001-01-01") - xs:dayTimeDuration("P1D")
+=> '01:30:00' ' 23:00:00' ' 2024-02-29' ' 0000-12-31'
+xs:dateTime("2024-03-01T00:00:00Z") - xs:dateTime("2024-02-28T12:00:00Z"), xs:date("2024-01-01") - xs:date("2025-01-01"), xs:time("10:00:00+02:00") - xs:time("10:00:00Z"), xs:dateTime("2024-01-01T00:00:00.25") - xs:dateTime("2024-01-01T00:00:01")
+=> 'P1DT12H' ' -P366D' ' -PT2H' ' -PT0.75S'
+xs:yearMonthDuration("P1Y6M") * 1.5, xs:yearMonthDuration("P1M") div 2, xs:dayTimeDuration("PT1H") div 7, 2 * xs:dayTimeDuration("PT1.5S"), xs:yearMonthDuration("P1M") * -0.5
+=> 'P2Y3M' ' P1M' ' PT8M34.285714286S' ' PT3S' ' P0M'
+xs:yearMonthDuration("P1Y") div xs:yearMonthDuration("P5M"), xs:dayTimeDuration("P1D") div xs:dayTimeDuration("PT1H"), xs:dayTimeDuration("PT1S") div xs:dayTimeDuration("PT3S")
+=> '2.4' ' 24' ' 0.333333333333333333'
+xs:dayTimeDuration("P1D") div 0
+=> ERROR XPath error : FODT0002 a duration divided by zero overflows
+xs:yearMonthDuration("P1M") * xs:double("NaN")
+=> ERROR XPath error : FOCA0005 a duration cannot be multiplied by NaN
+xs:date("2024-01-01") + xs:date("2024-01-01")
+=> ERROR XPath error : XPTY0004 the operator + is not defined for xs:date and xs:date
+xs:time("10:00:00") + xs:yearMonthDuration("P1M")
+=> ERROR XPath error : XPTY0004 the operator + is not defined for xs:time and xs:yearMonthDuration
+xs:dayTimeDuration("PT1S") div xs:dayTimeDuration("PT0S")
+=> ERROR XPath error : FOAR0001 division by a zero duration
+xs:date("999999999-12-31") + xs:dayTimeDuration("P1D")
+=> ERROR XPath error : FODT0001 the result of 999999999-12-31 + P1D is out of the range of years
+-xs:dayTimeDuration("PT1S")
+=> ERROR XPath error : XPTY0004 the unary - is not defined for xs:dayTimeDuration
+# Aggregates.
+sum((xs:yearMonthDuration("P1Y"), xs:yearMonthDuration("P6M"))), avg((xs:dayTimeDuration("PT1H"), xs:dayTimeDuration("PT2H"))), min((xs:date("2024-01-01"), xs:date("2023-12-31Z"))), max((xs:time("10:00:00"), xs:time("09:00:00-02:00")))
+=> 'P1Y6M' ' PT1H30M' ' 2023-12-31Z' ' 09:00:00-02:00'
+sum((xs:yearMonthDuration("P1Y"), xs:dayTimeDuration("P1D")))
+=> ERROR XPath error : FORG0006 fn:sum of xs:yearMonthDuration and xs:dayTimeDuration is not defined
+distinct-values((xs:dateTime("2024-01-01T00:00:00Z"), xs:dateTime("2024-01-01T01:00:00+01:00"), xs:date("2024-01-01"))), index-of((xs:duration("P1Y"), xs:yearMonthDuration("P12M"), xs:dayTimeDuration("P1D")), xs:yearMonthDuration("P1Y"))
+=> '2024-01-01T00:00:00Z' ' 2024-01-01' ' 1' ' 2'
+max((xs:duration("P1Y"), xs:duration("P2Y")))
+=> ERROR XPath error : FORG0006 fn:max of xs:duration is not defined
+deep-equal((xs:gYear("2024"), xs:dayTimeDuration("PT60S")), (xs:gYear("2024"), xs:dayTimeDuration("PT1M"))), deep-equal(xs:gYear("2024"), xs:gYearMonth("2024-01"))
+=> 'true' ' false'
+# Component functions.
+year-from-date(/r/d), month-from-dateTime(/r/dt), day-from-dateTime(/r/dt), hours-from-dateTime(/r/dt), minutes-from-time(/r/t), seconds-from-time(xs:time("10:00:01.25")), timezone-from-dateTime(/r/dt), timezone-from-date(/r/d), year-from-date(xs:date("-0044-03-15"))
+=> '2024' ' 2' ' 29' ' 23' ' 15' ' 1.25' ' PT2H' ' -44'
+years-from-duration(/r/dur), months-from-duration(xs:yearMonthDuration("-P14M")), days-from-duration(xs:dayTimeDuration("PT49H")), hours-from-duration(xs:dayTimeDuration("-PT49H")), minutes-from-duration(xs:duration("PT90M")), seconds-from-duration(xs:duration("PT90.5S")), years-from-duration(())
+=> '1' ' -2' ' 2' ' -1' ' 30' ' 30.5'
+year-from-date(xs:dateTime("2024-01-01T00:00:00"))
+=> ERROR XPath error : XPTY0004 argument 1 of fn:year-from-date is xs:dateTime, expected xs:date
+dateTime(xs:date("2024-02-29"), xs:time("10:00:00Z")), dateTime(xs:date("2024-02-29+01:00"), xs:time("10:00:00")), dateTime((), xs:time("10:00:00"))
+=> '2024-02-29T10:00:00Z' ' 2024-02-29T10:00:00+01:00'
+dateTime(xs:date("2024-02-29+01:00"), xs:time("10:00:00Z"))
+=> ERROR XPath error : FORG0008 the date and the time have different timezones
+# Timezones.
+adjust-dateTime-to-timezone(xs:dateTime("2024-02-29T23:30:00+02:00")), adjust-dateTime-to-timezone(xs:dateTime("2024-02-29T23:30:00"), xs:dayTimeDuration("-PT5H")), adjust-dateTime-to-timezone(xs:dateTime("2024-02-29T23:30:00+02:00"), ())
+=> '2024-02-29T21:30:00Z' ' 2024-02-29T23:30:00-05:00' ' 2024-02-29T23:30:00'
+adjust-date-to-timezone(xs:date("2024-03-01+10:00"), xs:dayTimeDuration("PT0S")), adjust-time-to-timezone(xs:time("01:00:00+01:00"), xs:dayTimeDuration("-PT1H")), adjust-date-to-timezone(())
+=> '2024-02-29Z' ' 23:00:00-01:00'
+adjust-dateTime-to-timezone(xs:dateTime("2024-01-01T00:00:00"), xs:dayTimeDuration("PT15H"))
+=> ERROR XPath error : FODT0003 PT15H is not a valid timezone
+implicit-timezone(), current-dateTime() instance of xs:dateTimeStamp, current-date() eq xs:date(current-dateTime()), current-time() instance of xs:time, current-dateTime() eq current-dateTime()
+=> 'PT0S' ' true' ' true' ' true' ' true'
+parse-ietf-date("Wed, 06 Jun 1994 07:29:35 GMT"), parse-ietf-date("Sunday, 06-Nov-94 08:49:37 -0130"), parse-ietf-date("Sun Nov  6 08:49:37 1994"), parse-ietf-date("6 jun 1994 07:29:35.5 +01:00 (UTC)"), parse-ietf-date(())
+=> '1994-06-06T07:29:35Z' ' 1994-11-06T08:49:37-01:30' ' 1994-11-06T08:49:37Z' ' 1994-06-06T07:29:35.5+01:00'
+parse-ietf-date("31 Feb 2000 10:00")
+=> ERROR XPath error : FORG0010 "31 Feb 2000 10:00" is not a valid IETF date
+# Types.
+xs:dayTimeDuration("PT1S") instance of xs:duration, xs:dateTimeStamp("2024-01-01T00:00:00Z") instance of xs:dateTime, xs:date("2024-01-01") instance of xs:dateTime, /r/d instance of xs:date, xs:gDay("---01") instance of xs:anyAtomicType
+=> 'true' ' true' ' false' ' false' ' true'
+string(xs:dateTime("-0001-12-31T23:59:59.999999999999Z")), string(xs:time("00:00:00.000")), /r/d ! (xs:date(.) - xs:yearMonthDuration("P1Y"))
+=> '-0001-12-31T23:59:59.999999999Z' ' 00:00:00' ' 2023-02-28'
