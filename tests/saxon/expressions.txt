@@ -79,3 +79,5 @@ fold-left(//*, map { }, function($m, $e) { map:put($m, local-name($e), ($m(local
 //text()[matches(., "^\s*\p{Lu}")][1], //@*[matches(., "\d")] ! replace(., "(\d+)", "[$1]"), tokenize(normalize-space(string((//text())[1])), "\s")
 //@*[matches(., "^[a-z]+$", "i")] ! (replace(., "^(.)(.*)$", "$2$1"), replace(., "[aeiou]", "_", "i"), matches(., "(.)\1")), tokenize(string-join(//@*, ","), ",\s*")[position() le 20]
 (//*[not(*)])[position() le 5] ! analyze-string(string(.), "(\p{L})(\p{L}*)"), (//@*)[position() le 5] ! analyze-string(., "[\d.]+|\s+")
+//@*[. castable as xs:double][string-length(.) lt 12] ! (format-number(number(.), "#,##0.00"), format-number(number(.), "0.###e0"), format-number(number(.), "#%")), (//*)[position() le 30] ! format-integer(count(descendant::node()) * 1234, "#,##0")
+(//*)[position() le 20] ! (format-integer(string-length(string(.)), "Ww"), format-integer(count(*), "w;o"), format-integer(count(descendant::*) + 1, "I")), //@*[. castable as xs:date] ! format-date(xs:date(.), "[FNn] [D1o] [MNn,3-3] [Y] [W]"), //@*[. castable as xs:dateTime] ! format-dateTime(xs:dateTime(.), "[Y0001]-[M01]-[D01] [H01]:[m01]:[s01] [Z]")

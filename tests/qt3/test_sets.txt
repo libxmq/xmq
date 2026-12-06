@@ -264,3 +264,8 @@ fn-matches.re
 fn-replace
 fn-tokenize
 fn-analyze-string
+fn-format-date
+fn-format-dateTime
+fn-format-integer
+fn-format-number
+fn-format-time

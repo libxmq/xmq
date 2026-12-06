@@ -401,3 +401,9 @@ counted as INTEGRAL by tests/saxon/compare.py.
 xml_xpath31_regex is a backtracking matcher with a step limit (XPDY0130) for XSD 1.1 plus F&O
 3.1 syntax and flags, with the Unicode categories of text.c (as ixml) and the blocks of xml_unicode.
 xml_regexp, the libxml2 automaton, stays for the XSD validation only and should get an XSD name (TODO).
+
+## D83 2026-12-06 External variables and decimal formats of select3 come in Xp3Settings
+
+Xp3Settings lists external variables (a QName and an XPath expression evaluated without a
+context item) and decimal formats (named or unnamed). The QT3 runner fills them from
+param and decimal-format; a command line option for variables is later work.

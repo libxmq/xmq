@@ -336,6 +336,8 @@ typedef enum
     XP3_FN_ARRAY_FOLD_RIGHT, XP3_FN_ARRAY_FOR_EACH_PAIR, XP3_FN_ARRAY_SORT, XP3_FN_ARRAY_FLATTEN,
     // Regular expressions, xp3_eval_regex_function.
     XP3_FN_MATCHES, XP3_FN_REPLACE, XP3_FN_TOKENIZE, XP3_FN_ANALYZE_STRING,
+    // Formatting, xp3_eval_format_function.
+    XP3_FN_FORMAT_INTEGER, XP3_FN_FORMAT_NUMBER, XP3_FN_FORMAT_DATE, XP3_FN_FORMAT_TIME, XP3_FN_FORMAT_DATETIME,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -480,6 +482,12 @@ typedef struct
     // the same during an evaluation.
     int implicit_tz;
     Xp3DateTime now;
+    // The decimal formats of the static context, and the parsed expressions of the
+    // external variables, freed at the end.
+    const Xp3NamedDecimalFormat *decimal_formats;
+    size_t num_decimal_formats;
+    XMQDoc **var_trees;
+    size_t num_var_trees;
 } Xp3Ctx;
 
 static const XmlXPathNamespace xp3_predeclared[] =
@@ -2043,11 +2051,11 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "fold-right", "3", XP3_FN_FOLD_RIGHT },
     { "for-each", "2", XP3_FN_FOR_EACH },
     { "for-each-pair", "3", XP3_FN_FOR_EACH_PAIR },
-    { "format-date", "25", XP3_FN_NONE },
-    { "format-dateTime", "25", XP3_FN_NONE },
-    { "format-integer", "23", XP3_FN_NONE },
-    { "format-number", "23", XP3_FN_NONE },
-    { "format-time", "25", XP3_FN_NONE },
+    { "format-date", "25", XP3_FN_FORMAT_DATE },
+    { "format-dateTime", "25", XP3_FN_FORMAT_DATETIME },
+    { "format-integer", "23", XP3_FN_FORMAT_INTEGER },
+    { "format-number", "23", XP3_FN_FORMAT_NUMBER },
+    { "format-time", "25", XP3_FN_FORMAT_TIME },
     { "function-arity", "1", XP3_FN_FUNCTION_ARITY },
     { "function-lookup", "2", XP3_FN_FUNCTION_LOOKUP },
     { "function-name", "1", XP3_FN_FUNCTION_NAME },
@@ -6811,8 +6819,153 @@ static Xp3Seq xp3_eval_regex_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+/** Resolve an EQName or lexical QName given as a string at run time (the decimal format
+    name of format-number, the calendar of the date formatting), false when it is not one
+    or its prefix is not declared. An unprefixed name is in no namespace. */
+static bool xp3_resolve_runtime_qname(Xp3Ctx *c, const char *s, const char **uri, const char **local)
+{
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
+    size_t n = strlen(s);
+    while (n > 0 && (s[n-1] == ' ' || s[n-1] == '\t' || s[n-1] == '\n' || s[n-1] == '\r')) n--;
+    const char *t = xp3_strndup(c, s, n);
+    if (t[0] == 'Q' && t[1] == '{')
+    {
+        const char *close = strchr(t, '}');
+        if (!close || !xp3_is_name(close + 1, false, false)) return false;
+        *uri = xp3_strndup(c, t + 2, (size_t)(close - t - 2));
+        *local = close + 1;
+        return true;
+    }
+    const char *prefix;
+    if (!xp3_split_qname(c, t, &prefix, local)) return false;
+    *uri = NULL;
+    if (!prefix) return true;
+    for (size_t i = 0; i < c->num_namespaces; i++)
+    {
+        if (!strcmp(c->namespaces[i].prefix, prefix))
+        {
+            *uri = c->namespaces[i].uri;
+            return true;
+        }
+    }
+    for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
+    {
+        if (!strcmp(xp3_predeclared[i].prefix, prefix))
+        {
+            *uri = xp3_predeclared[i].uri;
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The result of a function of xml_xpath31_format: the string, or the error with code
+    for an invalid picture. */
+static Xp3Seq xp3_format_result(Xp3Ctx *c, char *r, Xp3FmtStatus st, const char *picture_code, const char *error)
+{
+    if (!r)
+    {
+        if (st == XP3_FMT_MEMORY) xp3_raise(c, "XPDY0130", "out of memory");
+        xp3_raise(c, st == XP3_FMT_COMPONENT ? "FOFD1350" : picture_code, "%s", error);
+    }
+    const char *s = xp3_strdup(c, r);
+    free(r);
+    return xp3_seq1(c, xp3_string_item(XP3_STRING, s));
+}
+
+static Xp3Seq xp3_eval_format_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    char error[512];
+    error[0] = 0;
+    Xp3FmtStatus st;
+    Xp3Item it;
+    switch (a->op)
+    {
+    case XP3_FN_FORMAT_INTEGER:
+    {
+        bool has = xp3_arg_typed_opt(c, a, 0, f, XP3_INTEGER, &it);
+        const char *picture = xp3_arg_string_one(c, a, 1, f);
+        if (a->num_kids > 2) xp3_arg_string_opt(c, a, 2, f);
+        // The picture is checked also for an empty sequence.
+        char *r = xp3_format_integer(has ? it.v.dec : xp3_dec_from_int64(0), picture, &st, error, sizeof(error));
+        if (r && !has)
+        {
+            free(r);
+            return xp3_seq1(c, xp3_string_item(XP3_STRING, ""));
+        }
+        return xp3_format_result(c, r, st, "FODF1310", error);
+    }
+    case XP3_FN_FORMAT_NUMBER:
+    {
+        Xp3FmtNumber num;
+        memset(&num, 0, sizeof(num));
+        if (!xp3_arg_numeric_opt(c, a, 0, f, &it)) num.d = NAN;
+        else if (it.t == XP3_DOUBLE || it.t == XP3_FLOAT)
+        {
+            num.d = it.v.d;
+            num.is_float = it.t == XP3_FLOAT;
+        }
+        else
+        {
+            num.is_dec = true;
+            num.dec = it.v.dec;
+        }
+        const char *picture = xp3_arg_string_one(c, a, 1, f);
+        const char *name = a->num_kids > 2 ? xp3_arg_string_opt(c, a, 2, f) : NULL;
+        Xp3DecimalFormat df;
+        xp3_decimal_format_default(&df);
+        const char *uri = NULL, *local = NULL;
+        if (name && !xp3_resolve_runtime_qname(c, name, &uri, &local))
+        {
+            xp3_raise(c, "FODF1280", "the decimal format name \"%s\" is not a QName with a declared prefix", name);
+        }
+        bool found = !local;
+        for (size_t i = 0; i < c->num_decimal_formats; i++)
+        {
+            const Xp3NamedDecimalFormat *d = &c->decimal_formats[i];
+            bool unnamed = !d->local;
+            if ((!local && unnamed) || (local && !unnamed && !strcmp(d->local, local) && xp3_same_uri(d->uri, uri)))
+            {
+                df = d->format;
+                found = true;
+            }
+        }
+        if (!found) xp3_raise(c, "FODF1280", "there is no decimal format named %s", name);
+        char *r = xp3_format_number(num, picture, &df, &st, error, sizeof(error));
+        return xp3_format_result(c, r, st, "FODF1310", error);
+    }
+    case XP3_FN_FORMAT_DATE: case XP3_FN_FORMAT_TIME: case XP3_FN_FORMAT_DATETIME:
+    {
+        int t = a->op == XP3_FN_FORMAT_DATE ? XP3_DATE : a->op == XP3_FN_FORMAT_TIME ? XP3_TIME : XP3_DATETIME;
+        bool has = xp3_arg_typed_opt(c, a, 0, f, t, &it);
+        const char *picture = xp3_arg_string_one(c, a, 1, f);
+        const char *language = NULL, *calendar = NULL;
+        if (a->num_kids > 2)
+        {
+            language = xp3_arg_string_opt(c, a, 2, f);
+            const char *cal = xp3_arg_string_opt(c, a, 3, f);
+            xp3_arg_string_opt(c, a, 4, f);
+            if (cal)
+            {
+                const char *uri, *local;
+                if (!xp3_resolve_runtime_qname(c, cal, &uri, &local))
+                {
+                    xp3_raise(c, "FOFD1340", "the calendar \"%s\" is not a QName with a declared prefix", cal);
+                }
+                calendar = uri && uri[0] ? "" : local;
+            }
+        }
+        if (!has) return xp3_empty();
+        char *r = xp3_format_date(&it.v.dt, (Xp3DateKind)xp3_date_kind(t), picture, language, calendar, &st, error, sizeof(error));
+        return xp3_format_result(c, r, st, "FOFD1340", error);
+    }
+    }
+    return xp3_empty();
+}
+
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_FORMAT_INTEGER) return xp3_eval_format_function(c, a, f);
     if (a->op >= XP3_FN_MATCHES) return xp3_eval_regex_function(c, a, f);
     if (a->op >= XP3_FN_FOR_EACH) return xp3_eval_hof_function(c, a, f);
     if (a->op >= XP3_FN_DATETIME) return xp3_eval_date_function(c, a, f);
@@ -7173,6 +7326,47 @@ static void xp3_canonical(Xp3Ctx *c, Xp3StrBuf *b, Xp3Item it)
     }
 }
 
+static void xp3_free_var_trees(Xp3Ctx *c)
+{
+    for (size_t i = 0; i < c->num_var_trees; i++) xmqFreeDoc(c->var_trees[i]);
+    c->num_var_trees = 0;
+}
+
+/** The checks of the decimal formats of the static context (XQuery 3.1 4.10). */
+static void xp3_check_decimal_formats(Xp3Ctx *c)
+{
+    for (size_t i = 0; i < c->num_decimal_formats; i++)
+    {
+        const Xp3NamedDecimalFormat *d = &c->decimal_formats[i];
+        const char *name = d->local ? d->local : "(unnamed)";
+        for (size_t k = 0; k < i; k++)
+        {
+            const Xp3NamedDecimalFormat *o = &c->decimal_formats[k];
+            if ((!d->local && !o->local) || (d->local && o->local && !strcmp(d->local, o->local) && xp3_same_uri(d->uri, o->uri)))
+            {
+                xp3_raise(c, "XQST0111", "the decimal format %s is declared twice", name);
+            }
+        }
+        const Xp3DecimalFormat *df = &d->format;
+        if (xp3_digit_zero(df->zero_digit) != df->zero_digit)
+        {
+            xp3_raise(c, "XQST0097", "the zero-digit of the decimal format %s is not a zero digit", name);
+        }
+        uint32_t chars[] =
+        {
+            df->decimal_separator, df->grouping_separator, df->exponent_separator, df->percent,
+            df->per_mille, df->digit, df->pattern_separator,
+        };
+        size_t n = sizeof(chars) / sizeof(chars[0]);
+        for (size_t a = 0; a < n; a++)
+        {
+            bool clash = chars[a] >= df->zero_digit && chars[a] <= df->zero_digit + 9;
+            for (size_t b = a + 1; b < n && !clash; b++) clash = chars[a] == chars[b];
+            if (clash) xp3_raise(c, "XQST0098", "two properties of the decimal format %s have the same character", name);
+        }
+    }
+}
+
 Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error)
 {
     Xp3Error dummy;
@@ -7200,7 +7394,10 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     {
         c->namespaces = settings->namespaces;
         c->num_namespaces = settings->num_namespaces;
+        c->decimal_formats = settings->decimal_formats;
+        c->num_decimal_formats = settings->num_decimal_formats;
     }
+    size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;
     if (setjmp(c->on_error))
     {
@@ -7210,6 +7407,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
             free(result);
         }
         xmqFreeDoc(tree);
+        xp3_free_var_trees(c);
         xp3_free_regexes(c);
         xp3_free_constructed(c->roots, c->num_roots, c->constructed);
         xp3_free_blocks(c);
@@ -7217,9 +7415,39 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     }
 
     xp3_init_clock(c);
+    xp3_check_decimal_formats(c);
+    // The external variables take the first slots. Their expressions are built while the
+    // slots hold names that nothing can refer to, so they see no variables and their own
+    // variables get the slots after them.
+    Xp3Ast **var_asts = (Xp3Ast**)xp3_alloc(c, (num_variables ? num_variables : 1) * sizeof(Xp3Ast*));
+    c->var_trees = (XMQDoc**)xp3_alloc(c, (num_variables ? num_variables : 1) * sizeof(XMQDoc*));
+    for (size_t i = 0; i < num_variables; i++) xp3_push_var(c, NULL, "");
+    for (size_t i = 0; i < num_variables; i++)
+    {
+        const Xp3Variable *var = &settings->variables[i];
+        XMQDoc *vt = xmqNewDoc().doc;
+        c->var_trees[c->num_var_trees++] = vt;
+        if (!xp3_parse_expression(vt, var->select, NULL, &se))
+        {
+            xp3_raise(c, "XPST0003", "the value of the variable $%s: %s", var->local, se.message);
+        }
+        var_asts[i] = xp3_build(c, xml_dom_root_element(xmq_get_dom(vt)));
+    }
+    for (size_t i = 0; i < num_variables; i++)
+    {
+        const char *uri = settings->variables[i].uri;
+        c->scope[i].uri = uri && uri[0] ? uri : NULL;
+        c->scope[i].local = settings->variables[i].local;
+    }
     XmlDom *dom = xmq_get_dom(tree);
     Xp3Ast *ast = xp3_build(c, xml_dom_root_element(dom));
     c->vars = (Xp3Seq*)xp3_alloc(c, (c->num_slots ? c->num_slots : 1) * sizeof(Xp3Seq));
+    for (size_t i = 0; i < num_variables; i++)
+    {
+        Xp3Focus vf;
+        memset(&vf, 0, sizeof(vf));
+        c->vars[i] = xp3_eval(c, var_asts[i], &vf);
+    }
 
     Xp3Focus f;
     memset(&f, 0, sizeof(f));
@@ -7260,6 +7488,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     result->roots = c->roots;
     result->num_roots = c->num_roots;
     xmqFreeDoc(tree);
+    xp3_free_var_trees(c);
     xp3_free_regexes(c);
     xp3_free_blocks(c);
     return result;

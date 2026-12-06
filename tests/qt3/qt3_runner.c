@@ -188,6 +188,20 @@ static bool feature_supported(const char *f)
     return !strcmp(f, "higherOrderFunctions");
 }
 
+/** Whether format-integer has the numbering sequence that starts with the first
+    character of value: the digit families, and the sequences of xml_xpath31_format.h. */
+static bool integer_sequence_supported(const char *value)
+{
+    const unsigned char *p = (const unsigned char*)value;
+    uint32_t c = p[0];
+    if (c >= 0xF0) c = ((uint32_t)(p[0] & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+    else if (c >= 0xE0) c = ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+    else if (c >= 0xC0) c = ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+    if (xp3_digit_zero(c)) return true;
+    return c == 'A' || c == 'a' || c == 'i' || c == 'I' || c == 'w' || c == 'W' || c == 0x391 || c == 0x3B1 ||
+        c == 0x2460 || c == 0x2474 || c == 0x2488;
+}
+
 /** Check the dependencies of a test set or case, false with the reason when it does not apply. */
 static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, bool *spec_ok)
 {
@@ -208,6 +222,12 @@ static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, 
         }
         bool have;
         if (!strcmp(type, "feature")) have = feature_supported(value);
+        // English is the only language of the formatting functions, others fall back.
+        else if (!strcmp(type, "language") || !strcmp(type, "default-language")) have = !strcmp(value, "en");
+        else if (!strcmp(type, "format-integer-sequence")) have = integer_sequence_supported(value);
+        else if (!strcmp(type, "calendar")) have = !strcmp(value, "AD") || !strcmp(value, "CE") || !strcmp(value, "ISO");
+        // xs:date and xs:dateTime have negative years.
+        else if (!strcmp(type, "limits")) have = !strcmp(value, "year_lt_0");
         else if (!strcmp(type, "xml-version")) have = strstr(value, "1.0") != NULL;
         else if (!strcmp(type, "xsd-version")) have = strstr(value, "1.1") != NULL;
         else have = false;
@@ -769,7 +789,62 @@ static bool check(XMQNode *a, Outcome *o, Verdict *v)
 
 /** Set up the environment: the context document. False with a NOTIMPL verdict when it
     needs something the runner does not do yet. */
-static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPathNamespace *nss, Verdict *v)
+/** The first code point of the UTF-8 string, or 0. */
+static uint32_t first_code_point(const char *s)
+{
+    const unsigned char *p = (const unsigned char*)s;
+    if (!p[0]) return 0;
+    if (p[0] >= 0xF0) return ((uint32_t)(p[0] & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+    if (p[0] >= 0xE0) return ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+    if (p[0] >= 0xC0) return ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+    return p[0];
+}
+
+/** Split the QName attribute value of e into uri and local with the namespaces in scope
+    on e (no namespace without a prefix). False when the prefix is not declared. */
+static bool resolve_attr_qname(XMQNode *e, const char *name, const char **uri, const char **local)
+{
+    const char *colon = strchr(name, ':');
+    *uri = NULL;
+    *local = colon ? colon + 1 : name;
+    if (!colon) return true;
+    char prefix[128];
+    snprintf(prefix, sizeof(prefix), "%.*s", (int)(colon - name), name);
+    XmlNs *ns = xml_ns_lookup_prefix(e, prefix);
+    if (!ns) return false;
+    *uri = xml_ns_uri(ns);
+    return true;
+}
+
+/** A decimal-format element of the environment. */
+static void read_decimal_format(XMQNode *e, Xp3NamedDecimalFormat *d)
+{
+    memset(d, 0, sizeof(*d));
+    xp3_decimal_format_default(&d->format);
+    const char *name = attr(e, "name");
+    if (name) resolve_attr_qname(e, name, &d->uri, &d->local);
+    struct { const char *attr; uint32_t *field; } chars[] =
+    {
+        { "decimal-separator", &d->format.decimal_separator }, { "grouping-separator", &d->format.grouping_separator },
+        { "exponent-separator", &d->format.exponent_separator }, { "minus-sign", &d->format.minus_sign },
+        { "percent", &d->format.percent }, { "per-mille", &d->format.per_mille },
+        { "zero-digit", &d->format.zero_digit }, { "digit", &d->format.digit },
+        { "pattern-separator", &d->format.pattern_separator },
+    };
+    for (size_t i = 0; i < sizeof(chars) / sizeof(chars[0]); i++)
+    {
+        const char *v = attr(e, chars[i].attr);
+        if (v && v[0]) *chars[i].field = first_code_point(v);
+    }
+    if (attr(e, "infinity")) d->format.infinity = attr(e, "infinity");
+    if (attr(e, "NaN")) d->format.nan = attr(e, "NaN");
+}
+
+// The most external variables and decimal formats of a case.
+#define MAX_VARS 16
+
+static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPathNamespace *nss, Xp3Variable *vars,
+                      Xp3NamedDecimalFormat *formats, Verdict *v)
 {
     settings->namespaces = nss;
     settings->num_namespaces = 0;
@@ -809,6 +884,26 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
             settings->num_namespaces++;
             continue;
         }
+        if (!strcmp(n, "param") && settings->num_variables < MAX_VARS && attr(e, "name") && attr(e, "select"))
+        {
+            Xp3Variable *var = &vars[settings->num_variables];
+            if (!resolve_attr_qname(e, attr(e, "name"), &var->uri, &var->local))
+            {
+                set_verdict(v, "FAIL", "the prefix of the param %s is not declared%s", attr(e, "name"), NULL);
+                return false;
+            }
+            var->select = attr(e, "select");
+            settings->variables = vars;
+            settings->num_variables++;
+            continue;
+        }
+        if (!strcmp(n, "decimal-format") && settings->num_decimal_formats < MAX_VARS)
+        {
+            read_decimal_format(e, &formats[settings->num_decimal_formats]);
+            settings->decimal_formats = formats;
+            settings->num_decimal_formats++;
+            continue;
+        }
         set_verdict(v, "NOTIMPL", "the environment element %s%s", n, NULL);
         return false;
     }
@@ -839,7 +934,10 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
     else
     {
         XmlXPathNamespace nss[32];
+        Xp3Variable vars[MAX_VARS];
+        Xp3NamedDecimalFormat formats[MAX_VARS];
         Xp3Settings settings;
+        memset(&settings, 0, sizeof(settings));
         settings.namespaces = nss;
         settings.num_namespaces = 0;
         bool ok = true;
@@ -865,7 +963,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
                 inline_env.dir = set_dir;
                 env = &inline_env;
             }
-            ok = setup_env(env, &context, &settings, nss, &v);
+            ok = setup_env(env, &context, &settings, nss, vars, formats, &v);
         }
         XMQNode *test = NULL, *result = NULL;
         for (XMQNode *e = first_element(tc); e; e = next_element(e))

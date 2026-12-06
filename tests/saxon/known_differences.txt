@@ -48,3 +48,18 @@ select3/select3_006_functions.xml | map:merge((), map { "duplicates": "other" })
 # The regular expressions of select3 backtrack and give up after 50 million steps
 # (XPDY0130, see TODO.md), Saxon answers.
 select3/select3_007_regex.xml | matches(string-join((1 to 30) ! "a"), "^(a*)*b$")
+
+# The format token #a of format-integer has no digit and is not a supported numbering
+# sequence, so F&O 4.6.1 says to use the token 1 (7), which QT3 expects too
+# (format-integer-026); Saxon writes 07.
+select3/select3_008_format.xml | format-integer(1234, codepoints-to-string(1632)), format-integer(7, "#a"), format-integer(1234, "9 999")
+
+# The names of the half day are implementation-defined: select3 writes am and pm (PM for
+# [PN]), which QT3 accepts, Saxon a.m. and p.m.
+select3/select3_008_format.xml | format-time(xs:time("15:58:45.762+02:00"), "[h]:[m01] [PN] [Z]"), format-time(xs:time("15:58:45.762+02:00"), "[H01]:[m01]:[s01].[f001]"), format-time(xs:time("09:15:06.4560-05:30"), "[f,4-4] [z] [Z0] [Z999] [ZZ]")
+select3/select3_008_format.xml | format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[h].[m01][Pn] on [FNn]"), format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[Y]", "de", (), ()), format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[Y]", (), "JE", ())
+
+# The day of the week of 9990001-12-31: the Gregorian calendar repeats every 400 years
+# (146097 days, a multiple of 7) and 9990001 is 1 modulo 400, so it is a Monday like
+# 2001-12-31, as select3 writes; Saxon writes Thursday.
+tests/libxslt/tests/exslt/date/date.1.xml | (//*)[position() le 20] ! (format-integer(string-length(string(.)), "Ww"), format-integer(count(*), "w;o"), format-integer(count(descendant::*) + 1, "I")), //@*[. castable as xs:date] ! format-date(xs:date(.), "[FNn] [D1o] [MNn,3-3] [Y] [W]"), //@*[. castable as xs:dateTime] ! format-dateTime(xs:dateTime(.), "[Y0001]-[M01]-[D01] [H01]:[m01]:[s01] [Z]")

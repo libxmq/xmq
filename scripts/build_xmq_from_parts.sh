@@ -145,6 +145,7 @@ do_part xml_xpath31_decimal
 do_part xml_xpath31_case
 do_part xml_xpath31_datetime
 do_part xml_xpath31_regex
+do_part xml_xpath31_format
 do_part xml_xpath31
 do_part xml_uri
 do_part xml_unicode

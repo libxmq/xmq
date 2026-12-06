@@ -1,0 +1,51 @@
+INPUT
+<r/>
+END
+# fn:format-integer, decimal digit patterns and grouping.
+format-integer(123, "0000"), format-integer(1234567, "#,##0"), format-integer(12345678, "#,##,##0"), format-integer(1234, "#;o"), format-integer(-85, "1;o"), format-integer((), "0")
+=> '0123' ' 1,234,567' ' 123,45,678' ' 1234th' ' -85th' ' '
+format-integer(1234, codepoints-to-string(1632)), format-integer(7, "#a"), format-integer(1234, "9 999")
+=> '١٢٣٤' ' 7' ' 1 234'
+# Words, roman numbers, letters and other sequences.
+format-integer(21, "w"), format-integer(1234, "Ww"), format-integer(2, "W;o"), format-integer(0, "Ww"), format-integer(1990, "I"), format-integer(1990, "i"), format-integer(28, "A"), format-integer(5, codepoints-to-string(9312))
+=> 'twenty-one' ' One Thousand Two Hundred and Thirty-Four' ' SECOND' ' Zero' ' MCMXC' ' mcmxc' ' AB' ' ⑤'
+format-integer(1, "0,00,,000")
+=> ERROR XPath error : FODF1310 the picture "0,00,,000" is not a valid decimal digit pattern
+format-integer(1, "#0#")
+=> ERROR XPath error : FODF1310 the picture "#0#" is not a valid decimal digit pattern
+format-integer(1, "1;x")
+=> ERROR XPath error : FODF1310 the format modifier of the picture "1;x" is invalid
+# fn:format-number with the default decimal format.
+format-number(12345.678, "#,##0.00"), format-number(0.5, "0%"), format-number(0.25, "0.0" || codepoints-to-string(8240)), format-number(-12.5, "#.0;(#.0)"), format-number(-0.5e0, "0.0")
+=> '12,345.68' ' 50%' ' 250.0‰' ' (12.5)' ' -0.5'
+format-number(1234.5, "0.00e0"), format-number(0.000123, "#.00e0"), format-number(0.99999999, "0.0e0"), format-number(0.2, "#e0"), format-number(1e100, "0.0e00")
+=> '1.23e3' ' 0.12e-3' ' 10.0e-1' ' 0.2e0' ' 1.0e100'
+format-number(1 div 0e0, "#"), format-number(-1 div 0e0, "#"), format-number(0e0 div 0, "#"), format-number((), "#"), format-number(123.456, "000.0"), format-number(0.1, "#.###")
+=> 'Infinity' ' -Infinity' ' NaN' ' NaN' ' 123.5' ' .1'
+format-number(1, "#,,#")
+=> ERROR XPath error : FODF1310 the picture "#,,#" has two adjacent grouping separators
+format-number(1, "#.#.#")
+=> ERROR XPath error : FODF1310 the picture "#.#.#" has more than one decimal separator
+format-number(1, "#", "foo")
+=> ERROR XPath error : FODF1280 there is no decimal format named foo
+# fn:format-date, format-time and format-dateTime.
+format-date(xs:date("2002-12-31"), "[D01]/[M01]/[Y0001]"), format-date(xs:date("2002-12-31"), "[FNn], [D1o] [MNn] [Y]"), format-date(xs:date("2002-12-31"), "[FNn,3-3] [MNn,3-3] [Y,2]")
+=> '31/12/2002' ' Tuesday, 31st December 2002' ' Tue Dec 2002'
+format-date(xs:date("2002-12-31"), "[W] [w] [d]", (), "ISO", ()), format-date(xs:date("-0055-03-15"), "[Y][EN]"), format-date(xs:date("2002-12-31"), "[[[Y]]]"), format-date(xs:date("2002-12-31"), "[Yi] [YWw]")
+=> '1 5 365' ' 55BC' ' [2002]' ' mmii Two Thousand and Two'
+format-time(xs:time("15:58:45.762+02:00"), "[h]:[m01] [PN] [Z]"), format-time(xs:time("15:58:45.762+02:00"), "[H01]:[m01]:[s01].[f001]"), format-time(xs:time("09:15:06.4560-05:30"), "[f,4-4] [z] [Z0] [Z999] [ZZ]")
+=> '3:58 PM +02:00' ' 15:58:45.762' ' 4560 GMT-05:30 -5:30 -530 -05:30'
+format-time(xs:time("12:00:00Z"), "[Z0t] [ZZ]"), format-time(xs:time("12:01:01.1"), "[f1###,3-3]"), format-time(xs:time("09:15:06.006"), "[f,*-2]")
+=> 'Z Z' ' 100' ' 0'
+format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[h].[m01][Pn] on [FNn]"), format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[Y]", "de", (), ()), format-dateTime(xs:dateTime("2002-12-31T15:58:45"), "[Y]", (), "JE", ())
+=> '3.58pm on Tuesday' ' [Language: en]2002' ' [Calendar: AD]2002'
+format-date(xs:date("2002-12-31"), "[H]")
+=> ERROR XPath error : FOFD1350 the picture "[H]" uses the component H that the value does not have
+format-time(xs:time("12:00:00"), "[Y]")
+=> ERROR XPath error : FOFD1350 the picture "[Y]" uses the component Y that the value does not have
+format-date(xs:date("2002-12-31"), "[Y")
+=> ERROR XPath error : FOFD1340 the picture "[Y" has a [ without ]
+format-date(xs:date("2002-12-31"), "[Y,0]")
+=> ERROR XPath error : FOFD1340 the picture "[Y,0]" has an invalid width modifier
+format-date(xs:date("2002-12-31"), "[Y]", (), "XX", ())
+=> ERROR XPath error : FOFD1340 the calendar XX is not known

@@ -31,7 +31,10 @@
      the component functions of dates, times and durations, adjust-*-to-timezone,
      current-dateTime, current-date, current-time, implicit-timezone and
      parse-ietf-date; for-each, filter, fold-left, fold-right, for-each-pair, sort, apply,
-     function-lookup, function-name, function-arity, map:* and array:*. Only the
+     function-lookup, function-name, function-arity, map:* and array:*; format-number,
+     format-integer, format-date, format-time and format-dateTime in English
+     (xml_xpath31_format.h). External variables and decimal formats come in Xp3Settings.
+     Only the
      codepoint collation. A map, an array or a function in the result has the type map(*),
      array(*) or function(*) and a canonical text (xp3_result_string).
 
@@ -42,6 +45,7 @@
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"
 #include"xml_xpath.h"
+#include"xml_xpath31_format.h"
 #endif
 
 #include<stdbool.h>
@@ -60,12 +64,37 @@ typedef struct Xp3Error
     size_t line, col;
 } Xp3Error;
 
+/** An external variable: $Q{uri}local is bound to the value of the expression select,
+    which is evaluated without a context item (and sees no other variables). */
+typedef struct Xp3Variable
+{
+    const char *uri;     // NULL for no namespace.
+    const char *local;
+    const char *select;
+} Xp3Variable;
+
+/** A decimal format of the static context for fn:format-number, local NULL for the
+    unnamed one (it replaces the default). */
+typedef struct Xp3NamedDecimalFormat
+{
+    const char *uri;
+    const char *local;
+    Xp3DecimalFormat format;
+} Xp3NamedDecimalFormat;
+
+/** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
 {
     /** Prefixes that may be used in addition to the predeclared xml, xs, fn, math, map,
         array and err. */
     const XmlXPathNamespace *namespaces;
     size_t num_namespaces;
+    const Xp3Variable *variables;
+    size_t num_variables;
+    /** Two formats with the same name are the error XQST0111, two properties with the
+        same character XQST0098, a zero-digit that is not the zero of a digit family XQST0097. */
+    const Xp3NamedDecimalFormat *decimal_formats;
+    size_t num_decimal_formats;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

@@ -131,6 +131,7 @@ static void evaluate_all(const char *file, char **expressions, size_t num_expres
     // The prefixes declared on the root element, like select3.
     XmlXPathNamespace namespaces[64];
     Xp3Settings settings;
+    memset(&settings, 0, sizeof(settings));
     settings.namespaces = namespaces;
     settings.num_namespaces = 0;
     XMQNode *root = xml_dom_root_element(dom);

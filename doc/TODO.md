@@ -599,22 +599,40 @@ adds the signatures of F&O 3.1 to the function table and returns them from
 `xp3_signature`. The same types would let a dynamic call of a built-in function apply
 the function conversion rules to its arguments.
 
-## select3 has no external variables
+## The external variables of select3 have no command line option and no document values
 
-An XPath 3.1 expression can refer to variables that the caller binds, but `select3` and
-`xp3_evaluate` (Xp3Settings) have no way to bind them, so such a variable is XPST0008:
+`xp3_evaluate` binds external variables from `Xp3Settings.variables` (a name and an XPath
+expression that is evaluated without a context item, decision D83), and the QT3 runner
+fills them from `param`. But the command line has no way to set one, so a variable is
+still XPST0008 there:
 
 ```
 xmq -i 'r' select3 '$d'
 XPath error : XPST0008 the variable $d is not declared
 ```
 
-The QT3 runner reports the 118 cases whose environment binds a variable (a `param`
-element, or a source document with a role like `$doc1`) as not implemented, in the sets
-fn-parse-ietf-date, fn-innermost and fn-outermost (tests/qt3/known_failures.txt, the
-groups "The environment element param" and "The source $doc1"). A fix is a list of
-name and value pairs in Xp3Settings, bound to slots before the expression is built, and
-a command line option such as `select3 --var name=value`.
+An option such as `select3 --var name=expression` would fill the list. A variable can
+also not be bound to a document node: the QT3 runner reports the 78 cases whose
+environment has a source with a role like `$doc1` as not implemented (fn-innermost and
+fn-outermost, the group "The source $doc1" in tests/qt3/known_failures.txt). A fix is a
+node value in Xp3Variable next to the expression.
+
+## The formatting functions of select3 know only English
+
+`xml_xpath31_format` implements format-number, format-integer, format-date, format-time
+and format-dateTime for English only. Another language falls back to English, with the
+prefix `[Language: en]` on a date; the calendars are AD, CE and ISO, another known one
+falls back to AD with `[Calendar: AD]`; the place argument is ignored, so a timezone has
+no name (`[ZN]` writes `+01:00`); and format-integer has the numbering sequences of the
+digit families, A a I i W w Ww, Α α ① ⑴ ⒈, others fall back to 1:
+
+```
+xmq -i 'r' select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
+'[Language: en]December'
+```
+
+The QT3 runner skips the 26 cases that need German, French or Italian, the
+olson-timezone feature or the Chinese numbering that starts with 一.
 
 ## Rename xml_regexp to show that it belongs to the XSD validation
 
