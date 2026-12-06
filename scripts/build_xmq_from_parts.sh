@@ -142,6 +142,7 @@ do_part xml_html_save
 do_part xml_xpath
 do_part xml_xpath31_parser
 do_part xml_xpath31_decimal
+do_part xml_xpath31_case
 do_part xml_xpath31
 do_part xml_uri
 do_part xml_unicode

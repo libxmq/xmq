@@ -1716,6 +1716,8 @@ prod-QuantifiedExpr quantexpr-59
 prod-QuantifiedExpr quantExpr-60
 prod-QuantifiedExpr K-QuantExprWithout-7
 prod-QuantifiedExpr K-QuantExprWithout-8
+prod-FunctionCall FunctionCall-011
+prod-FunctionCall FunctionCall-012
 fn-empty K-SeqEmptyFunc-9
 fn-exists K-SeqExistsFunc-10
 fn-exists K-SeqExistsFunc-11
@@ -1864,6 +1866,103 @@ fn-last K-ContextLastFunc-26
 fn-last K-ContextLastFunc-27
 fn-number fn-number-7
 fn-number K-NodeNumberFunc-15
+fn-abs fn-abs-more-args-083
+fn-abs fn-abs-more-args-084
+fn-abs fn-abs-more-args-085
+fn-sum K-SeqSUMFunc-30
+fn-sum K-SeqSUMFunc-31
+fn-sum K-SeqSUMFunc-33
+fn-sum fn-sum-1
+fn-sum fn-sum-2
+fn-sum fn-sum-3
+fn-sum fn-sum-4
+fn-sum fn-sum-5
+fn-sum fn-sum-6
+fn-sum fn-sum-7
+fn-sum fn-sum-8
+fn-sum fn-sum-9
+fn-sum fn-sum-10
+fn-sum fn-sum-12
+fn-sum fn-sum-13
+fn-sum fn-sum-14
+fn-avg fn-avg-mix-args-002
+fn-avg fn-avg-mix-args-028
+fn-avg fn-avg-mix-args-062
+fn-avg fn-avg-mix-args-063
+fn-avg fn-avg-mix-args-064
+fn-avg fn-avg-mix-args-065
+fn-avg K-SeqAVGFunc-38
+fn-avg K-SeqAVGFunc-39
+fn-avg fn-avg-3
+fn-avg fn-avg-4
+fn-avg fn-avg-5
+fn-avg fn-avg-6
+fn-avg fn-avg-7
+fn-avg fn-avg-8
+fn-avg fn-avg-9
+fn-avg cbcl-avg-002
+fn-avg cbcl-avg-003
+fn-avg cbcl-avg-004
+fn-avg cbcl-avg-005
+fn-avg cbcl-avg-006
+fn-avg cbcl-avg-007
+fn-avg cbcl-avg-010
+fn-avg cbcl-avg-011
+fn-avg cbcl-avg-012
+fn-min K-SeqMINFunc-47
+fn-min fn-min-4
+fn-min fn-min-5
+fn-min fn-min-6
+fn-min fn-min-7
+fn-min fn-min-8
+fn-min fn-min-9
+fn-min fn-min-12
+fn-max K-SeqMAXFunc-55
+fn-max fn-max-4
+fn-max fn-max-5
+fn-max fn-max-6
+fn-max fn-max-7
+fn-max fn-max-8
+fn-max fn-max-9
+fn-max fn-max-12
+fn-compare K2-CompareFunc-4
+fn-compare K2-CompareFunc-5
+fn-compare K2-CompareFunc-6
+fn-compare K2-CompareFunc-7
+fn-compare K2-CompareFunc-8
+fn-compare K2-CompareFunc-9
+fn-codepoint-equal K2-CodepointEqual-1
+fn-codepoint-equal K2-CodepointEqual-2
+fn-codepoint-equal K2-CodepointEqual-3
+fn-codepoint-equal K2-CodepointEqual-4
+fn-codepoint-equal K2-CodepointEqual-5
+fn-codepoint-equal K2-CodepointEqual-6
+fn-string-join fn-string-join-29
+fn-normalize-space K-NormalizeSpaceFunc-9
+fn-contains K2-ContainsFunc-1
+fn-contains K2-ContainsFunc-2
+fn-contains K2-ContainsFunc-3
+fn-contains K2-ContainsFunc-4
+fn-contains K2-ContainsFunc-5
+fn-contains K2-ContainsFunc-6
+fn-starts-with K2-StartsWithFunc-1
+fn-starts-with K2-StartsWithFunc-2
+fn-starts-with K2-StartsWithFunc-3
+fn-starts-with K2-StartsWithFunc-4
+fn-starts-with K2-StartsWithFunc-5
+fn-starts-with K2-StartsWithFunc-6
+fn-ends-with K2-EndsWithFunc-1
+fn-ends-with K2-EndsWithFunc-2
+fn-ends-with K2-EndsWithFunc-3
+fn-ends-with K2-EndsWithFunc-4
+fn-ends-with K2-EndsWithFunc-5
+fn-ends-with K2-EndsWithFunc-6
+fn-encode-for-uri K-EncodeURIfunc-6
+fn-iri-to-uri K-IRIToURIfunc-4
+fn-escape-html-uri K-EscapeHTMLURIFunc-6
+fn-local-name-from-QName LocalNameFromQNameFunc017
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc017
+fn-nilled fn-nilled-30
 
 # Function items, maps and arrays.
 op-concat op-concat-18
@@ -1940,163 +2039,38 @@ fn-boolean boolean-014
 fn-true fn-true-22
 fn-false fn-false-22
 fn-string-length fn-string-length-21
-
-# Functions not implemented yet: fn:QName.
-prod-CastExpr K2-SeqExprCast-1
-prod-CastExpr K2-SeqExprCast-488
-prod-CastableExpr K-SeqExprCastable-17
-prod-CastableExpr K-SeqExprCastable-18
-prod-CastableExpr K2-SeqExprCastable-1
-prod-CastableExpr K2-SeqExprCastable-2
-op-QName-equal op-qname-equal-1
-op-QName-equal op-qname-equal-2
-op-QName-equal op-qname-equal-3
-op-QName-equal op-qname-equal-4
-op-QName-equal op-qname-equal-5
-op-QName-equal op-qname-equal-6
-op-QName-equal op-qname-equal-7
-op-QName-equal op-qname-equal-8
-op-QName-equal op-qname-equal-9
-op-QName-equal op-qname-equal-10
-op-QName-equal op-qname-equal-11
-op-QName-equal op-qname-equal-12
-op-QName-equal op-qname-equal-13
-op-QName-equal op-qname-equal-14
-op-QName-equal op-qname-equal-15
-op-QName-equal op-qname-equal-16
-op-QName-equal op-qname-equal-17
-op-QName-equal op-qname-equal-18
-op-QName-equal op-qname-equal-19
-op-QName-equal op-qname-equal-20
-op-QName-equal op-qname-equal-21
-op-QName-equal op-qname-equal-22
-op-QName-equal op-qname-equal-23
-op-QName-equal op-qname-equal-24
-op-QName-equal K-QNameEQ-1
-op-QName-equal K-QNameEQ-2
-op-QName-equal K-QNameEQ-3
-op-QName-equal K-QNameEQ-4
-op-QName-equal K-QNameEQ-5
-op-QName-equal K-QNameEQ-6
-op-QName-equal K-QNameEQ-7
-op-QName-equal K-QNameEQ-8
-op-QName-equal K-QNameEQ-9
-op-QName-equal K-QNameEQ-10
-prod-QuantifiedExpr K-QuantExprWithout-1
-prod-QuantifiedExpr K-QuantExprWithout-2
-fn-error fn-error-2
-fn-error fn-error-4
-fn-error fn-error-7
-fn-error fn-error-8
-fn-error fn-error-9
-fn-error fn-error-10
-fn-error fn-error-11
-fn-error fn-error-12
-fn-error fn-error-13
-fn-error fn-error-14
-fn-error fn-error-15
-fn-error fn-error-16
-fn-error fn-error-17
-fn-error fn-error-18
-fn-error fn-error-19
-fn-error fn-error-20
-fn-error fn-error-22
-fn-error fn-error-23
-fn-error fn-error-25
-fn-error fn-error-26
-fn-error fn-error-27
-fn-error fn-error-28
-fn-error fn-error-29
-fn-error fn-error-30
-fn-error fn-error-31
-fn-error fn-error-32
-fn-error fn-error-33
-fn-error fn-error-34
-fn-error fn-error-35
-fn-error fn-error-36
-fn-error fn-error-37
-fn-error fn-error-38
-fn-error fn-error-39
-fn-error fn-error-40
-fn-error fn-error-41
-fn-error fn-error-42
-fn-error fn-error-43
-fn-error fn-error-44
-fn-error fn-error-45
-fn-error fn-error-46
-fn-error fn-error-47
-fn-error fn-error-48
-fn-error fn-error-49
-fn-error fn-error-50
-fn-error fn-error-51
-fn-error K-ErrorFunc-5
-fn-error K-ErrorFunc-9
-fn-error K2-ErrorFunc-3
-fn-deep-equal K-SeqDeepEqualFunc-17
-fn-deep-equal K-SeqDeepEqualFunc-21
-fn-string fn-string-8
-
-# Functions not implemented yet: fn:abs.
-prod-TreatExpr treat-as-4
-prod-TreatExpr treat-as-5
-prod-TreatExpr treat-as-6
-prod-TreatExpr treat-as-7
-prod-TreatExpr treat-as-14
-prod-TreatExpr treat-as-15
-prod-TreatExpr treat-as-16
-prod-TreatExpr treat-as-17
-prod-TreatExpr treat-as-18
-prod-TreatExpr treat-as-19
-prod-TreatExpr treat-as-20
-prod-TreatExpr treat-as-21
-prod-TreatExpr treat-as-22
-prod-TreatExpr treat-as-23
-op-numeric-divide op-numeric-dividesht2args-5
-
-# Functions not implemented yet: fn:avg.
-prod-QuantifiedExpr quantExpr-8
-prod-QuantifiedExpr quantexpr-38
-
-# Functions not implemented yet: fn:codepoints-to-string.
-prod-CastExpr K2-SeqExprCast-504
-xs-base64Binary base64-908
-xs-base64Binary base64-909
-prod-FunctionCall FunctionCall-011
-prod-FunctionCall FunctionCall-012
-fn-distinct-values cbcl-distinct-values-016
-fn-one-or-more K2-SeqOneOrMoreFunc-1
-
-# Functions not implemented yet: fn:concat.
-prod-CastExpr K2-SeqExprCast-208
-prod-CastableExpr K2-SeqExprCastable-4
-prod-TreatExpr treat-as-1
-prod-TreatExpr treat-as-2
-prod-Literal K-Literals-6
-prod-LetClause LetExpr013
-fn-not fn-not-19
-fn-true fn-true-19
-fn-false fn-false-19
-fn-string-length fn-string-length-13
-
-# Functions not implemented yet: fn:contains.
-prod-ForClause ForExpr013
-fn-string fn-string-30
-fn-not fn-not-20
-fn-true fn-true-20
-fn-false fn-false-20
+fn-sum fn-sum-11
+fn-avg fn-avg-10
+fn-min fn-min-19
+fn-max fn-max-19
+fn-concat fn-concat-18
+fn-string-join fn-string-join-30
+fn-contains-token fn-contains-token-22
+fn-node-name fn-node-name-31
+fn-nilled fn-nilled-29
+fn-has-children fn-has-children-001
+fn-has-children fn-has-children-002
+fn-has-children fn-has-children-004
+fn-has-children fn-has-children-008
+fn-has-children fn-has-children-010
+fn-innermost fn-innermost-002
+fn-innermost fn-innermost-004
+fn-innermost fn-innermost-005
+fn-innermost fn-innermost-007
+fn-outermost fn-outermost-002
+fn-outermost fn-outermost-004
+fn-outermost fn-outermost-005
+fn-outermost fn-outermost-007
+fn-lang fn-lang-31
+fn-lang fn-lang-32
+fn-generate-id generate-id-901
+fn-generate-id generate-id-902
+fn-generate-id generate-id-904
+fn-trace fn-trace-23
+fn-trace fn-trace-24
 
 # Functions not implemented yet: fn:doc-available.
 prod-IfExpr CondExpr022
-
-# Functions not implemented yet: fn:ends-with.
-op-boolean-equal op-boolean-equal-16
-
-# Functions not implemented yet: fn:floor.
-op-numeric-unary-minus K-NumericUnaryMinus-15
-fn-empty cbcl-empty-func-006
-fn-exists cbcl-exists-005
-fn-subsequence cbcl-subsequence-027
-fn-unordered cbcl-fn-unordered-003
 
 # Functions not implemented yet: fn:format-number.
 prod-FunctionCall K-FunctionCallExpr-15a
@@ -2108,87 +2082,68 @@ prod-FunctionCall K-FunctionCallExpr-18
 prod-FunctionCall K-FunctionCallExpr-19
 prod-FunctionCall K-FunctionCallExpr-20
 prod-FunctionCall K-FunctionCallExpr-21
+fn-generate-id generate-id-001
+fn-generate-id generate-id-002
+fn-generate-id generate-id-003
+fn-generate-id generate-id-004
+fn-generate-id generate-id-005
+fn-generate-id generate-id-006
+fn-generate-id generate-id-019
 
-# Functions not implemented yet: fn:max.
-op-hexBinary-greater-than hexBinary-gt-14
-op-base64Binary-greater-than base64Binary-gt-14
+# Functions not implemented yet: fn:normalize-unicode.
+fn-codepoint-equal fn-codepoint-equal-22
 
-# Functions not implemented yet: fn:min.
-op-hexBinary-less-than hexBinary-lt-14
-op-base64Binary-less-than base64Binary-lt-14
-
-# Functions not implemented yet: fn:name.
-fn-head head-004
-
-# Functions not implemented yet: fn:namespace-uri-from-QName.
-prod-CastExpr K2-SeqExprCast-201
-
-# Functions not implemented yet: fn:normalize-space.
-fn-string fn-string-29
-fn-string fn-string-31
-
-# Functions not implemented yet: fn:round-half-to-even.
-prod-CastExpr CastAs177
-prod-CastExpr CastAs212
-op-numeric-divide op-numeric-divideint2args-2
-op-numeric-divide op-numeric-divideint2args-3
-op-numeric-divide op-numeric-divideint2args-4
-op-numeric-divide op-numeric-divideint2args-5
-op-numeric-divide op-numeric-divideintg2args-2
-op-numeric-divide op-numeric-divideintg2args-4
-op-numeric-divide op-numeric-dividedec2args-2
-op-numeric-divide op-numeric-dividedec2args-4
-op-numeric-divide op-numeric-dividelng2args-2
-op-numeric-divide op-numeric-dividelng2args-4
-op-numeric-divide op-numeric-dividenint2args-2
-op-numeric-divide op-numeric-dividenint2args-4
-op-numeric-divide op-numeric-dividepint2args-4
-op-numeric-divide op-numeric-dividenpi2args-2
-op-numeric-divide op-numeric-dividenpi2args-4
-op-numeric-divide op-numeric-dividesht2args-2
-op-numeric-divide op-numeric-dividesht2args-4
-
-# Functions not implemented yet: fn:starts-with.
-op-boolean-equal op-boolean-equal-15
-
-# Functions not implemented yet: fn:string-join.
-prod-CastExpr K2-SeqExprCast-425
-prod-CastExpr K2-SeqExprCast-426
-prod-TreatExpr treat-as-26
-prod-TreatExpr treat-as-27
-prod-IfExpr CondExpr017
-prod-FunctionCall cbcl-promotion-001
-fn-reverse reverse-003
-fn-subsequence cbcl-subsequence-024
-
-# Functions not implemented yet: fn:string-to-codepoints.
-prod-CastExpr CastAs677
-prod-CastExpr CastAs678
-fn-count Count015
-
-# Functions not implemented yet: fn:sum.
-fn-subsequence cbcl-subsequence-007
-
-# Functions not implemented yet: fn:trace.
-prod-ForClause K-ForExprWithout-49
-
-# Functions not implemented yet: fn:upper-case.
-op-concat op-concat-9
+# Functions not implemented yet: fn:parse-xml.
+fn-innermost fn-innermost-059
 
 # Dynamic function calls.
 prod-FunctionCall FunctionCall-010
 prod-FunctionCall FunctionCall-025
 prod-FunctionCall FunctionCall-026
 prod-FunctionCall FunctionCall-027
+fn-contains-token fn-contains-token-52
+math-pi math-pi-004
+math-pi math-pi-005
+
+# The arrow operator =>.
+fn-translate fn-translate-21
+fn-translate fn-translate-22
 
 # The assertion assert-xml.
 prod-ForClause ForExpr007
+prod-ForClause ForExpr013
 prod-ForClause ForExpr016
 prod-ForClause ForExpr025
+fn-root fn-root-14
+fn-root fn-root-15
+
+# The default element namespace.
+prod-CastExpr K2-SeqExprCast-201
 
 # The environment element collation.
 fn-deep-equal K-SeqDeepEqualFunc-64
 fn-deep-equal K-SeqDeepEqualFunc-65
+fn-compare compare-014
+fn-compare compare-015
+fn-compare compare-016
+fn-substring-before fn-substring-before-26
+fn-substring-after fn-substring-after-26
+fn-contains-token fn-contains-token-70
+fn-contains-token fn-contains-token-71
+fn-contains-token fn-contains-token-72
+fn-contains-token fn-contains-token-73
+fn-collation-key collation-key-010
+fn-collation-key collation-key-014
+fn-collation-key collation-key-101
+fn-collation-key collation-key-102
+fn-collation-key collation-key-103
+fn-collation-key collation-key-104
+fn-collation-key collation-key-105
+fn-collation-key collation-key-201
+fn-collation-key collation-key-202
+fn-collation-key collation-key-203
+fn-collation-key collation-key-205
+fn-collation-key collation-key-206
 
 # The environment element schema.
 prod-InstanceofExpr instanceof134
@@ -2199,6 +2154,238 @@ fn-not fn-not-28
 fn-not fn-not-29
 fn-string-length fn-string-length-24
 fn-string-length fn-string-length-25
+fn-prefix-from-QName fn-prefix-from-qname-21
+fn-prefix-from-QName fn-prefix-from-qname-22
+fn-local-name-from-QName LocalNameFromQNameFunc001
+fn-local-name-from-QName LocalNameFromQNameFunc002
+fn-local-name-from-QName LocalNameFromQNameFunc003
+fn-local-name-from-QName LocalNameFromQNameFunc004
+fn-local-name-from-QName LocalNameFromQNameFunc005
+fn-local-name-from-QName LocalNameFromQNameFunc010
+fn-local-name-from-QName LocalNameFromQNameFunc012
+fn-local-name-from-QName LocalNameFromQNameFunc013
+fn-local-name-from-QName LocalNameFromQNameFunc014
+fn-local-name-from-QName LocalNameFromQNameFunc018
+fn-local-name-from-QName LocalNameFromQNameFunc019
+fn-local-name-from-QName LocalNameFromQNameFunc020
+fn-local-name-from-QName fn-local-name-from-qname-022
+fn-local-name-from-QName fn-local-name-from-qname-023
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc001
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc002
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc003
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc004
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc005
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc010
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc012
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc013
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc014
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc018
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc019
+fn-namespace-uri-from-QName NamespaceURIFromQNameFunc020
+fn-in-scope-prefixes fn-in-scope-prefixes-24
+fn-local-name fn-local-name-3
+fn-local-name fn-local-name-4
+fn-local-name fn-local-name-5
+fn-local-name fn-local-name-8a
+fn-local-name fn-local-name-11a
+fn-local-name fn-local-name-13a
+fn-element-with-id fn-element-with-id-1
+fn-element-with-id fn-element-with-id-2
+fn-element-with-id fn-element-with-id-3
+fn-element-with-id fn-element-with-id-4
+fn-element-with-id fn-element-with-id-5
+
+# The environment element static-base-uri.
+fn-substring-before fn-substring-before-23
+fn-substring-after fn-substring-after-23
 
 # The function map:entry#2.
 fn-string fn-string-36
+
+# The source $doc1.
+fn-innermost fn-innermost-009
+fn-innermost fn-innermost-011
+fn-innermost fn-innermost-012
+fn-innermost fn-innermost-013
+fn-innermost fn-innermost-014
+fn-innermost fn-innermost-015
+fn-innermost fn-innermost-016
+fn-innermost fn-innermost-023
+fn-innermost fn-innermost-024
+fn-innermost fn-innermost-025
+fn-innermost fn-innermost-026
+fn-innermost fn-innermost-027
+fn-innermost fn-innermost-028
+fn-innermost fn-innermost-029
+fn-innermost fn-innermost-030
+fn-innermost fn-innermost-031
+fn-innermost fn-innermost-032
+fn-innermost fn-innermost-033
+fn-innermost fn-innermost-034
+fn-innermost fn-innermost-035
+fn-innermost fn-innermost-036
+fn-innermost fn-innermost-037
+fn-innermost fn-innermost-038
+fn-innermost fn-innermost-039
+fn-innermost fn-innermost-040
+fn-innermost fn-innermost-041
+fn-innermost fn-innermost-042
+fn-innermost fn-innermost-043
+fn-innermost fn-innermost-044
+fn-innermost fn-innermost-045
+fn-innermost fn-innermost-046
+fn-innermost fn-innermost-047
+fn-innermost fn-innermost-048
+fn-innermost fn-innermost-049
+fn-innermost fn-innermost-050
+fn-innermost fn-innermost-051
+fn-innermost fn-innermost-052
+fn-innermost fn-innermost-053
+fn-innermost fn-innermost-054
+fn-outermost fn-outermost-009
+fn-outermost fn-outermost-011
+fn-outermost fn-outermost-012
+fn-outermost fn-outermost-013
+fn-outermost fn-outermost-014
+fn-outermost fn-outermost-015
+fn-outermost fn-outermost-016
+fn-outermost fn-outermost-023
+fn-outermost fn-outermost-024
+fn-outermost fn-outermost-025
+fn-outermost fn-outermost-026
+fn-outermost fn-outermost-027
+fn-outermost fn-outermost-028
+fn-outermost fn-outermost-029
+fn-outermost fn-outermost-030
+fn-outermost fn-outermost-031
+fn-outermost fn-outermost-032
+fn-outermost fn-outermost-033
+fn-outermost fn-outermost-034
+fn-outermost fn-outermost-035
+fn-outermost fn-outermost-036
+fn-outermost fn-outermost-037
+fn-outermost fn-outermost-038
+fn-outermost fn-outermost-039
+fn-outermost fn-outermost-040
+fn-outermost fn-outermost-041
+fn-outermost fn-outermost-042
+fn-outermost fn-outermost-043
+fn-outermost fn-outermost-044
+fn-outermost fn-outermost-045
+fn-outermost fn-outermost-046
+fn-outermost fn-outermost-047
+fn-outermost fn-outermost-048
+fn-outermost fn-outermost-049
+fn-outermost fn-outermost-050
+fn-outermost fn-outermost-051
+fn-outermost fn-outermost-052
+fn-outermost fn-outermost-053
+fn-outermost fn-outermost-054
+
+# The UCA collation http://www.w3.org/2013/collation/UCA, select3 has only the codepoint collation.
+fn-compare compare-017
+fn-compare compare-018
+fn-compare compare-019
+fn-compare compare-020
+fn-compare compare-021
+fn-compare compare-022
+fn-compare compare-023
+fn-compare compare-024
+fn-compare compare-025
+fn-compare compare-026
+fn-compare compare-027
+fn-compare compare-028
+fn-compare compare-029
+fn-compare compare-030
+fn-compare compare-032
+fn-compare compare-033
+fn-compare compare-036
+fn-compare compare-038
+fn-compare compare-042
+fn-compare compare-044
+fn-compare compare-045
+fn-contains fn-contains-17
+fn-contains fn-contains-18
+fn-contains fn-contains-19
+fn-contains fn-contains-20
+fn-contains fn-contains-22
+fn-contains fn-contains-24
+fn-contains fn-contains-25
+fn-contains fn-contains-26
+fn-contains fn-contains-27
+fn-contains fn-contains-28
+fn-contains fn-contains-29
+fn-contains fn-contains-30
+fn-contains fn-contains-31
+fn-contains fn-contains-35
+fn-contains fn-contains-37
+fn-contains liam-contains-001
+fn-contains liam-contains-002
+fn-contains liam-contains-003
+fn-contains liam-contains-004
+fn-starts-with fn-starts-with-17
+fn-starts-with fn-starts-with-18
+fn-starts-with fn-starts-with-19
+fn-starts-with fn-starts-with-20
+fn-starts-with fn-starts-with-22
+fn-starts-with fn-starts-with-24
+fn-starts-with fn-starts-with-25
+fn-starts-with fn-starts-with-26
+fn-starts-with fn-starts-with-27
+fn-starts-with fn-starts-with-28
+fn-starts-with fn-starts-with-29
+fn-starts-with fn-starts-with-30
+fn-starts-with fn-starts-with-31
+fn-starts-with fn-starts-with-34
+fn-starts-with fn-starts-with-35
+fn-starts-with fn-starts-with-36
+fn-starts-with fn-starts-with-37
+fn-starts-with fn-starts-with-38
+fn-starts-with fn-starts-with-39
+fn-starts-with fn-starts-with-40
+fn-starts-with fn-starts-with-41
+fn-ends-with fn-ends-with-17
+fn-ends-with fn-ends-with-18
+fn-ends-with fn-ends-with-19
+fn-ends-with fn-ends-with-20
+fn-ends-with fn-ends-with-22
+fn-ends-with fn-ends-with-24
+fn-ends-with fn-ends-with-25
+fn-ends-with fn-ends-with-26
+fn-ends-with fn-ends-with-27
+fn-ends-with fn-ends-with-28
+fn-ends-with fn-ends-with-29
+fn-ends-with fn-ends-with-30
+fn-ends-with fn-ends-with-31
+fn-ends-with fn-ends-with-33
+fn-substring-before fn-substring-before-27
+fn-substring-before fn-substring-before-28
+fn-substring-before fn-substring-before-29
+fn-substring-before fn-substring-before-30
+fn-substring-before fn-substring-before-32
+fn-substring-before fn-substring-before-34
+fn-substring-before fn-substring-before-35
+fn-substring-before fn-substring-before-36
+fn-substring-before fn-substring-before-37
+fn-substring-before fn-substring-before-38
+fn-substring-before fn-substring-before-39
+fn-substring-before fn-substring-before-40
+fn-substring-before fn-substring-before-41
+fn-substring-before fn-substring-before-43
+fn-substring-after fn-substring-after-27
+fn-substring-after fn-substring-after-28
+fn-substring-after fn-substring-after-29
+fn-substring-after fn-substring-after-30
+fn-substring-after fn-substring-after-32
+fn-substring-after fn-substring-after-34
+fn-substring-after fn-substring-after-35
+fn-substring-after fn-substring-after-36
+fn-substring-after fn-substring-after-37
+fn-substring-after fn-substring-after-38
+fn-substring-after fn-substring-after-39
+fn-substring-after fn-substring-after-40
+fn-substring-after fn-substring-after-41
+fn-collation-key collation-key-008
+fn-collation-key collation-key-009l
+fn-collation-key collation-key-012
+fn-collation-key collation-key-013

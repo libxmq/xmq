@@ -561,3 +561,22 @@ on the generated parsers: collect the set of tokens that were possible at the fu
 position (not the last rule tried), skip hidden helper rules such as `ws` when reporting,
 and let a grammar give a rule a readable name. Improve the generators first, then the
 `select3` message; Saxon's messages for the same inputs are a reference.
+
+## select3 has only the codepoint collation
+
+The functions of `select3` that take a collation (compare, contains, starts-with,
+ends-with, substring-before, substring-after, distinct-values, index-of, deep-equal,
+min, max, collation-key, contains-token) accept only the Unicode codepoint collation
+`http://www.w3.org/2005/xpath-functions/collation/codepoint`. Any other URI is the error
+FOCH0002, also the UCA collation `http://www.w3.org/2013/collation/UCA?...` that XPath 3.1
+asks every implementation to recognize:
+
+```
+xmq -i 'r' select3 'compare("database", "DATABASE", "http://www.w3.org/2013/collation/UCA?lang=en;strength=primary")'
+XPath error : FOCH0002 select3 has only the codepoint collation, not http://www.w3.org/2013/collation/UCA?lang=en;strength=primary
+```
+
+Saxon gives 0. 106 cases of the QT3 suite fail on this (tests/qt3/known_failures.txt,
+the group "The UCA collation"). The UCA needs the Unicode collation element table
+(allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
+alternate...; the fallback=yes parameter would allow a simpler approximation.

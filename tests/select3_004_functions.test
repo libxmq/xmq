@@ -1,0 +1,109 @@
+INPUT
+<r xmlns:p="urn:p" a="12" xml:lang="en-GB"><n>7</n><n xml:id="i2">-2</n><p:x xml:id="i1">Straße σ</p:x><!--c--><?pi d?></r>
+END
+# Strings.
+upper-case("Straße σ"), lower-case("ΑΣ İ"), upper-case(()), lower-case(/r/p:x)
+=> 'STRASSE Σ' ' ασ i̇' ' ' ' straße σ'
+concat("a", 1, (), 2.5e0, true()), string-join((1, 2, 3), "-"), string-join(/r/n), string-join(())
+=> 'a12.5true' ' 1-2-3' ' 7-2' ' '
+concat((1, 2), "a")
+=> ERROR XPath error : XPTY0004 argument 1 of fn:concat is at most one atomic value, not 2 items
+substring("12345", 1.5, 2.6), substring("12345", 0, 3), substring("12345", -1 div 0e0), substring("héllo", 2), substring((), 1)
+=> '234' ' 12' ' 12345' ' éllo' ' '
+translate("bar", "abc", "ABC"), translate("--aaa--", "abc-", "ABC"), translate("héj", "é", "e")
+=> 'BAr' ' AAA' ' hej'
+codepoints-to-string((72, 105, 128512)), string-to-codepoints("hé"), string-to-codepoints(())
+=> 'Hi😀' ' 104' ' 233'
+codepoints-to-string(0)
+=> ERROR XPath error : FOCH0001 0 is not the codepoint of an XML character
+compare("a", "b"), compare("b", "a"), compare("a", "a"), compare((), "a"), codepoint-equal("a", ()), codepoint-equal("é", "é")
+=> '-1' ' 1' ' 0' ' true'
+contains("abc", ""), contains("", "a"), starts-with("abc", "ab"), ends-with("abc", "bc"), ends-with((), ()), contains(/r/p:x, "ß")
+=> 'true' ' false' ' true' ' true' ' true' ' true'
+substring-before("a/b/c", "/"), substring-after("a/b/c", "/"), substring-before("abc", ""), substring-after("abc", ""), substring-after("abc", "x")
+=> 'a' ' b/c' ' ' ' abc' ' '
+contains-token(("a b", "c"), " b "), contains-token("a b", ""), contains-token((), "a"), contains-token("abc", "b")
+=> 'true' ' false' ' false' ' false'
+encode-for-uri("a b/é~"), iri-to-uri("http://x/a b<é>%"), escape-html-uri("http://x/a b é"), encode-for-uri(())
+=> 'a%20b%2F%C3%A9~' ' http://x/a%20b%3C%C3%A9%3E%' ' http://x/a b %C3%A9' ' '
+normalize-space("  a  b " || codepoints-to-string((9, 10)) || " c "), /r/n ! normalize-space(), normalize-space(())
+=> 'a b c' ' 7' ' -2' ' '
+collation-key("abc") instance of xs:base64Binary, collation-key("a") lt collation-key("b"), default-collation()
+=> 'true' ' true' ' http://www.w3.org/2005/xpath-functions/collation/codepoint'
+compare("a", "b", "http://example.com/x")
+=> ERROR XPath error : FOCH0002 select3 has only the codepoint collation, not http://example.com/x
+# Numbers.
+abs(-3), abs(xs:int(-3)) instance of xs:integer, abs(-2.5e0), abs(xs:float("-0")), abs(()), abs(/r/n[2])
+=> '3' ' true' ' 2.5' ' 0' ' 2'
+ceiling(2.1), floor(-2.1), ceiling(-0.5e0), floor(xs:float(2.5)), ceiling(xs:byte(3)) instance of xs:integer, floor(-1.5)
+=> '3' ' -3' ' -0' ' 2' ' true' ' -2'
+round(2.5), round(-2.5), round(-0.5e0), round(1.125, 2), round(1234.5678, -2), round(xs:float(2.5)), round(-1.5e0)
+=> '3' ' -2' ' -0' ' 1.13' ' 1200' ' 3' ' -1'
+round(35.425e0, 2), round(3.1415e0, 2), round(8452, -2), round(1.5e300, -299)
+=> '35.42' ' 3.14' ' 8500' ' 1.5E300'
+round-half-to-even(2.5), round-half-to-even(3.5), round-half-to-even(-2.5), round-half-to-even(3.567812E+3, 2), round-half-to-even(xs:float(0.05), 1), round-half-to-even(150.015, 2)
+=> '2' ' 4' ' -2' ' 3567.81' ' 0.1' ' 150.02'
+abs("1")
+=> ERROR XPath error : XPTY0004 argument 1 of fn:abs is a number, not xs:string
+# Aggregates.
+sum((1, 2.5)), sum(()), sum((), ()), sum(/r/n), sum((1, 2e0)), sum(xs:unsignedShort(1)) instance of xs:unsignedShort
+=> '3.5' ' 0' ' 5' ' 3' ' true'
+avg((1, 2, 4)), avg(()), avg((1e0, 2)), avg(/r/n)
+=> '2.333333333333333333' ' 1.5' ' 2.5'
+min((3, 1, 2)), max((1, 2.5e0)), max(("a", "b")), min((1, 0e0 div 0)), max(/r/n), min((xs:int(1), xs:short(2))) instance of xs:int
+=> '1' ' 2.5' ' b' ' NaN' ' 7' ' true'
+max((xs:anyURI("b"), "a")), max((xs:anyURI("b"), xs:anyURI("a"))) instance of xs:anyURI, min((true(), false())), max(()), min(("b", "a"), "http://www.w3.org/2005/xpath-functions/collation/codepoint")
+=> 'b' ' true' ' false' ' a'
+max((1, "a"))
+=> ERROR XPath error : FORG0006 fn:max of xs:integer and xs:string is not defined
+sum(("a", 1))
+=> ERROR XPath error : FORG0006 fn:sum of xs:string is not defined
+min(xs:QName("a"))
+=> ERROR XPath error : FORG0006 fn:min of xs:QName is not defined
+# math.
+math:pi(), math:sqrt(2), math:sqrt(-1), math:pow(2, 10), math:pow(2, -1), math:pow((), 1)
+=> '3.141592653589793' ' 1.4142135623730951' ' NaN' ' 1024' ' 0.5'
+math:log(0), math:log(1), math:log10(1000), math:exp(0), math:exp10(2), math:exp(())
+=> '-INF' ' 0' ' 3' ' 1' ' 100'
+math:sin(0), math:cos(0), math:tan(0), math:asin(1), math:acos(1), math:atan(1), math:atan2(1, 1)
+=> '0' ' 1' ' 0' ' 1.5707963267948966' ' 0' ' 0.7853981633974483' ' 0.7853981633974483'
+math:pow(2, ())
+=> ERROR XPath error : XPTY0004 the exponent of math:pow is one number, not an empty sequence
+# QNames.
+QName("urn:x", "q:y"), QName("", "y"), QName((), "y") ! namespace-uri-from-QName(.), local-name-from-QName(QName("urn:x", "q:y"))
+=> 'q:y' ' y' ' ' ' y'
+QName("", "q:y")
+=> ERROR XPath error : FOCA0002 the QName q:y has a prefix but no namespace
+QName("urn:x", "1y")
+=> ERROR XPath error : FOCA0002 "1y" is not a lexical QName
+prefix-from-QName(QName("urn:x", "q:y")), prefix-from-QName(QName("urn:x", "y")), namespace-uri-from-QName(QName("urn:x", "q:y")), local-name-from-QName(())
+=> 'q' ' urn:x'
+in-scope-prefixes(/r/p:x), namespace-uri-for-prefix("p", /r), namespace-uri-for-prefix("q", /r), namespace-uri-for-prefix((), /r)
+=> 'p' ' xml' ' urn:p'
+resolve-QName("p:z", /r), resolve-QName("z", /r) ! namespace-uri-from-QName(.), resolve-QName((), /r)
+=> 'p:z' ' '
+resolve-QName("q:z", /r)
+=> ERROR XPath error : FONS0004 the prefix q is not declared on the element
+local-name-from-QName(/r/@a)
+=> ERROR XPath error : XPTY0117 fn:local-name-from-QName takes an xs:QName, an untyped value cannot be converted to one
+# Nodes.
+node-name(/r/p:x), name(/r/p:x), local-name(/r/p:x), namespace-uri(/r/p:x), name(/r/@xml:lang), node-name(/r/n[1]/text())
+=> 'p:x' ' p:x' ' x' ' urn:p' ' xml:lang'
+name(/r/processing-instruction()), local-name(/r/comment()), name(), name(()), /r/n ! name(), node-name(/r/processing-instruction())
+=> 'pi' ' ' ' ' ' ' ' n' ' n' ' pi'
+path(/r/p:x), path(/r/@a), path(/r/comment()), path(/r/processing-instruction()), path(/), path(/r/n[2]/text())
+=> '/Q{}r[1]/Q{urn:p}x[1]' ' /Q{}r[1]/@a' ' /Q{}r[1]/comment()[1]' ' /Q{}r[1]/processing-instruction(pi)[1]' ' /' ' /Q{}r[1]/Q{}n[2]/text()[1]'
+lang("en"), /r/n ! lang("en-gb"), lang("EN", /r/n[1]), lang("en-gb-x", /r), lang("de", /r/@a)
+=> 'false' ' true' ' true' ' true' ' false' ' false'
+root(/r/n[1]) instance of document-node(), has-children(/r/@a), has-children(/r), has-children(()), nilled(/r), nilled(/r/@a)
+=> 'true' ' false' ' true' ' false' ' false'
+id("i1"), element-with-id("x i1 i2") ! name(), id("x"), id(" i2 ", /r/n[1]), idref("i1")
+=> p:x(xml:id=i1)='Straße σ' 'n' ' p:x'n(xml:id=i2)=-2
+innermost(/r/descendant-or-self::node()) ! path(.), outermost(//n | /r) ! name(), innermost(())
+=> '/Q{}r[1]/Q{}n[1]/text()[1]' ' /Q{}r[1]/Q{}n[2]/text()[1]' ' /Q{}r[1]/Q{urn:p}x[1]/text()[1]' ' /Q{}r[1]/comment()[1]' ' /Q{}r[1]/processing-instruction(pi)[1]' ' r'
+innermost(1)
+=> ERROR XPath error : XPTY0004 fn:innermost takes nodes, not xs:integer
+name(1)
+=> ERROR XPath error : XPTY0004 argument 1 of fn:name is a node, not xs:integer
+generate-id(/r) = generate-id(/r), generate-id(/r) = generate-id(/r/n[1]), generate-id(()), generate-id(/r) castable as xs:NCName
+=> 'true' ' false' ' ' ' true'

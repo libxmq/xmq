@@ -12,3 +12,9 @@ tests/libxslt/tests/exslt/date/duration.2.xml | //@*[. castable as xs:decimal] !
 # ties to even (9.850344E8 is halfway between two floats), Saxon one more digit
 # (9.8503437E8). Both cast back to the same value.
 * | //@*[. castable as xs:float] ! (xs:float(.) + 1)
+
+# The lexical form +INF of xs:double: select3 casts with the XSD 1.1 lexical space, which
+# allows it (QT3 K2-SeqExprCast-231a), Saxon-HE with XSD 1.0, where it is invalid, so
+# number("+INF") is INF in select3 and NaN in Saxon.
+tests/libxml2/test/xsdtest/xsdtest.xml | //*[not(*)][number(.) = number(.)] ! (abs(number(.)), round(number(.)), floor(number(.) div 3), ceiling(number(.) div 3), round-half-to-even(number(.) div 7, 2))
+tests/libxml2/test/xsdtest/xsdtestsuite.xml | //*[not(*)][number(.) = number(.)] ! (abs(number(.)), round(number(.)), floor(number(.) div 3), ceiling(number(.) div 3), round-half-to-even(number(.) div 7, 2))

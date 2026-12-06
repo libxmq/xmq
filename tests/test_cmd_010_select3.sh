@@ -56,10 +56,10 @@ check "help" 0 'Usage: xmq <input> select3 <xpath>
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
 document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
 atomic types except dates and durations, cast, castable, instance of, treat, the
-xs: constructor functions, for, let, some, every and if work, with the functions
-count, string, string-length, number, boolean, not, true, false, position, last and
-the sequence functions (empty, head, subsequence, distinct-values, deep-equal...).
-The rest gives "select3 does not implement ... yet".' help select3
+xs: constructor functions, for, let, some, every and if work, with the F&O 3.1
+functions on sequences, strings (without regex), numbers, math, aggregates, QNames
+and nodes. Dates, regex, maps, arrays, function items, formatting, normalize-unicode
+and the uri and doc functions give "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

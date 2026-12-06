@@ -306,12 +306,12 @@ values are separated by a space. Not finished: paths, sequences, arithmetic,
 comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types except the date, time and
 duration types, \fBcast as\fP, \fBcastable as\fP, \fBinstance of\fP, \fBtreat as\fP, the
 xs: constructor functions, \fBfor\fP, \fBlet\fP, \fBsome\fP, \fBevery\fP and \fBif\fP work,
-with the functions count, string, string-length, number, boolean, not, true, false,
-position, last, empty, exists, head, tail, insert-before, remove, reverse,
-subsequence, unordered, index-of, distinct-values, zero-or-one, one-or-more,
-exactly-one, data, error and deep-equal. Anything else is reported as not
-implemented. An xs:decimal or xs:integer has at most 38 digits, and the only
-collation is the codepoint collation.
+with the F&O 3.1 functions on sequences, strings (without regular expressions),
+numbers, math, aggregates, QNames and nodes. The date, time and duration types,
+regular expressions, maps, arrays, function items, format-number, format-integer,
+normalize-unicode and the uri and doc functions are reported as not implemented.
+An xs:decimal or xs:integer has at most 38 digits, and the only collation is the
+codepoint collation.
 
 .TP
 .BR "replace" " xpath=value"

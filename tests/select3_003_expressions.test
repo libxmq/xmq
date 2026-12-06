@@ -89,9 +89,11 @@ foo(1)
 count(1, 2)
 => ERROR XPath error : XPST0017 fn:count does not take 2 arguments
 fn:abs(1)
-=> ERROR xmq: select3 does not implement the function fn:abs#1 yet
+=> '1'
 math:pi()
-=> ERROR xmq: select3 does not implement the function math:pi#0 yet
+=> '3.141592653589793'
+array:size(1)
+=> ERROR xmq: select3 does not implement the function array:size#1 yet
 map:size(1)
 => ERROR xmq: select3 does not implement the function map:size#1 yet
 fn:concat("a")

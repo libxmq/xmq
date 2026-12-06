@@ -128,8 +128,8 @@ q:x
 => ERROR XPath error : XPST0081 the prefix q is not declared
 Q{urn:x}f(1)
 => ERROR XPath error : XPST0017 unknown function Q{urn:x}f#1
-upper-case("a")
-=> ERROR xmq: select3 does not implement the function fn:upper-case#1 yet
+matches("a", "a")
+=> ERROR xmq: select3 does not implement the function fn:matches#2 yet
 map { 1: 2 }
 => ERROR xmq: select3 does not implement maps yet
 "2020-01-01" cast as xs:date

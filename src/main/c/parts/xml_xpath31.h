@@ -17,9 +17,15 @@
      treat as, the constructor functions of the xs namespace, variables, for, let, some,
      every and if.
    - Functions: count, string, string-length, number, boolean, not, true, false,
-     position, last, and the sequence functions empty, exists, head, tail, insert-before,
+     position, last; the sequence functions empty, exists, head, tail, insert-before,
      remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
-     one-or-more, exactly-one, data, error and deep-equal. Only the codepoint collation.
+     one-or-more, exactly-one, data, error and deep-equal; the string functions without
+     regular expressions and normalize-unicode (upper-case and lower-case use the tables
+     of xml_xpath31_case.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
+     min, max and math:*; the QName functions; name, local-name, namespace-uri,
+     node-name, nilled, root, has-children, innermost, outermost, path, lang,
+     generate-id, id, idref, element-with-id and trace (which writes to stderr). Only
+     the codepoint collation.
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
    it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors

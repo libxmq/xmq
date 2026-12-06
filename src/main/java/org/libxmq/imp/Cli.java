@@ -510,10 +510,10 @@ final class Cli
             + "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
             + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             + "atomic types except dates and durations, cast, castable, instance of, treat, the\n"
-            + "xs: constructor functions, for, let, some, every and if work, with the functions\n"
-            + "count, string, string-length, number, boolean, not, true, false, position, last and\n"
-            + "the sequence functions (empty, head, subsequence, distinct-values, deep-equal...).\n"
-            + "The rest gives \"select3 does not implement ... yet\".\n";
+            + "xs: constructor functions, for, let, some, every and if work, with the F&O 3.1\n"
+            + "functions on sequences, strings (without regex), numbers, math, aggregates, QNames\n"
+            + "and nodes. Dates, regex, maps, arrays, function items, formatting, normalize-unicode\n"
+            + "and the uri and doc functions give \"select3 does not implement ... yet\".\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";
