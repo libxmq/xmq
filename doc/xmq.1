@@ -170,6 +170,12 @@ Print the parse progress on stderr when parsing with an ixml grammar.
 Output the xml representation of the ixml parse result (debugging aid).
 
 .TP
+.BR \-\-default-collation=URI
+The default collation of the XPath 3.1 commands (\fBselect3\fP): the functions called
+without a collation and the comparisons of strings use it. The default is the codepoint
+collation.
+
+.TP
 .BR \-\-trace[=filter] ", " \-\-debug[=filter] ", " \-\-verbose[=filter]
 Enable and optionally filter trace/debug/verbose diagnostic output.
 

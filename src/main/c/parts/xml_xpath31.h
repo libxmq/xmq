@@ -120,6 +120,14 @@ typedef struct Xp3Collection
     size_t num_items;
 } Xp3Collection;
 
+/** A collation URI that the host defines as another collation URI that select3 supports,
+    eg the caseblind collation of the QT3 catalog as the UCA collation with strength=secondary. */
+typedef struct Xp3CollationAlias
+{
+    const char *uri;
+    const char *collation;
+} Xp3CollationAlias;
+
 /** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
 {
@@ -153,6 +161,13 @@ typedef struct Xp3Settings
         element node a copy. A function item in it is the error SERE0021. xp3_result_node
         returns the element, xp3_result_type still map(*) or array(*). */
     bool maps_as_elements;
+    /** The default collation of the static context, an absolute collation URI (or an alias),
+        NULL for the codepoint collation. It is used by the functions called without a
+        collation, by the value and general comparisons of strings and by
+        fn:default-collation. A collation that select3 does not support is FOCH0002. */
+    const char *default_collation;
+    const Xp3CollationAlias *collation_aliases;
+    size_t num_collation_aliases;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

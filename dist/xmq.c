@@ -2418,6 +2418,14 @@ typedef struct Xp3Collection
     size_t num_items;
 } Xp3Collection;
 
+/** A collation URI that the host defines as another collation URI that select3 supports,
+    eg the caseblind collation of the QT3 catalog as the UCA collation with strength=secondary. */
+typedef struct Xp3CollationAlias
+{
+    const char *uri;
+    const char *collation;
+} Xp3CollationAlias;
+
 /** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
 {
@@ -2451,6 +2459,13 @@ typedef struct Xp3Settings
         element node a copy. A function item in it is the error SERE0021. xp3_result_node
         returns the element, xp3_result_type still map(*) or array(*). */
     bool maps_as_elements;
+    /** The default collation of the static context, an absolute collation URI (or an alias),
+        NULL for the codepoint collation. It is used by the functions called without a
+        collation, by the value and general comparisons of strings and by
+        fn:default-collation. A collation that select3 does not support is FOCH0002. */
+    const char *default_collation;
+    const Xp3CollationAlias *collation_aliases;
+    size_t num_collation_aliases;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -90480,6 +90495,11 @@ typedef struct
     // collation. A function with a collation argument sets it around its comparisons only,
     // never while it evaluates an expression.
     const Xp3Collation *collation;
+    // The default collation (NULL for the codepoint collation), its URI and the aliases.
+    const Xp3Collation *default_collation;
+    const char *default_collation_uri;
+    const Xp3CollationAlias *collation_aliases;
+    size_t num_collation_aliases;
     Xp3Error *error;
     Xp3Block *blocks;
     const XmlXPathNamespace *namespaces;
@@ -93758,25 +93778,40 @@ static bool xp3_arg_double(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f, bool opt
     return true;
 }
 
-/** Argument i, when present, names the collation (xml_xpath31_collation.h). Returns NULL for
-    the codepoint collation, which is also the default collation. */
+/** Argument i, when present, names the collation (xml_xpath31_collation.h), else it is the
+    default collation. Returns NULL for the codepoint collation. */
 static bool xp3_uri_valid(const char *s);
 static bool xp3_uri_absolute(const char *s);
 static const char *xp3_uri_resolve(Xp3Ctx *c, const char *rel, const char *base);
 static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc);
 
+/** The collation of the absolute URI, or of the alias of the settings. Returns NULL for the
+    codepoint collation and raises FOCH0002 for a collation that is not supported. */
+static const Xp3Collation *xp3_find_collation(Xp3Ctx *c, const char *uri)
+{
+    for (size_t i = 0; i < c->num_collation_aliases; i++)
+    {
+        if (!strcmp(c->collation_aliases[i].uri, uri))
+        {
+            uri = c->collation_aliases[i].collation;
+            break;
+        }
+    }
+    Xp3Collation *coll = (Xp3Collation*)xp3_alloc(c, sizeof(Xp3Collation));
+    char error[512];
+    if (!xp3_collation_parse(uri, coll, error, sizeof(error))) xp3_raise(c, "FOCH0002", "%s", error);
+    return coll->kind == XP3_COLLATION_KIND_CODEPOINT ? NULL : coll;
+}
+
 static const Xp3Collation *xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
 {
-    if (a->num_kids <= i) return NULL;
+    if (a->num_kids <= i) return c->default_collation;
     Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
     if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the collation of fn:%s is not one string", a->local);
     // A relative collation URI is resolved against the static base URI.
     const char *uri = s.it[0].v.s;
     if (!xp3_uri_absolute(uri) && c->base_uri && xp3_uri_valid(uri)) uri = xp3_uri_resolve(c, uri, c->base_uri);
-    Xp3Collation *coll = (Xp3Collation*)xp3_alloc(c, sizeof(Xp3Collation));
-    char error[512];
-    if (!xp3_collation_parse(uri, coll, error, sizeof(error))) xp3_raise(c, "FOCH0002", "%s", error);
-    return coll->kind == XP3_COLLATION_KIND_CODEPOINT ? NULL : coll;
+    return xp3_find_collation(c, uri);
 }
 
 /** Find t in s with the collation (NULL for the codepoint collation), see xp3_collation_find. */
@@ -94198,7 +94233,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         {
             if (xp3_atomic_equal(c, s.it[i], search.it[0], false)) xp3_seq_push(c, &r, xp3_integer_item((int64_t)i + 1));
         }
-        c->collation = NULL;
+        c->collation = c->default_collation;
         return r;
     }
     case XP3_FN_DISTINCT_VALUES:
@@ -94212,7 +94247,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             for (size_t j = 0; j < r.n && !seen; j++) seen = xp3_atomic_equal(c, s.it[i], r.it[j], true);
             if (!seen) xp3_seq_push(c, &r, s.it[i]);
         }
-        c->collation = NULL;
+        c->collation = c->default_collation;
         return r;
     }
     case XP3_FN_ZERO_OR_ONE:
@@ -94244,7 +94279,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq y = xp3_eval(c, a->kids[1], f);
         c->collation = xp3_arg_collation(c, a, 2, f);
         bool r = xp3_deep_equal(c, x, y);
-        c->collation = NULL;
+        c->collation = c->default_collation;
         return xp3_seq1(c, xp3_boolean_item(r));
     }
     }
@@ -94738,7 +94773,7 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         return xp3_seq1(c, it);
     }
     case XP3_FN_DEFAULT_COLLATION:
-        return xp3_string_result(c, XP3_CODEPOINT_COLLATION);
+        return xp3_string_result(c, c->default_collation_uri ? c->default_collation_uri : XP3_CODEPOINT_COLLATION);
     }
     return xp3_empty();
 }
@@ -94900,7 +94935,7 @@ static Xp3Seq xp3_eval_minmax(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         {
             c->collation = coll;
             int r = xp3_compare_atomic(c, it, best, XP3_OP_LT);
-            c->collation = NULL;
+            c->collation = c->default_collation;
             if (want_max ? r == 1 : r == -1) best = it;
         }
     }
@@ -96353,7 +96388,7 @@ static void xp3_sort_by_keys(Xp3Ctx *c, size_t *order, Xp3Seq *keys, size_t n)
 static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values, size_t n)
 {
     // The collation is xs:string?, the empty sequence is the default collation.
-    const Xp3Collation *coll = NULL;
+    const Xp3Collation *coll = c->default_collation;
     if (a->num_kids > 1 && xp3_eval(c, a->kids[1], f).n) coll = xp3_arg_collation(c, a, 1, f);
     bool has_key = a->num_kids > 2;
     Xp3Item key = has_key ? xp3_arg_function(c, a, 2, f, 1) : xp3_boolean_item(false);
@@ -96366,7 +96401,7 @@ static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values,
     }
     c->collation = coll;
     xp3_sort_by_keys(c, order, keys, n);
-    c->collation = NULL;
+    c->collation = c->default_collation;
     return order;
 }
 
@@ -100018,6 +100053,9 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         c->num_collections = settings->num_collections;
         c->base_uri = settings->base_uri;
         c->maps_as_elements = settings->maps_as_elements;
+        c->default_collation_uri = settings->default_collation;
+        c->collation_aliases = settings->collation_aliases;
+        c->num_collation_aliases = settings->num_collation_aliases;
     }
     size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;
@@ -100039,6 +100077,11 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
 
     xp3_init_clock(c);
     xp3_check_decimal_formats(c);
+    if (c->default_collation_uri)
+    {
+        c->default_collation = xp3_find_collation(c, c->default_collation_uri);
+        c->collation = c->default_collation;
+    }
     // The external variables take the first slots. Their expressions are built while the
     // slots hold names that nothing can refer to, so they see no variables and their own
     // variables get the slots after them.

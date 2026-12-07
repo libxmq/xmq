@@ -447,3 +447,8 @@ that is no NCName goes in `_(_=key)`, several items make an array, a function is
 
 Tables generated from allkeys.txt of UCA 15.1, conformance with CollationTest; every language
 is the root, the text is always NFD, and a match covers whole characters and contractions.
+
+## D92 2026-12-07 The default collation of select3 is a setting with aliases
+
+Xp3Settings.default_collation names it (NULL is codepoint), set by the global option
+--default-collation; collation_aliases map a host's own URIs to supported ones (QT3 caseblind).

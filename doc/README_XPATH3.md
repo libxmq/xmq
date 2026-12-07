@@ -214,6 +214,14 @@ $ xmq -i r select3 'contains("Café au lait", "CAFE", "http://www.w3.org/2013/co
 true
 ```
 
+The global option `--default-collation` changes the default collation, which the functions
+without a collation argument and the comparisons of strings use:
+
+```
+$ xmq --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' -i r select3 '"Café" eq "cafe"' to-text
+true
+```
+
 There are no language tailorings yet: every `lang` sorts like the root collation.
 
 ## 9. Documents and external variables

@@ -47,6 +47,15 @@ check "not implemented yet" 1 'xmq: select3 does not implement the function fn:t
 check "a map in the result" 0 '{"a":[1,"x"],"b c":"1"}' \
       $OUTPUT/doc.xml select3 "map { 'a': [1, 'x'], 'b c': '1' }" to-json
 
+check "the default collation" 0 'true 0 A a b B http://www.w3.org/2013/collation/UCA?strength=secondary' \
+      --default-collation='http://www.w3.org/2013/collation/UCA?strength=secondary' $OUTPUT/doc.xml select3 "'a' eq 'A', compare('a', 'A'), sort(('b', 'A', 'B', 'a')), default-collation()" to-text
+
+check "an explicit collation overrides the default collation" 0 '1 false' \
+      --default-collation='http://www.w3.org/2013/collation/UCA?strength=secondary' $OUTPUT/doc.xml select3 "compare('a', 'A', 'http://www.w3.org/2005/xpath-functions/collation/codepoint'), contains('A', 'a', 'http://www.w3.org/2005/xpath-functions/collation/codepoint')" to-text
+
+check "an unsupported default collation" 1 'XPath error : FOCH0002 select3 does not support the collation http://example.com/x' \
+      --default-collation=http://example.com/x $OUTPUT/doc.xml select3 '1' to-text
+
 check "a function in the result" 1 'xmq: select3 cannot put a function in the result' \
       $OUTPUT/doc.xml select3 'abs#1' to-xml
 

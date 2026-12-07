@@ -1060,6 +1060,20 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
             settings->num_resources++;
             continue;
         }
+        if (!strcmp(n, "collation") && attr(e, "uri"))
+        {
+            // The collations of select3 are known by their URI, the catalog's own caseblind
+            // collation compares letters without their case: the UCA with strength=secondary.
+            static const Xp3CollationAlias caseblind =
+            {
+                "http://www.w3.org/2010/09/qt-fots-catalog/collation/caseblind",
+                "http://www.w3.org/2013/collation/UCA?strength=secondary"
+            };
+            settings->collation_aliases = &caseblind;
+            settings->num_collation_aliases = 1;
+            if (attr(e, "default") && !strcmp(attr(e, "default"), "true")) settings->default_collation = attr(e, "uri");
+            continue;
+        }
         if (!strcmp(n, "decimal-format") && settings->num_decimal_formats < MAX_VARS)
         {
             read_decimal_format(e, &formats[settings->num_decimal_formats]);

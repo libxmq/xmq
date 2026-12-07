@@ -268,6 +268,7 @@ struct XMQCliEnvironment
     bool bg_forced;
     bool truecolor;
     const char *use_id;
+    const char *default_collation; // --default-collation=URI, the default collation of select3.
     char *out_start; // Points to generated output: xml/xmq/htmq/html/json/text
     char *out_stop; // Points to byte after output, or NULL which means start is NULL terminated.
 };
@@ -2079,6 +2080,13 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         return true;
     }
 
+    if (!strncmp(arg, "--default-collation=", 20))
+    {
+        // Every command that evaluates XPath 3.1 uses it, unsupported is FOCH0002 there.
+        command->env->default_collation = arg + 20;
+        return true;
+    }
+
     if (!strncmp(arg, "--trim=", 7))
     {
         if (!strcmp(arg+7, "none"))
@@ -2167,6 +2175,9 @@ bool cmd_help(XMQCliCommand *cmd)
     printf("Usage: xmq [options] <file> ( <command> [options] )*\n"
            "\n"
            "  --debug    Output debug information on stderr.\n"
+           "  --default-collation=<uri>\n"
+           "             The default collation of the XPath 3.1 commands (select3), eg\n"
+           "             http://www.w3.org/2013/collation/UCA?strength=primary. The default is the codepoint collation.\n"
            "  --force-download Always download the library files used (ixml:name xsl:name) from libxmq.org.\n"
            "  --help     Display this help and exit.\n"
            "  --license  Print license.\n"
@@ -3422,6 +3433,7 @@ bool cmd_select3(XMQCliCommand *command)
     settings.num_namespaces = num_namespaces;
     // A map or an array in the result becomes elements in the json mapping (D90).
     settings.maps_as_elements = true;
+    settings.default_collation = command->env->default_collation;
 
     // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
     // (D89), NAME is local or prefix:local with a prefix declared on the root element.

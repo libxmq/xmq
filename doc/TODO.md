@@ -591,15 +591,6 @@ A fix would apply the CLDR tailorings (common/collation/*.xml) of the wanted lan
 top of the table, and could use the CLDR root (allkeys_CLDR.txt), which ICU and Saxon use,
 instead of the DUCET.
 
-## The QT3 runner does not declare the collations of an environment
-
-79 QT3 cases are NOTIMPL "the environment element collation" (tests/qt3/known_failures.txt):
-their environment declares a collation, the test catalog's own
-`http://www.w3.org/2010/09/qt-fots-catalog/collation/caseblind`, html-ascii-case-insensitive
-or a UCA URI, sometimes with `default="true"`. select3 has no setting for the default
-collation of the static context: Xp3Settings would need one, and the runner would map
-caseblind to eg the UCA collation with strength=secondary.
-
 ## The formatting functions of select3 know only English
 
 `xml_xpath31_format` implements format-number, format-integer, format-date, format-time
