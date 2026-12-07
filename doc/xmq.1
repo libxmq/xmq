@@ -171,7 +171,8 @@ Output the xml representation of the ixml parse result (debugging aid).
 
 .TP
 .BR \-\-default-collation=URI
-The default collation of the XPath 3.1 commands (\fBselect3\fP): the functions called
+The default collation of the XPath 3.1 commands (\fBselect3\fP, \fBdelete3\fP, \fBreplace3\fP
+and \fBfor-each3\fP): the functions called
 without a collation and the comparisons of strings use it. The default is the codepoint
 collation.
 
@@ -301,6 +302,11 @@ A non-matching expression leaves the document unchanged.
 Invoked without an expression the document is passed through unmodified.
 
 .TP
+.BR "delete3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fBselect3\fP.
+Every item of the result must be a node; the document node is kept.
+
+.TP
 .BR "select" " xpath-expression"
 Keep only the node(s) matching the xpath expression (XPath 1.0).
 
@@ -348,6 +354,12 @@ timezone, set by the environment variable TZ.
 Replace the content of the node(s) matching the xpath expression with the
 text given after the \fB=\fP. The text is not parsed, \fBreplace '//a=q{z=1}'\fP
 sets the content of \fIa\fP to the text \fBq{z=1}\fP.
+
+.TP
+.BR "replace3" " xpath-expression text [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+Replace the content of every node selected by the XPath 3.1 expression, evaluated like
+for \fBselect3\fP, with the text, eg \fBreplace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
+Every item of the result must be a node.
 
 .TP
 .BR "replace-entity" " ENTITY new-content"
@@ -411,6 +423,11 @@ variable for each one (with \fB.\fP meaning the node's text, \fB..\fP
 meaning the node's name, and any other name meaning that child element's
 text), and runs the command under \fB/bin/sh\fP .
 The command is executed once per matched node.
+
+.TP
+.BR "for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+Like \fBfor-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
+\fBselect3\fP, in the order of the result. Every item of the result must be a node.
 
 .TP
 .BR statistics

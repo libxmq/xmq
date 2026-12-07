@@ -243,7 +243,24 @@ $ xmq books.xmq select3 --param=limit=1960 --stringparam=who=Orwell '//book[@yea
 Nineteen Eighty-Four
 ```
 
-## 10. Errors and limitations
+## 10. Changing the document
+
+`delete3`, `replace3` and `for-each3` are the XPath 3.1 versions of `delete`, `replace`
+and `for-each`, with the same options as select3. `replace3` takes the expression and the
+text as two arguments and sets every selected node:
+
+```
+$ xmq books.xmq delete3 '//book[xs:decimal(price) < 10]' select3 '//title/string()' to-text
+The Fellowship of the Ring
+$ xmq books.xmq replace3 '//book[@id = "b2"]/price' 11.00 select3 'sum(//price ! xs:decimal(.))' to-text
+30.75
+$ xmq books.xmq for-each3 'sort(//book, (), function($b) { $b/@year })' --shell='echo ${title}'
+Nineteen Eighty-Four
+The Fellowship of the Ring
+Dune
+```
+
+## 11. Errors and limitations
 
 Errors carry the codes of the specifications:
 

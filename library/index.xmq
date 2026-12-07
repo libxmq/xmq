@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-05T09:29:28Z)
+library(created = 2026-12-07T13:42:34Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -3613,10 +3613,10 @@ library(created = 2026-12-05T09:29:28Z)
                         parent orange. When a choice is made by cost the alternatives are all built, the ones
                         not chosen are grey, and the last row shows the chosen tree.')
     file(path        = xmq-utils/xmqcli.ixml
-         size        = 5765
-         sha256      = 05617434eca76aa0b5af6eeb0bd395ec3185a0e852942bc2a8220cb630a1ff8e
-         mtime       = 2026-12-05T09:29:12Z
-         version     = 2c
+         size        = 5790
+         sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274
+         mtime       = 2026-12-07T13:42:30Z
+         version     = 2d
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -3637,10 +3637,10 @@ library(created = 2026-12-05T09:29:28Z)
                           An argument never starts with a minus, to give an argument starting with a
                           minus, use -- before it: select -x -- -x''')
     file(path        = xmq-utils/xmqcli_v2.ixml
-         size        = 5765
-         sha256      = 05617434eca76aa0b5af6eeb0bd395ec3185a0e852942bc2a8220cb630a1ff8e
-         mtime       = 2026-12-05T09:29:12Z
-         version     = 2c
+         size        = 5790
+         sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274
+         mtime       = 2026-12-07T13:42:30Z
+         version     = 2d
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -3713,6 +3713,30 @@ library(created = 2026-12-05T09:29:28Z)
          sha256      = 05617434eca76aa0b5af6eeb0bd395ec3185a0e852942bc2a8220cb630a1ff8e
          mtime       = 2026-12-05T09:29:12Z
          version     = 2c
+         summary     = 'The xmq command line.'
+         description = '''The xmq command line.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          The command line arguments (argv) are joined into a single line, which is
+                          parsed with this grammar. The line starts with xmq, then every argument
+                          follows separated by a single space. An argument that is empty or contains
+                          whitespace, quotes or backslashes is written inside double quotes, where
+                          " and \ are escaped with a backslash. For an option with a value,
+                          --name=value, only the value is quoted, eg --shell="echo \"${.}\"".
+
+                          Example: xmq --trim=none index.html delete //script select -c "//a[@x=1]" to-html
+                          gives:   xmq { option(name=trim value=none) file=index.html
+                                         command(name=delete){arg='//script'}
+                                         command(name=select){option(name=compact) arg='//a[@x=1]'}
+                                         command(name=to-html) }
+
+                          An argument never starts with a minus, to give an argument starting with a
+                          minus, use -- before it: select -x -- -x''')
+    file(path        = xmq-utils/xmqcli_v2d.ixml
+         size        = 5790
+         sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274
+         mtime       = 2026-12-07T13:42:30Z
+         version     = 2d
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT

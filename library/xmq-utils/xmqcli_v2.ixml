@@ -1,4 +1,4 @@
-{ v2c The xmq command line.
+{ v2d The xmq command line.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   The command line arguments (argv) are joined into a single line, which is
@@ -86,10 +86,10 @@ name0 = 'to-xmq' | 'to-xml' | 'to-htmq' | 'to-html' | 'to-json' | 'to-yaml'
       | 'statistics' | 'heu' | 'quote-c' | 'unquote-c'
       | 'substitute-char-entities' | 'expand-entities'
       | 'check-library' | 'refresh-library' | 'list-library'.
-name1 = 'add' | 'add-root' | 'delete' | 'delete-entity' | 'select', '3'?
-      | 'for-each' | 'transform' | 'validate' | 'save-to' | 'replace'
+name1 = 'add' | 'add-root' | 'delete', '3'? | 'delete-entity' | 'select', '3'?
+      | 'for-each', '3'? | 'transform' | 'validate' | 'save-to' | 'replace'
       | 'substitute-entity' | 'describe-library'.
-name2 = 'replace-entity'.
+name2 = 'replace-entity' | 'replace3'.
 load = 'load'.
 xsl = 'xsl'.
 helpname = 'help'.

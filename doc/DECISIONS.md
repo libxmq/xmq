@@ -452,3 +452,8 @@ is the root, the text is always NFD, and a match covers whole characters and con
 
 Xp3Settings.default_collation names it (NULL is codepoint), set by the global option
 --default-collation; collation_aliases map a host's own URIs to supported ones (QT3 caseblind).
+
+## D93 2026-12-07 delete3, replace3 and for-each3 are the XPath 3.1 twins of the editing commands
+
+They evaluate like select3 and need a result of only nodes. replace3 takes two arguments,
+replace3 XPATH TEXT (an XPath 3.1 expression contains =), and sets every selected node.

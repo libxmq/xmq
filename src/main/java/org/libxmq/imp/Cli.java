@@ -433,6 +433,9 @@ final class Cli
         case "save-to" -> "XMQ_CLI_CMD_SAVE_TO";
         case "select" -> "XMQ_CLI_CMD_SELECT";
         case "select3" -> "XMQ_CLI_CMD_SELECT3";
+        case "delete3" -> "XMQ_CLI_CMD_DELETE3";
+        case "replace3" -> "XMQ_CLI_CMD_REPLACE3";
+        case "for-each3" -> "XMQ_CLI_CMD_FOR_EACH3";
         case "statistics" -> "XMQ_CLI_CMD_STATISTICS";
         case "substitute-char-entities" -> "XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES";
         case "expand-entities" -> "XMQ_CLI_CMD_EXPAND_ENTITIES";
@@ -524,6 +527,29 @@ final class Cli
             + "and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\n"
             + "tailorings); transform and load-xquery-module give \"select3 does not implement ...\n"
             + "yet\".\n"
+            + "Options:\n"
+            + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
+        case "XMQ_CLI_CMD_DELETE3" ->
+            "Usage: xmq <input> delete3 <xpath> [options]\n"
+            + "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
+            + "nodes; the document node is kept. The options and the evaluation are those of select3.\n"
+            + "Options:\n"
+            + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
+        case "XMQ_CLI_CMD_REPLACE3" ->
+            "Usage: xmq <input> replace3 <xpath> <text> [options]\n"
+            + "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
+            + "  xmq pom.xml replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 to-xml\n"
+            + "The result must be nodes. The options and the evaluation are those of select3.\n"
+            + "Options:\n"
+            + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
+        case "XMQ_CLI_CMD_FOR_EACH3" ->
+            "Usage: xmq <input> for-each3 <xpath> --shell=<command> [options]\n"
+            + "Run the command for each node selected by the XPath 3.1 expression, in the order of the\n"
+            + "result, like for-each. The result must be nodes. The options and the evaluation are\n"
+            + "those of select3.\n"
             + "Options:\n"
             + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";

@@ -109,7 +109,10 @@ typedef enum
     XMQ_CLI_CMD_VALIDATE,
     XMQ_CLI_CMD_SELECT,
     XMQ_CLI_CMD_SELECT3,
+    XMQ_CLI_CMD_DELETE3,
+    XMQ_CLI_CMD_REPLACE3,
     XMQ_CLI_CMD_FOR_EACH,
+    XMQ_CLI_CMD_FOR_EACH3,
     XMQ_CLI_CMD_ADD,
     XMQ_CLI_CMD_ADD_ROOT,
     XMQ_CLI_CMD_HEU,
@@ -360,6 +363,9 @@ bool cmd_quote_unquote(XMQCliCommand *command);
 bool cmd_replace(XMQCliCommand *command);
 bool cmd_select(XMQCliCommand *command);
 bool cmd_select3(XMQCliCommand *command);
+bool cmd_delete3(XMQCliCommand *command);
+bool cmd_replace3(XMQCliCommand *command);
+bool cmd_for_each3(XMQCliCommand *command);
 bool cmd_statistics(XMQCliCommand *command);
 bool cmd_substitute(XMQCliCommand *command);
 bool cmd_to(XMQCliCommand *command);
@@ -515,6 +521,14 @@ void trace_(const char* fmt, ...)
 
 bool logxmq_enabled__ = false;
 
+/** The commands that evaluate XPath 3.1: they take --param, --stringparam and the global
+    --default-collation. */
+static bool is_xpath3_command(XMQCliCmd cmd)
+{
+    return cmd == XMQ_CLI_CMD_SELECT3 || cmd == XMQ_CLI_CMD_DELETE3 ||
+        cmd == XMQ_CLI_CMD_REPLACE3 || cmd == XMQ_CLI_CMD_FOR_EACH3;
+}
+
 XMQCliCmd cmd_from(const char *s)
 {
     if (!s) return XMQ_CLI_CMD_NONE;
@@ -523,8 +537,10 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "br")) return XMQ_CLI_CMD_BROWSER;
     if (!strcmp(s, "browse")) return XMQ_CLI_CMD_BROWSER;
     if (!strcmp(s, "delete")) return XMQ_CLI_CMD_DELETE;
+    if (!strcmp(s, "delete3")) return XMQ_CLI_CMD_DELETE3;
     if (!strcmp(s, "delete-entity")) return XMQ_CLI_CMD_DELETE_ENTITY;
     if (!strcmp(s, "for-each")) return XMQ_CLI_CMD_FOR_EACH;
+    if (!strcmp(s, "for-each3")) return XMQ_CLI_CMD_FOR_EACH3;
     if (!strcmp(s, "help")) return XMQ_CLI_CMD_HELP;
     if (!strcmp(s, "check-library")) return XMQ_CLI_CMD_CHECK_LIBRARY;
     if (!strcmp(s, "refresh-library")) return XMQ_CLI_CMD_REFRESH_LIBRARY;
@@ -540,6 +556,7 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "render-tex")) return XMQ_CLI_CMD_RENDER_TEX;
     if (!strcmp(s, "replace")) return XMQ_CLI_CMD_REPLACE;
     if (!strcmp(s, "replace-entity")) return XMQ_CLI_CMD_REPLACE_ENTITY;
+    if (!strcmp(s, "replace3")) return XMQ_CLI_CMD_REPLACE3;
     if (!strcmp(s, "save-to")) return XMQ_CLI_CMD_SAVE_TO;
     if (!strcmp(s, "select")) return XMQ_CLI_CMD_SELECT;
     if (!strcmp(s, "select3")) return XMQ_CLI_CMD_SELECT3;
@@ -604,7 +621,10 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_VALIDATE: return "validate";
     case XMQ_CLI_CMD_SELECT: return "select";
     case XMQ_CLI_CMD_SELECT3: return "select3";
+    case XMQ_CLI_CMD_DELETE3: return "delete3";
+    case XMQ_CLI_CMD_REPLACE3: return "replace3";
     case XMQ_CLI_CMD_FOR_EACH: return "for-each";
+    case XMQ_CLI_CMD_FOR_EACH3: return "for-each3";
     case XMQ_CLI_CMD_ADD: return "add";
     case XMQ_CLI_CMD_ADD_ROOT: return "add-root";
     case XMQ_CLI_CMD_HEU: return "heu";
@@ -651,6 +671,8 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
     case XMQ_CLI_CMD_REPLACE:
     case XMQ_CLI_CMD_SELECT:
     case XMQ_CLI_CMD_SELECT3:
+    case XMQ_CLI_CMD_DELETE3:
+    case XMQ_CLI_CMD_REPLACE3:
     case XMQ_CLI_CMD_ADD_ROOT:
         return XMQ_CLI_CMD_GROUP_XPATH;
 
@@ -658,6 +680,7 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
         return XMQ_CLI_CMD_GROUP_ADD_XMQ;
 
     case XMQ_CLI_CMD_FOR_EACH:
+    case XMQ_CLI_CMD_FOR_EACH3:
         return XMQ_CLI_CMD_GROUP_FOR_EACH;
 
     case XMQ_CLI_CMD_DELETE_ENTITY:
@@ -1213,7 +1236,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
     }
 
-    if (group == XMQ_CLI_CMD_GROUP_XPATH && command->cmd == XMQ_CLI_CMD_SELECT3 &&
+    if (is_xpath3_command(command->cmd) &&
         (!strncmp(arg, "--stringparam=", 14) || !strncmp(arg, "--param=", 8)))
     {
         return parse_param_option(command, arg, true);
@@ -1224,6 +1247,12 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         if (command->xpath == NULL)
         {
             command->xpath = arg;
+            return true;
+        }
+        // replace3 XPATH TEXT
+        if (command->cmd == XMQ_CLI_CMD_REPLACE3 && command->content == NULL)
+        {
+            command->content = arg;
             return true;
         }
     }
@@ -2176,7 +2205,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "\n"
            "  --debug    Output debug information on stderr.\n"
            "  --default-collation=<uri>\n"
-           "             The default collation of the XPath 3.1 commands (select3), eg\n"
+           "             The default collation of the XPath 3.1 commands (select3 delete3...), eg\n"
            "             http://www.w3.org/2013/collation/UCA?strength=primary. The default is the codepoint collation.\n"
            "  --force-download Always download the library files used (ixml:name xsl:name) from libxmq.org.\n"
            "  --help     Display this help and exit.\n"
@@ -2215,13 +2244,13 @@ bool cmd_help(XMQCliCommand *cmd)
            "  add-root\n"
            "  browser pager\n"
            "  check-library refresh-library list-library describe-library\n"
-           "  delete delete-entity\n"
-           "  for-each\n"
+           "  delete delete3 delete-entity\n"
+           "  for-each for-each3\n"
            "  help\n"
            "  heu\n"
            "  no-output\n"
            "  render-html render-terminal render-tex\n"
-           "  replace replace-entity\n"
+           "  replace replace3 replace-entity\n"
            "  quote-c unquote-c\n"
            "  select select3\n"
            "  statistics\n"
@@ -3019,6 +3048,7 @@ bool cmd_output(XMQCliCommand *command)
 {
     if (command->cmd == XMQ_CLI_CMD_STATISTICS ||
         command->cmd == XMQ_CLI_CMD_FOR_EACH ||
+        command->cmd == XMQ_CLI_CMD_FOR_EACH3 ||
         command->cmd == XMQ_CLI_CMD_NO_OUTPUT)
     {
         return true;
@@ -3405,14 +3435,17 @@ static void select3_uri_path(char *out, size_t size, const char *path)
 }
 #endif
 
-bool cmd_select3(XMQCliCommand *command)
+#ifndef XMQ_NO_XPATH31
+/** Evaluate the XPath 3.1 expression of the command (select3, delete3, replace3, for-each3)
+    with the document as context item, the prefixes of the root element, --param and
+    --stringparam, the default collation and the current directory as static base URI.
+    maps_as_elements turns a map or an array into elements (D90). Prints the error and
+    returns NULL when it fails. */
+static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
 {
-#ifdef XMQ_NO_XPATH31
-    fprintf(stderr, "xmq: select3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
-    return false;
-#else
+    const char *name = cmd_name(command->cmd);
     const char *xpath = command->xpath;
-    verbose_("xmq=", "selecting with xpath 3.1");
+    verbose_("xmq=", "%s with xpath 3.1", name);
 
     XmlDom *doc = xmq_get_dom(command->env->doc);
 
@@ -3432,7 +3465,7 @@ bool cmd_select3(XMQCliCommand *command)
     settings.namespaces = namespaces;
     settings.num_namespaces = num_namespaces;
     // A map or an array in the result becomes elements in the json mapping (D90).
-    settings.maps_as_elements = true;
+    settings.maps_as_elements = maps_as_elements;
     settings.default_collation = command->env->default_collation;
 
     // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
@@ -3450,7 +3483,7 @@ bool cmd_select3(XMQCliCommand *command)
         {
             if (num_variables == 64)
             {
-                fprintf(stderr, "xmq: select3 takes at most 64 parameters\n");
+                fprintf(stderr, "xmq: %s takes at most 64 parameters\n", name);
                 ok = false;
                 break;
             }
@@ -3479,7 +3512,7 @@ bool cmd_select3(XMQCliCommand *command)
         if (!ok)
         {
             for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
-            return false;
+            return NULL;
         }
         settings.variables = variables;
         settings.num_variables = num_variables;
@@ -3511,13 +3544,13 @@ bool cmd_select3(XMQCliCommand *command)
     {
         if (error.not_implemented)
         {
-            fprintf(stderr, "xmq: select3 does not implement %s yet\n", error.message);
-            return false;
+            fprintf(stderr, "xmq: %s does not implement %s yet\n", name, error.message);
+            return NULL;
         }
         if (!error.has_position)
         {
             fprintf(stderr, "XPath error : %s %s\n", error.code, error.message);
-            return false;
+            return NULL;
         }
         // Like the error of select, the line of the expression with a ^ below the error.
         const char *line = xpath;
@@ -3530,8 +3563,22 @@ bool cmd_select3(XMQCliCommand *command)
         const char *end = strchr(line, '\n');
         int len = end ? (int)(end - line) : (int)strlen(line);
         fprintf(stderr, "XPath error : %s %s\n%.*s\n%*s^\n", error.code, error.message, len, line, (int)error.col - 1, "");
-        return false;
+        return NULL;
     }
+    return result;
+}
+
+#endif
+
+bool cmd_select3(XMQCliCommand *command)
+{
+#ifdef XMQ_NO_XPATH31
+    fprintf(stderr, "xmq: select3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
+    return false;
+#else
+    XmlDom *doc = xmq_get_dom(command->env->doc);
+    Xp3Result *result = cli_xpath3(command, true);
+    if (!result) return false;
 
     // A function has no place in a document (maps and arrays are elements, see above).
     for (size_t i = 0; i < xp3_result_size(result); i++)
@@ -3612,6 +3659,132 @@ bool cmd_select3(XMQCliCommand *command)
 
     xmq_set_dom(command->env->doc, new_doc);
     xml_dom_free(doc);
+    return true;
+#endif
+}
+
+#ifndef XMQ_NO_XPATH31
+/** Check that every item of the result of an XPath 3.1 command is a node, else print an
+    error that names the first other item. */
+static bool cli_xpath3_only_nodes(XMQCliCommand *command, Xp3Result *result)
+{
+    for (size_t i = 0; i < xp3_result_size(result); i++)
+    {
+        if (!xp3_result_node(result, i))
+        {
+            fprintf(stderr, "xmq: %s needs nodes, the result has the %s %s\n",
+                    cmd_name(command->cmd), xp3_result_type(result, i), xp3_result_string(result, i));
+            return false;
+        }
+    }
+    return true;
+}
+
+static int cli_compare_node_order(const void *a, const void *b)
+{
+    return xml_node_compare_order(*(XMQNode *const*)a, *(XMQNode *const*)b);
+}
+
+/** The nodes of the result in document order without duplicates, without the document
+    node and the namespace nodes, which cannot be changed. Free nodes->nodes. */
+static void cli_xpath3_changeable_nodes(Xp3Result *result, CliSelectNodes *nodes)
+{
+    for (size_t i = 0; i < xp3_result_size(result); i++)
+    {
+        XMQNode *n = xp3_result_node(result, i);
+        XmlNodeKind k = xml_node_kind(n);
+        if (k == XML_DOM_DOCUMENT || k == XML_DOM_NAMESPACE) continue;
+        cli_select_nodes_add(nodes, n);
+    }
+    if (nodes->size > 1) qsort(nodes->nodes, nodes->size, sizeof(XMQNode*), cli_compare_node_order);
+    size_t o = 0;
+    for (size_t i = 0; i < nodes->size; i++)
+    {
+        if (o == 0 || nodes->nodes[o - 1] != nodes->nodes[i]) nodes->nodes[o++] = nodes->nodes[i];
+    }
+    nodes->size = o;
+}
+#endif
+
+bool cmd_delete3(XMQCliCommand *command)
+{
+#ifdef XMQ_NO_XPATH31
+    fprintf(stderr, "xmq: delete3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
+    return false;
+#else
+    Xp3Result *result = cli_xpath3(command, false);
+    if (!result) return false;
+    if (!cli_xpath3_only_nodes(command, result))
+    {
+        xp3_result_free(result);
+        return false;
+    }
+    // Like delete: free in reverse document order, the deeper nodes first.
+    CliSelectNodes nodes = { NULL, 0, 0 };
+    cli_xpath3_changeable_nodes(result, &nodes);
+    xp3_result_free(result);
+    for (size_t i = nodes.size; i > 0; i--) xml_node_free(nodes.nodes[i - 1]);
+    free(nodes.nodes);
+    return true;
+#endif
+}
+
+bool cmd_replace3(XMQCliCommand *command)
+{
+#ifdef XMQ_NO_XPATH31
+    fprintf(stderr, "xmq: replace3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
+    return false;
+#else
+    if (!command->content)
+    {
+        fprintf(stderr, "xmq: replace3 expects an xpath and a text, eg replace3 '//version' 1.2\n");
+        return false;
+    }
+    Xp3Result *result = cli_xpath3(command, false);
+    if (!result) return false;
+    if (!cli_xpath3_only_nodes(command, result))
+    {
+        xp3_result_free(result);
+        return false;
+    }
+    // In reverse document order, so that a node inside another matched node is replaced
+    // before the content of the outer node replaces it.
+    CliSelectNodes nodes = { NULL, 0, 0 };
+    cli_xpath3_changeable_nodes(result, &nodes);
+    xp3_result_free(result);
+    for (size_t i = nodes.size; i > 0; i--) xml_node_set_content(nodes.nodes[i - 1], command->content);
+    free(nodes.nodes);
+    return true;
+#endif
+}
+
+bool cmd_for_each3(XMQCliCommand *command)
+{
+#ifdef XMQ_NO_XPATH31
+    fprintf(stderr, "xmq: for-each3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
+    return false;
+#else
+    if (!command->content)
+    {
+        fprintf(stderr, "xmq: for-each3 expects --shell=<command>\n");
+        return false;
+    }
+    Xp3Result *result = cli_xpath3(command, false);
+    if (!result) return false;
+    if (!cli_xpath3_only_nodes(command, result))
+    {
+        xp3_result_free(result);
+        return false;
+    }
+    // Like for-each, in the order of the result; an attribute runs the command for its
+    // element, and the exit code of the command is not checked.
+    for (size_t i = 0; i < xp3_result_size(result); i++)
+    {
+        XMQNode *n = xp3_result_node(result, i);
+        while (n && !is_element_node(n)) n = xml_node_parent(n);
+        if (n) invoke_shell(n, command->content);
+    }
+    xp3_result_free(result);
     return true;
 #endif
 }
@@ -4175,8 +4348,11 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
     case XMQ_CLI_CMD_SELECT:
         return;
     case XMQ_CLI_CMD_SELECT3:
+    case XMQ_CLI_CMD_DELETE3:
+    case XMQ_CLI_CMD_REPLACE3:
         return;
     case XMQ_CLI_CMD_FOR_EACH:
+    case XMQ_CLI_CMD_FOR_EACH3:
         return;
     case XMQ_CLI_CMD_ADD_ROOT:
         return;
@@ -4549,6 +4725,35 @@ void print_command_help(XMQCliCmd c)
             "and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\n"
             "tailorings); transform and load-xquery-module give \"select3 does not implement ...\n"
             "yet\".\n"
+            "Options:\n"
+            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
+        break;
+    case XMQ_CLI_CMD_DELETE3:
+        printf(
+            "Usage: xmq <input> delete3 <xpath> [options]\n"
+            "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
+            "nodes; the document node is kept. The options and the evaluation are those of select3.\n"
+            "Options:\n"
+            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
+        break;
+    case XMQ_CLI_CMD_REPLACE3:
+        printf(
+            "Usage: xmq <input> replace3 <xpath> <text> [options]\n"
+            "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
+            "  xmq pom.xml replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 to-xml\n"
+            "The result must be nodes. The options and the evaluation are those of select3.\n"
+            "Options:\n"
+            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
+        break;
+    case XMQ_CLI_CMD_FOR_EACH3:
+        printf(
+            "Usage: xmq <input> for-each3 <xpath> --shell=<command> [options]\n"
+            "Run the command for each node selected by the XPath 3.1 expression, in the order of the\n"
+            "result, like for-each. The result must be nodes. The options and the evaluation are\n"
+            "those of select3.\n"
             "Options:\n"
             "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
@@ -5352,6 +5557,12 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
         return cmd_select(c);
     case XMQ_CLI_CMD_SELECT3:
         return cmd_select3(c);
+    case XMQ_CLI_CMD_DELETE3:
+        return cmd_delete3(c);
+    case XMQ_CLI_CMD_REPLACE3:
+        return cmd_replace3(c);
+    case XMQ_CLI_CMD_FOR_EACH3:
+        return cmd_for_each3(c);
     case XMQ_CLI_CMD_FOR_EACH:
         return cmd_for_each(c);
     case XMQ_CLI_CMD_ADD:
