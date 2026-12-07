@@ -22,18 +22,9 @@ fn-replace fn-replace-58
 
 # The default element namespace.
 prod-CastExpr K2-SeqExprCast-201
-
-# The environment element schema.
-prod-InstanceofExpr instanceof134
 fn-data K2-DataFunc-6
-fn-not fn-not-22
-fn-not fn-not-23
-fn-not fn-not-28
-fn-not fn-not-29
 fn-string-length fn-string-length-24
 fn-string-length fn-string-length-25
-fn-prefix-from-QName fn-prefix-from-qname-21
-fn-prefix-from-QName fn-prefix-from-qname-22
 fn-local-name-from-QName LocalNameFromQNameFunc001
 fn-local-name-from-QName LocalNameFromQNameFunc002
 fn-local-name-from-QName LocalNameFromQNameFunc003
@@ -46,8 +37,6 @@ fn-local-name-from-QName LocalNameFromQNameFunc014
 fn-local-name-from-QName LocalNameFromQNameFunc018
 fn-local-name-from-QName LocalNameFromQNameFunc019
 fn-local-name-from-QName LocalNameFromQNameFunc020
-fn-local-name-from-QName fn-local-name-from-qname-022
-fn-local-name-from-QName fn-local-name-from-qname-023
 fn-namespace-uri-from-QName NamespaceURIFromQNameFunc001
 fn-namespace-uri-from-QName NamespaceURIFromQNameFunc002
 fn-namespace-uri-from-QName NamespaceURIFromQNameFunc003
@@ -61,43 +50,16 @@ fn-namespace-uri-from-QName NamespaceURIFromQNameFunc018
 fn-namespace-uri-from-QName NamespaceURIFromQNameFunc019
 fn-namespace-uri-from-QName NamespaceURIFromQNameFunc020
 fn-in-scope-prefixes fn-in-scope-prefixes-24
-fn-local-name fn-local-name-3
-fn-local-name fn-local-name-4
-fn-local-name fn-local-name-5
-fn-local-name fn-local-name-8a
-fn-local-name fn-local-name-11a
-fn-local-name fn-local-name-13a
+
+# fn:element-with-id needs the ID types of the schema, select3 reads the documents untyped.
 fn-element-with-id fn-element-with-id-1
 fn-element-with-id fn-element-with-id-2
 fn-element-with-id fn-element-with-id-3
 fn-element-with-id fn-element-with-id-4
 fn-element-with-id fn-element-with-id-5
-fn-serialize serialize-xml-001
-fn-serialize serialize-xml-002
-fn-serialize serialize-xml-011
+
+# The namespace axis.
 fn-serialize serialize-xml-012
-fn-serialize serialize-xml-101
-fn-serialize serialize-xml-102
-fn-serialize serialize-xml-103
-fn-serialize serialize-xml-104
-fn-serialize serialize-xml-105
-fn-serialize serialize-xml-106
-fn-serialize serialize-xml-106a
-fn-serialize serialize-xml-107
-fn-serialize serialize-xml-107a
-fn-serialize serialize-xml-109
-fn-serialize serialize-xml-119
-fn-serialize serialize-xml-123
-fn-serialize serialize-xml-124
-fn-serialize serialize-xml-125
-fn-serialize serialize-xml-126
-fn-serialize serialize-xml-127
-fn-serialize serialize-xml-127a
-fn-serialize serialize-xml-128
-fn-serialize serialize-xml-129
-fn-serialize serialize-xml-130
-fn-serialize serialize-xml-131
-fn-serialize serialize-xml-131a
 
 # fn:doc: xml:id values are not normalized (the xml:id processing of XDM 3.1), so the
 # id() result has the attribute with its whitespace.

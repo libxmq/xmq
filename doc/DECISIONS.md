@@ -457,3 +457,8 @@ Xp3Settings.default_collation names it (NULL is codepoint), set by the global op
 
 They evaluate like select3 and need a result of only nodes. replace3 takes two arguments,
 replace3 XPATH TEXT (an XPath 3.1 expression contains =), and sets every selected node.
+
+## D94 2026-12-07 The QT3 runner reads schema environments untyped
+
+select3 is not schema aware, so the runner ignores a schema element and loads its sources
+without validation; the cases that need the schema types are listed as known failures.

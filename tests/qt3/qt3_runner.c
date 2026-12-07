@@ -1042,14 +1042,11 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
             settings->num_variables++;
             continue;
         }
-        // The schema of the fn namespace is the one test drivers are expected to know (the
-        // json-ns environment): its cases need only the prefix, those that need its types
-        // depend on the feature schemaImport.
-        if (!strcmp(n, "schema") && attr(e, "role") && !strcmp(attr(e, "role"), "import") && !attr(e, "file") &&
-            attr(e, "uri") && !strcmp(attr(e, "uri"), "http://www.w3.org/2005/xpath-functions"))
-        {
-            continue;
-        }
+        // select3 is not schema aware: a schema environment is read untyped, its sources
+        // without validation. The cases that need the types of the schema fail and are
+        // listed in known_failures.txt with that reason (those that import the types of a
+        // schema into the static context depend on the feature schemaImport).
+        if (!strcmp(n, "schema")) continue;
         if (!strcmp(n, "resource") && settings->num_resources < MAX_RESOURCES && attr(e, "uri") && attr(e, "file"))
         {
             // The file name is freed with the resources after the case.
