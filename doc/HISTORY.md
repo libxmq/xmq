@@ -88,6 +88,16 @@ The api forces the caller to choose namespaces: `NS_HERE`, `NS_ANCESTOR`,
 xmqj prints xmq and xml like C, detects xml input and the doctype; `xmqMoveElement` and
 the `XMQ_BG=mono|dark|light|auto` color setting.
 
+## 2026-09: LLM tools are now being used
+
+Both local and remote LLM:s are used to speed up development.
+Trying to maintain quality with manual review and design control
+followed by fuzzing and a large test base.
+
+This file and DECISIONS.md are the result of experiments with
+different ways of creating a readable history of development,
+irrespective if it is done manually or LLM-assisted.
+
 ## 2026-10: yaml and embedded xml
 
 xmq reads and writes yaml (flows, blocks, anchors, tags, comments), accepts xml fragments
