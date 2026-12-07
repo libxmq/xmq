@@ -53,7 +53,7 @@ check "the default collation" 0 'true 0 A a b B http://www.w3.org/2013/collation
 check "an explicit collation overrides the default collation" 0 '1 false' \
       --default-collation='http://www.w3.org/2013/collation/UCA?strength=secondary' $OUTPUT/doc.xml select3 "compare('a', 'A', 'http://www.w3.org/2005/xpath-functions/collation/codepoint'), contains('A', 'a', 'http://www.w3.org/2005/xpath-functions/collation/codepoint')" to-text
 
-check "an unsupported default collation" 1 'XPath error : FOCH0002 select3 does not support the collation http://example.com/x' \
+check "an unsupported default collation" 1 'XPath error : FOCH0002 the collation http://example.com/x is not supported' \
       --default-collation=http://example.com/x $OUTPUT/doc.xml select3 '1' to-text
 
 check "a function in the result" 1 'xmq: select3 cannot put a function in the result' \

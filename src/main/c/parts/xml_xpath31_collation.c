@@ -619,7 +619,7 @@ bool xp3_collation_parse(const char *uri, Xp3Collation *out, char *error, size_t
     size_t base = strlen(XP3_COLLATION_UCA);
     if (strncmp(uri, XP3_COLLATION_UCA, base) || (uri[base] && uri[base] != '?'))
     {
-        snprintf(error, error_size, "select3 does not support the collation %s", uri);
+        snprintf(error, error_size, "the collation %s is not supported", uri);
         return false;
     }
     out->kind = XP3_COLLATION_KIND_UCA;
@@ -719,7 +719,7 @@ bool xp3_collation_parse(const char *uri, Xp3Collation *out, char *error, size_t
             }
             if (!ok && (pass == 0 || !fallback))
             {
-                snprintf(error, error_size, "select3 does not support %.*s in the collation %s", (int)len, p, uri);
+                snprintf(error, error_size, "%.*s is not supported in the collation %s", (int)len, p, uri);
                 return false;
             }
             p += len;

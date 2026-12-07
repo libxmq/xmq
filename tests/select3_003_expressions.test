@@ -60,7 +60,7 @@ distinct-values((1, 1.0, "a", xs:untypedAtomic("a"), 0e0 div 0, xs:float("NaN"),
 distinct-values((1, 2), "http://www.w3.org/2005/xpath-functions/collation/codepoint")
 => '1' ' 2'
 distinct-values((1, 2), "http://example.com/collation")
-=> ERROR XPath error : FOCH0002 select3 does not support the collation http://example.com/collation
+=> ERROR XPath error : FOCH0002 the collation http://example.com/collation is not supported
 zero-or-one(()), zero-or-one(1), one-or-more(1 to 2), exactly-one(/r)
 => '1' ' 1' ' 2'r(a=12 b=' 3.50 '){n=7 n=-2}
 zero-or-one((1, 2))

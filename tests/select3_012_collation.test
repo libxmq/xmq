@@ -49,10 +49,10 @@ compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=de;strength=primary
 compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=en;fallback=no;strength=primary;version=15.1.0')
 => '0'
 compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?fallback=no;foo=bar')
-=> ERROR XPath error : FOCH0002 select3 does not support foo=bar in the collation http://www.w3.org/2013/collation/UCA?fallback=no;foo=bar
+=> ERROR XPath error : FOCH0002 foo=bar is not supported in the collation http://www.w3.org/2013/collation/UCA?fallback=no;foo=bar
 compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=de;fallback=no')
-=> ERROR XPath error : FOCH0002 select3 does not support lang=de in the collation http://www.w3.org/2013/collation/UCA?lang=de;fallback=no
+=> ERROR XPath error : FOCH0002 lang=de is not supported in the collation http://www.w3.org/2013/collation/UCA?lang=de;fallback=no
 compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?strength=quinary;fallback=no')
-=> ERROR XPath error : FOCH0002 select3 does not support strength=quinary in the collation http://www.w3.org/2013/collation/UCA?strength=quinary;fallback=no
+=> ERROR XPath error : FOCH0002 strength=quinary is not supported in the collation http://www.w3.org/2013/collation/UCA?strength=quinary;fallback=no
 compare('a', 'A', 'http://www.w3.org/2013/collation/UCAX')
-=> ERROR XPath error : FOCH0002 select3 does not support the collation http://www.w3.org/2013/collation/UCAX
+=> ERROR XPath error : FOCH0002 the collation http://www.w3.org/2013/collation/UCAX is not supported

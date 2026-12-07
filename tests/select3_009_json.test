@@ -20,7 +20,7 @@ parse-json('"x"', map{'escape':true(), 'fallback':function($s){$s}})
 => ERROR XPath error : FOJS0005 fn:parse-json cannot have both the option fallback and escape true()
 # fn:json-doc reads local files, FOUT1170 for other URIs.
 json-doc('http://example.org/x.json')
-=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.json" cannot be read, select3 reads only local files
+=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.json" cannot be read, only local files can be read
 json-doc('no-such-file.json')
 => ERROR XPath error : FOUT1170 the resource "no-such-file.json" cannot be read
 json-doc('a.json#frag')
@@ -35,7 +35,7 @@ json-to-xml('{"a":1,"a":2}', map{'duplicates':'reject'})
 json-to-xml('1', map{'duplicates':'use-last'})
 => ERROR XPath error : FOJS0005 "use-last" is not a valid value of the option duplicates of fn:json-to-xml
 json-to-xml('1', map{'validate':true()})
-=> ERROR XPath error : FOJS0004 fn:json-to-xml cannot validate, select3 is not schema aware
+=> ERROR XPath error : FOJS0004 fn:json-to-xml cannot validate, XPath 3.1 in xmq is not schema aware
 # fn:xml-to-json writes the XML representation of JSON as JSON.
 xml-to-json(json-to-xml('{"a":[1,"x/y",true,null],"b":{"c":2.50e1}}')), xml-to-json(json-to-xml('"a\\b"', map{'escape':true()})), xml-to-json(())
 => '{"a":[1,"x\/y",true,null],"b":{"c":25}}' ' "a\\b"'

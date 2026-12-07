@@ -84170,7 +84170,7 @@ bool xp3_collation_parse(const char *uri, Xp3Collation *out, char *error, size_t
     size_t base = strlen(XP3_COLLATION_UCA);
     if (strncmp(uri, XP3_COLLATION_UCA, base) || (uri[base] && uri[base] != '?'))
     {
-        snprintf(error, error_size, "select3 does not support the collation %s", uri);
+        snprintf(error, error_size, "the collation %s is not supported", uri);
         return false;
     }
     out->kind = XP3_COLLATION_KIND_UCA;
@@ -84270,7 +84270,7 @@ bool xp3_collation_parse(const char *uri, Xp3Collation *out, char *error, size_t
             }
             if (!ok && (pass == 0 || !fallback))
             {
-                snprintf(error, error_size, "select3 does not support %.*s in the collation %s", (int)len, p, uri);
+                snprintf(error, error_size, "%.*s is not supported in the collation %s", (int)len, p, uri);
                 return false;
             }
             p += len;
@@ -92943,7 +92943,7 @@ static Xp3Ast *xp3_build(Xp3Ctx *c, XMQNode *n)
         int64_t arity = 0;
         if (xp3_dec_parse(digits, strlen(digits), true, &d) != XP3_DEC_OK || !xp3_dec_to_int64(d, &arity) || arity > XP3_MAX_ARITY)
         {
-            xp3_raise(c, "FOAR0002", "select3 has no functions of %s arguments", digits);
+            xp3_raise(c, "FOAR0002", "there are no functions of %s arguments", digits);
         }
         a = xp3_function_ref(c, uri, local, (size_t)arity, false);
     }
@@ -97400,7 +97400,7 @@ static void xp3_json_options(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, size_t i, Xp3Jso
         o->has_fallback = true;
         o->fallback = s.it[0];
     }
-    if (validate) xp3_raise(c, "FOJS0004", "fn:json-to-xml cannot validate, select3 is not schema aware%s", "");
+    if (validate) xp3_raise(c, "FOJS0004", "fn:json-to-xml cannot validate, XPath 3.1 in xmq is not schema aware%s", "");
 }
 
 /** The text of a JSON string token: the escapes decoded, or with the option escape the
@@ -97633,7 +97633,7 @@ static const char *xp3_read_resource(Xp3Ctx *c, const char *href, size_t *out_le
         if (!scheme) file = href;
         else if (!strncmp(href, "file://", 7)) file = href + 7;
         else if (!strncmp(href, "file:", 5)) file = href + 5;
-        else xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read, select3 reads only local files", href);
+        else xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read, only local files can be read", href);
         if (!file[0]) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
     }
     FILE *in = fopen(file, "rb");
@@ -98001,7 +98001,7 @@ static void xp3_ser_param_from_map(Xp3Ctx *c, Xp3SerOptions *o, Xp3Map *m, const
         int method = -1;
         if (it.t == XP3_QNAME)
         {
-            xp3_raise(c, "SEPM0016", "the %s Q{%s}%s is not a method of select3", what, it.v.q.uri ? it.v.q.uri : "", it.v.q.local);
+            xp3_raise(c, "SEPM0016", "the %s Q{%s}%s is not a supported serialization method", what, it.v.q.uri ? it.v.q.uri : "", it.v.q.local);
         }
         if (!xp3_is_stringlike(it.t)) xp3_raise(c, "XPTY0004", "the %s is an xs:string or xs:QName, not %s", what, xp3_type_name(it.t));
         method = xp3_ser_method_named(it.v.s, json_node);
@@ -98227,7 +98227,7 @@ static void xp3_ser_params_from_element(Xp3Ctx *c, Xp3SerOptions *o, XMQNode *ro
                 if (strchr(t, ':'))
                 {
                     if (!xp3_ser_resolve_qname(c, e, t, false, &q)) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid %s", value, name);
-                    xp3_raise(c, "SEPM0016", "the %s %s is not a method of select3", name, t);
+                    xp3_raise(c, "SEPM0016", "the %s %s is not a supported serialization method", name, t);
                 }
                 int method = xp3_ser_method_named(t, json_node);
                 if (method < 0) xp3_raise(c, "SEPM0017", "\"%s\" is not a valid %s", value, name);
@@ -98875,7 +98875,7 @@ static const char *xp3_absolute_uri(Xp3Ctx *c, const char *href)
 }
 
 /** The local file of an absolute URI (or a relative path when there is no base URI): a
-    resource of the settings, a file: URI or a path. NULL when select3 cannot read it. */
+    resource of the settings, a file: URI or a path. NULL when it cannot be read. */
 static const char *xp3_uri_file(Xp3Ctx *c, const char *href, const char *uri)
 {
     for (size_t i = 0; i < c->num_resources; i++)
@@ -98991,7 +98991,7 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
     *code = "FODC0002";
     if (!file)
     {
-        snprintf(msg, msg_size, "the document \"%s\" cannot be read, select3 reads only local files", href);
+        snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
         return NULL;
     }
     size_t len;
@@ -99084,7 +99084,7 @@ static const char *xp3_unparsed_text(Xp3Ctx *c, const char *href, const char *en
     const char *raw = file ? xp3_read_file(c, file, &len) : NULL;
     if (!raw)
     {
-        snprintf(msg, msg_size, file ? "the resource \"%s\" cannot be read" : "the resource \"%s\" cannot be read, select3 reads only local files", href);
+        snprintf(msg, msg_size, file ? "the resource \"%s\" cannot be read" : "the resource \"%s\" cannot be read, only local files can be read", href);
         return NULL;
     }
     const unsigned char *s = (const unsigned char*)raw;

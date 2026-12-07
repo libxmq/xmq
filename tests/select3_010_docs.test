@@ -22,7 +22,7 @@ doc('no-such-file.xml')
 doc('tests/libxml2/test/errors/unclosed-element.xml')
 => ERROR XPath error : FODC0002 the document "tests/libxml2/test/errors/unclosed-element.xml" is not well-formed: Premature end of data in tag d line 1
 doc('http://example.org/x.xml')
-=> ERROR XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, select3 reads only local files
+=> ERROR XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, only local files can be read
 doc('a b.xml')
 => ERROR XPath error : FODC0005 "a b.xml" is not a valid URI
 doc('x.xml#frag')
@@ -48,7 +48,7 @@ unparsed-text('no-such-file.txt')
 unparsed-text('tests/libxml2/test/title.xml', 'ebcdic')
 => ERROR XPath error : FOUT1190 the encoding "ebcdic" is not supported
 unparsed-text('http://example.org/x.txt')
-=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.txt" cannot be read, select3 reads only local files
+=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.txt" cannot be read, only local files can be read
 # Collections come in the settings, the command line has none.
 collection()
 => ERROR XPath error : FODC0002 there is no default collection

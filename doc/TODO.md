@@ -639,7 +639,7 @@ collections, so `collection()` is FODC0002:
 
 ```
 xmq -i 'r' select3 'doc("http://example.org/x.xml")'
-XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, select3 reads only local files
+XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, only local files can be read
 xmq -i 'r' select3 'collection()'
 XPath error : FODC0002 there is no default collection
 ```

@@ -31,7 +31,7 @@ normalize-space("  a  b " || codepoints-to-string((9, 10)) || " c "), /r/n ! nor
 collation-key("abc") instance of xs:base64Binary, collation-key("a") lt collation-key("b"), default-collation()
 => 'true' ' true' ' http://www.w3.org/2005/xpath-functions/collation/codepoint'
 compare("a", "b", "http://example.com/x")
-=> ERROR XPath error : FOCH0002 select3 does not support the collation http://example.com/x
+=> ERROR XPath error : FOCH0002 the collation http://example.com/x is not supported
 # Numbers.
 abs(-3), abs(xs:int(-3)) instance of xs:integer, abs(-2.5e0), abs(xs:float("-0")), abs(()), abs(/r/n[2])
 => '3' ' true' ' 2.5' ' 0' ' 2'
