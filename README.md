@@ -347,6 +347,48 @@ make testdiff
 (To run asan tests you might have to disable address space randomization first:
 `make disable_address_randomization`)
 
+### Fuzzing with clang and libFuzzer
+
+The libFuzzer harness `tests/fuzz/fuzz_xmq.c` runs the xmq, xml, html, json, yaml and ixml
+parsers, the printers and the XPath 3.1 evaluator (select3) with AddressSanitizer and
+UndefinedBehaviorSanitizer. It needs clang with libFuzzer (`sudo apt install clang` on
+Debian and Ubuntu). The fuzzer runs until it finds a crash or you stop it with Ctrl-C.
+
+```
+# All parsers, the first byte of an input selects the type. The seeds are extracted
+# into fuzz_testcases/clang the first time.
+make run_fuzz_clang
+
+# Only one type: xmq, xml, html, json, yaml or select3 (XPath 3.1 expressions on a
+# fixed document, seeded from tests/select3_*.test and, if fetched, the QT3 suite).
+make run_fuzz_clang_json
+make run_fuzz_clang_select3
+
+# Build without running.
+make build_fuzz_clang
+make build_fuzz_clang_select3
+```
+
+New inputs go into `fuzz_findings_clang/corpus` (or `fuzz_findings_clang_<type>/corpus`),
+crashes, out-of-memory and timeout inputs into `fuzz_findings_clang[_<type>]/` as
+`crash-*`, `oom-*` and `timeout-*`. To run longer and in parallel, or to reproduce a
+finding, call the binary directly (`env -u LD_PRELOAD` drops eg libeatmydata, which must not
+be loaded before ASan):
+
+```
+env -u LD_PRELOAD build/x86_64-pc-linux-gnu/fuzz_clang_select3/fuzzxmq \
+    -artifact_prefix=fuzz_findings_clang_select3/ -timeout=10 -rss_limit_mb=2048 \
+    -fork=4 -ignore_crashes=1 -ignore_ooms=1 -ignore_timeouts=1 -max_total_time=1200 \
+    fuzz_findings_clang_select3/corpus fuzz_testcases/select3
+
+# Reproduce a finding.
+env -u LD_PRELOAD build/x86_64-pc-linux-gnu/fuzz_clang_select3/fuzzxmq fuzz_findings_clang_select3/crash-...
+```
+
+When a finding is fixed, add it as a line to `tests/fuzz/regressions.txt` (the type byte,
+eg `\007` for select3, then the input as a printf format). `make test` replays them with
+gcc and the sanitizers (`tests/test_fuzz_regressions.sh`).
+
 ## Cross complation
 
 To Windows msi installer from GNU/Linux AMD64:
