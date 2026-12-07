@@ -399,6 +399,7 @@ typedef struct Xp3Ast
     struct Xp3Ast *element_test; // The element test of document-node(element(...)).
     int type;             // The Xp3Type of a cast.
     bool optional;        // A cast that accepts the empty sequence.
+    bool list;            // A cast to the list type local, type is its item type.
     Xp3SeqType *seqtype;  // The sequence type of instance of and treat as.
     size_t slot;          // The variable of XA_VAR, XA_FOR, XA_LET, XA_SOME and XA_EVERY.
     bool captured;        // XA_VAR: slot is in the closure of the inline function.
@@ -1809,7 +1810,6 @@ static Xp3Ast *xp3_build_ops(Xp3Ctx *c, XMQNode *n)
 #define XP3_TYPE_UNKNOWN -1
 #define XP3_TYPE_NOT_ATOMIC -2  // xs:anyType, xs:untyped, xs:anySimpleType.
 #define XP3_TYPE_LIST -3        // xs:NMTOKENS, xs:IDREFS, xs:ENTITIES.
-#define XP3_TYPE_LATER -4       // A type that is not implemented yet, the list types.
 
 /** The type with the expanded name, or one of the XP3_TYPE_ results. */
 static int xp3_lookup_type(const char *uri, const char *local)
@@ -1822,6 +1822,14 @@ static int xp3_lookup_type(const char *uri, const char *local)
     if (!strcmp(local, "anyType") || !strcmp(local, "untyped") || !strcmp(local, "anySimpleType")) return XP3_TYPE_NOT_ATOMIC;
     if (!strcmp(local, "NMTOKENS") || !strcmp(local, "IDREFS") || !strcmp(local, "ENTITIES")) return XP3_TYPE_LIST;
     return XP3_TYPE_UNKNOWN;
+}
+
+/** The item type of the built-in list type xs:local (XP3_TYPE_LIST). */
+static int xp3_list_item_type(const char *local)
+{
+    if (!strcmp(local, "NMTOKENS")) return XP3_NMTOKEN;
+    if (!strcmp(local, "IDREFS")) return XP3_IDREF;
+    return XP3_ENTITY;
 }
 
 static Xp3Ast *xp3_new_step(Xp3Ctx *c, int axis, int test)
@@ -2302,10 +2310,10 @@ static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
     }
     if (uri && !strcmp(uri, XP3_XS_NS))
     {
-        // The constructor function of an atomic type, xs:T($arg) is ($arg cast as xs:T?).
+        // The constructor function of an atomic or list type, xs:T($arg) is ($arg cast as xs:T?).
         int type = xp3_lookup_type(uri, local);
-        bool later = type == XP3_TYPE_LATER || type == XP3_TYPE_LIST;
-        if (!later && (type < 0 || type == XP3_ANY_ATOMIC || type == XP3_NOTATION || type > XP3_NUMERIC))
+        bool list = type == XP3_TYPE_LIST;
+        if (!list && (type < 0 || type == XP3_ANY_ATOMIC || type == XP3_NOTATION || type > XP3_NUMERIC))
         {
             if (quiet) return NULL;
             xp3_raise(c, "XPST0017", "there is no constructor function xs:%s", local);
@@ -2316,13 +2324,8 @@ static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
             xp3_raise(c, "XPST0017", "xs:%s takes one argument, not %zu", local, call->num_kids);
         }
         Xp3Ast *cast = xp3_new_ast(c, XA_CAST);
-        cast->type = later ? XP3_TYPE_LATER : type;
-        if (later)
-        {
-            char what[200];
-            snprintf(what, sizeof(what), "the type xs:%s", local);
-            cast->str = xp3_strdup(c, what);
-        }
+        cast->type = list ? xp3_list_item_type(local) : type;
+        cast->list = list;
         cast->optional = true;
         cast->prefix = "xs";
         cast->uri = uri;
@@ -2672,12 +2675,12 @@ static int xp3_build_type_name(Xp3Ctx *c, XMQNode *name, bool cast, const char *
     xp3_resolve_name(c, name, NULL, &uri, &local);
     int type = xp3_lookup_type(uri, local);
     *later = NULL;
-    if (type == XP3_TYPE_LATER || type == XP3_TYPE_LIST)
+    // A list type can be the target of a cast (the caller handles it), but it is not an
+    // item type of a sequence type.
+    if (type == XP3_TYPE_LIST)
     {
-        char what[200];
-        snprintf(what, sizeof(what), "the type xs:%s", local);
-        *later = xp3_strdup(c, what);
-        return type;
+        if (cast) return type;
+        xp3_raise(c, "XPST0051", "xs:%s is a list type, not an atomic type", local);
     }
     if (cast && (type == XP3_ANY_ATOMIC || type == XP3_NOTATION ||
                  (type == XP3_TYPE_NOT_ATOMIC && !strcmp(local, "anySimpleType"))))
@@ -2699,9 +2702,17 @@ static Xp3Ast *xp3_build_cast(Xp3Ctx *c, XMQNode *n, int kind)
     const char *later;
     int type = xp3_build_type_name(c, name, true, &later);
     Xp3Ast *a = xp3_new_ast(c, kind);
-    // A type that is not implemented yet: only a string can be cast to it.
-    a->type = later ? XP3_TYPE_LATER : type;
-    a->str = later;
+    if (type == XP3_TYPE_LIST)
+    {
+        const char *uri;
+        xp3_resolve_name(c, name, NULL, &uri, &a->local);
+        a->type = xp3_list_item_type(a->local);
+        a->list = true;
+    }
+    else
+    {
+        a->type = type;
+    }
     a->optional = xp3_next_element(name) != NULL;
     xp3_add_kid(c, a, xp3_build(c, e));
     return a;
@@ -5739,7 +5750,8 @@ static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqTyp
     case XP3_FI_CONSTRUCTOR:
         *params = (Xp3SeqType**)xp3_alloc(c, sizeof(Xp3SeqType*));
         (*params)[0] = xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_ANY_ATOMIC, '?');
-        *ret = xp3_new_seqtype(c, XP3_ST_ATOMIC, fn->def->type, '?');
+        // xs:NMTOKENS#1 and the other list constructors return a sequence of the item type.
+        *ret = xp3_new_seqtype(c, XP3_ST_ATOMIC, fn->def->type, fn->def->list ? '*' : '?');
         return;
     case XP3_FI_PARTIAL:
     {
@@ -9440,6 +9452,34 @@ static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+/** Cast the atomic value it to the list type of the cast a (XPath 3.1 3.14.2): a string or
+    untyped value is split at whitespace and every token is cast to the item type, at least
+    one token (the list types have minLength 1). Returns NULL, or the error code (XPTY0004
+    for another type, FORG0001 for an invalid value). */
+static const char *xp3_cast_list(Xp3Ctx *c, Xp3Item it, Xp3Ast *a, Xp3Seq *out)
+{
+    if (!xp3_is_string(it.t) && it.t != XP3_UNTYPED) return "XPTY0004";
+    Xp3Seq r = xp3_empty();
+    const char *p = xp3_to_string(c, it);
+    for (;;)
+    {
+        while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+        if (!*p) break;
+        const char *start = p;
+        while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') p++;
+        char *token = (char*)xp3_alloc(c, (size_t)(p - start) + 1);
+        memcpy(token, start, (size_t)(p - start));
+        token[p - start] = 0;
+        Xp3Item v;
+        if (xp3_cast_atomic(c, xp3_string_item(XP3_STRING, token), a->type, &v)) return "FORG0001";
+        Xp3Seq one = xp3_seq1(c, v);
+        xp3_append(c, &r, &one);
+    }
+    if (!r.n) return "FORG0001";
+    *out = r;
+    return NULL;
+}
+
 static Xp3Seq xp3_eval_cast(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
@@ -9449,10 +9489,13 @@ static Xp3Seq xp3_eval_cast(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         xp3_raise(c, "XPTY0004", "an empty sequence cannot be cast to %s", xp3_type_name(a->type));
     }
     if (s.n > 1) xp3_raise(c, "XPTY0004", "a sequence of %zu items cannot be cast to %s", s.n, xp3_type_name(a->type));
-    if (a->type == XP3_TYPE_LATER)
+    if (a->list)
     {
-        if (xp3_is_string(s.it[0].t) || s.it[0].t == XP3_UNTYPED) xp3_not_implemented(c, a->str);
-        xp3_raise(c, "XPTY0004", "%s cannot be cast to %s", xp3_type_name(s.it[0].t), a->str + 9);
+        Xp3Seq r;
+        const char *err = xp3_cast_list(c, s.it[0], a, &r);
+        if (err && !strcmp(err, "FORG0001")) xp3_raise(c, err, "\"%s\" is not a valid xs:%s", xp3_to_string(c, s.it[0]), a->local);
+        if (err) xp3_raise(c, err, "%s cannot be cast to xs:%s", xp3_type_name(s.it[0].t), a->local);
+        return r;
     }
     return xp3_seq1(c, xp3_cast_or_raise(c, s.it[0], a->type));
 }
@@ -9463,10 +9506,10 @@ static Xp3Seq xp3_eval_castable(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     bool ok;
     if (s.n == 0) ok = a->optional;
     else if (s.n > 1) ok = false;
-    else if (a->type == XP3_TYPE_LATER)
+    else if (a->list)
     {
-        if (xp3_is_string(s.it[0].t) || s.it[0].t == XP3_UNTYPED) xp3_not_implemented(c, a->str);
-        ok = false;
+        Xp3Seq r;
+        ok = xp3_cast_list(c, s.it[0], a, &r) == NULL;
     }
     else
     {
@@ -9972,6 +10015,5 @@ void xp3_result_free(Xp3Result *r)
 #undef XP3_TYPE_UNKNOWN
 #undef XP3_TYPE_NOT_ATOMIC
 #undef XP3_TYPE_LIST
-#undef XP3_TYPE_LATER
 
 #endif // XML_XPATH31_MODULE

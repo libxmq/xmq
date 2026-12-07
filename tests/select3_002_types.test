@@ -91,3 +91,18 @@ xs:QName("a") lt xs:QName("b")
 => 'true' ' true' ' false' ' true'
 string(xs:float(123456789)), string(1e6), string(xs:double(1000000.5)), string(-xs:float(0))
 => '1.2345679E8' ' 1.0E6' ' 1.0000005E6' ' -0'
+# The list types xs:NMTOKENS, xs:IDREFS and xs:ENTITIES: a cast splits a string at whitespace.
+xs:NMTOKENS(' a  b c '), xs:IDREFS('i1 i2') ! (. instance of xs:IDREF), count(xs:ENTITIES('e'))
+=> 'a' ' b' ' c' ' true' ' true' ' 1'
+'x y' castable as xs:NMTOKENS, '' castable as xs:NMTOKENS, 'a,b' castable as xs:NMTOKENS, 1 castable as xs:NMTOKENS, () castable as xs:IDREFS?
+=> 'true' ' false' ' false' ' false' ' true'
+'a,b' cast as xs:NMTOKENS
+=> ERROR XPath error : FORG0001 "a,b" is not a valid xs:NMTOKENS
+1 cast as xs:IDREFS
+=> ERROR XPath error : XPTY0004 xs:integer cannot be cast to xs:IDREFS
+'' cast as xs:ENTITIES
+=> ERROR XPath error : FORG0001 "" is not a valid xs:ENTITIES
+xs:NMTOKEN('abc') instance of xs:NMTOKENS
+=> ERROR XPath error : XPST0051 xs:NMTOKENS is a list type, not an atomic type
+xs:NMTOKENS#1 instance of function(xs:string?) as xs:NMTOKEN*, xs:NMTOKENS#1('p q')
+=> 'true' ' p' ' q'

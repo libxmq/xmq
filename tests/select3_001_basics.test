@@ -133,6 +133,6 @@ transform(map{})
 map { 1: 2 }
 => ERROR xmq: select3 cannot put a map in the result
 "a b" cast as xs:NMTOKENS
-=> ERROR xmq: select3 does not implement the type xs:NMTOKENS yet
+=> 'a' ' b'
 () and (for $x in 1 return $x)
 => 'false'

@@ -15,7 +15,8 @@
    - Expressions: the comma, (), paths with all axes except namespace, the name and kind
      tests, predicates, the simple map !, || , to, arithmetic, and, or, the general, value
      and node comparisons, union, intersect and except, cast as, castable as, instance of,
-     treat as, the constructor functions of the xs namespace, variables, for, let, some,
+     treat as, the constructor functions of the xs namespace (casts to the list types
+     xs:NMTOKENS, xs:IDREFS and xs:ENTITIES give a sequence), variables, for, let, some,
      every and if; inline functions with closures, named function references, dynamic
      calls, partial application, the arrow =>, map and array constructors and the lookup
      ?, and the function, map and array sequence types.

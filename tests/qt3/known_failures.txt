@@ -181,19 +181,6 @@ fn-serialize serialize-xml-130
 fn-serialize serialize-xml-131
 fn-serialize serialize-xml-131a
 
-# The list types xs:NMTOKENS, xs:IDREFS and xs:ENTITIES.
-prod-InstanceofExpr instanceof111
-prod-FunctionCall FunctionCall-010
-prod-FunctionCall FunctionCall-011
-prod-FunctionCall FunctionCall-012
-prod-FunctionCall FunctionCall-027
-fn-function-lookup fn-function-lookup-524
-fn-function-lookup fn-function-lookup-526
-fn-function-lookup fn-function-lookup-528
-prod-NamedFunctionRef function-literal-524
-prod-NamedFunctionRef function-literal-526
-prod-NamedFunctionRef function-literal-528
-
 # The UCA collation http://www.w3.org/2013/collation/UCA, select3 has only the codepoint collation.
 fn-deep-equal fn-deep-equal-maps-13
 fn-deep-equal fn-deep-equal-maps-14
