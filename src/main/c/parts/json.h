@@ -38,6 +38,9 @@ void json_print_object_nodes(XMQPrintState *ps, XMQNode *container, XMQNode *fro
 void collect_leading_ending_comments_doctype(XMQPrintState *ps, XMQNode* *first, XMQNode* *last);
 void json_print_array_nodes(XMQPrintState *ps, XMQNode *container, XMQNode *from, XMQNode *to);
 bool xmq_tokenize_buffer_json(XMQParseState *state, const char *start, const char *stop);
+/** Whether the whole text is a json number, or true, false or null (D19). */
+bool json_is_number(const char *start);
+bool json_is_keyword(const char *start);
 
 #define JSON_MODULE
 

@@ -20,6 +20,7 @@
 #include"xml_xpath31_json.h"
 #include"xml_xpath31_serialize.h"
 #include"xml_parser.h"
+#include"json.h"
 #include"xmq_internals.h"
 
 #include<ctype.h>
@@ -516,6 +517,7 @@ typedef struct
     size_t num_resources;
     XmlDom **docs;
     size_t num_docs, cap_docs;
+    bool maps_as_elements; // Xp3Settings.maps_as_elements
     struct Xp3JsonDoc **json_docs;
     size_t num_json_docs, cap_json_docs;
     // The static base URI, the documents and collections of the settings, the documents
@@ -9633,6 +9635,85 @@ static Xp3Seq xp3_eval(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 
 // The result ///////////////////////////////////////////////////////////////////////////
 
+static void xp3_result_json_value(Xp3Ctx *c, XmlDom *dom, XMQNode *e, Xp3Seq v);
+
+/** Fill the element e with the single item it in the json mapping of xmq (maps_as_elements). */
+static void xp3_result_json_item(Xp3Ctx *c, XmlDom *dom, XMQNode *e, Xp3Item it)
+{
+    if (it.t == XP3_MAP)
+    {
+        Xp3Map *m = it.v.map;
+        for (size_t i = 0; i < m->n; i++)
+        {
+            const char *key = xp3_to_string(c, m->e[i].key);
+            // Like the json reader: a key that is an NCName (but not _) names the element.
+            bool plain = strcmp(key, "_") && xp3_is_name(key, false, false);
+            XMQNode *k = xml_node_new_element(dom, plain ? key : "_", NULL);
+            if (!plain) xml_node_set_attr(k, "_", NULL, key);
+            xml_node_append_child(e, k);
+            xp3_result_json_value(c, dom, k, m->e[i].value);
+        }
+        return;
+    }
+    if (it.t == XP3_ARRAY)
+    {
+        Xp3Array *a = it.v.arr;
+        xml_node_set_attr(e, "A", NULL, "");
+        for (size_t i = 0; i < a->n; i++)
+        {
+            XMQNode *m = xml_node_new_element(dom, "_", NULL);
+            xml_node_append_child(e, m);
+            xp3_result_json_value(c, dom, m, a->m[i]);
+        }
+        return;
+    }
+    if (xp3_is_function_item(it.t)) xp3_raise(c, "SERE0021", "a function item has no json form in the result%s", "");
+    if (it.t == XP3_NODE && (xml_node_kind(it.v.n) == XML_DOM_ELEMENT || xml_node_kind(it.v.n) == XML_DOM_DOCUMENT))
+    {
+        if (xml_node_kind(it.v.n) == XML_DOM_ELEMENT)
+        {
+            xml_node_append_child(e, xml_node_copy(dom, it.v.n, true));
+        }
+        else
+        {
+            for (XMQNode *k = xml_node_first_child(it.v.n); k; k = xml_node_next(k))
+            {
+                xml_node_append_child(e, xml_node_copy(dom, k, true));
+            }
+        }
+        return;
+    }
+    const char *text = it.t == XP3_NODE ? xp3_string_value(c, it.v.n) : xp3_to_string(c, it);
+    bool literal = it.t == XP3_BOOLEAN || (xp3_is_numeric(it.t) && json_is_number(text));
+    if (!literal && (json_is_number(text) || json_is_keyword(text))) xml_node_set_attr(e, "S", NULL, "");
+    xml_node_append_child(e, xml_node_new_text(dom, text));
+}
+
+/** Fill the element e with the value v: null for the empty sequence, an array for several items. */
+static void xp3_result_json_value(Xp3Ctx *c, XmlDom *dom, XMQNode *e, Xp3Seq v)
+{
+    if (++c->depth > XP3_MAX_DEPTH) xp3_raise(c, "XPDY0130", "the result nests too deeply%s", "");
+    if (v.n == 0)
+    {
+        xml_node_append_child(e, xml_node_new_text(dom, "null"));
+    }
+    else if (v.n == 1)
+    {
+        xp3_result_json_item(c, dom, e, v.it[0]);
+    }
+    else
+    {
+        xml_node_set_attr(e, "A", NULL, "");
+        for (size_t i = 0; i < v.n; i++)
+        {
+            XMQNode *m = xml_node_new_element(dom, "_", NULL);
+            xml_node_append_child(e, m);
+            xp3_result_json_item(c, dom, m, v.it[i]);
+        }
+    }
+    c->depth--;
+}
+
 typedef struct
 {
     XMQNode *node;
@@ -9864,6 +9945,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         c->collections = settings->collections;
         c->num_collections = settings->num_collections;
         c->base_uri = settings->base_uri;
+        c->maps_as_elements = settings->maps_as_elements;
     }
     size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;
@@ -9943,6 +10025,15 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         Xp3ResultItem *ri = &result->items[i];
         ri->type = xp3_type_name(s.it[i].t);
         if (s.it[i].t == XP3_NODE) ri->node = s.it[i].v.n;
+        else if (c->maps_as_elements && (s.it[i].t == XP3_MAP || s.it[i].t == XP3_ARRAY))
+        {
+            XmlDom *dom = xml_dom_new();
+            xp3_keep_doc(c, dom);
+            XMQNode *e = xml_node_new_element(dom, "_", NULL);
+            xml_node_append_child(xml_dom_document(dom), e);
+            xp3_result_json_item(c, dom, e, s.it[i]);
+            ri->node = e;
+        }
         else
         {
             const char *str;

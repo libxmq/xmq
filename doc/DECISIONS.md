@@ -432,3 +432,13 @@ CompositionExclusions.txt 15.1.0 from 3rdparty/ucd; NormalizationTest.txt checks
 
 scripts/generate_xml_xpath31_signatures.py turns function-catalog.xml of w3c/qtspecs into a
 table of sequence type texts, which select3 parses with its own grammar when needed.
+
+## D89 2026-12-07 The external variables of select3 come from --param and --stringparam
+
+As for transform, `--param=NAME=VALUE` binds `$NAME` to an XPath 3.1 expression and
+`--stringparam=NAME=VALUE` to a string; NAME may use a prefix declared on the root element.
+
+## D90 2026-12-07 A map or an array in the select3 result is the json mapping
+
+They become the elements that reading json gives (D17, D19), so to-json prints json: a key
+that is no NCName goes in `_(_=key)`, several items make an array, a function is an error.

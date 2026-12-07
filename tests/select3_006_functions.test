@@ -135,10 +135,18 @@ abs#1 instance of function(xs:integer) as xs:integer
 => 'false'
 (function($f as function(xs:integer) as xs:integer) { $f(2) })(function($x) { $x * 5 })
 => '10'
-# The result cannot hold a map, an array or a function.
+# A map or an array in the result is the json mapping of xmq, a function is an error.
 map { 1: 2 }
-=> ERROR xmq: select3 cannot put a map in the result
+=> _{_(_=1)=2}
 [1]
-=> ERROR xmq: select3 cannot put an array in the result
+=> _(A){_=1}
 abs#1
 => ERROR xmq: select3 cannot put a function in the result
+map { 'a': [1, 'x', true(), ()], 'b c': '1', '_': 2, 'n': (1, 2), 'e': [], 'm': map {} }
+=> _{a(A){_=1 _=x _=true _=null}_(_='b c'S)=1 _(_=_)=2 n(A){_=1 _=2}e(A)m}
+map { 'item': //item[1], 'n': //item[1]/@n, 'd': xs:date('2020-01-01'), 's': 'null', 'inf': xs:double('INF') }
+=> _{item{item(n=1)=apple}n(S)=1 d=2020-01-01 s(S)=null inf=INF}
+[[1, 2], map { 'k': 'v' }], 'x'
+=> _(A){_(A){_=1 _=2}_{k=v}}'x'
+map { 'f': abs#1 }
+=> ERROR XPath error : SERE0021 a function item has no json form in the result

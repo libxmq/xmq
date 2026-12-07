@@ -620,7 +620,8 @@ public class JsonPrinter extends XMQPrinter
     {
         String name = node.name();
         check_comma(ps);
-        if (name != null && !name.equals("_"))
+        // The anonymous _ has no key, unless the key is in its attribute _ (_(_='a b')).
+        if (name != null && (!name.equals("_") || has_attr(node, "_")))
         {
             print_element_name(ps, node, total, used);
             write(ps, ":");
@@ -637,7 +638,7 @@ public class JsonPrinter extends XMQPrinter
             write(ps, "\"\"");
             ps.last_char = '"';
         }
-        else if (has_attributes(node))
+        else if (has_attr_other_than_AS_(node))
         {
             write(ps, "{");
             ps.last_char = '{';

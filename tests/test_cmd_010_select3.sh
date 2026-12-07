@@ -37,14 +37,30 @@ check()
 }
 
 echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
+echo '<r xmlns:p="urn:p"/>' > $OUTPUT/ns.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
 
 check "not implemented yet" 1 'xmq: select3 does not implement the function fn:transform#1 yet' \
       $OUTPUT/doc.xml select3 'transform(map{})' to-xml
 
-check "a map in the result" 1 'xmq: select3 cannot put a map in the result' \
-      $OUTPUT/doc.xml select3 'map { 1: 2 }' to-xml
+check "a map in the result" 0 '{"a":[1,"x"],"b c":"1"}' \
+      $OUTPUT/doc.xml select3 "map { 'a': [1, 'x'], 'b c': '1' }" to-json
+
+check "a function in the result" 1 'xmq: select3 cannot put a function in the result' \
+      $OUTPUT/doc.xml select3 'abs#1' to-xml
+
+check "param and stringparam" 0 "42 it's" \
+      $OUTPUT/doc.xml select3 --param=n=41 "--stringparam=s=it's" '$n + 1, $s' to-text
+
+check "param with a prefix of the root element" 0 '3' \
+      $OUTPUT/ns.xml select3 --param=p:v='(1,2)' 'sum($p:v)' to-text
+
+check "param with an undeclared prefix" 1 'xmq: the prefix of the parameter q:v is not declared on the root element' \
+      $OUTPUT/doc.xml select3 --param=q:v=1 '1' to-text
+
+check "param that is not an expression" 1 'XPath error : XPST0003 the value of the variable $v: no alternative of ws matches, found '"'"')'"'"'' \
+      $OUTPUT/doc.xml select3 --param=v=')' '$v' to-text
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
 //x ]
@@ -55,7 +71,7 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
     ^' $OUTPUT/doc.xml select3 '1 +
   * ]' to-xml
 
-check "help" 0 'Usage: xmq <input> select3 <xpath>
+check "help" 0 'Usage: xmq <input> select3 <xpath> [options]
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
 document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
 atomic types, cast, castable, instance of, treat, the xs: constructor functions,
@@ -63,13 +79,17 @@ for, let, some, every and if work, with the F&O 3.1 functions on sequences, stri
 (with regex), numbers, math, aggregates, QNames, nodes, dates, times and
 durations, and format-number, format-integer and format-date/time (English).
 Inline functions, function references, maps, arrays, the lookup ? and the map,
-array and higher order functions work, but the result cannot hold a map, an
-array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,
-doc, collection, unparsed-text, parse-xml, the uri functions, the environment
-variables and random-number-generator work; documents and texts are read from
-local files, the static base URI is the current directory. Normalize-unicode
-works (NFC, NFD, NFKC and NFKD); transform and load-xquery-module give
-"select3 does not implement ... yet".' help select3
+array and higher order functions work. A map or an array in the result becomes
+elements as when json is read (to-json prints it as json), a function is an error.
+Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,
+unparsed-text, parse-xml, the uri functions, the environment variables and
+random-number-generator work; documents and texts are read from local files, the
+static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC
+and NFKD); transform and load-xquery-module give "select3 does not implement ...
+yet".
+Options:
+  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.
+  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.' help select3
 
 if [ "$FAILED" = "0" ]
 then

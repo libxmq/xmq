@@ -74,8 +74,6 @@ void json_print_key_node(XMQPrintState *ps, XMQNode *container, XMQNode *node, s
 
 void json_check_comma(XMQPrintState *ps);
 void json_print_comma(XMQPrintState *ps);
-bool json_is_number(const char *start);
-bool json_is_keyword(const char *start);
 void json_print_leaf_node(XMQPrintState *ps, XMQNode *container, XMQNode *node, size_t total, size_t used);
 
 void trim_index_suffix(const char *key_start, const char **stop);
@@ -1680,7 +1678,8 @@ void json_print_leaf_node(XMQPrintState *ps,
 
     if (name)
     {
-        if (!(name[0] == '_' && name[1] == 0))
+        // The anonymous _ has no key, unless the key is in its attribute _ (_(_='a b')).
+        if (!(name[0] == '_' && name[1] == 0) || xml_get_attribute(node, "_"))
         {
             json_print_element_name(ps, container, node, total, used);
             write(writer_state, ":", NULL);
@@ -1701,7 +1700,7 @@ void json_print_leaf_node(XMQPrintState *ps,
     }
     else
     {
-        if (xml_first_attribute(node))
+        if (has_attr_other_than_AS_(node))
         {
             write(writer_state, "{", NULL);
             ps->last_char = '{';

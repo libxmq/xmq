@@ -904,6 +904,72 @@ static bool load_entity_text_file(XMQCliCommand *command, const char *file)
     return true;
 }
 
+/** Parse --param=NAME=VALUE (an XPath expression) or --stringparam=NAME=VALUE (a string)
+    of transform or select3 into command->xslt_params. A string becomes a quoted literal: for
+    XPath 1.0 in the quote it does not contain (not both), for XPath 3.1 in ' with ''. */
+static bool parse_param_option(XMQCliCommand *command, const char *arg, bool xpath31)
+{
+    size_t offset = (arg[2] == 's')?14:8;
+
+    if (!command->xslt_params)
+    {
+        command->xslt_params = hashmap_create(64);
+    }
+
+    // Start of key in key=value
+    const char *s = arg+offset;
+    // Find start of value
+    const char *p = strchr(s, '=');
+    if (p == NULL)
+    {
+        fprintf(stderr, "Invalid: %s\nUsage: %s=key=value\n", arg, offset == 8 ? "--param" : "--stringparam");
+        return false;
+    }
+    char *key = strndup(s, p-s);
+    char *val = NULL;
+    if (offset == 8)
+    {
+        val = strdup(p+1);
+    }
+    else if (xpath31)
+    {
+        size_t len = strlen(p+1);
+        val = (char*)malloc(2*len+3);
+        size_t o = 0;
+        val[o++] = '\'';
+        for (const char *q = p+1; *q; q++)
+        {
+            if (*q == '\'') val[o++] = '\'';
+            val[o++] = *q;
+        }
+        val[o++] = '\'';
+        val[o] = 0;
+    }
+    else
+    {
+        const char *sq = strchr(p+1, '\'');
+        const char *dq = strchr(p+1, '"');
+        if (sq && dq)
+        {
+            fprintf(stderr, "Invalid: %s\nA string param cannot contain both single and double quotes.\n", arg);
+            free(key);
+            return false;
+        }
+        char q = sq?'"':'\'';
+        size_t len = strlen(p+1);
+        val = malloc(1+2+len);
+        val[0] = q;
+        val[1+len] = q;
+        val[2+len] = 0;
+        memcpy(val+1, p+1, len);
+    }
+    void *old = hashmap_get(command->xslt_params, key);
+    if (old) free(old);
+    hashmap_put(command->xslt_params, key, val);
+    free(key);
+    return true;
+}
+
 bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
 {
     if (!arg) return false;
@@ -1146,6 +1212,12 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
     }
 
+    if (group == XMQ_CLI_CMD_GROUP_XPATH && command->cmd == XMQ_CLI_CMD_SELECT3 &&
+        (!strncmp(arg, "--stringparam=", 14) || !strncmp(arg, "--param=", 8)))
+    {
+        return parse_param_option(command, arg, true);
+    }
+
     if (group == XMQ_CLI_CMD_GROUP_XPATH && !is_option)
     {
         if (command->xpath == NULL)
@@ -1227,51 +1299,9 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
 
     if (group == XMQ_CLI_CMD_GROUP_TRANSFORM)
     {
-        if (!strncmp(arg, "--stringparam=", 14) ||
-            !strncmp(arg, "--param=", 8))
+        if (!strncmp(arg, "--stringparam=", 14) || !strncmp(arg, "--param=", 8))
         {
-            size_t offset = (arg[2] == 's')?14:8;
-
-            if (!command->xslt_params)
-            {
-                command->xslt_params = hashmap_create(64);
-            }
-
-            // Start of key in key=value
-            const char *s = arg+offset;
-            // Find start of value
-            const char *p = strchr(s, '=');
-            if (p == NULL)
-            {
-                fprintf(stderr, "Invalid: %s\nUsage: --stringparam=key=value\n", arg);
-                return false;
-            }
-            char *key = strndup(s, p-s);
-            char *val = NULL;
-            if (offset == 8)
-            {
-                val = strdup(p+1);
-            }
-            else
-            {
-                const char *sq = strchr(p+1, '\'');
-                const char *dq = strchr(p+1, '"');
-                if (sq && dq)
-                {
-                    fprintf(stderr, "Invalid: %s\nA string param cannot contain both single and double quotes.\n", arg);
-                    return false;
-                }
-                char q = sq?'"':'\'';
-                size_t len = strlen(p+1);
-                val = malloc(1+2+len);
-                val[0] = q;
-                val[1+len] = q;
-                val[2+len] = 0;
-                memcpy(val+1, p+1, len);
-            }
-            hashmap_put(command->xslt_params, key, val);
-            free(key);
-            return true;
+            return parse_param_option(command, arg, false);
         }
         if (!is_option && command->xslt == NULL)
         {
@@ -3390,6 +3420,58 @@ bool cmd_select3(XMQCliCommand *command)
     memset(&settings, 0, sizeof(settings));
     settings.namespaces = namespaces;
     settings.num_namespaces = num_namespaces;
+    // A map or an array in the result becomes elements in the json mapping (D90).
+    settings.maps_as_elements = true;
+
+    // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
+    // (D89), NAME is local or prefix:local with a prefix declared on the root element.
+    Xp3Variable variables[64];
+    size_t num_variables = 0;
+    char *variable_names[64];
+    if (command->xslt_params)
+    {
+        HashMapIterator *it = hashmap_iterate(command->xslt_params);
+        const char *key;
+        void *val;
+        bool ok = true;
+        while (ok && hashmap_next_key_value(it, &key, &val))
+        {
+            if (num_variables == 64)
+            {
+                fprintf(stderr, "xmq: select3 takes at most 64 parameters\n");
+                ok = false;
+                break;
+            }
+            char *name = strdup(key);
+            variable_names[num_variables] = name;
+            Xp3Variable *v = &variables[num_variables++];
+            memset(v, 0, sizeof(*v));
+            v->select = (const char*)val;
+            char *colon = strchr(name, ':');
+            v->local = colon ? colon + 1 : name;
+            if (colon)
+            {
+                *colon = 0;
+                for (size_t i = 0; i < num_namespaces && !v->uri; i++)
+                {
+                    if (!strcmp(namespaces[i].prefix, name)) v->uri = namespaces[i].uri;
+                }
+                if (!v->uri)
+                {
+                    fprintf(stderr, "xmq: the prefix of the parameter %s is not declared on the root element\n", key);
+                    ok = false;
+                }
+            }
+        }
+        hashmap_free_iterator(it);
+        if (!ok)
+        {
+            for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
+            return false;
+        }
+        settings.variables = variables;
+        settings.num_variables = num_variables;
+    }
 
     // The static base URI is the current directory, as for an expression of the command
     // line in Saxon, and the input document has the URI of its file.
@@ -3412,6 +3494,7 @@ bool cmd_select3(XMQCliCommand *command)
 
     Xp3Error error;
     Xp3Result *result = xp3_evaluate(xpath, xml_dom_document(doc), &settings, &error);
+    for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
     if (!result)
     {
         if (error.not_implemented)
@@ -3438,15 +3521,12 @@ bool cmd_select3(XMQCliCommand *command)
         return false;
     }
 
-    // A map, an array or a function has no place in a document.
+    // A function has no place in a document (maps and arrays are elements, see above).
     for (size_t i = 0; i < xp3_result_size(result); i++)
     {
-        const char *type = xp3_result_type(result, i);
-        const char *what = !strcmp(type, "map(*)") ? "a map" : !strcmp(type, "array(*)") ? "an array" :
-                           !strcmp(type, "function(*)") ? "a function" : NULL;
-        if (what)
+        if (!xp3_result_node(result, i) && !strcmp(xp3_result_type(result, i), "function(*)"))
         {
-            fprintf(stderr, "xmq: select3 cannot put %s in the result\n", what);
+            fprintf(stderr, "xmq: select3 cannot put a function in the result\n");
             xp3_result_free(result);
             return false;
         }
@@ -4440,7 +4520,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_SELECT3:
         printf(
-            "Usage: xmq <input> select3 <xpath>\n"
+            "Usage: xmq <input> select3 <xpath> [options]\n"
             "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
             "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
@@ -4448,13 +4528,17 @@ void print_command_help(XMQCliCmd c)
             "(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
             "durations, and format-number, format-integer and format-date/time (English).\n"
             "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
-            "array and higher order functions work, but the result cannot hold a map, an\n"
-            "array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,\n"
-            "doc, collection, unparsed-text, parse-xml, the uri functions, the environment\n"
-            "variables and random-number-generator work; documents and texts are read from\n"
-            "local files, the static base URI is the current directory. Normalize-unicode\n"
-            "works (NFC, NFD, NFKC and NFKD); transform and load-xquery-module give\n"
-            "\"select3 does not implement ... yet\".\n");
+            "array and higher order functions work. A map or an array in the result becomes\n"
+            "elements as when json is read (to-json prints it as json), a function is an error.\n"
+            "Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,\n"
+            "unparsed-text, parse-xml, the uri functions, the environment variables and\n"
+            "random-number-generator work; documents and texts are read from local files, the\n"
+            "static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\n"
+            "and NFKD); transform and load-xquery-module give \"select3 does not implement ...\n"
+            "yet\".\n"
+            "Options:\n"
+            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(

@@ -526,12 +526,14 @@ time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
 
 `select3` (XPath 3.1) puts its result into the DOM, where every value becomes
 untyped text: `xs:integer` 3 and `xs:string` "3" give the same text node, and the date
-in `xs:date('2020-01-01')` loses its type. Maps, arrays and function items have no
-DOM form at all, so they are an error in the result (they work inside the expression):
+in `xs:date('2020-01-01')` loses its type. Maps and arrays become the json mapping of
+xmq (D90), which keeps only json's string, number, boolean and null, and keys become
+strings; function items have no DOM form at all, so they are an error in the result:
 
 ```
 xmq foo.xml select3 "(3, '3', xs:date('2020-01-01'))"      # 3 3 2020-01-01
-xmq foo.xml select3 "map{'k':[1,'x']}"                     # xmq: select3 cannot put a map in the result
+xmq foo.xml select3 "map{1:'a','1':'b'}" to-json           # {"1":"a","1":"b"}
+xmq foo.xml select3 "abs#1"                                # xmq: select3 cannot put a function in the result
 ```
 
 Consider an option, eg `--add-types`, that wraps each item of the result sequence in
@@ -540,6 +542,18 @@ attribute, text, comment, pi, document, map with its entries, array with its mem
 function) and gives an atomic value its type in an `xsi:type` attribute, eg
 `atomic-value(xsi:type = xs:date) = 2020-01-01`. Map keys keep their type, so the keys 1
 and '1' stay apart.
+
+## The json key _ is printed as ""
+
+The json reader turns the key `_` into an element `_`, which the json printer takes for
+an anonymous object or value, so the key comes back empty (in C and Java):
+
+```
+echo '{"_":1}' | xmq - to-json
+{"":1}
+```
+
+A fix would read the key `_` as `_(_=_)`, which the printer already writes as `"_"`.
 
 ## The syntax errors of select3 name grammar rules
 
@@ -580,20 +594,6 @@ Saxon gives 0. 106 cases of the QT3 suite fail on this (tests/qt3/known_failures
 the group "The UCA collation"). The UCA needs the Unicode collation element table
 (allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
 alternate...; the fallback=yes parameter would allow a simpler approximation.
-
-## The external variables of select3 have no command line option
-
-`xp3_evaluate` binds external variables from `Xp3Settings.variables` (a name and an XPath
-expression that is evaluated without a context item, decision D83, or a node), and the
-QT3 runner fills them from `param` and from a `source` with a role like `$doc1`. But the
-command line has no way to set one, so a variable is still XPST0008 there:
-
-```
-xmq -i 'r' select3 '$d'
-XPath error : XPST0008 the variable $d is not declared
-```
-
-An option such as `select3 --var name=expression` would fill the list.
 
 ## The formatting functions of select3 know only English
 

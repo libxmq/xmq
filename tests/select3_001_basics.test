@@ -131,7 +131,7 @@ Q{urn:x}f(1)
 transform(map{})
 => ERROR xmq: select3 does not implement the function fn:transform#1 yet
 map { 1: 2 }
-=> ERROR xmq: select3 cannot put a map in the result
+=> _{_(_=1)=2}
 "a b" cast as xs:NMTOKENS
 => 'a' ' b'
 () and (for $x in 1 return $x)

@@ -143,6 +143,14 @@ typedef struct Xp3Settings
     /** The static base URI, an absolute URI, or NULL for none. Relative URIs of fn:doc,
         fn:unparsed-text, fn:json-doc and fn:resolve-uri are resolved against it. */
     const char *base_uri;
+    /** A map or an array in the result becomes an element in the json mapping of xmq (D17,
+        D19): a map is the element _ with one element per key (named by the key, or
+        _(_=key) when the key is not an NCName or is _), an array _(A) with a _
+        per member. A value is text (a string that looks like a json number, true, false or
+        null gets the attribute S), the empty sequence null, several items an array, an
+        element node a copy. A function item in it is the error SERE0021. xp3_result_node
+        returns the element, xp3_result_type still map(*) or array(*). */
+    bool maps_as_elements;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

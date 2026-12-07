@@ -299,7 +299,7 @@ Invoked without an expression the document is passed through unmodified.
 Keep only the node(s) matching the xpath expression (XPath 1.0).
 
 .TP
-.BR "select3" " xpath-expression"
+.BR "select3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
 Select with an XPath 3.1 expression, with the document as context item. The result
 is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
@@ -312,7 +312,11 @@ and durations, and the formatting functions format-number, format-integer, forma
 format-time and format-dateTime (in English, other languages fall back to it). Inline
 functions, function references, partial application, \fB=>\fP,
 maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
-work, but the result cannot hold a map, an array or a function item. The json functions
+work. A map or an array in the result becomes elements as when json is read (a map is
+\fB_\fP with an element per key, an array \fB_(A)\fP), so \fBto-json\fP prints it as json; a
+function item in the result is an error. The options \fB--param=NAME=VALUE\fP and
+\fB--stringparam=NAME=VALUE\fP bind the external variable \fB$NAME\fP to an XPath 3.1
+expression or to a string, NAME can have a prefix declared on the root element. The json functions
 parse-json, json-doc, json-to-xml and xml-to-json work,
 and serialize with the methods xml, xhtml, html, text, json and adaptive (the
 normalization forms none, NFC, NFD, NFKC and NFKD). The functions doc, doc-available, collection, uri-collection,

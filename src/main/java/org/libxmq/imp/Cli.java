@@ -506,7 +506,7 @@ final class Cli
             + "and an unnamed root is named with the --root=<name>\n"
             + "option if given, or after the input file name if not.\n";
         case "XMQ_CLI_CMD_SELECT3" ->
-            "Usage: xmq <input> select3 <xpath>\n"
+            "Usage: xmq <input> select3 <xpath> [options]\n"
             + "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
             + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             + "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
@@ -514,13 +514,17 @@ final class Cli
             + "(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
             + "durations, and format-number, format-integer and format-date/time (English).\n"
             + "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
-            + "array and higher order functions work, but the result cannot hold a map, an\n"
-            + "array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,\n"
-            + "doc, collection, unparsed-text, parse-xml, the uri functions, the environment\n"
-            + "variables and random-number-generator work; documents and texts are read from\n"
-            + "local files, the static base URI is the current directory. Normalize-unicode\n"
-            + "works (NFC, NFD, NFKC and NFKD); transform and load-xquery-module give\n"
-            + "\"select3 does not implement ... yet\".\n";
+            + "array and higher order functions work. A map or an array in the result becomes\n"
+            + "elements as when json is read (to-json prints it as json), a function is an error.\n"
+            + "Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,\n"
+            + "unparsed-text, parse-xml, the uri functions, the environment variables and\n"
+            + "random-number-generator work; documents and texts are read from local files, the\n"
+            + "static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\n"
+            + "and NFKD); transform and load-xquery-module give \"select3 does not implement ...\n"
+            + "yet\".\n"
+            + "Options:\n"
+            + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
+            + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";
