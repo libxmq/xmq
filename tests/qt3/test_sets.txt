@@ -260,6 +260,7 @@ prod-MapConstructor
 prod-MapTest
 prod-NamedFunctionRef
 misc-HigherOrderFunctions
+misc-UCACollation
 fn-matches
 fn-matches.re
 fn-replace

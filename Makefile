@@ -533,6 +533,11 @@ test_saxon: release
 test_normalization:
 	@./tests/test_normalization.sh build/test_output/normalization
 
+# The UCA collation of select3 against CollationTest_*_SHORT.txt, needs
+# 3rdparty/fetch_and_build.sh ucd, optional dev test.
+test_collation:
+	@./tests/test_collation.sh build/test_output/collation
+
 testdiff:
 	@echo "Running differential tests against libxml2"
 	@./tests/xml_diff/run.sh build/xml_diff

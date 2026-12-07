@@ -442,3 +442,8 @@ As for transform, `--param=NAME=VALUE` binds `$NAME` to an XPath 3.1 expression 
 
 They become the elements that reading json gives (D17, D19), so to-json prints json: a key
 that is no NCName goes in `_(_=key)`, several items make an array, a function is an error.
+
+## D91 2026-12-07 The UCA collation of select3 is the DUCET without tailorings
+
+Tables generated from allkeys.txt of UCA 15.1, conformance with CollationTest; every language
+is the root, the text is always NFD, and a match covers whole characters and contractions.

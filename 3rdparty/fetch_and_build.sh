@@ -8,7 +8,7 @@ then
     echo "fetch_and_build.sh rail         (the railroad diagrams of doc/xmq.tex, needs bison and flex)"
     echo "fetch_and_build.sh qt3tests     (the W3C XPath and XQuery test suite, for XPath 3.1)"
     echo "fetch_and_build.sh qtspecs      (the F&O 3.1 function catalog, for scripts/generate_xml_xpath31_signatures.py)"
-    echo "fetch_and_build.sh ucd          (the Unicode 15.1 data, for scripts/generate_xml_xpath31_normalize_tables.py)"
+    echo "fetch_and_build.sh ucd          (the Unicode 15.1 data and DUCET, for the normalize and collation generators)"
     exit 0
 fi
 
@@ -138,15 +138,29 @@ fi
 
 if [ "$1" = "ucd" ]
 then
-    # The Unicode Character Database 15.1.0 files of the normalization forms, and the
-    # conformance test NormalizationTest.txt, only data, nothing to build.
+    # The Unicode Character Database 15.1.0 files of the normalization forms and of the
+    # collation (DUCET allkeys.txt of UCA 15.1.0), and the conformance tests
+    # NormalizationTest.txt and CollationTest_*_SHORT.txt, only data, nothing to build.
     mkdir -p ucd
-    for f in UnicodeData.txt CompositionExclusions.txt NormalizationTest.txt
+    for f in UnicodeData.txt CompositionExclusions.txt NormalizationTest.txt PropList.txt
     do
         if [ ! -f ucd/$f ]; then
             echo Fetching $f
             curl -fsSL -o ucd/$f https://www.unicode.org/Public/15.1.0/ucd/$f || exit 1
         fi
     done
+    if [ ! -f ucd/allkeys.txt ]; then
+        echo Fetching allkeys.txt
+        curl -fsSL -o ucd/allkeys.txt https://www.unicode.org/Public/UCA/15.1.0/allkeys.txt || exit 1
+    fi
+    if [ ! -f ucd/CollationTest_SHIFTED_SHORT.txt ]; then
+        echo Fetching CollationTest.zip
+        rm -rf ucd/collationtest
+        mkdir -p ucd/collationtest
+        curl -fsSL -o ucd/collationtest/CollationTest.zip https://www.unicode.org/Public/UCA/15.1.0/CollationTest.zip || exit 1
+        (cd ucd/collationtest && unzip -q CollationTest.zip) || exit 1
+        mv ucd/collationtest/CollationTest/CollationTest_SHIFTED_SHORT.txt ucd/collationtest/CollationTest/CollationTest_NON_IGNORABLE_SHORT.txt ucd/ || exit 1
+        rm -rf ucd/collationtest
+    fi
     exit 0
 fi

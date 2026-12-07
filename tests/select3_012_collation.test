@@ -1,0 +1,58 @@
+INPUT
+<r/>
+END
+# The examples of F&O 3.1: the minimal match of substring-before and substring-after.
+substring-before('abc--d-e-fghi', '--d-e-', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary'), substring-before('a*b*c*d*e*f*g*h*i*', '***cde', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary')
+=> 'abc--' ' a*b*'
+substring-after('abc--d-e-fghi', '--d-e-', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary'), substring-after('a*b*c*d*e*f*g*h*i*', '***cde***', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary')
+=> '-fghi' ' *f*g*h*i*'
+# A text of ignorable units matches at the start, ends-with matches at the end.
+substring-before('abc', '--', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), substring-after('abc', '--', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), starts-with('-abc', 'abc', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), ends-with('abc-', 'BC', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;strength=secondary')
+=> '' ' abc' ' true' ' true'
+# The strengths: case is tertiary, accents are secondary.
+for $s in ('primary', 'secondary', 'tertiary', '4', 'identical') return compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?strength=' || $s) || compare('a', 'á', 'http://www.w3.org/2013/collation/UCA?strength=' || $s)
+=> '00' ' 0-1' ' -1-1' ' -1-1' ' -1-1'
+# The identical level compares the NFD, so canonically equivalent texts are equal.
+compare(codepoints-to-string(233), codepoints-to-string((101, 769)), 'http://www.w3.org/2013/collation/UCA?strength=identical'), compare('a', 'b')
+=> '0' ' -1'
+# caseFirst and caseLevel.
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?caseFirst=upper'), compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?caseFirst=lower'), compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?strength=primary;caseLevel=yes'), compare('a', 'á', 'http://www.w3.org/2013/collation/UCA?strength=primary;caseLevel=yes')
+=> '1' ' -1' ' -1' ' 0'
+# numeric=yes collates a run of digits as its number.
+sort(('x10', 'x9', 'x100', 'x1'), 'http://www.w3.org/2013/collation/UCA?numeric=yes'), '|', sort(('x10', 'x9', 'x100', 'x1'), 'http://www.w3.org/2013/collation/UCA')
+=> 'x1' ' x9' ' x10' ' x100' ' |' ' x1' ' x10' ' x100' ' x9'
+# alternate and maxVariable: punctuation is ignorable when shifted, unless maxVariable is space.
+compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;strength=quaternary'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;maxVariable=space')
+=> '-1' ' 0' ' -1' ' -1'
+# backwards=yes compares the accents from the end (French).
+sort(('côté', 'coté', 'côte', 'cote'), 'http://www.w3.org/2013/collation/UCA'), '|', sort(('côté', 'coté', 'côte', 'cote'), 'http://www.w3.org/2013/collation/UCA?backwards=yes')
+=> 'cote' ' coté' ' côte' ' côté' ' |' ' cote' ' côte' ' coté' ' côté'
+# An expansion is not split: the ligature ﬁ is the units of f and i.
+contains('ﬁx', 'ﬁ', 'http://www.w3.org/2013/collation/UCA?strength=primary'), contains('ﬁx', 'fi', 'http://www.w3.org/2013/collation/UCA?strength=primary'), contains('ﬁx', 'f', 'http://www.w3.org/2013/collation/UCA?strength=primary')
+=> 'true' ' true' ' false'
+# The collation in the other functions.
+index-of(('a', 'B', 'A'), 'a', 'http://www.w3.org/2013/collation/UCA?strength=secondary'), distinct-values(('a', 'A', 'á'), 'http://www.w3.org/2013/collation/UCA?strength=secondary'), deep-equal(['Ab', map{'k': 'C'}], ['aB', map{'k': 'c'}], 'http://www.w3.org/2013/collation/UCA?strength=primary'), contains-token('red Green', 'GREEN', 'http://www.w3.org/2013/collation/UCA?strength=primary')
+=> '1' ' 3' ' a' ' á' ' true' ' true'
+min(('b', 'A', 'a'), 'http://www.w3.org/2013/collation/UCA'), max(('b', 'B', 'a'), 'http://www.w3.org/2013/collation/UCA'), min(('b', 'A', 'a')), array:sort(['b', 'C', 'a'], 'http://www.w3.org/2013/collation/UCA')
+=> 'a' ' B' ' A'_(A){_=a _=b _=C}
+collation-key('abc', 'http://www.w3.org/2013/collation/UCA?strength=primary') eq collation-key('ABC', 'http://www.w3.org/2013/collation/UCA?strength=primary'), collation-key('a', 'http://www.w3.org/2013/collation/UCA') lt collation-key('B', 'http://www.w3.org/2013/collation/UCA'), collation-key('a') lt collation-key('B')
+=> 'true' ' true' ' false'
+# Code points without a weight in the table get implicit weights: ideographs after letters.
+sort(('丁', '一', 'b', 'a'), 'http://www.w3.org/2013/collation/UCA')
+=> 'a' ' b' ' 一' ' 丁'
+# The HTML ASCII case insensitive collation folds only A-Z.
+compare('ABC', 'abc', 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'), compare('Ä', 'ä', 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'), substring-after('xABy', 'ab', 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive')
+=> '0' ' -1' ' y'
+# An unknown or unsupported parameter is ignored with fallback=yes (the default), an error with fallback=no.
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=de;strength=primary;foo=bar;version=1.0')
+=> '0'
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=en;fallback=no;strength=primary;version=15.1.0')
+=> '0'
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?fallback=no;foo=bar')
+=> ERROR XPath error : FOCH0002 select3 does not support foo=bar in the collation http://www.w3.org/2013/collation/UCA?fallback=no;foo=bar
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=de;fallback=no')
+=> ERROR XPath error : FOCH0002 select3 does not support lang=de in the collation http://www.w3.org/2013/collation/UCA?lang=de;fallback=no
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?strength=quinary;fallback=no')
+=> ERROR XPath error : FOCH0002 select3 does not support strength=quinary in the collation http://www.w3.org/2013/collation/UCA?strength=quinary;fallback=no
+compare('a', 'A', 'http://www.w3.org/2013/collation/UCAX')
+=> ERROR XPath error : FOCH0002 select3 does not support the collation http://www.w3.org/2013/collation/UCAX

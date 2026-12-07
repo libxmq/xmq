@@ -576,24 +576,29 @@ position (not the last rule tried), skip hidden helper rules such as `ws` when r
 and let a grammar give a rule a readable name. Improve the generators first, then the
 `select3` message; Saxon's messages for the same inputs are a reference.
 
-## select3 has only the codepoint collation
+## The UCA collation of select3 has no tailorings
 
-The functions of `select3` that take a collation (compare, contains, starts-with,
-ends-with, substring-before, substring-after, distinct-values, index-of, deep-equal,
-min, max, collation-key, contains-token) accept only the Unicode codepoint collation
-`http://www.w3.org/2005/xpath-functions/collation/codepoint`. Any other URI is the error
-FOCH0002, also the UCA collation `http://www.w3.org/2013/collation/UCA?...` that XPath 3.1
-asks every implementation to recognize:
+The UCA collation uses the DUCET of UCA 15.1, so every language collates like the root:
+`lang` is accepted (fallback=yes) but changes nothing, and with fallback=no any language
+other than en, und or root is FOCH0002. In Swedish å, ä and ö sort after z:
 
 ```
-xmq -i 'r' select3 'compare("database", "DATABASE", "http://www.w3.org/2013/collation/UCA?lang=en;strength=primary")'
-XPath error : FOCH0002 select3 has only the codepoint collation, not http://www.w3.org/2013/collation/UCA?lang=en;strength=primary
+xmq -i r select3 "sort(('ö', 'z', 'a'), 'http://www.w3.org/2013/collation/UCA?lang=sv')" to-text
+a ö z
 ```
 
-Saxon gives 0. 106 cases of the QT3 suite fail on this (tests/qt3/known_failures.txt,
-the group "The UCA collation"). The UCA needs the Unicode collation element table
-(allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
-alternate...; the fallback=yes parameter would allow a simpler approximation.
+A fix would apply the CLDR tailorings (common/collation/*.xml) of the wanted languages on
+top of the table, and could use the CLDR root (allkeys_CLDR.txt), which ICU and Saxon use,
+instead of the DUCET.
+
+## The QT3 runner does not declare the collations of an environment
+
+79 QT3 cases are NOTIMPL "the environment element collation" (tests/qt3/known_failures.txt):
+their environment declares a collation, the test catalog's own
+`http://www.w3.org/2010/09/qt-fots-catalog/collation/caseblind`, html-ascii-case-insensitive
+or a UCA URI, sometimes with `default="true"`. select3 has no setting for the default
+collation of the static context: Xp3Settings would need one, and the runner would map
+caseblind to eg the UCA collation with strength=secondary.
 
 ## The formatting functions of select3 know only English
 

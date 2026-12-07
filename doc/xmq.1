@@ -326,10 +326,14 @@ available-environment-variables, default-language (en) and random-number-generat
 Documents and texts are read from local files (a relative path or a file: URI), there are
 no collections, and the static base URI is the current directory. The function
 normalize-unicode supports NFC, NFD, NFKC and NFKD (Unicode 15.1), not FULLY-NORMALIZED.
+The collations are the codepoint collation (the default), html-ascii-case-insensitive
+and the UCA collation \fBhttp://www.w3.org/2013/collation/UCA\fP with the DUCET of
+UCA 15.1 and all its parameters (strength, maxVariable, alternate, backwards, caseLevel,
+caseFirst, numeric, fallback), but no tailorings: every language collates like the root.
 The built-in functions have the signatures of F&O 3.1, which a function test such as
 \fBabs#1 instance of function(xs:integer) as xs:numeric?\fP compares. The functions
 transform and load-xquery-module are reported as not implemented. An xs:decimal or xs:integer has at
-most 38 digits, the only collation is the codepoint collation, years have at most nine
+most 38 digits, years have at most nine
 digits and seconds at most nine fraction digits. The implicit timezone is the local
 timezone, set by the environment variable TZ.
 

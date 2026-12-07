@@ -90,6 +90,8 @@ for cp in sorted(decomp):
         canon_off, canon_len = store(canon), len(canon)
     compat_off, compat_len = store(compat), len(compat)
     assert canon_len < 256 and compat_len < 256
+    # xp3_normalize_decompose promises at most XP3_NORMALIZE_MAX_CANONICAL code points.
+    assert canon_len <= 4
     entries.append((cp, canon_off, canon_len, compat_off, compat_len))
 
 compositions = []
@@ -200,6 +202,32 @@ static const Xp3NormDecomp *xp3_norm_find_decomp(uint32_t cp)
     }
     if (lo < XP3_NORM_COUNT(xp3_norm_decomp) && xp3_norm_decomp[lo].cp == cp) return &xp3_norm_decomp[lo];
     return NULL;
+}
+
+int xp3_normalize_class(uint32_t cp)
+{
+    return xp3_norm_class(cp);
+}
+
+size_t xp3_normalize_decompose(uint32_t cp, uint32_t *out)
+{
+    if (cp >= XP3_HANGUL_S && cp < XP3_HANGUL_S + XP3_HANGUL_SC)
+    {
+        uint32_t si = cp - XP3_HANGUL_S;
+        out[0] = XP3_HANGUL_L + si / XP3_HANGUL_NC;
+        out[1] = XP3_HANGUL_V + (si % XP3_HANGUL_NC) / XP3_HANGUL_TC;
+        if (si % XP3_HANGUL_TC == 0) return 2;
+        out[2] = XP3_HANGUL_T + si % XP3_HANGUL_TC;
+        return 3;
+    }
+    const Xp3NormDecomp *d = cp >= 0xA0 ? xp3_norm_find_decomp(cp) : NULL;
+    if (!d || !d->canon_len)
+    {
+        out[0] = cp;
+        return 1;
+    }
+    for (size_t i = 0; i < d->canon_len; i++) out[i] = xp3_norm_pool[d->canon_off + i];
+    return d->canon_len;
 }
 
 /* The primary composite of the pair, or 0. */

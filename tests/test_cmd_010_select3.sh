@@ -85,7 +85,8 @@ Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,
 unparsed-text, parse-xml, the uri functions, the environment variables and
 random-number-generator work; documents and texts are read from local files, the
 static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC
-and NFKD); transform and load-xquery-module give "select3 does not implement ...
+and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no
+tailorings); transform and load-xquery-module give "select3 does not implement ...
 yet".
 Options:
   --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.

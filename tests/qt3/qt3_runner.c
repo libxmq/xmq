@@ -204,7 +204,9 @@ static bool spec_includes_xp31(const char *value)
     schema awareness or static typing; fn:serialize. */
 static bool feature_supported(const char *f)
 {
-    return !strcmp(f, "higherOrderFunctions") || !strcmp(f, "serialization");
+    // The UCA collation has every parameter of F&O 3.1 (the root collation for every language).
+    return !strcmp(f, "higherOrderFunctions") || !strcmp(f, "serialization") ||
+        !strcmp(f, "simple-uca-fallback") || !strcmp(f, "advanced-uca-fallback");
 }
 
 /** Whether format-integer has the numbering sequence that starts with the first

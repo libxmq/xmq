@@ -144,6 +144,8 @@ do_part xml_xpath31_parser
 do_part xml_xpath31_decimal
 do_part xml_xpath31_case
 do_part xml_xpath31_normalize
+do_part xml_xpath31_collation_tables
+do_part xml_xpath31_collation
 do_part xml_xpath31_signatures
 do_part xml_xpath31_datetime
 do_part xml_xpath31_regex

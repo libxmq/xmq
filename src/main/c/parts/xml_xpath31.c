@@ -14,6 +14,7 @@
 #include"xml_xpath31_decimal.h"
 #include"xml_xpath31_case.h"
 #include"xml_xpath31_normalize.h"
+#include"xml_xpath31_collation.h"
 #include"xml_xpath31_signatures.h"
 #include"xml_xpath31_datetime.h"
 #include"xml_xpath31_regex.h"
@@ -473,6 +474,10 @@ typedef struct
 typedef struct
 {
     jmp_buf on_error;
+    // The collation of the string comparisons of xp3_compare_atomic, NULL for the codepoint
+    // collation. A function with a collation argument sets it around its comparisons only,
+    // never while it evaluates an expression.
+    const Xp3Collation *collation;
     Xp3Error *error;
     Xp3Block *blocks;
     const XmlXPathNamespace *namespaces;
@@ -3234,9 +3239,15 @@ static Xp3Seq xp3_eval_unary(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     2 for unordered (NaN). */
 static int xp3_compare_atomic(Xp3Ctx *c, Xp3Item x, Xp3Item y, int op)
 {
-    // Strings compare by codepoints, which is the byte order of UTF-8.
+    // Strings compare by codepoints, which is the byte order of UTF-8, or by the collation.
     if (xp3_is_stringlike(x.t) && xp3_is_stringlike(y.t))
     {
+        if (c->collation)
+        {
+            int r = xp3_collation_compare(c->collation, x.v.s, strlen(x.v.s), y.v.s, strlen(y.v.s));
+            if (r == -2) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+            return r;
+        }
         int r = strcmp(x.v.s, y.v.s);
         return r < 0 ? -1 : (r > 0 ? 1 : 0);
     }
@@ -3745,21 +3756,41 @@ static bool xp3_arg_double(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f, bool opt
     return true;
 }
 
-/** Argument i, when present, names the collation, only the codepoint collation exists. */
+/** Argument i, when present, names the collation (xml_xpath31_collation.h). Returns NULL for
+    the codepoint collation, which is also the default collation. */
 static bool xp3_uri_valid(const char *s);
 static bool xp3_uri_absolute(const char *s);
 static const char *xp3_uri_resolve(Xp3Ctx *c, const char *rel, const char *base);
 static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc);
 
-static void xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
+static const Xp3Collation *xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
 {
-    if (a->num_kids <= i) return;
+    if (a->num_kids <= i) return NULL;
     Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
     if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the collation of fn:%s is not one string", a->local);
     // A relative collation URI is resolved against the static base URI.
     const char *uri = s.it[0].v.s;
     if (!xp3_uri_absolute(uri) && c->base_uri && xp3_uri_valid(uri)) uri = xp3_uri_resolve(c, uri, c->base_uri);
-    if (strcmp(uri, XP3_CODEPOINT_COLLATION)) xp3_raise(c, "FOCH0002", "select3 has only the codepoint collation, not %s", s.it[0].v.s);
+    Xp3Collation *coll = (Xp3Collation*)xp3_alloc(c, sizeof(Xp3Collation));
+    char error[512];
+    if (!xp3_collation_parse(uri, coll, error, sizeof(error))) xp3_raise(c, "FOCH0002", "%s", error);
+    return coll->kind == XP3_COLLATION_KIND_CODEPOINT ? NULL : coll;
+}
+
+/** Find t in s with the collation (NULL for the codepoint collation), see xp3_collation_find. */
+static bool xp3_collation_match(Xp3Ctx *c, const Xp3Collation *coll, const char *s, const char *t,
+                                Xp3CollationMatch match, size_t *start, size_t *end)
+{
+    Xp3Collation codepoint;
+    if (!coll)
+    {
+        memset(&codepoint, 0, sizeof(codepoint));
+        codepoint.kind = XP3_COLLATION_KIND_CODEPOINT;
+        coll = &codepoint;
+    }
+    bool found = xp3_collation_find(coll, s, strlen(s), t, strlen(t), match, start, end);
+    if (!found && *start == SIZE_MAX && coll->kind == XP3_COLLATION_KIND_UCA) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+    return found;
 }
 
 /** fn:round of a double, half rounds towards positive infinity. */
@@ -4159,18 +4190,19 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
         Xp3Seq search = xp3_atomize(c, xp3_eval(c, a->kids[1], f));
         if (search.n != 1) xp3_raise(c, "XPTY0004", "argument 2 of fn:index-of is one atomic value, not %zu items", search.n);
-        xp3_arg_collation(c, a, 2, f);
+        c->collation = xp3_arg_collation(c, a, 2, f);
         Xp3Seq r = xp3_empty();
         for (size_t i = 0; i < s.n; i++)
         {
             if (xp3_atomic_equal(c, s.it[i], search.it[0], false)) xp3_seq_push(c, &r, xp3_integer_item((int64_t)i + 1));
         }
+        c->collation = NULL;
         return r;
     }
     case XP3_FN_DISTINCT_VALUES:
     {
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
-        xp3_arg_collation(c, a, 1, f);
+        c->collation = xp3_arg_collation(c, a, 1, f);
         Xp3Seq r = xp3_empty();
         for (size_t i = 0; i < s.n; i++)
         {
@@ -4178,6 +4210,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             for (size_t j = 0; j < r.n && !seen; j++) seen = xp3_atomic_equal(c, s.it[i], r.it[j], true);
             if (!seen) xp3_seq_push(c, &r, s.it[i]);
         }
+        c->collation = NULL;
         return r;
     }
     case XP3_FN_ZERO_OR_ONE:
@@ -4207,8 +4240,10 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     {
         Xp3Seq x = xp3_eval(c, a->kids[0], f);
         Xp3Seq y = xp3_eval(c, a->kids[1], f);
-        xp3_arg_collation(c, a, 2, f);
-        return xp3_seq1(c, xp3_boolean_item(xp3_deep_equal(c, x, y)));
+        c->collation = xp3_arg_collation(c, a, 2, f);
+        bool r = xp3_deep_equal(c, x, y);
+        c->collation = NULL;
+        return xp3_seq1(c, xp3_boolean_item(r));
     }
     }
     return xp3_empty();
@@ -4483,14 +4518,21 @@ static bool xp3_html_uri_allowed(int ch)
 }
 
 /** Whether the whitespace separated tokens of s contain token. */
-static bool xp3_has_token(const char *s, const char *token, size_t tn)
+static bool xp3_has_token(Xp3Ctx *c, const Xp3Collation *coll, const char *s, const char *token, size_t tn)
 {
     while (*s)
     {
         while (xp3_is_ws(*s)) s++;
         const char *start = s;
         while (*s && !xp3_is_ws(*s)) s++;
-        if ((size_t)(s - start) == tn && tn && !memcmp(start, token, tn)) return true;
+        if (!tn || s == start) continue;
+        if (coll)
+        {
+            int r = xp3_collation_compare(coll, start, (size_t)(s - start), token, tn);
+            if (r == -2) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+            if (r == 0) return true;
+        }
+        else if ((size_t)(s - start) == tn && !memcmp(start, token, tn)) return true;
     }
     return false;
 }
@@ -4553,10 +4595,15 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     {
         const char *x = xp3_arg_string_opt(c, a, 0, f);
         const char *y = xp3_arg_string_opt(c, a, 1, f);
-        if (a->op == XP3_FN_COMPARE) xp3_arg_collation(c, a, 2, f);
+        const Xp3Collation *coll = a->op == XP3_FN_COMPARE ? xp3_arg_collation(c, a, 2, f) : NULL;
         if (!x || !y) return xp3_empty();
         int r = strcmp(x, y);
         if (a->op == XP3_FN_CODEPOINT_EQUAL) return xp3_seq1(c, xp3_boolean_item(r == 0));
+        if (coll)
+        {
+            r = xp3_collation_compare(coll, x, strlen(x), y, strlen(y));
+            if (r == -2) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+        }
         return xp3_seq1(c, xp3_integer_item(r < 0 ? -1 : (r > 0 ? 1 : 0)));
     }
     case XP3_FN_CONCAT:
@@ -4618,9 +4665,16 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     {
         const char *s = xp3_arg_string(c, a, 0, f);
         const char *t = xp3_arg_string(c, a, 1, f);
-        xp3_arg_collation(c, a, 2, f);
+        const Xp3Collation *coll = xp3_arg_collation(c, a, 2, f);
         bool r;
-        if (a->op == XP3_FN_CONTAINS) r = strstr(s, t) != NULL;
+        if (coll)
+        {
+            size_t start, end;
+            Xp3CollationMatch m = a->op == XP3_FN_CONTAINS ? XP3_COLLATION_CONTAINS :
+                a->op == XP3_FN_STARTS_WITH ? XP3_COLLATION_STARTS_WITH : XP3_COLLATION_ENDS_WITH;
+            r = xp3_collation_match(c, coll, s, t, m, &start, &end);
+        }
+        else if (a->op == XP3_FN_CONTAINS) r = strstr(s, t) != NULL;
         else if (a->op == XP3_FN_STARTS_WITH) r = !strncmp(s, t, strlen(t));
         else r = xp3_ends_with(s, t);
         return xp3_seq1(c, xp3_boolean_item(r));
@@ -4630,17 +4684,17 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     {
         const char *s = xp3_arg_string(c, a, 0, f);
         const char *t = xp3_arg_string(c, a, 1, f);
-        xp3_arg_collation(c, a, 2, f);
-        const char *at = strstr(s, t);
-        if (!at) return xp3_string_result(c, "");
-        if (a->op == XP3_FN_SUBSTRING_BEFORE) return xp3_string_result(c, xp3_strndup(c, s, (size_t)(at - s)));
-        return xp3_string_result(c, at + strlen(t));
+        const Xp3Collation *coll = xp3_arg_collation(c, a, 2, f);
+        size_t start, end;
+        if (!xp3_collation_match(c, coll, s, t, XP3_COLLATION_CONTAINS, &start, &end)) return xp3_string_result(c, "");
+        if (a->op == XP3_FN_SUBSTRING_BEFORE) return xp3_string_result(c, xp3_strndup(c, s, start));
+        return xp3_string_result(c, s + end);
     }
     case XP3_FN_CONTAINS_TOKEN:
     {
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
         const char *token = xp3_arg_string_one(c, a, 1, f);
-        xp3_arg_collation(c, a, 2, f);
+        const Xp3Collation *coll = xp3_arg_collation(c, a, 2, f);
         while (xp3_is_ws(*token)) token++;
         size_t tn = strlen(token);
         while (tn && xp3_is_ws(token[tn-1])) tn--;
@@ -4648,7 +4702,7 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         for (size_t i = 0; i < s.n && !found; i++)
         {
             if (!xp3_is_stringlike(s.it[i].t)) xp3_raise(c, "XPTY0004", "argument 1 of fn:contains-token is xs:string*, not %s", xp3_type_name(s.it[i].t));
-            found = xp3_has_token(s.it[i].v.s, token, tn);
+            found = xp3_has_token(c, coll, s.it[i].v.s, token, tn);
         }
         return xp3_seq1(c, xp3_boolean_item(found));
     }
@@ -4663,11 +4717,22 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         // With the codepoint collation the UTF-8 bytes are a key: their order is the
         // order of the codepoints.
         const char *s = xp3_arg_string_one(c, a, 0, f);
-        xp3_arg_collation(c, a, 1, f);
+        const Xp3Collation *coll = xp3_arg_collation(c, a, 1, f);
         Xp3Item it;
         it.t = XP3_BASE64_BINARY;
         it.v.bin.bytes = (const unsigned char*)s;
         it.v.bin.len = strlen(s);
+        if (coll)
+        {
+            size_t len;
+            unsigned char *key = xp3_collation_key(coll, s, strlen(s), &len);
+            if (!key) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+            unsigned char *copy = (unsigned char*)xp3_alloc(c, len ? len : 1);
+            memcpy(copy, key, len);
+            free(key);
+            it.v.bin.bytes = copy;
+            it.v.bin.len = len;
+        }
         return xp3_seq1(c, it);
     }
     case XP3_FN_DEFAULT_COLLATION:
@@ -4818,7 +4883,7 @@ static int xp3_minmax_promotion(Xp3Ctx *c, Xp3Ast *a, Xp3Seq s)
 static Xp3Seq xp3_eval_minmax(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     Xp3Seq s = xp3_aggregate_values(c, a, f);
-    xp3_arg_collation(c, a, 1, f);
+    const Xp3Collation *coll = xp3_arg_collation(c, a, 1, f);
     if (s.n == 0) return s;
     int t = xp3_minmax_promotion(c, a, s);
     bool want_max = a->op == XP3_FN_MAX;
@@ -4831,7 +4896,9 @@ static Xp3Seq xp3_eval_minmax(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         if (i == 0) best = it;
         else
         {
+            c->collation = coll;
             int r = xp3_compare_atomic(c, it, best, XP3_OP_LT);
+            c->collation = NULL;
             if (want_max ? r == 1 : r == -1) best = it;
         }
     }
@@ -6284,7 +6351,8 @@ static void xp3_sort_by_keys(Xp3Ctx *c, size_t *order, Xp3Seq *keys, size_t n)
 static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values, size_t n)
 {
     // The collation is xs:string?, the empty sequence is the default collation.
-    if (a->num_kids > 1 && xp3_eval(c, a->kids[1], f).n) xp3_arg_collation(c, a, 1, f);
+    const Xp3Collation *coll = NULL;
+    if (a->num_kids > 1 && xp3_eval(c, a->kids[1], f).n) coll = xp3_arg_collation(c, a, 1, f);
     bool has_key = a->num_kids > 2;
     Xp3Item key = has_key ? xp3_arg_function(c, a, 2, f, 1) : xp3_boolean_item(false);
     Xp3Seq *keys = (Xp3Seq*)xp3_alloc(c, (n ? n : 1) * sizeof(Xp3Seq));
@@ -6294,7 +6362,9 @@ static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values,
         keys[i] = xp3_atomize(c, has_key ? xp3_call1(c, key, values[i]) : values[i]);
         order[i] = i;
     }
+    c->collation = coll;
     xp3_sort_by_keys(c, order, keys, n);
+    c->collation = NULL;
     return order;
 }
 

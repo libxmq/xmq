@@ -43,8 +43,10 @@
      default-language and random-number-generator. External variables, decimal formats,
      the static base URI, the resources, documents and collections come in
      Xp3Settings; the documents read only local files. The built-in functions have the
-     signatures of F&O 3.1 (xml_xpath31_signatures.h). Only the codepoint collation. A map, an array or a function in the result has the type map(*),
-     array(*) or function(*) and a canonical text (xp3_result_string).
+     signatures of F&O 3.1 (xml_xpath31_signatures.h). The collations are the codepoint,
+     the HTML ASCII case insensitive and the UCA collation (xml_xpath31_collation.h). A map,
+     an array or a function in the result has the type map(*), array(*) or function(*) and
+     a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
    it is evaluated, a function that F&O 3.1 does not define is the error XPST0017. Errors
