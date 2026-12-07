@@ -519,6 +519,11 @@ test_qt3: release
 test_saxon: release
 	@for x in $(TESTDIRS); do ./tests/test_saxon.sh $${x}release $${x}release/test_output/saxon || exit 1 ; done
 
+# The Unicode normalization forms of select3 against NormalizationTest.txt, needs
+# 3rdparty/fetch_and_build.sh ucd, optional dev test.
+test_normalization:
+	@./tests/test_normalization.sh build/test_output/normalization
+
 testdiff:
 	@echo "Running differential tests against libxml2"
 	@./tests/xml_diff/run.sh build/xml_diff

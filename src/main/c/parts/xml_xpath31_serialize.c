@@ -152,7 +152,8 @@ bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t err
     w.error = error;
     w.error_size = error_size;
     if (!xp3_ser_encoding_max(p->encoding)) return xp3_ser_fail(&w, "SESU0007", "the encoding %s is not supported", p->encoding);
-    if (p->normalization_form && strcmp(p->normalization_form, "none"))
+    const char *nf = p->normalization_form;
+    if (nf && strcmp(nf, "none") && strcmp(nf, "NFC") && strcmp(nf, "NFD") && strcmp(nf, "NFKC") && strcmp(nf, "NFKD"))
     {
         return xp3_ser_fail(&w, "SESU0011", "the normalization form %s is not supported", p->normalization_form);
     }

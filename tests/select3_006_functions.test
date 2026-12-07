@@ -132,7 +132,7 @@ function($x as xs:integer) as xs:string { "" } instance of function(xs:integer) 
 map { 1: "a" } instance of function(xs:integer) as xs:string?, [1] instance of function(xs:integer) as xs:integer, [1] instance of function(xs:string) as xs:integer
 => 'true' ' true' ' false'
 abs#1 instance of function(xs:integer) as xs:integer
-=> ERROR xmq: select3 does not implement the signature of fn:abs#1 yet
+=> 'false'
 (function($f as function(xs:integer) as xs:integer) { $f(2) })(function($x) { $x * 5 })
 => '10'
 # The result cannot hold a map, an array or a function.

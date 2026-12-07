@@ -519,7 +519,8 @@ final class Cli
             + "doc, collection, unparsed-text, parse-xml, the uri functions, the environment\n"
             + "variables and random-number-generator work; documents and texts are read from\n"
             + "local files, the static base URI is the current directory. Normalize-unicode\n"
-            + "gives \"select3 does not implement ... yet\".\n";
+            + "works (NFC, NFD, NFKC and NFKD); transform and load-xquery-module give\n"
+            + "\"select3 does not implement ... yet\".\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";

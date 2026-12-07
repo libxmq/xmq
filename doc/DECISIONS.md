@@ -422,3 +422,13 @@ collections of Xp3Settings, else local files; other schemes are FODC0002/FOUT117
 
 Xp3Settings.base_uri is the static base URI; the command line sets the file: URI of the
 current directory, as Saxon does. environment-variable reads the process environment.
+
+## D87 2026-12-07 The normalization tables of select3 come from the UCD files
+
+scripts/generate_xml_xpath31_normalize_tables.py reads UnicodeData.txt and
+CompositionExclusions.txt 15.1.0 from 3rdparty/ucd; NormalizationTest.txt checks the C code.
+
+## D88 2026-12-07 The signatures of the select3 built-in functions come from the F&O catalog
+
+scripts/generate_xml_xpath31_signatures.py turns function-catalog.xml of w3c/qtspecs into a
+table of sequence type texts, which select3 parses with its own grammar when needed.

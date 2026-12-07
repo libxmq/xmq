@@ -581,24 +581,6 @@ the group "The UCA collation"). The UCA needs the Unicode collation element tabl
 (allkeys.txt, about 2 MB) and the tailoring parameters strength, caseFirst, numeric,
 alternate...; the fallback=yes parameter would allow a simpler approximation.
 
-## The built-in functions of select3 have no signatures
-
-A typed function test, `function(T) as R`, needs the signature of the function item it
-tests. Inline functions, maps, arrays, constructor functions and partial applications of
-them have one, but the built-in functions of F&O have no parameter and result types in
-`xml_xpath31.c` (the function table holds only the names and arities), so testing one is
-reported as not implemented:
-
-```
-xmq -i 'r' select3 'abs#1 instance of function(xs:integer) as xs:integer'
-xmq: select3 does not implement the signature of fn:abs#1 yet
-```
-
-13 QT3 cases (tests/qt3/known_failures.txt, the group "Typed function tests"). A fix
-adds the signatures of F&O 3.1 to the function table and returns them from
-`xp3_signature`. The same types would let a dynamic call of a built-in function apply
-the function conversion rules to its arguments.
-
 ## The external variables of select3 have no command line option
 
 `xp3_evaluate` binds external variables from `Xp3Settings.variables` (a name and an XPath
@@ -630,15 +612,15 @@ xmq -i 'r' select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
 The QT3 runner skips the 26 cases that need German, French or Italian, the
 olson-timezone feature or the Chinese numbering that starts with 一.
 
-## fn:serialize of select3 has no Unicode normalization
+## fn:normalize-unicode of select3 has no FULLY-NORMALIZED
 
-`xml_xpath31_serialize` supports only the normalization form `none`; NFC, NFD, NFKC, NFKD
-and fully-normalized are the error SESU0011, since the Unicode normalization tables are
-missing (the same tables would give `fn:normalize-unicode`, which is not implemented):
+`fn:normalize-unicode` supports NFC, NFD, NFKC and NFKD (Unicode 15.1); FULLY-NORMALIZED
+is the error FOCH0003, which F&O 3.1 allows. The same holds for the serialization parameter
+`normalization-form` (SESU0011). Two QT3 cases of fn-normalize-unicode are skipped for it.
 
 ```
-xmq -i 'r' select3 'serialize(/, map{"normalization-form":"NFC"})'
-XPath error : SESU0011 the normalization form NFC is not supported
+xmq -i 'r' select3 'normalize-unicode("x", "FULLY-NORMALIZED")'
+XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
 ```
 
 ## fn:parse-json of select3 ignores the option liberal

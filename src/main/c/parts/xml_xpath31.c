@@ -13,6 +13,8 @@
 #include"xml_xpath31_parser.h"
 #include"xml_xpath31_decimal.h"
 #include"xml_xpath31_case.h"
+#include"xml_xpath31_normalize.h"
+#include"xml_xpath31_signatures.h"
 #include"xml_xpath31_datetime.h"
 #include"xml_xpath31_regex.h"
 #include"xml_xpath31_json.h"
@@ -303,7 +305,7 @@ typedef enum
     XP3_FN_DEEP_EQUAL,
     // Strings, xp3_eval_string_function.
     XP3_FN_CODEPOINTS_TO_STRING, XP3_FN_STRING_TO_CODEPOINTS, XP3_FN_COMPARE, XP3_FN_CODEPOINT_EQUAL,
-    XP3_FN_CONCAT, XP3_FN_STRING_JOIN, XP3_FN_SUBSTRING, XP3_FN_NORMALIZE_SPACE, XP3_FN_UPPER_CASE,
+    XP3_FN_CONCAT, XP3_FN_STRING_JOIN, XP3_FN_SUBSTRING, XP3_FN_NORMALIZE_SPACE, XP3_FN_NORMALIZE_UNICODE, XP3_FN_UPPER_CASE,
     XP3_FN_LOWER_CASE, XP3_FN_TRANSLATE, XP3_FN_CONTAINS, XP3_FN_STARTS_WITH, XP3_FN_ENDS_WITH,
     XP3_FN_SUBSTRING_BEFORE, XP3_FN_SUBSTRING_AFTER, XP3_FN_CONTAINS_TOKEN, XP3_FN_ENCODE_FOR_URI,
     XP3_FN_IRI_TO_URI, XP3_FN_ESCAPE_HTML_URI, XP3_FN_COLLATION_KEY, XP3_FN_DEFAULT_COLLATION,
@@ -501,7 +503,12 @@ typedef struct
     const Xp3NamedDecimalFormat *decimal_formats;
     size_t num_decimal_formats;
     XMQDoc **var_trees;
-    size_t num_var_trees;
+    size_t num_var_trees, cap_var_trees;
+    // The sequence types of the signatures of the built-in functions, parsed when they
+    // are needed (their trees are kept in var_trees).
+    const char **sig_texts;
+    struct Xp3SeqType **sig_types;
+    size_t num_sig_types, cap_sig_types;
     // The resources of json-doc, the documents made by json-to-xml (given to the result or
     // freed on an error) and the parsed JSON texts, freed at the end.
     const Xp3Resource *resources;
@@ -2134,7 +2141,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "nilled", "01", XP3_FN_NILLED },
     { "node-name", "01", XP3_FN_NODE_NAME },
     { "normalize-space", "01", XP3_FN_NORMALIZE_SPACE },
-    { "normalize-unicode", "12", XP3_FN_NONE },
+    { "normalize-unicode", "12", XP3_FN_NORMALIZE_UNICODE },
     { "not", "1", XP3_FN_NOT },
     { "number", "01", XP3_FN_NUMBER },
     { "one-or-more", "1", XP3_FN_ONE_OR_MORE },
@@ -4341,6 +4348,49 @@ static const char *xp3_normalize_space(Xp3Ctx *c, const char *s)
     return xp3_sb_get(&b);
 }
 
+/** The normalization form of the name NFC, NFD, NFKC or NFKD, false for another name. */
+static bool xp3_normalization_form(const char *name, Xp3NormalizationForm *form)
+{
+    static const char *names[] = { "NFC", "NFD", "NFKC", "NFKD" };
+    static const Xp3NormalizationForm forms[] = { XP3_NFC, XP3_NFD, XP3_NFKC, XP3_NFKD };
+    for (size_t i = 0; i < 4; i++)
+    {
+        if (!strcmp(name, names[i]))
+        {
+            *form = forms[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The text s in the normalization form (xml_xpath31_normalize.h). */
+static const char *xp3_normalize_text(Xp3Ctx *c, const char *s, Xp3NormalizationForm form)
+{
+    size_t len;
+    char *r = xp3_normalize(s, strlen(s), form, &len);
+    if (!r) xp3_raise(c, "FOCH0003", "the text cannot be normalized, it is not UTF-8%s", "");
+    const char *copy = xp3_strdup(c, r);
+    free(r);
+    return copy;
+}
+
+/** fn:normalize-unicode: the form is trimmed and upper cased, "" leaves the text as it is.
+    FULLY-NORMALIZED is not supported (FOCH0003), which F&O allows. */
+static const char *xp3_normalize_unicode(Xp3Ctx *c, const char *s, const char *form_name)
+{
+    const char *t = xp3_trim(c, form_name);
+    char *upper = (char*)xp3_strdup(c, t);
+    for (char *p = upper; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+    if (!upper[0]) return s;
+    Xp3NormalizationForm form;
+    if (!xp3_normalization_form(upper, &form))
+    {
+        xp3_raise(c, "FOCH0003", "the normalization form %s is not supported, only NFC, NFD, NFKC and NFKD", t);
+    }
+    return xp3_normalize_text(c, s, form);
+}
+
 static const char *xp3_change_case(Xp3Ctx *c, const char *s, bool upper)
 {
     Xp3StrBuf b = { NULL, 0, 0 };
@@ -4520,6 +4570,12 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     {
         const char *s = a->num_kids ? xp3_arg_string(c, a, 0, f) : xp3_to_string(c, xp3_context_item(c, f));
         return xp3_string_result(c, xp3_normalize_space(c, s));
+    }
+    case XP3_FN_NORMALIZE_UNICODE:
+    {
+        const char *s = xp3_arg_string(c, a, 0, f);
+        const char *form = a->num_kids > 1 ? xp3_arg_string_one(c, a, 1, f) : "NFC";
+        return xp3_string_result(c, xp3_normalize_unicode(c, s, form));
     }
     case XP3_FN_UPPER_CASE:
     case XP3_FN_LOWER_CASE:
@@ -5583,8 +5639,69 @@ static bool xp3_occurrence_subtype(char a, char b)
 
 static bool xp3_seqtype_subtype(Xp3Ctx *c, Xp3SeqType *a, Xp3SeqType *b);
 
+/** Find the first element named name in the tree below n, depth first. */
+static XMQNode *xp3_find_element(XMQNode *n, const char *name)
+{
+    for (XMQNode *e = xp3_first_element(n); e; e = xp3_next_element(e))
+    {
+        if (xp3_named(e, name)) return e;
+        XMQNode *found = xp3_find_element(e, name);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+/** The sequence type of the text of a signature (xml_xpath31_signatures.h), parsed with
+    the grammar of the expressions the first time. */
+static Xp3SeqType *xp3_signature_type(Xp3Ctx *c, const char *text)
+{
+    for (size_t i = 0; i < c->num_sig_types; i++) if (!strcmp(c->sig_texts[i], text)) return c->sig_types[i];
+    // The result type none of fn:error is not a type of XPath 3.1 (it comes from the
+    // Formal Semantics), it is item()* (NULL) as in Saxon.
+    if (!strcmp(text, "none")) return NULL;
+    size_t len = strlen(text) + 32;
+    char *expr = (char*)xp3_alloc(c, len);
+    snprintf(expr, len, "() instance of %s", text);
+    XMQDoc *tree = xmqNewDoc().doc;
+    if (c->num_var_trees == c->cap_var_trees)
+    {
+        XMQDoc **trees = (XMQDoc**)xp3_alloc(c, 2 * c->cap_var_trees * sizeof(XMQDoc*));
+        memcpy(trees, c->var_trees, c->num_var_trees * sizeof(XMQDoc*));
+        c->var_trees = trees;
+        c->cap_var_trees *= 2;
+    }
+    c->var_trees[c->num_var_trees++] = tree;
+    Xp3SyntaxError se;
+    XMQNode *seqtype = NULL;
+    if (xp3_parse_expression(tree, expr, NULL, &se))
+    {
+        seqtype = xp3_find_element(xml_dom_root_element(xmq_get_dom(tree)), "SequenceType");
+    }
+    if (!seqtype) xp3_raise(c, "XPST0003", "the signature type %s cannot be parsed", text);
+    const char *later = NULL;
+    Xp3SeqType *st = xp3_build_seqtype(c, seqtype, &later);
+    if (later) xp3_not_implemented(c, later);
+    if (c->num_sig_types == c->cap_sig_types)
+    {
+        size_t cap = c->cap_sig_types ? 2 * c->cap_sig_types : 16;
+        const char **texts = (const char**)xp3_alloc(c, cap * sizeof(const char*));
+        Xp3SeqType **types = (Xp3SeqType**)xp3_alloc(c, cap * sizeof(Xp3SeqType*));
+        if (c->num_sig_types)
+        {
+            memcpy(texts, c->sig_texts, c->num_sig_types * sizeof(const char*));
+            memcpy(types, c->sig_types, c->num_sig_types * sizeof(Xp3SeqType*));
+        }
+        c->sig_texts = texts;
+        c->sig_types = types;
+        c->cap_sig_types = cap;
+    }
+    c->sig_texts[c->num_sig_types] = text;
+    c->sig_types[c->num_sig_types++] = st;
+    return st;
+}
+
 /** The signature of a function item as parameter types and the result type, NULL for
-    item()*. Built-in functions have no signature in select3 yet. */
+    item()*. Built-in functions have the signatures of F&O 3.1 (xml_xpath31_signatures.h). */
 static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqType **ret)
 {
     Xp3Fn *fn = fi.v.fn;
@@ -5594,6 +5711,19 @@ static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqTyp
         *params = fn->def->param_types;
         *ret = fn->def->seqtype;
         return;
+    case XP3_FI_BUILTIN:
+    {
+        const Xp3Signature *sig = fn->prefix && fn->local ? xp3_signature_lookup(fn->prefix, fn->local, fn->arity) : NULL;
+        if (!sig) break;
+        *params = (Xp3SeqType**)xp3_alloc(c, (fn->arity ? fn->arity : 1) * sizeof(Xp3SeqType*));
+        for (size_t i = 0; i < fn->arity; i++)
+        {
+            // A variadic function (fn:concat) repeats its last parameter.
+            (*params)[i] = xp3_signature_type(c, sig->params[i < sig->arity ? i : sig->arity - 1]);
+        }
+        *ret = xp3_signature_type(c, sig->ret);
+        return;
+    }
     case XP3_FI_CONSTRUCTOR:
         *params = (Xp3SeqType**)xp3_alloc(c, sizeof(Xp3SeqType*));
         (*params)[0] = xp3_new_seqtype(c, XP3_ST_ATOMIC, XP3_ANY_ATOMIC, '?');
@@ -8418,7 +8548,11 @@ static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq s = xp3_eval(c, a->kids[0], f);
         Xp3SerOptions o;
         xp3_ser_options(c, a, f, &o);
-        return xp3_seq1(c, xp3_string_item(XP3_STRING, xp3_serialize_seq(c, s, &o)));
+        const char *r = xp3_serialize_seq(c, s, &o);
+        const char *nf = o.ser.normalization_form;
+        Xp3NormalizationForm form;
+        if (nf && xp3_normalization_form(nf, &form)) r = xp3_normalize_text(c, r, form);
+        return xp3_seq1(c, xp3_string_item(XP3_STRING, r));
     }
     }
     return xp3_empty();
@@ -9699,7 +9833,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     // slots hold names that nothing can refer to, so they see no variables and their own
     // variables get the slots after them.
     Xp3Ast **var_asts = (Xp3Ast**)xp3_alloc(c, (num_variables ? num_variables : 1) * sizeof(Xp3Ast*));
-    c->var_trees = (XMQDoc**)xp3_alloc(c, (num_variables ? num_variables : 1) * sizeof(XMQDoc*));
+    c->cap_var_trees = num_variables ? num_variables : 1;
+    c->var_trees = (XMQDoc**)xp3_alloc(c, c->cap_var_trees * sizeof(XMQDoc*));
     for (size_t i = 0; i < num_variables; i++) xp3_push_var(c, NULL, "");
     for (size_t i = 0; i < num_variables; i++)
     {

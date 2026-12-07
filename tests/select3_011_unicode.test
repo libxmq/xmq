@@ -1,0 +1,30 @@
+INPUT
+<r/>
+END
+# fn:normalize-unicode: NFC is the default, the form is trimmed and upper cased, "" changes nothing.
+string-join(string-to-codepoints(normalize-unicode(codepoints-to-string((101, 769)))), ' '), string-join(string-to-codepoints(normalize-unicode('é', ' nfd ')), ' '), normalize-unicode((), 'NFC'), string-to-codepoints(normalize-unicode(codepoints-to-string((101, 769)), ''))
+=> '233' ' 101 769' ' ' ' 101' ' 769'
+# The compatibility forms, Hangul syllables and the canonical order of the combining marks.
+normalize-unicode('ﬁ', 'NFKC'), string-join(string-to-codepoints(normalize-unicode('ẛ̣', 'NFKD')), ' '), string-join(string-to-codepoints(normalize-unicode(codepoints-to-string((4352, 4449, 4520)))), ' '), string-join(string-to-codepoints(normalize-unicode('각', 'NFD')), ' '), string-join(string-to-codepoints(normalize-unicode(codepoints-to-string((97, 769, 803)), 'NFD')), ' ')
+=> 'fi' ' 115 803 775' ' 44033' ' 4352 4449 4520' ' 97 803 769'
+# A composition exclusion stays decomposed, a singleton is replaced.
+string-join(string-to-codepoints(normalize-unicode(codepoints-to-string(2392))), ' '), string-join(string-to-codepoints(normalize-unicode(codepoints-to-string(8486))), ' ')
+=> '2325 2364' ' 937'
+normalize-unicode('x', 'FULLY-NORMALIZED')
+=> ERROR XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
+normalize-unicode('x', 'NFX')
+=> ERROR XPath error : FOCH0003 the normalization form NFX is not supported, only NFC, NFD, NFKC and NFKD
+# The serialization parameter normalization-form.
+string-join(string-to-codepoints(serialize('ﬁé', map{'method':'text', 'normalization-form':'NFKD'})), ' '), serialize(parse-xml('<a>é</a>'), map{'normalization-form':'NFC', 'omit-xml-declaration':true()}) = '<a>é</a>'
+=> '102 105 101 769' ' true'
+serialize('x', map{'normalization-form':'fully-normalized'})
+=> ERROR XPath error : SESU0011 the normalization form fully-normalized is not supported
+# The built-in functions have the signatures of F&O 3.1.
+abs#1 instance of function(xs:integer) as xs:numeric?, abs#1 instance of function(xs:integer) as xs:integer, abs#1 instance of function(xs:string) as xs:numeric?, floor#1 instance of function(xs:anyAtomicType) as item()*
+=> 'true' ' false' ' false' ' false'
+concat#3 instance of function(xs:string, xs:string, xs:string) as xs:string, error#0 instance of function() as xs:string, error#0 instance of function() as item()*, math:pi#0 instance of function() as xs:double, current-dateTime#0 instance of function() as xs:dateTime
+=> 'true' ' false' ' true' ' true' ' true'
+map:keys#1 instance of function(map(*)) as xs:anyAtomicType*, contains(?, 'a') instance of function(xs:string?) as xs:boolean, [floor#1] instance of array(function(xs:double) as xs:numeric?), [floor#1] instance of array(function(xs:double) as xs:double?)
+=> 'true' ' true' ' true' ' false'
+function-lookup(xs:QName('fn:normalize-unicode'), 2) instance of function(xs:string?, xs:string) as xs:string, (normalize-unicode#1 treat as function(xs:string?) as xs:string)('a')
+=> 'true' ' a'

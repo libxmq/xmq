@@ -22,9 +22,10 @@
    - Functions: count, string, string-length, number, boolean, not, true, false,
      position, last; the sequence functions empty, exists, head, tail, insert-before,
      remove, reverse, subsequence, unordered, index-of, distinct-values, zero-or-one,
-     one-or-more, exactly-one, data, error and deep-equal; the string functions without
-     normalize-unicode (upper-case and lower-case use the tables of xml_xpath31_case.h),
-     with matches, replace, tokenize and analyze-string (xml_xpath31_regex.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
+     one-or-more, exactly-one, data, error and deep-equal; the string functions
+     (upper-case and lower-case use the tables of xml_xpath31_case.h),
+     with matches, replace, tokenize and analyze-string (xml_xpath31_regex.h) and
+     normalize-unicode without FULLY-NORMALIZED (xml_xpath31_normalize.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
      min, max and math:*; the QName functions; name, local-name, namespace-uri,
      node-name, nilled, root, has-children, innermost, outermost, path, lang,
      generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,
@@ -40,7 +41,8 @@
      collection, uri-collection, environment-variable, available-environment-variables,
      default-language and random-number-generator. External variables, decimal formats,
      the static base URI, the resources, documents and collections come in
-     Xp3Settings; the documents read only local files. Only the codepoint collation. A map, an array or a function in the result has the type map(*),
+     Xp3Settings; the documents read only local files. The built-in functions have the
+     signatures of F&O 3.1 (xml_xpath31_signatures.h). Only the codepoint collation. A map, an array or a function in the result has the type map(*),
      array(*) or function(*) and a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when

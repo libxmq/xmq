@@ -64,8 +64,8 @@ serialize(/, map{'indent':'yes'})
 => ERROR XPath error : XPTY0004 the option indent of fn:serialize is xs:string, which does not match the declared type
 serialize(/, map{'encoding':'ebcdic'})
 => ERROR XPath error : SESU0007 the encoding ebcdic is not supported
-serialize(/, map{'normalization-form':'NFC'})
-=> ERROR XPath error : SESU0011 the normalization form NFC is not supported
+serialize(/, map{'normalization-form':'fully-normalized'})
+=> ERROR XPath error : SESU0011 the normalization form fully-normalized is not supported
 # fn:serialize with the json and adaptive methods.
 serialize(map{'a':[1, 2.5, true(), ()]}, map{'method':'json'}), serialize('é/"', map{'method':'json', 'encoding':'us-ascii'}), serialize(/, map{'method':'json'})
 => '{"a":[1,2.5,true,null]}' ' "\u00E9\/\""' ' "<r>x<\/r>"'

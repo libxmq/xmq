@@ -7,18 +7,6 @@ fn-function-lookup fn-function-lookup-761
 fn-function-lookup fn-function-lookup-762
 fn-function-lookup fn-function-lookup-764
 
-# Functions not implemented yet: fn:normalize-unicode.
-fn-codepoint-equal fn-codepoint-equal-22
-fn-function-lookup fn-function-lookup-117
-fn-function-lookup fn-function-lookup-118
-fn-function-lookup fn-function-lookup-119
-fn-function-lookup fn-function-lookup-120
-prod-ArrowPostfix ArrowPostfix-015
-prod-NamedFunctionRef function-literal-117
-prod-NamedFunctionRef function-literal-118
-prod-NamedFunctionRef function-literal-119
-prod-NamedFunctionRef function-literal-120
-
 # Functions not implemented yet: fn:transform.
 fn-function-lookup fn-function-lookup-765
 fn-function-lookup fn-function-lookup-766b
@@ -205,23 +193,6 @@ fn-function-lookup fn-function-lookup-528
 prod-NamedFunctionRef function-literal-524
 prod-NamedFunctionRef function-literal-526
 prod-NamedFunctionRef function-literal-528
-
-# Typed function tests (function(T) as R) of built-in functions, which have no signatures in select3 yet.
-prod-InstanceofExpr instanceof122
-prod-InstanceofExpr instanceof123
-prod-InstanceofExpr instanceof124
-prod-InstanceofExpr instanceof125
-prod-InstanceofExpr instanceof126
-prod-InstanceofExpr instanceof127
-prod-InstanceofExpr instanceof128
-prod-InstanceofExpr instanceof129
-prod-InstanceofExpr instanceof130
-prod-InstanceofExpr instanceof132
-prod-InstanceofExpr instanceof133
-prod-ArrayTest ArrayTest-063
-prod-ArrayTest ArrayTest-064
-prod-ArrayTest ArrayTest-083
-prod-ArrayTest ArrayTest-084
 
 # The UCA collation http://www.w3.org/2013/collation/UCA, select3 has only the codepoint collation.
 fn-deep-equal fn-deep-equal-maps-13

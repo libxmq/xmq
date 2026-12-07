@@ -13,7 +13,8 @@
    skipped (fn:serialize returns a string), but a character that the encoding cannot
    represent is written as a character reference, or is the error SERE0008 where that is
    not possible. The encodings are UTF-8, UTF-16, UTF-32, US-ASCII and ISO-8859-1.
-   normalization-form supports only none (the Unicode normalization tables are missing). */
+   normalization-form is checked here (none, NFC, NFD, NFKC and NFKD) and applied by
+   fn:serialize to the whole result. */
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"

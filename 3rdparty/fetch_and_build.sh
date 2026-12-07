@@ -7,6 +7,8 @@ then
     echo "fetch_and_build.sh libxslt      (only for the differential tests, make testdiff)"
     echo "fetch_and_build.sh rail         (the railroad diagrams of doc/xmq.tex, needs bison and flex)"
     echo "fetch_and_build.sh qt3tests     (the W3C XPath and XQuery test suite, for XPath 3.1)"
+    echo "fetch_and_build.sh qtspecs      (the F&O 3.1 function catalog, for scripts/generate_xml_xpath31_signatures.py)"
+    echo "fetch_and_build.sh ucd          (the Unicode 15.1 data, for scripts/generate_xml_xpath31_normalize_tables.py)"
     exit 0
 fi
 
@@ -117,5 +119,34 @@ then
         echo
         git clone --depth 1 https://github.com/w3c/qt3tests.git || exit 1
     fi
+    exit 0
+fi
+
+if [ "$1" = "qtspecs" ]
+then
+    # The function catalog of F&O 3.1 (the source of the specification), with the signatures
+    # of the built-in functions, only data, nothing to build.
+    if [ ! -f qtspecs/function-catalog.xml ]; then
+        echo
+        echo Fetching the F\&O 3.1 function catalog
+        echo
+        mkdir -p qtspecs
+        curl -fsSL -o qtspecs/function-catalog.xml https://raw.githubusercontent.com/w3c/qtspecs/master/specifications/xpath-functions-31/src/function-catalog.xml || exit 1
+    fi
+    exit 0
+fi
+
+if [ "$1" = "ucd" ]
+then
+    # The Unicode Character Database 15.1.0 files of the normalization forms, and the
+    # conformance test NormalizationTest.txt, only data, nothing to build.
+    mkdir -p ucd
+    for f in UnicodeData.txt CompositionExclusions.txt NormalizationTest.txt
+    do
+        if [ ! -f ucd/$f ]; then
+            echo Fetching $f
+            curl -fsSL -o ucd/$f https://www.unicode.org/Public/15.1.0/ucd/$f || exit 1
+        fi
+    done
     exit 0
 fi

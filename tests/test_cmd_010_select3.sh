@@ -40,8 +40,8 @@ echo '<r><x>1</x></r>' > $OUTPUT/doc.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml select3 '//x' to-xml
 
-check "not implemented yet" 1 'xmq: select3 does not implement the function fn:normalize-unicode#1 yet' \
-      $OUTPUT/doc.xml select3 'normalize-unicode("a")' to-xml
+check "not implemented yet" 1 'xmq: select3 does not implement the function fn:transform#1 yet' \
+      $OUTPUT/doc.xml select3 'transform(map{})' to-xml
 
 check "a map in the result" 1 'xmq: select3 cannot put a map in the result' \
       $OUTPUT/doc.xml select3 'map { 1: 2 }' to-xml
@@ -68,7 +68,8 @@ array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,
 doc, collection, unparsed-text, parse-xml, the uri functions, the environment
 variables and random-number-generator work; documents and texts are read from
 local files, the static base URI is the current directory. Normalize-unicode
-gives "select3 does not implement ... yet".' help select3
+works (NFC, NFD, NFKC and NFKD); transform and load-xquery-module give
+"select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

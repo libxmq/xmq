@@ -84,6 +84,7 @@ fn-concat
 fn-string-join
 fn-substring
 fn-normalize-space
+fn-normalize-unicode
 fn-upper-case
 fn-lower-case
 fn-translate

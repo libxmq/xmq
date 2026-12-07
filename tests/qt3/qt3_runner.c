@@ -249,6 +249,8 @@ static bool applies(XMQNode *parent, char *reason, size_t size, bool *has_spec, 
         else if (!strcmp(type, "limits")) have = !strcmp(value, "year_lt_0");
         else if (!strcmp(type, "xml-version")) have = strstr(value, "1.0") != NULL;
         else if (!strcmp(type, "xsd-version")) have = strstr(value, "1.1") != NULL;
+        // fn:normalize-unicode has NFC, NFD, NFKC and NFKD, not FULLY-NORMALIZED.
+        else if (!strcmp(type, "unicode-normalization-form")) have = strcmp(value, "FULLY-NORMALIZED") != 0;
         else have = false;
         if (have != want)
         {
