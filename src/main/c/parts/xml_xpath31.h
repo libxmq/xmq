@@ -34,9 +34,13 @@
      function-lookup, function-name, function-arity, map:* and array:*; format-number,
      format-integer, format-date, format-time and format-dateTime in English
      (xml_xpath31_format.h); parse-json, json-doc, json-to-xml and xml-to-json
-     (xml_xpath31_json.h) and serialize with every method (xml_xpath31_serialize.h).
-     External variables, decimal formats and the resources of json-doc come in
-     Xp3Settings. Only the codepoint collation. A map, an array or a function in the result has the type map(*),
+     (xml_xpath31_json.h), serialize with every method (xml_xpath31_serialize.h); doc,
+     doc-available, document-uri, base-uri, static-base-uri, resolve-uri, parse-xml,
+     parse-xml-fragment, unparsed-text, unparsed-text-lines, unparsed-text-available,
+     collection, uri-collection, environment-variable, available-environment-variables,
+     default-language and random-number-generator. External variables, decimal formats,
+     the static base URI, the resources, documents and collections come in
+     Xp3Settings; the documents read only local files. Only the codepoint collation. A map, an array or a function in the result has the type map(*),
      array(*) or function(*) and a canonical text (xp3_result_string).
 
    Everything else is parsed and raises "not implemented" (Xp3Error.not_implemented) when
@@ -65,13 +69,15 @@ typedef struct Xp3Error
     size_t line, col;
 } Xp3Error;
 
-/** An external variable: $Q{uri}local is bound to the value of the expression select,
-    which is evaluated without a context item (and sees no other variables). */
+/** An external variable: $Q{uri}local is bound to the node when it is not NULL, else to
+    the value of the expression select, which is evaluated without a context item (and
+    sees no other variables). */
 typedef struct Xp3Variable
 {
     const char *uri;     // NULL for no namespace.
     const char *local;
     const char *select;
+    XMQNode *node;
 } Xp3Variable;
 
 /** A decimal format of the static context for fn:format-number, local NULL for the
@@ -83,12 +89,31 @@ typedef struct Xp3NamedDecimalFormat
     Xp3DecimalFormat format;
 } Xp3NamedDecimalFormat;
 
-/** A resource of fn:json-doc: the URI uri is read from the local file. */
+/** A resource of fn:json-doc, fn:doc and fn:unparsed-text: the URI uri is read from the
+    local file. */
 typedef struct Xp3Resource
 {
     const char *uri;
     const char *file;
 } Xp3Resource;
+
+/** A document that fn:doc returns for the URI uri, eg the context document, so that both
+    are the same node. */
+typedef struct Xp3Document
+{
+    const char *uri;
+    XMQNode *document;
+} Xp3Document;
+
+/** A collection of fn:collection and fn:uri-collection: the documents read from the
+    files of the resources (in order), their document URI is the uri of the resource. The
+    uri of the collection is "" for the default collection. */
+typedef struct Xp3Collection
+{
+    const char *uri;
+    const Xp3Resource *items;
+    size_t num_items;
+} Xp3Collection;
 
 /** Zero the settings with memset before filling in the parts that are used. */
 typedef struct Xp3Settings
@@ -103,10 +128,18 @@ typedef struct Xp3Settings
         same character XQST0098, a zero-digit that is not the zero of a digit family XQST0097. */
     const Xp3NamedDecimalFormat *decimal_formats;
     size_t num_decimal_formats;
-    /** The resources that fn:json-doc reads instead of the URI. Other URIs are read as a
-        relative path (from the current directory) or a file: URI. */
+    /** The resources that fn:json-doc, fn:doc and fn:unparsed-text read instead of the
+        URI. Other URIs are read as a file: URI (or a relative path from the current
+        directory when there is no base URI). */
     const Xp3Resource *resources;
     size_t num_resources;
+    const Xp3Document *documents;
+    size_t num_documents;
+    const Xp3Collection *collections;
+    size_t num_collections;
+    /** The static base URI, an absolute URI, or NULL for none. Relative URIs of fn:doc,
+        fn:unparsed-text, fn:json-doc and fn:resolve-uri are resolved against it. */
+    const char *base_uri;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

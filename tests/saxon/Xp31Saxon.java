@@ -179,6 +179,8 @@ public class Xp31Saxon
 
         XPathCompiler compiler = processor.newXPathCompiler();
         compiler.setLanguageVersion("3.1");
+        // The static base URI is the current directory, like select3 on the command line.
+        compiler.setBaseURI(new java.net.URI("file://" + new File("").getAbsolutePath() + "/"));
         for (String[] ns : PREDECLARED) compiler.declareNamespace(ns[0], ns[1]);
         // The prefixes declared on the root element, like select3.
         for (XdmNode root : doc.children())

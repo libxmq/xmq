@@ -24,6 +24,7 @@
 #include"parts/xml_dom.h"
 #include"parts/xml_xpath31.h"
 
+#include<ctype.h>
 #include<math.h>
 #include<stdbool.h>
 #include<stdio.h>
@@ -104,6 +105,24 @@ static bool in_lines(Lines *l, const char *s)
 {
     for (size_t i = 0; i < l->n; i++) if (!strcmp(l->lines[i], s)) return true;
     return false;
+}
+
+/** The file: URI of a local path, malloced. */
+static char *file_uri(const char *path)
+{
+    char *abs = realpath(path, NULL);
+    const char *p = abs ? abs : path;
+    size_t n = strlen(p) * 3 + 16;
+    char *uri = (char*)malloc(n);
+    size_t o = (size_t)snprintf(uri, n, "file://");
+    for (const unsigned char *q = (const unsigned char*)p; *q; q++)
+    {
+        if (isalnum(*q) || strchr("-._~/", *q)) uri[o++] = (char)*q;
+        else o += (size_t)snprintf(uri + o, n - o, "%%%02X", *q);
+    }
+    uri[o] = 0;
+    free(abs);
+    return uri;
 }
 
 static XMQDoc *load_xml(const char *file)
@@ -860,9 +879,38 @@ static void read_decimal_format(XMQNode *e, Xp3NamedDecimalFormat *d)
 #define MAX_VARS 16
 // The most resources of a case.
 #define MAX_RESOURCES 64
+// The most collections of a case.
+#define MAX_COLLECTIONS 8
+
+/** What a case needs besides the settings: the documents of $variables, the collections
+    and the strings made for them, freed after the case. */
+typedef struct
+{
+    XMQDoc *docs[MAX_VARS];
+    size_t num_docs;
+    Xp3Collection collections[MAX_COLLECTIONS];
+    Xp3Resource items[MAX_RESOURCES];
+    size_t num_items;
+    char *strings[MAX_RESOURCES * 2];
+    size_t num_strings;
+    const char *set_dir;
+} Extra;
+
+static char *keep(Extra *x, char *s)
+{
+    if (x->num_strings < sizeof(x->strings) / sizeof(x->strings[0])) x->strings[x->num_strings++] = s;
+    return s;
+}
+
+static void free_extra(Extra *x)
+{
+    for (size_t i = 0; i < x->num_docs; i++) xmqFreeDoc(x->docs[i]);
+    for (size_t i = 0; i < x->num_strings; i++) free(x->strings[i]);
+    x->num_docs = x->num_strings = 0;
+}
 
 static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPathNamespace *nss, Xp3Variable *vars,
-                      Xp3NamedDecimalFormat *formats, Xp3Resource *resources, Verdict *v)
+                      Xp3NamedDecimalFormat *formats, Xp3Resource *resources, Extra *x, Verdict *v)
 {
     settings->namespaces = nss;
     settings->num_namespaces = 0;
@@ -874,20 +922,94 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
         {
             const char *role = attr(e, "role");
             const char *file = attr(e, "file");
-            if (!role || strcmp(role, ".") || !file)
+            const char *uri = attr(e, "uri");
+            // A source without a role or a URI is not used.
+            if (!role && !uri) continue;
+            if (!file || (role && strcmp(role, ".") && role[0] != '$'))
             {
                 set_verdict(v, "NOTIMPL", "the source %s%s", role ? role : "without a role", NULL);
                 return false;
             }
             char *path = join_path(env->dir, file);
-            *context = load_xml(path);
-            if (!*context)
+            if (!role)
+            {
+                // A document that only fn:doc reads.
+                if (settings->num_resources < MAX_RESOURCES)
+                {
+                    Xp3Resource *r = &resources[settings->num_resources++];
+                    r->uri = uri;
+                    r->file = path;
+                    settings->resources = resources;
+                }
+                else free(path);
+                continue;
+            }
+            XMQDoc *doc = load_xml(path);
+            if (!doc)
             {
                 set_verdict(v, "FAIL", "cannot load %s%s", path, NULL);
                 free(path);
                 return false;
             }
+            // The document URI is the uri of the source, or the file.
+            XmlDom *dom = xmq_get_dom(doc);
+            if (uri) xml_dom_set_url(dom, uri);
+            else
+            {
+                char *u = file_uri(path);
+                xml_dom_set_url(dom, u);
+                free(u);
+            }
             free(path);
+            if (!strcmp(role, "."))
+            {
+                *context = doc;
+                continue;
+            }
+            if (settings->num_variables >= MAX_VARS || x->num_docs >= MAX_VARS)
+            {
+                xmqFreeDoc(doc);
+                set_verdict(v, "NOTIMPL", "too many variables%s%s", NULL, NULL);
+                return false;
+            }
+            x->docs[x->num_docs++] = doc;
+            Xp3Variable *var = &vars[settings->num_variables];
+            memset(var, 0, sizeof(*var));
+            var->local = role + 1;
+            var->node = xml_dom_document(dom);
+            settings->variables = vars;
+            settings->num_variables++;
+            continue;
+        }
+        if (!strcmp(n, "static-base-uri") && attr(e, "uri"))
+        {
+            const char *u = attr(e, "uri");
+            settings->base_uri = !strcmp(u, "#UNDEFINED") ? NULL : u;
+            continue;
+        }
+        if (!strcmp(n, "collection") && settings->num_collections < MAX_COLLECTIONS)
+        {
+            Xp3Collection *col = &x->collections[settings->num_collections];
+            col->uri = attr(e, "uri") ? attr(e, "uri") : "";
+            col->items = &x->items[x->num_items];
+            col->num_items = 0;
+            for (XMQNode *k = first_element(e); k; k = next_element(k))
+            {
+                const char *kn = xml_node_name(k);
+                if (!strcmp(kn, "description") || !strcmp(kn, "created") || !strcmp(kn, "modified")) continue;
+                if (strcmp(kn, "source") || !attr(k, "file") || x->num_items >= MAX_RESOURCES)
+                {
+                    set_verdict(v, "NOTIMPL", "the collection with a %s%s", kn, NULL);
+                    return false;
+                }
+                Xp3Resource *r = &x->items[x->num_items++];
+                char *path = keep(x, join_path(env->dir, attr(k, "file")));
+                r->file = path;
+                r->uri = attr(k, "uri") ? attr(k, "uri") : keep(x, file_uri(path));
+                col->num_items++;
+            }
+            settings->collections = x->collections;
+            settings->num_collections++;
             continue;
         }
         if (!strcmp(n, "namespace") && attr(e, "prefix") && !attr(e, "prefix")[0])
@@ -905,6 +1027,7 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
         if (!strcmp(n, "param") && settings->num_variables < MAX_VARS && attr(e, "name") && attr(e, "select"))
         {
             Xp3Variable *var = &vars[settings->num_variables];
+            memset(var, 0, sizeof(*var));
             if (!resolve_attr_qname(e, attr(e, "name"), &var->uri, &var->local))
             {
                 set_verdict(v, "FAIL", "the prefix of the param %s is not declared%s", attr(e, "name"), NULL);
@@ -977,6 +1100,17 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
         memset(&settings, 0, sizeof(settings));
         settings.namespaces = nss;
         settings.num_namespaces = 0;
+        // Without a static-base-uri in the environment the static base URI is the
+        // directory of the test set.
+        Extra extra;
+        memset(&extra, 0, sizeof(extra));
+        extra.set_dir = set_dir;
+        {
+            char *u = keep(&extra, file_uri(set_dir));
+            char *b = keep(&extra, (char*)malloc(strlen(u) + 2));
+            sprintf(b, "%s/", u);
+            settings.base_uri = b;
+        }
         bool ok = true;
         for (XMQNode *e = first_element(tc); e && ok; e = next_element(e))
         {
@@ -1000,7 +1134,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
                 inline_env.dir = set_dir;
                 env = &inline_env;
             }
-            ok = setup_env(env, &context, &settings, nss, vars, formats, resources, &v);
+            ok = setup_env(env, &context, &settings, nss, vars, formats, resources, &extra, &v);
         }
         XMQNode *test = NULL, *result = NULL;
         for (XMQNode *e = first_element(tc); e; e = next_element(e))
@@ -1025,6 +1159,7 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
             free(expr);
         }
         for (size_t i = 0; i < settings.num_resources; i++) free((char*)resources[i].file);
+        free_extra(&extra);
     }
     if (context) xmqFreeDoc(context);
 
@@ -1059,6 +1194,10 @@ int main(int argc, char **argv)
         return 2;
     }
     const char *qt3 = argv[1];
+    // The environment variables that fn:environment-variable tests look for.
+    setenv("QTTEST", "42", 1);
+    setenv("QTTEST2", "other", 1);
+    setenv("QTTESTEMPTY", "", 1);
     Lines sets = read_lines(argv[2], true);
     Lines known = read_lines(argv[3], false);
     FILE *out = fopen(argv[4], "w");

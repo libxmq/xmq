@@ -312,10 +312,15 @@ format-time and format-dateTime (in English, other languages fall back to it). I
 functions, function references, partial application, \fB=>\fP,
 maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
 work, but the result cannot hold a map, an array or a function item. The json functions
-parse-json, json-doc (a relative path or a file: URI), json-to-xml and xml-to-json work,
+parse-json, json-doc, json-to-xml and xml-to-json work,
 and serialize with the methods xml, xhtml, html, text, json and adaptive (only the
-normalization form none). The function
-normalize-unicode and the uri and doc functions are reported as not implemented. An xs:decimal or xs:integer has at
+normalization form none). The functions doc, doc-available, collection, uri-collection,
+unparsed-text, unparsed-text-lines, unparsed-text-available, parse-xml, parse-xml-fragment,
+document-uri, base-uri, static-base-uri, resolve-uri, environment-variable,
+available-environment-variables, default-language (en) and random-number-generator work.
+Documents and texts are read from local files (a relative path or a file: URI), there are
+no collections, and the static base URI is the current directory. The function
+normalize-unicode is reported as not implemented. An xs:decimal or xs:integer has at
 most 38 digits, the only collation is the codepoint collation, years have at most nine
 digits and seconds at most nine fraction digits. The implicit timezone is the local
 timezone, set by the environment variable TZ.

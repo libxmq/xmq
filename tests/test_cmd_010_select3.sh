@@ -64,9 +64,11 @@ for, let, some, every and if work, with the F&O 3.1 functions on sequences, stri
 durations, and format-number, format-integer and format-date/time (English).
 Inline functions, function references, maps, arrays, the lookup ? and the map,
 array and higher order functions work, but the result cannot hold a map, an
-array or a function. Parse-json, json-doc (local files), json-to-xml, xml-to-json
-and serialize work. Normalize-unicode and the uri and doc functions give
-"select3 does not implement ... yet".' help select3
+array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,
+doc, collection, unparsed-text, parse-xml, the uri functions, the environment
+variables and random-number-generator work; documents and texts are read from
+local files, the static base URI is the current directory. Normalize-unicode
+gives "select3 does not implement ... yet".' help select3
 
 if [ "$FAILED" = "0" ]
 then

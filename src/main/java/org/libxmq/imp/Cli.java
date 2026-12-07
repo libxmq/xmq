@@ -515,9 +515,11 @@ final class Cli
             + "durations, and format-number, format-integer and format-date/time (English).\n"
             + "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
             + "array and higher order functions work, but the result cannot hold a map, an\n"
-            + "array or a function. Parse-json, json-doc (local files), json-to-xml, xml-to-json\n"
-            + "and serialize work. Normalize-unicode and the uri and doc functions give\n"
-            + "\"select3 does not implement ... yet\".\n";
+            + "array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,\n"
+            + "doc, collection, unparsed-text, parse-xml, the uri functions, the environment\n"
+            + "variables and random-number-generator work; documents and texts are read from\n"
+            + "local files, the static base URI is the current directory. Normalize-unicode\n"
+            + "gives \"select3 does not implement ... yet\".\n";
         case "XMQ_CLI_CMD_DELETE" ->
             "Usage: xmq <input> delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";

@@ -412,3 +412,13 @@ param and decimal-format; a command line option for variables is later work.
 
 Xp3Settings lists resources (a URI and the file that holds it), filled by the QT3 runner from
 resource. Other URIs are a relative path or a file: URI; http and others are FOUT1170.
+
+## D85 2026-12-06 The documents of select3 come from Xp3Settings and local files
+
+fn:doc, unparsed-text and collection read like json-doc (D84): resources, documents and
+collections of Xp3Settings, else local files; other schemes are FODC0002/FOUT1170.
+
+## D86 2026-12-06 The static base URI of select3 is the current directory on the command line
+
+Xp3Settings.base_uri is the static base URI; the command line sets the file: URI of the
+current directory, as Saxon does. environment-variable reads the process environment.

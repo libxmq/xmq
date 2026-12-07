@@ -275,3 +275,37 @@ tests/ixml/correct/attribute-value.output.xml | (//*)[position() le 10] ! serial
 tests/libxml2/result/noent/nsclean.xml | (//*)[position() le 10] ! serialize(.), (//*)[position() le 3] ! serialize(., map { "method": "html", "indent": false() }), serialize((//@*)[position() le 10] ! string(), map { "method": "adaptive" }), serialize(/)
 tests/libxml2/result/nsclean.xml | (//*)[position() le 10] ! serialize(.), (//*)[position() le 3] ! serialize(., map { "method": "html", "indent": false() }), serialize((//@*)[position() le 10] ! string(), map { "method": "adaptive" }), serialize(/)
 tests/libxml2/test/nsclean.xml | (//*)[position() le 10] ! serialize(.), (//*)[position() le 3] ! serialize(., map { "method": "html", "indent": false() }), serialize((//@*)[position() le 10] ! string(), map { "method": "adaptive" }), serialize(/)
+
+# Documents and URIs (step 10). resolve-uri: select3 removes the dot segments above the
+# root as RFC 3986 section 5.2.4 says (http://a/g), Saxon keeps them (http://a/../g). An
+# invalid URI and a fragment in fn:doc are FODC0005 in select3, Saxon tries to read the
+# file (FODC0002). An encoding that is not supported is FOUT1190 for F&O 3.1, Saxon gives
+# FOUT1170. Saxon gives its own code SXXP0003 for a document that is not well-formed and an
+# unknown collection, F&O 3.1 says FODC0002. default-language is en in select3, Saxon takes
+# the locale. Saxon says next of random-number-generator is not a function() as
+# map(xs:string, item()), its signature in F&O 3.1 (QT3 fn-random-number-generator-35).
+select3/select3_010_docs.xml | resolve-uri('../g', 'http://a/b/c/d;p?q'), resolve-uri('g?y#s', 'http://a/b/c/d;p?q'), resolve-uri('./../../../g', 'http://a/b/c/d;p?q'), resolve-uri('http://x/y', 'http://a/'), resolve-uri(()), resolve-uri('') eq static-base-uri()
+select3/select3_010_docs.xml | doc('a b.xml')
+select3/select3_010_docs.xml | doc('x.xml#frag')
+select3/select3_010_docs.xml | unparsed-text('tests/libxml2/test/title.xml', 'ebcdic')
+select3/select3_010_docs.xml | uri-collection('http://example.org/c')
+select3/select3_010_docs.xml | default-language(), default-language() instance of xs:language
+select3/select3_010_docs.xml | sort(random-number-generator(7)?permute(1 to 5)), random-number-generator(7)?next()?number ne random-number-generator(7)?number, random-number-generator(7)?next instance of function() as map(xs:string, item())
+
+# unparsed-text of a UTF-16LE file with a byte order mark and the declaration
+# encoding="UTF-16LE": select3 decodes it by the byte order mark, Saxon gives FOUT1190.
+tests/libxml2/result/noent/utf16lebom.xml | doc(document-uri(/)) is /, ends-with(document-uri(/), '.xml'), base-uri(/) eq document-uri(/), (//*)[position() le 20] ! (base-uri(.) eq base-uri(/)), count(unparsed-text-lines(document-uri(/))) eq count(tokenize(unparsed-text(document-uri(/)), '\r\n|\r|\n')[position() lt last() or . ne ''])
+tests/libxml2/result/utf16lebom.xml | doc(document-uri(/)) is /, ends-with(document-uri(/), '.xml'), base-uri(/) eq document-uri(/), (//*)[position() le 20] ! (base-uri(.) eq base-uri(/)), count(unparsed-text-lines(document-uri(/))) eq count(tokenize(unparsed-text(document-uri(/)), '\r\n|\r|\n')[position() lt last() or . ne ''])
+tests/libxml2/test/utf16lebom.xml | doc(document-uri(/)) is /, ends-with(document-uri(/), '.xml'), base-uri(/) eq document-uri(/), (//*)[position() le 20] ! (base-uri(.) eq base-uri(/)), count(unparsed-text-lines(document-uri(/))) eq count(tokenize(unparsed-text(document-uri(/)), '\r\n|\r|\n')[position() lt last() or . ne ''])
+
+# parse-xml of the serialization of err_2.xml and err_3.xml (<:/>, <:foo/>): the names are
+# not namespace-well-formed, so select3 gives FODC0006, Saxon accepts them.
+tests/libxml2/result/namespaces/err_2.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+tests/libxml2/result/namespaces/err_3.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+tests/libxml2/test/namespaces/err_2.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+tests/libxml2/test/namespaces/err_3.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+
+# parse-xml-fragment of the children of a large document: the JAXP parser of Saxon stops
+# at its limit of 100000 bytes for the entity that holds the fragment (FODC0006).
+tests/libxml2/test/xsdtest/xsdtestsuite.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+web/resources/rfc2629xslt.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()

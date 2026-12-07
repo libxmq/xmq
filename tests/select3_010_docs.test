@@ -1,0 +1,69 @@
+INPUT
+<r xml:base="http://example.org/x/"><b xml:base="y/"><c/></b><d xml:base="http://other.org/"/></r>
+END
+# The static base URI is the current directory, the input document has the URI of its file.
+starts-with(static-base-uri(), 'file:///'), ends-with(static-base-uri(), '/'), ends-with(document-uri(/), '/select3_010_docs.xml'), doc(document-uri(/)) is /
+=> 'true' ' true' ' true' ' true'
+# The base URI of a node follows xml:base.
+base-uri(//c), base-uri(//d), base-uri(/r/@xml:base), base-uri(/) eq document-uri(/), base-uri(())
+=> 'http://example.org/x/y/' ' http://other.org/' ' http://example.org/x/' ' true'
+# fn:resolve-uri resolves against the static base URI or the second argument (RFC 3986).
+resolve-uri('../g', 'http://a/b/c/d;p?q'), resolve-uri('g?y#s', 'http://a/b/c/d;p?q'), resolve-uri('./../../../g', 'http://a/b/c/d;p?q'), resolve-uri('http://x/y', 'http://a/'), resolve-uri(()), resolve-uri('') eq static-base-uri()
+=> 'http://a/b/g' ' http://a/b/c/g?y#s' ' http://a/g' ' http://x/y' ' true'
+resolve-uri('x', 'relative/base')
+=> ERROR XPath error : FORG0002 the base URI "relative/base" is not an absolute URI
+resolve-uri('x', 'http://a/b#frag')
+=> ERROR XPath error : FORG0002 the base URI "http://a/b#frag" has a fragment identifier
+# fn:doc reads local files (relative to the static base URI), the same URI gives the same document.
+doc('tests/libxml2/test/title.xml')/title/string(), doc('tests/libxml2/test/title.xml') is doc(resolve-uri('tests/libxml2/test/title.xml')), ends-with(document-uri(doc('tests/libxml2/test/title.xml')), '/tests/libxml2/test/title.xml'), doc('tests/libxml2/test/ent12')/root/(@attribute || element), doc('tests/libxml2/test/utf16bom.xml')/*/name()
+=> 'my title' ' true' ' true' ' abcdef' ' repository'
+doc('no-such-file.xml')
+=> ERROR XPath error : FODC0002 the document "no-such-file.xml" cannot be read
+doc('tests/libxml2/test/errors/unclosed-element.xml')
+=> ERROR XPath error : FODC0002 the document "tests/libxml2/test/errors/unclosed-element.xml" is not well-formed: Premature end of data in tag d line 1
+doc('http://example.org/x.xml')
+=> ERROR XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, select3 reads only local files
+doc('a b.xml')
+=> ERROR XPath error : FODC0005 "a b.xml" is not a valid URI
+doc('x.xml#frag')
+=> ERROR XPath error : FODC0005 the URI "x.xml#frag" of fn:doc has a fragment identifier
+doc-available('no-such-file.xml'), doc-available('http://example.org/x.xml'), doc-available(()), doc(())
+=> 'false' ' false' ' false'
+# fn:parse-xml and fn:parse-xml-fragment parse a string, the result has no document URI.
+parse-xml('<a x="1">t</a>')/a/@x/string(), document-uri(parse-xml('<a/>')), base-uri(parse-xml('<a/>')) eq static-base-uri(), parse-xml(())
+=> '1' ' true'
+parse-xml('<a>')
+=> ERROR XPath error : FODC0006 the text of fn:parse-xml is not well-formed: Premature end of data in tag a line 1
+parse-xml('<p:a/>')
+=> ERROR XPath error : FODC0006 the text of fn:parse-xml is not well-formed: namespace error : Namespace prefix p on a is not defined
+count(parse-xml-fragment('a<b/>c')/node()), parse-xml-fragment('<?xml version="1.0" encoding="UTF-8"?><x/>')/x/name(), count(parse-xml-fragment('')/node()), parse-xml-fragment('a<b/>c') instance of document-node()
+=> '3' ' x' ' 0' ' true'
+parse-xml-fragment('<?xml version="1.0"?><x/>')
+=> ERROR XPath error : FODC0006 the text declaration of fn:parse-xml-fragment is not valid
+# fn:unparsed-text, fn:unparsed-text-lines and fn:unparsed-text-available.
+unparsed-text-lines('tests/libxml2/test/title.xml')[2], unparsed-text-lines('tests/libxml2/test/comment4.xml')[2], string-length(unparsed-text('tests/libxml2/test/title.xml')), starts-with(unparsed-text('tests/libxml2/test/utf16bom.xml'), '<?xml'), unparsed-text-available('tests/libxml2/test/title.xml'), unparsed-text-available('no-such-file.txt'), unparsed-text(())
+=> '<title>my title</title>' ' <!-- test of non ascii comments like là et très -->' ' 63' ' true' ' true' ' false'
+unparsed-text('no-such-file.txt')
+=> ERROR XPath error : FOUT1170 the resource "no-such-file.txt" cannot be read
+unparsed-text('tests/libxml2/test/title.xml', 'ebcdic')
+=> ERROR XPath error : FOUT1190 the encoding "ebcdic" is not supported
+unparsed-text('http://example.org/x.txt')
+=> ERROR XPath error : FOUT1170 the resource "http://example.org/x.txt" cannot be read, select3 reads only local files
+# Collections come in the settings, the command line has none.
+collection()
+=> ERROR XPath error : FODC0002 there is no default collection
+uri-collection('http://example.org/c')
+=> ERROR XPath error : FODC0002 there is no collection "http://example.org/c"
+# The environment variables are those of the process (the tests run with TZ=UTC).
+environment-variable('TZ'), environment-variable('XMQ_SELECT3_NO_SUCH_VARIABLE'), available-environment-variables() = 'TZ'
+=> 'UTC' ' true'
+default-language(), default-language() instance of xs:language
+=> 'en' ' true'
+# fn:random-number-generator: the same seed gives the same numbers.
+random-number-generator(42)?number eq random-number-generator(42)?number, random-number-generator(1)?number ne random-number-generator(2)?number, random-number-generator()?number eq random-number-generator()?number, random-number-generator()?number lt 1
+=> 'true' ' true' ' true' ' true'
+sort(random-number-generator(7)?permute(1 to 5)), random-number-generator(7)?next()?number ne random-number-generator(7)?number, random-number-generator(7)?next instance of function() as map(xs:string, item())
+=> '1' ' 2' ' 3' ' 4' ' 5' ' true' ' true'
+random-number-generator((1, 2))
+=> ERROR XPath error : XPTY0004 the seed of fn:random-number-generator is a sequence of 2 items, expected at most one
+

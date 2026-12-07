@@ -599,24 +599,19 @@ adds the signatures of F&O 3.1 to the function table and returns them from
 `xp3_signature`. The same types would let a dynamic call of a built-in function apply
 the function conversion rules to its arguments.
 
-## The external variables of select3 have no command line option and no document values
+## The external variables of select3 have no command line option
 
 `xp3_evaluate` binds external variables from `Xp3Settings.variables` (a name and an XPath
-expression that is evaluated without a context item, decision D83), and the QT3 runner
-fills them from `param`. But the command line has no way to set one, so a variable is
-still XPST0008 there:
+expression that is evaluated without a context item, decision D83, or a node), and the
+QT3 runner fills them from `param` and from a `source` with a role like `$doc1`. But the
+command line has no way to set one, so a variable is still XPST0008 there:
 
 ```
 xmq -i 'r' select3 '$d'
 XPath error : XPST0008 the variable $d is not declared
 ```
 
-An option such as `select3 --var name=expression` would fill the list. A variable can
-also not be bound to a document node: the QT3 runner reports the 109 cases whose
-environment has a source with a role like `$doc1` or `$params` as not implemented
-(fn-innermost, fn-outermost and fn-serialize, the groups "The source $..." in
-tests/qt3/known_failures.txt). A fix is a node value in Xp3Variable next to the
-expression.
+An option such as `select3 --var name=expression` would fill the list.
 
 ## The formatting functions of select3 know only English
 
@@ -646,22 +641,39 @@ xmq -i 'r' select3 'serialize(/, map{"normalization-form":"NFC"})'
 XPath error : SESU0011 the normalization form NFC is not supported
 ```
 
-## fn:parse-json of select3 ignores the option liberal, json-doc reads only local files
+## fn:parse-json of select3 ignores the option liberal
 
 `parse-json`, `json-doc` and `json-to-xml` are strict also with `liberal` true(), which
-F&O allows. `json-doc` reads a resource of `Xp3Settings.resources`, a relative path (from
-the current directory, there is no static base URI) or a `file:` URI; any other URI, eg
-http, is FOUT1170:
+F&O allows:
 
 ```
-xmq -i 'r' select3 'json-doc("http://example.org/x.json")'
-XPath error : FOUT1170 the resource "http://example.org/x.json" cannot be read, select3 reads only local files
+xmq -i 'r' select3 'parse-json("[1,]", map{"liberal":true()})'
+XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3
 ```
 
-The functions parse-xml, parse-xml-fragment, unparsed-text, unparsed-text-lines,
-unparsed-text-available and static-base-uri are not implemented; the QT3 runner lists the
-cases that need them in tests/qt3/known_failures.txt (eg fn-json-to-xml with
-unparsed-text, fn-serialize with parse-xml).
+## The documents of select3 are only local files, without collections or external entities
+
+`doc`, `json-doc`, `unparsed-text` and `collection` read the resources, documents and
+collections of `Xp3Settings` (D84, D85) or a local file given as a relative path (from the
+static base URI, the current directory on the command line) or a `file:` URI. Any other
+URI, eg http, is FODC0002 (FOUT1170 for the texts), and the command line has no
+collections, so `collection()` is FODC0002:
+
+```
+xmq -i 'r' select3 'doc("http://example.org/x.xml")'
+XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, select3 reads only local files
+xmq -i 'r' select3 'collection()'
+XPath error : FODC0002 there is no default collection
+```
+
+The xml parser does not read external entities, so `parse-xml` of a text that refers to
+one leaves it out (QT3 parse-xml-010). An xml:id attribute keeps its whitespace instead of
+being normalized as XDM 3.1 asks (QT3 fn-doc-37):
+
+```
+xmq -i 'r' select3 "parse-xml('<a xml:id=\"  x \"/>')/a/@xml:id = 'x'"
+'false'
+```
 
 ## Rename xml_regexp to show that it belongs to the XSD validation
 

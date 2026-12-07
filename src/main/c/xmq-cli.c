@@ -3348,6 +3348,22 @@ bool cmd_select(XMQCliCommand *command)
     return true;
 }
 
+#ifndef XMQ_NO_XPATH31
+/** Append the path to out as a URI path: backslashes become slashes and the characters
+    that a URI does not allow are escaped. */
+static void select3_uri_path(char *out, size_t size, const char *path)
+{
+    size_t o = strlen(out);
+    for (const unsigned char *p = (const unsigned char*)path; *p && o + 4 < size; p++)
+    {
+        unsigned char c = *p == '\\' ? '/' : *p;
+        if (isalnum(c) || strchr("-._~/:!$&'()*+,;=@", c)) out[o++] = (char)c;
+        else o += (size_t)snprintf(out + o, size - o, "%%%02X", c);
+    }
+    out[o] = 0;
+}
+#endif
+
 bool cmd_select3(XMQCliCommand *command)
 {
 #ifdef XMQ_NO_XPATH31
@@ -3374,6 +3390,25 @@ bool cmd_select3(XMQCliCommand *command)
     memset(&settings, 0, sizeof(settings));
     settings.namespaces = namespaces;
     settings.num_namespaces = num_namespaces;
+
+    // The static base URI is the current directory, as for an expression of the command
+    // line in Saxon, and the input document has the URI of its file.
+    char base_uri[4200] = "";
+    char cwd[4096];
+    if (getcwd(cwd, sizeof(cwd)))
+    {
+        snprintf(base_uri, sizeof(base_uri), "file://%s", cwd[0] == '/' ? "" : "/");
+        select3_uri_path(base_uri, sizeof(base_uri), cwd);
+        if (base_uri[strlen(base_uri) - 1] != '/') strcat(base_uri, "/");
+        settings.base_uri = base_uri;
+    }
+    const char *source = xmqGetDocSourceName(command->env->doc);
+    if (!xml_dom_url(doc) && source && strcmp(source, "-"))
+    {
+        char url[4200] = "";
+        select3_uri_path(url, sizeof(url), source);
+        xml_dom_set_url(doc, url);
+    }
 
     Xp3Error error;
     Xp3Result *result = xp3_evaluate(xpath, xml_dom_document(doc), &settings, &error);
@@ -4414,9 +4449,11 @@ void print_command_help(XMQCliCmd c)
             "durations, and format-number, format-integer and format-date/time (English).\n"
             "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
             "array and higher order functions work, but the result cannot hold a map, an\n"
-            "array or a function. Parse-json, json-doc (local files), json-to-xml, xml-to-json\n"
-            "and serialize work. Normalize-unicode and the uri and doc functions give\n"
-            "\"select3 does not implement ... yet\".\n");
+            "array or a function. Parse-json, json-doc, json-to-xml, xml-to-json, serialize,\n"
+            "doc, collection, unparsed-text, parse-xml, the uri functions, the environment\n"
+            "variables and random-number-generator work; documents and texts are read from\n"
+            "local files, the static base URI is the current directory. Normalize-unicode\n"
+            "gives \"select3 does not implement ... yet\".\n");
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(

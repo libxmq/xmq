@@ -22,6 +22,7 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
+#include<unistd.h>
 
 static void print_escaped(const char *s)
 {
@@ -134,6 +135,16 @@ static void evaluate_all(const char *file, char **expressions, size_t num_expres
     memset(&settings, 0, sizeof(settings));
     settings.namespaces = namespaces;
     settings.num_namespaces = 0;
+    // Like select3 on the command line: the static base URI is the current directory and
+    // the document has the URI of its file. Xp31Saxon sets the same base URI.
+    char base_uri[4200] = "";
+    char cwd[4096];
+    if (getcwd(cwd, sizeof(cwd)))
+    {
+        snprintf(base_uri, sizeof(base_uri), "file://%s/", cwd);
+        settings.base_uri = base_uri;
+    }
+    if (!xml_dom_url(dom)) xml_dom_set_url(dom, file);
     XMQNode *root = xml_dom_root_element(dom);
     for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && settings.num_namespaces < 64; ns = xml_ns_next_decl(ns))
     {

@@ -17,6 +17,7 @@
 #include"xml_xpath31_regex.h"
 #include"xml_xpath31_json.h"
 #include"xml_xpath31_serialize.h"
+#include"xml_parser.h"
 #include"xmq_internals.h"
 
 #include<ctype.h>
@@ -343,6 +344,12 @@ typedef enum
     XP3_FN_FORMAT_INTEGER, XP3_FN_FORMAT_NUMBER, XP3_FN_FORMAT_DATE, XP3_FN_FORMAT_TIME, XP3_FN_FORMAT_DATETIME,
     // Json and serialization, xp3_eval_json_function.
     XP3_FN_PARSE_JSON, XP3_FN_JSON_DOC, XP3_FN_JSON_TO_XML, XP3_FN_XML_TO_JSON, XP3_FN_SERIALIZE,
+    // Documents and the environment, xp3_eval_doc_function.
+    XP3_FN_DOC, XP3_FN_DOC_AVAILABLE, XP3_FN_DOCUMENT_URI, XP3_FN_BASE_URI, XP3_FN_STATIC_BASE_URI,
+    XP3_FN_RESOLVE_URI, XP3_FN_PARSE_XML, XP3_FN_PARSE_XML_FRAGMENT, XP3_FN_UNPARSED_TEXT,
+    XP3_FN_UNPARSED_TEXT_LINES, XP3_FN_UNPARSED_TEXT_AVAILABLE, XP3_FN_COLLECTION, XP3_FN_URI_COLLECTION,
+    XP3_FN_ENVIRONMENT_VARIABLE, XP3_FN_AVAILABLE_ENVIRONMENT_VARIABLES, XP3_FN_DEFAULT_LANGUAGE,
+    XP3_FN_RANDOM_NUMBER_GENERATOR,
 } Xp3Function;
 
 // The kinds of item types of a sequence type.
@@ -428,6 +435,7 @@ typedef enum
     XP3_FI_CONSTRUCTOR,  // xs:T#1, def is the cast.
     XP3_FI_INLINE,       // def is the XA_INLINE, with its closure.
     XP3_FI_PARTIAL,      // A partial application of base.
+    XP3_FI_RANDOM,       // next (arity 0) or permute (arity 1) of fn:random-number-generator.
 } Xp3FnKind;
 
 typedef struct Xp3Fn
@@ -442,6 +450,7 @@ typedef struct Xp3Fn
     Xp3Seq *args;
     bool *bound;
     size_t num_args;
+    uint64_t random_state; // XP3_FI_RANDOM: the state of the generator.
 } Xp3Fn;
 
 typedef struct Xp3CompiledRegex
@@ -501,6 +510,21 @@ typedef struct
     size_t num_docs, cap_docs;
     struct Xp3JsonDoc **json_docs;
     size_t num_json_docs, cap_json_docs;
+    // The static base URI, the documents and collections of the settings, the documents
+    // read by fn:doc and fn:collection (owned by docs) and the seed of the random numbers.
+    const char *base_uri;
+    const Xp3Document *documents;
+    size_t num_documents;
+    const Xp3Collection *collections;
+    size_t num_collections;
+    Xp3Document *loaded;
+    size_t num_loaded, cap_loaded;
+    XMQNode *context_doc; // The document of the context node, fn:doc of its URI returns it.
+    // The documents of fn:parse-xml, which have no document URI, with their base URI.
+    Xp3Document *parsed;
+    size_t num_parsed, cap_parsed;
+    uint64_t random_seed;
+    bool has_random_seed;
 } Xp3Ctx;
 
 static const XmlXPathNamespace xp3_predeclared[] =
@@ -2019,15 +2043,15 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "adjust-time-to-timezone", "12", XP3_FN_ADJUST_TIME_TO_TIMEZONE },
     { "analyze-string", "23", XP3_FN_ANALYZE_STRING },
     { "apply", "2", XP3_FN_APPLY },
-    { "available-environment-variables", "0", XP3_FN_NONE },
+    { "available-environment-variables", "0", XP3_FN_AVAILABLE_ENVIRONMENT_VARIABLES },
     { "avg", "1", XP3_FN_AVG },
-    { "base-uri", "01", XP3_FN_NONE },
+    { "base-uri", "01", XP3_FN_BASE_URI },
     { "boolean", "1", XP3_FN_BOOLEAN },
     { "ceiling", "1", XP3_FN_CEILING },
     { "codepoint-equal", "2", XP3_FN_CODEPOINT_EQUAL },
     { "codepoints-to-string", "1", XP3_FN_CODEPOINTS_TO_STRING },
     { "collation-key", "12", XP3_FN_COLLATION_KEY },
-    { "collection", "01", XP3_FN_NONE },
+    { "collection", "01", XP3_FN_COLLECTION },
     { "compare", "23", XP3_FN_COMPARE },
     { "concat", "2+", XP3_FN_CONCAT },
     { "contains", "23", XP3_FN_CONTAINS },
@@ -2043,16 +2067,16 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "days-from-duration", "1", XP3_FN_DAYS_FROM_DURATION },
     { "deep-equal", "23", XP3_FN_DEEP_EQUAL },
     { "default-collation", "0", XP3_FN_DEFAULT_COLLATION },
-    { "default-language", "0", XP3_FN_NONE },
+    { "default-language", "0", XP3_FN_DEFAULT_LANGUAGE },
     { "distinct-values", "12", XP3_FN_DISTINCT_VALUES },
-    { "doc", "1", XP3_FN_NONE },
-    { "doc-available", "1", XP3_FN_NONE },
-    { "document-uri", "01", XP3_FN_NONE },
+    { "doc", "1", XP3_FN_DOC },
+    { "doc-available", "1", XP3_FN_DOC_AVAILABLE },
+    { "document-uri", "01", XP3_FN_DOCUMENT_URI },
     { "element-with-id", "12", XP3_FN_ELEMENT_WITH_ID },
     { "empty", "1", XP3_FN_EMPTY },
     { "encode-for-uri", "1", XP3_FN_ENCODE_FOR_URI },
     { "ends-with", "23", XP3_FN_ENDS_WITH },
-    { "environment-variable", "1", XP3_FN_NONE },
+    { "environment-variable", "1", XP3_FN_ENVIRONMENT_VARIABLE },
     { "error", "0123", XP3_FN_ERROR },
     { "escape-html-uri", "1", XP3_FN_ESCAPE_HTML_URI },
     { "exactly-one", "1", XP3_FN_EXACTLY_ONE },
@@ -2117,17 +2141,17 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "outermost", "1", XP3_FN_OUTERMOST },
     { "parse-ietf-date", "1", XP3_FN_PARSE_IETF_DATE },
     { "parse-json", "12", XP3_FN_PARSE_JSON },
-    { "parse-xml", "1", XP3_FN_NONE },
-    { "parse-xml-fragment", "1", XP3_FN_NONE },
+    { "parse-xml", "1", XP3_FN_PARSE_XML },
+    { "parse-xml-fragment", "1", XP3_FN_PARSE_XML_FRAGMENT },
     { "path", "01", XP3_FN_PATH },
     { "position", "0", XP3_FN_POSITION },
     { "prefix-from-QName", "1", XP3_FN_PREFIX_FROM_QNAME },
     { "QName", "2", XP3_FN_QNAME },
-    { "random-number-generator", "01", XP3_FN_NONE },
+    { "random-number-generator", "01", XP3_FN_RANDOM_NUMBER_GENERATOR },
     { "remove", "2", XP3_FN_REMOVE },
     { "replace", "34", XP3_FN_REPLACE },
     { "resolve-QName", "2", XP3_FN_RESOLVE_QNAME },
-    { "resolve-uri", "12", XP3_FN_NONE },
+    { "resolve-uri", "12", XP3_FN_RESOLVE_URI },
     { "reverse", "1", XP3_FN_REVERSE },
     { "root", "01", XP3_FN_ROOT },
     { "round", "12", XP3_FN_ROUND },
@@ -2138,7 +2162,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "serialize", "12", XP3_FN_SERIALIZE },
     { "sort", "123", XP3_FN_SORT },
     { "starts-with", "23", XP3_FN_STARTS_WITH },
-    { "static-base-uri", "0", XP3_FN_NONE },
+    { "static-base-uri", "0", XP3_FN_STATIC_BASE_URI },
     { "string", "01", XP3_FN_STRING },
     { "string-join", "12", XP3_FN_STRING_JOIN },
     { "string-length", "01", XP3_FN_STRING_LENGTH },
@@ -2158,11 +2182,11 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "translate", "3", XP3_FN_TRANSLATE },
     { "true", "0", XP3_FN_TRUE },
     { "unordered", "1", XP3_FN_UNORDERED },
-    { "unparsed-text", "12", XP3_FN_NONE },
-    { "unparsed-text-available", "12", XP3_FN_NONE },
-    { "unparsed-text-lines", "12", XP3_FN_NONE },
+    { "unparsed-text", "12", XP3_FN_UNPARSED_TEXT },
+    { "unparsed-text-available", "12", XP3_FN_UNPARSED_TEXT_AVAILABLE },
+    { "unparsed-text-lines", "12", XP3_FN_UNPARSED_TEXT_LINES },
     { "upper-case", "1", XP3_FN_UPPER_CASE },
-    { "uri-collection", "01", XP3_FN_NONE },
+    { "uri-collection", "01", XP3_FN_URI_COLLECTION },
     { "xml-to-json", "12", XP3_FN_XML_TO_JSON },
     { "year-from-date", "1", XP3_FN_YEAR_FROM_DATE },
     { "year-from-dateTime", "1", XP3_FN_YEAR_FROM_DATETIME },
@@ -3690,12 +3714,20 @@ static bool xp3_arg_double(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f, bool opt
 }
 
 /** Argument i, when present, names the collation, only the codepoint collation exists. */
+static bool xp3_uri_valid(const char *s);
+static bool xp3_uri_absolute(const char *s);
+static const char *xp3_uri_resolve(Xp3Ctx *c, const char *rel, const char *base);
+static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc);
+
 static void xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
 {
     if (a->num_kids <= i) return;
     Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
     if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the collation of fn:%s is not one string", a->local);
-    if (strcmp(s.it[0].v.s, XP3_CODEPOINT_COLLATION)) xp3_raise(c, "FOCH0002", "select3 has only the codepoint collation, not %s", s.it[0].v.s);
+    // A relative collation URI is resolved against the static base URI.
+    const char *uri = s.it[0].v.s;
+    if (!xp3_uri_absolute(uri) && c->base_uri && xp3_uri_valid(uri)) uri = xp3_uri_resolve(c, uri, c->base_uri);
+    if (strcmp(uri, XP3_CODEPOINT_COLLATION)) xp3_raise(c, "FOCH0002", "select3 has only the codepoint collation, not %s", s.it[0].v.s);
 }
 
 /** fn:round of a double, half rounds towards positive infinity. */
@@ -5577,6 +5609,17 @@ static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqTyp
         *ret = base_ret;
         return;
     }
+    case XP3_FI_RANDOM:
+        // next is function() as map(xs:string, item()), permute function(item()*) as item()*.
+        *params = (Xp3SeqType**)xp3_alloc(c, sizeof(Xp3SeqType*));
+        (*params)[0] = NULL;
+        *ret = NULL;
+        if (!fn->arity)
+        {
+            *ret = xp3_new_seqtype(c, XP3_ST_MAP, XP3_STRING, 0);
+            (*ret)->ret = xp3_new_seqtype(c, XP3_ST_ITEM, 0, 0);
+        }
+        return;
     }
     char what[200];
     snprintf(what, sizeof(what), "the signature of %s:%s#%zu", fn->prefix ? fn->prefix : "fn", fn->local, fn->arity);
@@ -5758,6 +5801,7 @@ static Xp3Seq xp3_coerce(Xp3Ctx *c, Xp3Seq s, Xp3SeqType *st, const char *what)
 }
 
 static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n);
+static Xp3Seq xp3_random_call(Xp3Ctx *c, Xp3Fn *fn, Xp3Seq *args);
 
 /** The single atomic key of a lookup or a map function. */
 static Xp3Item xp3_single_key(Xp3Ctx *c, Xp3Seq s, const char *what)
@@ -5844,6 +5888,9 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
             r = xp3_call_function(c, fn->base, all, fn->num_args);
             break;
         }
+        case XP3_FI_RANDOM:
+            r = xp3_random_call(c, fn, args);
+            break;
         }
     }
     c->depth--;
@@ -8334,6 +8381,7 @@ static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         XmlDom *dom = xml_dom_new();
         if (!dom) xp3_raise(c, "XPDY0130", "out of memory");
         xp3_keep_doc(c, dom);
+        xp3_keep_parsed(c, xml_dom_document(dom));
         xp3_json_element(c, dom, NULL, xp3_json_root(doc), &o);
         return xp3_seq1(c, xp3_node_item(xml_dom_document(dom)));
     }
@@ -8376,6 +8424,804 @@ static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_empty();
 }
 
+// Documents and the environment ////////////////////////////////////////////////////////
+
+/** The parts of a URI reference (RFC 3986 section 3), NULL when a part is absent. */
+typedef struct
+{
+    const char *scheme, *authority, *path, *query, *fragment;
+} Xp3Uri;
+
+/** Split s into its parts (RFC 3986 appendix B). The path is never NULL. */
+static void xp3_uri_split(Xp3Ctx *c, const char *s, Xp3Uri *u)
+{
+    memset(u, 0, sizeof(*u));
+    const char *p = s;
+    const char *q = p;
+    if (isalpha((unsigned char)*q))
+    {
+        while (isalnum((unsigned char)*q) || *q == '+' || *q == '-' || *q == '.') q++;
+        if (*q == ':')
+        {
+            u->scheme = xp3_strndup(c, p, (size_t)(q - p));
+            p = q + 1;
+        }
+    }
+    if (p[0] == '/' && p[1] == '/')
+    {
+        p += 2;
+        size_t n = strcspn(p, "/?#");
+        u->authority = xp3_strndup(c, p, n);
+        p += n;
+    }
+    size_t n = strcspn(p, "?#");
+    u->path = xp3_strndup(c, p, n);
+    p += n;
+    if (*p == '?')
+    {
+        p++;
+        n = strcspn(p, "#");
+        u->query = xp3_strndup(c, p, n);
+        p += n;
+    }
+    if (*p == '#') u->fragment = xp3_strdup(c, p + 1);
+}
+
+/** Whether s is a URI reference: no spaces or control characters, no invalid %
+    escape, a scheme that starts with a letter. */
+static bool xp3_uri_valid(const char *s)
+{
+    for (const char *p = s; *p; p++)
+    {
+        unsigned char ch = (unsigned char)*p;
+        if (ch <= ' ' || ch == 0x7F || ch == '<' || ch == '>' || ch == '"' || ch == '{' || ch == '}' || ch == '|' ||
+            ch == '\\' || ch == '^' || ch == '`')
+        {
+            return false;
+        }
+        if (ch == '%' && !(isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2]))) return false;
+    }
+    const char *colon = strchr(s, ':');
+    const char *end = s + strcspn(s, "/?#");
+    if (colon && colon < end)
+    {
+        if (colon == s || !isalpha((unsigned char)s[0])) return false;
+        for (const char *p = s; p < colon; p++)
+        {
+            if (!isalnum((unsigned char)*p) && *p != '+' && *p != '-' && *p != '.') return false;
+        }
+    }
+    return strchr(s, '#') == strrchr(s, '#');
+}
+
+static bool xp3_uri_absolute(const char *s)
+{
+    const char *colon = strchr(s, ':');
+    return colon && colon > s && colon < s + strcspn(s, "/?#") && isalpha((unsigned char)s[0]);
+}
+
+/** Remove the dot segments of a path (RFC 3986 section 5.2.4). */
+static const char *xp3_uri_remove_dots(Xp3Ctx *c, const char *in)
+{
+    size_t n = strlen(in);
+    char *out = (char*)xp3_alloc(c, n + 1);
+    size_t o = 0;
+    const char *p = in;
+    while (*p)
+    {
+        if (!strncmp(p, "../", 3)) p += 3;
+        else if (!strncmp(p, "./", 2)) p += 2;
+        else if (!strncmp(p, "/./", 3)) p += 2;
+        else if (!strcmp(p, "/.")) { p += 1; out[o++] = '/'; break; }
+        else if (!strncmp(p, "/../", 4) || !strcmp(p, "/.."))
+        {
+            bool last = !p[3];
+            p += 3;
+            while (o > 0 && out[o - 1] != '/') o--;
+            if (o > 0) o--;
+            if (last) { out[o++] = '/'; break; }
+        }
+        else if (!strcmp(p, ".") || !strcmp(p, "..")) break;
+        else
+        {
+            if (*p == '/') out[o++] = *p++;
+            while (*p && *p != '/') out[o++] = *p++;
+        }
+    }
+    out[o] = 0;
+    return out;
+}
+
+static const char *xp3_uri_join(Xp3Ctx *c, const Xp3Uri *u)
+{
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    if (u->scheme) { xp3_sb_str(c, &b, u->scheme); xp3_sb_str(c, &b, ":"); }
+    if (u->authority) { xp3_sb_str(c, &b, "//"); xp3_sb_str(c, &b, u->authority); }
+    xp3_sb_str(c, &b, u->path);
+    if (u->query) { xp3_sb_str(c, &b, "?"); xp3_sb_str(c, &b, u->query); }
+    if (u->fragment) { xp3_sb_str(c, &b, "#"); xp3_sb_str(c, &b, u->fragment); }
+    return b.s;
+}
+
+/** Resolve the reference rel against the absolute URI base (RFC 3986 section 5.2.2). */
+static const char *xp3_uri_resolve(Xp3Ctx *c, const char *rel, const char *base)
+{
+    Xp3Uri r, b, t;
+    xp3_uri_split(c, rel, &r);
+    xp3_uri_split(c, base, &b);
+    memset(&t, 0, sizeof(t));
+    if (r.scheme)
+    {
+        t = r;
+        t.path = xp3_uri_remove_dots(c, r.path);
+    }
+    else
+    {
+        if (r.authority)
+        {
+            t.authority = r.authority;
+            t.path = xp3_uri_remove_dots(c, r.path);
+            t.query = r.query;
+        }
+        else
+        {
+            if (!r.path[0])
+            {
+                t.path = b.path;
+                t.query = r.query ? r.query : b.query;
+            }
+            else
+            {
+                if (r.path[0] == '/') t.path = xp3_uri_remove_dots(c, r.path);
+                else
+                {
+                    // Merge (section 5.2.3).
+                    Xp3StrBuf m = { NULL, 0, 0 };
+                    xp3_sb_add(c, &m, "", 0);
+                    if (b.authority && !b.path[0]) xp3_sb_str(c, &m, "/");
+                    else
+                    {
+                        const char *slash = strrchr(b.path, '/');
+                        if (slash) xp3_sb_add(c, &m, b.path, (size_t)(slash - b.path) + 1);
+                    }
+                    xp3_sb_str(c, &m, r.path);
+                    t.path = xp3_uri_remove_dots(c, m.s);
+                }
+                t.query = r.query;
+            }
+            t.authority = b.authority;
+        }
+        t.scheme = b.scheme;
+    }
+    t.fragment = r.fragment;
+    return xp3_uri_join(c, &t);
+}
+
+/** The URI href made absolute with the static base URI, href itself when it is absolute
+    or there is no base URI. */
+static const char *xp3_absolute_uri(Xp3Ctx *c, const char *href)
+{
+    if (xp3_uri_absolute(href) || !c->base_uri) return href;
+    return xp3_uri_resolve(c, href, c->base_uri);
+}
+
+/** The local file of an absolute URI (or a relative path when there is no base URI): a
+    resource of the settings, a file: URI or a path. NULL when select3 cannot read it. */
+static const char *xp3_uri_file(Xp3Ctx *c, const char *href, const char *uri)
+{
+    for (size_t i = 0; i < c->num_resources; i++)
+    {
+        if (!strcmp(c->resources[i].uri, uri) || !strcmp(c->resources[i].uri, href)) return c->resources[i].file;
+    }
+    const char *path;
+    if (!xp3_uri_absolute(uri)) path = uri;
+    else if (!strncmp(uri, "file://localhost/", 17)) path = uri + 16;
+    else if (!strncmp(uri, "file:///", 8)) path = uri + 7;
+    else if (!strncmp(uri, "file:/", 6) && uri[6] != '/') path = uri + 5;
+    else return NULL;
+    size_t n = strcspn(path, "?#");
+    if (!n) return NULL;
+    // The %XX escapes become bytes.
+    char *file = (char*)xp3_alloc(c, n + 1);
+    size_t o = 0;
+    for (size_t i = 0; i < n; i++)
+    {
+        if (path[i] == '%' && i + 2 < n && isxdigit((unsigned char)path[i+1]) && isxdigit((unsigned char)path[i+2]))
+        {
+            char hex[3] = { path[i+1], path[i+2], 0 };
+            file[o++] = (char)strtol(hex, NULL, 16);
+            i += 2;
+        }
+        else file[o++] = path[i];
+    }
+    file[o] = 0;
+    return file;
+}
+
+/** The bytes of a file in the arena, NULL when it cannot be read. */
+static const char *xp3_read_file(Xp3Ctx *c, const char *file, size_t *out_len)
+{
+    FILE *in = fopen(file, "rb");
+    if (!in) return NULL;
+    Xp3StrBuf raw = { NULL, 0, 0 };
+    xp3_sb_add(c, &raw, "", 0);
+    char buf[65536];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) xp3_sb_add(c, &raw, buf, n);
+    bool err = ferror(in);
+    fclose(in);
+    if (err) return NULL;
+    *out_len = raw.n;
+    return raw.s;
+}
+
+/** Keeps the first namespace error of the xml parser, which recovers from them. */
+static void xp3_parse_message(void *user_data, const char *message)
+{
+    char *first = (char*)user_data;
+    if (first[0] || !strstr(message, "namespace error")) return;
+    // The message without the line of the source and the ^ below it.
+    const char *m = strstr(message, "namespace error");
+    size_t n = strcspn(m, "\n");
+    snprintf(first, 200, "%.*s", (int)n, m);
+}
+
+/** Parse an xml text into a document that is freed with the result, NULL with the
+    message of the parser in error. A namespace error is an error. The internal entities
+    are expanded. */
+static XmlDom *xp3_parse_xml_text(Xp3Ctx *c, const char *text, size_t len, char *error, size_t error_size)
+{
+    XmlParseSettings ps;
+    xml_parse_settings_default(&ps);
+    ps.no_cdata = true;
+    char ns_error[200] = "";
+    ps.message_callback = xp3_parse_message;
+    ps.message_user_data = ns_error;
+    XmlParseError pe;
+    memset(&pe, 0, sizeof(pe));
+    XmlDom *dom = xml_parse_buffer(text, text + len, &ps, &pe);
+    if (dom && !ns_error[0] && !xml_expand_entities(dom, NULL, NULL, len, &ps, &pe))
+    {
+        xml_dom_free(dom);
+        dom = NULL;
+    }
+    if (!dom || ns_error[0])
+    {
+        const char *m = ns_error[0] ? ns_error : pe.short_message ? pe.short_message : "the text is not well-formed xml";
+        snprintf(error, error_size, "%s", m);
+        size_t n = strlen(error);
+        while (n && (error[n - 1] == '\n' || error[n - 1] == ' ')) error[--n] = 0;
+        xml_parse_error_free(&pe);
+        if (dom) xml_dom_free(dom);
+        return NULL;
+    }
+    xml_parse_error_free(&pe);
+    xp3_keep_doc(c, dom);
+    return dom;
+}
+
+/** The document of an absolute URI: a document of the settings, one read before (so
+    that doc($u) is doc($u)), or the file read and parsed now. NULL with an error code
+    and message when it cannot be read. */
+static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const char *file, const char **code, char *msg, size_t msg_size)
+{
+    for (size_t i = 0; i < c->num_documents; i++)
+    {
+        if (!strcmp(c->documents[i].uri, uri) || !strcmp(c->documents[i].uri, href)) return c->documents[i].document;
+    }
+    for (size_t i = 0; i < c->num_loaded; i++)
+    {
+        if (!strcmp(c->loaded[i].uri, uri)) return c->loaded[i].document;
+    }
+    if (c->context_doc)
+    {
+        const char *url = xml_dom_url(xml_node_dom(c->context_doc));
+        if (url && url[0] && (!strcmp(url, href) || !strcmp(xp3_absolute_uri(c, url), uri))) return c->context_doc;
+    }
+    if (!file) file = xp3_uri_file(c, href, uri);
+    *code = "FODC0002";
+    if (!file)
+    {
+        snprintf(msg, msg_size, "the document \"%s\" cannot be read, select3 reads only local files", href);
+        return NULL;
+    }
+    size_t len;
+    const char *text = xp3_read_file(c, file, &len);
+    if (!text)
+    {
+        snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
+        return NULL;
+    }
+    char error[200];
+    XmlDom *dom = xp3_parse_xml_text(c, text, len, error, sizeof(error));
+    if (!dom)
+    {
+        snprintf(msg, msg_size, "the document \"%s\" is not well-formed: %s", href, error);
+        return NULL;
+    }
+    xml_dom_set_url(dom, uri);
+    if (c->num_loaded == c->cap_loaded)
+    {
+        size_t cap = c->cap_loaded ? c->cap_loaded * 2 : 4;
+        Xp3Document *d = (Xp3Document*)xp3_alloc(c, cap * sizeof(Xp3Document));
+        if (c->num_loaded) memcpy(d, c->loaded, c->num_loaded * sizeof(Xp3Document));
+        c->loaded = d;
+        c->cap_loaded = cap;
+    }
+    c->loaded[c->num_loaded].uri = xp3_strdup(c, uri);
+    c->loaded[c->num_loaded].document = xml_dom_document(dom);
+    c->num_loaded++;
+    return xml_dom_document(dom);
+}
+
+/** fn:doc and fn:doc-available: the document, NULL with an error code and message. */
+static XMQNode *xp3_doc(Xp3Ctx *c, const char *href, const char **code, char *msg, size_t msg_size)
+{
+    if (!xp3_uri_valid(href))
+    {
+        *code = "FODC0005";
+        snprintf(msg, msg_size, "\"%s\" is not a valid URI", href);
+        return NULL;
+    }
+    if (strchr(href, '#'))
+    {
+        *code = "FODC0005";
+        snprintf(msg, msg_size, "the URI \"%s\" of fn:doc has a fragment identifier", href);
+        return NULL;
+    }
+    return xp3_load_doc(c, href, xp3_absolute_uri(c, href), NULL, code, msg, msg_size);
+}
+
+/** A name of an encoding of fn:unparsed-text: 1 UTF-8, 2 UTF-16 (big endian without a byte
+    order mark), 3 UTF-16LE, 4 UTF-16BE, 5 ISO-8859-1, 6 US-ASCII, 0 unknown. */
+static int xp3_text_encoding(const char *name)
+{
+    static const char *names[] = { "utf-8", "utf-16", "utf-16le", "utf-16be", "iso-8859-1", "us-ascii" };
+    for (int i = 0; i < 6; i++)
+    {
+        size_t n = strlen(names[i]);
+        bool same = strlen(name) == n;
+        for (size_t k = 0; same && k < n; k++) same = tolower((unsigned char)name[k]) == names[i][k];
+        if (same) return i + 1;
+    }
+    if (!strcmp(name, "utf8") || !strcmp(name, "UTF8")) return 1;
+    if (!strcmp(name, "latin1") || !strcmp(name, "ISO_8859-1") || !strcmp(name, "iso_8859-1")) return 5;
+    if (!strcmp(name, "ascii") || !strcmp(name, "ASCII")) return 6;
+    return 0;
+}
+
+/** fn:unparsed-text: the text of the resource href, NULL with an error code and message. */
+static const char *xp3_unparsed_text(Xp3Ctx *c, const char *href, const char *encoding, const char **code, char *msg, size_t msg_size)
+{
+    *code = "FOUT1170";
+    if (!xp3_uri_valid(href))
+    {
+        snprintf(msg, msg_size, "\"%s\" is not a valid URI", href);
+        return NULL;
+    }
+    if (strchr(href, '#'))
+    {
+        snprintf(msg, msg_size, "the URI \"%s\" of fn:unparsed-text has a fragment identifier", href);
+        return NULL;
+    }
+    const char *uri = xp3_absolute_uri(c, href);
+    if (!xp3_uri_absolute(uri) && c->base_uri)
+    {
+        snprintf(msg, msg_size, "the URI \"%s\" cannot be made absolute", href);
+        return NULL;
+    }
+    const char *file = xp3_uri_file(c, href, uri);
+    size_t len = 0;
+    const char *raw = file ? xp3_read_file(c, file, &len) : NULL;
+    if (!raw)
+    {
+        snprintf(msg, msg_size, file ? "the resource \"%s\" cannot be read" : "the resource \"%s\" cannot be read, select3 reads only local files", href);
+        return NULL;
+    }
+    const unsigned char *s = (const unsigned char*)raw;
+    *code = "FOUT1190";
+    size_t i = 0;
+    int enc = 1;
+    if (len >= 3 && !memcmp(s, "\xEF\xBB\xBF", 3)) { enc = 1; i = 3; }
+    else if (len >= 2 && !memcmp(s, "\xFE\xFF", 2)) { enc = 4; i = 2; }
+    else if (len >= 2 && !memcmp(s, "\xFF\xFE", 2)) { enc = 3; i = 2; }
+    else if (encoding)
+    {
+        enc = xp3_text_encoding(encoding);
+        if (!enc)
+        {
+            snprintf(msg, msg_size, "the encoding \"%s\" is not supported", encoding);
+            return NULL;
+        }
+        if (enc == 2) enc = 4;
+    }
+    else if (len >= 2 && s[0] == 0 && s[1]) enc = 4;
+    else if (len >= 2 && s[0] && !s[1]) enc = 3;
+    else if (len > 5 && !memcmp(s, "<?xml", 5))
+    {
+        // An xml text without a byte order mark: the encoding of its declaration, when
+        // select3 knows it.
+        const char *end = (const char*)memchr(s, '>', len < 200 ? len : 200);
+        const char *e = end ? strstr(xp3_strndup(c, raw, (size_t)(end - raw)), "encoding") : NULL;
+        if (e)
+        {
+            e += 8;
+            while (xp3_is_ws((unsigned char)*e) || *e == '=') e++;
+            if (*e == '"' || *e == '\'')
+            {
+                const char *close = strchr(e + 1, *e);
+                int k = close ? xp3_text_encoding(xp3_strndup(c, e + 1, (size_t)(close - e - 1))) : 0;
+                if (k == 1 || k == 5 || k == 6) enc = k;
+            }
+        }
+    }
+    if (enc == 2) enc = 4;
+    Xp3StrBuf b = { NULL, 0, 0 };
+    xp3_sb_add(c, &b, "", 0);
+    while (i < len)
+    {
+        uint32_t cp;
+        if (enc == 3 || enc == 4)
+        {
+            if (len - i < 2) break;
+            cp = enc == 4 ? ((uint32_t)s[i] << 8 | s[i+1]) : ((uint32_t)s[i+1] << 8 | s[i]);
+            i += 2;
+            if (cp >= 0xD800 && cp <= 0xDBFF && len - i >= 2)
+            {
+                uint32_t lo = enc == 4 ? ((uint32_t)s[i] << 8 | s[i+1]) : ((uint32_t)s[i+1] << 8 | s[i]);
+                if (lo >= 0xDC00 && lo <= 0xDFFF)
+                {
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                    i += 2;
+                }
+            }
+        }
+        else if (enc == 5 || enc == 6)
+        {
+            cp = s[i++];
+            if (enc == 6 && cp >= 0x80) cp = 0xFFFFFFFF;
+        }
+        else
+        {
+            size_t k = xp3_utf8_decode(s + i, len - i, &cp);
+            if (!k) cp = 0xFFFFFFFF, k = 1;
+            i += k;
+        }
+        if (cp == 0xFFFFFFFF)
+        {
+            snprintf(msg, msg_size, "the resource \"%s\" cannot be decoded", href);
+            return NULL;
+        }
+        if (!xp3_is_xml_char(cp))
+        {
+            snprintf(msg, msg_size, "the resource \"%s\" has the character #x%X that is not allowed in xml", href, (unsigned)cp);
+            return NULL;
+        }
+        xp3_sb_char(c, &b, cp);
+    }
+    if (i < len)
+    {
+        snprintf(msg, msg_size, "the resource \"%s\" cannot be decoded", href);
+        return NULL;
+    }
+    return b.s;
+}
+
+/** A document of fn:parse-xml: its base URI is the static base URI. */
+static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc)
+{
+    if (c->num_parsed == c->cap_parsed)
+    {
+        size_t cap = c->cap_parsed ? c->cap_parsed * 2 : 4;
+        Xp3Document *d = (Xp3Document*)xp3_alloc(c, cap * sizeof(Xp3Document));
+        if (c->num_parsed) memcpy(d, c->parsed, c->num_parsed * sizeof(Xp3Document));
+        c->parsed = d;
+        c->cap_parsed = cap;
+    }
+    c->parsed[c->num_parsed].uri = c->base_uri;
+    c->parsed[c->num_parsed].document = doc;
+    c->num_parsed++;
+}
+
+/** The base URI of a node (XDM 3.1 section 5.2), NULL when it has none. */
+static const char *xp3_node_base_uri(Xp3Ctx *c, XMQNode *n)
+{
+    switch (xml_node_kind(n))
+    {
+    case XML_DOM_DOCUMENT:
+    {
+        for (size_t i = 0; i < c->num_parsed; i++) if (c->parsed[i].document == n) return c->parsed[i].uri;
+        const char *url = xml_dom_url(xml_node_dom(n));
+        if (!url || !url[0]) return NULL;
+        return xp3_absolute_uri(c, url);
+    }
+    case XML_DOM_ELEMENT:
+    {
+        XMQNode *parent = xp3_parent(n);
+        const char *base = parent ? xp3_node_base_uri(c, parent) : NULL;
+        XMQAttr *attr = xml_node_get_attr(n, "base", "http://www.w3.org/XML/1998/namespace");
+        if (!attr) return base;
+        const char *v = xp3_string_value(c, xml_attr_node(attr));
+        if (xp3_uri_absolute(v)) return v;
+        if (!base) return v[0] ? v : NULL;
+        return xp3_uri_resolve(c, v, base);
+    }
+    case XML_DOM_NAMESPACE:
+        return NULL;
+    default:
+    {
+        XMQNode *parent = xp3_parent(n);
+        return parent ? xp3_node_base_uri(c, parent) : NULL;
+    }
+    }
+}
+
+/** The item of a node as xs:anyURI?. */
+static Xp3Seq xp3_uri_result(Xp3Ctx *c, const char *uri)
+{
+    return uri ? xp3_seq1(c, xp3_string_item(XP3_ANYURI, uri)) : xp3_empty();
+}
+
+/** The collection with the URI (resolved), FODC0002 when there is none. */
+static const Xp3Collection *xp3_find_collection(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    const char *href = a->num_kids ? xp3_arg_string_opt(c, a, 0, f) : NULL;
+    if (href && !xp3_uri_valid(href)) xp3_raise(c, "FODC0004", "\"%s\" is not a valid URI", href);
+    const char *uri = href ? xp3_absolute_uri(c, href) : "";
+    for (size_t i = 0; i < c->num_collections; i++)
+    {
+        const char *u = c->collections[i].uri ? c->collections[i].uri : "";
+        if (!strcmp(u, uri) || (href && !strcmp(u, href))) return &c->collections[i];
+    }
+    if (!href) xp3_raise(c, "FODC0002", "there is no default collection%s", "");
+    xp3_raise(c, "FODC0002", "there is no collection \"%s\"", href);
+    return NULL;
+}
+
+// Random numbers (fn:random-number-generator) with splitmix64.
+
+static uint64_t xp3_splitmix(uint64_t *state)
+{
+    uint64_t z = (*state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+/** The map of a generator with the state: number, next and permute. */
+static Xp3Seq xp3_random_generator(Xp3Ctx *c, uint64_t state)
+{
+    uint64_t s = state;
+    double number = (double)(xp3_splitmix(&s) >> 11) * (1.0 / 9007199254740992.0);
+    Xp3Map *m = xp3_map_new(c, 3);
+    xp3_map_set(c, m, xp3_string_item(XP3_STRING, "number"), xp3_seq1(c, xp3_double_item(XP3_DOUBLE, number)));
+    for (size_t arity = 0; arity < 2; arity++)
+    {
+        Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
+        fn->kind = XP3_FI_RANDOM;
+        fn->arity = arity;
+        fn->random_state = s;
+        xp3_map_set(c, m, xp3_string_item(XP3_STRING, arity ? "permute" : "next"), xp3_seq1(c, xp3_function_item(fn)));
+    }
+    return xp3_seq1(c, xp3_map_item(m));
+}
+
+/** A call of the next or permute function of a generator. */
+static Xp3Seq xp3_random_call(Xp3Ctx *c, Xp3Fn *fn, Xp3Seq *args)
+{
+    uint64_t s = fn->random_state;
+    if (!fn->arity) return xp3_random_generator(c, xp3_splitmix(&s));
+    Xp3Seq in = args[0];
+    Xp3Seq r = xp3_empty();
+    r.it = (Xp3Item*)xp3_alloc(c, (in.n ? in.n : 1) * sizeof(Xp3Item));
+    r.n = r.cap = in.n;
+    if (in.n) memcpy(r.it, in.it, in.n * sizeof(Xp3Item));
+    // Fisher-Yates with a stream of its own.
+    s ^= 0xD1B54A32D192ED03ULL;
+    for (size_t i = r.n; i > 1; i--)
+    {
+        size_t j = (size_t)(xp3_splitmix(&s) % i);
+        Xp3Item t = r.it[i - 1];
+        r.it[i - 1] = r.it[j];
+        r.it[j] = t;
+    }
+    return r;
+}
+
+static uint64_t xp3_fnv1a(const char *s, uint64_t h)
+{
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 0x100000001B3ULL;
+    return h;
+}
+
+#ifdef _WIN32
+#define XP3_ENVIRON _environ
+#else
+extern char **environ;
+#define XP3_ENVIRON environ
+#endif
+
+static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    char msg[300];
+    const char *code = NULL;
+    switch (a->op)
+    {
+    case XP3_FN_DOC:
+    {
+        const char *href = xp3_arg_string_opt(c, a, 0, f);
+        if (!href) return xp3_empty();
+        XMQNode *d = xp3_doc(c, href, &code, msg, sizeof(msg));
+        if (!d) xp3_raise(c, code, "%s", msg);
+        return xp3_seq1(c, xp3_node_item(d));
+    }
+    case XP3_FN_DOC_AVAILABLE:
+    {
+        const char *href = xp3_arg_string_opt(c, a, 0, f);
+        if (!href) return xp3_seq1(c, xp3_boolean_item(false));
+        XMQNode *d = xp3_doc(c, href, &code, msg, sizeof(msg));
+        return xp3_seq1(c, xp3_boolean_item(d != NULL));
+    }
+    case XP3_FN_DOCUMENT_URI:
+    {
+        XMQNode *n;
+        if (!xp3_arg_node_opt(c, a, 0, f, &n) || xml_node_kind(n) != XML_DOM_DOCUMENT) return xp3_empty();
+        const char *url = xml_dom_url(xml_node_dom(n));
+        if (!url || !url[0]) return xp3_empty();
+        const char *uri = xp3_absolute_uri(c, url);
+        return xp3_uri_absolute(uri) ? xp3_uri_result(c, uri) : xp3_empty();
+    }
+    case XP3_FN_BASE_URI:
+    {
+        XMQNode *n;
+        if (!xp3_arg_node_opt(c, a, 0, f, &n)) return xp3_empty();
+        return xp3_uri_result(c, xp3_node_base_uri(c, n));
+    }
+    case XP3_FN_STATIC_BASE_URI:
+        return xp3_uri_result(c, c->base_uri);
+    case XP3_FN_RESOLVE_URI:
+    {
+        const char *rel = xp3_arg_string_opt(c, a, 0, f);
+        const char *base = a->num_kids > 1 ? xp3_arg_string_one(c, a, 1, f) : c->base_uri;
+        if (!rel) return xp3_empty();
+        if (!xp3_uri_valid(rel)) xp3_raise(c, "FORG0002", "\"%s\" is not a valid URI", rel);
+        if (xp3_uri_absolute(rel)) return xp3_uri_result(c, rel);
+        if (!base) xp3_raise(c, "FONS0005", "there is no base URI to resolve \"%s\" against", rel);
+        if (!xp3_uri_valid(base) || !xp3_uri_absolute(base)) xp3_raise(c, "FORG0002", "the base URI \"%s\" is not an absolute URI", base);
+        if (strchr(base, '#')) xp3_raise(c, "FORG0002", "the base URI \"%s\" has a fragment identifier", base);
+        return xp3_uri_result(c, xp3_uri_resolve(c, rel, base));
+    }
+    case XP3_FN_PARSE_XML:
+    case XP3_FN_PARSE_XML_FRAGMENT:
+    {
+        const char *text = xp3_arg_string_opt(c, a, 0, f);
+        if (!text) return xp3_empty();
+        char error[200];
+        if (a->op == XP3_FN_PARSE_XML)
+        {
+            XmlDom *dom = xp3_parse_xml_text(c, text, strlen(text), error, sizeof(error));
+            if (!dom) xp3_raise(c, "FODC0006", "the text of fn:parse-xml is not well-formed: %s", error);
+            xp3_keep_parsed(c, xml_dom_document(dom));
+            return xp3_seq1(c, xp3_node_item(xml_dom_document(dom)));
+        }
+        // An external parsed entity: an optional text declaration, then content. It is
+        // parsed as the content of an element, whose children move to the document.
+        const char *p = text;
+        if (!strncmp(p, "<?xml", 5) && (xp3_is_ws((unsigned char)p[5])))
+        {
+            const char *end = strstr(p, "?>");
+            if (!end) xp3_raise(c, "FODC0006", "the text declaration of fn:parse-xml-fragment is not closed%s", "");
+            // A text declaration has an optional version and a required encoding, no standalone.
+            const char *decl = xp3_strndup(c, p, (size_t)(end - p));
+            if (!strstr(decl, "encoding") || strstr(decl, "standalone"))
+            {
+                xp3_raise(c, "FODC0006", "the text declaration of fn:parse-xml-fragment is not valid%s", "");
+            }
+            p = end + 2;
+        }
+        Xp3StrBuf b = { NULL, 0, 0 };
+        xp3_sb_str(c, &b, "<xp3-fragment>");
+        xp3_sb_str(c, &b, p);
+        xp3_sb_str(c, &b, "</xp3-fragment>");
+        XmlDom *dom = xp3_parse_xml_text(c, b.s, b.n, error, sizeof(error));
+        if (!dom) xp3_raise(c, "FODC0006", "the text of fn:parse-xml-fragment is not well-formed: %s", error);
+        XMQNode *doc = xml_dom_document(dom);
+        XMQNode *w = xml_dom_root_element(dom);
+        xml_node_unlink(w);
+        while (xml_node_first_child(w)) xml_node_append_child(doc, xml_node_first_child(w));
+        xml_node_free(w);
+        xp3_keep_parsed(c, doc);
+        return xp3_seq1(c, xp3_node_item(doc));
+    }
+    case XP3_FN_UNPARSED_TEXT:
+    case XP3_FN_UNPARSED_TEXT_LINES:
+    case XP3_FN_UNPARSED_TEXT_AVAILABLE:
+    {
+        const char *href = xp3_arg_string_opt(c, a, 0, f);
+        const char *encoding = a->num_kids > 1 ? xp3_arg_string_one(c, a, 1, f) : NULL;
+        if (!href) return a->op == XP3_FN_UNPARSED_TEXT_AVAILABLE ? xp3_seq1(c, xp3_boolean_item(false)) : xp3_empty();
+        const char *text = xp3_unparsed_text(c, href, encoding, &code, msg, sizeof(msg));
+        if (a->op == XP3_FN_UNPARSED_TEXT_AVAILABLE) return xp3_seq1(c, xp3_boolean_item(text != NULL));
+        if (!text) xp3_raise(c, code, "%s", msg);
+        if (a->op == XP3_FN_UNPARSED_TEXT) return xp3_string_result(c, text);
+        // The lines end at a newline, a carriage return or both, the last may be empty.
+        Xp3Seq r = xp3_empty();
+        const char *s = text;
+        while (*s)
+        {
+            size_t n = strcspn(s, "\r\n");
+            xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, s, n)));
+            s += n;
+            if (s[0] == '\r' && s[1] == '\n') s += 2;
+            else if (*s) s++;
+        }
+        return r;
+    }
+    case XP3_FN_COLLECTION:
+    case XP3_FN_URI_COLLECTION:
+    {
+        const Xp3Collection *col = xp3_find_collection(c, a, f);
+        Xp3Seq r = xp3_empty();
+        for (size_t i = 0; i < col->num_items; i++)
+        {
+            const Xp3Resource *it = &col->items[i];
+            const char *uri = it->uri ? it->uri : it->file;
+            if (a->op == XP3_FN_URI_COLLECTION)
+            {
+                xp3_seq_push(c, &r, xp3_string_item(XP3_ANYURI, uri));
+                continue;
+            }
+            XMQNode *d = xp3_load_doc(c, uri, uri, it->file, &code, msg, sizeof(msg));
+            if (!d) xp3_raise(c, code, "%s", msg);
+            xp3_seq_push(c, &r, xp3_node_item(d));
+        }
+        return r;
+    }
+    case XP3_FN_ENVIRONMENT_VARIABLE:
+    {
+        const char *name = xp3_arg_string_one(c, a, 0, f);
+        const char *v = getenv(name);
+        return v ? xp3_string_result(c, v) : xp3_empty();
+    }
+    case XP3_FN_AVAILABLE_ENVIRONMENT_VARIABLES:
+    {
+        Xp3Seq r = xp3_empty();
+        for (char **e = XP3_ENVIRON; e && *e; e++)
+        {
+            const char *eq = strchr(*e, '=');
+            if (eq && eq > *e) xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, *e, (size_t)(eq - *e))));
+        }
+        return r;
+    }
+    case XP3_FN_DEFAULT_LANGUAGE:
+        return xp3_seq1(c, xp3_string_item(XP3_LANGUAGE, "en"));
+    case XP3_FN_RANDOM_NUMBER_GENERATOR:
+    {
+        uint64_t seed;
+        Xp3Item it;
+        if (a->num_kids && xp3_atomic_opt(c, a->kids[0], f, "seed of fn:random-number-generator", &it))
+        {
+            seed = xp3_fnv1a(xp3_to_string(c, it), 0xCBF29CE484222325ULL);
+        }
+        else
+        {
+            // Without a seed the generator is the same during an evaluation.
+            if (!c->has_random_seed)
+            {
+                c->random_seed = (uint64_t)time(NULL) ^ ((uint64_t)clock() << 32) ^ (uint64_t)(uintptr_t)c;
+                c->has_random_seed = true;
+            }
+            seed = c->random_seed;
+        }
+        return xp3_random_generator(c, seed);
+    }
+    }
+    return xp3_empty();
+}
+
+#undef XP3_ENVIRON
+
 #undef XP3_DUP_REJECT
 #undef XP3_DUP_USE_FIRST
 #undef XP3_DUP_USE_LAST
@@ -8386,6 +9232,7 @@ static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 
 static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
+    if (a->op >= XP3_FN_DOC) return xp3_eval_doc_function(c, a, f);
     if (a->op >= XP3_FN_PARSE_JSON) return xp3_eval_json_function(c, a, f);
     if (a->op >= XP3_FN_FORMAT_INTEGER) return xp3_eval_format_function(c, a, f);
     if (a->op >= XP3_FN_MATCHES) return xp3_eval_regex_function(c, a, f);
@@ -8822,6 +9669,11 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         c->num_decimal_formats = settings->num_decimal_formats;
         c->resources = settings->resources;
         c->num_resources = settings->num_resources;
+        c->documents = settings->documents;
+        c->num_documents = settings->num_documents;
+        c->collections = settings->collections;
+        c->num_collections = settings->num_collections;
+        c->base_uri = settings->base_uri;
     }
     size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;
@@ -8852,6 +9704,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     for (size_t i = 0; i < num_variables; i++)
     {
         const Xp3Variable *var = &settings->variables[i];
+        var_asts[i] = NULL;
+        if (var->node) continue;
         XMQDoc *vt = xmqNewDoc().doc;
         c->var_trees[c->num_var_trees++] = vt;
         if (!xp3_parse_expression(vt, var->select, NULL, &se))
@@ -8873,13 +9727,15 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     {
         Xp3Focus vf;
         memset(&vf, 0, sizeof(vf));
-        c->vars[i] = xp3_eval(c, var_asts[i], &vf);
+        if (settings->variables[i].node) c->vars[i] = xp3_seq1(c, xp3_node_item(settings->variables[i].node));
+        else c->vars[i] = xp3_eval(c, var_asts[i], &vf);
     }
 
     Xp3Focus f;
     memset(&f, 0, sizeof(f));
     if (context)
     {
+        if (xml_node_kind(xp3_root(context)) == XML_DOM_DOCUMENT) c->context_doc = xp3_root(context);
         f.item = xp3_node_item(context);
         f.has_item = true;
         f.pos = 1;
