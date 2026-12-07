@@ -75276,7 +75276,7 @@ typedef struct Xp3Ast
     int kind; // Xp3AstKind
     int op;   // Xp3Op, the axis of a step or the function of a call.
     struct Xp3Ast **kids;
-    size_t num_kids;
+    size_t num_kids, cap_kids;
     const char *str;      // A string literal, the source of a number, what is not implemented.
     Xp3Dec dec;           // An integer or decimal literal.
     double d;
@@ -76572,12 +76572,19 @@ static Xp3Ast *xp3_new_ast(Xp3Ctx *c, int kind)
     return a;
 }
 
+/** Append a kid, the array doubles (the arena keeps the old one, so a copy per kid would
+    use memory quadratic in the number of kids, eg of a long comma list). */
 static void xp3_add_kid(Xp3Ctx *c, Xp3Ast *a, Xp3Ast *k)
 {
-    Xp3Ast **kids = (Xp3Ast**)xp3_alloc(c, (a->num_kids + 1) * sizeof(Xp3Ast*));
-    if (a->num_kids) memcpy(kids, a->kids, a->num_kids * sizeof(Xp3Ast*));
-    kids[a->num_kids++] = k;
-    a->kids = kids;
+    if (a->num_kids == a->cap_kids)
+    {
+        size_t cap = a->cap_kids ? 2 * a->cap_kids : 2;
+        Xp3Ast **kids = (Xp3Ast**)xp3_alloc(c, cap * sizeof(Xp3Ast*));
+        if (a->num_kids) memcpy(kids, a->kids, a->num_kids * sizeof(Xp3Ast*));
+        a->kids = kids;
+        a->cap_kids = cap;
+    }
+    a->kids[a->num_kids++] = k;
 }
 
 static Xp3Ast *xp3_binary(Xp3Ctx *c, int kind, int op, Xp3Ast *l, Xp3Ast *r)
@@ -77224,7 +77231,12 @@ static Xp3Ast *xp3_function_ref(Xp3Ctx *c, const char *uri, const char *local, s
     Xp3Ast *call = xp3_new_ast(c, XA_CALL);
     call->uri = uri;
     call->local = local;
-    for (size_t i = 0; i < arity; i++) xp3_add_kid(c, call, xp3_new_ast(c, XA_VALUE));
+    // The arguments only count here (a call of the reference copies the call with its own
+    // arguments), so they share one placeholder.
+    call->kids = (Xp3Ast**)xp3_alloc(c, (arity ? arity : 1) * sizeof(Xp3Ast*));
+    Xp3Ast *placeholder = xp3_new_ast(c, XA_VALUE);
+    for (size_t i = 0; i < arity; i++) call->kids[i] = placeholder;
+    call->num_kids = call->cap_kids = arity;
     Xp3Ast *def = xp3_resolve_call(c, call, quiet);
     if (!def || def->kind == XA_NOT_IMPLEMENTED) return def;
     Xp3Ast *ref = xp3_new_ast(c, XA_FUNCTION_REF);
@@ -80874,6 +80886,7 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
             // A copy of the call with the values as arguments, in the focus of the reference.
             Xp3Ast call = *fn->def;
             call.kids = (Xp3Ast**)xp3_alloc(c, (n ? n : 1) * sizeof(Xp3Ast*));
+            call.cap_kids = n;
             for (size_t i = 0; i < n; i++)
             {
                 call.kids[i] = xp3_new_ast(c, XA_VALUE);

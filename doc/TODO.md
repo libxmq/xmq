@@ -689,6 +689,21 @@ keep the libxml2 blocks (its differential test compares with libxml2), so a fix 
 the blocks of Blocks.txt for xml_xpath31_regex only, next to the categories of text.c
 (`make generate_categories`).
 
+## select3 keeps every intermediate value until the evaluation ends
+
+The evaluator of `select3` allocates from an arena that is freed when the expression is done,
+so the memory grows with the work, not with the live values: a fold over 4 million integers
+needs about 2 GB (some 490 bytes a step). When the memory runs out the error is XPDY0130,
+found by the select3 fuzzer (`make run_fuzz_clang_select3`) with its 2 GB limit:
+
+```
+xmq -i 'r' select3 'fold-left(1 to 9717544, 0, function($a, $b) { $a + 1 })'
+XPath error : XPDY0130 out of memory
+```
+
+A fix would free the values of a finished iteration (eg a region per call of a function
+item), or limit the memory of an evaluation with a clear error instead of waiting for malloc.
+
 ## The regular expressions of select3 give up after 50 million steps
 
 `xml_xpath31_regex` is a backtracking matcher. An expression with nested loops over the

@@ -40,3 +40,5 @@ ixml_grammar_hex_at_stop|\005s: #4
 ixml_content_beyond_10ffff|\006s = ['a'-'z']+ .\000\364\220\200\200
 ixml_content_broken_utf8|\006s = ['a'-'z']+ .\000a\377
 select3_empty_expression|\007
+select3_unknown_function_large_arity|\007n#500000
+select3_concat_large_arity|\007fn:function-name(concat#0000000000800000)
