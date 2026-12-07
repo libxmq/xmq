@@ -309,3 +309,22 @@ tests/libxml2/test/namespaces/err_3.xml | deep-equal(parse-xml(serialize(/)), /)
 # at its limit of 100000 bytes for the entity that holds the fragment (FODC0006).
 tests/libxml2/test/xsdtest/xsdtestsuite.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
 web/resources/rfc2629xslt.xml | deep-equal(parse-xml(serialize(/)), /), count(parse-xml-fragment(serialize(/*/node()))/node()) eq count(/*/node()[not(self::text() and . eq '')]), resolve-uri('a/../b?c#d', 'http://x/y/z'), random-number-generator(document-uri(/))?permute(1 to 3) => sort()
+
+# The UCA collation: Saxon-HE uses java.text.Collator, which ignores alternate, caseFirst,
+# caseLevel and backwards, ignores the hyphen, compares the identical level without NFD
+# and does not expand the ligature ﬁ at primary strength; its substring-before/after with
+# blanked differ from the examples of F&O 3.1, which select3 gives (D91).
+select3/select3_012_collation.xml | substring-before('abc--d-e-fghi', '--d-e-', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary'), substring-before('a*b*c*d*e*f*g*h*i*', '***cde', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary')
+select3/select3_012_collation.xml | substring-after('abc--d-e-fghi', '--d-e-', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary'), substring-after('a*b*c*d*e*f*g*h*i*', '***cde***', 'http://www.w3.org/2013/collation/UCA?lang=en;alternate=blanked;strength=primary')
+select3/select3_012_collation.xml | substring-before('abc', '--', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), substring-after('abc', '--', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), starts-with('-abc', 'abc', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), ends-with('abc-', 'BC', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;strength=secondary')
+select3/select3_012_collation.xml | compare(codepoints-to-string(233), codepoints-to-string((101, 769)), 'http://www.w3.org/2013/collation/UCA?strength=identical'), compare('a', 'b')
+select3/select3_012_collation.xml | compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?caseFirst=upper'), compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?caseFirst=lower'), compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?strength=primary;caseLevel=yes'), compare('a', 'á', 'http://www.w3.org/2013/collation/UCA?strength=primary;caseLevel=yes')
+select3/select3_012_collation.xml | compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;strength=quaternary'), compare('a-b', 'ab', 'http://www.w3.org/2013/collation/UCA?alternate=shifted;maxVariable=space')
+select3/select3_012_collation.xml | sort(('côté', 'coté', 'côte', 'cote'), 'http://www.w3.org/2013/collation/UCA'), '|', sort(('côté', 'coté', 'côte', 'cote'), 'http://www.w3.org/2013/collation/UCA?backwards=yes')
+select3/select3_012_collation.xml | contains('ﬁx', 'ﬁ', 'http://www.w3.org/2013/collation/UCA?strength=primary'), contains('ﬁx', 'fi', 'http://www.w3.org/2013/collation/UCA?strength=primary'), contains('ﬁx', 'f', 'http://www.w3.org/2013/collation/UCA?strength=primary')
+
+# Saxon-HE has another UCA version than 15.1.0, so version=15.1.0 with fallback=no is
+# FOCH0002 there, and it accepts the unknown collation URI .../UCAX, which F&O 3.1 makes
+# the error FOCH0002.
+select3/select3_012_collation.xml | compare('a', 'A', 'http://www.w3.org/2013/collation/UCA?lang=en;fallback=no;strength=primary;version=15.1.0')
+select3/select3_012_collation.xml | compare('a', 'A', 'http://www.w3.org/2013/collation/UCAX')
