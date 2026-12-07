@@ -43884,8 +43884,8 @@ static xp3_Neg *xp3_neg_union(xp3_Neg *a, xp3_Neg *b)
     if (!a) return b;
     if (!b || a == b) return a;
     int *pairs = (int*)xp3_xmalloc(sizeof(int) * 2 * (size_t)(a->n + b->n));
-    memcpy(pairs, a->pairs, sizeof(int) * 2 * (size_t)a->n);
-    memcpy(pairs + 2 * a->n, b->pairs, sizeof(int) * 2 * (size_t)b->n);
+    if (a->n) memcpy(pairs, a->pairs, sizeof(int) * 2 * (size_t)a->n);
+    if (b->n) memcpy(pairs + 2 * a->n, b->pairs, sizeof(int) * 2 * (size_t)b->n);
     return xp3_neg_make(pairs, a->n + b->n);
 }
 
@@ -44200,7 +44200,8 @@ static xp3_DState *xp3_dstate(int ri, xp3_Set *set)
     d->rule = ri;
     d->nkey = set->n;
     d->key = (xp3_Config*)xp3_xmalloc(sizeof(xp3_Config) * (set->n ? set->n : 1));
-    memcpy(d->key, set->v, sizeof(xp3_Config) * set->n);
+    // An empty set (an empty input) has no array, memcpy needs a valid pointer.
+    if (set->n) memcpy(d->key, set->v, sizeof(xp3_Config) * set->n);
     d->hash = h;
     d->predict = -1;
     if (!xp3_resolve_seeds(d->key, d->nkey))

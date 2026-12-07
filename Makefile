@@ -149,7 +149,7 @@ Test:
 Fuzz:
   build_fuzz_clang, run_fuzz_clang    libFuzzer + ASan/UBSan over all parsers and printers.
   build_fuzz_clang_<type>, run_fuzz_clang_<type>
-                      Only one parser, <type> is xmq, xml, html, json or yaml.
+                      Only one parser, <type> is xmq, xml, html, json, yaml or select3.
   extract_fuzz_clang_seeds  Create the seeds in fuzz_testcases/clang.
   afl_prepared        Download and unpack AFL++ and clang into AFLplusplus/.
   build_fuzz          Build xmq for AFL++.
@@ -320,7 +320,8 @@ run_fuzz_clang: build_fuzz_clang
 	$(FUZZ_CLANG_DIR)/fuzzxmq -artifact_prefix=fuzz_findings_clang/ -timeout=10 fuzz_findings_clang/corpus fuzz_testcases/clang
 
 # Fuzz only one parser, eg make run_fuzz_clang_xmq or run_fuzz_clang_json: the harness is
-# built with the content type fixed (0 xmq, 1 xml, 2 html, 3 json, 4 yaml), the inputs are
+# built with the content type fixed (0 xmq, 1 xml, 2 html, 3 json, 4 yaml, 7 select3, an XPath
+# 3.1 expression on a fixed document), the inputs are
 # plain files of that type (seeds fuzz_testcases/<type> or FUZZ_SEEDS_<type>), findings go into
 # fuzz_findings_clang_<type>. Add the type byte (eg \003 for json) first when adding a
 # finding to tests/fuzz/regressions.txt.
@@ -329,12 +330,20 @@ FUZZ_TYPE_xml:=1
 FUZZ_TYPE_html:=2
 FUZZ_TYPE_json:=3
 FUZZ_TYPE_yaml:=4
+FUZZ_TYPE_select3:=7
 # The seeds, fuzz_testcases/<type> unless the test suite has better ones.
 FUZZ_SEEDS_xml:=tests/libxml2/test
 FUZZ_SEEDS_html:=tests/libxml2/test/HTML
+FUZZ_SEEDS_select3:=fuzz_testcases/select3
 
 build_fuzz_clang_%:
 	@$(MAKE) --no-print-directory build_fuzz_clang FUZZ_CLANG_DIR=$(FIRSTDIR)fuzz_clang_$* FUZZ_CLANG_FLAGS="$(FUZZ_CLANG_FLAGS) -DFUZZ_CONTENT_TYPE=$(FUZZ_TYPE_$*)"
+
+# The select3 seeds are the expressions of tests/select3_*.test and of the QT3 test sets.
+fuzz_testcases/select3:
+	@./tests/fuzz/extract_select3_seeds.py fuzz_testcases/select3
+
+run_fuzz_clang_select3: fuzz_testcases/select3
 
 run_fuzz_clang_%: build_fuzz_clang_%
 	@mkdir -p fuzz_findings_clang_$*/corpus

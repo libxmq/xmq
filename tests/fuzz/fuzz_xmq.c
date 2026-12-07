@@ -7,6 +7,8 @@
 // The first byte of the input selects the content type, the rest is parsed.
 // \005 parses the rest as an ixml grammar, \006 parses the rest up to the first
 // NUL as an ixml grammar and what follows the NUL as content with that grammar.
+// \007 evaluates the rest up to the first NUL as an XPath 3.1 expression (select3) on the
+// xml document that follows the NUL, or on a fixed document when there is no NUL.
 // Built with -DFUZZ_CONTENT_TYPE=n the type is fixed and the whole input is parsed.
 // A successful parse is printed back as xmq, xml and json.
 //
@@ -18,6 +20,9 @@
 //   (add a scratch corpus dir first to keep new inputs out of the seeds)
 
 #include"xmq.h"
+#include"parts/xml_dom.h"
+#include"parts/xml_xpath31.h"
+#include"parts/xmq_internals.h"
 
 #include<stddef.h>
 #include<stdint.h>
@@ -32,7 +37,61 @@ static const XMQContentType types[] = {
     XMQ_CONTENT_YAML,
     XMQ_CONTENT_IXML,
     XMQ_CONTENT_IXML, // Grammar NUL content.
+    XMQ_CONTENT_XML,  // XPath 3.1 expression NUL xml document.
 };
+
+// The document of an expression without one: elements, attributes, text, a namespace, a
+// comment, a processing instruction and ids.
+static const char select3_default_doc[] =
+    "<?xml version=\"1.0\"?>\n"
+    "<!DOCTYPE r [<!ATTLIST b id ID #IMPLIED>]>\n"
+    "<r xmlns:p=\"urn:p\" a=\"1\" xml:lang=\"en\"><b id=\"i1\">x<c>2</c></b><b id=\"i2\" p:q=\"y\">3.5</b>"
+    "<!--c--><?pi d?><p:d>2020-01-01</p:d><e/></r>";
+
+#ifndef XMQ_NO_XPATH31
+// Evaluate the expression (copied with a NUL, as from the command line) on the xml document
+// (copied into a buffer of exactly its size), and print every item of the result.
+static int eval_select3(const uint8_t *expr, size_t elen, const char *doc, size_t dlen)
+{
+    char *e = (char*)malloc(elen + 1);
+    if (elen) memcpy(e, expr, elen);
+    e[elen] = 0;
+    char *d = (char*)malloc(dlen ? dlen : 1);
+    if (dlen) memcpy(d, doc, dlen);
+    XMQReturnDoc rd = xmqNewDoc();
+    if (rd.status == XMQ_OK && xmqParseBufferWithType(rd.doc, d, d + dlen, NULL, XMQ_CONTENT_XML, 0))
+    {
+        // No static base URI: the documents are relative paths from the current directory.
+        Xp3Settings settings;
+        memset(&settings, 0, sizeof(settings));
+        Xp3Error error;
+        XmlDom *dom = xmq_get_dom(rd.doc);
+        Xp3Result *r = xp3_evaluate(e, xml_dom_document(dom), &settings, &error);
+        if (r)
+        {
+            for (size_t i = 0; i < xp3_result_size(r); i++)
+            {
+                xp3_result_node(r, i);
+                xp3_result_string(r, i);
+                xp3_result_type(r, i);
+            }
+            xp3_result_free(r);
+        }
+    }
+    if (rd.status == XMQ_OK) xmqFreeDoc(rd.doc);
+    free(d);
+    free(e);
+    return 0;
+}
+
+static int parse_select3(const uint8_t *data, size_t size)
+{
+    const uint8_t *nul = (const uint8_t*)memchr(data, 0, size);
+    if (!nul) return eval_select3(data, size, select3_default_doc, sizeof(select3_default_doc) - 1);
+    size_t elen = nul - data;
+    return eval_select3(data, elen, (const char*)nul + 1, size - elen - 1);
+}
+#endif
 
 static void print_as(XMQDoc *doc, XMQContentType format)
 {
@@ -84,6 +143,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (size < 1) return 0;
 #endif
 
+#if defined(FUZZ_CONTENT_TYPE) && FUZZ_CONTENT_TYPE == 7
+    // Built for select3 (make run_fuzz_clang_select3): the whole input is the expression.
+    return parse_select3(data, size);
+#endif
 #ifdef FUZZ_CONTENT_TYPE
     // Built for one content type (-DFUZZ_CONTENT_TYPE=0 for xmq, see make run_fuzz_clang_xmq),
     // the whole input is the content, so a finding is a plain file of that type.
@@ -94,6 +157,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     XMQContentType ct = types[type];
     size_t skip = 1;
     if (type == 6) return parse_with_ixml(data + skip, size - skip);
+#ifndef XMQ_NO_XPATH31
+    if (type == 7) return parse_select3(data + skip, size - skip);
+#endif
 #endif
     size_t len = size - skip;
     char *buf = (char*)malloc(len ? len : 1);

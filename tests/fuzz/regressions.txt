@@ -1,7 +1,7 @@
 # Inputs found by the fuzzer (make run_fuzz_clang), replayed by tests/test_fuzz_regressions.sh.
 # Each line is name|printf format of the input. The first byte selects the content type:
 # \000 xmq, \001 xml, \002 html, \003 json, \004 yaml, \005 ixml grammar,
-# \006 ixml grammar NUL content (see fuzz_xmq.c).
+# \006 ixml grammar NUL content, \007 XPath 3.1 expression [NUL xml document] (see fuzz_xmq.c).
 xmq_read_at_stop|\000alfa(x=1)\n
 xmq_attr_key_not_a_name_hang|\000a(b;
 xmq_attr_key_non_ascii_hang|\000a(\303\245=1)
@@ -39,3 +39,4 @@ ixml_grammar_name_at_stop|\005s: a
 ixml_grammar_hex_at_stop|\005s: #4
 ixml_content_beyond_10ffff|\006s = ['a'-'z']+ .\000\364\220\200\200
 ixml_content_broken_utf8|\006s = ['a'-'z']+ .\000a\377
+select3_empty_expression|\007
