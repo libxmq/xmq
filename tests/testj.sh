@@ -97,6 +97,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "xpath_default_namespace" =~ $FILTER ]]
+then
+    tests/test_cmd_013_xpath_default_namespace.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "help" =~ $FILTER ]]
 then
     tests/test_cmd_011_help.sh "$PROG" "$OUTPUT"

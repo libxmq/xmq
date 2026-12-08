@@ -96,6 +96,10 @@ typedef struct
     bool no_context_node;
     /** Variable references are compile errors (libxml2 XML_XPATH_NOVAR, xslt patterns). */
     bool no_variables;
+    /** Not in libxml2 (XPath 1.0 has none): an unprefixed element name test matches the
+        elements in this namespace instead of those in no namespace, NULL or "" for none.
+        The xmq commands set it to the default namespace of the root element. */
+    const char *default_element_namespace;
 } XmlXPathSettings;
 
 typedef struct

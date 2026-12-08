@@ -430,7 +430,7 @@ void put_char(int c);
 bool query_xterm_bgcolor();
 KEY read_key(int *c);
 const char *render_format_to_string(XMQRenderFormat rt);
-int replace_xpath_content(XMQDoc *doq, const char *xpath, const char *content);
+int replace_xpath_content(XMQCliCommand *command, XMQDoc *doq, const char *xpath, const char *content);
 void restoreStdinTerminal();
 bool shell_safe(char *i);
 const char *skip_ansi_backwards(const char *i, const char *start);
@@ -2216,8 +2216,9 @@ bool cmd_help(XMQCliCommand *cmd)
            "             The default collation of the XPath 3.1 commands (select3 delete3...), eg\n"
            "             http://www.w3.org/2013/collation/UCA?strength=primary. The default is the codepoint collation.\n"
            "  --default-element-namespace=<uri>\n"
-           "             The default element namespace of the XPath 3.1 commands, where unprefixed element names\n"
-           "             are. The default is the default namespace of the root element, empty means no namespace.\n"
+           "             The default element namespace of the xpath commands (select select3 delete...), where\n"
+           "             unprefixed element names are. The default is the default namespace of the root element,\n"
+           "             empty means no namespace.\n"
            "  --force-download Always download the library files used (ixml:name xsl:name) from libxmq.org.\n"
            "  --help     Display this help and exit.\n"
            "  --license  Print license.\n"
@@ -3289,13 +3290,30 @@ bool cmd_delete(XMQCliCommand *command)
     return false;
 }
 
-/** Evaluate an xpath on the document like a fresh libxml2 xpath context: no context node. */
-static XmlXPathResult *cli_xpath(XMQDoc *doq, const char *xpath)
+/** The default element namespace of the xpath commands: the global option
+    --default-element-namespace=URI when given ("" for none), else the default namespace of
+    the root element (D95, D96). NULL for none. */
+static const char *cli_default_element_namespace(XMQCliCommand *command, XmlDom *dom)
+{
+    const char *option = command->env->default_element_namespace;
+    if (option) return option[0] ? option : NULL;
+    XMQNode *root = xml_dom_root_element(dom);
+    for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns; ns = xml_ns_next_decl(ns))
+    {
+        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0]) return xml_ns_uri(ns);
+    }
+    return NULL;
+}
+
+/** Evaluate an xpath on the document like a fresh libxml2 xpath context: no context node,
+    but with the default element namespace of the command line. */
+static XmlXPathResult *cli_xpath(XMQCliCommand *command, XMQDoc *doq, const char *xpath)
 {
     XmlDom *dom = xmq_get_dom(doq);
     XmlXPathSettings settings;
     xml_xpath_settings_default(&settings);
     settings.no_context_node = true;
+    settings.default_element_namespace = cli_default_element_namespace(command, dom);
     XmlXPathError error;
     XmlXPathResult *r = xml_xpath_eval(xpath, xml_dom_document(dom), &settings, &error);
     if (!r)
@@ -3347,7 +3365,7 @@ bool cmd_select(XMQCliCommand *command)
     XmlDom *doc = xmq_get_dom(command->env->doc);
     verbose_("xmq=", "selecting");
 
-    XmlXPathResult *objects = cli_xpath(command->env->doc, command->xpath);
+    XmlXPathResult *objects = cli_xpath(command, command->env->doc, command->xpath);
 
     if (objects == NULL)
     {
@@ -3464,17 +3482,9 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     XmlXPathNamespace namespaces[64];
     size_t num_namespaces = 0;
     XMQNode *root = xml_dom_root_element(doc);
-    // The default element namespace is the default namespace of the root element, unless
-    // the global option --default-element-namespace=URI gives one ("" for no namespace).
-    const char *default_element_namespace = command->env->default_element_namespace;
-    bool root_default = default_element_namespace == NULL;
     for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && num_namespaces < 64; ns = xml_ns_next_decl(ns))
     {
-        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0])
-        {
-            if (root_default) default_element_namespace = xml_ns_uri(ns);
-            continue;
-        }
+        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0]) continue;
         namespaces[num_namespaces].prefix = xml_ns_prefix(ns);
         namespaces[num_namespaces].uri = xml_ns_uri(ns);
         num_namespaces++;
@@ -3486,7 +3496,7 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     // A map or an array in the result becomes elements in the json mapping (D90).
     settings.maps_as_elements = maps_as_elements;
     settings.default_collation = command->env->default_collation;
-    settings.default_element_namespace = default_element_namespace;
+    settings.default_element_namespace = cli_default_element_namespace(command, doc);
 
     // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
     // (D89), NAME is local or prefix:local with a prefix declared on the root element.
@@ -3813,7 +3823,7 @@ bool cmd_for_each(XMQCliCommand *command)
 {
     verbose_("xmq=", "for each");
 
-    XmlXPathResult *objects = cli_xpath(command->env->doc, command->xpath);
+    XmlXPathResult *objects = cli_xpath(command, command->env->doc, command->xpath);
 
     if (objects == NULL)
     {
@@ -4125,7 +4135,7 @@ bool delete_entity(XMQCliCommand *command)
 
 bool delete_xpath(XMQCliCommand *command)
 {
-    XmlXPathResult *objects = cli_xpath(command->env->doc, command->xpath);
+    XmlXPathResult *objects = cli_xpath(command, command->env->doc, command->xpath);
 
     if (objects == NULL)
     {
@@ -4150,13 +4160,13 @@ bool delete_xpath(XMQCliCommand *command)
     return true;
 }
 
-int replace_xpath_content(XMQDoc *doq, const char *xpath, const char *content)
+int replace_xpath_content(XMQCliCommand *command, XMQDoc *doq, const char *xpath, const char *content)
 {
     if (doq == NULL || xpath == NULL || content == NULL) {
         return -1;
     }
 
-    XmlXPathResult *r = cli_xpath(doq, xpath);
+    XmlXPathResult *r = cli_xpath(command, doq, xpath);
     if (r == NULL) return -1;
     int ret = -1;
     if (xml_xpath_result_type(r) == XML_XPATH_NODESET && xml_xpath_result_size(r) > 0)
@@ -4189,7 +4199,7 @@ bool cmd_replace(XMQCliCommand *command)
         }
         char *xpath = strndup(command->xpath, ep-command->xpath);
         char *value = strdup(ep+1);
-        replace_xpath_content(command->env->doc, xpath, value);
+        replace_xpath_content(command, command->env->doc, xpath, value);
         free(xpath);
         free(value);
     }

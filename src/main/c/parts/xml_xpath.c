@@ -1879,7 +1879,7 @@ static bool xp_matches(XpStep *st, XMQNode *cur, const char *uri)
         }
         if (t != XML_DOM_ELEMENT) return false;
         if (!xp_streq(st->name, xml_node_name(cur))) return false;
-        if (!st->prefix) return xml_node_ns(cur) == NULL;
+        if (!st->prefix && !uri) return xml_node_ns(cur) == NULL;
         return xml_node_ns(cur) && xp_streq(uri, xml_ns_uri(xml_node_ns(cur)));
     }
     return false;
@@ -2242,6 +2242,12 @@ static XpNodeSet xp_collect(XpCtx *c, XpStep *s, XpNodeSet context, bool to_bool
     {
         uri = xp_lookup_ns(c, s->prefix);
         if (!uri) xp_error_detail(c, XML_XPATH_ERR_UNDEF_PREFIX, "Undefined namespace prefix", NULL, s->prefix);
+    }
+    else if (s->test == XP_TEST_NAME && s->axis != XP_AXIS_ATTRIBUTE && s->axis != XP_AXIS_NAMESPACE &&
+             c->settings->default_element_namespace && c->settings->default_element_namespace[0])
+    {
+        // Not in libxml2: an unprefixed element name is in the default element namespace.
+        uri = c->settings->default_element_namespace;
     }
     XpNodeSet out = { NULL, 0, 0 };
     if (context.len == 0) return out;
@@ -3278,6 +3284,7 @@ struct XmlXPathComp
     char *source;
     XmlXPathSettings settings;
     XmlXPathNamespace *namespaces;
+    char *default_element_namespace;
     XpExpr *expr;
 };
 
@@ -3320,6 +3327,11 @@ XmlXPathComp *xml_xpath_compile(const char *expr, const XmlXPathSettings *settin
         }
         comp->settings.namespaces = comp->namespaces;
     }
+    if (comp->settings.default_element_namespace)
+    {
+        comp->default_element_namespace = xp_heap_strdup(comp->settings.default_element_namespace);
+        comp->settings.default_element_namespace = comp->default_element_namespace;
+    }
     comp->source = xp_heap_strdup(expr);
 
     XpCtx *c = (XpCtx*)calloc(1, sizeof(XpCtx));
@@ -3357,6 +3369,7 @@ void xml_xpath_comp_free(XmlXPathComp *comp)
         free((char*)comp->namespaces[i].uri);
     }
     free(comp->namespaces);
+    free(comp->default_element_namespace);
     free(comp->source);
     free(comp);
 }

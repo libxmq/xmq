@@ -467,3 +467,8 @@ without validation; the cases that need the schema types are listed as known fai
 
 Like the root's prefixes, the root's default namespace is the default element namespace;
 the global --default-element-namespace=URI overrides it ("" for none). QT3 uses its own.
+
+## D96 2026-12-08 The XPath 1.0 commands also use the root's default namespace
+
+select, delete, replace and for-each match unprefixed element names in it, like D95
+(XmlXPathSettings.default_element_namespace, not in libxml2); xslt is not affected.

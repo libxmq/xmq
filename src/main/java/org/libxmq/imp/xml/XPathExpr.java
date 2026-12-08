@@ -584,6 +584,12 @@ abstract class XPathExpr
                 uri = ctx.lookupNs(prefix);
                 if (uri == null) throw ctx.errorDetail(XPathException.UNDEF_PREFIX_ERROR, "Undefined namespace prefix", null, prefix);
             }
+            else if (test == NODE_TEST_NAME && axis != AXIS_ATTRIBUTE && axis != AXIS_NAMESPACE &&
+                     ctx.settings.default_element_namespace != null && !ctx.settings.default_element_namespace.isEmpty())
+            {
+                // Not in libxml2: an unprefixed element name is in the default element namespace.
+                uri = ctx.settings.default_element_namespace;
+            }
             List<XmlNode> out = new ArrayList<>();
             if (context.isEmpty()) return out;
             Integer max_pos = positionalPredicate();
@@ -694,7 +700,7 @@ abstract class XPathExpr
                     XmlElement e = (XmlElement)cur;
                     if (!name.equals(e.name())) return false;
                     XmlNs ns = e.ns();
-                    if (prefix == null) return ns == null;
+                    if (prefix == null && uri == null) return ns == null;
                     return ns != null && uri.equals(ns.uri());
                 }
             default:

@@ -20,6 +20,8 @@ import org.libxmq.imp.ixml.earley.EarleyTrace;
 import org.libxmq.imp.xml.HtmlSave;
 import org.libxmq.imp.xml.XPath;
 import org.libxmq.imp.xml.XPathException;
+import org.libxmq.imp.xml.XPathSettings;
+import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
@@ -91,6 +93,8 @@ final class Cli
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
+    /** --default-element-namespace=URI, null when not given (D95, D96). */
+    String default_element_namespace;
     /** An ixml input was rejected, the failure document was output and xmq exits with 1. */
     boolean ixml_failed;
     /** --traceixml=file: parse with the Earley parser and write a trace of the parse to the file. */
@@ -216,11 +220,10 @@ final class Cli
         case "root", "ixml-engine", "list-library", "xml-of-ixml" ->
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");
         // Logging and things that do not change the result.
-        // default-collation and default-element-namespace are for the XPath 3.1 commands, which
-        // xmqj does not have.
+        // default-collation is for the XPath 3.1 commands, which xmqj does not have.
         case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation",
-             "default-element-namespace",
              "ixml-all-parses", "ixml-try-to-recover" -> { }
+        case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "traceixml" -> {
             if (value == null) throw fail("xmq: --traceixml needs a file name, eg --traceixml=trace.xmq");
@@ -1303,11 +1306,35 @@ final class Cli
         }
     }
 
-    static List<XmlNode> xpath(XmlDocument doc, String xpath) throws Exit
+    /** Compile the xpath of a command with the default element namespace of the command line:
+        --default-element-namespace=URI when given ("" for none), else the default namespace of
+        the root element, like cli_xpath in xmq-cli.c. */
+    XPath compileXPath(XmlDocument doc, String xpath) throws XPathException
+    {
+        String den = default_element_namespace;
+        XmlElement root = doc.rootElement();
+        if (den == null && root != null)
+        {
+            for (XmlNs ns : root.nsDefs())
+            {
+                if (ns.prefix() == null || ns.prefix().isEmpty())
+                {
+                    den = ns.uri();
+                    break;
+                }
+            }
+        }
+        if (den == null || den.isEmpty()) return XPath.compile(xpath);
+        XPathSettings settings = new XPathSettings();
+        settings.default_element_namespace = den;
+        return XPath.compile(xpath, settings);
+    }
+
+    List<XmlNode> xpath(XmlDocument doc, String xpath) throws Exit
     {
         try
         {
-            return XPath.compile(xpath).selectNodes(doc);
+            return compileXPath(doc, xpath).selectNodes(doc);
         }
         catch (XPathException e)
         {
@@ -1357,7 +1384,7 @@ final class Cli
         Object result;
         try
         {
-            result = XPath.compile(xpath).evaluate(doc, null);
+            result = compileXPath(doc, xpath).evaluate(doc, null);
         }
         catch (XPathException e)
         {

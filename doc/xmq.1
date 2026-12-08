@@ -178,9 +178,11 @@ collation.
 
 .TP
 .BR \-\-default-element-namespace=URI
-The default element namespace of the XPath 3.1 commands: unprefixed element and type
-names are in it. The default is the default namespace (\fBxmlns\fP) of the root element,
-an empty URI means no namespace.
+The default element namespace of the xpath commands (\fBselect\fP, \fBdelete\fP,
+\fBreplace\fP, \fBfor-each\fP and their XPath 3.1 versions): unprefixed element names, and
+in XPath 3.1 type names, are in it. The default is the default namespace (\fBxmlns\fP) of
+the root element, an empty URI means no namespace. XPath 1.0 itself has no default element
+namespace, so this differs from libxml2 and xsltproc.
 
 .TP
 .BR \-\-trace[=filter] ", " \-\-debug[=filter] ", " \-\-verbose[=filter]

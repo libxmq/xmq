@@ -47,6 +47,10 @@ public final class XPathSettings
     public boolean no_context_node;
     /** Variable references are compile errors (libxml2 XML_XPATH_NOVAR, xslt patterns). */
     public boolean no_variables;
+    /** Not in libxml2 (XPath 1.0 has none): an unprefixed element name test matches the
+        elements in this namespace instead of those in no namespace, null or "" for none.
+        The xmq commands set it to the default namespace of the root element. */
+    public String default_element_namespace;
 
     /** Default settings. */
     public XPathSettings()
@@ -64,5 +68,6 @@ public final class XPathSettings
         max_depth = s.max_depth;
         no_context_node = s.no_context_node;
         no_variables = s.no_variables;
+        default_element_namespace = s.default_element_namespace;
     }
 }
