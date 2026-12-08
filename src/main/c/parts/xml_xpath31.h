@@ -168,6 +168,10 @@ typedef struct Xp3Settings
     const char *default_collation;
     const Xp3CollationAlias *collation_aliases;
     size_t num_collation_aliases;
+    /** The default element/type namespace of the static context, NULL or "" for no
+        namespace. Unprefixed element names (not attribute names) and type names, and
+        unprefixed strings cast to xs:QName, are in it. */
+    const char *default_element_namespace;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;

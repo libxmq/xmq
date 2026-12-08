@@ -56,6 +56,20 @@ check "an explicit collation overrides the default collation" 0 '1 false' \
 check "an unsupported default collation" 1 'XPath error : FOCH0002 the collation http://example.com/x is not supported' \
       --default-collation=http://example.com/x $OUTPUT/doc.xml select3 '1' to-text
 
+echo '<project xmlns="urn:pom" a="1"><version>1</version><x:v xmlns:x="urn:x">2</x:v></project>' > $OUTPUT/pom.xml
+
+check "the default namespace of the root element" 0 '1 1 1 true' \
+      $OUTPUT/pom.xml select3 "//version/string(), count(//@a), count(//element(version)), xs:QName('v') eq QName('urn:pom', 'v')" to-text
+
+check "no default element namespace" 0 '0 1' \
+      --default-element-namespace= $OUTPUT/pom.xml select3 'count(//version), count(//*:version)' to-text
+
+check "another default element namespace" 0 '1 0' \
+      --default-element-namespace=urn:x $OUTPUT/pom.xml select3 'count(//v), count(//version)' to-text
+
+check "replace3 in the default element namespace" 0 '<project xmlns="urn:pom" a="1"><version>2</version><x:v xmlns:x="urn:x">2</x:v></project>' \
+      $OUTPUT/pom.xml replace3 '//version' 2 to-xml
+
 check "a function in the result" 1 'xmq: select3 cannot put a function in the result' \
       $OUTPUT/doc.xml select3 'abs#1' to-xml
 

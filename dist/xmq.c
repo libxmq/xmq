@@ -2466,6 +2466,10 @@ typedef struct Xp3Settings
     const char *default_collation;
     const Xp3CollationAlias *collation_aliases;
     size_t num_collation_aliases;
+    /** The default element/type namespace of the static context, NULL or "" for no
+        namespace. Unprefixed element names (not attribute names) and type names, and
+        unprefixed strings cast to xs:QName, are in it. */
+    const char *default_element_namespace;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -90500,6 +90504,8 @@ typedef struct
     const char *default_collation_uri;
     const Xp3CollationAlias *collation_aliases;
     size_t num_collation_aliases;
+    // The default element/type namespace, NULL for no namespace.
+    const char *default_element_namespace;
     Xp3Error *error;
     Xp3Block *blocks;
     const XmlXPathNamespace *namespaces;
@@ -91513,8 +91519,9 @@ static const char *xp3_cast_from_string(Xp3Ctx *c, const char *s, int t, Xp3Item
         if (!xp3_is_name(v, true, false)) return "FORG0001";
         const char *colon = strchr(v, ':');
         if (colon && (colon == v || strchr(colon + 1, ':') || !colon[1])) return "FORG0001";
+        // An unprefixed name is in the default element/type namespace (F&O 3.1 19.2).
         out->v.q.prefix = NULL;
-        out->v.q.uri = NULL;
+        out->v.q.uri = c->default_element_namespace;
         out->v.q.local = v;
         if (colon)
         {
@@ -91903,7 +91910,9 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
             }
             return;
         }
-        xp3_resolve_name(c, q, NULL, &step->uri, &step->local);
+        // The default element namespace applies to the names of elements, not attributes.
+        xp3_resolve_name(c, q, step->op == XP3_AXIS_ATTRIBUTE ? NULL : c->default_element_namespace,
+                         &step->uri, &step->local);
         return;
     }
     if (!strcmp(name, "AnyKindTest")) { step->test = XP3_TEST_NODE; return; }
@@ -91928,7 +91937,8 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
         }
         else
         {
-            xp3_resolve_name(c, a, NULL, &step->uri, &step->local);
+            xp3_resolve_name(c, a, step->test == XP3_TEST_ELEMENT ? c->default_element_namespace : NULL,
+                             &step->uri, &step->local);
         }
         XMQNode *tn = a ? xp3_next_element(a) : NULL;
         if (tn && xp3_named(tn, "TypeName"))
@@ -91936,7 +91946,7 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
             // Without a schema an element is annotated xs:untyped and an attribute
             // xs:untypedAtomic: the test only matches a type they derive from.
             const char *uri, *local;
-            xp3_resolve_name(c, xp3_first_element(tn), NULL, &uri, &local);
+            xp3_resolve_name(c, xp3_first_element(tn), c->default_element_namespace, &uri, &local);
             bool xs = uri && !strcmp(uri, XP3_XS_NS);
             bool element = step->test == XP3_TEST_ELEMENT;
             bool matches = xs && (!strcmp(local, "anyType") ||
@@ -92701,7 +92711,7 @@ static Xp3Ast *xp3_build_number(Xp3Ctx *c, XMQNode *n, const char *name)
 static int xp3_build_type_name(Xp3Ctx *c, XMQNode *name, bool cast, const char **later)
 {
     const char *uri, *local;
-    xp3_resolve_name(c, name, NULL, &uri, &local);
+    xp3_resolve_name(c, name, c->default_element_namespace, &uri, &local);
     int type = xp3_lookup_type(uri, local);
     *later = NULL;
     // A list type can be the target of a cast (the caller handles it), but it is not an
@@ -92734,7 +92744,7 @@ static Xp3Ast *xp3_build_cast(Xp3Ctx *c, XMQNode *n, int kind)
     if (type == XP3_TYPE_LIST)
     {
         const char *uri;
-        xp3_resolve_name(c, name, NULL, &uri, &a->local);
+        xp3_resolve_name(c, name, c->default_element_namespace, &uri, &a->local);
         a->type = xp3_list_item_type(a->local);
         a->list = true;
     }
@@ -100056,6 +100066,8 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         c->default_collation_uri = settings->default_collation;
         c->collation_aliases = settings->collation_aliases;
         c->num_collation_aliases = settings->num_collation_aliases;
+        const char *den = settings->default_element_namespace;
+        c->default_element_namespace = den && den[0] ? den : NULL;
     }
     size_t num_variables = settings ? settings->num_variables : 0;
     Xp3Result *volatile result = NULL;

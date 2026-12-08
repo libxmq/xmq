@@ -668,15 +668,13 @@ and the Java class `Xsd10Regexp` in the `xsd10` package. The rename touches the 
 parts, `scripts/build_xmq_from_parts.sh`, the include list of `src/main/c/xmq.c`,
 `tests/xml_diff/xml_regexp_diff.c` and `tests/xml_diff/run.sh`, and `dist/xmq.c`.
 
-## select3 has no default element namespace, no namespace axis and is not schema aware
+## select3 has no namespace axis and is not schema aware
 
-There is no way to set the default element namespace, so an unprefixed name matches only
-elements in no namespace (29 QT3 cases). The namespace axis is not implemented (1 case).
-Documents are untyped, so `element-with-id` finds nothing without a schema (5 cases):
+The namespace axis is not implemented (1 QT3 case). Documents are untyped, so
+`element-with-id` finds nothing and `data()` of an element with element-only content is
+not FOTY0012 (6 cases):
 
 ```
-xmq -i '<r xmlns="urn:a"><x/></r>' select3 'count(//x), count(//*:x)' to-text
-0 1
 xmq -i '<r xmlns:p="urn:p"/>' select3 'count(/r/namespace::*)'
 xmq: select3 does not implement the namespace axis yet
 ```

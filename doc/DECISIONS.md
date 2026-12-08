@@ -462,3 +462,8 @@ replace3 XPATH TEXT (an XPath 3.1 expression contains =), and sets every selecte
 
 select3 is not schema aware, so the runner ignores a schema element and loads its sources
 without validation; the cases that need the schema types are listed as known failures.
+
+## D95 2026-12-08 The default element namespace of the XPath 3.1 commands is the root's
+
+Like the root's prefixes, the root's default namespace is the default element namespace;
+the global --default-element-namespace=URI overrides it ("" for none). QT3 uses its own.

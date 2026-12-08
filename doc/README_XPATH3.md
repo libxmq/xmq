@@ -60,6 +60,19 @@ $ xmq books.xmq select3 '//book[@year < 1960]/title/string()' to-text
 The Fellowship of the Ring Nineteen Eighty-Four
 ```
 
+The prefixes declared on the root element can be used in the expression, and its default
+namespace (`xmlns="..."`) is the
+[default element namespace](https://www.w3.org/TR/xpath-31/#dt-def-elemtype-ns), so
+`//version` finds the elements of a Maven `pom.xml`. The global option
+`--default-element-namespace=URI` sets another one, and an empty URI means no namespace:
+
+```
+$ xmq -i '<p xmlns="urn:p"><v>1</v></p>' select3 'count(//v)' to-text
+1
+$ xmq --default-element-namespace= -i '<p xmlns="urn:p"><v>1</v></p>' select3 'count(//v), count(//*:v)' to-text
+0 1
+```
+
 ## 2. Sequences and operators
 
 Everything is a [sequence](https://www.w3.org/TR/xpath-31/#id-sequence-expressions).

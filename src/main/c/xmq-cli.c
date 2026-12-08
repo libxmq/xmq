@@ -272,6 +272,7 @@ struct XMQCliEnvironment
     bool truecolor;
     const char *use_id;
     const char *default_collation; // --default-collation=URI, the default collation of select3.
+    const char *default_element_namespace; // --default-element-namespace=URI, NULL when not given.
     char *out_start; // Points to generated output: xml/xmq/htmq/html/json/text
     char *out_stop; // Points to byte after output, or NULL which means start is NULL terminated.
 };
@@ -2116,6 +2117,13 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         return true;
     }
 
+    if (!strncmp(arg, "--default-element-namespace=", 28))
+    {
+        // The XPath 3.1 commands, overrides the default namespace of the root element.
+        command->env->default_element_namespace = arg + 28;
+        return true;
+    }
+
     if (!strncmp(arg, "--trim=", 7))
     {
         if (!strcmp(arg+7, "none"))
@@ -2207,6 +2215,9 @@ bool cmd_help(XMQCliCommand *cmd)
            "  --default-collation=<uri>\n"
            "             The default collation of the XPath 3.1 commands (select3 delete3...), eg\n"
            "             http://www.w3.org/2013/collation/UCA?strength=primary. The default is the codepoint collation.\n"
+           "  --default-element-namespace=<uri>\n"
+           "             The default element namespace of the XPath 3.1 commands, where unprefixed element names\n"
+           "             are. The default is the default namespace of the root element, empty means no namespace.\n"
            "  --force-download Always download the library files used (ixml:name xsl:name) from libxmq.org.\n"
            "  --help     Display this help and exit.\n"
            "  --license  Print license.\n"
@@ -3453,9 +3464,17 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     XmlXPathNamespace namespaces[64];
     size_t num_namespaces = 0;
     XMQNode *root = xml_dom_root_element(doc);
+    // The default element namespace is the default namespace of the root element, unless
+    // the global option --default-element-namespace=URI gives one ("" for no namespace).
+    const char *default_element_namespace = command->env->default_element_namespace;
+    bool root_default = default_element_namespace == NULL;
     for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && num_namespaces < 64; ns = xml_ns_next_decl(ns))
     {
-        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0]) continue;
+        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0])
+        {
+            if (root_default) default_element_namespace = xml_ns_uri(ns);
+            continue;
+        }
         namespaces[num_namespaces].prefix = xml_ns_prefix(ns);
         namespaces[num_namespaces].uri = xml_ns_uri(ns);
         num_namespaces++;
@@ -3467,6 +3486,7 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     // A map or an array in the result becomes elements in the json mapping (D90).
     settings.maps_as_elements = maps_as_elements;
     settings.default_collation = command->env->default_collation;
+    settings.default_element_namespace = default_element_namespace;
 
     // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
     // (D89), NAME is local or prefix:local with a prefix declared on the root element.

@@ -20,38 +20,9 @@ prod-ForClause ForExpr013
 # The blocks of the regular expressions come from xml_unicode (Unicode 4.0.1 from libxml2), newer blocks like IsEmoticons are missing.
 fn-replace fn-replace-58
 
-# The default element namespace.
-prod-CastExpr K2-SeqExprCast-201
+# The types of the schema: select3 reads the documents untyped, so fn:element-with-id finds no
+# ID and fn:data of an element with element-only content is not FOTY0012.
 fn-data K2-DataFunc-6
-fn-string-length fn-string-length-24
-fn-string-length fn-string-length-25
-fn-local-name-from-QName LocalNameFromQNameFunc001
-fn-local-name-from-QName LocalNameFromQNameFunc002
-fn-local-name-from-QName LocalNameFromQNameFunc003
-fn-local-name-from-QName LocalNameFromQNameFunc004
-fn-local-name-from-QName LocalNameFromQNameFunc005
-fn-local-name-from-QName LocalNameFromQNameFunc010
-fn-local-name-from-QName LocalNameFromQNameFunc012
-fn-local-name-from-QName LocalNameFromQNameFunc013
-fn-local-name-from-QName LocalNameFromQNameFunc014
-fn-local-name-from-QName LocalNameFromQNameFunc018
-fn-local-name-from-QName LocalNameFromQNameFunc019
-fn-local-name-from-QName LocalNameFromQNameFunc020
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc001
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc002
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc003
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc004
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc005
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc010
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc012
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc013
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc014
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc018
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc019
-fn-namespace-uri-from-QName NamespaceURIFromQNameFunc020
-fn-in-scope-prefixes fn-in-scope-prefixes-24
-
-# fn:element-with-id needs the ID types of the schema, select3 reads the documents untyped.
 fn-element-with-id fn-element-with-id-1
 fn-element-with-id fn-element-with-id-2
 fn-element-with-id fn-element-with-id-3

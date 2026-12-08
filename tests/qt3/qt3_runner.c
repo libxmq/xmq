@@ -1018,8 +1018,8 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
         }
         if (!strcmp(n, "namespace") && attr(e, "prefix") && !attr(e, "prefix")[0])
         {
-            set_verdict(v, "NOTIMPL", "the default element namespace%s%s", NULL, NULL);
-            return false;
+            settings->default_element_namespace = attr(e, "uri");
+            continue;
         }
         if (!strcmp(n, "namespace") && settings->num_namespaces < 32)
         {

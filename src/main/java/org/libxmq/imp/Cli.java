@@ -216,8 +216,10 @@ final class Cli
         case "root", "ixml-engine", "list-library", "xml-of-ixml" ->
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");
         // Logging and things that do not change the result.
-        // default-collation is for the XPath 3.1 commands, which xmqj does not have.
+        // default-collation and default-element-namespace are for the XPath 3.1 commands, which
+        // xmqj does not have.
         case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation",
+             "default-element-namespace",
              "ixml-all-parses", "ixml-try-to-recover" -> { }
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "traceixml" -> {

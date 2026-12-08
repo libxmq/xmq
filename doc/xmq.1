@@ -177,6 +177,12 @@ without a collation and the comparisons of strings use it. The default is the co
 collation.
 
 .TP
+.BR \-\-default-element-namespace=URI
+The default element namespace of the XPath 3.1 commands: unprefixed element and type
+names are in it. The default is the default namespace (\fBxmlns\fP) of the root element,
+an empty URI means no namespace.
+
+.TP
 .BR \-\-trace[=filter] ", " \-\-debug[=filter] ", " \-\-verbose[=filter]
 Enable and optionally filter trace/debug/verbose diagnostic output.
 
@@ -328,7 +334,9 @@ work. A map or an array in the result becomes elements as when json is read (a m
 \fB_\fP with an element per key, an array \fB_(A)\fP), so \fBto-json\fP prints it as json; a
 function item in the result is an error. The options \fB--param=NAME=VALUE\fP and
 \fB--stringparam=NAME=VALUE\fP bind the external variable \fB$NAME\fP to an XPath 3.1
-expression or to a string, NAME can have a prefix declared on the root element. The json functions
+expression or to a string, NAME can have a prefix declared on the root element. The prefixes
+declared on the root element are in scope, and its default namespace is the default element
+namespace (see \fB--default-element-namespace\fP). The json functions
 parse-json, json-doc, json-to-xml and xml-to-json work,
 and serialize with the methods xml, xhtml, html, text, json and adaptive (the
 normalization forms none, NFC, NFD, NFKC and NFKD). The functions doc, doc-available, collection, uri-collection,
