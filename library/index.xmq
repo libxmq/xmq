@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T15:27:30Z)
+library(created = 2026-12-09T16:28:31Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -626,10 +626,10 @@ library(created = 2026-12-09T15:27:30Z)
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
     file(path        = lang/c-hilit-to-html.xslq
-         size        = 3274
-         sha256      = 9161d55a9b17f18133910e1d7cb7586326b2816af881726fc196f30ebe2597bb
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 3472
+         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -638,12 +638,13 @@ library(created = 2026-12-09T15:27:30Z)
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-html_v1.xslq
-         size        = 3274
-         sha256      = 9161d55a9b17f18133910e1d7cb7586326b2816af881726fc196f30ebe2597bb
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 3472
+         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -652,7 +653,8 @@ library(created = 2026-12-09T15:27:30Z)
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-html_v1a.xslq
          size        = 3274
          sha256      = 9161d55a9b17f18133910e1d7cb7586326b2816af881726fc196f30ebe2597bb
@@ -667,11 +669,26 @@ library(created = 2026-12-09T15:27:30Z)
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/c-hilit-to-html_v1b.xslq
+         size        = 3472
+         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-terminal.xslq
-         size        = 2021
-         sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 2180
+         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -680,12 +697,13 @@ library(created = 2026-12-09T15:27:30Z)
                           xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined.')
     file(path        = lang/c-hilit-to-terminal_v1.xslq
-         size        = 2021
-         sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 2180
+         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -694,7 +712,8 @@ library(created = 2026-12-09T15:27:30Z)
                           xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined.')
     file(path        = lang/c-hilit-to-terminal_v1a.xslq
          size        = 2021
          sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
@@ -709,6 +728,21 @@ library(created = 2026-12-09T15:27:30Z)
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds.')
+    file(path        = lang/c-hilit-to-terminal_v1b.xslq
+         size        = 2180
+         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined.')
     file(path        = lang/c-hilit.ixml
          size        = 6288
          sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8

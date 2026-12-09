@@ -1,11 +1,12 @@
-// v1a Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+// v1b Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
 //   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
 //
 // The colors are the 16 standard ansi colors, so they follow the palette of the
-// terminal and work on both dark and light backgrounds.
+// terminal and work on both dark and light backgrounds. Text that could not be parsed
+// (xmq:error, from %error recovery) is red and underlined.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -30,6 +31,7 @@ xsl:stylesheet(version   = 1.0
     {
         xsl:variable(name = color) {
             xsl:choose {
+                xsl:when(test = 'local-name() = "error"') { '4;31' }
                 xsl:when(test = 'self::comment') { '2;3' }
                 xsl:when(test = 'self::keyword') { '1;33' }
                 xsl:when(test = 'self::primitive') { '34' }

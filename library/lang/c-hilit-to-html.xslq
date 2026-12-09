@@ -1,11 +1,12 @@
-// v1a Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+// v1b Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
 //
 // The page follows the light/dark preference of the browser, like ixml2html. The title
 // can be set with --stringparam=title=foo.c (transform with a file) and the elements
-// are spans with a class, eg <span class="keyword">return</span>.
+// are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+// parsed (xmq:error, from %error recovery) has a red wavy underline.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -51,7 +52,8 @@ xsl:stylesheet(version   = 1.0
                          .string, .char, .header { color: var(--string); }
                          .number { color: var(--number); }
                          .pp { color: var(--preproc); font-weight: bold; }
-                         .preproc .macro { font-weight: bold; }'
+                         .preproc .macro { font-weight: bold; }
+                         .error { text-decoration: underline wavy red; text-decoration-skip-ink: none; }'
             }
             body {
                 pre {
