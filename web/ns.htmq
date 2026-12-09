@@ -1,0 +1,102 @@
+!DOCTYPE = html
+// The page of the namespace https://libxmq.org/ns, build_web.sh writes it to ns/index.html
+// so that the namespace uri itself is a page. The base makes the shared nav work from ns/.
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · the namespace https://libxmq.org/ns'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'The namespace https://libxmq.org/ns of libxmq: the transform markers and the ixml error recovery.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        base(href = ../)
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            section(class = 'band alt')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'The namespace https://libxmq.org/ns'
+                    p(class = lead) = 'libxmq uses this namespace for the names it adds to a document,
+                                       usually with the prefix xmq. There are two uses: the markers that a
+                                       transform outputs, and the error nodes of the ixml error recovery.'
+                }
+            }
+            section(class = band)
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Transform markers'
+                    p = 'An xslt 1.0 transform cannot create an entity reference, a doctype, an empty text
+                         node, a namespace declaration that is not used, or a name with an undeclared prefix.
+                         A transform run with xmq transform can instead output these marker elements, and
+                         xmq replaces them after the transform.'
+                    pre(class = cook) = '''xmq:entity(name = nbsp)        the entity reference &nbsp;
+xmq:entity(name = #10)         the character (merged into the text)
+xmq:empty                      an empty text node
+xmq:comment = 'a--b'           a comment that xsl:comment refuses (-- or ending -)
+xmq:doctype = 'html'           the doctype <!DOCTYPE html>
+xmq:xml = '<a>..</a>'          the parsed xml
+xmq:xmlns(prefix = a) = uri    the declaration xmlns:a = uri on the parent
+                               (prefix empty for the default namespace)
+xmq:attribute(name = a:b ns = uri) { text and xmq:entity }
+                               the attribute on the parent, in namespace uri
+xmq:element(name = a:b) {...}  the element renamed to a:b'''
+                    p = 'The library transform core/xmq.xslq, which builds an xmq document from the
+                         parse tree of core/xmq.ixml, uses them. The older namespace
+                         https://libxmq.org/xmq/markers is still accepted.'
+                }
+            }
+            section(class = 'band alt')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'ixml error recovery'
+                    p = 'An ixml grammar can use the extension %error. When the input does not parse,
+                         xmq parses it again where %error skips as few characters as possible. The
+                         skipped text becomes the element xmq:error, or the attribute xmq:error when
+                         written @%error, and the root gets ixml:state="recovered".'
+                    pre(class = cook) = '''prog = stmt*.
+stmt = name, -"=", num, -";" | %error, -";".
+name = ["a"-"z"]+.
+num = ["0"-"9"]+.
+
+a=1;b=x2;c=3;  gives
+
+prog(ixml:state = recovered) {
+    stmt { name = a num = 1 }
+    stmt { xmq:error = b=x2 }
+    stmt { name = c num = 3 }
+}'''
+                }
+            }
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

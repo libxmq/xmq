@@ -174,6 +174,13 @@ $XMQ web/playground.htmq \
      replace-entity NAV --with-file=web/resources/nav.htmq \
      replace-entity DATE "$TODAY" \
      to-html > build/web/playground.html
+
+# The page of the namespace https://libxmq.org/ns, as ns/index.html so that the uri works.
+mkdir -p build/web/ns
+$XMQ web/ns.htmq \
+     replace-entity NAV --with-file=web/resources/nav.htmq \
+     replace-entity DATE "$TODAY" \
+     to-html > build/web/ns/index.html
 if [ ! -f build/libxmq_lite/package/esm/index.js ]
 then
     echo "build/libxmq_lite/package not found, run make libxmq_lite."
