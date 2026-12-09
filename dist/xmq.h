@@ -213,7 +213,7 @@ typedef enum
     XMQ_FLAG_NOMERGE = 8,
     /** When ixml parse is ambiguous generate all parses. */
     XMQ_FLAG_IXML_ALL_PARSES = 16,
-    /** When ixml parse fails, try to recover. */
+    /** Ignored, kept for compatibility: a grammar with %error always recovers from a failed parse. */
     XMQ_FLAG_IXML_TRY_TO_RECOVER = 32,
     /** If the ixml parse fails generate an empty document and no errors. */
     XMQ_FLAG_IXML_FAIL_SILENT = 64,
@@ -742,10 +742,11 @@ const char *xmqStateErrorMsg(XMQParseState *state);
 void xmqSetPrintAllParsesIXML(XMQParseState *state, bool all_parses);
 
 /**
-   Set if a failed ixml parse should try to recover. The default is to fail.
+   Ignored, kept for compatibility: a grammar that uses the extension %error always
+   tries to recover from a failed parse, other grammars never do.
 
    @param state The parse state.
-   @param try_recover If true try to recover a failed parse.
+   @param try_recover Ignored.
 */
 void xmqSetTryToRecoverIXML(XMQParseState *state, bool try_recover);
 

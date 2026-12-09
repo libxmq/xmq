@@ -1,6 +1,6 @@
-{ v1b The ixml grammar for ixml with the xmq extensions.
-  The extensions are the negative lookahead !factor, the rule costs =< and =<<
-  and renaming name>alias. Comments are kept as comment elements, so that they can
+{ v1c The ixml grammar for ixml with the xmq extensions.
+  The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+  renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
   be deleted, eg to compare two versions of a grammar ignoring changes in the
   comments:
     xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
@@ -33,6 +33,7 @@
                nonterminal;
                insertion;
                not;
+               error;
                -"(", s, alts, -")", s.
       repeat0: factor, (-"*", s; -"**", s, sep).
       repeat1: factor, (-"+", s; -"++", s, sep).
@@ -40,6 +41,7 @@
           sep: factor.
   nonterminal: (mark, s)?, name, s, (-">", s, alias, s)?.
           not: -"!", s, (terminal; nonterminal). {a zero width negative lookahead}
+        error: (mark, s)?, -"%error", s, (-">", s, alias, s)?. {the skipped text of a recovered parse}
 
         @name: namestart, namefollower*.
        @alias: namestart, namefollower*.

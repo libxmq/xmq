@@ -1552,7 +1552,9 @@ static void check_grammar(YaepParseState *ps, int strict_p)
    grammars.*/
 #define AXIOM_NAME "$"
 #define END_MARKER_NAME "ω"
-#define TERM_ERROR_NAME "error"
+// The pseudo terminal of the yacc style error recovery. It starts with %, so it can
+// not clash with an ixml rule name, eg a rule named error.
+#define TERM_ERROR_NAME "%error"
 
 /* It should be negative.*/
 #define END_MARKER_CODE -1
@@ -2924,6 +2926,9 @@ static void perform_parse(YaepParseState *ps)
 {
     yaep_debug(ps, "perform_parse()");
     error_recovery_init(ps);
+    // The not operators of the start set look at the input from tok_i, which must
+    // be 0 also when the parse run is reused, eg for the %error recovery pass.
+    ps->tok_i = 0;
     build_start_set(ps);
 
     if (ps->run.trace)

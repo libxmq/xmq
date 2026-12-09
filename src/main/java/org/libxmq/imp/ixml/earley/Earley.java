@@ -58,6 +58,17 @@ public final class Earley
         return new Grammar(IXMLGrammar.parse(grammar_source));
     }
 
+    /** Build the Earley grammar for the recovery pass, where %error matches the skipped text,
+     * see IXMLGrammar.ERROR_RULE.
+     * @param grammar_source the ixml grammar
+     * @return the grammar, null if the grammar does not use %error
+     */
+    public static Grammar recoveryGrammar(String grammar_source)
+    {
+        IXMLGrammar ixml = IXMLGrammar.parse(grammar_source, true);
+        return ixml.has_error ? new Grammar(ixml) : null;
+    }
+
     /** What the Earley parser expected where it rejected the input, for the failure
      * message of another parser (IXMLAnalyzer).
      * @param grammar_source the ixml grammar

@@ -105,6 +105,8 @@ final class Cli
     String in;              // file name, "-" for stdin, or the content with -i
     String ixml_source;      // --ixml=grammar.ixml or a positional grammar
     org.libxmq.imp.ixml.earley.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
+    // The Earley grammar of the recovery pass, shared by the lines.
+    org.libxmq.imp.ixml.earley.Grammar recovery_grammar;
     final List<Command> commands = new ArrayList<>();
     boolean yaml_input;      // The input was loaded as yaml.
     String loaded_content;   // The content of the current document.
@@ -222,7 +224,7 @@ final class Cli
         // Logging and things that do not change the result.
         // default-collation is for the XPath 3.1 commands, which xmqj does not have.
         case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation",
-             "ixml-all-parses", "ixml-try-to-recover" -> { }
+             "ixml-all-parses" -> { }
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "traceixml" -> {
@@ -1024,6 +1026,44 @@ final class Cli
         return IXMLAnalyzer.failureDocument(buf, start, stop, r.position(), r.error(), r.expected());
     }
 
+    /** The recovery pass, like ixml_read_grammar_and_parse in C: parse the rejected content with the
+     * Earley parser where %error matches the skipped text, each skipped character costs 1, so the
+     * cheapest tree skips the least. The result gets ixml:state="recovered".
+     * @return the recovered document, or null if the grammar has no %error or the content is
+     *         rejected also with it */
+    XmlDocument recover(String content) throws Exit
+    {
+        if (recovery_grammar == null)
+        {
+            recovery_grammar = org.libxmq.imp.ixml.earley.Earley.recoveryGrammar(ixml_source);
+            if (recovery_grammar == null) return null;
+        }
+        byte[] buf = content.getBytes(StandardCharsets.UTF_8);
+        Earley.Result[] result = new Earley.Result[1];
+        // Composing the tree recurses as deep as the tree, use a large stack.
+        Thread t = new Thread(null, () -> result[0] = Earley.parse(recovery_grammar, buf, 0, buf.length), "earley", 1L << 30);
+        t.start();
+        try
+        {
+            t.join();
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        XmlDocument doc = result[0] == null ? null : result[0].doc();
+        if (doc == null || doc.rootElement() == null) return null;
+        XmlElement root = doc.rootElement();
+        org.libxmq.imp.xml.XmlNs ns = root.searchNs("ixml");
+        if (ns == null) ns = root.declareNs("ixml", org.libxmq.imp.ixml.earley.XmlWriter.IXML_NS);
+        org.libxmq.imp.xml.XmlAttr state = root.attributeByFullName("ixml:state");
+        if (state != null) root.removeAttribute(state);
+        String value = state != null ? state.value() + " recovered" : "recovered";
+        root.addAttribute(new org.libxmq.imp.xml.XmlAttr("state", value)).setNs(ns);
+        return doc;
+    }
+
     XmlDocument load(String content, String source, IXMLAnalyzer ixml) throws Exit
     {
         if (content == null) return new XmlDocument();
@@ -1032,7 +1072,12 @@ final class Cli
             // A rejected input is output as a failure document, ixml(ixml:state=failed){info=...},
             // like in the C version, and xmq exits with 1.
             XmlDocument d = ixml.parseInputOrFailure(content, ixml_fail_silent);
-            if (IXMLAnalyzer.isFailure(d)) ixml_failed = true;
+            if (IXMLAnalyzer.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
+            {
+                XmlDocument recovered = recover(content);
+                if (recovered != null) return recovered;
+                ixml_failed = true;
+            }
             return d;
         }
         if ("text".equals(in_format))

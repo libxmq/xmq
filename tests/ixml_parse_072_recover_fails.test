@@ -1,0 +1,25 @@
+START
+prog = stmt*.
+stmt = name, -"=", num, -";" | %error, -";".
+name = ["a"-"z"]+.
+num = ["0"-"9"]+.
+INPUT
+a=1;b=x2
+OUTPUT
+ixml(ixml:state = failed
+     xmlns:ixml = http://invisiblexml.org/NS)
+{
+    info   = "ixml:1:7: syntax error
+              a=1;b=x2
+                    ^
+              expected num: ['0'-'9']"
+    line   = 1
+    column = 7
+    pos    = 7
+    expected(rule = num) = "['0'-'9']"
+}
+END
+ARGS=
+CMDS=to-xmq
+EXIT=1
+ONLY_INTERNAL_ENGINE=true

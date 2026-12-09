@@ -291,6 +291,8 @@ struct IXMLRule
     char mark; // ^@-+
     int cost;  // 0, 1, 2 or more. I higher cost is avoided when ambiguity arises.
     bool expected_ambiguity; // Set to true means we want the multiple parses.
+    // A rule of the %error extension, given to yaep only in the recovery pass.
+    bool recovery;
     Vector *rhs_terms;
 };
 typedef struct IXMLRule IXMLRule;
@@ -328,7 +330,6 @@ struct XMQParseState
     bool merge_text; // Merge text nodes and character entities.
     bool no_trim_quotes; // No trimming if quotes, used when reading json strings.
     bool ixml_all_parses; // If IXML parse is ambiguous then print all parses.
-    bool ixml_try_to_recover; // If IXML parse fails, try to recover.
     const char *pi_name; // Name of the pi node just started.
     XMQOutputSettings *output_settings; // Used when coloring existing text using the tokenizer.
     int magic_cookie; // Used to check that the state has been properly initialized.
@@ -391,6 +392,10 @@ struct XMQParseState
     Vector *ixml_rhs_tmp_marks;
     // Has the cost marker "=<" or ":<" or "=<<<" etc been used for a rule in this ixml grammar?
     bool ixml_costs_enabled;
+    // The grammar uses the %error extension, the rules for it have been added.
+    bool ixml_has_error_rules;
+    // The grammar is given to yaep for the recovery pass, with the %error rules.
+    bool ixml_recovery_pass;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
     // The most recently parsed mark.
     char ixml_mark;

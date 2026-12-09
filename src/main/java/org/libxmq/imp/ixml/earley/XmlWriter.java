@@ -1,6 +1,7 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 package org.libxmq.imp.ixml.earley;
 
+import org.libxmq.imp.ixml.IXMLGrammar;
 import org.libxmq.imp.ixml.earley.Grammar.Call;
 import org.libxmq.imp.ixml.earley.Grammar.Chars;
 import org.libxmq.imp.ixml.earley.Grammar.Insertion;
@@ -94,6 +95,11 @@ public final class XmlWriter
 
         char mark = attribute != null ? '-' : call.effectiveMark();
         String name = call.effectiveName();
+        if (name.equals(IXMLGrammar.ERROR_RULE) && mark != '-')
+        {
+            writeError(node, parent, mark, depth);
+            return;
+        }
         switch (mark)
         {
         case '^' -> {
@@ -116,6 +122,36 @@ public final class XmlWriter
         }
         default -> writeChildren(node, parent, attribute, depth); // Hidden, the content goes into the parent.
         }
+    }
+
+    /** The skipped text of a recovered parse, %error without a rename: the element (or with @ the
+     * attribute) error in the namespace IXMLGrammar.ERROR_NS with the prefix xmq, like
+     * ixml_generate_error_node in C. */
+    private static void writeError(Tree node, XmlElement parent, char mark, int depth) throws DynamicError
+    {
+        XmlNs ns = parent.searchNs("xmq");
+        if (ns != null && !IXMLGrammar.ERROR_NS.equals(ns.uri())) ns = null;
+        if (mark == '@')
+        {
+            if (ns == null) ns = parent.declareNs("xmq", IXMLGrammar.ERROR_NS);
+            if (parent.attributeByFullName("xmq:error") != null)
+            {
+                throw new DynamicError("dynamic error D02: the attribute xmq:error occurs more than once on an element");
+            }
+            StringBuilder value = new StringBuilder();
+            writeChildren(node, parent, value, depth);
+            parent.addAttribute(new org.libxmq.imp.xml.XmlAttr("error", value.toString())).setNs(ns);
+            return;
+        }
+        if (depth >= MAX_NESTING_DEPTH)
+        {
+            throw new DynamicError("dynamic error: nesting is too deep, the output has more than 10000 nested elements");
+        }
+        XmlElement element = new XmlElement("error");
+        parent.appendRaw(element);
+        if (ns == null) ns = element.declareNs("xmq", IXMLGrammar.ERROR_NS);
+        element.setNs(ns);
+        writeChildren(node, element, null, depth + 1);
     }
 
     private static void writeChildren(Tree node, XmlElement parent, StringBuilder attribute, int depth) throws DynamicError

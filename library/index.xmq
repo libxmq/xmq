@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T12:04:35Z)
+library(created = 2026-12-09T15:27:30Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -239,27 +239,27 @@ library(created = 2026-12-09T12:04:35Z)
          summary     = 'The ixml grammar for ixml, from the ixml specification.'
          description = 'The ixml grammar for ixml, from the ixml specification.')
     file(path        = core/ixmlnotcost.ixml
-         size        = 2968
-         sha256      = 08fd8a8bdf2c114e87267dec52b896217a865cad0732b90c18eb65124250b8bc
-         mtime       = 2026-11-23T12:28:19Z
-         version     = 1b
+         size        = 3148
+         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
+         mtime       = 2026-12-09T12:31:28Z
+         version     = 1c
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
-                        The extensions are the negative lookahead !factor, the rule costs =< and =<<
-                        and renaming name>alias. Comments are kept as comment elements, so that they can
+                        The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1.ixml
-         size        = 2968
-         sha256      = 08fd8a8bdf2c114e87267dec52b896217a865cad0732b90c18eb65124250b8bc
-         mtime       = 2026-11-23T12:28:19Z
-         version     = 1b
+         size        = 3148
+         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
+         mtime       = 2026-12-09T12:31:28Z
+         version     = 1c
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
-                        The extensions are the negative lookahead !factor, the rule costs =< and =<<
-                        and renaming name>alias. Comments are kept as comment elements, so that they can
+                        The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
@@ -286,6 +286,19 @@ library(created = 2026-12-09T12:04:35Z)
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<
                         and renaming name>alias. Comments are kept as comment elements, so that they can
+                        be deleted, eg to compare two versions of a grammar ignoring changes in the
+                        comments:
+                          xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+                        Based on the ixml grammar for ixml from the ixml specification.')
+    file(path        = core/ixmlnotcost_v1c.ixml
+         size        = 3148
+         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
+         mtime       = 2026-12-09T12:31:28Z
+         version     = 1c
+         summary     = 'The ixml grammar for ixml with the xmq extensions.'
+         description = 'The ixml grammar for ixml with the xmq extensions.
+                        The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
@@ -697,10 +710,10 @@ library(created = 2026-12-09T12:04:35Z)
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds.')
     file(path        = lang/c-hilit.ixml
-         size        = 6051
-         sha256      = 949ad53f0ee17637f50ebf5d3fb8822edf4e56822f6a03b80cd6bec75651c316
-         mtime       = 2026-11-22T20:49:59Z
-         version     = 1b
+         size        = 6288
+         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
+         mtime       = 2026-12-09T15:27:30Z
+         version     = 1c
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -721,6 +734,8 @@ library(created = 2026-12-09T12:04:35Z)
                             macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables
+                            xmq:error  text that could not be parsed, eg an unterminated string or comment,
+                                       it is skipped by %error recovery (as little as possible)
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. Render it with lang/c-hilit-to-html or
@@ -729,10 +744,10 @@ library(created = 2026-12-09T12:04:35Z)
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
     file(path        = lang/c-hilit_v1.ixml
-         size        = 6051
-         sha256      = 949ad53f0ee17637f50ebf5d3fb8822edf4e56822f6a03b80cd6bec75651c316
-         mtime       = 2026-11-22T20:49:59Z
-         version     = 1b
+         size        = 6288
+         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
+         mtime       = 2026-12-09T15:27:30Z
+         version     = 1c
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -753,6 +768,8 @@ library(created = 2026-12-09T12:04:35Z)
                             macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables
+                            xmq:error  text that could not be parsed, eg an unterminated string or comment,
+                                       it is skipped by %error recovery (as little as possible)
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. Render it with lang/c-hilit-to-html or
@@ -817,6 +834,40 @@ library(created = 2026-12-09T12:04:35Z)
                             macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case is a name. Render it with lang/c-hilit-to-html or
+                          lang/c-hilit-to-terminal:
+
+                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
+    file(path        = lang/c-hilit_v1c.ixml
+         size        = 6288
+         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
+         mtime       = 2026-12-09T15:27:30Z
+         version     = 1c
+         summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike c.ixml this grammar parses the raw source, before the preprocessor, and
+                          every character of the source is kept, so the text of the parse is the source.
+                          Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as pp, eg #include,
+                                       the included file as header and a defined name as macro
+                            string     "..."            char       '...'
+                            number     12, 0x1f, 1.5e3f
+                            keyword    if, return, struct, typedef...
+                            primitive  int, char, bool, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc
+                            macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables
+                            xmq:error  text that could not be parsed, eg an unterminated string or comment,
+                                       it is skipped by %error recovery (as little as possible)
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. Render it with lang/c-hilit-to-html or

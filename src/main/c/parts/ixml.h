@@ -43,6 +43,14 @@ typedef struct IXMLTerminal IXMLTerminal;
 struct IXMLNonTerminal;
 typedef struct IXMLNonTerminal IXMLNonTerminal;
 
+/* The extension %error, error recovery, is the nonterminal IXML_ERROR_RULE_NAME.
+   Its rules, one or more of any character where each character costs 1, are given to yaep
+   only in the recovery pass, a second parse after a failed one. In the normal parse it has
+   no rules and matches nothing. Its default output is the element error in the namespace
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+#define IXML_ERROR_RULE_NAME "|%error"
+#define IXML_ERROR_NS "https://libxmq.org/ns"
+
 bool ixml_build_yaep_grammar(YaepParseRun *pr,
                              YaepGrammar *g,
                              XMQParseState *state,

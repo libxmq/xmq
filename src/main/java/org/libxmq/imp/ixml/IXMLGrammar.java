@@ -14,6 +14,16 @@ public final class IXMLGrammar {
     public final Map<String, Rule> rules = new LinkedHashMap<>();
     /** The name of the start rule, the first rule of the grammar. */
     public String start;
+    /** The rule of the extension %error, like IXML_ERROR_RULE_NAME in ixml.h. In the normal parse it has
+     *  no alternatives and matches nothing. In the recovery pass (a second
+     *  parse after a failed one) it is one or more of any character, each character costs 1. */
+    public static final String ERROR_RULE = "%error";
+    /** The namespace of the default output of %error, the element xmq:error. */
+    public static final String ERROR_NS = "https://libxmq.org/ns";
+    /** True if the grammar uses %error. */
+    public boolean has_error;
+    // True if the rules of %error get their alternatives, for the recovery pass.
+    private final boolean recovery;
     private final String source;
     private int pos, serial;
     private String current; // The rule being read.
@@ -60,7 +70,7 @@ public final class IXMLGrammar {
         static Term call(String ref) { Term t = new Term(); t.ref = ref; return t; }
         static Term match(BitSet chars) { Term t = new Term(); t.chars = chars; return t; }
     }
-    private IXMLGrammar(String source) { this.source = source; }
+    private IXMLGrammar(String source, boolean recovery) { this.source = source; this.recovery = recovery; }
 
     /** The grammar source.
      * @return the ixml source the grammar was read from */
@@ -83,7 +93,14 @@ public final class IXMLGrammar {
      * @return normalized grammar
      */
     public static IXMLGrammar parse(String source) {
-        IXMLGrammar g = new IXMLGrammar(source);
+        return parse(source, false);
+    }
+    /** Read the grammar, for the recovery pass the rules of %error match the skipped text.
+     * @param source the ixml grammar
+     * @param recovery true for the recovery pass, see ERROR_RULE
+     * @return the grammar */
+    public static IXMLGrammar parse(String source, boolean recovery) {
+        IXMLGrammar g = new IXMLGrammar(source, recovery);
         g.parseIxml();
         return g;
     }
@@ -200,6 +217,7 @@ public final class IXMLGrammar {
         if (start == null) throw error("expected rule");
         for (Rule r : rules.values()) for (List<Term> a : r.alternatives) for (Term t : a)
             if (t.ref != null && !rules.containsKey(t.ref)) throw error("undefined rule: " + t.ref);
+        if (has_error && !recovery) removeErrorAlternatives();
         for (Rule r : rules.values()) for (List<Term> a : r.alternatives) {
             for (int i = 0; i < a.size(); i++) {
                 Term t = a.get(i);
@@ -348,6 +366,18 @@ public final class IXMLGrammar {
             whitespace(); return t;
         }
         String m = mark(); Term t;
+        if (peek() == '%') {
+            // parse_ixml_error: (mark, s)?, -"%error", s, (-">", s, alias, s)?.
+            if (!source.startsWith("%error", pos)) throw error("expected %error");
+            pos += 6;
+            // A . ends the rule unless a name continues after it, as in is_ixml_name_follower in C.
+            boolean follows = peek() >= 0 && nameFollower(peek())
+                && !(peek() == '.' && (pos + 1 == source.length() || !nameFollower(source.codePointAt(pos + 1))));
+            if (follows) throw error("expected %error");
+            whitespace();
+            addErrorRules();
+            t = Term.call(ERROR_RULE); t.alias = alias(); t.mark = m; return t;
+        }
         if (peek() == '[' || peek() == '~') { t = Term.match(charset()); t.chars_text = charset_text; }
         else if (peek() == '\'' || peek() == '"' || peek() == '#') {
             String value = literal();
@@ -361,6 +391,40 @@ public final class IXMLGrammar {
         if (m.equals("@")) throw error("terminal mark must be ^ or -");
         if (t.ref == null) t.mark = m;
         whitespace(); return t;
+    }
+    /** Without recovery %error matches nothing. Remove the alternatives that call it, and then
+     *  the alternatives that call a rule that has no alternatives left, eg the rules of %error+,
+     *  so that the analyzer sees a grammar where every rule derives something. */
+    private void removeErrorAlternatives() {
+        Set<String> dead = new HashSet<>();
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Rule r : rules.values()) {
+                if (r.alternatives.isEmpty() && !r.name.equals(start) && dead.add(r.name)) changed = true;
+            }
+            for (Rule r : rules.values()) {
+                if (r.alternatives.removeIf(alt -> alt.stream().anyMatch(t -> t.ref != null && dead.contains(t.ref)))) changed = true;
+            }
+        }
+        for (String name : dead) rules.remove(name);
+    }
+    /** Add the rules of %error once, like add_error_rules in ixml.c, but right recursive:
+     *    %error = -%errors.  -%errors = -%errorchar, -%errors | -%errorchar.  -%errorchar =< ~[].
+     *  Without recovery %error has no alternatives. */
+    private void addErrorRules() {
+        if (has_error) return;
+        has_error = true;
+        Rule error = new Rule(ERROR_RULE); rules.put(error.name, error);
+        Rule errors = new Rule("%errors"); errors.mark = "-"; rules.put(errors.name, errors);
+        Rule errorchar = new Rule("%errorchar"); errorchar.mark = "-"; errorchar.cost = 1; rules.put(errorchar.name, errorchar);
+        if (!recovery) return;
+        error.alternatives.add(new ArrayList<>(List.of(call(errors))));
+        errors.alternatives.add(new ArrayList<>(List.of(call(errorchar), call(errors))));
+        errors.alternatives.add(new ArrayList<>(List.of(call(errorchar))));
+        BitSet any = new BitSet(); any.set(0, EOF);
+        Term c = Term.match(any); c.chars_text = "~[]";
+        errorchar.alternatives.add(new ArrayList<>(List.of(c)));
     }
     private String literal() {
         if (peek() == '#') return new String(Character.toChars(encoded()));

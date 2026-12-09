@@ -472,3 +472,9 @@ the global --default-element-namespace=URI overrides it ("" for none). QT3 uses 
 
 select, delete, replace and for-each match unprefixed element names in it, like D95
 (XmlXPathSettings.default_element_namespace, not in libxml2); xslt is not affected.
+
+## D97 2026-12-09 ixml error recovery is the extension %error with a cost based second parse
+
+`%error` (with mark and rename) matches nothing in the normal parse; if the grammar uses it
+a failed parse is redone where it is any text, 1 per character, the cheapest tree wins. Default
+output xmq:error in https://libxmq.org/ns, root ixml:state="recovered"; yaep's own recovery is unused.

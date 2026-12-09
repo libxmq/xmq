@@ -1,4 +1,4 @@
-{ v1b Find the syntax elements of C source code, for syntax highlighting.
+{ v1c Find the syntax elements of C source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike c.ixml this grammar parses the raw source, before the preprocessor, and
@@ -17,6 +17,8 @@
     macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
     function   a lower case name followed by (, eg a call or a declaration
     name       the other names, eg variables
+    xmq:error  text that could not be parsed, eg an unterminated string or comment,
+               it is skipped by %error recovery (as little as possible)
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type
   name in lower case is a name. Render it with lang/c-hilit-to-html or
@@ -27,7 +29,8 @@
 
 c = item*.
 
--item = space | comment | preproc | string | char | number | word | other.
+{ The last resort, skip text that can not be parsed. }
+-item = space | comment | preproc | string | char | number | word | other | %error.
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
@@ -59,7 +62,8 @@ op = '#', hspace*, !hspace, !'include', !'define', (lower, idchar*)?, !idchar.
 header = '<', ~['>'; #a]*, '>'.
 { The rest of a preprocessor line, it must reach the end of the line. }
 -rest = pitem*, !~[#a].
--pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a.
+-pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a
+        | %error.
 -pother = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/'; '\']
         | '/', !['/*']
         | '\', !#a, !#d.

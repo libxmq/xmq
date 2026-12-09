@@ -7,9 +7,11 @@ xmq extends ixml with two operators that are not in the ixml standard:
 * `=<`, the cost operator: `name =< alts.` gives the rule a cost of 1, each extra `<`
   adds 1 (`=<<` costs 2). When the input is ambiguous, the tree with the lowest total
   cost is chosen.
+* `%error`, the text that is skipped to recover from a syntax
+  error, see the last section.
 
 `library/core/ixmlnotcost.ixml` parses grammars that use them, it gives a `not` element
-for `!` and a `cost` attribute for `=<`.
+for `!`, a `cost` attribute for `=<` and an `error` element for `%error`.
 
 ## The not operator `!name`
 
@@ -182,3 +184,35 @@ the sum of the costs of its rules, the lowest cost wins and equal lowest costs a
 ambiguous. The LL(*) parser generator (`IXMLLookahead.java`) carries the cost of the rules
 entered in each lookahead configuration, and when two alternatives reach the same
 position with the same stack it drops the more expensive one.
+
+## Error recovery with `%error`
+
+`%error` is a factor that is written like a nonterminal, with an optional mark and
+rename: `%error`, `-%error`, `@%error` or `%error>bad`. A rule name can not start with
+`%`, so it does not clash with a rule named `error`.
+
+```
+prog = stmt*.
+stmt = name, -"=", num, -";" | %error, -";".
+name = ["a"-"z"]+.
+num = ["0"-"9"]+.
+```
+
+* The normal parse ignores `%error`, it matches nothing. A correct input is parsed as
+  if the alternatives with `%error` were not there, and costs nothing extra.
+* If the normal parse fails and the grammar uses `%error`, the input is parsed
+  again. Now `%error` matches one or more characters, and each
+  character costs 1 (like `=<`), so the tree that skips the fewest characters is chosen.
+  The input `a=1;b=x2;c=3;` gives `stmt { xmq:error = b=x2 }` for the middle statement.
+* The skipped text is the element `xmq:error` in the namespace `https://libxmq.org/ns`,
+  or with `@` the attribute `xmq:error`. A rename `%error>bad` gives a plain `bad`, and
+  `-%error` keeps only the text. The root element gets `ixml:state="recovered"`.
+* If the recovery parse also fails, the failure document of the normal parse is the
+  result.
+
+In C (`ixml.c`) `%error` is the nonterminal `|%error` with the hidden helper rules
+`|%errors` and `|%errorchar`, which are marked `recovery` and given to yaep only in the
+recovery pass (`ixml_read_grammar_and_parse` in `xmq.c`). yaep's own yacc style error
+recovery is not used. In Java the grammar of the normal parse drops the alternatives
+that use `%error`, so the LL(*) parser can be used, and the recovery pass runs the Earley
+parser (`Cli.recover`).

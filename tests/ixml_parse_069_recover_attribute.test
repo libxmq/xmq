@@ -1,0 +1,27 @@
+START
+prog = stmt*.
+stmt = name, -"=", num, -";" | @%error, -";".
+name = ["a"-"z"]+.
+num = ["0"-"9"]+.
+INPUT
+a=1;b=x2;c=3;
+OUTPUT
+prog(ixml:state = recovered
+     xmlns:ixml = http://invisiblexml.org/NS)
+{
+    stmt {
+        name = a
+        num  = 1
+    }
+    stmt(xmq:error = b=x2
+         xmlns:xmq = https://libxmq.org/ns)
+    stmt {
+        name = c
+        num  = 3
+    }
+}
+END
+ARGS=
+CMDS=to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

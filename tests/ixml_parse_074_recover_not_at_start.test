@@ -1,0 +1,22 @@
+START
+s = item*.
+-item = kw | name | ' ' | %error.
+kw = 'int', !['a'-'z'].
+name = !'int', ['a'-'z']+, !['a'-'z'].
+INPUT
+int x "
+OUTPUT
+s(ixml:state = recovered
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    kw = int
+    ' '
+    name = x
+    ' '
+    xmq:error(xmlns:xmq = https://libxmq.org/ns) = '"'
+}
+END
+ARGS=
+CMDS=to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

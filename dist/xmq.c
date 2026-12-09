@@ -503,6 +503,14 @@ typedef struct IXMLTerminal IXMLTerminal;
 struct IXMLNonTerminal;
 typedef struct IXMLNonTerminal IXMLNonTerminal;
 
+/* The extension %error, error recovery, is the nonterminal IXML_ERROR_RULE_NAME.
+   Its rules, one or more of any character where each character costs 1, are given to yaep
+   only in the recovery pass, a second parse after a failed one. In the normal parse it has
+   no rules and matches nothing. Its default output is the element error in the namespace
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+#define IXML_ERROR_RULE_NAME "|%error"
+#define IXML_ERROR_NS "https://libxmq.org/ns"
+
 bool ixml_build_yaep_grammar(YaepParseRun *pr,
                              YaepGrammar *g,
                              XMQParseState *state,
@@ -8884,6 +8892,8 @@ struct IXMLRule
     char mark; // ^@-+
     int cost;  // 0, 1, 2 or more. I higher cost is avoided when ambiguity arises.
     bool expected_ambiguity; // Set to true means we want the multiple parses.
+    // A rule of the %error extension, given to yaep only in the recovery pass.
+    bool recovery;
     Vector *rhs_terms;
 };
 typedef struct IXMLRule IXMLRule;
@@ -8921,7 +8931,6 @@ struct XMQParseState
     bool merge_text; // Merge text nodes and character entities.
     bool no_trim_quotes; // No trimming if quotes, used when reading json strings.
     bool ixml_all_parses; // If IXML parse is ambiguous then print all parses.
-    bool ixml_try_to_recover; // If IXML parse fails, try to recover.
     const char *pi_name; // Name of the pi node just started.
     XMQOutputSettings *output_settings; // Used when coloring existing text using the tokenizer.
     int magic_cookie; // Used to check that the state has been properly initialized.
@@ -8984,6 +8993,10 @@ struct XMQParseState
     Vector *ixml_rhs_tmp_marks;
     // Has the cost marker "=<" or ":<" or "=<<<" etc been used for a rule in this ixml grammar?
     bool ixml_costs_enabled;
+    // The grammar uses the %error extension, the rules for it have been added.
+    bool ixml_has_error_rules;
+    // The grammar is given to yaep for the recovery pass, with the %error rules.
+    bool ixml_recovery_pass;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
     // The most recently parsed mark.
     char ixml_mark;
@@ -9273,6 +9286,14 @@ struct IXMLTerminal;
 typedef struct IXMLTerminal IXMLTerminal;
 struct IXMLNonTerminal;
 typedef struct IXMLNonTerminal IXMLNonTerminal;
+
+/* The extension %error, error recovery, is the nonterminal IXML_ERROR_RULE_NAME.
+   Its rules, one or more of any character where each character costs 1, are given to yaep
+   only in the recovery pass, a second parse after a failed one. In the normal parse it has
+   no rules and matches nothing. Its default output is the element error in the namespace
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+#define IXML_ERROR_RULE_NAME "|%error"
+#define IXML_ERROR_NS "https://libxmq.org/ns"
 
 bool ixml_build_yaep_grammar(YaepParseRun *pr,
                              YaepGrammar *g,
@@ -13627,7 +13648,9 @@ void xmqSetPrintAllParsesIXML(XMQParseState *state, bool all_parses)
 
 void xmqSetTryToRecoverIXML(XMQParseState *state, bool try_recover)
 {
-    state->ixml_try_to_recover = try_recover;
+    // Ignored, a grammar with %error always recovers.
+    (void)state;
+    (void)try_recover;
 }
 
 size_t calculate_buffer_size(const char *start, const char *stop, int indent, const char *pre_line, const char *post_line)
@@ -16074,6 +16097,54 @@ void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, Ya
     free(work.items);
 }
 
+/** The skipped text of a recovered parse, %error without a rename: the element (or with @
+    the attribute) error in the namespace IXML_ERROR_NS with the prefix xmq. */
+static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth)
+{
+    YaepAbstractNode *an = &n->val.anode;
+    if (an->mark == '@')
+    {
+        if (!node || xml_node_kind(node) != XML_DOM_ELEMENT)
+        {
+            ixml_dynamic_error("D05", "the attribute xmq:error is not inside an element");
+            return;
+        }
+        XmlNs *ns = xml_ns_lookup_href(node, IXML_ERROR_NS);
+        if (!ns) ns = xml_ns_declare(node, "xmq", IXML_ERROR_NS);
+        if (xml_node_get_attr(node, "error", IXML_ERROR_NS))
+        {
+            ixml_dynamic_error("D02", "the attribute xmq:error occurs more than once on an element");
+            return;
+        }
+        MemBuffer *mb = new_membuffer();
+        collect_text(n, mb);
+        membuffer_append_null(mb);
+        xml_node_set_attr(node, "error", ns, mb->buffer_);
+        free_membuffer_and_free_content(mb);
+        return;
+    }
+    if (ixml_element_depth_ >= XMQ_MAX_NESTING_DEPTH)
+    {
+        if (!ixml_dynamic_error_) ixml_dynamic_error_ = strdup(IXML_TOO_DEEP_MSG);
+        return;
+    }
+    ixml_element_depth_++;
+    XMQNode *new_node = xml_node_new_element(doc, "error", NULL);
+    if (node == NULL) ixml_add_top(doc, new_node);
+    else xml_node_add_child(node, new_node);
+    XmlNs *ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
+    if (!ns) ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
+    xml_node_set_ns(new_node, ns);
+
+    dom_work_push(work, NULL, NULL, NULL, 0, 0, true);
+    size_t from = work->size;
+    for (int i=0; an->children[i] != NULL; ++i)
+    {
+        dom_work_push(work, an->children[i], n, new_node, depth+1, i, false);
+    }
+    dom_work_reverse_from(work, from);
+}
+
 /** Generate the dom for the tree node n, the work for its children is pushed in order. */
 static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index)
 {
@@ -16118,6 +16189,10 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
                 {
                     xml_node_add_child(node, new_node);
                 }
+            }
+            else if (an->mark != '-' && !strcmp(an->name, IXML_ERROR_RULE_NAME))
+            {
+                ixml_generate_error_node(doc, work, node, n, depth);
             }
             else if (an->mark != '-')
             {
@@ -16457,6 +16532,67 @@ static bool ixml_reject_invalid_utf8(XMQDoc *doc, const char *start, const char 
     return true;
 }
 
+/** Give the ixml grammar to yaep, with the rules of %error in the recovery pass, and parse
+    the content. Returns false if yaep rejected the grammar, otherwise *rc is the result of yaepParse. */
+static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQParseState *state,
+                                        const char *start, const char *stop, int flags,
+                                        bool recovery, int *rc)
+{
+    YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
+    YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
+
+    state->ixml_recovery_pass = recovery;
+    state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
+    state->yaep_j_ = 0;
+    // ixml allows a grammar with loops (a rule that derives itself without consuming
+    // input), the parse is then ambiguous.
+    yaep_set_loops_flag(grammar, true);
+    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule);
+    hashmap_free_iterator(state->yaep_i_);
+    state->ixml_recovery_pass = false;
+
+    if (r != 0)
+    {
+        // The grammar was checked when it was read, so this should not happen. Do not
+        // longjmp to state->error_handler here, it belongs to the grammar reading that
+        // has returned.
+        fprintf(stderr, "xmq: internal error generating yaep grammar from ixml grammar %s\n", yaep_error_message(grammar));
+        return false;
+    }
+
+    yaep_set_one_parse_flag(grammar, (flags & XMQ_FLAG_IXML_ALL_PARSES)?0:1);
+    // The yacc style error recovery of yaep is not used, ixml recovers with %error.
+    yaep_set_error_recovery_flag(grammar, false);
+    yaep_set_cost_flag(grammar, false);
+
+    if (state->ixml_costs_enabled || recovery)
+    {
+        verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
+        // A rule has a cost (=<), or %error costs 1 for each skipped character. Find all
+        // parses and pick the cheapest.
+        yaep_set_one_parse_flag(grammar, 0);
+        yaep_set_cost_flag(grammar, true);
+    }
+
+    // If we are compiling again with the same grammar.
+    yaepResetParseRun(run);
+
+    run->buffer_start = start;
+    run->buffer_stop = stop;
+    run->buffer_i = start;
+
+    run->syntax_error = handle_yaep_syntax_error;
+    // The document gets the completions, from the normal parse.
+    free(doc->ixml_completions_);
+    doc->ixml_completions_ = NULL;
+    run->at_end = (!recovery && (flags & XMQ_FLAG_IXML_COMPLETE)) ? complete_at_end : NULL;
+    run->at_end_data = doc;
+
+    // Parse source content using the yaep grammar, previously generated from the ixml source.
+    *rc = yaepParse(run, grammar);
+    return true;
+}
+
 bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
 {
     bool ok = false;
@@ -16479,64 +16615,37 @@ bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XM
 
     ixml_print_grammar(state);
 
-    state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
-    state->yaep_j_ = 0;
-    // ixml allows a grammar with loops (a rule that derives itself without consuming
-    // input), the parse is then ambiguous.
-    yaep_set_loops_flag(xmq_get_yaep_grammar(ixml_grammar), true);
-    int rc = yaep_read_grammar(xmq_get_yaep_parse_run(ixml_grammar),
-                               xmq_get_yaep_grammar(ixml_grammar),
-                               0,
-                               ixml_to_yaep_read_terminal,
-                               ixml_to_yaep_read_rule);
-    hashmap_free_iterator(state->yaep_i_);
-
-    if (rc != 0)
-    {
-        // The grammar was checked when it was read, so this should not happen. Do not
-        // longjmp to state->error_handler here, it belongs to the grammar reading that
-        // has returned.
-        fprintf(stderr, "xmq: internal error generating yaep grammar from ixml grammar %s\n", yaep_error_message(xmq_get_yaep_grammar(ixml_grammar)));
-        return false;
-    }
-
-    yaep_set_one_parse_flag(xmq_get_yaep_grammar(ixml_grammar),
-                            (flags & XMQ_FLAG_IXML_ALL_PARSES)?0:1);
-
-    yaep_set_error_recovery_flag(xmq_get_yaep_grammar(ixml_grammar),
-                                 (flags & XMQ_FLAG_IXML_TRY_TO_RECOVER)?1:0);
-
-    if (state->ixml_costs_enabled)
-    {
-        verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
-        // We have found =-in the grammar, ie that a rule has a certain cost. We assume this
-        // means that there can be ambiguous results.
-        // Keep parsing, finding all parses....
-        yaep_set_one_parse_flag(xmq_get_yaep_grammar(ixml_grammar), 0);
-        // Enable cost calculations...
-        yaep_set_cost_flag(xmq_get_yaep_grammar(ixml_grammar), true);
-    }
-
+    // The normal parse, without the rules of %error.
     YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
-    // If we are compiling again with the same grammar.
-    yaepResetParseRun(run);
-
-    run->buffer_start = start;
-    run->buffer_stop = stop;
-    run->buffer_i = start;
-
     YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
-    run->syntax_error = handle_yaep_syntax_error;
-    // The document gets the completions.
-    free(doc->ixml_completions_);
-    doc->ixml_completions_ = NULL;
-    run->at_end = (flags & XMQ_FLAG_IXML_COMPLETE) ? complete_at_end : NULL;
-    run->at_end_data = doc;
-
-    // Parse source content using the yaep grammar, previously generated from the ixml source.
-    rc = yaepParse(run, grammar);
+    int rc = 0;
+    if (!ixml_read_grammar_and_parse(doc, ixml_grammar, state, start, stop, flags, false, &rc)) return false;
     run->at_end = NULL;
     run->at_end_data = NULL;
+
+    bool recovered = false;
+    if (rc && run->failure && state->ixml_has_error_rules)
+    {
+        // Parse again where %error matches the skipped text, each skipped character costs 1,
+        // so the cheapest tree skips the least. Keep the first failure document, its message
+        // is about the grammar as written, if the recovery fails too.
+        XMQDoc *first_failure = run->failure;
+        run->failure = NULL;
+        verbose("xmq=", "trying to recover with %%error");
+        bool read_ok = ixml_read_grammar_and_parse(doc, ixml_grammar, state, start, stop, flags, true, &rc);
+        if (read_ok && rc == 0)
+        {
+            xmqFreeDoc(first_failure);
+            recovered = true;
+        }
+        else
+        {
+            if (run->failure) xmqFreeDoc(run->failure);
+            run->failure = first_failure;
+            rc = 1;
+        }
+    }
+
     // The completions are kept also when the document is cleared below.
     char *completions = doc->ixml_completions_;
     doc->ixml_completions_ = NULL;
@@ -16608,8 +16717,10 @@ bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XM
 
     // A result gets ixml:state="ambiguous", "version-mismatch" or both separated by space,
     // as the ixml specification says. A failure document has ixml:state="failed".
+    // A recovered parse (%error) also gets "recovered".
     bool version_mismatch = ok && state->ixml_version_mismatch;
-    if (run->ambiguous_p || version_mismatch)
+    recovered = recovered && ok;
+    if (run->ambiguous_p || version_mismatch || recovered)
     {
         XMQNode *element = xml_dom_root_element(doc->dom_);
         if (element)
@@ -16619,9 +16730,12 @@ bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XM
             {
                 ns = xml_ns_declare(element, "ixml", "http://invisiblexml.org/NS");
             }
-            const char *value = run->ambiguous_p && version_mismatch ? "ambiguous version-mismatch" :
-                                run->ambiguous_p ? "ambiguous" : "version-mismatch";
-            xml_node_set_attr(element, "state", ns, value);
+            char value[64];
+            value[0] = 0;
+            if (run->ambiguous_p) strcat(value, " ambiguous");
+            if (version_mismatch) strcat(value, " version-mismatch");
+            if (recovered) strcat(value, " recovered");
+            xml_node_set_attr(element, "state", ns, value+1);
         }
     }
 
@@ -19213,6 +19327,7 @@ bool is_ixml_charset_start(XMQParseState *state);
 int  is_ixml_code_start(XMQParseState *state);
 bool is_ixml_comment_start(XMQParseState *state);
 bool is_ixml_encoded_start(XMQParseState *state);
+bool is_ixml_error_start(XMQParseState *state);
 bool is_ixml_factor_start(XMQParseState *state);
 bool is_ixml_group_start(XMQParseState *state);
 bool is_ixml_group_end(XMQParseState *state);
@@ -19248,6 +19363,8 @@ void parse_ixml_alts(XMQParseState *state);
 IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *tmark);
 void parse_ixml_comment(XMQParseState *state);
 void parse_ixml_encoded(XMQParseState *state, bool add_terminal);
+void parse_ixml_error(XMQParseState *state);
+static void add_error_rules(XMQParseState *state);
 void parse_ixml_factor(XMQParseState *state);
 void parse_ixml_group(XMQParseState *state);
 void parse_ixml_hex(XMQParseState *state, int *value);
@@ -19363,6 +19480,7 @@ bool is_ixml_alt_start(XMQParseState *state)
         c == '\'' || // 'string'
         c == '[' || // Charset
         c == '~' || // Negative charset
+        c == '%' || // The extension %error
         is_ixml_mark_char(c) || // @^-
         is_ixml_name_start(state);
 }
@@ -19419,9 +19537,23 @@ bool is_ixml_encoded_start(XMQParseState *state)
     return false;
 }
 
+/** The extension %error, with an optional mark before it, eg -%error or %error>bad. */
+bool is_ixml_error_start(XMQParseState *state)
+{
+    const char *i = state->i;
+    const char *stop = state->buffer_stop;
+    if (i < stop && is_ixml_mark_char(*i))
+    {
+        i++;
+        while (i < stop && is_ixml_whitespace_char(*i)) i++;
+    }
+    return stop - i >= 6 && !strncmp(i, "%error", 6);
+}
+
 bool is_ixml_factor_start(XMQParseState *state)
 {
     return
+        is_ixml_error_start(state) ||
         is_ixml_terminal_start(state) ||
         is_ixml_nonterminal_start(state) ||
         is_ixml_insertion_start(state) ||
@@ -20058,7 +20190,11 @@ void parse_ixml_factor(XMQParseState *state)
     IXML_STEP(factor, state);
     ASSERT(is_ixml_factor_start(state));
 
-    if (is_ixml_terminal_start(state))
+    if (is_ixml_error_start(state))
+    {
+        parse_ixml_error(state);
+    }
+    else if (is_ixml_terminal_start(state))
     {
         allocate_yaep_tmp_terminals(state);
 
@@ -20120,6 +20256,115 @@ void parse_ixml_factor(XMQParseState *state)
     parse_ixml_whitespace(state);
 
     IXML_DONE(factor, state);
+}
+
+/** The extension %error: (mark, s)?, -"%error", s, (-">", s, alias, s)?.
+    It matches the text that the recovery pass skips, see IXML_ERROR_RULE_NAME. */
+void parse_ixml_error(XMQParseState *state)
+{
+    IXML_STEP(error, state);
+    ASSERT(is_ixml_error_start(state));
+
+    char mark = 0;
+    if (is_ixml_mark_char(*(state->i)))
+    {
+        mark = *(state->i);
+        EAT(error_mark, 1);
+        parse_ixml_whitespace(state);
+    }
+    EAT(error_keyword, 6);
+    if (is_ixml_name_follower(state))
+    {
+        // Eg %errors, a name can not start with %.
+        state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
+        state->error_info = "expected %error";
+        longjmp(state->error_handler, 1);
+    }
+    parse_ixml_whitespace(state);
+
+    char *alias = NULL;
+    if (is_ixml_alias_start(state))
+    {
+        const char *alias_start, *alias_stop;
+        parse_ixml_alias(state, &alias_start, &alias_stop);
+        alias = strndup(alias_start, alias_stop-alias_start);
+    }
+
+    add_error_rules(state);
+
+    // The reference carries its own mark and alias, like a nonterminal reference rule>alias.
+    IXMLNonTerminal *nt = new_ixml_nonterminal();
+    nt->name = strdup(IXML_ERROR_RULE_NAME);
+    nt->alias = alias;
+    state->ixml_mark = mark;
+    add_yaep_nonterminal(state, nt);
+    add_yaep_term_to_rule(state, mark, NULL, nt);
+
+    IXML_DONE(error, state);
+}
+
+/** Add the rules of %error once, they are used only in the recovery pass:
+      |%error = -|%errors.
+      -|%errors = -|%errorchar | -|%errors, -|%errorchar.
+      -|%errorchar =< ~[].
+    So %error is one or more characters, where each character costs 1. The characters
+    are kept in the output, the hidden helper rules only avoid nested error elements. */
+static void add_error_rules(XMQParseState *state)
+{
+    if (state->ixml_has_error_rules) return;
+    state->ixml_has_error_rules = true;
+
+    // ~[] any character, its single character rules are added for the input.
+    IXMLCharset *cs = new_ixml_charset(true);
+    char *cs_name = generate_charset_rule_name(cs, 0);
+    IXMLNonTerminal *any = lookup_yaep_nonterminal_already(state, cs_name);
+    if (!any)
+    {
+        any = new_ixml_nonterminal();
+        any->name = cs_name;
+        any->charset = cs;
+        add_yaep_nonterminal(state, any);
+    }
+    else
+    {
+        free_ixml_charset(cs);
+        free(cs_name);
+    }
+
+    IXMLRule *saved = state->ixml_rule;
+    const char *names[3] = { IXML_ERROR_RULE_NAME, "|%errors", "|%errorchar" };
+    IXMLNonTerminal *nts[3];
+    for (int k = 0; k < 3; ++k)
+    {
+        nts[k] = new_ixml_nonterminal();
+        nts[k]->name = strdup(names[k]);
+        add_yaep_nonterminal(state, nts[k]);
+    }
+    // |%error = -|%errors.
+    // -|%errors = -|%errorchar | -|%errors, -|%errorchar.
+    // -|%errorchar =< ~[].
+    struct { int lhs; char mark; int cost; IXMLNonTerminal *rhs[2]; } defs[4] =
+    {
+        { 0, ' ', 0, { nts[1], NULL } },
+        { 1, '-', 0, { nts[2], NULL } },
+        { 1, '-', 0, { nts[1], nts[2] } },
+        { 2, '-', 1, { any, NULL } },
+    };
+    for (int d = 0; d < 4; ++d)
+    {
+        IXMLRule *rule = new_ixml_rule();
+        rule->rule_name->name = strdup(names[defs[d].lhs]);
+        rule->mark = defs[d].mark;
+        rule->cost = defs[d].cost;
+        rule->recovery = true;
+        vector_push_back(state->ixml_rules, rule);
+        state->ixml_rule = rule;
+        for (int r = 0; r < 2 && defs[d].rhs[r]; ++r)
+        {
+            add_yaep_term_to_rule(state, '-', NULL, defs[d].rhs[r]);
+        }
+    }
+    state->ixml_rule = saved;
 }
 
 void parse_ixml_group(XMQParseState *state)
@@ -20833,6 +21078,13 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    const char ***aliases)
 {
     XMQParseState *state = (XMQParseState*)pr->user_data;
+    // The rules of %error are given to yaep only in the recovery pass.
+    while (state->yaep_j_ < state->ixml_rules->size &&
+           ((IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_))->recovery &&
+           !state->ixml_recovery_pass)
+    {
+        state->yaep_j_++;
+    }
     if (state->yaep_j_ >= state->ixml_rules->size) return NULL;
     IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_);
 
@@ -21457,6 +21709,15 @@ static void fx_factor(IXMLFromXml *x, XMQNode *e)
     {
         fx_append_attr(x, e, "mark");
         fx_append_attr(x, e, "name");
+        char *alias = fx_attr(e, "alias");
+        if (alias) { membuffer_append(x->mb, ">"); membuffer_append(x->mb, alias); }
+        free(alias);
+    }
+    else if (fx_is(e, "error"))
+    {
+        // The extension %error, with the mark and the alias of a nonterminal.
+        fx_append_attr(x, e, "mark");
+        membuffer_append(x->mb, "%error");
         char *alias = fx_attr(e, "alias");
         if (alias) { membuffer_append(x->mb, ">"); membuffer_append(x->mb, alias); }
         free(alias);
@@ -167507,7 +167768,9 @@ static void check_grammar(YaepParseState *ps, int strict_p)
    grammars.*/
 #define AXIOM_NAME "$"
 #define END_MARKER_NAME "ω"
-#define TERM_ERROR_NAME "error"
+// The pseudo terminal of the yacc style error recovery. It starts with %, so it can
+// not clash with an ixml rule name, eg a rule named error.
+#define TERM_ERROR_NAME "%error"
 
 /* It should be negative.*/
 #define END_MARKER_CODE -1
@@ -168879,6 +169142,9 @@ static void perform_parse(YaepParseState *ps)
 {
     yaep_debug(ps, "perform_parse()");
     error_recovery_init(ps);
+    // The not operators of the start set look at the input from tok_i, which must
+    // be 0 also when the parse run is reused, eg for the %error recovery pass.
+    ps->tok_i = 0;
     build_start_set(ps);
 
     if (ps->run.trace)
