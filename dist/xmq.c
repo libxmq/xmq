@@ -7312,6 +7312,9 @@ struct YaepAbstractNode
     YaepTreeNode **children;
     /* The build step that added the node (YAEP_TRACE_TREE). */
     int trace_step;
+    /* The copies of the node, one for each other split of its input among the
+       symbols of its rule (copy_anode), the original is the head of the list. */
+    YaepTreeNode *next_copy;
 };
 
 /* The following structure is not part of the interface and for internal use only */
@@ -164732,6 +164735,10 @@ static YaepTreeNode *copy_anode(YaepParseState *ps,
         node->val.anode.children[i] = anode->val.anode.children[i];
     }
     node->val.anode.children[rhs_offset] = NULL;
+    // Link the copy to the original, so that a parent that reuses the translation
+    // of the original (parse_state_insert) also gets this alternative.
+    node->val.anode.next_copy = anode->val.anode.next_copy;
+    anode->val.anode.next_copy = node;
     place_translation(ps, place, node);
 
     return node;
@@ -165152,7 +165159,6 @@ static void loop_stack(YaepTreeNode **result,
                             membuffer_printf(mb, " state->from_i=%d", state->from_i);
                             debug_mb("ixml.bt.c=", mb);
                             free_membuffer_and_free_content(mb);
-                            assert(false);
                         }
                         curr_state = state;
                         anode = state->anode;
@@ -165209,6 +165215,7 @@ static void loop_stack(YaepTreeNode **result,
                             node->val.anode.name = dotted_rule_rule->caller_anode;
                         }
                         node->val.anode.cost = dotted_rule_rule->anode_cost;
+                        node->val.anode.next_copy = NULL;
                         // IXML Copy the rule name -to the generated abstract node.
                         node->val.anode.mark = dotted_rule_rule->mark;
                         if (rule->marks && rule->marks[pos_j])
@@ -165256,8 +165263,7 @@ static void loop_stack(YaepTreeNode **result,
                         VLO_SHORTEN(stack, sizeof(YaepParseTreeBuildState*));
                         parse_state_free(ps, state);
                         state = ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1];
-                        node = table_state->anode;
-                        assert(node != NULL);
+                        assert(table_state->anode != NULL);
                         // The translation is shared by every parent that uses this rule over the
                         // same input, but the ixml mark (-x ^x @x) and the alias (x>y) belong to
                         // the parent's rhs position. When they differ from the node's, use a copy
@@ -165267,28 +165273,41 @@ static void loop_stack(YaepTreeNode **result,
                         if (rule->marks && rule->marks[pos_j]) want_mark = rule->marks[pos_j];
                         const char *want_name = (rule->aliases && rule->aliases[pos_j]) ?
                             rule->aliases[pos_j] : dotted_rule_rule->caller_anode;
-                        if (node->val.anode.mark != want_mark ||
-                            (want_name && node->val.anode.name && strcmp(node->val.anode.name, want_name)))
+                        YaepTreeNode **reuse_placement = anode ? anode->val.anode.children + rhs_offset
+                            : parent_anode->val.anode.children + parent_rhs_offset;
+                        // The translation is the original node and its copies, one for each split
+                        // of the input among the symbols of the rule, eg x* over 1;1; is both
+                        // x(1;1;) and x(1;) x(1;). They are all alternatives here too, otherwise
+                        // this parent only gets the first split, even if another one costs less.
+                        for (YaepTreeNode *v = table_state->anode; v != NULL; v = v->val.anode.next_copy)
                         {
-                            ps->n_parse_abstract_nodes++;
-                            // Room for the children, they are copied when the tree is built.
-                            YaepTreeNode *copy = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (dotted_rule_rule->trans_len + 1)));
-                            *copy = *node; // Until then the children array is shared, it is filled in place.
-                            if (ps->anode_copies_n == ps->anode_copies_cap)
+                            node = v;
+                            if (node->val.anode.mark != want_mark ||
+                                (want_name && node->val.anode.name && strcmp(node->val.anode.name, want_name)))
                             {
-                                ps->anode_copies_cap = ps->anode_copies_cap ? 2*ps->anode_copies_cap : 64;
-                                ps->anode_copies = (YaepTreeNode**)realloc(ps->anode_copies, ps->anode_copies_cap * sizeof(YaepTreeNode*));
-                                assert(ps->anode_copies);
+                                ps->n_parse_abstract_nodes++;
+                                // Room for the children, they are copied when the tree is built.
+                                YaepTreeNode *copy = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (dotted_rule_rule->trans_len + 1)));
+                                *copy = *node; // Until then the children array is shared, it is filled in place.
+                                copy->val.anode.next_copy = NULL;
+                                if (ps->anode_copies_n == ps->anode_copies_cap)
+                                {
+                                    ps->anode_copies_cap = ps->anode_copies_cap ? 2*ps->anode_copies_cap : 64;
+                                    ps->anode_copies = (YaepTreeNode**)realloc(ps->anode_copies, ps->anode_copies_cap * sizeof(YaepTreeNode*));
+                                    assert(ps->anode_copies);
+                                }
+                                ps->anode_copies[ps->anode_copies_n++] = copy;
+                                copy->val.anode.mark = want_mark;
+                                if (want_name && strcmp(node->val.anode.name, want_name))
+                                {
+                                    char *name = (char*) (*ps->run.parse_alloc)(strlen(want_name) + 1);
+                                    strcpy(name, want_name);
+                                    copy->val.anode.name = name;
+                                }
+                                node = copy;
                             }
-                            ps->anode_copies[ps->anode_copies_n++] = copy;
-                            copy->val.anode.mark = want_mark;
-                            if (want_name && strcmp(node->val.anode.name, want_name))
-                            {
-                                char *name = (char*) (*ps->run.parse_alloc)(strlen(want_name) + 1);
-                                strcpy(name, want_name);
-                                copy->val.anode.name = name;
-                            }
-                            node = copy;
+                            // The last one is placed below, like a new translation.
+                            if (v->val.anode.next_copy != NULL) place_translation(ps, reuse_placement, node);
                         }
                         if (ps->run.debug)
                         {

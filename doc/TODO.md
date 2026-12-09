@@ -507,22 +507,6 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
 
-## The C ixml engine sums the costs of a left recursive repetition wrongly
-
-With alternatives of a left recursive rule that end at the same position but start at
-different ones (`copy_anode` in `yaep_tree.c`), the pruning can keep a more expensive
-tree. The Java Earley engine picks the cheaper tree.
-
-```sh
-printf "s = x*. x = n, ';' | e, ';'. n = 'a'. e = c+. c =< ~[]." > g.ixml
-printf 'a;1;1;a;' > in.txt
-xmq g.ixml in.txt to-xml     # e = 1;1 (cost 3), expected e = 1 and e = 1 (cost 2)
-```
-
-It also makes the `%error` recovery skip more text than needed, eg `a=1;b=x2;;zz;c=3;`
-with the grammar in `doc/IXML_NOT_AND_COST_OPERATORS.md` gives one error `b=x2;;zz`.
-In `lang/c-hilit` the input `int x;\n"\nint y;\n` gets the errors `x;` and `y;` too.
-
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the

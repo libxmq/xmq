@@ -228,6 +228,9 @@ struct YaepAbstractNode
     YaepTreeNode **children;
     /* The build step that added the node (YAEP_TRACE_TREE). */
     int trace_step;
+    /* The copies of the node, one for each other split of its input among the
+       symbols of its rule (copy_anode), the original is the head of the list. */
+    YaepTreeNode *next_copy;
 };
 
 /* The following structure is not part of the interface and for internal use only */
