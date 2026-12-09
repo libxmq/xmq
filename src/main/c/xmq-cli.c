@@ -6384,12 +6384,12 @@ static bool cli_load_ixml_library(XMQCliCommand *load_command, const char *arg, 
         return false;
     }
 
-    char local_ixml_file[256];
+    char local_ixml_file[1024];
     LibraryMode mode = library_mode(load_command);
     if (mode == LIBRARY_IF_MISSING && find_library_file(file, ".ixml", local_ixml_file, sizeof(local_ixml_file)))
     {
         // From the library, with its companion xslq if there is one.
-        char installed_xslq[256];
+        char installed_xslq[1024];
         if (find_library_file(file, ".xslq", installed_xslq, sizeof(installed_xslq)))
         {
             strcpy(add_xslq_file, installed_xslq);
@@ -6401,13 +6401,13 @@ static bool cli_load_ixml_library(XMQCliCommand *load_command, const char *arg, 
         if (load_command->ixml_source == NULL) exit(1);
         return true;
     }
-    snprintf(local_ixml_file, 256, "%s/library/%s.ixml", download_dir(), file);
+    snprintf(local_ixml_file, sizeof(local_ixml_file), "%s/library/%s.ixml", download_dir(), file);
     DownloadStatus status = download(mode, ".ixml", file, local_ixml_file, false);
 
     // The download was DOWNLOAD_OK or DOWNLOAD_EXISTS. Otherwise the download command would have given up.
     // See if there is a companion xslq file with this ixml file.
-    char local_xslq_file[256];
-    snprintf(local_xslq_file, 256, "%s/library/%s.xslq", download_dir(), file);
+    char local_xslq_file[1024];
+    snprintf(local_xslq_file, sizeof(local_xslq_file), "%s/library/%s.xslq", download_dir(), file);
 
     if (status == DOWNLOAD_EXISTS)
     {
@@ -6497,7 +6497,7 @@ static void cli_add_default_output(XMQCliCommand *load_command, XMQCliCommand *c
 bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command)
 {
     bool add_xslq = false;
-    char add_xslq_file[256];
+    char add_xslq_file[1024];
     // Remember if we have found a to/render/tokenize command.
     XMQCliCommand *to = NULL;
     // Remember if we have found a print/save/pager command.
