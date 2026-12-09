@@ -22,7 +22,10 @@ fi
 
 mkdir -p "$OUTPUT"
 cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/xsd_regex_compare" tests/regex/xsd_regex_compare.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
-if timeout 600 "$OUTPUT/xsd_regex_compare" tests/libxml2/test/regexp "$CORPUS" tests/regex/expected_differences.txt "$OUTPUT/results.txt"
+# timeout is gtimeout (coreutils) on macOS, without either the comparison runs without a limit.
+TIMEOUT=""
+if command -v timeout > /dev/null; then TIMEOUT="timeout 600"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 600"; fi
+if $TIMEOUT "$OUTPUT/xsd_regex_compare" tests/libxml2/test/regexp "$CORPUS" tests/regex/expected_differences.txt "$OUTPUT/results.txt"
 then
     echo "OK: regex xsd comparison"
 else
