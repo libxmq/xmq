@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T16:28:31Z)
+library(created = 2026-12-09T17:00:48Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -910,10 +910,10 @@ library(created = 2026-12-09T16:28:31Z)
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
     file(path        = lang/c.ixml
-         size        = 20335
-         sha256      = 5e9c21aa93ddede7d62e3c5428e23a1f444f7c16257e60437b349dfb38c808d5
-         mtime       = 2026-11-23T14:42:07Z
-         version     = 1b
+         size        = 20578
+         sha256      = f88424cf35c91b9863b0a110c20bb94b1c193af96de5330ec90448e53d985884
+         mtime       = 2026-12-09T17:00:48Z
+         version     = 1c
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
 
@@ -970,12 +970,16 @@ library(created = 2026-12-09T16:28:31Z)
                             so (T)(x) is a cast and not a call of (T).
                           - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
                           - An expression statement has a cost, so T *p; in a block is a declaration.
-                          - The dangling else binds to the closest if, using !kw_else.')
+                          - The dangling else binds to the closest if, using !kw_else.
+
+                        If the source does not parse, %error recovery skips as few characters as possible,
+                        between external declarations and between the items of a block. The skipped text
+                        is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/c_v1.ixml
-         size        = 20335
-         sha256      = 5e9c21aa93ddede7d62e3c5428e23a1f444f7c16257e60437b349dfb38c808d5
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1b
+         size        = 20578
+         sha256      = f88424cf35c91b9863b0a110c20bb94b1c193af96de5330ec90448e53d985884
+         mtime       = 2026-12-09T17:00:48Z
+         version     = 1c
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
 
@@ -1032,7 +1036,11 @@ library(created = 2026-12-09T16:28:31Z)
                             so (T)(x) is a cast and not a call of (T).
                           - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
                           - An expression statement has a cost, so T *p; in a block is a declaration.
-                          - The dangling else binds to the closest if, using !kw_else.')
+                          - The dangling else binds to the closest if, using !kw_else.
+
+                        If the source does not parse, %error recovery skips as few characters as possible,
+                        between external declarations and between the items of a block. The skipped text
+                        is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/c_v1a.ixml
          size        = 19619
          sha256      = d8a875e91536fb3efe4b774aa80d7705bb2c6b7bf64339a113463d3f797f812e
@@ -1153,6 +1161,72 @@ library(created = 2026-12-09T16:28:31Z)
                           - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
                           - An expression statement has a cost, so T *p; in a block is a declaration.
                           - The dangling else binds to the closest if, using !kw_else.')
+    file(path        = lang/c_v1c.ixml
+         size        = 20578
+         sha256      = f88424cf35c91b9863b0a110c20bb94b1c193af96de5330ec90448e53d985884
+         mtime       = 2026-12-09T17:00:48Z
+         version     = 1c
+         summary     = 'A C grammar written in IXML.'
+         description = 'A C grammar written in IXML.
+
+                        Copyright (c) 2024-2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar is written for the LL(*) parser generator (xmqj generate-parser)
+                        as well as the ixml engine: alternatives that share a long prefix are left
+                        factored and the dangling else is bound with !kw_else, so that most decisions
+                        need a short lookahead. Lists are flat, one element per item.
+
+                        In general we place whitespace ws at the end of each token.
+                        Except for the first rule, where we need to accept leading white space.
+                        No rule may start with ws, otherwise whitespace can be split ambiguously.
+
+
+                        The grammar parses the output from the C preprocessor, e.g. gcc -E foo.c
+                        The line markers (# 12 "foo.h" 1 3 4) are treated as whitespace.
+                        With gcc -E -C -dD the comments and the macro definitions are kept, they are
+                        parsed as whitespace too, but are kept as comment and define elements, e.g. to
+                        generate api documentation (see scripts/generate_xmq_h_api_doc.sh). Since the
+                        whitespace follows each token, a comment is found inside the token before it.
+
+                        Tokens use the not operator ! to implement maximal munch, e.g. an
+                        IDENTIFIER cannot be followed by another identifier character (!idchar) and
+                        the token + cannot be followed by + or =. Keywords cannot be identifiers
+                        (!keyword).
+
+                        C is not context free, since x * y; is either a declaration or
+                        an expression depending on whether x is a typedef name. Some heuristics
+                        are used to reduce such ambiguities:
+                          - Declaration specifiers can contain at most one typedef name (type_identifier).
+                          - A parenthesized declarator must start with a pointer and be
+                            followed by a function or array suffix, e.g. (*fp)(int).
+                          - A cast to a lone typedef name, (T)x, cannot be followed by + - * &
+                            since (x)+1 is then parsed as an expression. A function call has a cost
+                            so (T)(x) is a cast and not a call of (T).
+                          - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
+                          - An expression statement has a cost, so T *p; in a block is a declaration.
+                          - The dangling else binds to the closest if, using !kw_else.
+
+                        If the source does not parse, %error recovery skips as few characters as possible,
+                        between external declarations and between the items of a block. The skipped text
+                        is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/java-hilit-to-html.xslq
          size        = 3296
          sha256      = 99f547bf32f13e20bb02af52db289f7dcca9ea8283d7d841f9a7fc97de7e6195

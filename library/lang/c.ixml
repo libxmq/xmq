@@ -1,4 +1,4 @@
-{ v1b A C grammar written in IXML.
+{ v1c A C grammar written in IXML.
 
 Copyright (c) 2024-2026 Fredrik Öhrström libxmq (spdx: MIT)
 
@@ -53,9 +53,13 @@ are used to reduce such ambiguities:
     so (T)(x) is a cast and not a call of (T).
   - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
   - An expression statement has a cost, so T *p; in a block is a declaration.
-  - The dangling else binds to the closest if, using !kw_else. }
+  - The dangling else binds to the closest if, using !kw_else.
 
-translation_unit = ws, external_declaration*.
+If the source does not parse, %error recovery skips as few characters as possible,
+between external declarations and between the items of a block. The skipped text
+is the element xmq:error, eg x = (1; in a block. }
+
+translation_unit = ws, (external_declaration | %error, ws)*.
 
 -ws = (-[Zs;#a;#d;#9] | -line_marker | comment | define)*.
 -line_marker = -'#', !'define ', -~[#a]*, -#a.
@@ -544,6 +548,7 @@ compound_statement
 -block_item
 	= declaration
 	| statement
+	| %error, ws
 	.
 
 { An expression statement has the cost 1 (=<). Inside a block T *p; is either
