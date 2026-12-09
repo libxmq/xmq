@@ -1,0 +1,162 @@
+// v1a Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+//   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+//   pdflatex foo.tex
+//
+// The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+// eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+// (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+// parse (xmq:ambiguous) the first alternative is shown.
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = text)
+
+    xsl:template(match = '/')
+    {
+        '\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{upquote}
+\usepackage[normalem]{ulem}
+\definecolor{comment}{HTML}{596A6E}
+\definecolor{keyword}{HTML}{A8390C}
+\definecolor{primitive}{HTML}{1A64A0}
+\definecolor{type}{HTML}{0F6E66}
+\definecolor{macro}{HTML}{5A4EAE}
+\definecolor{function}{HTML}{7D5100}
+\definecolor{string}{HTML}{4A6600}
+\definecolor{number}{HTML}{B81D1B}
+\definecolor{preproc}{HTML}{A8215F}
+\newcommand{\CHcomment}[1]{\textcolor{comment}{\textit{#1}}}
+\newcommand{\CHkeyword}[1]{\textcolor{keyword}{\textbf{#1}}}
+\newcommand{\CHprimitive}[1]{\textcolor{primitive}{#1}}
+\newcommand{\CHtype}[1]{\textcolor{type}{#1}}
+\newcommand{\CHmacro}[1]{\textcolor{macro}{#1}}
+\newcommand{\CHfunction}[1]{\textcolor{function}{#1}}
+\newcommand{\CHstring}[1]{\textcolor{string}{#1}}
+\newcommand{\CHchar}[1]{\textcolor{string}{#1}}
+\newcommand{\CHheader}[1]{\textcolor{string}{#1}}
+\newcommand{\CHnumber}[1]{\textcolor{number}{#1}}
+\newcommand{\CHpp}[1]{\textcolor{preproc}{\textbf{#1}}}
+\newcommand{\CHpreproc}[1]{#1}
+\newcommand{\CHname}[1]{#1}
+\newcommand{\CHerror}[1]{\textcolor{red}{\uwave{#1}}}
+\newcommand{\CHbs}{\char92}
+\newcommand{\CHob}{\char123}
+\newcommand{\CHcb}{\char125}
+\begin{document}
+\begin{Verbatim}[commandchars=\\\{\},fontsize=\small]'
+        xsl:text = &#10;
+        xsl:apply-templates(select = '/*/node()')
+        xsl:text = &#10;
+        '\end{Verbatim}
+\end{document}'
+        xsl:text = &#10;
+    }
+
+    // A syntax element, its text is written with the macros of the elements around it.
+    xsl:template(match = '*')
+    {
+        xsl:apply-templates
+    }
+
+    // Of an ambiguous parse, show the first alternative.
+    xsl:template(match = "*[local-name() = 'ambiguous']")
+    {
+        xsl:apply-templates(select = '*[1]')
+    }
+
+    xsl:template(match = 'text()')
+    {
+        xsl:call-template(name = lines)
+        {
+            xsl:with-param(name   = text
+                           select = '.')
+        }
+    }
+
+    // A macro argument can not span lines in Verbatim, so every line is wrapped separately.
+    xsl:template(name = lines)
+    {
+        xsl:param(name = text)
+        xsl:choose {
+            xsl:when(test = "contains($text, '&#10;')")
+            {
+                xsl:call-template(name = segment)
+                {
+                    xsl:with-param(name   = s
+                                   select = "substring-before($text, '&#10;')")
+                }
+                xsl:text = &#10;
+                xsl:call-template(name = lines)
+                {
+                    xsl:with-param(name   = text
+                                   select = "substring-after($text, '&#10;')")
+                }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = segment)
+                {
+                    xsl:with-param(name   = s
+                                   select = $text)
+                }
+            }
+        }
+    }
+
+    // A part of a line, inside the macros of the elements around it, eg \CHpreproc{\CHpp{#define}}.
+    xsl:template(name = segment)
+    {
+        xsl:param(name = s)
+        xsl:if(test = "$s != ''")
+        {
+            xsl:variable(name   = around
+                         select = "ancestor::*[parent::*][local-name() != 'ambiguous']")
+            xsl:for-each(select = $around)
+            {
+                xsl:value-of(select = "concat('\CH', local-name(), '{')")
+            }
+            xsl:call-template(name = escape)
+            {
+                xsl:with-param(name   = text
+                               select = $s)
+            }
+            xsl:for-each(select = $around) = '}'
+        }
+    }
+
+    // Only \ { and } are special in Verbatim with commandchars.
+    xsl:template(name = escape)
+    {
+        xsl:param(name = text)
+        xsl:choose {
+            xsl:when(test = "translate($text, '\{}', '') = $text")
+            {
+                xsl:value-of(select = $text)
+            }
+            xsl:otherwise {
+                xsl:variable(name   = c
+                             select = 'substring($text, 1, 1)')
+                xsl:choose {
+                    xsl:when(test = '$c = "\"') = '\CHbs{}'
+                    xsl:when(test = "$c = '{'") = '\CHob{}'
+                    xsl:when(test = "$c = '}'") = '\CHcb{}'
+                    xsl:otherwise {
+                        xsl:value-of(select = $c)
+                    }
+                }
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = text
+                                   select = 'substring($text, 2)')
+                }
+            }
+        }
+    }
+}

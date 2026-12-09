@@ -1,4 +1,4 @@
-// v1b Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+// v1c Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
@@ -6,7 +6,8 @@
 //
 // The colors are the 16 standard ansi colors, so they follow the palette of the
 // terminal and work on both dark and light backgrounds. Text that could not be parsed
-// (xmq:error, from %error recovery) is red and underlined.
+// (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+// where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -50,6 +51,11 @@ xsl:stylesheet(version   = 1.0
             }
             xsl:otherwise {
                 xsl:value-of(select = 'concat($esc, "[", $color, "m")')
+                // A terminal that does not know the curly underline keeps the straight one.
+                xsl:if(test = "local-name() = 'error'")
+                {
+                    xsl:value-of(select = 'concat($esc, "[4:3m")')
+                }
                 xsl:apply-templates
                 xsl:value-of(select = 'concat($esc, "[0m")')
             }

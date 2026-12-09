@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T17:00:48Z)
+library(created = 2026-12-09T17:13:52Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -685,10 +685,10 @@ library(created = 2026-12-09T17:00:48Z)
                         are spans with a class, eg <span class="keyword">return</span>. Text that could not be
                         parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-terminal.xslq
-         size        = 2180
-         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
-         mtime       = 2026-12-09T16:28:31Z
-         version     = 1b
+         size        = 2536
+         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
+         mtime       = 2026-12-09T17:13:51Z
+         version     = 1c
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -698,12 +698,13 @@ library(created = 2026-12-09T17:00:48Z)
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined.')
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
     file(path        = lang/c-hilit-to-terminal_v1.xslq
-         size        = 2180
-         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
-         mtime       = 2026-12-09T16:28:31Z
-         version     = 1b
+         size        = 2536
+         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
+         mtime       = 2026-12-09T17:13:51Z
+         version     = 1c
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -713,7 +714,8 @@ library(created = 2026-12-09T17:00:48Z)
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined.')
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
     file(path        = lang/c-hilit-to-terminal_v1a.xslq
          size        = 2021
          sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
@@ -743,6 +745,70 @@ library(created = 2026-12-09T17:00:48Z)
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
                         (xmq:error, from %error recovery) is red and underlined.')
+    file(path        = lang/c-hilit-to-terminal_v1c.xslq
+         size        = 2536
+         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
+         mtime       = 2026-12-09T17:13:51Z
+         version     = 1c
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
+    file(path        = lang/c-hilit-to-tex.xslq
+         size        = 5501
+         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
+         mtime       = 2026-12-09T17:13:40Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/c-hilit-to-tex_v1.xslq
+         size        = 5501
+         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
+         mtime       = 2026-12-09T17:13:51Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/c-hilit-to-tex_v1a.xslq
+         size        = 5501
+         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
+         mtime       = 2026-12-09T17:13:51Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit.ixml
          size        = 6288
          sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
