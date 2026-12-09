@@ -1,4 +1,4 @@
-// v1a Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
+// v1b Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
 //   xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
 //   pdflatex trace.tex; pdflatex trace.tex
 // (longtable needs two runs to line up the columns)
@@ -8,6 +8,8 @@
 // and a column shows the latest node added over it. The new node is dark green and its
 // parent orange. When a choice is made by cost the alternatives are all built, the ones
 // not chosen are grey, and the last row shows the chosen tree.
+// A narrow column S0, S1... before every token is a position, the Earley set of the
+// items that end there: an item that has matched nothing is a dot in its position.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -36,6 +38,7 @@ xsl:stylesheet(version   = 1.0
 \definecolor{used}{RGB}{46,158,46}
 \definecolor{blocked}{RGB}{255,0,0}
 \definecolor{token}{RGB}{0,255,255}
+\definecolor{position}{RGB}{176,232,240}
 \definecolor{treenode}{RGB}{200,230,200}
 \definecolor{treenew}{RGB}{46,158,46}
 \definecolor{treeparent}{RGB}{255,165,0}
@@ -71,16 +74,18 @@ xsl:for-each(select = /trace/grammar/rule)
         xsl:call-template(name = repeat)
         {
             xsl:with-param(name   = text
-                           select = "'c|'")
+                           select = "'c|c|'")
             xsl:with-param(name   = count
                            select = $n)
         }
-        'l|}
+        'c|l|}
 \hline'
         xsl:text { &#10; }
 xsl:for-each(select = /trace/input/token)
         {
-            '\cellcolor{token}'
+            '\cellcolor{position}{\tiny S'
+            xsl:value-of(select = 'position() - 1')
+            '} & \cellcolor{token}'
             xsl:call-template(name = tex)
             {
                 xsl:with-param(name   = text
@@ -88,6 +93,9 @@ xsl:for-each(select = /trace/input/token)
             }
             ' & '
         }
+        '\cellcolor{position}{\tiny S'
+        xsl:value-of(select = $n)
+        '} & '
         'rule \\ \hline
 \endhead'
         xsl:text { &#10; }
@@ -98,16 +106,18 @@ xsl:apply-templates(select = /trace/steps/*)
         xsl:call-template(name = repeat)
         {
             xsl:with-param(name   = text
-                           select = "'c|'")
+                           select = "'c|c|'")
             xsl:with-param(name   = count
                            select = $n)
         }
-        'l|}
+        'c|l|}
 \hline'
         xsl:text { &#10; }
 xsl:for-each(select = /trace/input/token)
         {
-            '\cellcolor{token}'
+            '\cellcolor{position}{\tiny S'
+            xsl:value-of(select = 'position() - 1')
+            '} & \cellcolor{token}'
             xsl:call-template(name = tex)
             {
                 xsl:with-param(name   = text
@@ -115,6 +125,9 @@ xsl:for-each(select = /trace/input/token)
             }
             ' & '
         }
+        '\cellcolor{position}{\tiny S'
+        xsl:value-of(select = $n)
+        '} & '
         'node \\ \hline
 \endhead'
         xsl:text { &#10; }
@@ -148,7 +161,7 @@ xsl:apply-templates(select = /trace/tree/node)
             xsl:with-param(name   = text
                            select = "' & '")
             xsl:with-param(name   = count
-                           select = @pos)
+                           select = '2 * @pos + 1')
         }
         '\cellcolor{lightgray}$\downarrow$'
         xsl:call-template(name = repeat)
@@ -156,7 +169,7 @@ xsl:apply-templates(select = /trace/tree/node)
             xsl:with-param(name   = text
                            select = "' & '")
             xsl:with-param(name   = count
-                           select = '$n - @pos')
+                           select = '2 * ($n - @pos)')
         }
         'read '
         xsl:call-template(name = tex)
@@ -168,29 +181,22 @@ xsl:apply-templates(select = /trace/tree/node)
     xsl:text { &#10; }
 }
 
-    // An Earley item: the cell spans from..to (at least one column).
+    // An Earley item. The columns are the positions and the tokens: position p is
+    // column 2p and token t is column 2t+1. An item that has matched tokens from..to-1
+    // spans their columns and the positions between them. An item that has matched
+    // nothing is a dot in the column of its position, the set it belongs to.
     xsl:template(match = item)
     {
-        xsl:variable(name = span)
+        // Do not go beyond the last position (the C start rule ends after ω).
+        xsl:variable(name = to)
         {
             xsl:choose {
-                xsl:when(test = '@to > @from')
+                xsl:when(test = '@to > $n')
                 {
-                    xsl:value-of(select = '@to - @from')
-                }
-                xsl:otherwise = 1
-            }
-        }
-        // Do not go beyond the last column (the C start rule ends after ω).
-        xsl:variable(name = width)
-        {
-            xsl:choose {
-                xsl:when(test = '@from + $span > $n')
-                {
-                    xsl:value-of(select = '$n - @from')
+                    xsl:value-of(select = $n)
                 }
                 xsl:otherwise {
-                    xsl:value-of(select = $span)
+                    xsl:value-of(select = @to)
                 }
             }
         }
@@ -203,34 +209,54 @@ xsl:apply-templates(select = /trace/tree/node)
                 }
             }
         }
-        xsl:call-template(name = repeat)
-        {
-            xsl:with-param(name   = text
-                           select = "' & '")
-            xsl:with-param(name   = count
-                           select = @from)
-        }
-        '\multicolumn{'
-        xsl:value-of(select = $width)
-        // Only the first column has a left border of its own.
         xsl:choose {
-            xsl:when(test = '@from = 0') = '}{|c|}{\cellcolor{'
-            xsl:otherwise = '}{c|}{\cellcolor{'
-        }
-        xsl:value-of(select = $color)
-        '}'
-        xsl:call-template(name = tex)
-        {
-            xsl:with-param(name   = text
-                           select = @rule)
-        }
-        '}'
-        xsl:call-template(name = repeat)
-        {
-            xsl:with-param(name   = text
-                           select = "' & '")
-            xsl:with-param(name   = count
-                           select = '$n - @from - $width + 1')
+            xsl:when(test = '$to > @from')
+            {
+                xsl:call-template(name = repeat)
+                {
+                    xsl:with-param(name   = text
+                                   select = "' & '")
+                    xsl:with-param(name   = count
+                                   select = '2 * @from + 1')
+                }
+                '\multicolumn{'
+                xsl:value-of(select = '2 * ($to - @from) - 1')
+                '}{c|}{\cellcolor{'
+                xsl:value-of(select = $color)
+                '}'
+                xsl:call-template(name = tex)
+                {
+                    xsl:with-param(name   = text
+                                   select = @rule)
+                }
+                '}'
+                xsl:call-template(name = repeat)
+                {
+                    xsl:with-param(name   = text
+                                   select = "' & '")
+                    xsl:with-param(name   = count
+                                   select = '2 * ($n - $to) + 2')
+                }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = repeat)
+                {
+                    xsl:with-param(name   = text
+                                   select = "' & '")
+                    xsl:with-param(name   = count
+                                   select = '2 * @from')
+                }
+                '\cellcolor{'
+                xsl:value-of(select = $color)
+                '}$\bullet$'
+                xsl:call-template(name = repeat)
+                {
+                    xsl:with-param(name   = text
+                                   select = "' & '")
+                    xsl:with-param(name   = count
+                                   select = '2 * ($n - @from) + 1')
+                }
+            }
         }
         xsl:call-template(name = tex)
         {
@@ -301,16 +327,19 @@ xsl:apply-templates(select = /trace/tree/node)
     xsl:text { &#10; }
 }
 
-    // The cells from column c after the first k nodes were added, each followed by &:
-    // a column shows the latest node over it, the columns with the same node are one cell.
-    // With chosen, the deepest node of the final tree over it (a node can be used by
-    // another parent than the one it was built for, so it is not always the latest).
+    // The cells from token c after the first k nodes were added, each followed by &:
+    // a token shows the latest node over it, the tokens with the same node are one cell,
+    // which also covers the positions between them. With chosen, the deepest node of
+    // the final tree over it (a node can be used by another parent than the one it was
+    // built for, so it is not always the latest). An empty position column comes before
+    // every token and after the last one.
     xsl:template(name = frontier)
     {
         xsl:param(name = k)
         xsl:param(name = c)
         xsl:param(name   = chosen
                   select = 'false()')
+        ' & '
         xsl:if(test = '$c < $n')
         {
             xsl:variable(name   = x
@@ -330,11 +359,8 @@ xsl:apply-templates(select = /trace/tree/node)
                 }
             }
             '\multicolumn{'
-            xsl:value-of(select = '$end - $c')
-            xsl:choose {
-                xsl:when(test = '$c = 0') = '}{|c|}{'
-                xsl:otherwise = '}{c|}{'
-            }
+            xsl:value-of(select = '2 * ($end - $c) - 1')
+            '}{c|}{'
             xsl:if(test = $x)
             {
                 '\cellcolor{'

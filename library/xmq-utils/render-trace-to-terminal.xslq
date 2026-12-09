@@ -1,4 +1,4 @@
-// v1a Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
+// v1b Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
 // with ansi colors:
 //   xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text
 //   xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text | less -RS
@@ -7,6 +7,8 @@
 // the tree are dark green. Then the tree building: every row adds a node, top-down, and a
 // column shows the latest node added over it. The new node is dark green, its parent
 // orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.
+// A narrow column S0, S1... before every token is a position, the Earley set of the
+// items that end there: an item that has matched nothing is a dot in its position.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -27,6 +29,8 @@ xsl:stylesheet(version   = 1.0
     // The colors (ansi sgr codes, 256 color backgrounds).
     xsl:variable(name   = token-color
                  select = "'30;48;5;51'")
+    xsl:variable(name   = position-color
+                 select = "'30;48;5;159'")
     xsl:variable(name   = eof-color
                  select = "'30;48;5;250'")
     xsl:variable(name   = read-color
@@ -72,6 +76,10 @@ xsl:stylesheet(version   = 1.0
             }
         }
     }
+
+    // The width of a position column: its label S0, S1... and a space.
+    xsl:variable(name   = pw
+                 select = "string-length(concat('S', $n)) + 1")
 
     // Spaces to pad with.
     xsl:variable(name   = s10
@@ -261,7 +269,7 @@ xsl:stylesheet(version   = 1.0
         xsl:text { &#10; }
     }
 
-    // The tokens as the column headers.
+    // The positions and the tokens as the column headers.
     xsl:template(name = tokens)
     {
         xsl:param(name = title)
@@ -270,9 +278,18 @@ xsl:stylesheet(version   = 1.0
             xsl:call-template(name = cell)
             {
                 xsl:with-param(name   = text
+                               select = "concat('S', position() - 1)")
+                xsl:with-param(name   = chars
+                               select = $pw)
+                xsl:with-param(name   = style
+                               select = $position-color)
+            }
+            xsl:call-template(name = cell)
+            {
+                xsl:with-param(name   = text
                                select = .)
-                xsl:with-param(name   = columns
-                               select = 1)
+                xsl:with-param(name   = chars
+                               select = $w)
                 xsl:with-param(name = style)
                 {
                     xsl:choose {
@@ -286,6 +303,15 @@ xsl:stylesheet(version   = 1.0
                     }
                 }
             }
+        }
+        xsl:call-template(name = cell)
+        {
+            xsl:with-param(name   = text
+                           select = "concat('S', $n)")
+            xsl:with-param(name   = chars
+                           select = $pw)
+            xsl:with-param(name   = style
+                           select = $position-color)
         }
         '│ '
         xsl:call-template(name = color)
@@ -303,65 +329,87 @@ xsl:stylesheet(version   = 1.0
     {
         xsl:call-template(name = blank)
         {
-            xsl:with-param(name   = columns
-                           select = @pos)
+            xsl:with-param(name   = chars
+                           select = '(@pos + 1) * $pw + @pos * $w')
         }
         xsl:call-template(name = cell)
         {
             xsl:with-param(name   = text
                            select = "'↓'")
-            xsl:with-param(name   = columns
-                           select = 1)
+            xsl:with-param(name   = chars
+                           select = $w)
             xsl:with-param(name   = style
                            select = $read-color)
         }
         xsl:call-template(name = blank)
         {
-            xsl:with-param(name   = columns
-                           select = '$n - @pos - 1')
+            xsl:with-param(name   = chars
+                           select = '($n - @pos) * $pw + ($n - @pos - 1) * $w')
         }
         '│ read '
         xsl:value-of(select = '/trace/input/token[@pos = current()/@pos]')
         xsl:text { &#10; }
     }
 
-    // An Earley item: the cell spans from..to (at least one column).
+    // An Earley item. Before every token is a position column, and one is after the last.
+    // An item that has matched tokens from..to-1 spans their columns and the positions
+    // between them. An item that has matched nothing is a dot in the column of its
+    // position, the set it belongs to.
     xsl:template(match = item)
     {
-        xsl:variable(name = span)
+        // Do not go beyond the last position (the C start rule ends after ω).
+        xsl:variable(name = to)
         {
             xsl:choose {
-                xsl:when(test = '@to > @from')
+                xsl:when(test = '@to > $n')
                 {
-                    xsl:value-of(select = '@to - @from')
-                }
-                xsl:otherwise = 1
-            }
-        }
-        // Do not go beyond the last column (the C start rule ends after ω).
-        xsl:variable(name = width)
-        {
-            xsl:choose {
-                xsl:when(test = '@from + $span > $n')
-                {
-                    xsl:value-of(select = '$n - @from')
+                    xsl:value-of(select = $n)
                 }
                 xsl:otherwise {
-                    xsl:value-of(select = $span)
+                    xsl:value-of(select = @to)
                 }
             }
         }
+        xsl:variable(name   = zero
+                     select = 'not($to > @from)')
         xsl:call-template(name = blank)
         {
-            xsl:with-param(name   = columns
-                           select = @from)
+            xsl:with-param(name = chars)
+            {
+                xsl:choose {
+                    xsl:when(test = $zero)
+                    {
+                        xsl:value-of(select = '@from * ($pw + $w)')
+                    }
+                    xsl:otherwise {
+                        xsl:value-of(select = '(@from + 1) * $pw + @from * $w')
+                    }
+                }
+            }
         }
         xsl:call-template(name = cell)
         {
-            xsl:with-param(name   = text
-                           select = @rule)
-            xsl:with-param(name   = columns
-                           select = $width)
+            xsl:with-param(name = text)
+            {
+                xsl:choose {
+                    xsl:when(test = $zero) = '•'
+                    xsl:otherwise {
+                        xsl:value-of(select = @rule)
+                    }
+                }
+            }
+            xsl:with-param(name = chars)
+            {
+                xsl:choose {
+                    xsl:when(test = $zero)
+                    {
+                        xsl:value-of(select = $pw)
+                    }
+                    xsl:otherwise {
+                        xsl:value-of(select = '($to - @from) * $w + ($to - @from - 1) * $pw')
+                    }
+                }
+            }
             xsl:with-param(name = style)
             {
                 xsl:choose {
@@ -389,8 +437,18 @@ xsl:stylesheet(version   = 1.0
         }
         xsl:call-template(name = blank)
         {
-            xsl:with-param(name   = columns
-                           select = '$n - @from - $width')
+            xsl:with-param(name = chars)
+            {
+                xsl:choose {
+                    xsl:when(test = $zero)
+                    {
+                        xsl:value-of(select = '($n - @from) * ($pw + $w)')
+                    }
+                    xsl:otherwise {
+                        xsl:value-of(select = '($n - $to + 1) * $pw + ($n - $to) * $w')
+                    }
+                }
+            }
         }
         '│ '
         xsl:value-of(select = @rule)
@@ -476,16 +534,23 @@ xsl:stylesheet(version   = 1.0
         xsl:text { &#10; }
     }
 
-    // The cells from column c after the first k nodes were added: a column shows the
-    // latest node over it, the columns with the same node are one cell. With chosen,
-    // the deepest node of the final tree over it (a node can be used by another parent
-    // than the one it was built for, so it is not always the latest).
+    // The cells from token c after the first k nodes were added: a token shows the
+    // latest node over it, the tokens with the same node are one cell, which also
+    // covers the positions between them. With chosen, the deepest node of the final
+    // tree over it (a node can be used by another parent than the one it was built
+    // for, so it is not always the latest). A position column comes before every
+    // token and after the last one.
     xsl:template(name = frontier)
     {
         xsl:param(name = k)
         xsl:param(name = c)
         xsl:param(name   = chosen
                   select = 'false()')
+        xsl:call-template(name = blank)
+        {
+            xsl:with-param(name   = chars
+                           select = $pw)
+        }
         xsl:if(test = '$c < $n')
         {
             xsl:variable(name   = x
@@ -517,8 +582,8 @@ xsl:stylesheet(version   = 1.0
                     {
                         xsl:with-param(name   = text
                                        select = $x/@rule)
-                        xsl:with-param(name   = columns
-                                       select = '$end - $c')
+                        xsl:with-param(name   = chars
+                                       select = '($end - $c) * $w + ($end - $c - 1) * $pw')
                         xsl:with-param(name = style)
                         {
                             xsl:choose {
@@ -552,8 +617,8 @@ xsl:stylesheet(version   = 1.0
                 xsl:otherwise {
                     xsl:call-template(name = blank)
                     {
-                        xsl:with-param(name   = columns
-                                       select = '$end - $c')
+                        xsl:with-param(name   = chars
+                                       select = '($end - $c) * $w + ($end - $c - 1) * $pw')
                     }
                 }
             }
@@ -597,14 +662,15 @@ xsl:stylesheet(version   = 1.0
         }
     }
 
-    // A colored cell over columns, the text centered and cut to fit, then a space.
+    // A colored cell of chars characters with the space after it, the text centered
+    // and cut to fit.
     xsl:template(name = cell)
     {
         xsl:param(name = text)
-        xsl:param(name = columns)
+        xsl:param(name = chars)
         xsl:param(name = style)
         xsl:variable(name   = width
-                     select = '$columns * $w - 1')
+                     select = '$chars - 1')
         xsl:variable(name   = t
                      select = 'substring($text, 1, $width)')
         xsl:variable(name   = left
@@ -619,13 +685,13 @@ xsl:stylesheet(version   = 1.0
         xsl:text = ' '
     }
 
-    // Empty columns.
+    // Empty space of chars characters.
     xsl:template(name = blank)
     {
-        xsl:param(name = columns)
-        xsl:if(test = '$columns > 0')
+        xsl:param(name = chars)
+        xsl:if(test = '$chars > 0')
         {
-            xsl:value-of(select = 'substring($spaces, 1, $columns * $w)')
+            xsl:value-of(select = 'substring($spaces, 1, $chars)')
         }
     }
 

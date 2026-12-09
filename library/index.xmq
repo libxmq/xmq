@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T10:10:45Z)
+library(created = 2026-12-09T10:38:41Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -3541,10 +3541,10 @@ library(created = 2026-12-09T10:10:45Z)
                         alternatives are all built, the ones not chosen are struck out, and the last row
                         shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-terminal.xslq
-         size        = 22933
-         sha256      = 2a57f0ffed2436c41dfe528a55ba8469e98206ac4a9baf28d1bd4f35174e756e
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 25660
+         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
+         mtime       = 2026-12-09T10:37:57Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
          description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
                         with ansi colors:
@@ -3554,12 +3554,14 @@ library(created = 2026-12-09T10:10:45Z)
                         matched below the tokens, and the rule with the dot is to the right. The items used in
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
                         column shows the latest node added over it. The new node is dark green, its parent
-                        orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.')
+                        orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-terminal_v1.xslq
-         size        = 22933
-         sha256      = 2a57f0ffed2436c41dfe528a55ba8469e98206ac4a9baf28d1bd4f35174e756e
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 25660
+         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
+         mtime       = 2026-12-09T10:38:41Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
          description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
                         with ansi colors:
@@ -3569,7 +3571,9 @@ library(created = 2026-12-09T10:10:45Z)
                         matched below the tokens, and the rule with the dot is to the right. The items used in
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
                         column shows the latest node added over it. The new node is dark green, its parent
-                        orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.')
+                        orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-terminal_v1a.xslq
          size        = 22933
          sha256      = 2a57f0ffed2436c41dfe528a55ba8469e98206ac4a9baf28d1bd4f35174e756e
@@ -3585,11 +3589,28 @@ library(created = 2026-12-09T10:10:45Z)
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
                         column shows the latest node added over it. The new node is dark green, its parent
                         orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.')
+    file(path        = xmq-utils/render-trace-to-terminal_v1b.xslq
+         size        = 25660
+         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
+         mtime       = 2026-12-09T10:38:41Z
+         version     = 1b
+         summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
+         description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
+                        with ansi colors:
+                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text
+                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text | less -RS
+                        Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
+                        matched below the tokens, and the rule with the dot is to the right. The items used in
+                        the tree are dark green. Then the tree building: every row adds a node, top-down, and a
+                        column shows the latest node added over it. The new node is dark green, its parent
+                        orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-tex.xslq
-         size        = 16132
-         sha256      = fd1a7135f86528c57e9c214e6e9e5a8f0b94ba2e9089e5673bb26ef23ffe2c3f
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 17647
+         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
+         mtime       = 2026-12-09T10:38:25Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
                           xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
@@ -3600,12 +3621,14 @@ library(created = 2026-12-09T10:10:45Z)
                         used in the tree are dark green. Then the tree building: every row adds a node, top-down,
                         and a column shows the latest node added over it. The new node is dark green and its
                         parent orange. When a choice is made by cost the alternatives are all built, the ones
-                        not chosen are grey, and the last row shows the chosen tree.')
+                        not chosen are grey, and the last row shows the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-tex_v1.xslq
-         size        = 16132
-         sha256      = fd1a7135f86528c57e9c214e6e9e5a8f0b94ba2e9089e5673bb26ef23ffe2c3f
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 17647
+         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
+         mtime       = 2026-12-09T10:38:41Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
                           xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
@@ -3616,7 +3639,9 @@ library(created = 2026-12-09T10:10:45Z)
                         used in the tree are dark green. Then the tree building: every row adds a node, top-down,
                         and a column shows the latest node added over it. The new node is dark green and its
                         parent orange. When a choice is made by cost the alternatives are all built, the ones
-                        not chosen are grey, and the last row shows the chosen tree.')
+                        not chosen are grey, and the last row shows the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-tex_v1a.xslq
          size        = 16132
          sha256      = fd1a7135f86528c57e9c214e6e9e5a8f0b94ba2e9089e5673bb26ef23ffe2c3f
@@ -3633,6 +3658,24 @@ library(created = 2026-12-09T10:10:45Z)
                         and a column shows the latest node added over it. The new node is dark green and its
                         parent orange. When a choice is made by cost the alternatives are all built, the ones
                         not chosen are grey, and the last row shows the chosen tree.')
+    file(path        = xmq-utils/render-trace-to-tex_v1b.xslq
+         size        = 17647
+         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
+         mtime       = 2026-12-09T10:38:41Z
+         version     = 1b
+         summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
+         description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
+                          xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
+                          pdflatex trace.tex; pdflatex trace.tex
+                        (longtable needs two runs to line up the columns)
+                        Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
+                        matched below the tokens, and the rule with the dot is in the last column. The items
+                        used in the tree are dark green. Then the tree building: every row adds a node, top-down,
+                        and a column shows the latest node added over it. The new node is dark green and its
+                        parent orange. When a choice is made by cost the alternatives are all built, the ones
+                        not chosen are grey, and the last row shows the chosen tree.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/xmqcli.ixml
          size        = 5790
          sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274

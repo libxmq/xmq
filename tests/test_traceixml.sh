@@ -52,13 +52,13 @@ grep -q 'begin{longtable}' "$OUTPUT/trace.tex" || fail "tex has no table"
 [ "$(( $(grep -o 'cellcolor{treenew}' "$OUTPUT/trace.tex" | wc -l) ))" = "$NODES" ] || fail "tex does not show the $NODES added nodes"
 
 # In the terminal: ansi colors, and the tables line up, the │ before the rules is in the same
-# column on every row (ω and ↓ are one character, counted as one byte here).
+# column on every row (ω, ↓ and • are one character, counted as one byte here).
 $PROG "$OUTPUT/trace.xmq" transform library/xmq-utils/render-trace-to-terminal.xslq to-text > "$OUTPUT/trace.txt" || fail "terminal render failed"
 grep -q $'\x1b\[30;48;5;151m' "$OUTPUT/trace.txt" || fail "terminal output has no ansi colors"
 grep -q 'the chosen tree' "$OUTPUT/trace.txt" || fail "terminal output has no chosen tree"
 # Not \x1b in the sed pattern and the count as a number: macos (BSD) sed and wc differ.
 ESC=$(printf '\033')
-COLUMNS_USED=$(( $(sed "s/${ESC}\[[0-9;]*m//g" "$OUTPUT/trace.txt" | grep '│' | sed 's/│.*//; s/ω/w/g; s/↓/v/g' | awk '{ print length($0) }' | sort -u | wc -l) ))
+COLUMNS_USED=$(( $(sed "s/${ESC}\[[0-9;]*m//g" "$OUTPUT/trace.txt" | grep '│' | sed 's/│.*//; s/ω/w/g; s/↓/v/g; s/•/o/g' | awk '{ print length($0) }' | sort -u | wc -l) ))
 [ "$COLUMNS_USED" = "1" ] || fail "terminal tables do not line up"
 
 # A choice by cost: A and B both match aaa, B costs 1. Both are built, S → B is not chosen.
