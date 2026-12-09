@@ -1,0 +1,308 @@
+cpp {
+    comment = '/* A test of C++. */'
+    &#10;
+    preproc {
+        pp = #include
+        ' '
+        header = '<vector>'
+    }
+    &#10;
+    preproc {
+        pp = #include
+        ' '
+        string = '"xmq.h"'
+    }
+    &#10;
+    preproc {
+        pp = #define
+        ' '
+        macro = SQUARE
+        '('
+        name = x
+        ') (('
+        name = x
+        ') * ('
+        name = x
+        '))'
+    }
+    &#10;
+    preproc {
+        pp = #pragma
+        ' '
+        name = once
+    }
+    '
+
+
+    '
+    keyword = namespace
+    ' '
+    name = geo
+    '
+
+     {
+
+     '
+    comment = '// A point in the plane.'
+    &#10;
+    keyword = template
+    '<'
+    keyword = typename
+    ' '
+    type = T
+    '>
+
+    '
+    keyword = class
+    ' '
+    type = Point
+    ' '
+    keyword = final
+    ' : '
+    keyword = public
+    ' '
+    type = Shape
+    '
+
+     {
+
+     '
+    keyword = public
+    ':'
+    &#10;
+    '    '
+    keyword = constexpr
+    ' '
+    type = Point
+    '('
+    type = T
+    ' '
+    name = x
+    ', '
+    type = T
+    ' '
+    name = y
+    ') '
+    keyword = noexcept
+    ' : '
+    function = x_
+    '('
+    name = x
+    '), '
+    function = y_
+    '('
+    name = y
+    ') {}'
+    &#10;
+    '    '
+    keyword = virtual
+    ' ~'
+    type = Point
+    '() '
+    keyword = override
+    ' = '
+    keyword = default
+    '
+     ;
+         [['
+    name = nodiscard
+    ']] '
+    type = T
+    ' '
+    function = norm
+    '() '
+    keyword = const
+    ' { '
+    keyword = return
+    ' '
+    name = x_
+    ' * '
+    name = x_
+    ' + '
+    name = y_
+    ' * '
+    name = y_
+    '; }'
+    &#10;
+    '    '
+    keyword = friend
+    ' '
+    primitive = bool
+    ' '
+    keyword = operator
+    '==('
+    keyword = const
+    ' '
+    type = Point
+    '&, '
+    keyword = const
+    ' '
+    type = Point
+    '&) = '
+    keyword = default
+    ';
+
+    '
+    keyword = private
+    ':'
+    &#10;
+    '    '
+    type = T
+    ' '
+    name = x_
+    ', '
+    name = y_
+    ';
+     };
+     }
+
+
+    '
+    primitive = int
+    ' '
+    function = main
+    '()
+     {'
+    &#10;
+    '    '
+    name = std
+    '::'
+    name = vector
+    '<'
+    name = geo
+    '::'
+    type = Point
+    '<'
+    primitive = double
+    '>> '
+    name = points
+    ';'
+    &#10;
+    '    '
+    keyword = auto
+    ' '
+    name = big
+    ' = '
+    number = "1'000'000ull"
+    ';'
+    &#10;
+    '    '
+    keyword = auto
+    ' '
+    name = hex
+    ' = '
+    number = "0xFF'FF"
+    ';'
+    &#10;
+    '    '
+    primitive = char32_t
+    ' '
+    name = c
+    ' = '
+    char = "U'x'"
+    ';'
+    &#10;
+    '    '
+    keyword = const
+    ' '
+    primitive = char8_t
+    ' *'
+    name = s
+    ' = '
+    string = 'u8"utf8"'
+    ';'
+    &#10;
+    '    '
+    keyword = auto
+    ' '
+    name = sv
+    ' = '
+    string = '"view"sv'
+    ';'
+    &#10;
+    '    '
+    keyword = auto
+    ' '
+    name = raw
+    ' = '
+    string = 'R"(a "quoted" \n
+              second line)"'
+    ';'
+    &#10;
+    '    '
+    keyword = auto
+    ' '
+    name = ms
+    ' = '
+    number = 10ms
+    ' + '
+    number = 1.5e-3s
+    ';'
+    &#10;
+    '    '
+    keyword = if
+    ' ('
+    name = points
+    '.'
+    function = empty
+    '() '
+    keyword = and
+    ' '
+    keyword = not
+    ' '
+    name = s
+    ') '
+    keyword = throw
+    ' '
+    name = std
+    '::'
+    function = runtime_error
+    '('
+    string = '"empty \"points\""'
+    ');'
+    &#10;
+    '    '
+    keyword = for
+    ' ('
+    keyword = auto
+    ' &'
+    name = p
+    ' : '
+    name = points
+    ') '
+    keyword = static_cast
+    '<'
+    primitive = void
+    '>('
+    name = p
+    '.'
+    function = norm
+    '());'
+    &#10;
+    '    '
+    primitive = int
+    ' *'
+    name = q
+    ' = '
+    keyword = nullptr
+    ';'
+    &#10;
+    '    '
+    keyword = delete
+    ' '
+    name = q
+    ';'
+    &#10;
+    '    '
+    keyword = return
+    ' '
+    macro = SQUARE
+    '('
+    number = 2
+    ') / '
+    number = 2
+    ';
+     }
+
+    '
+}

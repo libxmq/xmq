@@ -447,6 +447,11 @@ without ambiguity. Not done yet:
   a template argument that can be a type is a type, so `F<bool(T::value)>` is a function
   type (C++: a cast, since the dependent name T::value is not a type without typename),
   and `f(T...)` is a pack expansion rather than C varargs without a comma.
+- **c++-hilit:** a raw string with a delimiter, `R"x(...)x"`, becomes the macro `R` and a
+  string, which goes wrong when the raw string contains a quote. Lower case type names
+  (`std::string`) are names, since the grammar cannot know they are types.
+- **c-hilit does not accept line markers** of the preprocessor output, eg `# 0 "foo.c"`
+  (`xmq ixml:lang/c-hilit` on any `gcc -E` output fails at 1:3); c++-hilit accepts them.
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
 

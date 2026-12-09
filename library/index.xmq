@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T19:15:35Z)
+library(created = 2026-12-09T19:15:37Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -625,6 +625,111 @@ library(created = 2026-12-09T19:15:35Z)
          version     = 1a
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
+    file(path        = lang/c++-hilit.ixml
+         size        = 9231
+         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
+         mtime       = 2026-12-09T19:15:35Z
+         version     = 0a
+         summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C++ source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
+                          the preprocessor, and every character of the source is kept, so the text of the parse
+                          is the source. Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as pp, eg #include,
+                                       the included file as header and a defined name as macro
+                            string     "...", u8"...", R"(...)" and "..."sv
+                            char       'x', u'x'
+                            number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
+                            keyword    if, return, class, template, namespace, constexpr, nullptr...
+                            primitive  int, char, bool, char8_t, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc, or a single upper case letter, eg the template
+                                       parameter T
+                            macro      another name with only upper case letters, digits and _, eg NULL
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables, std and vector in std::vector
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case (std::string) is a name. A raw string with a delimiter, eg
+                          R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
+                          are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
+
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
+    file(path        = lang/c++-hilit_v0.ixml
+         size        = 9231
+         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
+         mtime       = 2026-12-09T19:15:35Z
+         version     = 0a
+         summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C++ source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
+                          the preprocessor, and every character of the source is kept, so the text of the parse
+                          is the source. Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as pp, eg #include,
+                                       the included file as header and a defined name as macro
+                            string     "...", u8"...", R"(...)" and "..."sv
+                            char       'x', u'x'
+                            number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
+                            keyword    if, return, class, template, namespace, constexpr, nullptr...
+                            primitive  int, char, bool, char8_t, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc, or a single upper case letter, eg the template
+                                       parameter T
+                            macro      another name with only upper case letters, digits and _, eg NULL
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables, std and vector in std::vector
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case (std::string) is a name. A raw string with a delimiter, eg
+                          R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
+                          are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
+
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
+    file(path        = lang/c++-hilit_v0a.ixml
+         size        = 9231
+         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
+         mtime       = 2026-12-09T19:15:35Z
+         version     = 0a
+         summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C++ source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
+                          the preprocessor, and every character of the source is kept, so the text of the parse
+                          is the source. Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as pp, eg #include,
+                                       the included file as header and a defined name as macro
+                            string     "...", u8"...", R"(...)" and "..."sv
+                            char       'x', u'x'
+                            number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
+                            keyword    if, return, class, template, namespace, constexpr, nullptr...
+                            primitive  int, char, bool, char8_t, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc, or a single upper case letter, eg the template
+                                       parameter T
+                            macro      another name with only upper case letters, digits and _, eg NULL
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables, std and vector in std::vector
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case (std::string) is a name. A raw string with a delimiter, eg
+                          R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
+                          are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
+
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
     file(path        = lang/c++.ixml
          size        = 45981
          sha256      = 33f8dcd8fa5eb6a613d91d3b1491b342972b27310b742b257944c02bb56a8b2c

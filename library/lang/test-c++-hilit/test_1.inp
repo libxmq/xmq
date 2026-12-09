@@ -1,0 +1,39 @@
+/* A test of C++. */
+#include <vector>
+#include "xmq.h"
+#define SQUARE(x) ((x) * (x))
+#pragma once
+
+namespace geo
+{
+// A point in the plane.
+template<typename T>
+class Point final : public Shape
+{
+public:
+    constexpr Point(T x, T y) noexcept : x_(x), y_(y) {}
+    virtual ~Point() override = default;
+    [[nodiscard]] T norm() const { return x_ * x_ + y_ * y_; }
+    friend bool operator==(const Point&, const Point&) = default;
+private:
+    T x_, y_;
+};
+}
+
+int main()
+{
+    std::vector<geo::Point<double>> points;
+    auto big = 1'000'000ull;
+    auto hex = 0xFF'FF;
+    char32_t c = U'x';
+    const char8_t *s = u8"utf8";
+    auto sv = "view"sv;
+    auto raw = R"(a "quoted" \n
+second line)";
+    auto ms = 10ms + 1.5e-3s;
+    if (points.empty() and not s) throw std::runtime_error("empty \"points\"");
+    for (auto &p : points) static_cast<void>(p.norm());
+    int *q = nullptr;
+    delete q;
+    return SQUARE(2) / 2;
+}

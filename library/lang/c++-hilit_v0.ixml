@@ -1,0 +1,153 @@
+{ v0a Find the syntax elements of C++ source code, for syntax highlighting.
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
+  the preprocessor, and every character of the source is kept, so the text of the parse
+  is the source. Whitespace and punctuation are plain text, the rest is marked up:
+
+    comment    /* ... */ and // ...
+    preproc    a preprocessor line, with the directive as pp, eg #include,
+               the included file as header and a defined name as macro
+    string     "...", u8"...", R"(...)" and "..."sv
+    char       'x', u'x'
+    number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
+    keyword    if, return, class, template, namespace, constexpr, nullptr...
+    primitive  int, char, bool, char8_t, size_t, uint32_t...
+    type       a name starting with an upper case letter that has a lower case
+               letter, eg XMQDoc, or a single upper case letter, eg the template
+               parameter T
+    macro      another name with only upper case letters, digits and _, eg NULL
+    function   a lower case name followed by (, eg a call or a declaration
+    name       the other names, eg variables, std and vector in std::vector
+
+  Since it is the source before the preprocessor, the markup is a guess, eg a type
+  name in lower case (std::string) is a name. A raw string with a delimiter, eg
+  R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
+  are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
+
+    xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
+    xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text }
+
+cpp = item*.
+
+-item = space | comment | preproc | string | char | number | word | other.
+
+{ A run of whitespace, all of it, so that it is not split ambiguously. }
+-space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
+
+{ Punctuation and operators, a / that does not start a comment. }
+-other = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/']
+       | '/', !['/*'].
+
+comment = '/*', (~['*'] | '*', !'/')*, '*/'
+        | '//', ~[#a]*, !~[#a].
+
+{ A string or char literal, with its encoding prefix and its user defined suffix,
+  eg u8"abc" or "abc"sv. A raw string R"(...)" can span lines and contain quotes. }
+string = prefix?, '"', (~['"'; '\'; #a] | '\', ~[])*, '"', suffix
+       | prefix?, 'R"(', (~[')'] | ')', !'"')*, ')"', suffix.
+char = prefix?, "'", (~["'"; '\'; #a] | '\', ~[])+, "'", suffix.
+-prefix = 'u8' | 'u' | 'U' | 'L'.
+-suffix = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar | !['A'-'Z'; 'a'-'z'; '_'].
+{ The start of a string or char with a prefix, a word must not take the prefix. }
+-quoted = 'u8"' | 'u"' | 'U"' | 'L"' | "u8'" | "u'" | "U'" | "L'"
+        | 'R"(' | 'u8R"(' | 'uR"(' | 'UR"(' | 'LR"('.
+
+{ A number, also with digit separators, eg 1'000'000, and user defined suffixes, eg 10ms. }
+number = ['0'-'9'], (['0'-'9'; 'a'-'d'; 'f'-'o'; 'q'-'z'; 'A'-'D'; 'F'-'O'; 'Q'-'Z'; '_'; '.']
+                    | ['eEpP'], !['+-'] | ['eEpP'], ['+-']
+                    | "'", ['0'-'9'; 'a'-'f'; 'A'-'F'])*, !idnum, !separator.
+-idnum = ['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'].
+-separator = "'0" | "'1" | "'2" | "'3" | "'4" | "'5" | "'6" | "'7" | "'8" | "'9"
+           | "'a" | "'b" | "'c" | "'d" | "'e" | "'f" | "'A" | "'B" | "'C" | "'D" | "'E" | "'F".
+
+{ Preprocessor lines, to the end of the line (a \ at the end of a line continues it). }
+preproc = include | define | directive.
+-include = ip>pp, hspace*, (header | string), rest.
+-define = dp>pp, hspace+, dname>macro, rest.
+-directive = op>pp, rest.
+ip = '#', hspace*, 'include', !idchar.
+dp = '#', hspace*, 'define', !idchar.
+{ Another directive, eg #ifdef, #endif or #pragma, or a line marker of the preprocessor
+  output, eg # 12 "foo.cc". }
+op = '#', hspace*, !hspace, !'include', !'define', (lower, idchar* | ['0'-'9']+)?, !idchar.
+-hspace = [' '; #9].
+-hspaces = [' '; #9]+, ![' '; #9].
+header = '<', ~['>'; #a]*, '>'.
+{ The rest of a preprocessor line, it must reach the end of the line. }
+-rest = pitem*, !~[#a].
+-pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a.
+-pother = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/'; '\']
+        | '/', !['/*']
+        | '\', !#a, !#d.
+dname = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar.
+
+{ Names. A name is a keyword, a primitive type, a type (upper case start, with a
+  lower case letter), a macro (upper case), a function (lower case, followed by a
+  parenthesis) or another name. The contextual keywords override and final are
+  keywords, import and module are not. }
+-word = keyword | primitive | upper | lowerword.
+
+keyword = ('alignas' | 'alignof' | 'and' | 'and_eq' | 'asm' | 'auto' | 'bitand'
+         | 'bitor' | 'break' | 'case' | 'catch' | 'class' | 'compl' | 'concept'
+         | 'const' | 'consteval' | 'constexpr' | 'constinit' | 'const_cast' | 'continue' | 'co_await'
+         | 'co_return' | 'co_yield' | 'decltype' | 'default' | 'delete' | 'do' | 'dynamic_cast'
+         | 'else' | 'enum' | 'explicit' | 'export' | 'extern' | 'false' | 'final'
+         | 'for' | 'friend' | 'goto' | 'if' | 'inline' | 'mutable' | 'namespace'
+         | 'new' | 'noexcept' | 'not' | 'not_eq' | 'nullptr' | 'operator' | 'or'
+         | 'or_eq' | 'override' | 'private' | 'protected' | 'public' | 'register' | 'reinterpret_cast'
+         | 'requires' | 'return' | 'sizeof' | 'static' | 'static_assert' | 'static_cast' | 'struct'
+         | 'switch' | 'template' | 'this' | 'thread_local' | 'throw' | 'true' | 'try'
+         | 'typedef' | 'typeid' | 'typename' | 'union' | 'using' | 'virtual' | 'volatile'
+         | 'while' | 'xor' | 'xor_eq'), !idchar.
+
+primitive = ('void' | 'bool' | 'char' | 'char8_t' | 'char16_t' | 'char32_t' | 'wchar_t'
+           | 'short' | 'int' | 'long' | 'float' | 'double' | 'signed' | 'unsigned'
+           | 'size_t' | 'ssize_t' | 'ptrdiff_t' | 'intptr_t' | 'uintptr_t' | 'off_t' | 'va_list'
+           | 'nullptr_t' | 'int8_t' | 'int16_t' | 'int32_t' | 'int64_t' | 'uint8_t' | 'uint16_t'
+           | 'uint32_t' | 'uint64_t'), !idchar.
+
+{ A word that is a keyword or a primitive. }
+-reserved = 'alignas', notid | 'alignof', notid | 'and', notid | 'and_eq', notid
+          | 'asm', notid | 'auto', notid | 'bitand', notid | 'bitor', notid
+          | 'break', notid | 'case', notid | 'catch', notid | 'class', notid
+          | 'compl', notid | 'concept', notid | 'const', notid | 'consteval', notid
+          | 'constexpr', notid | 'constinit', notid | 'const_cast', notid | 'continue', notid
+          | 'co_await', notid | 'co_return', notid | 'co_yield', notid | 'decltype', notid
+          | 'default', notid | 'delete', notid | 'do', notid | 'dynamic_cast', notid
+          | 'else', notid | 'enum', notid | 'explicit', notid | 'export', notid
+          | 'extern', notid | 'false', notid | 'final', notid | 'for', notid
+          | 'friend', notid | 'goto', notid | 'if', notid | 'inline', notid
+          | 'mutable', notid | 'namespace', notid | 'new', notid | 'noexcept', notid
+          | 'not', notid | 'not_eq', notid | 'nullptr', notid | 'operator', notid
+          | 'or', notid | 'or_eq', notid | 'override', notid | 'private', notid
+          | 'protected', notid | 'public', notid | 'register', notid | 'reinterpret_cast', notid
+          | 'requires', notid | 'return', notid | 'sizeof', notid | 'static', notid
+          | 'static_assert', notid | 'static_cast', notid | 'struct', notid | 'switch', notid
+          | 'template', notid | 'this', notid | 'thread_local', notid | 'throw', notid
+          | 'true', notid | 'try', notid | 'typedef', notid | 'typeid', notid
+          | 'typename', notid | 'union', notid | 'using', notid | 'virtual', notid
+          | 'volatile', notid | 'while', notid | 'xor', notid | 'xor_eq', notid
+          | 'void', notid | 'bool', notid | 'char', notid | 'char8_t', notid
+          | 'char16_t', notid | 'char32_t', notid | 'wchar_t', notid | 'short', notid
+          | 'int', notid | 'long', notid | 'float', notid | 'double', notid
+          | 'signed', notid | 'unsigned', notid | 'size_t', notid | 'ssize_t', notid
+          | 'ptrdiff_t', notid | 'intptr_t', notid | 'uintptr_t', notid | 'off_t', notid
+          | 'va_list', notid | 'nullptr_t', notid | 'int8_t', notid | 'int16_t', notid
+          | 'int32_t', notid | 'int64_t', notid | 'uint8_t', notid | 'uint16_t', notid
+          | 'uint32_t', notid | 'uint64_t', notid.
+-notid = ~['A'-'Z'; 'a'-'z'; '0'-'9'; '_'].
+
+{ Upper case start: a type if it has a lower case letter or is a single letter,
+  otherwise a macro. }
+-upper = type | macro.
+type = !quoted, ['A'-'Z'], ['A'-'Z'; '0'-'9'; '_']*, ['a'-'z'], idchar*, !idchar
+     | !quoted, ['A'-'Z'], !idchar.
+macro = !quoted, ['A'-'Z'], ['A'-'Z'; '0'-'9'; '_']+, !idchar.
+
+{ Lower case (or _) start: a function if followed by a parenthesis, otherwise a name. }
+-lowerword = function, ' '?, '(' | name.
+function = !reserved, lower, idchar*, !idchar.
+name = !reserved, !quoted, lower, idchar*, !idchar, !'(', !' ('.
+-lower = ['a'-'z'; '_'].
+-idchar = ['A'-'Z'; 'a'-'z'; '0'-'9'; '_'].
