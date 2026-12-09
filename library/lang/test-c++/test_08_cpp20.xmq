@@ -1,0 +1,785 @@
+translation_unit {
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        concept(name = Number)
+        {
+            requires_expression {
+                parameter(name = a)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                parameter(name = b)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                requirement_body {
+                    simple_requirement {
+                        additive {
+                            name = a
+                            PLUS = +
+                            name = b
+                        }
+                    }
+                    simple_requirement {
+                        multiplicative {
+                            name     = a
+                            ASTERISK = *
+                            name     = b
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        concept(name = Small)
+        {
+            relational {
+                sizeof {
+                    name = T
+                }
+                LE_OP    = '<='
+                CONSTANT = 4
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+            {
+                type_constraint {
+                    name = Number
+                }
+            }
+        }
+        function(name = twice)
+        {
+            type {
+                name = T
+            }
+            parameter(name = x)
+            {
+                type {
+                    name = T
+                }
+            }
+            block {
+                return {
+                    additive {
+                        name = x
+                        PLUS = +
+                        name = x
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        requires_clause {
+            template_id(name = Small)
+            {
+                template_arguments {
+                    type {
+                        name = T
+                    }
+                }
+            }
+            AND_OP = '&&'
+            template_id(name = Number)
+            {
+                template_arguments {
+                    type {
+                        name = T
+                    }
+                }
+            }
+        }
+        function(name = thrice)
+        {
+            type {
+                name = T
+            }
+            parameter(name = x)
+            {
+                type {
+                    name = T
+                }
+            }
+            block {
+                return {
+                    multiplicative {
+                        name     = x
+                        ASTERISK = *
+                        CONSTANT = 3
+                    }
+                }
+            }
+        }
+    }
+    struct(name = Point)
+    {
+        body {
+            variable(name = x)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            variable(name = y)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            function(name = operator<=>)
+            {
+                type {
+                    primitive = int
+                }
+                parameter(name = o)
+                {
+                    type {
+                        qualifier = const
+                        name      = Point
+                        reference
+                    }
+                }
+                qualifier = const
+                block {
+                    return {
+                        additive {
+                            name  = x
+                            MINUS = -
+                            member_access {
+                                name = o
+                                name = x
+                            }
+                        }
+                    }
+                }
+            }
+            function(name = operator==)
+            {
+                type {
+                    primitive = bool
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = Point
+                        reference
+                    }
+                }
+                qualifier = const
+                defaulted
+            }
+        }
+    }
+    struct(name = Aligned)
+    {
+        alignas {
+            attrpar = 16
+        }
+        body {
+            variable(name = a)
+            {
+                attribute_specifier = maybe_unused
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    function(name = square)
+    {
+        specifier = consteval
+        type {
+            primitive = int
+        }
+        parameter(name = x)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            return {
+                multiplicative {
+                    name     = x
+                    ASTERISK = *
+                    name     = x
+                }
+            }
+        }
+    }
+    variable(name = global)
+    {
+        specifier = constinit
+        type {
+            primitive = int
+        }
+        initializer {
+            call {
+                name = square
+                arguments {
+                    CONSTANT = 3
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        struct(name = Alloc)
+        {
+            body {
+                template {
+                    template_parameters {
+                        type_parameter(name = U)
+                    }
+                    struct(name = rebind)
+                    {
+                        body {
+                            alias(name = other)
+                            {
+                                type {
+                                    template_id(name = Alloc)
+                                    {
+                                        template_arguments {
+                                            type {
+                                                name = U
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = A)
+            type_parameter(name = U)
+        }
+        alias(name = Rebind)
+        {
+            type {
+                typename
+                qualified_name {
+                    name = A
+                    template_id(name = rebind)
+                    {
+                        template_arguments {
+                            type {
+                                name = U
+                            }
+                        }
+                    }
+                    name = other
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+            type_parameter(name = U)
+            {
+                default {
+                    type {
+                        template_id(name = Rebind)
+                        {
+                            template_arguments {
+                                type {
+                                    template_id(name = Alloc)
+                                    {
+                                        template_arguments {
+                                            type {
+                                                name = T
+                                            }
+                                        }
+                                    }
+                                }
+                                type {
+                                    name = T
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        struct(name = Holder)
+        {
+            body {
+                variable(name = value)
+                {
+                    type {
+                        name = U
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            parameter(name = B)
+            {
+                type {
+                    primitive = bool
+                }
+            }
+            type_parameter(name = T)
+            {
+                default {
+                    type {
+                        primitive = void
+                    }
+                }
+            }
+        }
+        struct(name = enable_if)
+        {
+            body
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        struct {
+            template_id(name = enable_if)
+            {
+                template_arguments {
+                    TRUE = true
+                    type {
+                        name = T
+                    }
+                }
+            }
+            body {
+                alias(name = type)
+                {
+                    type {
+                        name = T
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+            parameter {
+                type {
+                    typename
+                    qualified_name {
+                        template_id(name = enable_if)
+                        {
+                            template_arguments {
+                                relational {
+                                    sizeof {
+                                        name = T
+                                    }
+                                    G_OP     = >
+                                    CONSTANT = 1
+                                }
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        name = type
+                    }
+                }
+                default {
+                    CONSTANT = 0
+                }
+            }
+        }
+        function(name = big)
+        {
+            type {
+                primitive = int
+            }
+            parameter {
+                type {
+                    name = T
+                }
+            }
+            block {
+                return {
+                    CONSTANT = 1
+                }
+            }
+        }
+    }
+    function(name = get)
+    {
+        attribute_specifier = nodiscard
+        type {
+            decltype_specifier {
+                AUTO = auto
+            }
+        }
+        parameter(name = r)
+        {
+            type {
+                primitive = int
+                reference
+            }
+        }
+        block {
+            return {
+                name = r
+            }
+        }
+    }
+    function(name = find)
+    {
+        type {
+            name = Point
+            pointer
+        }
+        parameter(name = ps)
+        {
+            type {
+                name = Point
+                pointer
+            }
+        }
+        parameter(name = n)
+        {
+            type {
+                primitive = int
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = p)
+            {
+                type {
+                    name = Point
+                }
+                initializer {
+                    braced_init_list {
+                        designated {
+                            designator {
+                                name = x
+                            }
+                            CONSTANT = 1
+                        }
+                        designated {
+                            designator {
+                                name = y
+                            }
+                            CONSTANT = 2
+                        }
+                    }
+                }
+            }
+            variable(name = q)
+            {
+                type {
+                    name = Point
+                }
+                initializer {
+                    braced_init_list {
+                        designated {
+                            designator {
+                                name = x
+                            }
+                            CONSTANT = 1
+                        }
+                    }
+                }
+            }
+            variable(name = lt)
+            {
+                type {
+                    primitive = bool
+                }
+                initializer {
+                    relational {
+                        three_way {
+                            name      = p
+                            SPACESHIP = '<=>'
+                            name      = q
+                        }
+                        L_OP     = '<'
+                        CONSTANT = 0
+                    }
+                }
+            }
+            if {
+                init_statement {
+                    variable(name = t)
+                    {
+                        type {
+                            primitive = int
+                        }
+                        initializer {
+                            call {
+                                name = twice
+                                arguments {
+                                    CONSTANT = 3
+                                }
+                            }
+                        }
+                    }
+                }
+                condition {
+                    relational {
+                        name     = t
+                        G_OP     = >
+                        CONSTANT = 5
+                    }
+                }
+                block {
+                    return {
+                        name = t
+                    }
+                }
+            }
+            if {
+                condition {
+                    variable(name = found)
+                    {
+                        type {
+                            name = Point
+                            pointer
+                        }
+                        initializer {
+                            call {
+                                name = find
+                                arguments {
+                                    unary {
+                                        AMPERSAND = '&'
+                                        name      = p
+                                    }
+                                    CONSTANT = 1
+                                }
+                            }
+                        }
+                    }
+                }
+                block {
+                    expression_statement {
+                        assignment {
+                            member_access {
+                                name  = found
+                                ARROW = ->
+                                name  = x
+                            }
+                            EQUAL_SIGN = '='
+                            call {
+                                name = thrice
+                                arguments {
+                                    member_access {
+                                        name  = found
+                                        ARROW = ->
+                                        name  = y
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = h)
+            {
+                type {
+                    template_id(name = Holder)
+                    {
+                        template_arguments {
+                            type {
+                                primitive = int
+                            }
+                            type {
+                                template_id(name = Alloc)
+                                {
+                                    template_arguments {
+                                        type {
+                                            primitive = int
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression_statement {
+                assignment {
+                    member_access {
+                        name = h
+                        name = value
+                    }
+                    EQUAL_SIGN = '='
+                    functional_cast {
+                        template_id(name = Alloc)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        braced_init_list
+                    }
+                }
+            }
+            expression_statement {
+                cast {
+                    primitive = void
+                    name      = h
+                }
+            }
+            variable(name = r)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            expression_statement {
+                assignment {
+                    call {
+                        name = get
+                        arguments {
+                            name = r
+                        }
+                    }
+                    EQUAL_SIGN = '='
+                    name       = global
+                }
+            }
+            return {
+                additive {
+                    additive {
+                        additive {
+                            name = lt
+                            PLUS = +
+                            call {
+                                name = big
+                                arguments {
+                                    CONSTANT = 2L
+                                }
+                            }
+                        }
+                        PLUS = +
+                        name = r
+                    }
+                    PLUS = +
+                    sizeof {
+                        name = Aligned
+                    }
+                }
+            }
+        }
+    }
+    function(name = find)
+    {
+        type {
+            name = Point
+            pointer
+        }
+        parameter(name = ps)
+        {
+            type {
+                name = Point
+                pointer
+            }
+        }
+        parameter(name = n)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            for {
+                init_statement {
+                    variable(name = i)
+                    {
+                        type {
+                            primitive = int
+                        }
+                        initializer {
+                            CONSTANT = 0
+                        }
+                    }
+                }
+                condition {
+                    relational {
+                        name = i
+                        L_OP = '<'
+                        name = n
+                    }
+                }
+                increment {
+                    unary {
+                        INC_OP = ++
+                        name   = i
+                    }
+                }
+                if {
+                    condition {
+                        equality {
+                            member_access {
+                                subscript {
+                                    name = ps
+                                    name = i
+                                }
+                                name = x
+                            }
+                            EQ_OP    = '=='
+                            CONSTANT = 1
+                        }
+                    }
+                    return {
+                        unary {
+                            AMPERSAND = '&'
+                            subscript {
+                                name = ps
+                                name = i
+                            }
+                        }
+                    }
+                }
+            }
+            return {
+                NULLPTR = nullptr
+            }
+        }
+    }
+}

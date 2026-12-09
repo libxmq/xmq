@@ -1,0 +1,531 @@
+translation_unit {
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        function(name = max_of)
+        {
+            type {
+                name = T
+            }
+            parameter(name = a)
+            {
+                type {
+                    name = T
+                }
+            }
+            parameter(name = b)
+            {
+                type {
+                    name = T
+                }
+            }
+            block {
+                return {
+                    conditional {
+                        relational {
+                            name = a
+                            G_OP = >
+                            name = b
+                        }
+                        name = a
+                        name = b
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+            parameter(name = N)
+            {
+                type {
+                    primitive = int
+                }
+            }
+        }
+        class(name = Array)
+        {
+            body {
+                access = public
+                function(name = operator[])
+                {
+                    type {
+                        name = T
+                        reference
+                    }
+                    parameter(name = i)
+                    {
+                        type {
+                            primitive = int
+                        }
+                    }
+                    block {
+                        return {
+                            subscript {
+                                name = data
+                                name = i
+                            }
+                        }
+                    }
+                }
+                function(name = operator[])
+                {
+                    type {
+                        qualifier = const
+                        name      = T
+                        reference
+                    }
+                    parameter(name = i)
+                    {
+                        type {
+                            primitive = int
+                        }
+                    }
+                    qualifier = const
+                    block {
+                        return {
+                            subscript {
+                                name = data
+                                name = i
+                            }
+                        }
+                    }
+                }
+                function(name = size)
+                {
+                    type {
+                        primitive = int
+                    }
+                    qualifier = const
+                    block {
+                        return {
+                            name = N
+                        }
+                    }
+                }
+                access = private
+                variable(name = data)
+                {
+                    type {
+                        name = T
+                        array {
+                            name = N
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = K)
+            type_parameter(name = V)
+        }
+        struct(name = Entry)
+        {
+            body {
+                variable(name = key)
+                {
+                    type {
+                        name = K
+                    }
+                }
+                variable(name = value)
+                {
+                    type {
+                        name = V
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        struct(name = Box)
+        {
+            body {
+                variable(name = value)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = U)
+                    }
+                    function(name = convert)
+                    {
+                        type {
+                            template_id(name = Box)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = U
+                                    }
+                                }
+                            }
+                        }
+                        qualifier = const
+                        block {
+                            return {
+                                functional_cast {
+                                    template_id(name = Box)
+                                    {
+                                        template_arguments {
+                                            type {
+                                                name = U
+                                            }
+                                        }
+                                    }
+                                    braced_init_list {
+                                        cpp_cast {
+                                            STATIC_CAST = static_cast
+                                            type {
+                                                name = U
+                                            }
+                                            name = value
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters
+        struct {
+            template_id(name = Box)
+            {
+                template_arguments {
+                    type {
+                        primitive = bool
+                    }
+                }
+            }
+            body {
+                variable(name = value)
+                {
+                    type {
+                        primitive = bool
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        struct(name = Traits)
+        {
+            body {
+                typedef(name = value_type)
+                {
+                    type {
+                        name = T
+                    }
+                }
+                alias(name = pointer)
+                {
+                    type {
+                        name = T
+                        pointer
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        function(name = first)
+        {
+            type {
+                typename
+                qualified_name {
+                    template_id(name = Traits)
+                    {
+                        template_arguments {
+                            type {
+                                name = T
+                            }
+                        }
+                    }
+                    name = value_type
+                }
+            }
+            parameter(name = a)
+            {
+                type {
+                    qualifier = const
+                    template_id(name = Array)
+                    {
+                        template_arguments {
+                            type {
+                                name = T
+                            }
+                            CONSTANT = 4
+                        }
+                    }
+                    reference
+                }
+            }
+            block {
+                return {
+                    subscript {
+                        name     = a
+                        CONSTANT = 0
+                    }
+                }
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = a)
+            {
+                type {
+                    template_id(name = Array)
+                    {
+                        template_arguments {
+                            type {
+                                primitive = int
+                            }
+                            CONSTANT = 4
+                        }
+                    }
+                }
+            }
+            expression_statement {
+                assignment {
+                    subscript {
+                        name     = a
+                        CONSTANT = 0
+                    }
+                    EQUAL_SIGN = '='
+                    call {
+                        template_id(name = max_of)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        arguments {
+                            CONSTANT = 1
+                            CONSTANT = 2
+                        }
+                    }
+                }
+            }
+            variable(name = m)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    call {
+                        name = max_of
+                        arguments {
+                            CONSTANT = 3
+                            CONSTANT = 4
+                        }
+                    }
+                }
+            }
+            variable(name = e)
+            {
+                type {
+                    template_id(name = Entry)
+                    {
+                        template_arguments {
+                            type {
+                                primitive = int
+                            }
+                            type {
+                                template_id(name = Box)
+                                {
+                                    template_arguments {
+                                        type {
+                                            primitive = double
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = bb)
+            {
+                type {
+                    template_id(name = Box)
+                    {
+                        template_arguments {
+                            type {
+                                template_id(name = Box)
+                                {
+                                    template_arguments {
+                                        type {
+                                            primitive = int
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression_statement {
+                assignment {
+                    member_access {
+                        member_access {
+                            name = e
+                            name = value
+                        }
+                        name = value
+                    }
+                    EQUAL_SIGN = '='
+                    CONSTANT   = 1.5
+                }
+            }
+            variable(name = bi)
+            {
+                type {
+                    template_id(name = Box)
+                    {
+                        template_arguments {
+                            type {
+                                primitive = int
+                            }
+                        }
+                    }
+                }
+                initializer {
+                    call {
+                        member_access {
+                            member_access {
+                                name = e
+                                name = value
+                            }
+                            template_id(name = convert)
+                            {
+                                template_arguments {
+                                    type {
+                                        primitive = int
+                                    }
+                                }
+                            }
+                        }
+                        arguments
+                    }
+                }
+            }
+            variable(name = p)
+            {
+                type {
+                    qualified_name {
+                        template_id(name = Traits)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        name = pointer
+                    }
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = m
+                    }
+                }
+            }
+            variable(name = lt)
+            {
+                type {
+                    primitive = bool
+                }
+                initializer {
+                    logical_and {
+                        relational {
+                            name     = m
+                            L_OP     = '<'
+                            CONSTANT = 2
+                        }
+                        AND_OP = '&&'
+                        relational {
+                            CONSTANT = 3
+                            G_OP     = >
+                            name     = m
+                        }
+                    }
+                }
+            }
+            return {
+                additive {
+                    additive {
+                        additive {
+                            additive {
+                                additive {
+                                    call {
+                                        name = first
+                                        arguments {
+                                            name = a
+                                        }
+                                    }
+                                    PLUS = +
+                                    unary {
+                                        ASTERISK = *
+                                        name     = p
+                                    }
+                                }
+                                PLUS = +
+                                member_access {
+                                    name = bi
+                                    name = value
+                                }
+                            }
+                            PLUS = +
+                            member_access {
+                                member_access {
+                                    name = bb
+                                    name = value
+                                }
+                                name = value
+                            }
+                        }
+                        PLUS = +
+                        conditional {
+                            name     = lt
+                            CONSTANT = 1
+                            CONSTANT = 0
+                        }
+                    }
+                    PLUS = +
+                    shift {
+                        name     = m
+                        RIGHT_OP = >>
+                        CONSTANT = 1
+                    }
+                }
+            }
+        }
+    }
+}

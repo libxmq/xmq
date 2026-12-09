@@ -1,0 +1,750 @@
+/* v0a Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.
+   Fredrik Öhrström (c) 2026 spdx: MIT
+
+   The grammar gives the expressions and statements their final shape, eg additive, call,
+   if and return. This stylesheet cleans up the names and the declarations:
+
+     - an identifier is a name, a qualified name made of identifiers is a name with the
+       text a::b::c, and a template id is template_id(name = Box) { template_arguments },
+     - a type is type { qualifier = const  primitive = 'unsigned char'  pointer } where
+       the type comes from the declaration specifiers and the pointers, references and
+       arrays of the declarator, the other specifiers are specifier = static etc.,
+     - a declaration with declarators is one element per declarator: function(name = f),
+       variable(name = x) or typedef(name = T), a function has its parameters, eg
+       parameter(name = x), and its body,
+     - a class, struct or union with a body is class(name = A) (struct, union), with its
+       bases and body, an enum is enum(name = E) with its enumerators,
+     - namespaces, aliases and template parameters get a name attribute.
+
+   A declarator that is not a plain name with pointers, references, arrays and a
+   function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
+
+     xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
+     xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq */
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:template(match = '@*|node()')
+    {
+        xsl:copy {
+            xsl:apply-templates(select = '@*|node()')
+        }
+    }
+    // Names
+    xsl:template(match = IDENTIFIER)
+    {
+        name {
+            xsl:value-of(select = .)
+        }
+    }
+    // A qualified name of identifiers is one name, eg a::b::c.
+    xsl:template(match = 'qualified_name[not(*[not(self::IDENTIFIER or self::SCOPE)])]|qualified_id[not(*[not(self::IDENTIFIER or self::SCOPE)])]')
+    {
+        name {
+            xsl:call-template(name = name-text)
+        }
+    }
+    xsl:template(match = qualified_name|qualified_id)
+    {
+        qualified_name {
+            xsl:apply-templates(select = '*[not(self::SCOPE)]|comment')
+        }
+    }
+    xsl:template(match = template_id[IDENTIFIER])
+    {
+        template_id(name = '{IDENTIFIER}')
+        {
+            xsl:apply-templates(select = '*[not(self::IDENTIFIER)]')
+        }
+    }
+    xsl:template(match = operator_function_id)
+    {
+        name {
+            'operator'
+            xsl:value-of(select = operator_symbol)
+        }
+    }
+    xsl:template(match = destructor_name)
+    {
+        name {
+            '~'
+            xsl:value-of(select = IDENTIFIER|template_id/IDENTIFIER)
+        }
+    }
+    // The source like text of a name, eg Point::move, Box<int>::value or operator+=.
+    xsl:template(name = name-text)
+    {
+        xsl:for-each(select = '*[not(self::comment or self::ELLIPSIS)]')
+        {
+            xsl:choose {
+                xsl:when(test = 'self::IDENTIFIER or self::SCOPE')
+                {
+                    xsl:value-of(select = .)
+                }
+                xsl:when(test = 'self::qualified_name or self::qualified_id')
+                {
+                    xsl:call-template(name = name-text)
+                }
+                xsl:when(test = self::operator_function_id)
+                {
+                    'operator'
+                    xsl:value-of(select = operator_symbol)
+                }
+                xsl:when(test = self::destructor_name)
+                {
+                    '~'
+                    xsl:for-each(select = '*[not(self::NEGATION or self::comment)]')
+                    {
+                        xsl:call-template(name = name-text-one)
+                    }
+                }
+                xsl:when(test = self::conversion_function_id)
+                {
+                    'operator '
+                    xsl:call-template(name = source-text)
+                }
+                xsl:otherwise {
+                    xsl:call-template(name = name-text-one)
+                }
+            }
+        }
+    }
+    xsl:template(name = name-text-one)
+    {
+        xsl:choose {
+            xsl:when(test = self::IDENTIFIER)
+            {
+                xsl:value-of(select = .)
+            }
+            xsl:when(test = self::template_id)
+            {
+                xsl:value-of(select = IDENTIFIER)
+                xsl:if(test = operator_function_id)
+                {
+                    'operator'
+                    xsl:value-of(select = operator_function_id/operator_symbol)
+                }
+                xsl:text = '<'
+                xsl:for-each(select = 'template_arguments/*[not(self::comment)]')
+                {
+                    xsl:if(test = 'position() > 1') = ', '
+                    xsl:call-template(name = source-text)
+                }
+                xsl:text = >
+            }
+            xsl:when(test = self::decltype_specifier)
+            {
+                'decltype('
+                xsl:call-template(name = source-text)
+                ')'
+            }
+            xsl:otherwise {
+                xsl:call-template(name = source-text)
+            }
+        }
+    }
+    // An approximation of the source text, the token texts separated by spaces.
+    xsl:template(name = source-text)
+    {
+        xsl:for-each(select = './/text()[not(ancestor::comment)]')
+        {
+            xsl:if(test = 'position() > 1')
+            {
+                xsl:text = ' '
+            }
+            xsl:value-of(select = .)
+        }
+    }
+    // Types
+    xsl:template(match = type_id)
+    {
+        type {
+            xsl:call-template(name = type-parts)
+            {
+                xsl:with-param(name   = s
+                               select = .)
+            }
+            xsl:apply-templates(select = abstract_declarator
+                                mode   = type)
+        }
+    }
+    xsl:template(match = type_name)
+    {
+        xsl:if(test = TYPENAME)
+        {
+            typename
+        }
+        xsl:apply-templates(select = '*[not(self::TYPENAME)]|comment')
+    }
+    xsl:template(match = type_qualifier)
+    {
+        qualifier {
+            xsl:value-of(select = *)
+        }
+    }
+    xsl:template(match = 'storage_class_specifier|function_specifier[not(*[2])]')
+    {
+        specifier {
+            xsl:value-of(select = *)
+        }
+    }
+    xsl:template(match = access_specifier)
+    {
+        access {
+            xsl:value-of(select = *)
+        }
+    }
+    xsl:template(match = virt_specifier|class_virt_specifier)
+    {
+        xsl:element(name = "{translate(*, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')}")
+    }
+    xsl:template(match = type_specifier_basic)
+    {
+        primitive {
+            xsl:value-of(select = *)
+        }
+    }
+    xsl:template(match = type_specifier_seq)
+    {
+        type {
+            xsl:call-template(name = type-parts)
+            {
+                xsl:with-param(name   = s
+                               select = .)
+            }
+        }
+    }
+    /* The type parts of the declaration specifiers (or a type id) s: the qualifiers, the
+       primitive type words joined, eg unsigned char, a type name or a class. A class or
+       enum with a body is output before the declaration, here it is only named. */
+    xsl:template(name = type-parts)
+    {
+        xsl:param(name = s)
+        xsl:apply-templates(select = $s/type_qualifier)
+        xsl:if(test = $s/type_specifier_basic)
+        {
+            primitive {
+                xsl:for-each(select = $s/type_specifier_basic)
+                {
+                    xsl:if(test = 'position() > 1')
+                    {
+                        xsl:text = ' '
+                    }
+                    xsl:value-of(select = *)
+                }
+            }
+        }
+        xsl:apply-templates(select = $s/type_name|$s/decltype_specifier|$s/typeof_specifier)
+        xsl:for-each(select = $s/class_specifier|$s/enum_specifier)
+        {
+            xsl:choose {
+                xsl:when(test = '(class_body or enum_body) and (IDENTIFIER or template_id or qualified_name)')
+                {
+                    xsl:apply-templates(select = IDENTIFIER|template_id|qualified_name)
+                }
+                xsl:otherwise {
+                    xsl:apply-templates(select = .)
+                }
+            }
+        }
+    }
+    // The specifiers that are not types, eg static, virtual and attributes.
+    xsl:template(name = other-specifiers)
+    {
+        xsl:param(name = s)
+        xsl:apply-templates(select = '$s/storage_class_specifier[not(TYPEDEF)]|$s/function_specifier|$s/gnu_attribute|$s/alignas|$s/attribute_specifier')
+    }
+    xsl:template(match = pointer)
+    {
+        pointer {
+            xsl:apply-templates(select = '*[not(self::ASTERISK)]')
+        }
+    }
+    xsl:template(match = reference|rvalue_reference)
+    {
+        xsl:element(name = '{local-name()}')
+        {
+            xsl:apply-templates(select = '*[not(self::AMPERSAND or self::AND_OP)]')
+        }
+    }
+    xsl:template(match = array_suffix)
+    {
+        array {
+            xsl:apply-templates
+        }
+    }
+    /* An abstract declarator of only pointers and references is added to the type,
+       others are kept. */
+    xsl:template(match = 'abstract_declarator[not(*[not(self::pointer or self::reference or self::rvalue_reference or self::ELLIPSIS)])]'
+                 mode  = type)
+    {
+        xsl:apply-templates(select = '*[not(self::ELLIPSIS)]')
+        xsl:if(test = ELLIPSIS)
+        {
+            pack
+        }
+    }
+    xsl:template(match = abstract_declarator
+                 mode  = type)
+    {
+        xsl:apply-templates(select = .)
+    }
+    // Declarations
+    /* A simple declaration is the class or enum it defines, followed by an element
+       per declarator. */
+    xsl:template(match = simple_declaration)
+    {
+        xsl:variable(name   = s
+                     select = declaration_specifiers)
+        xsl:apply-templates(select = $s/class_specifier[class_body]|$s/enum_specifier[enum_body])
+        xsl:if(test = 'not(init_declarator_list)')
+        {
+            xsl:apply-templates(select = '$s/class_specifier[not(class_body)]|$s/enum_specifier[not(enum_body)]')
+        }
+        xsl:for-each(select = init_declarator_list/init_declarator)
+        {
+            xsl:call-template(name = declaration)
+            {
+                xsl:with-param(name   = s
+                               select = $s)
+                xsl:with-param(name   = d
+                               select = declarator)
+            }
+        }
+        xsl:apply-templates(select = comment)
+    }
+    xsl:template(match = function_definition|function_declaration)
+    {
+        xsl:call-template(name = declaration)
+        {
+            xsl:with-param(name   = s
+                           select = declaration_specifiers)
+            xsl:with-param(name   = d
+                           select = declarator)
+        }
+    }
+    /* The declaration of the declarator d with the specifiers s. The context node is the
+       init_declarator, function_definition or function_declaration. */
+    xsl:template(name = declaration)
+    {
+        xsl:param(name = s)
+        xsl:param(name = d)
+        xsl:variable(name   = ptrs
+                     select = $d/pointer|$d/reference|$d/rvalue_reference|$d/member_pointer)
+        xsl:variable(name   = top
+                     select = '$d[not($ptrs)]|$d[$ptrs]/direct_declarator')
+        xsl:variable(name   = spine
+                     select = '$d/descendant-or-self::*[(self::declarator or self::direct_declarator or self::parenthesized_declarator) and count(ancestor::function_suffix|ancestor::array_suffix|ancestor::parenthesized_declarator) = count($d/ancestor::function_suffix|$d/ancestor::array_suffix|$d/ancestor::parenthesized_declarator)]')
+        xsl:variable(name   = simple
+                     select = 'not($spine/parenthesized_declarator)')
+        xsl:variable(name = kind)
+        {
+            xsl:choose {
+                xsl:when(test = $s/storage_class_specifier/TYPEDEF) = typedef
+                xsl:when(test = '$simple and $top/function_suffix') = function
+                xsl:when(test = structured_binding) = structured_binding
+                xsl:otherwise = variable
+            }
+        }
+        xsl:element(name = '{$kind}')
+        {
+            xsl:if(test = $d)
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:call-template(name = declarator-name)
+                    {
+                        xsl:with-param(name   = n
+                                       select = $d)
+                    }
+                }
+            }
+            xsl:apply-templates(select = structured_binding/IDENTIFIER)
+            xsl:call-template(name = other-specifiers)
+            {
+                xsl:with-param(name   = s
+                               select = $s)
+            }
+            xsl:if(test = "$s and ($s/*[not(self::storage_class_specifier or self::function_specifier or self::gnu_attribute or self::alignas or self::attribute_specifier or self::comment)] or $ptrs or not($simple) or ($kind != 'function' and $spine/array_suffix))")
+            {
+                type {
+                    xsl:call-template(name = type-parts)
+                    {
+                        xsl:with-param(name   = s
+                                       select = $s)
+                    }
+                    xsl:choose {
+                        xsl:when(test = $simple)
+                        {
+                            xsl:apply-templates(select = $ptrs)
+                            xsl:if(test = "$kind != 'function'")
+                            {
+                                xsl:apply-templates(select = $spine/array_suffix)
+                            }
+                        }
+                        xsl:otherwise {
+                            xsl:apply-templates(select = $d)
+                        }
+                    }
+                }
+            }
+            xsl:if(test = $spine/direct_declarator/ELLIPSIS|$d/ELLIPSIS)
+            {
+                pack
+            }
+            xsl:if(test = "$kind = 'function'")
+            {
+                xsl:apply-templates(select = $top/function_suffix
+                                    mode   = function)
+            }
+            xsl:apply-templates(select = virt_specifier|requires_clause|bit_field|asm|gnu_attribute|attribute_specifier|alignas)
+            xsl:choose {
+                xsl:when(test = "$kind = 'function' and initializer/CONSTANT = '0'")
+                {
+                    pure
+                }
+                xsl:otherwise {
+                    xsl:apply-templates(select = initializer)
+                }
+            }
+            xsl:apply-templates(select = ctor_initializer|block|function_try_block|defaulted|deleted)
+            xsl:apply-templates(select = '$d//comment[count(ancestor::function_suffix) = count($d/ancestor::function_suffix)]|comment')
+        }
+    }
+    // The name declared by a declarator, eg x, Point::move, operator+= or ~Point.
+    xsl:template(name = declarator-name)
+    {
+        xsl:param(name = n)
+        xsl:choose {
+            xsl:when(test = $n/direct_declarator)
+            {
+                xsl:call-template(name = declarator-name)
+                {
+                    xsl:with-param(name   = n
+                                   select = $n/direct_declarator)
+                }
+            }
+            xsl:when(test = $n/parenthesized_declarator)
+            {
+                xsl:call-template(name = declarator-name)
+                {
+                    xsl:with-param(name   = n
+                                   select = $n/parenthesized_declarator)
+                }
+            }
+            xsl:otherwise {
+                xsl:for-each(select = $n)
+                {
+                    xsl:call-template(name = name-text)
+                }
+            }
+        }
+    }
+    /* The parameters and the qualifiers of a function, eg const, noexcept and the
+       trailing return type. */
+    xsl:template(match = function_suffix
+                 mode  = function)
+    {
+        xsl:apply-templates(select = parameter_declaration)
+        xsl:if(test = ELLIPSIS)
+        {
+            variadic
+        }
+        xsl:apply-templates(select = '*[not(self::parameter_declaration or self::ELLIPSIS)]')
+    }
+    xsl:template(match = ref_qualifier)
+    {
+        ref_qualifier {
+            xsl:value-of(select = *)
+        }
+    }
+    xsl:template(match = 'noexcept_specification[not(*)]')
+    {
+        noexcept
+    }
+    xsl:template(match = noexcept_specification)
+    {
+        noexcept {
+            xsl:apply-templates
+        }
+    }
+    xsl:template(match = trailing_return_type)
+    {
+        trailing_return {
+            xsl:apply-templates(select = '*[not(self::ARROW)]')
+        }
+    }
+    xsl:template(match = parameter_declaration)
+    {
+        xsl:variable(name   = s
+                     select = declaration_specifiers)
+        xsl:variable(name   = d
+                     select = declarator)
+        xsl:variable(name   = ptrs
+                     select = $d/pointer|$d/reference|$d/rvalue_reference|$d/member_pointer)
+        xsl:variable(name   = spine
+                     select = '$d/descendant-or-self::*[(self::declarator or self::direct_declarator or self::parenthesized_declarator) and count(ancestor::function_suffix|ancestor::array_suffix|ancestor::parenthesized_declarator) = count($d/ancestor::function_suffix|$d/ancestor::array_suffix|$d/ancestor::parenthesized_declarator)]')
+        xsl:variable(name   = simple
+                     select = 'not($spine/parenthesized_declarator or $spine/function_suffix)')
+        parameter {
+            xsl:if(test = $d)
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:call-template(name = declarator-name)
+                    {
+                        xsl:with-param(name   = n
+                                       select = $d)
+                    }
+                }
+            }
+            xsl:apply-templates(select = gnu_attribute|attribute_specifier|alignas)
+            xsl:call-template(name = other-specifiers)
+            {
+                xsl:with-param(name   = s
+                               select = $s)
+            }
+            type {
+                xsl:call-template(name = type-parts)
+                {
+                    xsl:with-param(name   = s
+                                   select = $s)
+                }
+                xsl:choose {
+                    xsl:when(test = $simple)
+                    {
+                        xsl:apply-templates(select = $ptrs|$spine/array_suffix)
+                    }
+                    xsl:otherwise {
+                        xsl:apply-templates(select = $d)
+                    }
+                }
+                xsl:apply-templates(select = abstract_declarator
+                                    mode   = type)
+            }
+            xsl:if(test = $spine/direct_declarator/ELLIPSIS|$d/ELLIPSIS)
+            {
+                pack
+            }
+            xsl:apply-templates(select = default_argument)
+        }
+    }
+    xsl:template(match = default_argument)
+    {
+        default {
+            xsl:apply-templates
+        }
+    }
+    // Classes and enums
+    xsl:template(match = class_specifier)
+    {
+        xsl:element(name = '{class_key/*}')
+        {
+            xsl:if(test = 'IDENTIFIER|qualified_name[not(*[not(self::IDENTIFIER or self::SCOPE)])]')
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:value-of(select = IDENTIFIER)
+                    xsl:for-each(select = qualified_name)
+                    {
+                        xsl:call-template(name = name-text)
+                    }
+                }
+            }
+            xsl:apply-templates(select = '*[not(self::class_key or self::IDENTIFIER or (self::qualified_name and not(*[not(self::IDENTIFIER or self::SCOPE)])))]')
+        }
+    }
+    xsl:template(match = base_clause)
+    {
+        xsl:apply-templates
+    }
+    xsl:template(match = base_specifier)
+    {
+        base {
+            xsl:apply-templates(select = '*[not(self::VIRTUAL)]')
+            xsl:if(test = VIRTUAL)
+            {
+                virtual
+            }
+        }
+    }
+    xsl:template(match = class_body)
+    {
+        body {
+            xsl:apply-templates
+        }
+    }
+    xsl:template(match = enum_specifier)
+    {
+        enum {
+            xsl:if(test = IDENTIFIER)
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:value-of(select = IDENTIFIER)
+                }
+            }
+            xsl:if(test = 'CLASS or STRUCT')
+            {
+                scoped
+            }
+            xsl:apply-templates(select = '*[not(self::IDENTIFIER or self::CLASS or self::STRUCT)]')
+        }
+    }
+    xsl:template(match = enum_base)
+    {
+        base {
+            xsl:call-template(name = type-parts)
+            {
+                xsl:with-param(name   = s
+                               select = type_specifier_seq)
+            }
+        }
+    }
+    xsl:template(match = enum_body)
+    {
+        xsl:apply-templates
+    }
+    xsl:template(match = enumerator)
+    {
+        enumerator(name = '{IDENTIFIER}')
+        {
+            xsl:apply-templates(select = '*[not(self::IDENTIFIER)]')
+        }
+    }
+    // Namespaces, aliases and templates
+    xsl:template(match = namespace_definition)
+    {
+        namespace {
+            xsl:if(test = IDENTIFIER|qualified_name)
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:value-of(select = IDENTIFIER)
+                    xsl:for-each(select = qualified_name)
+                    {
+                        xsl:call-template(name = name-text)
+                    }
+                }
+            }
+            xsl:if(test = INLINE)
+            {
+                inline
+            }
+            xsl:apply-templates(select = 'namespace_body/node()|gnu_attribute|attribute_specifier|comment')
+        }
+    }
+    xsl:template(match = using_directive)
+    {
+        using_namespace {
+            xsl:attribute(name = name)
+            {
+                xsl:value-of(select = IDENTIFIER)
+                xsl:for-each(select = qualified_name)
+                {
+                    xsl:call-template(name = name-text)
+                }
+            }
+        }
+    }
+    xsl:template(match = alias_declaration)
+    {
+        alias(name = '{IDENTIFIER}')
+        {
+            xsl:apply-templates(select = '*[not(self::IDENTIFIER)]')
+        }
+    }
+    xsl:template(match = namespace_alias)
+    {
+        namespace_alias(name = '{IDENTIFIER[1]}')
+        {
+            xsl:apply-templates(select = '*[position() > 1]')
+        }
+    }
+    xsl:template(match = template_declaration)
+    {
+        template {
+            xsl:apply-templates
+        }
+    }
+    xsl:template(match = type_parameter)
+    {
+        type_parameter {
+            xsl:if(test = IDENTIFIER)
+            {
+                xsl:attribute(name = name)
+                {
+                    xsl:value-of(select = IDENTIFIER)
+                }
+            }
+            xsl:apply-templates(select = template_parameters|type_constraint)
+            xsl:if(test = ELLIPSIS)
+            {
+                pack
+            }
+            xsl:if(test = type_id|qualified_id|template_id)
+            {
+                default {
+                    xsl:apply-templates(select = type_id|qualified_id|template_id)
+                }
+            }
+        }
+    }
+    xsl:template(match = concept_definition)
+    {
+        concept(name = '{IDENTIFIER}')
+        {
+            xsl:apply-templates(select = '*[not(self::IDENTIFIER)]')
+        }
+    }
+    // Statements
+    // The declaration of a condition, eg if (T *p = f()).
+    xsl:template(match = condition[declaration_specifiers])
+    {
+        condition {
+            xsl:call-template(name = declaration)
+            {
+                xsl:with-param(name   = s
+                               select = declaration_specifiers)
+                xsl:with-param(name   = d
+                               select = declarator)
+            }
+        }
+    }
+    // The variable of a range for, eg for (const auto &v : values).
+    xsl:template(match = range_for)
+    {
+        range_for {
+            xsl:apply-templates(select = init_statement)
+            xsl:call-template(name = declaration)
+            {
+                xsl:with-param(name   = s
+                               select = declaration_specifiers)
+                xsl:with-param(name   = d
+                               select = declarator)
+            }
+            xsl:apply-templates(select = '*[not(self::init_statement or self::declaration_specifiers or self::declarator or self::structured_binding or self::gnu_attribute or self::attribute_specifier)]')
+        }
+    }
+    // The exception of a catch, eg catch (const Error &e).
+    xsl:template(match = catch[declaration_specifiers])
+    {
+        catch {
+            xsl:call-template(name = declaration)
+            {
+                xsl:with-param(name   = s
+                               select = declaration_specifiers)
+                xsl:with-param(name   = d
+                               select = declarator)
+            }
+            xsl:apply-templates(select = block)
+        }
+    }
+    xsl:template(match = catch[ELLIPSIS])
+    {
+        catch {
+            any
+            xsl:apply-templates(select = block)
+        }
+    }
+}

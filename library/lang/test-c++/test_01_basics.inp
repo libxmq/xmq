@@ -1,0 +1,38 @@
+# 0 "t01_basics.cpp"
+# 0 "<built-in>"
+# 0 "<command-line>"
+# 1 "/usr/include/stdc-predef.h" 1 3 4
+# 0 "<command-line>" 2
+# 1 "t01_basics.cpp"
+
+namespace math
+{
+    int square(int x)
+    {
+        return x * x;
+    }
+
+    bool is_even(int x) { return x % 2 == 0; }
+}
+
+void swap(int &a, int &b)
+{
+    int t = a;
+    a = b;
+    b = t;
+}
+
+const char *name = nullptr;
+
+int main()
+{
+    int a = 3, b = 4;
+    swap(a, b);
+    bool ok = math::is_even(a) && true;
+    int *p = nullptr;
+    if (p == nullptr && ok)
+    {
+        return math::square(b);
+    }
+    return 0;
+}

@@ -1,0 +1,76 @@
+# 0 "t06_advanced.cpp"
+# 0 "<built-in>"
+# 0 "<command-line>"
+# 1 "/usr/include/stdc-predef.h" 1 3 4
+# 0 "<command-line>" 2
+# 1 "t06_advanced.cpp"
+
+
+
+namespace util::detail
+{
+    template <typename... Ts>
+    constexpr int count() { return sizeof...(Ts); }
+
+    template <typename... Ts>
+    auto sum(Ts... xs) { return (xs + ... + 0); }
+}
+
+template <typename T, typename Alloc = void>
+class List
+{
+public:
+    struct Node
+    {
+        T value;
+        Node *next = nullptr;
+    };
+    List() = default;
+    List(const List &) = delete;
+    List &operator=(const List &) = delete;
+    void push(const T &v)
+    {
+        Node *n = new Node{v, head};
+        head = n;
+    }
+    template <typename F>
+    void each(F f) const
+    {
+        for (Node *n = head; n; n = n->next) f(n->value);
+    }
+private:
+    Node *head = nullptr;
+};
+
+template <template <typename, typename> class C, typename T>
+struct Wrap
+{
+    C<T, void> inner;
+};
+
+template <typename T>
+auto describe(T t) -> decltype(t + 1)
+{
+    if constexpr (sizeof(T) > 4)
+    {
+        return t + 1;
+    }
+    else
+    {
+        return t;
+    }
+}
+
+struct P { int a; double b; };
+
+int main()
+{
+    Wrap<List, int> w;
+    w.inner.push(3);
+    int total = 0;
+    w.inner.each([&](const int &v) { total += v; });
+    auto [a, b] = P{1, 2.0};
+    decltype(a) c = util::detail::sum(1, 2, 3);
+    constexpr int n = util::detail::count<int, char, double>();
+    return total + a + c + n + describe(1L) + static_cast<int>(b);
+}

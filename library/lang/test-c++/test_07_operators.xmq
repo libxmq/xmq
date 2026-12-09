@@ -1,0 +1,766 @@
+translation_unit {
+    linkage_specification {
+        EXTERN         = extern
+        STRING_LITERAL = C
+        function(name = c_function)
+        {
+            type {
+                primitive = int
+            }
+            parameter {
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    linkage_specification {
+        EXTERN         = extern
+        STRING_LITERAL = C
+        namespace_body {
+            function(name = c_other)
+            {
+                type {
+                    primitive = int
+                }
+                parameter {
+                    type {
+                        primitive = void
+                    }
+                }
+            }
+        }
+    }
+    namespace {
+        variable(name = hidden)
+        {
+            type {
+                primitive = int
+            }
+            initializer {
+                CONSTANT = "0b1010'1010"
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        class(name = Ptr)
+        {
+            body {
+                access = public
+                function(name = Ptr)
+                {
+                    specifier = explicit
+                    parameter(name = p)
+                    {
+                        type {
+                            name = T
+                            pointer
+                        }
+                        default {
+                            NULLPTR = nullptr
+                        }
+                    }
+                    ctor_initializer {
+                        mem_initializer {
+                            name = p_
+                            arguments {
+                                name = p
+                            }
+                        }
+                    }
+                    block
+                }
+                function(name = operator->)
+                {
+                    type {
+                        name = T
+                        pointer
+                    }
+                    qualifier = const
+                    block {
+                        return {
+                            name = p_
+                        }
+                    }
+                }
+                function(name = operator*)
+                {
+                    type {
+                        name = T
+                        reference
+                    }
+                    qualifier = const
+                    block {
+                        return {
+                            unary {
+                                ASTERISK = *
+                                name     = p_
+                            }
+                        }
+                    }
+                }
+                function(name = 'operator bool')
+                {
+                    specifier = explicit
+                    qualifier = const
+                    block {
+                        return {
+                            equality {
+                                name    = p_
+                                NE_OP   = !=
+                                NULLPTR = nullptr
+                            }
+                        }
+                    }
+                }
+                function(name = reset)
+                {
+                    type {
+                        primitive = void
+                    }
+                    parameter(name = p)
+                    {
+                        type {
+                            name = T
+                            pointer
+                        }
+                    }
+                }
+                access = private
+                variable(name = p_)
+                {
+                    type {
+                        name = T
+                        pointer
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        function(name = Ptr<T>::reset)
+        {
+            type {
+                primitive = void
+            }
+            parameter(name = p)
+            {
+                type {
+                    name = T
+                    pointer
+                }
+            }
+            block {
+                expression_statement {
+                    assignment {
+                        name       = p_
+                        EQUAL_SIGN = '='
+                        name       = p
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = Derived)
+        }
+        struct(name = Counter)
+        {
+            body {
+                function(name = count)
+                {
+                    type {
+                        primitive = int
+                    }
+                    qualifier = const
+                    block {
+                        return {
+                            multiplicative {
+                                call {
+                                    member_access {
+                                        cpp_cast {
+                                            STATIC_CAST = static_cast
+                                            type {
+                                                qualifier = const
+                                                name      = Derived
+                                                pointer
+                                            }
+                                            THIS = this
+                                        }
+                                        ARROW = ->
+                                        name  = size
+                                    }
+                                    arguments
+                                }
+                                ASTERISK = *
+                                CONSTANT = 2
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    struct(name = Bag)
+    {
+        base {
+            template_id(name = Counter)
+            {
+                template_arguments {
+                    type {
+                        name = Bag
+                    }
+                }
+            }
+        }
+        body {
+            variable(name = n)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            function(name = size)
+            {
+                type {
+                    primitive = int
+                }
+                qualifier = const
+                block {
+                    return {
+                        name = n
+                    }
+                }
+            }
+            function(name = 'operator()')
+            {
+                type {
+                    primitive = int
+                }
+                parameter(name = a)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                parameter(name = b)
+                {
+                    type {
+                        primitive = int
+                    }
+                    default {
+                        CONSTANT = 1
+                    }
+                }
+                block {
+                    return {
+                        additive {
+                            additive {
+                                name = a
+                                PLUS = +
+                                name = b
+                            }
+                            PLUS = +
+                            name = n
+                        }
+                    }
+                }
+            }
+        }
+    }
+    union(name = Value)
+    {
+        body {
+            variable(name = i)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            variable(name = f)
+            {
+                type {
+                    primitive = float
+                }
+            }
+            variable(name = bytes)
+            {
+                type {
+                    primitive = 'unsigned char'
+                    array {
+                        CONSTANT = 4
+                    }
+                }
+            }
+        }
+    }
+    function(name = add)
+    {
+        type {
+            primitive = int
+        }
+        parameter(name = a)
+        {
+            type {
+                primitive = int
+            }
+        }
+        parameter(name = b)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            return {
+                additive {
+                    name = a
+                    PLUS = +
+                    name = b
+                }
+            }
+        }
+    }
+    function(name = classify)
+    {
+        type {
+            primitive = int
+        }
+        parameter(name = c)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            variable(name = r)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            switch {
+                condition {
+                    name = c
+                }
+                block {
+                    case {
+                        CONSTANT = 0
+                        expression_statement {
+                            assignment {
+                                name       = r
+                                EQUAL_SIGN = '='
+                                CONSTANT   = 1
+                            }
+                        }
+                    }
+                    break
+                    case {
+                        CONSTANT = 1
+                        case {
+                            CONSTANT = 2
+                            expression_statement {
+                                assignment {
+                                    name       = r
+                                    EQUAL_SIGN = '='
+                                    CONSTANT   = 2
+                                }
+                            }
+                        }
+                    }
+                    attributed_statement {
+                        attribute_specifier = fallthrough
+                        empty_statement
+                    }
+                    default {
+                        expression_statement {
+                            assignment {
+                                name       = r
+                                ADD_ASSIGN = +=
+                                CONSTANT   = 3
+                            }
+                        }
+                    }
+                }
+            }
+            do {
+                block {
+                    expression_statement {
+                        unary {
+                            DEC_OP = --
+                            name   = r
+                        }
+                    }
+                }
+                relational {
+                    name     = r
+                    G_OP     = >
+                    CONSTANT = 10
+                }
+            }
+            if {
+                condition {
+                    relational {
+                        name     = r
+                        L_OP     = '<'
+                        CONSTANT = 0
+                    }
+                }
+                goto {
+                    name = done
+                }
+            }
+            expression_statement {
+                assignment {
+                    name       = r
+                    EQUAL_SIGN = '='
+                    bitwise_or {
+                        shift {
+                            name     = r
+                            LEFT_OP  = '<<'
+                            CONSTANT = 2
+                        }
+                        PIPE     = |
+                        CONSTANT = 1
+                    }
+                }
+            }
+            labeled_statement {
+                name = done
+                return {
+                    name = r
+                }
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = fp)
+            {
+                type {
+                    primitive = int
+                    declarator {
+                        parenthesized_declarator {
+                            pointer
+                            direct_declarator {
+                                name = fp
+                            }
+                        }
+                        function_suffix {
+                            parameter {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                            parameter {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                    }
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = add
+                    }
+                }
+            }
+            variable(name = member)
+            {
+                type {
+                    primitive = int
+                    member_pointer {
+                        name     = Bag
+                        SCOPE    = ::
+                        ASTERISK = *
+                    }
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = Bag::n
+                    }
+                }
+            }
+            variable(name = bag)
+            {
+                type {
+                    name = Bag
+                }
+            }
+            expression_statement {
+                assignment {
+                    pointer_to_member {
+                        name     = bag
+                        DOT_STAR = .*
+                        name     = member
+                    }
+                    EQUAL_SIGN = '='
+                    CONSTANT   = 5
+                }
+            }
+            variable(name = pb)
+            {
+                type {
+                    name = Bag
+                    pointer
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = bag
+                    }
+                }
+            }
+            variable(name = via_ptr)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    pointer_to_member {
+                        name       = pb
+                        ARROW_STAR = ->*
+                        name       = member
+                    }
+                }
+            }
+            variable(name = ptr)
+            {
+                type {
+                    template_id(name = Ptr)
+                    {
+                        template_arguments {
+                            type {
+                                name = Bag
+                            }
+                        }
+                    }
+                }
+                initializer {
+                    arguments {
+                        unary {
+                            AMPERSAND = '&'
+                            name      = bag
+                        }
+                    }
+                }
+            }
+            if {
+                condition {
+                    logical_and {
+                        logical_and {
+                            name   = ptr
+                            AND_OP = '&&'
+                            relational {
+                                member_access {
+                                    name  = ptr
+                                    ARROW = ->
+                                    name  = n
+                                }
+                                G_OP     = >
+                                CONSTANT = 0
+                            }
+                        }
+                        AND_OP = '&&'
+                        relational {
+                            call {
+                                member_access {
+                                    unary {
+                                        ASTERISK = *
+                                        name     = ptr
+                                    }
+                                    name = count
+                                }
+                                arguments
+                            }
+                            GE_OP    = >=
+                            CONSTANT = 0
+                        }
+                    }
+                }
+                block {
+                    expression_statement {
+                        assignment {
+                            name       = via_ptr
+                            ADD_ASSIGN = +=
+                            additive {
+                                call {
+                                    name = bag
+                                    arguments {
+                                        CONSTANT = 1
+                                    }
+                                }
+                                PLUS = +
+                                call {
+                                    name = bag
+                                    arguments {
+                                        CONSTANT = 2
+                                        CONSTANT = 3
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = v)
+            {
+                type {
+                    name = Value
+                }
+            }
+            expression_statement {
+                assignment {
+                    member_access {
+                        name = v
+                        name = i
+                    }
+                    EQUAL_SIGN = '='
+                    CONSTANT   = "0x7fff'ffff"
+                }
+            }
+            variable(name = big)
+            {
+                type {
+                    primitive = 'long long'
+                }
+                initializer {
+                    CONSTANT = "1'000'000LL"
+                }
+            }
+            variable(name = d)
+            {
+                type {
+                    primitive = double
+                }
+                initializer {
+                    additive {
+                        additive {
+                            CONSTANT = 1.5e-3
+                            PLUS     = +
+                            CONSTANT = .5
+                        }
+                        PLUS     = +
+                        CONSTANT = 2.f
+                    }
+                }
+            }
+            variable(name = s)
+            {
+                type {
+                    qualifier = const
+                    primitive = char
+                    pointer
+                }
+                initializer {
+                    string_concatenation {
+                        STRING_LITERAL = tab\t
+                        STRING_LITERAL = 'quote\"'
+                    }
+                }
+            }
+            variable(name = raw)
+            {
+                type {
+                    qualifier = const
+                    primitive = char
+                    pointer
+                }
+                initializer {
+                    STRING_LITERAL = 'a "raw" string'
+                }
+            }
+            variable(name = c)
+            {
+                type {
+                    primitive = char
+                }
+                initializer {
+                    CHAR_LITERAL = \n
+                }
+            }
+            variable(name = u)
+            {
+                type {
+                    primitive = char32_t
+                }
+                initializer {
+                    CHAR_LITERAL = Ux
+                }
+            }
+            return {
+                additive {
+                    additive {
+                        additive {
+                            additive {
+                                additive {
+                                    additive {
+                                        call {
+                                            name = fp
+                                            arguments {
+                                                name = via_ptr
+                                                call {
+                                                    name = classify
+                                                    arguments {
+                                                        name = hidden
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        PLUS = +
+                                        cast {
+                                            primitive = int
+                                            name      = big
+                                        }
+                                    }
+                                    PLUS = +
+                                    cast {
+                                        primitive = int
+                                        name      = d
+                                    }
+                                }
+                                PLUS = +
+                                subscript {
+                                    name     = s
+                                    CONSTANT = 0
+                                }
+                            }
+                            PLUS = +
+                            subscript {
+                                name     = raw
+                                CONSTANT = 0
+                            }
+                        }
+                        PLUS = +
+                        name = c
+                    }
+                    PLUS = +
+                    cast {
+                        primitive = int
+                        name      = u
+                    }
+                }
+            }
+        }
+    }
+}

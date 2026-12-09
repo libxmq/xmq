@@ -1,0 +1,196 @@
+translation_unit {
+    namespace(name = math)
+    {
+        function(name = square)
+        {
+            type {
+                primitive = int
+            }
+            parameter(name = x)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            block {
+                return {
+                    multiplicative {
+                        name     = x
+                        ASTERISK = *
+                        name     = x
+                    }
+                }
+            }
+        }
+        function(name = is_even)
+        {
+            type {
+                primitive = bool
+            }
+            parameter(name = x)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            block {
+                return {
+                    equality {
+                        multiplicative {
+                            name     = x
+                            PERCENT  = %
+                            CONSTANT = 2
+                        }
+                        EQ_OP    = '=='
+                        CONSTANT = 0
+                    }
+                }
+            }
+        }
+    }
+    function(name = swap)
+    {
+        type {
+            primitive = void
+        }
+        parameter(name = a)
+        {
+            type {
+                primitive = int
+                reference
+            }
+        }
+        parameter(name = b)
+        {
+            type {
+                primitive = int
+                reference
+            }
+        }
+        block {
+            variable(name = t)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    name = a
+                }
+            }
+            expression_statement {
+                assignment {
+                    name       = a
+                    EQUAL_SIGN = '='
+                    name       = b
+                }
+            }
+            expression_statement {
+                assignment {
+                    name       = b
+                    EQUAL_SIGN = '='
+                    name       = t
+                }
+            }
+        }
+    }
+    variable(name = name)
+    {
+        type {
+            qualifier = const
+            primitive = char
+            pointer
+        }
+        initializer {
+            NULLPTR = nullptr
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = a)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 3
+                }
+            }
+            variable(name = b)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 4
+                }
+            }
+            expression_statement {
+                call {
+                    name = swap
+                    arguments {
+                        name = a
+                        name = b
+                    }
+                }
+            }
+            variable(name = ok)
+            {
+                type {
+                    primitive = bool
+                }
+                initializer {
+                    logical_and {
+                        call {
+                            name = math::is_even
+                            arguments {
+                                name = a
+                            }
+                        }
+                        AND_OP = '&&'
+                        TRUE   = true
+                    }
+                }
+            }
+            variable(name = p)
+            {
+                type {
+                    primitive = int
+                    pointer
+                }
+                initializer {
+                    NULLPTR = nullptr
+                }
+            }
+            if {
+                condition {
+                    logical_and {
+                        equality {
+                            name    = p
+                            EQ_OP   = '=='
+                            NULLPTR = nullptr
+                        }
+                        AND_OP = '&&'
+                        name   = ok
+                    }
+                }
+                block {
+                    return {
+                        call {
+                            name = math::square
+                            arguments {
+                                name = b
+                            }
+                        }
+                    }
+                }
+            }
+            return {
+                CONSTANT = 0
+            }
+        }
+    }
+}

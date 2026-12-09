@@ -1,0 +1,534 @@
+translation_unit {
+    namespace(name = util::detail)
+    {
+        template {
+            template_parameters {
+                type_parameter(name = Ts)
+                {
+                    pack
+                }
+            }
+            function(name = count)
+            {
+                specifier = constexpr
+                type {
+                    primitive = int
+                }
+                block {
+                    return {
+                        sizeof {
+                            ELLIPSIS = ...
+                            name     = Ts
+                        }
+                    }
+                }
+            }
+        }
+        template {
+            template_parameters {
+                type_parameter(name = Ts)
+                {
+                    pack
+                }
+            }
+            function(name = sum)
+            {
+                type {
+                    primitive = auto
+                }
+                parameter(name = xs)
+                {
+                    type {
+                        name = Ts
+                    }
+                    pack
+                }
+                block {
+                    return {
+                        fold {
+                            name     = xs
+                            PLUS     = +
+                            ELLIPSIS = ...
+                            PLUS     = +
+                            CONSTANT = 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+            type_parameter(name = Alloc)
+            {
+                default {
+                    type {
+                        primitive = void
+                    }
+                }
+            }
+        }
+        class(name = List)
+        {
+            body {
+                access = public
+                struct(name = Node)
+                {
+                    body {
+                        variable(name = value)
+                        {
+                            type {
+                                name = T
+                            }
+                        }
+                        variable(name = next)
+                        {
+                            type {
+                                name = Node
+                                pointer
+                            }
+                            initializer {
+                                NULLPTR = nullptr
+                            }
+                        }
+                    }
+                }
+                function(name = List)
+                {
+                    defaulted
+                }
+                function(name = List)
+                {
+                    parameter {
+                        type {
+                            qualifier = const
+                            name      = List
+                            reference
+                        }
+                    }
+                    deleted
+                }
+                function(name = operator=)
+                {
+                    type {
+                        name = List
+                        reference
+                    }
+                    parameter {
+                        type {
+                            qualifier = const
+                            name      = List
+                            reference
+                        }
+                    }
+                    deleted
+                }
+                function(name = push)
+                {
+                    type {
+                        primitive = void
+                    }
+                    parameter(name = v)
+                    {
+                        type {
+                            qualifier = const
+                            name      = T
+                            reference
+                        }
+                    }
+                    block {
+                        variable(name = n)
+                        {
+                            type {
+                                name = Node
+                                pointer
+                            }
+                            initializer {
+                                new {
+                                    new_type_id {
+                                        type {
+                                            name = Node
+                                        }
+                                    }
+                                    braced_init_list {
+                                        name = v
+                                        name = head
+                                    }
+                                }
+                            }
+                        }
+                        expression_statement {
+                            assignment {
+                                name       = head
+                                EQUAL_SIGN = '='
+                                name       = n
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = F)
+                    }
+                    function(name = each)
+                    {
+                        type {
+                            primitive = void
+                        }
+                        parameter(name = f)
+                        {
+                            type {
+                                name = F
+                            }
+                        }
+                        qualifier = const
+                        block {
+                            for {
+                                init_statement {
+                                    variable(name = n)
+                                    {
+                                        type {
+                                            name = Node
+                                            pointer
+                                        }
+                                        initializer {
+                                            name = head
+                                        }
+                                    }
+                                }
+                                condition {
+                                    name = n
+                                }
+                                increment {
+                                    assignment {
+                                        name       = n
+                                        EQUAL_SIGN = '='
+                                        member_access {
+                                            name  = n
+                                            ARROW = ->
+                                            name  = next
+                                        }
+                                    }
+                                }
+                                expression_statement {
+                                    call {
+                                        name = f
+                                        arguments {
+                                            member_access {
+                                                name  = n
+                                                ARROW = ->
+                                                name  = value
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                access = private
+                variable(name = head)
+                {
+                    type {
+                        name = Node
+                        pointer
+                    }
+                    initializer {
+                        NULLPTR = nullptr
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = C)
+            {
+                template_parameters {
+                    type_parameter
+                    type_parameter
+                }
+            }
+            type_parameter(name = T)
+        }
+        struct(name = Wrap)
+        {
+            body {
+                variable(name = inner)
+                {
+                    type {
+                        template_id(name = C)
+                        {
+                            template_arguments {
+                                type {
+                                    name = T
+                                }
+                                type {
+                                    primitive = void
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        function(name = describe)
+        {
+            type {
+                primitive = auto
+            }
+            parameter(name = t)
+            {
+                type {
+                    name = T
+                }
+            }
+            trailing_return {
+                type {
+                    decltype_specifier {
+                        additive {
+                            name     = t
+                            PLUS     = +
+                            CONSTANT = 1
+                        }
+                    }
+                }
+            }
+            block {
+                if {
+                    CONSTEXPR = constexpr
+                    condition {
+                        relational {
+                            sizeof {
+                                name = T
+                            }
+                            G_OP     = >
+                            CONSTANT = 4
+                        }
+                    }
+                    block {
+                        return {
+                            additive {
+                                name     = t
+                                PLUS     = +
+                                CONSTANT = 1
+                            }
+                        }
+                    }
+                    else {
+                        block {
+                            return {
+                                name = t
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    struct(name = P)
+    {
+        body {
+            variable(name = a)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            variable(name = b)
+            {
+                type {
+                    primitive = double
+                }
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = w)
+            {
+                type {
+                    template_id(name = Wrap)
+                    {
+                        template_arguments {
+                            type {
+                                name = List
+                            }
+                            type {
+                                primitive = int
+                            }
+                        }
+                    }
+                }
+            }
+            expression_statement {
+                call {
+                    member_access {
+                        member_access {
+                            name = w
+                            name = inner
+                        }
+                        name = push
+                    }
+                    arguments {
+                        CONSTANT = 3
+                    }
+                }
+            }
+            variable(name = total)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            expression_statement {
+                call {
+                    member_access {
+                        member_access {
+                            name = w
+                            name = inner
+                        }
+                        name = each
+                    }
+                    arguments {
+                        lambda {
+                            capture_default {
+                                AMPERSAND = '&'
+                            }
+                            lambda_declarator {
+                                parameter(name = v)
+                                {
+                                    type {
+                                        qualifier = const
+                                        primitive = int
+                                        reference
+                                    }
+                                }
+                            }
+                            block {
+                                expression_statement {
+                                    assignment {
+                                        name       = total
+                                        ADD_ASSIGN = +=
+                                        name       = v
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            structured_binding {
+                name = a
+                name = b
+                type {
+                    primitive = auto
+                }
+                initializer {
+                    functional_cast {
+                        name = P
+                        braced_init_list {
+                            CONSTANT = 1
+                            CONSTANT = 2.0
+                        }
+                    }
+                }
+            }
+            variable(name = c)
+            {
+                type {
+                    decltype_specifier {
+                        name = a
+                    }
+                }
+                initializer {
+                    call {
+                        name = util::detail::sum
+                        arguments {
+                            CONSTANT = 1
+                            CONSTANT = 2
+                            CONSTANT = 3
+                        }
+                    }
+                }
+            }
+            variable(name = n)
+            {
+                specifier = constexpr
+                type {
+                    primitive = int
+                }
+                initializer {
+                    call {
+                        qualified_name {
+                            name = util
+                            name = detail
+                            template_id(name = count)
+                            {
+                                template_arguments {
+                                    type {
+                                        primitive = int
+                                    }
+                                    type {
+                                        primitive = char
+                                    }
+                                    type {
+                                        primitive = double
+                                    }
+                                }
+                            }
+                        }
+                        arguments
+                    }
+                }
+            }
+            return {
+                additive {
+                    additive {
+                        additive {
+                            additive {
+                                additive {
+                                    name = total
+                                    PLUS = +
+                                    name = a
+                                }
+                                PLUS = +
+                                name = c
+                            }
+                            PLUS = +
+                            name = n
+                        }
+                        PLUS = +
+                        call {
+                            name = describe
+                            arguments {
+                                CONSTANT = 1L
+                            }
+                        }
+                    }
+                    PLUS = +
+                    cpp_cast {
+                        STATIC_CAST = static_cast
+                        type {
+                            primitive = int
+                        }
+                        name = b
+                    }
+                }
+            }
+        }
+    }
+}

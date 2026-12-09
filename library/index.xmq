@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T17:13:52Z)
+library(created = 2026-12-09T19:15:29Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -625,6 +625,306 @@ library(created = 2026-12-09T17:13:52Z)
          version     = 1a
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
+    file(path        = lang/c++.ixml
+         size        = 39253
+         sha256      = 81e2395ad21568961b250fa2956e42ad7feed4145985287565818f8dc7fd9e90
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'A C++ grammar written in IXML.'
+         description = 'A C++ grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses the output from the C++ preprocessor, e.g. g++ -E foo.cpp
+                        It is built on c.ixml: the same tokens, whitespace and heuristics, extended
+                        with C++. The line markers (# 12 "foo.h" 1 3 4) are treated as whitespace.
+                        With g++ -E -C -dD the comments and the macro definitions are kept as comment
+                        and define elements.
+
+                        The tree has an element for each operation, statement and declaration, eg
+                        additive, call, subscript, if, return, class_specifier. The precedence levels
+                        of the expressions are hidden rules, so a + b * c is additive { IDENTIFIER
+                        multiplicative }. Keywords that are said by their element, eg if or return,
+                        and punctuation are dropped. c++.xslq cleans up the declarations, eg into
+                        function(name = f) and variable(name = x).
+
+                        In general we place whitespace ws at the end of each token.
+                        Except for the first rule, where we need to accept leading white space.
+                        No rule may start with ws, otherwise whitespace can be split ambiguously.
+
+                        Tokens use the not operator ! to implement maximal munch, e.g. an
+                        IDENTIFIER cannot be followed by another identifier character (!idchar) and
+                        the token + cannot be followed by + or =. Keywords cannot be identifiers
+                        (!keyword). The contextual keywords override and final are identifiers.
+
+                        C++ is even less context free than C: whether a name is a type, a template
+                        or a variable decides the parse. The heuristics of c.ixml are kept and some
+                        are added:
+                          - Declaration specifiers can contain at most one type name, which can be
+                            qualified and have template arguments, eg Traits<T>::value_type.
+                          - A type name in the declaration specifiers cannot be followed by ::, so
+                            that Point::Point(int x) is a constructor with a qualified name.
+                          - A declaration without a type (a constructor, destructor or conversion
+                            function) must have a function declarator, eg Point(int x);
+                          - A parenthesized declarator must start with a pointer or reference and be
+                            followed by a function or array suffix, e.g. (*fp)(int).
+                          - A comparison with < or > has a cost, so that f<T>(x) is a call of a
+                            template function rather than the comparisons (f < T) > (x). A template
+                            argument that is a lone name is a type rather than an expression.
+                          - A cast to a lone type name, (T)x, cannot be followed by + - * &
+                            since (x)+1 is then parsed as an expression. A function call has a cost
+                            so (T)(x) is a cast and not a call of (T).
+                          - sizeof(T) with a lone type name is parsed as sizeof of an expression.
+                          - An expression statement, and a condition that is an expression, have a
+                            cost, so T *p; in a block is a declaration.
+                          - The dangling else binds to the closest if, using !kw_else.')
+    file(path        = lang/c++.xslq
+         size        = 25760
+         sha256      = 9d9e328c79095f77cf688d8b281bebe518251324494f8d76e40fff96cab083c1
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.'
+         description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar gives the expressions and statements their final shape, eg additive, call,
+                        if and return. This stylesheet cleans up the names and the declarations:
+
+                          - an identifier is a name, a qualified name made of identifiers is a name with the
+                            text a::b::c, and a template id is template_id(name = Box) { template_arguments },
+                          - a type is type { qualifier = const  primitive = 'unsigned char'  pointer } where
+                            the type comes from the declaration specifiers and the pointers, references and
+                            arrays of the declarator, the other specifiers are specifier = static etc.,
+                          - a declaration with declarators is one element per declarator: function(name = f),
+                            variable(name = x) or typedef(name = T), a function has its parameters, eg
+                            parameter(name = x), and its body,
+                          - a class, struct or union with a body is class(name = A) (struct, union), with its
+                            bases and body, an enum is enum(name = E) with its enumerators,
+                          - namespaces, aliases and template parameters get a name attribute.
+
+                        A declarator that is not a plain name with pointers, references, arrays and a
+                        function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
+
+                          xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
+                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
+    file(path        = lang/c++_v0.ixml
+         size        = 39253
+         sha256      = 81e2395ad21568961b250fa2956e42ad7feed4145985287565818f8dc7fd9e90
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'A C++ grammar written in IXML.'
+         description = 'A C++ grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses the output from the C++ preprocessor, e.g. g++ -E foo.cpp
+                        It is built on c.ixml: the same tokens, whitespace and heuristics, extended
+                        with C++. The line markers (# 12 "foo.h" 1 3 4) are treated as whitespace.
+                        With g++ -E -C -dD the comments and the macro definitions are kept as comment
+                        and define elements.
+
+                        The tree has an element for each operation, statement and declaration, eg
+                        additive, call, subscript, if, return, class_specifier. The precedence levels
+                        of the expressions are hidden rules, so a + b * c is additive { IDENTIFIER
+                        multiplicative }. Keywords that are said by their element, eg if or return,
+                        and punctuation are dropped. c++.xslq cleans up the declarations, eg into
+                        function(name = f) and variable(name = x).
+
+                        In general we place whitespace ws at the end of each token.
+                        Except for the first rule, where we need to accept leading white space.
+                        No rule may start with ws, otherwise whitespace can be split ambiguously.
+
+                        Tokens use the not operator ! to implement maximal munch, e.g. an
+                        IDENTIFIER cannot be followed by another identifier character (!idchar) and
+                        the token + cannot be followed by + or =. Keywords cannot be identifiers
+                        (!keyword). The contextual keywords override and final are identifiers.
+
+                        C++ is even less context free than C: whether a name is a type, a template
+                        or a variable decides the parse. The heuristics of c.ixml are kept and some
+                        are added:
+                          - Declaration specifiers can contain at most one type name, which can be
+                            qualified and have template arguments, eg Traits<T>::value_type.
+                          - A type name in the declaration specifiers cannot be followed by ::, so
+                            that Point::Point(int x) is a constructor with a qualified name.
+                          - A declaration without a type (a constructor, destructor or conversion
+                            function) must have a function declarator, eg Point(int x);
+                          - A parenthesized declarator must start with a pointer or reference and be
+                            followed by a function or array suffix, e.g. (*fp)(int).
+                          - A comparison with < or > has a cost, so that f<T>(x) is a call of a
+                            template function rather than the comparisons (f < T) > (x). A template
+                            argument that is a lone name is a type rather than an expression.
+                          - A cast to a lone type name, (T)x, cannot be followed by + - * &
+                            since (x)+1 is then parsed as an expression. A function call has a cost
+                            so (T)(x) is a cast and not a call of (T).
+                          - sizeof(T) with a lone type name is parsed as sizeof of an expression.
+                          - An expression statement, and a condition that is an expression, have a
+                            cost, so T *p; in a block is a declaration.
+                          - The dangling else binds to the closest if, using !kw_else.')
+    file(path        = lang/c++_v0.xslq
+         size        = 25760
+         sha256      = 9d9e328c79095f77cf688d8b281bebe518251324494f8d76e40fff96cab083c1
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.'
+         description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar gives the expressions and statements their final shape, eg additive, call,
+                        if and return. This stylesheet cleans up the names and the declarations:
+
+                          - an identifier is a name, a qualified name made of identifiers is a name with the
+                            text a::b::c, and a template id is template_id(name = Box) { template_arguments },
+                          - a type is type { qualifier = const  primitive = 'unsigned char'  pointer } where
+                            the type comes from the declaration specifiers and the pointers, references and
+                            arrays of the declarator, the other specifiers are specifier = static etc.,
+                          - a declaration with declarators is one element per declarator: function(name = f),
+                            variable(name = x) or typedef(name = T), a function has its parameters, eg
+                            parameter(name = x), and its body,
+                          - a class, struct or union with a body is class(name = A) (struct, union), with its
+                            bases and body, an enum is enum(name = E) with its enumerators,
+                          - namespaces, aliases and template parameters get a name attribute.
+
+                        A declarator that is not a plain name with pointers, references, arrays and a
+                        function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
+
+                          xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
+                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
+    file(path        = lang/c++_v0a.ixml
+         size        = 39253
+         sha256      = 81e2395ad21568961b250fa2956e42ad7feed4145985287565818f8dc7fd9e90
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'A C++ grammar written in IXML.'
+         description = 'A C++ grammar written in IXML.
+
+                        Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+                        Permission is hereby granted, free of charge, to any person obtaining a copy
+                        of this software and associated documentation files (the "Software"), to deal
+                        in the Software without restriction, including without limitation the rights
+                        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                        copies of the Software, and to permit persons to whom the Software is
+                        furnished to do so, subject to the following conditions:
+
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+                        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+                        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+                        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+                        SOFTWARE.
+
+                        The grammar parses the output from the C++ preprocessor, e.g. g++ -E foo.cpp
+                        It is built on c.ixml: the same tokens, whitespace and heuristics, extended
+                        with C++. The line markers (# 12 "foo.h" 1 3 4) are treated as whitespace.
+                        With g++ -E -C -dD the comments and the macro definitions are kept as comment
+                        and define elements.
+
+                        The tree has an element for each operation, statement and declaration, eg
+                        additive, call, subscript, if, return, class_specifier. The precedence levels
+                        of the expressions are hidden rules, so a + b * c is additive { IDENTIFIER
+                        multiplicative }. Keywords that are said by their element, eg if or return,
+                        and punctuation are dropped. c++.xslq cleans up the declarations, eg into
+                        function(name = f) and variable(name = x).
+
+                        In general we place whitespace ws at the end of each token.
+                        Except for the first rule, where we need to accept leading white space.
+                        No rule may start with ws, otherwise whitespace can be split ambiguously.
+
+                        Tokens use the not operator ! to implement maximal munch, e.g. an
+                        IDENTIFIER cannot be followed by another identifier character (!idchar) and
+                        the token + cannot be followed by + or =. Keywords cannot be identifiers
+                        (!keyword). The contextual keywords override and final are identifiers.
+
+                        C++ is even less context free than C: whether a name is a type, a template
+                        or a variable decides the parse. The heuristics of c.ixml are kept and some
+                        are added:
+                          - Declaration specifiers can contain at most one type name, which can be
+                            qualified and have template arguments, eg Traits<T>::value_type.
+                          - A type name in the declaration specifiers cannot be followed by ::, so
+                            that Point::Point(int x) is a constructor with a qualified name.
+                          - A declaration without a type (a constructor, destructor or conversion
+                            function) must have a function declarator, eg Point(int x);
+                          - A parenthesized declarator must start with a pointer or reference and be
+                            followed by a function or array suffix, e.g. (*fp)(int).
+                          - A comparison with < or > has a cost, so that f<T>(x) is a call of a
+                            template function rather than the comparisons (f < T) > (x). A template
+                            argument that is a lone name is a type rather than an expression.
+                          - A cast to a lone type name, (T)x, cannot be followed by + - * &
+                            since (x)+1 is then parsed as an expression. A function call has a cost
+                            so (T)(x) is a cast and not a call of (T).
+                          - sizeof(T) with a lone type name is parsed as sizeof of an expression.
+                          - An expression statement, and a condition that is an expression, have a
+                            cost, so T *p; in a block is a declaration.
+                          - The dangling else binds to the closest if, using !kw_else.')
+    file(path        = lang/c++_v0a.xslq
+         size        = 25760
+         sha256      = 9d9e328c79095f77cf688d8b281bebe518251324494f8d76e40fff96cab083c1
+         mtime       = 2026-12-09T19:15:27Z
+         version     = 0a
+         summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.'
+         description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        The grammar gives the expressions and statements their final shape, eg additive, call,
+                        if and return. This stylesheet cleans up the names and the declarations:
+
+                          - an identifier is a name, a qualified name made of identifiers is a name with the
+                            text a::b::c, and a template id is template_id(name = Box) { template_arguments },
+                          - a type is type { qualifier = const  primitive = 'unsigned char'  pointer } where
+                            the type comes from the declaration specifiers and the pointers, references and
+                            arrays of the declarator, the other specifiers are specifier = static etc.,
+                          - a declaration with declarators is one element per declarator: function(name = f),
+                            variable(name = x) or typedef(name = T), a function has its parameters, eg
+                            parameter(name = x), and its body,
+                          - a class, struct or union with a body is class(name = A) (struct, union), with its
+                            bases and body, an enum is enum(name = E) with its enumerators,
+                          - namespaces, aliases and template parameters get a name attribute.
+
+                        A declarator that is not a plain name with pointers, references, arrays and a
+                        function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
+
+                          xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
+                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
     file(path        = lang/c-hilit-to-html.xslq
          size        = 3472
          sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8

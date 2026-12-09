@@ -1,0 +1,581 @@
+translation_unit {
+    enum(name = Color)
+    {
+        scoped
+        base {
+            primitive = 'unsigned char'
+        }
+        enumerator(name = Red)
+        enumerator(name = Green)
+        {
+            CONSTANT = 3
+        }
+        enumerator(name = Blue)
+    }
+    enum(name = Plain)
+    {
+        enumerator(name = A)
+        enumerator(name = B)
+    }
+    alias(name = Callback)
+    {
+        type {
+            primitive = int
+            abstract_declarator {
+                direct_abstract_declarator {
+                    direct_abstract_declarator {
+                        abstract_declarator {
+                            pointer
+                        }
+                    }
+                    function_suffix {
+                        parameter {
+                            type {
+                                primitive = int
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    function(name = cube)
+    {
+        specifier = constexpr
+        type {
+            primitive = int
+        }
+        parameter(name = x)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            return {
+                multiplicative {
+                    multiplicative {
+                        name     = x
+                        ASTERISK = *
+                        name     = x
+                    }
+                    ASTERISK = *
+                    name     = x
+                }
+            }
+        }
+    }
+    static_assert {
+        equality {
+            call {
+                name = cube
+                arguments {
+                    CONSTANT = 2
+                }
+            }
+            EQ_OP    = '=='
+            CONSTANT = 8
+        }
+        STRING_LITERAL = cube
+    }
+    struct(name = Error)
+    {
+        body {
+            variable(name = code)
+            {
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    function(name = apply)
+    {
+        type {
+            primitive = int
+        }
+        parameter(name = cb)
+        {
+            type {
+                name = Callback
+            }
+        }
+        parameter(name = v)
+        {
+            type {
+                primitive = int
+            }
+        }
+        noexcept
+        block {
+            return {
+                call {
+                    name = cb
+                    arguments {
+                        name = v
+                    }
+                }
+            }
+        }
+    }
+    function(name = twice)
+    {
+        type {
+            primitive = int
+        }
+        parameter(name = x)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            return {
+                multiplicative {
+                    CONSTANT = 2
+                    ASTERISK = *
+                    name     = x
+                }
+            }
+        }
+    }
+    function(name = run)
+    {
+        type {
+            primitive = int
+        }
+        parameter(name = n)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            if {
+                condition {
+                    relational {
+                        name     = n
+                        L_OP     = '<'
+                        CONSTANT = 0
+                    }
+                }
+                block {
+                    expression_statement {
+                        throw {
+                            functional_cast {
+                                name = Error
+                                braced_init_list {
+                                    name = n
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return {
+                name = n
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = c)
+            {
+                type {
+                    primitive = auto
+                }
+                initializer {
+                    name = Color::Green
+                }
+            }
+            variable(name = values)
+            {
+                type {
+                    primitive = int
+                    array
+                }
+                initializer {
+                    braced_init_list {
+                        CONSTANT = 1
+                        CONSTANT = 2
+                        CONSTANT = 3
+                    }
+                }
+            }
+            variable(name = sum)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 0
+                }
+            }
+            range_for {
+                variable(name = v)
+                {
+                    type {
+                        primitive = auto
+                    }
+                    block {
+                        expression_statement {
+                            assignment {
+                                name       = sum
+                                ADD_ASSIGN = +=
+                                name       = v
+                            }
+                        }
+                    }
+                }
+                name = values
+                block {
+                    expression_statement {
+                        assignment {
+                            name       = sum
+                            ADD_ASSIGN = +=
+                            name       = v
+                        }
+                    }
+                }
+            }
+            range_for {
+                variable(name = v)
+                {
+                    type {
+                        qualifier = const
+                        primitive = auto
+                        reference
+                    }
+                }
+                name = values
+                expression_statement {
+                    assignment {
+                        name       = sum
+                        SUB_ASSIGN = -=
+                        name       = v
+                    }
+                }
+            }
+            variable(name = k)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    CONSTANT = 10
+                }
+            }
+            variable(name = add)
+            {
+                type {
+                    primitive = auto
+                }
+                initializer {
+                    lambda {
+                        capture {
+                            name = k
+                        }
+                        lambda_declarator {
+                            parameter(name = x)
+                            {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        block {
+                            return {
+                                additive {
+                                    name = x
+                                    PLUS = +
+                                    name = k
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = mul)
+            {
+                type {
+                    primitive = auto
+                }
+                initializer {
+                    lambda {
+                        capture {
+                            AMPERSAND = '&'
+                            name      = sum
+                        }
+                        lambda_declarator {
+                            parameter(name = x)
+                            {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                            trailing_return {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        block {
+                            expression_statement {
+                                assignment {
+                                    name       = sum
+                                    MUL_ASSIGN = *=
+                                    name       = x
+                                }
+                            }
+                            return {
+                                name = sum
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = noop)
+            {
+                type {
+                    primitive = auto
+                }
+                initializer {
+                    lambda {
+                        block
+                    }
+                }
+            }
+            expression_statement {
+                call {
+                    name = noop
+                    arguments
+                }
+            }
+            variable(name = r)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    additive {
+                        call {
+                            name = apply
+                            arguments {
+                                name = twice
+                                call {
+                                    name = add
+                                    arguments {
+                                        CONSTANT = 1
+                                    }
+                                }
+                            }
+                        }
+                        PLUS = +
+                        call {
+                            name = mul
+                            arguments {
+                                CONSTANT = 2
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                block {
+                    expression_statement {
+                        call {
+                            name = run
+                            arguments {
+                                unary {
+                                    MINUS    = -
+                                    CONSTANT = 1
+                                }
+                            }
+                        }
+                    }
+                }
+                catch {
+                    variable(name = e)
+                    {
+                        type {
+                            qualifier = const
+                            name      = Error
+                            reference
+                        }
+                        block {
+                            expression_statement {
+                                assignment {
+                                    name       = r
+                                    ADD_ASSIGN = +=
+                                    member_access {
+                                        name = e
+                                        name = code
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    block {
+                        expression_statement {
+                            assignment {
+                                name       = r
+                                ADD_ASSIGN = +=
+                                member_access {
+                                    name = e
+                                    name = code
+                                }
+                            }
+                        }
+                    }
+                }
+                catch {
+                    any
+                    block {
+                        expression_statement {
+                            assignment {
+                                name       = r
+                                EQUAL_SIGN = '='
+                                CONSTANT   = 0
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = d)
+            {
+                type {
+                    primitive = double
+                }
+                initializer {
+                    cpp_cast {
+                        STATIC_CAST = static_cast
+                        type {
+                            primitive = double
+                        }
+                        name = r
+                    }
+                }
+            }
+            variable(name = cp)
+            {
+                type {
+                    qualifier = const
+                    primitive = int
+                    pointer
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = r
+                    }
+                }
+            }
+            variable(name = ip)
+            {
+                type {
+                    primitive = int
+                    pointer
+                }
+                initializer {
+                    cpp_cast {
+                        CONST_CAST = const_cast
+                        type {
+                            primitive = int
+                            pointer
+                        }
+                        name = cp
+                    }
+                }
+            }
+            variable(name = l)
+            {
+                type {
+                    primitive = long
+                }
+                initializer {
+                    cpp_cast {
+                        REINTERPRET_CAST = reinterpret_cast
+                        type {
+                            primitive = long
+                        }
+                        name = ip
+                    }
+                }
+            }
+            variable(name = u)
+            {
+                type {
+                    primitive = unsigned
+                }
+                initializer {
+                    braced_init_list {
+                        CONSTANT = 7
+                    }
+                }
+            }
+            variable(name = i)
+            {
+                type {
+                    primitive = int
+                }
+                initializer {
+                    additive {
+                        additive {
+                            additive {
+                                functional_cast {
+                                    primitive = int
+                                    arguments {
+                                        name = d
+                                    }
+                                }
+                                PLUS = +
+                                cast {
+                                    primitive = int
+                                    name      = l
+                                }
+                            }
+                            PLUS = +
+                            sizeof {
+                                primitive = int
+                            }
+                        }
+                        PLUS = +
+                        alignof {
+                            type {
+                                primitive = double
+                            }
+                        }
+                    }
+                }
+            }
+            return {
+                conditional {
+                    equality {
+                        name  = c
+                        EQ_OP = '=='
+                        name  = Color::Red
+                    }
+                    CONSTANT = 0
+                    additive {
+                        additive {
+                            name = i
+                            PLUS = +
+                            name = u
+                        }
+                        PLUS = +
+                        call {
+                            name = cube
+                            arguments {
+                                CONSTANT = 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

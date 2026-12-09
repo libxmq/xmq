@@ -1,0 +1,294 @@
+translation_unit {
+    class(name = Point)
+    {
+        body {
+            access = public
+            function(name = Point)
+            {
+                ctor_initializer {
+                    mem_initializer {
+                        name = x_
+                        arguments {
+                            CONSTANT = 0
+                        }
+                    }
+                    mem_initializer {
+                        name = y_
+                        arguments {
+                            CONSTANT = 0
+                        }
+                    }
+                }
+                block
+            }
+            function(name = Point)
+            {
+                parameter(name = x)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                parameter(name = y)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+            }
+            function(name = ~Point)
+            {
+                block
+            }
+            function(name = x)
+            {
+                type {
+                    primitive = int
+                }
+                qualifier = const
+                block {
+                    return {
+                        name = x_
+                    }
+                }
+            }
+            function(name = y)
+            {
+                type {
+                    primitive = int
+                }
+                qualifier = const
+                block {
+                    return {
+                        name = y_
+                    }
+                }
+            }
+            function(name = move)
+            {
+                type {
+                    primitive = void
+                }
+                parameter(name = dx)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                parameter(name = dy)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+            }
+            variable(name = count)
+            {
+                specifier = static
+                type {
+                    primitive = int
+                }
+            }
+            access = private
+            variable(name = x_)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            variable(name = y_)
+            {
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    variable(name = Point::count)
+    {
+        type {
+            primitive = int
+        }
+        initializer {
+            CONSTANT = 0
+        }
+    }
+    function(name = Point::Point)
+    {
+        parameter(name = x)
+        {
+            type {
+                primitive = int
+            }
+        }
+        parameter(name = y)
+        {
+            type {
+                primitive = int
+            }
+        }
+        ctor_initializer {
+            mem_initializer {
+                name = x_
+                arguments {
+                    name = x
+                }
+            }
+            mem_initializer {
+                name = y_
+                arguments {
+                    name = y
+                }
+            }
+        }
+        block {
+            expression_statement {
+                unary {
+                    INC_OP = ++
+                    name   = count
+                }
+            }
+        }
+    }
+    function(name = Point::move)
+    {
+        type {
+            primitive = void
+        }
+        parameter(name = dx)
+        {
+            type {
+                primitive = int
+            }
+        }
+        parameter(name = dy)
+        {
+            type {
+                primitive = int
+            }
+        }
+        block {
+            expression_statement {
+                assignment {
+                    name       = x_
+                    ADD_ASSIGN = +=
+                    name       = dx
+                }
+            }
+            expression_statement {
+                assignment {
+                    member_access {
+                        THIS  = this
+                        ARROW = ->
+                        name  = y_
+                    }
+                    ADD_ASSIGN = +=
+                    name       = dy
+                }
+            }
+        }
+    }
+    struct(name = Pair)
+    {
+        body {
+            variable(name = first)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            variable(name = second)
+            {
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = p)
+            {
+                type {
+                    name = Point
+                }
+                initializer {
+                    arguments {
+                        CONSTANT = 1
+                        CONSTANT = 2
+                    }
+                }
+            }
+            variable(name = q)
+            {
+                type {
+                    name = Point
+                }
+            }
+            variable(name = r)
+            {
+                type {
+                    name = Point
+                    pointer
+                }
+                initializer {
+                    unary {
+                        AMPERSAND = '&'
+                        name      = p
+                    }
+                }
+            }
+            expression_statement {
+                call {
+                    member_access {
+                        name  = r
+                        ARROW = ->
+                        name  = move
+                    }
+                    arguments {
+                        CONSTANT = 3
+                        CONSTANT = 4
+                    }
+                }
+            }
+            variable(name = pr)
+            {
+                type {
+                    name = Pair
+                }
+                initializer {
+                    braced_init_list {
+                        call {
+                            member_access {
+                                name = p
+                                name = x
+                            }
+                            arguments
+                        }
+                        call {
+                            member_access {
+                                name = q
+                                name = y
+                            }
+                            arguments
+                        }
+                    }
+                }
+            }
+            return {
+                additive {
+                    member_access {
+                        name = pr
+                        name = first
+                    }
+                    PLUS = +
+                    name = Point::count
+                }
+            }
+        }
+    }
+}

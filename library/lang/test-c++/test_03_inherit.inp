@@ -1,0 +1,64 @@
+# 0 "t03_inherit.cpp"
+# 0 "<built-in>"
+# 0 "<command-line>"
+# 1 "/usr/include/stdc-predef.h" 1 3 4
+# 0 "<command-line>" 2
+# 1 "t03_inherit.cpp"
+
+
+class Shape
+{
+public:
+    virtual ~Shape() = default;
+    virtual double area() const = 0;
+    virtual const char *name() const { return "shape"; }
+};
+
+class Rect : public Shape
+{
+public:
+    Rect(double w, double h) : w_(w), h_(h) {}
+    double area() const override { return w_ * h_; }
+    const char *name() const override { return "rect"; }
+protected:
+    double w_, h_;
+};
+
+class Square final : public Rect
+{
+public:
+    explicit Square(double s) : Rect(s, s) {}
+};
+
+struct Vec
+{
+    int x, y;
+    Vec operator+(const Vec &o) const { return Vec{x + o.x, y + o.y}; }
+    bool operator==(const Vec &o) const { return x == o.x && y == o.y; }
+    Vec &operator+=(const Vec &o) { x += o.x; y += o.y; return *this; }
+    int operator[](int i) const { return i == 0 ? x : y; }
+    friend Vec operator-(const Vec &a, const Vec &b);
+};
+
+Vec operator-(const Vec &a, const Vec &b)
+{
+    return Vec{a.x - b.x, a.y - b.y};
+}
+
+class Base { public: int b; };
+class Multi : public Base, private Vec
+{
+};
+
+int main()
+{
+    Shape *s = new Square(2.0);
+    double a = s->area();
+    delete s;
+    int *arr = new int[10];
+    delete[] arr;
+    Vec v{1, 2}, w{3, 4};
+    v += w;
+    Vec d = v - w;
+    return (v == d) ? 0 : d[1] + static_cast<int>(a);
+}

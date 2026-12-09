@@ -1,0 +1,558 @@
+translation_unit {
+    class(name = Shape)
+    {
+        body {
+            access = public
+            function(name = ~Shape)
+            {
+                specifier = virtual
+                defaulted
+            }
+            function(name = area)
+            {
+                specifier = virtual
+                type {
+                    primitive = double
+                }
+                qualifier = const
+                pure
+            }
+            function(name = name)
+            {
+                specifier = virtual
+                type {
+                    qualifier = const
+                    primitive = char
+                    pointer
+                }
+                qualifier = const
+                block {
+                    return {
+                        STRING_LITERAL = shape
+                    }
+                }
+            }
+        }
+    }
+    class(name = Rect)
+    {
+        base {
+            access = public
+            name   = Shape
+        }
+        body {
+            access = public
+            function(name = Rect)
+            {
+                parameter(name = w)
+                {
+                    type {
+                        primitive = double
+                    }
+                }
+                parameter(name = h)
+                {
+                    type {
+                        primitive = double
+                    }
+                }
+                ctor_initializer {
+                    mem_initializer {
+                        name = w_
+                        arguments {
+                            name = w
+                        }
+                    }
+                    mem_initializer {
+                        name = h_
+                        arguments {
+                            name = h
+                        }
+                    }
+                }
+                block
+            }
+            function(name = area)
+            {
+                type {
+                    primitive = double
+                }
+                qualifier = const
+                override
+                block {
+                    return {
+                        multiplicative {
+                            name     = w_
+                            ASTERISK = *
+                            name     = h_
+                        }
+                    }
+                }
+            }
+            function(name = name)
+            {
+                type {
+                    qualifier = const
+                    primitive = char
+                    pointer
+                }
+                qualifier = const
+                override
+                block {
+                    return {
+                        STRING_LITERAL = rect
+                    }
+                }
+            }
+            access = protected
+            variable(name = w_)
+            {
+                type {
+                    primitive = double
+                }
+            }
+            variable(name = h_)
+            {
+                type {
+                    primitive = double
+                }
+            }
+        }
+    }
+    class(name = Square)
+    {
+        final
+        base {
+            access = public
+            name   = Rect
+        }
+        body {
+            access = public
+            function(name = Square)
+            {
+                specifier = explicit
+                parameter(name = s)
+                {
+                    type {
+                        primitive = double
+                    }
+                }
+                ctor_initializer {
+                    mem_initializer {
+                        name = Rect
+                        arguments {
+                            name = s
+                            name = s
+                        }
+                    }
+                }
+                block
+            }
+        }
+    }
+    struct(name = Vec)
+    {
+        body {
+            variable(name = x)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            variable(name = y)
+            {
+                type {
+                    primitive = int
+                }
+            }
+            function(name = operator+)
+            {
+                type {
+                    name = Vec
+                }
+                parameter(name = o)
+                {
+                    type {
+                        qualifier = const
+                        name      = Vec
+                        reference
+                    }
+                }
+                qualifier = const
+                block {
+                    return {
+                        functional_cast {
+                            name = Vec
+                            braced_init_list {
+                                additive {
+                                    name = x
+                                    PLUS = +
+                                    member_access {
+                                        name = o
+                                        name = x
+                                    }
+                                }
+                                additive {
+                                    name = y
+                                    PLUS = +
+                                    member_access {
+                                        name = o
+                                        name = y
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            function(name = operator==)
+            {
+                type {
+                    primitive = bool
+                }
+                parameter(name = o)
+                {
+                    type {
+                        qualifier = const
+                        name      = Vec
+                        reference
+                    }
+                }
+                qualifier = const
+                block {
+                    return {
+                        logical_and {
+                            equality {
+                                name  = x
+                                EQ_OP = '=='
+                                member_access {
+                                    name = o
+                                    name = x
+                                }
+                            }
+                            AND_OP = '&&'
+                            equality {
+                                name  = y
+                                EQ_OP = '=='
+                                member_access {
+                                    name = o
+                                    name = y
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            function(name = operator+=)
+            {
+                type {
+                    name = Vec
+                    reference
+                }
+                parameter(name = o)
+                {
+                    type {
+                        qualifier = const
+                        name      = Vec
+                        reference
+                    }
+                }
+                block {
+                    expression_statement {
+                        assignment {
+                            name       = x
+                            ADD_ASSIGN = +=
+                            member_access {
+                                name = o
+                                name = x
+                            }
+                        }
+                    }
+                    expression_statement {
+                        assignment {
+                            name       = y
+                            ADD_ASSIGN = +=
+                            member_access {
+                                name = o
+                                name = y
+                            }
+                        }
+                    }
+                    return {
+                        unary {
+                            ASTERISK = *
+                            THIS     = this
+                        }
+                    }
+                }
+            }
+            function(name = operator[])
+            {
+                type {
+                    primitive = int
+                }
+                parameter(name = i)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                qualifier = const
+                block {
+                    return {
+                        conditional {
+                            equality {
+                                name     = i
+                                EQ_OP    = '=='
+                                CONSTANT = 0
+                            }
+                            name = x
+                            name = y
+                        }
+                    }
+                }
+            }
+            function(name = operator-)
+            {
+                specifier = friend
+                type {
+                    name = Vec
+                }
+                parameter(name = a)
+                {
+                    type {
+                        qualifier = const
+                        name      = Vec
+                        reference
+                    }
+                }
+                parameter(name = b)
+                {
+                    type {
+                        qualifier = const
+                        name      = Vec
+                        reference
+                    }
+                }
+            }
+        }
+    }
+    function(name = operator-)
+    {
+        type {
+            name = Vec
+        }
+        parameter(name = a)
+        {
+            type {
+                qualifier = const
+                name      = Vec
+                reference
+            }
+        }
+        parameter(name = b)
+        {
+            type {
+                qualifier = const
+                name      = Vec
+                reference
+            }
+        }
+        block {
+            return {
+                functional_cast {
+                    name = Vec
+                    braced_init_list {
+                        additive {
+                            member_access {
+                                name = a
+                                name = x
+                            }
+                            MINUS = -
+                            member_access {
+                                name = b
+                                name = x
+                            }
+                        }
+                        additive {
+                            member_access {
+                                name = a
+                                name = y
+                            }
+                            MINUS = -
+                            member_access {
+                                name = b
+                                name = y
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    class(name = Base)
+    {
+        body {
+            access = public
+            variable(name = b)
+            {
+                type {
+                    primitive = int
+                }
+            }
+        }
+    }
+    class(name = Multi)
+    {
+        base {
+            access = public
+            name   = Base
+        }
+        base {
+            access = private
+            name   = Vec
+        }
+        body
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = s)
+            {
+                type {
+                    name = Shape
+                    pointer
+                }
+                initializer {
+                    new {
+                        new_type_id {
+                            type {
+                                name = Square
+                            }
+                        }
+                        arguments {
+                            CONSTANT = 2.0
+                        }
+                    }
+                }
+            }
+            variable(name = a)
+            {
+                type {
+                    primitive = double
+                }
+                initializer {
+                    call {
+                        member_access {
+                            name  = s
+                            ARROW = ->
+                            name  = area
+                        }
+                        arguments
+                    }
+                }
+            }
+            expression_statement {
+                delete {
+                    name = s
+                }
+            }
+            variable(name = arr)
+            {
+                type {
+                    primitive = int
+                    pointer
+                }
+                initializer {
+                    new {
+                        new_type_id {
+                            type {
+                                primitive = int
+                            }
+                            array_size {
+                                CONSTANT = 10
+                            }
+                        }
+                    }
+                }
+            }
+            expression_statement {
+                delete {
+                    array
+                    name = arr
+                }
+            }
+            variable(name = v)
+            {
+                type {
+                    name = Vec
+                }
+                initializer {
+                    braced_init_list {
+                        CONSTANT = 1
+                        CONSTANT = 2
+                    }
+                }
+            }
+            variable(name = w)
+            {
+                type {
+                    name = Vec
+                }
+                initializer {
+                    braced_init_list {
+                        CONSTANT = 3
+                        CONSTANT = 4
+                    }
+                }
+            }
+            expression_statement {
+                assignment {
+                    name       = v
+                    ADD_ASSIGN = +=
+                    name       = w
+                }
+            }
+            variable(name = d)
+            {
+                type {
+                    name = Vec
+                }
+                initializer {
+                    additive {
+                        name  = v
+                        MINUS = -
+                        name  = w
+                    }
+                }
+            }
+            return {
+                conditional {
+                    equality {
+                        name  = v
+                        EQ_OP = '=='
+                        name  = d
+                    }
+                    CONSTANT = 0
+                    additive {
+                        subscript {
+                            name     = d
+                            CONSTANT = 1
+                        }
+                        PLUS = +
+                        cpp_cast {
+                            STATIC_CAST = static_cast
+                            type {
+                                primitive = int
+                            }
+                            name = a
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
