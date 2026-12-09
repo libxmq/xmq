@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-07T13:42:34Z)
+library(created = 2026-12-09T10:10:45Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -3475,30 +3475,34 @@ library(created = 2026-12-07T13:42:34Z)
          summary     = 'Parse the ixml trace lines printed by xmq --trace (used by the OpenMike scripts).'
          description = 'Parse the ixml trace lines printed by xmq --trace (used by the OpenMike scripts).')
     file(path        = xmq-utils/render-trace-to-html.xslq
-         size        = 14321
-         sha256      = b6dea3a0eb9824f803348f2a08d9acbc981b9373843dbf5aea82b32f36c69329
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 17738
+         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
+         mtime       = 2026-12-09T10:08:55Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
                           xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.
                         Then the tree building: the tree is built top-down from the start rule, and every
                         row adds a node. A column shows the latest node added over it, so a new node
                         replaces its parent over the input it matched. When a choice is made by cost the
                         alternatives are all built, the ones not chosen are struck out, and the last row
                         shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-html_v1.xslq
-         size        = 14321
-         sha256      = b6dea3a0eb9824f803348f2a08d9acbc981b9373843dbf5aea82b32f36c69329
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
+         size        = 17738
+         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
+         mtime       = 2026-12-09T10:10:44Z
+         version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
                           xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.
                         Then the tree building: the tree is built top-down from the start rule, and every
                         row adds a node. A column shows the latest node added over it, so a new node
                         replaces its parent over the input it matched. When a choice is made by cost the
@@ -3514,6 +3518,23 @@ library(created = 2026-12-07T13:42:34Z)
                           xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
+                        Then the tree building: the tree is built top-down from the start rule, and every
+                        row adds a node. A column shows the latest node added over it, so a new node
+                        replaces its parent over the input it matched. When a choice is made by cost the
+                        alternatives are all built, the ones not chosen are struck out, and the last row
+                        shows the chosen tree.')
+    file(path        = xmq-utils/render-trace-to-html_v1b.xslq
+         size        = 17738
+         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
+         mtime       = 2026-12-09T10:10:44Z
+         version     = 1b
+         summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
+         description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
+                          xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
+                        Every Earley item is a row: a cell spans the input it matched, below the tokens,
+                        and the rule with the dot is to the right. The items used in the tree are marked.
+                        A narrow column S0, S1... before every token is a position, the Earley set of the
+                        items that end there: an item that has matched nothing is a dot in its position.
                         Then the tree building: the tree is built top-down from the start rule, and every
                         row adds a node. A column shows the latest node added over it, so a new node
                         replaces its parent over the input it matched. When a choice is made by cost the

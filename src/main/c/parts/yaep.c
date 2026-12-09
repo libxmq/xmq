@@ -665,7 +665,7 @@ static void debug_step(YaepParseState *ps, YaepDottedRule *dotted_rule, int matc
     MemBuffer *mb = new_membuffer();
     membuffer_printf(mb, "@%d ", ps->tok_i);
 
-    print_dotted_rule(mb, ps, ps->tok_i, dotted_rule, matched_length, parent_id);
+    print_dotted_rule(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -680,7 +680,7 @@ static void debug_step_blocked(YaepParseState *ps, YaepDottedRule *dotted_rule, 
     MemBuffer *mb = new_membuffer();
     membuffer_printf(mb, "@%d ", ps->tok_i);
 
-    print_dotted_rule_blocked(mb, ps, ps->tok_i, dotted_rule, matched_length, parent_id);
+    print_dotted_rule_blocked(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -2429,7 +2429,7 @@ static void trace_lookahead_predicts_no_match(YaepParseState *ps, int lookahead_
     YaepSymbol *symb = symb_find_by_term_id(ps, lookahead_term_id);
     const char *hr = symb ? symb->hr : "?";
     membuffer_printf(mb, "look bitset %s (%d) %s blocked by ", info, lookahead_term_id, hr);
-    print_dotted_rule(mb, ps, ps->tok_i-1, new_dotted_rule, 0, 0);
+    print_dotted_rule(mb, ps, ps->state_set_k+1, new_dotted_rule, 0, 0);
     membuffer_append(mb, "\n");
 }
 

@@ -1,7 +1,9 @@
-// v1a Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
+// v1b Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
 //   xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
 // Every Earley item is a row: a cell spans the input it matched, below the tokens,
 // and the rule with the dot is to the right. The items used in the tree are marked.
+// A narrow column S0, S1... before every token is a position, the Earley set of the
+// items that end there: an item that has matched nothing is a dot in its position.
 // Then the tree building: the tree is built top-down from the start rule, and every
 // row adds a node. A column shows the latest node added over it, so a new node
 // replaces its parent over the input it matched. When a choice is made by cost the
@@ -40,6 +42,9 @@ th, td { border: 1px solid #888; min-width: 2em; text-align: center; white-space
 th { background: cyan; position: sticky; top: 0; }
 th.eof { background: lightgrey; }
 td.rule { text-align: left; background: #e0ffff; padding: 0 1em; }
+th.pos { background: #b0e8f0; font-size: 0.7em; min-width: 1em; padding: 0 2px; }
+td.pos { background: #f6f6f6; border-color: #ccc; min-width: 0.5em; padding: 0; }
+td.zero { min-width: 1em; padding: 0 2px; }
 td.read { background: #ddd; }
 td.predicted { background: lightyellow; }
 td.partial { background: orange; }
@@ -84,6 +89,11 @@ span.rejected { color: #c00; }
                     tr {
                         xsl:for-each(select = /trace/input/token)
                         {
+                            th(class = pos)
+                            {
+                                'S'
+                                xsl:value-of(select = 'position() - 1')
+                            }
                             th {
                                 xsl:if(test = 'position() = last()')
                                 {
@@ -91,6 +101,11 @@ span.rejected { color: #c00; }
                                 }
                                 xsl:value-of(select = .)
                             }
+                        }
+                        th(class = pos)
+                        {
+                            'S'
+                            xsl:value-of(select = $n)
                         }
                         th = rule
                     }
@@ -111,6 +126,11 @@ span.rejected { color: #c00; }
                     tr {
                         xsl:for-each(select = /trace/input/token)
                         {
+                            th(class = pos)
+                            {
+                                'S'
+                                xsl:value-of(select = 'position() - 1')
+                            }
                             th {
                                 xsl:if(test = 'position() = last()')
                                 {
@@ -118,6 +138,11 @@ span.rejected { color: #c00; }
                                 }
                                 xsl:value-of(select = .)
                             }
+                        }
+                        th(class = pos)
+                        {
+                            'S'
+                            xsl:value-of(select = $n)
                         }
                         th = node
                     }
@@ -147,16 +172,20 @@ span.rejected { color: #c00; }
     xsl:template(match = read)
     {
         tr {
-            xsl:call-template(name = empty)
+            xsl:call-template(name = cells)
             {
-                xsl:with-param(name   = count
-                               select = @pos)
+                xsl:with-param(name   = from
+                               select = 0)
+                xsl:with-param(name   = to
+                               select = '2 * @pos + 1')
             }
             td(class = read) = '↓'
-            xsl:call-template(name = empty)
+            xsl:call-template(name = cells)
             {
-                xsl:with-param(name   = count
-                               select = '$n - @pos - 1')
+                xsl:with-param(name   = from
+                               select = '2 * @pos + 2')
+                xsl:with-param(name   = to
+                               select = '2 * $n + 1')
             }
             td(class = rule)
             {
@@ -166,53 +195,81 @@ span.rejected { color: #c00; }
         }
     }
 
-    // An Earley item: the cell spans from..to (at least one column).
+    // An Earley item. The columns are the positions and the tokens: position p is
+    // column 2p and token t is column 2t+1. An item that has matched tokens from..to-1
+    // spans their columns and the positions between them. An item that has matched
+    // nothing is a dot in the column of its position, the set it belongs to.
     xsl:template(match = item)
     {
-        xsl:variable(name = span)
+        // Do not go beyond the last position (the C start rule ends after ω).
+        xsl:variable(name = to)
         {
             xsl:choose {
-                xsl:when(test = '@to > @from')
+                xsl:when(test = '@to > $n')
                 {
-                    xsl:value-of(select = '@to - @from')
-                }
-                xsl:otherwise = 1
-            }
-        }
-        // Do not go beyond the last column (the C start rule ends after ω).
-        xsl:variable(name = width)
-        {
-            xsl:choose {
-                xsl:when(test = '@from + $span > $n')
-                {
-                    xsl:value-of(select = '$n - @from')
+                    xsl:value-of(select = $n)
                 }
                 xsl:otherwise {
-                    xsl:value-of(select = $span)
+                    xsl:value-of(select = @to)
                 }
             }
         }
         xsl:variable(name   = used
                      select = "count(key('used', concat(@id, ',', @from, ',', @to))) > 0")
         tr {
-            xsl:call-template(name = empty)
-            {
-                xsl:with-param(name   = count
-                               select = @from)
-            }
-            td(colspan = '{$width}')
-            {
-                xsl:attribute(name = class)
+            xsl:choose {
+                xsl:when(test = '$to > @from')
                 {
-                    xsl:value-of(select = @state)
-                    xsl:if(test = '$used and @state = "complete"') = ' used'
+                    xsl:call-template(name = cells)
+                    {
+                        xsl:with-param(name   = from
+                                       select = 0)
+                        xsl:with-param(name   = to
+                                       select = '2 * @from + 1')
+                    }
+                    td(colspan = '{2 * ($to - @from) - 1}')
+                    {
+                        xsl:attribute(name = class)
+                        {
+                            xsl:value-of(select = @state)
+                            xsl:if(test = '$used and @state = "complete"') = ' used'
+                        }
+                        xsl:value-of(select = @rule)
+                    }
+                    xsl:call-template(name = cells)
+                    {
+                        xsl:with-param(name   = from
+                                       select = '2 * $to')
+                        xsl:with-param(name   = to
+                                       select = '2 * $n + 1')
+                    }
                 }
-                xsl:value-of(select = @rule)
-            }
-            xsl:call-template(name = empty)
-            {
-                xsl:with-param(name   = count
-                               select = '$n - @from - $width')
+                xsl:otherwise {
+                    xsl:call-template(name = cells)
+                    {
+                        xsl:with-param(name   = from
+                                       select = 0)
+                        xsl:with-param(name   = to
+                                       select = '2 * @from')
+                    }
+                    td(title = '{@rule}')
+                    {
+                        xsl:attribute(name = class)
+                        {
+                            xsl:value-of(select = @state)
+                            xsl:if(test = '$used and @state = "complete"') = ' used'
+                            ' zero'
+                        }
+                        '•'
+                    }
+                    xsl:call-template(name = cells)
+                    {
+                        xsl:with-param(name   = from
+                                       select = '2 * @from + 1')
+                        xsl:with-param(name   = to
+                                       select = '2 * $n + 1')
+                    }
+                }
             }
             td(class = rule)
             {
@@ -286,16 +343,19 @@ span.rejected { color: #c00; }
         }
     }
 
-    // The cells from column c after the first k nodes were added: a column shows the
-    // latest node over it, the columns with the same node are one cell. With chosen,
-    // the deepest node of the final tree over it (a node can be used by another parent
-    // than the one it was built for, so it is not always the latest).
+    // The cells from token c after the first k nodes were added: a token shows the
+    // latest node over it, the tokens with the same node are one cell, which also
+    // covers the positions between them. With chosen, the deepest node of the final
+    // tree over it (a node can be used by another parent than the one it was built
+    // for, so it is not always the latest). A position column comes before every
+    // token and after the last one.
     xsl:template(name = frontier)
     {
         xsl:param(name = k)
         xsl:param(name = c)
         xsl:param(name   = chosen
                   select = 'false()')
+        td(class = pos)
         xsl:if(test = '$c < $n')
         {
             xsl:variable(name   = x
@@ -314,7 +374,7 @@ span.rejected { color: #c00; }
                                    select = $chosen)
                 }
             }
-            td(colspan = '{$end - $c}')
+            td(colspan = '{2 * ($end - $c) - 1}')
             {
                 xsl:if(test = $x)
                 {
@@ -368,17 +428,26 @@ span.rejected { color: #c00; }
         }
     }
 
-    // Write count empty cells.
-    xsl:template(name = empty)
+    // Write the empty cells of the columns from up to to (not included), the even
+    // columns are positions.
+    xsl:template(name = cells)
     {
-        xsl:param(name = count)
-        xsl:if(test = '$count > 0')
+        xsl:param(name = from)
+        xsl:param(name = to)
+        xsl:if(test = '$from < $to')
         {
-            td
-            xsl:call-template(name = empty)
+            td {
+                xsl:if(test = '$from mod 2 = 0')
+                {
+                    xsl:attribute(name = class) = pos
+                }
+            }
+            xsl:call-template(name = cells)
             {
-                xsl:with-param(name   = count
-                               select = '$count - 1')
+                xsl:with-param(name   = from
+                               select = '$from + 1')
+                xsl:with-param(name   = to
+                               select = $to)
             }
         }
     }

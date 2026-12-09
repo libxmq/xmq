@@ -8590,8 +8590,8 @@ YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node);
 
 void print_core(MemBuffer*mb, YaepStateSetCore *c);
 void print_coresymbvects(MemBuffer*mb, YaepParseState *ps, YaepCoreSymbToPredComps *v);
-void print_dotted_rule(MemBuffer *mb, YaepParseState *ps, int from_i, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
-void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int from_i, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
+void print_dotted_rule(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
+void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
 void print_matched_lenghts(MemBuffer *mb, YaepStateSet *s);
 void print_parse(YaepParseState *ps, FILE* f, YaepTreeNode*root);
 void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule);
@@ -165652,28 +165652,17 @@ void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule)
    Print the lookahead set if lookahead_p is true. */
 void print_dotted_rule(MemBuffer *mb,
                        YaepParseState *ps,
-                       int tok_i, // aka state_set_k
+                       int set_k, // The state set of the item, the position where it ends.
                        YaepDottedRule *dotted_rule,
                        int matched_length,
                        int parent_id)
 {
     char buf[256];
 
-    int from = 0;
-    int to = 0;
-
     assert(matched_length >= 0);
 
-    if (matched_length == 0)
-    {
-        from = tok_i;
-        to = tok_i;
-    }
-    else
-    {
-        from = 1+tok_i-matched_length;
-        to = 1+tok_i;
-    }
+    int from = set_k-matched_length;
+    int to = set_k;
 
     snprintf(buf, 256, "(d%d,%d-%d) ", dotted_rule->id, from, to);
     membuffer_append(mb, buf);
@@ -165710,28 +165699,17 @@ void print_dotted_rule(MemBuffer *mb,
    Print the lookahead set if lookahead_p is true. */
 void print_dotted_rule_blocked(MemBuffer *mb,
                                YaepParseState *ps,
-                               int tok_i, // aka state_set_k
+                               int set_k, // The state set of the item, the position where it ends.
                                YaepDottedRule *dotted_rule,
                                int matched_length,
                                int parent_id)
 {
     char buf[256];
 
-    int from = 0;
-    int to = 0;
-
     assert(matched_length >= 0);
 
-    if (matched_length == 0)
-    {
-        from = tok_i;
-        to = tok_i;
-    }
-    else
-    {
-        from = 1+tok_i-matched_length;
-        to = 1+tok_i;
-    }
+    int from = set_k-matched_length;
+    int to = set_k;
 
     snprintf(buf, 256, "(d%d,%d-%d) ", dotted_rule->id, from, to);
     membuffer_append(mb, buf);
@@ -165962,9 +165940,11 @@ void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_len
     memset(&e, 0, sizeof(e));
     e.kind = YAEP_TRACE_ITEM;
     e.id = dotted_rule->id;
+    // The item belongs to the state set being built, state_set_k+1 (0 for the start set,
+    // when state_set_k is -1): it ends there and starts matched_length tokens earlier.
     // The same input range as print_dotted_rule.
-    e.from = matched_length == 0 ? ps->tok_i : 1+ps->tok_i-matched_length;
-    e.to = matched_length == 0 ? ps->tok_i : 1+ps->tok_i;
+    e.from = ps->state_set_k+1-matched_length;
+    e.to = ps->state_set_k+1;
     e.state = blocked ? "blocked" : complete ? "complete" : matched_length == 0 ? "predicted" : "partial";
     e.lhs = rule->lhs->repr;
     char *matched = symbols_text(rule, 0, dotted_rule->dot_j);
@@ -166633,7 +166613,7 @@ static void debug_step(YaepParseState *ps, YaepDottedRule *dotted_rule, int matc
     MemBuffer *mb = new_membuffer();
     membuffer_printf(mb, "@%d ", ps->tok_i);
 
-    print_dotted_rule(mb, ps, ps->tok_i, dotted_rule, matched_length, parent_id);
+    print_dotted_rule(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -166648,7 +166628,7 @@ static void debug_step_blocked(YaepParseState *ps, YaepDottedRule *dotted_rule, 
     MemBuffer *mb = new_membuffer();
     membuffer_printf(mb, "@%d ", ps->tok_i);
 
-    print_dotted_rule_blocked(mb, ps, ps->tok_i, dotted_rule, matched_length, parent_id);
+    print_dotted_rule_blocked(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -168397,7 +168377,7 @@ static void trace_lookahead_predicts_no_match(YaepParseState *ps, int lookahead_
     YaepSymbol *symb = symb_find_by_term_id(ps, lookahead_term_id);
     const char *hr = symb ? symb->hr : "?";
     membuffer_printf(mb, "look bitset %s (%d) %s blocked by ", info, lookahead_term_id, hr);
-    print_dotted_rule(mb, ps, ps->tok_i-1, new_dotted_rule, 0, 0);
+    print_dotted_rule(mb, ps, ps->state_set_k+1, new_dotted_rule, 0, 0);
     membuffer_append(mb, "\n");
 }
 
