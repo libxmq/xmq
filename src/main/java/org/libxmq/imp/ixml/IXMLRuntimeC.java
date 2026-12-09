@@ -75,8 +75,9 @@ static unsigned PFX_mix(unsigned h, unsigned v)
 
 static unsigned PFX_ptr_hash(const void *p)
 {
+    // Fold the upper half into the lower, the pointer is 32 bits in wasm32.
     uintptr_t v = (uintptr_t)p;
-    return (unsigned)(v ^ (v >> 32));
+    return (unsigned)(v ^ (v >> (sizeof(v) * 4)));
 }
 
 static void *PFX_xmalloc(size_t n)

@@ -8,6 +8,7 @@
 #include"xml_chars.h"
 #include"text.h"
 
+#include<limits.h>
 #include<stdint.h>
 #include<stdio.h>
 #include<stdlib.h>
@@ -21,8 +22,6 @@
 #define XP3_RE_MAX_COPIES 16
 // The most category tables of an item: \w is P, Z and C, that is 15 categories.
 #define XP3_RE_MAX_PARTS 16
-// Counts above this are taken as this, no string is that long.
-#define XP3_RE_HUGE_COUNT 1000000000000000L
 
 // Memory //////////////////////////////////////////////////////////////////////////////
 
@@ -630,8 +629,10 @@ static bool xp3_re_parse_number(Xp3ReParser *ps, long *out)
     long v = 0;
     while ((c = xp3_re_peek(ps)) >= '0' && c <= '9')
     {
-        if (v < XP3_RE_HUGE_COUNT) v = v * 10 + (c - '0');
-        if (v > XP3_RE_HUGE_COUNT) v = XP3_RE_HUGE_COUNT;
+        // A larger count is taken as LONG_MAX, no string is that long. A long is 32 bits
+        // in wasm32.
+        if (v > (LONG_MAX - (c - '0')) / 10) v = LONG_MAX;
+        else v = v * 10 + (c - '0');
         ps->pos++;
     }
     *out = v;
@@ -1445,7 +1446,6 @@ bool xp3_regex_matches_empty(Xp3Regex *re, Xp3RegexStatus *status)
 
 #undef XP3_RE_MAX_PROGRAM
 #undef XP3_RE_MAX_COPIES
-#undef XP3_RE_HUGE_COUNT
 #undef XP3_RE_MAX_PARTS
 
 #endif // XML_XPATH31_REGEX_MODULE
