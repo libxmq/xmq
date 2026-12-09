@@ -5759,8 +5759,10 @@ XMQNode* parse_doctype_raw(XMQDoc *doq, const char *start, const char *stop)
    text node, a namespace declaration that is not used, or an element/attribute
    name with an undeclared prefix. A transform (eg library/core/xmq.xslq that
    builds the xmq document from the parse tree of library/core/xmq.ixml) can
-   instead output marker elements in the namespace XMQ_MARKERS_NS, these are
-   replaced after the transform:
+   instead output marker elements in the namespace XMQ_MARKERS_NS
+   (https://libxmq.org/ns), these are replaced after the transform. The older namespace
+   XMQ_MARKERS_NS_OLD (https://libxmq.org/xmq/markers), used by the library
+   transforms up to xmq_v2b.xslq, is also accepted:
 
      xmq:entity(name = nbsp)        the entity reference &nbsp;
      xmq:entity(name = #10)         the character (merged into the text)
@@ -5782,13 +5784,18 @@ XMQNode* parse_doctype_raw(XMQDoc *doq, const char *start, const char *stop)
    identical declaration of an ancestor are removed, the explicit xmq:xmlns
    declarations are kept. */
 
-#define XMQ_MARKERS_NS "https://libxmq.org/xmq/markers"
+#define XMQ_MARKERS_NS "https://libxmq.org/ns"
+#define XMQ_MARKERS_NS_OLD "https://libxmq.org/xmq/markers"
 #define XMQ_EXPLICIT_NS ((void*)1)
+
+static bool is_markers_ns(const char *uri)
+{
+    return uri && (!strcmp(uri, XMQ_MARKERS_NS) || !strcmp(uri, XMQ_MARKERS_NS_OLD));
+}
 
 static bool is_marker(XMQNode* n, const char *name)
 {
-    return xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_ns(n) && xml_ns_uri(xml_node_ns(n)) &&
-        !strcmp(xml_ns_uri(xml_node_ns(n)), XMQ_MARKERS_NS) &&
+    return xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_ns(n) && is_markers_ns(xml_ns_uri(xml_node_ns(n))) &&
         (name == NULL || !strcmp(xml_node_name(n), name));
 }
 
@@ -6046,7 +6053,7 @@ static void cleanup_after_markers(XmlDom* doc, XMQNode* node)
             next = xml_ns_next_decl(ns);
             bool remove = false;
             XmlNs* replacement = NULL;
-            if (xml_ns_uri(ns) && !strcmp(xml_ns_uri(ns), XMQ_MARKERS_NS))
+            if (is_markers_ns(xml_ns_uri(ns)))
             {
                 remove = true;
             }

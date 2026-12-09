@@ -289,7 +289,7 @@ filled with `replace-entity`): today the slots must be filled before any transfo
 The fix needs a decision on the design. Some options:
 
 - **Markers.** Before the transform, turn every reference into a marker element in
-  `https://libxmq.org/xmq/markers` and back afterwards with
+  `https://libxmq.org/ns` and back afterwards with
   `xmq_replace_transform_markers`; in an attribute value, put a marker text. The
   references survive copying, but the stylesheet sees the marker elements in
   `node()`, `count()` and `string()`.

@@ -104,7 +104,7 @@ or not yet implemented features.
 - **libxslt (xslt 1.0) cannot** create entity references, a doctype, empty
   text nodes, unused namespace declarations, undeclared prefixes, or comments
   containing `--`.
-- For those, output marker elements in `https://libxmq.org/xmq/markers`;
+- For those, output marker elements in `https://libxmq.org/ns`;
   `transform` replaces them afterwards (`xmq_replace_transform_markers` in
   xmq.c). Extend that function rather than adding special cases elsewhere.
 

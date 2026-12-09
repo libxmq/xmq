@@ -1,4 +1,4 @@
-/* v2b Build the xmq document from the parse tree of xmq.ixml.
+/* v2c Build the xmq document from the parse tree of xmq.ixml.
    by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
        xmq xmq.ixml input.xmq transform xmq.xslq
@@ -10,12 +10,12 @@
 
    What xslt 1.0 cannot create (entity references, the doctype, embedded
    xml, empty texts, unused namespace declarations, undeclared prefixes) is
-   output as marker elements in the namespace https://libxmq.org/xmq/markers
+   output as marker elements in the namespace https://libxmq.org/ns
    that xmq replaces after the transform, see xmq_replace_transform_markers. */
 
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform
-               xmlns:xmq = https://libxmq.org/xmq/markers)
+               xmlns:xmq = https://libxmq.org/ns)
 {
     xsl:variable(name   = NL
                  select = "'

@@ -122,12 +122,21 @@ final class XsltSupport
 
     // Transform markers, see the comment in xmq.c.
 
-    static final String MARKERS_NS = "https://libxmq.org/xmq/markers";
+    // The namespace of the markers, and the older one used by the library transforms
+    // up to xmq_v2b.xslq, which is also accepted.
+    static final String MARKERS_NS = "https://libxmq.org/ns";
+    static final String MARKERS_NS_OLD = "https://libxmq.org/xmq/markers";
+
+    // is_markers_ns
+    private static boolean isMarkersNs(String uri)
+    {
+        return uri != null && (uri.equals(MARKERS_NS) || uri.equals(MARKERS_NS_OLD));
+    }
 
     private static boolean isMarker(XmlNode n, String name)
     {
-        return nodeKind(n) == ELEMENT && nodeNs(n) != null && nodeNs(n).uri() != null
-            && nodeNs(n).uri().equals(MARKERS_NS) && (name == null || name.equals(nodeName(n)));
+        return nodeKind(n) == ELEMENT && nodeNs(n) != null && isMarkersNs(nodeNs(n).uri())
+            && (name == null || name.equals(nodeName(n)));
     }
 
     private static String markerProp(XmlNode n, String name)
@@ -370,7 +379,7 @@ final class XsltSupport
             {
                 boolean remove = false;
                 XmlNs replacement = null;
-                if (ns.uri() != null && ns.uri().equals(MARKERS_NS))
+                if (isMarkersNs(ns.uri()))
                 {
                     remove = true;
                 }

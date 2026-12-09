@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T10:38:41Z)
+library(created = 2026-12-09T12:04:35Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -324,10 +324,10 @@ library(created = 2026-12-09T10:38:41Z)
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
     file(path        = core/xmq.xslq
-         size        = 30451
-         sha256      = 800d0c87104ded8b242e4cad89d052437490d0a5c5f16d947e910198856f41b5
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 2b
+         size        = 30433
+         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
+         mtime       = 2026-12-09T12:04:35Z
+         version     = 2c
          summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
          description = 'Build the xmq document from the parse tree of xmq.ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
@@ -341,7 +341,7 @@ library(created = 2026-12-09T10:38:41Z)
 
                         What xslt 1.0 cannot create (entity references, the doctype, embedded
                         xml, empty texts, unused namespace declarations, undeclared prefixes) is
-                        output as marker elements in the namespace https://libxmq.org/xmq/markers
+                        output as marker elements in the namespace https://libxmq.org/ns
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = core/xmq_v2.ixml
          size        = 7044
@@ -377,10 +377,10 @@ library(created = 2026-12-09T10:38:41Z)
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
     file(path        = core/xmq_v2.xslq
-         size        = 30451
-         sha256      = 800d0c87104ded8b242e4cad89d052437490d0a5c5f16d947e910198856f41b5
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 2b
+         size        = 30433
+         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
+         mtime       = 2026-12-09T12:04:35Z
+         version     = 2c
          summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
          description = 'Build the xmq document from the parse tree of xmq.ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
@@ -394,7 +394,7 @@ library(created = 2026-12-09T10:38:41Z)
 
                         What xslt 1.0 cannot create (entity references, the doctype, embedded
                         xml, empty texts, unused namespace declarations, undeclared prefixes) is
-                        output as marker elements in the namespace https://libxmq.org/xmq/markers
+                        output as marker elements in the namespace https://libxmq.org/ns
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = core/xmq_v2a.ixml
          size        = 6762
@@ -502,6 +502,26 @@ library(created = 2026-12-09T10:38:41Z)
                         chars and comment markers), the incidental indentation is removed by
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
+    file(path        = core/xmq_v2c.xslq
+         size        = 30433
+         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
+         mtime       = 2026-12-09T12:04:35Z
+         version     = 2c
+         summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
+         description = 'Build the xmq document from the parse tree of xmq.ixml.
+                        by Fredrik Öhrström (c) 2024-2026 spdx: MIT
+
+                            xmq xmq.ixml input.xmq transform xmq.xslq
+
+                        gives the same document as xmq input.xmq. The element and attribute
+                        names come from the name attributes, the namespaces from the xmlns
+                        declarations, quotes and comments get their incidental indentation
+                        removed with the same rules as xmq_trim_quote in xmq.c.
+
+                        What xslt 1.0 cannot create (entity references, the doctype, embedded
+                        xml, empty texts, unused namespace declarations, undeclared prefixes) is
+                        output as marker elements in the namespace https://libxmq.org/ns
+                        that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = data/csv.ixml
          size        = 290
          sha256      = 242304252c9b25ae494129783c7391aca8ef41c46d7bb4a3a30ea1b43658ad90
