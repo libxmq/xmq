@@ -1122,15 +1122,17 @@ static void add_error_rules(XMQParseState *state)
         nts[k]->name = strdup(names[k]);
         add_yaep_nonterminal(state, nts[k]);
     }
-    // |%error = -|%errors.
+    // |%error =< -|%errors.                                  (cost 1)
     // -|%errors = -|%errorchar | -|%errors, -|%errorchar.
-    // -|%errorchar =< ~[].
+    // -|%errorchar =< ~[].                                  (cost 2)
+    // A skipped character costs 2 and an error 1 more, so the fewest skipped characters
+    // win and then the fewest errors: adjacent errors, eg t and orkel, are one error torkel.
     struct { int lhs; char mark; int cost; IXMLNonTerminal *rhs[2]; } defs[4] =
     {
-        { 0, ' ', 0, { nts[1], NULL } },
+        { 0, ' ', 1, { nts[1], NULL } },
         { 1, '-', 0, { nts[2], NULL } },
         { 1, '-', 0, { nts[1], nts[2] } },
-        { 2, '-', 1, { any, NULL } },
+        { 2, '-', 2, { any, NULL } },
     };
     for (int d = 0; d < 4; ++d)
     {

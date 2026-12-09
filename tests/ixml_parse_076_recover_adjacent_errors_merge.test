@@ -1,0 +1,20 @@
+START
+s = (w | ' ' | %error)*.
+w = ['a'-'z']+, !['a'-'z'].
+INPUT
+ab 12 cd
+OUTPUT
+s(ixml:state = recovered
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    w = ab
+    ' '
+    xmq:error(xmlns:xmq = https://libxmq.org/ns) = 12
+    ' '
+    w = cd
+}
+END
+ARGS=
+CMDS=to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

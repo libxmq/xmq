@@ -475,6 +475,11 @@ select, delete, replace and for-each match unprefixed element names in it, like 
 
 ## D97 2026-12-09 ixml error recovery is the extension %error with a cost based second parse
 
-`%error` (with mark and rename) matches nothing in the normal parse; if the grammar uses it
-a failed parse is redone where it is any text, 1 per character, the cheapest tree wins. Default
-output xmq:error in https://libxmq.org/ns, root ixml:state="recovered"; yaep's own recovery is unused.
+`%error` (with mark and rename) matches nothing in the normal parse; if the grammar uses it a
+failed parse is redone where it is any text, cost 2 per character plus 1 per error (cheapest wins,
+adjacent errors merge). Output xmq:error in https://libxmq.org/ns, root ixml:state="recovered".
+
+## D98 2026-12-09 The alternatives of an ambiguous ixml parse are in xmq:ambiguous
+
+With --ixml-all-parses or a cost tie the alternatives are the children of the element
+xmq:ambiguous in https://libxmq.org/ns (like xmq:error), not of an element AMBIGUOUS.

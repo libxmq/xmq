@@ -47,7 +47,8 @@ typedef struct IXMLNonTerminal IXMLNonTerminal;
    Its rules, one or more of any character where each character costs 1, are given to yaep
    only in the recovery pass, a second parse after a failed one. In the normal parse it has
    no rules and matches nothing. Its default output is the element error in the namespace
-   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. The alternatives
+   of an ambiguous parse are put in an element xmq:ambiguous in the same namespace. */
 #define IXML_ERROR_RULE_NAME "|%error"
 #define IXML_ERROR_NS "https://libxmq.org/ns"
 

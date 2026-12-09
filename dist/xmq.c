@@ -507,7 +507,8 @@ typedef struct IXMLNonTerminal IXMLNonTerminal;
    Its rules, one or more of any character where each character costs 1, are given to yaep
    only in the recovery pass, a second parse after a failed one. In the normal parse it has
    no rules and matches nothing. Its default output is the element error in the namespace
-   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. The alternatives
+   of an ambiguous parse are put in an element xmq:ambiguous in the same namespace. */
 #define IXML_ERROR_RULE_NAME "|%error"
 #define IXML_ERROR_NS "https://libxmq.org/ns"
 
@@ -9294,7 +9295,8 @@ typedef struct IXMLNonTerminal IXMLNonTerminal;
    Its rules, one or more of any character where each character costs 1, are given to yaep
    only in the recovery pass, a second parse after a failed one. In the normal parse it has
    no rules and matches nothing. Its default output is the element error in the namespace
-   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. */
+   IXML_ERROR_NS (prefix xmq), a reference can rename it: %error>bad. The alternatives
+   of an ambiguous parse are put in an element xmq:ambiguous in the same namespace. */
 #define IXML_ERROR_RULE_NAME "|%error"
 #define IXML_ERROR_NS "https://libxmq.org/ns"
 
@@ -16272,18 +16274,21 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
     }
     else if (n->type == YAEP_ALT)
     {
-        XMQNode* new_node = NULL;
+        // The alternatives of an ambiguous parse are the children of xmq:ambiguous
+        // (in https://libxmq.org/ns, like xmq:error).
+        XMQNode* new_node = xml_node_new_element(doc, "ambiguous", NULL);
         if (node == NULL)
         {
-            new_node = xml_node_new_element(doc, "AMBIGUOUS", NULL);
             assert(xml_dom_root_element(doc) == NULL);
             xml_dom_set_root_element(doc, new_node);
         }
         else
         {
-            new_node = xml_node_new_element(doc, "AMBIGUOUS", NULL);
             xml_node_add_child(node, new_node);
         }
+        XmlNs *ambiguous_ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
+        if (!ambiguous_ns) ambiguous_ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
+        xml_node_set_ns(new_node, ambiguous_ns);
 
         YaepTreeNode *alt = n;
 
@@ -20343,15 +20348,17 @@ static void add_error_rules(XMQParseState *state)
         nts[k]->name = strdup(names[k]);
         add_yaep_nonterminal(state, nts[k]);
     }
-    // |%error = -|%errors.
+    // |%error =< -|%errors.                                  (cost 1)
     // -|%errors = -|%errorchar | -|%errors, -|%errorchar.
-    // -|%errorchar =< ~[].
+    // -|%errorchar =< ~[].                                  (cost 2)
+    // A skipped character costs 2 and an error 1 more, so the fewest skipped characters
+    // win and then the fewest errors: adjacent errors, eg t and orkel, are one error torkel.
     struct { int lhs; char mark; int cost; IXMLNonTerminal *rhs[2]; } defs[4] =
     {
-        { 0, ' ', 0, { nts[1], NULL } },
+        { 0, ' ', 1, { nts[1], NULL } },
         { 1, '-', 0, { nts[2], NULL } },
         { 1, '-', 0, { nts[1], nts[2] } },
-        { 2, '-', 1, { any, NULL } },
+        { 2, '-', 2, { any, NULL } },
     };
     for (int d = 0; d < 4; ++d)
     {

@@ -135,7 +135,7 @@ one()
         cp "$e.engine" "$e.generated"
     fi
     local result
-    if grep -q -E "state = ambiguous|^AMBIGUOUS" "$e.engine"; then result=AMBIGUOUS
+    if grep -q -E "state = ambiguous|^xmq:ambiguous" "$e.engine"; then result=AMBIGUOUS
     elif grep -q "state = failed" "$e.engine" || [ $ra != 0 ]
     then
         if [ $rb != 0 ]; then result=REJECT; else result=GENERATED; fi

@@ -7048,18 +7048,21 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
     }
     else if (n->type == YAEP_ALT)
     {
-        XMQNode* new_node = NULL;
+        // The alternatives of an ambiguous parse are the children of xmq:ambiguous
+        // (in https://libxmq.org/ns, like xmq:error).
+        XMQNode* new_node = xml_node_new_element(doc, "ambiguous", NULL);
         if (node == NULL)
         {
-            new_node = xml_node_new_element(doc, "AMBIGUOUS", NULL);
             assert(xml_dom_root_element(doc) == NULL);
             xml_dom_set_root_element(doc, new_node);
         }
         else
         {
-            new_node = xml_node_new_element(doc, "AMBIGUOUS", NULL);
             xml_node_add_child(node, new_node);
         }
+        XmlNs *ambiguous_ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
+        if (!ambiguous_ns) ambiguous_ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
+        xml_node_set_ns(new_node, ambiguous_ns);
 
         YaepTreeNode *alt = n;
 

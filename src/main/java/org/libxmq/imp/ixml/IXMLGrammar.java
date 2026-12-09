@@ -410,14 +410,15 @@ public final class IXMLGrammar {
         for (String name : dead) rules.remove(name);
     }
     /** Add the rules of %error once, like add_error_rules in ixml.c, but right recursive:
-     *    %error = -%errors.  -%errors = -%errorchar, -%errors | -%errorchar.  -%errorchar =< ~[].
-     *  Without recovery %error has no alternatives. */
+     *    %error =< -%errors.  -%errors = -%errorchar, -%errors | -%errorchar.  -%errorchar =< ~[].
+     *  A skipped character costs 2 and an error 1 more, so the fewest skipped characters win
+     *  and then the fewest errors. Without recovery %error has no alternatives. */
     private void addErrorRules() {
         if (has_error) return;
         has_error = true;
-        Rule error = new Rule(ERROR_RULE); rules.put(error.name, error);
+        Rule error = new Rule(ERROR_RULE); error.cost = 1; rules.put(error.name, error);
         Rule errors = new Rule("%errors"); errors.mark = "-"; rules.put(errors.name, errors);
-        Rule errorchar = new Rule("%errorchar"); errorchar.mark = "-"; errorchar.cost = 1; rules.put(errorchar.name, errorchar);
+        Rule errorchar = new Rule("%errorchar"); errorchar.mark = "-"; errorchar.cost = 2; rules.put(errorchar.name, errorchar);
         if (!recovery) return;
         error.alternatives.add(new ArrayList<>(List.of(call(errors))));
         errors.alternatives.add(new ArrayList<>(List.of(call(errorchar), call(errors))));

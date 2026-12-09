@@ -201,8 +201,9 @@ num = ["0"-"9"]+.
 * The normal parse ignores `%error`, it matches nothing. A correct input is parsed as
   if the alternatives with `%error` were not there, and costs nothing extra.
 * If the normal parse fails and the grammar uses `%error`, the input is parsed
-  again. Now `%error` matches one or more characters, and each
-  character costs 1 (like `=<`), so the tree that skips the fewest characters is chosen.
+  again. Now `%error` matches one or more characters, each skipped character costs 2
+  and each `%error` 1 more (like `=<`). So the tree that skips the fewest characters is
+  chosen, and then the one with the fewest errors: adjacent errors are one error.
   The input `a=1;b=x2;c=3;` gives `stmt { xmq:error = b=x2 }` for the middle statement.
 * The skipped text is the element `xmq:error` in the namespace `https://libxmq.org/ns`,
   or with `@` the attribute `xmq:error`. A rename `%error>bad` gives a plain `bad`, and

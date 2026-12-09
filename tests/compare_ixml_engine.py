@@ -6,7 +6,7 @@
 #
 #   - A successful parse must give the same tree.
 #   - An ambiguous parse must be ambiguous (ixml:state contains ambiguous) for both. If xmq
-#     lists the alternatives (an AMBIGUOUS root), the tree of the engine must be one of them.
+#     lists the alternatives (an xmq:ambiguous root), the tree of the engine must be one of them.
 #   - A failed parse (ixml:state="failed") must fail for both. The engines report the failure
 #     in their own words, but where xmq gives the line and column of the failure, the engine
 #     must report the same position ("at line N, column M"), and where xmq gives a dynamic
@@ -102,7 +102,7 @@ def compare(expected, actual, actual_text):
     if 'ambiguous' in state(expected):
         if 'ambiguous' not in state(actual):
             return 'xmq is ambiguous but the engine is not'
-        if expected.tag == 'AMBIGUOUS':
+        if expected.tag == '{https://libxmq.org/ns}ambiguous':
             if canonical(actual) not in [canonical(alt) for alt in expected]:
                 return 'the tree of the engine is not one of the ambiguous trees of xmq'
         return None

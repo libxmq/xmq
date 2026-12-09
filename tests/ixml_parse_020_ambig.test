@@ -5,8 +5,9 @@ Y = 'b', 'c' | 'c'.
 INPUT
 abc
 OUTPUT
-AMBIGUOUS(ixml:state = ambiguous
-          xmlns:ixml = http://invisiblexml.org/NS)
+xmq:ambiguous(ixml:state = ambiguous
+              xmlns:xmq  = https://libxmq.org/ns
+              xmlns:ixml = http://invisiblexml.org/NS)
 {
     S {
         X = ab
