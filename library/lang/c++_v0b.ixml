@@ -1,0 +1,1265 @@
+{ v0b A C++ grammar written in IXML.
+
+Copyright (c) 2026 Fredrik Öhrström libxmq (spdx: MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The grammar parses the output from the C++ preprocessor, e.g. g++ -E foo.cpp
+It is built on c.ixml: the same tokens, whitespace and heuristics, extended
+with C++. The line markers (# 12 "foo.h" 1 3 4) are treated as whitespace.
+With g++ -E -C -dD the comments and the macro definitions are kept as comment
+and define elements.
+
+The tree has an element for each operation, statement and declaration, eg
+additive, call, subscript, if, return, class_specifier. The precedence levels
+of the expressions are hidden rules, so a + b * c is additive { IDENTIFIER
+multiplicative }. Keywords that are said by their element, eg if or return,
+and punctuation are dropped. c++.xslq cleans up the declarations, eg into
+function(name = f) and variable(name = x).
+
+In general we place whitespace ws at the end of each token.
+Except for the first rule, where we need to accept leading white space.
+No rule may start with ws, otherwise whitespace can be split ambiguously.
+
+Tokens use the not operator ! to implement maximal munch, e.g. an
+IDENTIFIER cannot be followed by another identifier character (!idchar) and
+the token + cannot be followed by + or =. Keywords cannot be identifiers
+(!keyword). The contextual keywords override and final are identifiers.
+
+C++ is even less context free than C: whether a name is a type, a template
+or a variable decides the parse. The heuristics of c.ixml are kept and some
+are added:
+  - Declaration specifiers can contain at most one type name, which can be
+    qualified and have template arguments, eg Traits<T>::value_type.
+  - A type name in the declaration specifiers cannot be followed by ::, so
+    that Point::Point(int x) is a constructor with a qualified name.
+  - A declaration without a type (a constructor, destructor or conversion
+    function) must have a function declarator, eg Point(int x);
+  - A parenthesized declarator must start with a pointer or reference and be
+    followed by a function or array suffix, e.g. (*fp)(int).
+  - A comparison with < or > has a cost, so that f<T>(x) is a call of a
+    template function rather than the comparisons (f < T) > (x). A template
+    argument that is a lone name is a type rather than an expression.
+  - A cast to a lone type name, (T)x, cannot be followed by + - * &
+    since (x)+1 is then parsed as an expression. A function call has a cost
+    so (T)(x) is a cast and not a call of (T).
+  - sizeof(T) with a lone type name is parsed as sizeof of an expression.
+  - An expression statement, and a condition that is an expression, have a
+    cost, so T *p; in a block is a declaration.
+  - The dangling else binds to the closest if, using !kw_else. }
+
+translation_unit = ws, external_declaration*.
+
+-ws = (-[Zs;#a;#d;#9] | -line_marker | comment | define)*.
+-line_marker = -'#', !'define ', -~[#a]*, -#a.
+
+{ A comment (kept by g++ -C) and a macro definition (kept by g++ -dD). }
+comment = -'/*', (~['*'] | '*', !'/')*, -'*/'
+        | -'//', ~[#a]*, !~[#a]. {to the end of the line, so //// is one comment}
+define = -'#define ', @dname>name, dparams>params?, (-' ', @dvalue>value)?, -#a.
+-dname = ['_'; L], ['_'; L; Nd]*.
+@dparams = '(', ~[')'; #a]*, ')'.
+-dvalue = ~[#a]*.
+
+{ Literals. A digit separator ' can be placed between digits, eg 1'000'000. }
+
+CONSTANT = (-float, -float_suffix | -hexadecimal, -int_suffix | -binary, -int_suffix | -decimal, -int_suffix),
+           !numchar, ws.
+-numchar = ['A'-'Z';'a'-'z';'0'-'9';'_';'.'].
+-digits = ['0'-'9'], (["'"]?, ['0'-'9'])*.
+-decimal = -digits.
+-hexadecimal = '0', ['xX'], -hexdigits.
+-hexdigits = ['0'-'9';'a'-'f';'A'-'F'], (["'"]?, ['0'-'9';'a'-'f';'A'-'F'])*.
+-binary = '0', ['bB'], ['01'], (["'"]?, ['01'])*.
+-int_suffix = ['uUlLzZ']*.
+-float = -digits, '.', (-digits)?, exponent?
+       | '.', -digits, exponent?
+       | -digits, exponent.
+-exponent = ['eE'], ['+-']?, ['0'-'9']+.
+{ The extended float suffixes, eg 1.0f32 and 0.0bf16. }
+-float_suffix = ['fF'], ('16' | '32' | '64' | '128'), 'x'? | ('bf16' | 'BF16') | ['fFlL']?.
+
+{ The encoding of a char or string literal, eg u8"x" is STRING_LITERAL(prefix = u8) = x. }
+@prefix = 'u8' | 'u' | 'U' | 'L'.
+
+{ A user defined literal has a suffix, eg "abc"sv is STRING_LITERAL(suffix = sv) = abc.
+  The suffix is maximal munch, so that ""sv in operator""sv is one token. }
+CHAR_LITERAL = prefix?, -"'", (~["'\";#a] | -escape)+, -"'", ud_suffix, ws.
+{ A raw string literal is supported without a delimiter, R"(...)". }
+STRING_LITERAL = prefix?, -'"', (~['"\';#a] | -escape)*, -'"', ud_suffix, ws
+               | prefix?, -'R"(', (~[')'] | ')', !'"')*, -')"', ud_suffix, ws.
+-ud_suffix = suffix | !idchar.
+@suffix = ['A'-'Z';'a'-'z';'_'], ['A'-'Z';'a'-'z';'0'-'9';'_']*, !idchar.
+-escape = '\', ( ['"?\abfnrtv';"'"]
+               | 'x', ['0'-'9';'a'-'f';'A'-'F']+, !['0'-'9';'a'-'f';'A'-'F']
+               | ['0'-'7'], !['0'-'7']
+               | ['0'-'7'], ['0'-'7'], !['0'-'7']
+               | ['0'-'7'], ['0'-'7'], ['0'-'7']
+               | 'u', ['0'-'9';'a'-'f';'A'-'F'], ['0'-'9';'a'-'f';'A'-'F'], ['0'-'9';'a'-'f';'A'-'F'], ['0'-'9';'a'-'f';'A'-'F']).
+
+{ Punctuators }
+
+-LEFT_PAR = -'(', ws.
+-RIGHT_PAR = -')', ws.
+-LEFT_BRACKET = -'[', ws.
+-RIGHT_BRACKET = -']', ws.
+-LEFT_BRACE = -'{', ws.
+-RIGHT_BRACE = -'}', ws.
+-COMMA = -',', ws.
+-SEMICOLON = -';', ws.
+-COLON = -':', !':', ws.
+-QMARK = -'?', ws.
+-EQ = -'=', !'=', ws.
+-DOT = -'.', !['*'], ws.
+{ The . of a member access is kept, like the -> of a pointer member access. }
+MEMBER_DOT>DOT = '.', !['*'], ws.
+{ The < and > around template arguments and template parameters. The > can
+  be the first half of >>, eg Box<Box<int>>. }
+-TOPEN = -'<', !['<=:'], ws.
+-TCLOSE = -'>', ws.
+SCOPE = '::', ws.
+ELLIPSIS = '...', ws.
+-PACK = -'...', ws.
+
+EQUAL_SIGN = '=', !'=', ws.
+ASTERISK = '*', !'=', ws.
+SLASH = '/', !['=*/'], ws.
+PERCENT = '%', !'=', ws.
+PLUS = '+', !['+='], ws.
+MINUS = '-', !['-=>'], ws.
+AMPERSAND = '&', !['&='], ws.
+PIPE = '|', !['|='], ws.
+HAT = '^', !'=', ws.
+EXCLAMATION = '!', !'=', ws.
+NEGATION = '~', ws.
+L_OP = '<', !['<='], ws.
+G_OP = '>', !['>='], ws.
+LEFT_OP = '<<', !'=', ws.
+RIGHT_OP = '>>', !'=', ws.
+LE_OP = '<=', !'>', ws.
+GE_OP = '>=', ws.
+SPACESHIP = '<=>', ws.
+EQ_OP = '==', ws.
+NE_OP = '!=', ws.
+AND_OP = '&&', ws.
+OR_OP = '||', ws.
+INC_OP = '++', ws.
+DEC_OP = '--', ws.
+ARROW = '->', !'*', ws.
+DOT_STAR = '.*', ws.
+ARROW_STAR = '->*', ws.
+RIGHT_ASSIGN = '>>=', ws.
+LEFT_ASSIGN = '<<=', ws.
+ADD_ASSIGN = '+=', ws.
+SUB_ASSIGN = '-=', ws.
+MUL_ASSIGN = '*=', ws.
+DIV_ASSIGN = '/=', ws.
+MOD_ASSIGN = '%=', ws.
+AND_ASSIGN = '&=', ws.
+XOR_ASSIGN = '^=', ws.
+OR_ASSIGN = '|=', ws.
+
+{ Names }
+
+{ A qualified name, eg a::b, ::x, Traits<T>::value_type or a::template b<T>.
+  qualified_name names a type or a namespace, qualified_id can also name an
+  operator, a conversion function or a destructor. }
+-nested_name_specifier = (SCOPE | nested_part, SCOPE), (TEMPLATE?, nested_part, SCOPE)*, TEMPLATE?.
+-nested_part = IDENTIFIER | template_id | decltype_specifier.
+
+qualified_name = nested_name_specifier, (IDENTIFIER | template_id).
+qualified_id = nested_name_specifier, (IDENTIFIER | template_id | operator_function_id | conversion_function_id | destructor_name).
+
+-id_expression = IDENTIFIER | template_id | operator_function_id | literal_operator_id | conversion_function_id | qualified_id.
+
+template_id = (IDENTIFIER | operator_function_id), template_arguments.
+template_arguments = TOPEN, (template_argument++COMMA)?, TCLOSE.
+
+{ An argument that can be a type is a type, like in C++ [temp.arg], eg Box<U> or
+  F<bool(T::value)> (C++ knows that the dependent name T::value is not a type). }
+-template_argument = type_id | template_argument_expression | template_argument_pack.
+-template_argument_expression =<< constant_expression.
+template_argument_pack>pack_expansion = (type_id | template_argument_expression), PACK.
+
+{ The operator symbols are written together, eg operator+= or operator(). }
+operator_function_id = OPERATOR, operator_symbol.
+
+{ A literal operator, eg operator""sv or operator"" _km. }
+literal_operator_id = OPERATOR, STRING_LITERAL, IDENTIFIER?.
+operator_symbol = ('new' | 'delete' | 'co_await'), !idchar, ws, ('[', ws, ']', ws | !'[')
+                | '(', ws, ')', ws
+                | '[', ws, ']', ws
+                | ['+-*/%^&|~!=<>,'], ['+-*/%^&|~!=<>,']*, !['+-*/%^&|~!=<>,'], ws.
+
+conversion_function_id = OPERATOR, ^qualifiers>type_specifier_seq, ptr_operator*.
+
+destructor_name = NEGATION, (IDENTIFIER | template_id).
+
+{ Expressions, the levels from the highest precedence to the lowest. }
+
+-primary_expression
+	= IDENTIFIER
+	| template_id
+	| operator_function_id
+	| qualified_id
+	| CONSTANT
+	| STRING_LITERAL
+	| string_concatenation
+	| CHAR_LITERAL
+	| TRUE
+	| FALSE
+	| NULLPTR
+	| THIS
+	| LEFT_PAR, expression, RIGHT_PAR
+	| statement_expression
+	| fold
+	| lambda
+	| requires_expression
+	| builtin_va_arg
+	| builtin_offsetof
+	| builtin_bit_cast
+	| builtin_trait
+	.
+
+{ Adjacent string literals are one string, eg "a" "b". }
+string_concatenation = STRING_LITERAL, STRING_LITERAL+.
+
+{ A GNU statement expression, eg ({ int x = f(); x * 2; }). }
+statement_expression = LEFT_PAR, block, RIGHT_PAR.
+
+{ The GCC builtin traits with type arguments, eg __is_same(T, U). Their names are
+  identifiers elsewhere, eg the class template __is_pointer<T> of libstdc++. }
+builtin_trait = BUILTIN_TRAIT, LEFT_PAR, (template_argument++COMMA)?, RIGHT_PAR.
+builtin_bit_cast = BUILTIN_BIT_CAST, LEFT_PAR, type_id, COMMA, assignment_expression, RIGHT_PAR.
+
+builtin_va_arg = BUILTIN_VA_ARG, LEFT_PAR, assignment_expression, COMMA, type_id, RIGHT_PAR.
+builtin_offsetof = BUILTIN_OFFSETOF, LEFT_PAR, type_id, COMMA, member_designator, RIGHT_PAR.
+member_designator = IDENTIFIER | member_designator, DOT, IDENTIFIER | member_designator, LEFT_BRACKET, expression, RIGHT_BRACKET.
+
+{ A fold expression over a parameter pack, eg (xs + ... + 0). }
+fold
+	= LEFT_PAR, cast_expression, fold_operator, ELLIPSIS, (fold_operator, cast_expression)?, RIGHT_PAR
+	| LEFT_PAR, ELLIPSIS, fold_operator, cast_expression, RIGHT_PAR
+	.
+-fold_operator
+	= PLUS | MINUS | ASTERISK | SLASH | PERCENT | HAT | AMPERSAND | PIPE | LEFT_OP | RIGHT_OP
+	| L_OP | G_OP | LE_OP | GE_OP | EQ_OP | NE_OP | AND_OP | OR_OP | DOT_STAR | ARROW_STAR | COMMA_OP
+	| EQUAL_SIGN | MUL_ASSIGN | DIV_ASSIGN | MOD_ASSIGN | ADD_ASSIGN | SUB_ASSIGN
+	| LEFT_ASSIGN | RIGHT_ASSIGN | AND_ASSIGN | XOR_ASSIGN | OR_ASSIGN
+	.
+COMMA_OP = ',', ws.
+
+{ A lambda, eg [&sum](int x) -> int { return sum * x; } }
+lambda = LEFT_BRACKET, captures, RIGHT_BRACKET, template_parameters?, lambda_declarator?, block.
+-captures
+	= capture_default, (COMMA, capture++COMMA)?
+	| (capture++COMMA)?
+	.
+capture_default = AMPERSAND | EQUAL_SIGN.
+capture
+	= AMPERSAND?, ELLIPSIS?, IDENTIFIER, ELLIPSIS?, initializer?
+	| THIS
+	| ASTERISK, THIS
+	.
+lambda_declarator = LEFT_PAR, parameter_declaration_clause?, RIGHT_PAR,
+                    (MUTABLE | CONSTEXPR | CONSTEVAL)*, exception_specification?, attribute*,
+                    trailing_return_type?.
+
+-postfix_expression
+	= primary_expression
+	| subscript
+	| call
+	| member_access
+	| postfix
+	| functional_cast
+	| cpp_cast
+	| typeid
+	| compound_literal
+	.
+
+subscript = postfix_expression, LEFT_BRACKET, (expression | braced_init_list), RIGHT_BRACKET.
+
+{ A function call has the cost =< so that (T)(x) is a cast of (x) to the
+  type name T, rather than a call of the parenthesized function (T). }
+call =< postfix_expression, arguments.
+
+{ A member access with . or ->, eg p.x, p->x or e.template convert<int>. }
+member_access = postfix_expression, (MEMBER_DOT | ARROW), TEMPLATE?, (id_expression | destructor_name).
+
+postfix = postfix_expression, (INC_OP | DEC_OP).
+
+{ The arguments of a call, a pack can be expanded, eg f(xs...). }
+arguments = LEFT_PAR, (argument++COMMA)?, RIGHT_PAR.
+-argument = initializer_clause | pack_expansion.
+pack_expansion = initializer_clause, PACK.
+
+{ A conversion to a type written as a call, eg int(d) and Vec{1, 2}. Vec(1, 2)
+  with a type name is a call, since the grammar does not know the types. }
+functional_cast
+	= type_specifier_basic, (arguments | braced_init_list)
+	| (IDENTIFIER | template_id | qualified_name), braced_init_list
+	| TYPENAME, qualified_name, (arguments | braced_init_list)
+	.
+
+cpp_cast = (STATIC_CAST | DYNAMIC_CAST | CONST_CAST | REINTERPRET_CAST), TOPEN, type_id, TCLOSE,
+           LEFT_PAR, expression, RIGHT_PAR.
+
+typeid = TYPEID, LEFT_PAR, (expression | complex_type_name), RIGHT_PAR.
+
+compound_literal = LEFT_PAR, type_id, RIGHT_PAR, braced_init_list.
+
+-unary_expression
+	= postfix_expression
+	| unary
+	| sizeof
+	| alignof
+	| noexcept
+	| await
+	| new
+	| delete
+	| extension
+	.
+
+{ The prefix operators, eg -x, *p, &x, !b, ~m, ++i and --i. }
+unary = (INC_OP | DEC_OP | AMPERSAND | ASTERISK | PLUS | MINUS | NEGATION | EXCLAMATION), cast_expression.
+
+sizeof
+	= SIZEOF, unary_expression
+	| SIZEOF, LEFT_PAR, complex_type_name, RIGHT_PAR
+	| SIZEOF, ELLIPSIS, LEFT_PAR, IDENTIFIER, RIGHT_PAR
+	.
+alignof = (ALIGNOF | GNU_ALIGNOF), LEFT_PAR, type_id, RIGHT_PAR.
+noexcept = NOEXCEPT, LEFT_PAR, expression, RIGHT_PAR.
+await = CO_AWAIT, cast_expression.
+extension = EXTENSION, cast_expression.
+
+new = SCOPE?, NEW, placement?, (new_type_id | LEFT_PAR, type_id, RIGHT_PAR), new_initializer?.
+placement = LEFT_PAR, argument++COMMA, RIGHT_PAR.
+new_type_id = ^qualifiers>type_specifier_seq, ptr_operator*, array_size*.
+array_size = LEFT_BRACKET, expression, RIGHT_BRACKET.
+-new_initializer = arguments | braced_init_list.
+
+{ delete p and delete[] p. }
+delete = SCOPE?, DELETE, array?, cast_expression.
+array = LEFT_BRACKET, RIGHT_BRACKET.
+
+-cast_expression
+	= unary_expression
+	| cast
+	.
+
+cast
+	= LEFT_PAR, complex_type_name, RIGHT_PAR, cast_expression
+	| LEFT_PAR, lone_type_name, RIGHT_PAR, !['+';'-';'*';'&'], cast_expression
+	.
+
+-pm_expression = cast_expression | pointer_to_member.
+pointer_to_member = pm_expression, (DOT_STAR | ARROW_STAR), cast_expression.
+
+-multiplicative_expression = pm_expression | multiplicative.
+multiplicative = multiplicative_expression, (ASTERISK | SLASH | PERCENT), pm_expression.
+
+-additive_expression = multiplicative_expression | additive.
+additive = additive_expression, (PLUS | MINUS), multiplicative_expression.
+
+-shift_expression = additive_expression | shift.
+shift = shift_expression, (LEFT_OP | RIGHT_OP), additive_expression.
+
+-compare_expression = shift_expression | three_way.
+three_way = compare_expression, SPACESHIP, shift_expression.
+
+{ The < and > comparisons have a high cost, so that a template argument list
+  wins, eg max_of<int>(1, 2) or f<N, true>(x), where each expression argument
+  costs 2. The > costs more than <, so that a<b>>c is the shift a < (b >> c)
+  rather than the comparison (a<b>) > c of a template id. }
+-relational_expression = compare_expression | relational.
+relational = relational_expression, (less | greater | LE_OP | GE_OP), compare_expression.
+-less =<<<<< L_OP.
+-greater =<<<<<< G_OP.
+
+-equality_expression = relational_expression | equality.
+equality = equality_expression, (EQ_OP | NE_OP), relational_expression.
+
+-and_expression = equality_expression | bitwise_and.
+bitwise_and = and_expression, AMPERSAND, equality_expression.
+
+-exclusive_or_expression = and_expression | bitwise_xor.
+bitwise_xor = exclusive_or_expression, HAT, and_expression.
+
+-or_expression = exclusive_or_expression | bitwise_or.
+bitwise_or = or_expression, PIPE, exclusive_or_expression.
+
+-logical_and_expression = or_expression | logical_and.
+logical_and = logical_and_expression, AND_OP, or_expression.
+
+-logical_or_expression = logical_and_expression | logical_or.
+logical_or = logical_or_expression, OR_OP, logical_and_expression.
+
+{ a ? b : c, the condition, the true branch and the false branch. }
+-conditional_expression = logical_or_expression | conditional.
+conditional = logical_or_expression, QMARK, expression, COLON, assignment_expression.
+
+-assignment_expression
+	= conditional_expression
+	| assignment
+	| throw
+	| yield
+	.
+
+{ The left hand side is any logical or expression, a compiler checks that it is an lvalue. }
+assignment = logical_or_expression, assignment_operator, initializer_clause.
+
+-assignment_operator
+	= EQUAL_SIGN
+	| MUL_ASSIGN
+	| DIV_ASSIGN
+	| MOD_ASSIGN
+	| ADD_ASSIGN
+	| SUB_ASSIGN
+	| LEFT_ASSIGN
+	| RIGHT_ASSIGN
+	| AND_ASSIGN
+	| XOR_ASSIGN
+	| OR_ASSIGN
+	.
+
+throw = THROW, assignment_expression?.
+yield = CO_YIELD, initializer_clause.
+
+-expression = assignment_expression | comma.
+comma = assignment_expression, (COMMA, assignment_expression)+.
+
+-constant_expression = conditional_expression.
+
+{ Declarations }
+
+{ The declarators can only be left out after a class, struct, union or enum,
+  e.g. class Foo; or struct Foo { int x; };. }
+simple_declaration
+	= ^specifiers_tagged>declaration_specifiers, init_declarator_list?, SEMICOLON
+	| ^specifiers_plain>declaration_specifiers, init_declarator_list, SEMICOLON
+	.
+
+{ A constructor, destructor or conversion function has no type, eg
+  explicit Square(double s); or ~Point(); }
+function_declaration
+	= ^specifiers_none>declaration_specifiers?, ^function_declarator>declarator, attribute*, virt_specifier*, requires_clause?, SEMICOLON
+	.
+
+declaration_specifiers
+	= -specifiers_tagged
+	| -specifiers_plain
+	.
+
+-specifiers_tagged
+	= declaration_specifier_other*, (class_specifier | enum_specifier), declaration_specifier_other*
+	.
+
+-specifiers_plain
+	= declaration_specifier_other*, ( type_name_specifier, declaration_specifier_other*
+	                                | type_specifier_basic, (type_specifier_basic | declaration_specifier_other)* )
+	.
+
+-specifiers_none
+	= declaration_specifier_other+
+	.
+
+-declaration_specifier_other
+	= storage_class_specifier
+	| type_qualifier
+	| function_specifier
+	| attribute
+	| EXTENSION
+	.
+
+storage_class_specifier
+	= TYPEDEF
+	| EXTERN
+	| STATIC
+	| REGISTER
+	| THREAD
+	| THREAD_LOCAL
+	| MUTABLE
+	.
+
+function_specifier
+	= INLINE
+	| GNU_INLINE
+	| VIRTUAL
+	| EXPLICIT, (LEFT_PAR, constant_expression, RIGHT_PAR)?
+	| FRIEND
+	| CONSTEXPR
+	| CONSTEVAL
+	| CONSTINIT
+	.
+
+type_specifier_basic
+	= VOID
+	| CHAR
+	| CHAR8_T
+	| CHAR16_T
+	| CHAR32_T
+	| WCHAR_T
+	| BOOL
+	| SHORT
+	| INT
+	| LONG
+	| FLOAT
+	| DOUBLE
+	| SIGNED
+	| GNU_SIGNED
+	| UNSIGNED
+	| INT128
+	| AUTO
+	.
+
+{ A type given by a name, which cannot be followed by ::, the name is then
+  longer. typename is only written before a qualified name. }
+-type_name_specifier
+	= type_name
+	| decltype_specifier
+	| typeof_specifier
+	| builtin_type_trait
+	| placeholder
+	.
+
+{ A constrained auto, eg std::integral auto x or Sortable<T> decltype(auto). }
+placeholder = type_constraint, (AUTO | decltype_specifier).
+
+{ The GCC builtins that give a type, eg __remove_cv(T). }
+builtin_type_trait = BUILTIN_TYPE_TRAIT, LEFT_PAR, template_argument++COMMA, RIGHT_PAR.
+type_name = (IDENTIFIER | template_id | TYPENAME?, qualified_name), !'::'.
+
+decltype_specifier = DECLTYPE, LEFT_PAR, (expression | AUTO), RIGHT_PAR.
+typeof_specifier = GNU_TYPEOF, LEFT_PAR, (expression | complex_type_name), RIGHT_PAR.
+
+type_qualifier
+	= CONST
+	| GNU_CONST
+	| VOLATILE
+	| GNU_VOLATILE
+	| GNU_RESTRICT
+	.
+
+init_declarator_list = init_declarator++COMMA.
+
+init_declarator
+	= declarator, requires_clause?, asm?, attribute*, initializer?
+	| structured_binding, initializer
+	.
+
+{ auto [a, b] = p; }
+structured_binding = (AMPERSAND | AND_OP)?, LEFT_BRACKET, IDENTIFIER++COMMA, RIGHT_BRACKET.
+
+{ = x, = {1, 2}, {1, 2} or (1, 2). The parenthesized initializer has a
+  cost, so that the most vexing parse void f(T *p); declares a function, as in
+  C++, rather than a variable f initialized with T * p. }
+initializer
+	= EQ, initializer_clause
+	| braced_init_list
+	| parenthesized_initializer
+	.
+-parenthesized_initializer =< arguments.
+
+-initializer_clause = assignment_expression | braced_init_list.
+
+braced_init_list = LEFT_BRACE, (initializer_list, COMMA?)?, RIGHT_BRACE.
+
+-initializer_list = (designated | initializer_clause | pack_expansion)++COMMA.
+
+designated = designator+, EQ, initializer_clause.
+designator = LEFT_BRACKET, constant_expression, RIGHT_BRACKET | DOT, IDENTIFIER.
+
+{ Classes }
+
+class_specifier
+	= class_key, attribute*, (class_head_name, class_virt_specifier?, base_clause?, class_body? | base_clause?, class_body)
+	.
+{ The name is not followed by ::, eg friend struct std::hash<T>; names std::hash<T>. }
+-class_head_name = (IDENTIFIER | template_id | qualified_name), !'::'.
+{ An attribute after the body belongs to the declaration specifiers. }
+class_body = LEFT_BRACE, member_declaration*, RIGHT_BRACE.
+class_virt_specifier = FINAL.
+
+class_key
+	= CLASS
+	| STRUCT
+	| UNION
+	.
+
+base_clause = COLON, base_specifier++COMMA.
+base_specifier = attribute*, (VIRTUAL | access_specifier)*, (type_name | decltype_specifier), ELLIPSIS?.
+
+access_specifier = PUBLIC | PROTECTED | PRIVATE.
+
+-member_declaration
+	= access_specifier, COLON
+	| member_simple_declaration>simple_declaration
+	| function_definition
+	| function_declaration
+	| template_declaration
+	| EXTENSION, (template_declaration | alias_declaration | using_declaration)
+	| using_declaration
+	| alias_declaration
+	| static_assert
+	| friend_type
+	| SEMICOLON
+	.
+
+{ A friend type without class, eg friend T; or friend std::hash<T>; }
+friend_type = -FRIEND_D, type_name, SEMICOLON.
+-FRIEND_D = -'friend', !idchar, ws.
+
+{ As simple_declaration, but a member can be a bit field, a pure virtual
+  function (= 0) and override or final a virtual function. }
+member_simple_declaration
+	= ^specifiers_tagged>declaration_specifiers, member_declarator_list>init_declarator_list?, SEMICOLON
+	| ^specifiers_plain>declaration_specifiers, member_declarator_list>init_declarator_list, SEMICOLON
+	.
+
+member_declarator_list = member_declarator>init_declarator++COMMA.
+
+member_declarator
+	= declarator, virt_specifier*, requires_clause?, asm?, attribute*, initializer?
+	| declarator?, bit_field, attribute*, initializer?
+	.
+bit_field = COLON, constant_expression.
+
+virt_specifier = OVERRIDE | FINAL.
+
+{ Enumerations }
+
+enum_specifier
+	= ENUM, (CLASS | STRUCT)?, attribute*, (class_head_name, enum_base?, enum_body? | enum_base?, enum_body)
+	.
+enum_base = COLON, ^qualifiers>type_specifier_seq.
+enum_body = LEFT_BRACE, (enumerator++COMMA, COMMA?)?, RIGHT_BRACE.
+
+enumerator
+	= IDENTIFIER, attribute*, (EQ, constant_expression)?
+	.
+
+{ Declarators }
+
+declarator
+	= ptr_operator+, direct_declarator
+	| -direct_declarator
+	.
+
+{ The name of a declaration, it can be qualified, eg Point::move, an operator,
+  eg operator+=, a destructor, eg ~Point, or a pack, eg ...xs. }
+{ A function suffix follows only a name or a parenthesized declarator, since a
+  function cannot return a function, eg f() noexcept (x) is one function suffix. }
+direct_declarator
+	= -declarator_name
+	| parenthesized_declarator, declarator_suffix
+	| direct_declarator, array_suffix
+	| ^declarator_name>direct_declarator, attribute_specifier*, function_suffix
+	.
+-declarator_name = ELLIPSIS?, (IDENTIFIER | template_id | operator_function_id | literal_operator_id | conversion_function_id | destructor_name | qualified_id).
+
+{ Eg (*fp) in int (*fp)(int). }
+parenthesized_declarator = LEFT_PAR, attribute*, ptr_operator+, direct_declarator, RIGHT_PAR.
+
+-declarator_suffix
+	= array_suffix
+	| function_suffix
+	.
+
+{ A declarator that declares a function, used by function definitions and
+  declarations without a type. }
+-function_declarator
+	= ptr_operator+, ^function_direct_declarator>direct_declarator
+	| -function_direct_declarator
+	.
+{ The name can have attributes, eg operator() [[nodiscard]] (T x). }
+-function_direct_declarator = (^declarator_name>direct_declarator, attribute_specifier* | parenthesized_declarator), function_suffix.
+
+array_suffix = LEFT_BRACKET, (type_qualifier | STATIC)*, assignment_expression?, RIGHT_BRACKET.
+{ An attribute after the function suffix belongs to the declaration, eg
+  void f() noexcept __attribute__((cold)); here it is only allowed before a
+  trailing return type. }
+function_suffix = LEFT_PAR, parameter_declaration_clause?, RIGHT_PAR,
+                  type_qualifier*, ref_qualifier?, exception_specification?,
+                  (attribute*, trailing_return_type)?.
+
+ref_qualifier = AMPERSAND | AND_OP.
+
+-exception_specification = noexcept_specification | throw_specification.
+noexcept_specification = NOEXCEPT, (LEFT_PAR, constant_expression, RIGHT_PAR)?.
+throw_specification = THROW, LEFT_PAR, RIGHT_PAR.
+
+trailing_return_type = ARROW, type_id.
+
+{ A pointer, a reference, an rvalue reference or a pointer to member. }
+-ptr_operator
+	= pointer
+	| reference
+	| rvalue_reference
+	| member_pointer
+	.
+pointer = ASTERISK, (type_qualifier | attribute)*.
+reference = AMPERSAND, attribute*.
+rvalue_reference = AND_OP, attribute*.
+member_pointer = nested_name_specifier, ASTERISK, (type_qualifier | attribute)*.
+
+{ __attribute__((...)), alignas(...) and [[...]], the contents are kept as text. }
+-attribute = gnu_attribute | alignas | attribute_specifier.
+gnu_attribute = ATTRIBUTE, attrpar, ws.
+alignas = ALIGNAS, attrpar, ws.
+attribute_specifier = -'[[', attrbrackets, -']]', ws.
+asm = (ASM | GNU_ASM), attrpar, ws.
+attrpar = -"(", (-achar | -attrpar)*, -")".
+-achar = ~["()"].
+-attrbrackets = (~['[]'] | '[', attrbrackets, ']')*.
+
+{ C varargs without a comma, eg f(int...), have a cost, so that T... with a
+  pack T is a pack expansion. }
+-parameter_declaration_clause
+	= parameter_declaration++COMMA, (COMMA, ELLIPSIS | varargs_without_comma)?
+	| ELLIPSIS
+	.
+-varargs_without_comma =< ELLIPSIS.
+
+parameter_declaration
+	= declaration_specifiers, (declarator | abstract_declarator | abstract_declarator?, ELLIPSIS)?, attribute*, default_argument?
+	.
+default_argument = EQ, initializer_clause.
+
+{ A type name that is just a name, e.g. (T) is ambiguous with (x). }
+-lone_type_name = type_name.
+
+{ The cost =< makes an expression win over a type name, e.g. sizeof(a[0])
+  is sizeof of an array element, not of an array type with the type a. }
+-complex_type_name
+	=< specifier_qualifier_other+, (type_name_specifier | class_specifier | enum_specifier), specifier_qualifier_other*, abstract_declarator?
+	| (class_specifier | enum_specifier | decltype_specifier | typeof_specifier), specifier_qualifier_other*, abstract_declarator?
+	| type_name, specifier_qualifier_other+, abstract_declarator?
+	| type_name, abstract_declarator
+	| specifier_qualifier_other*, type_specifier_basic, (type_specifier_basic | specifier_qualifier_other)*, abstract_declarator?
+	.
+
+-specifier_qualifier_other = type_qualifier | attribute | EXTENSION.
+
+{ The type in a template argument, a cast, a new expression, an alias declaration, ... }
+type_id = lone_type_name | complex_type_name.
+
+{ The type without a declarator, eg in a conversion function or an enum base. }
+-qualifiers
+	= specifier_qualifier_other*, (class_specifier | enum_specifier | type_name_specifier), specifier_qualifier_other*
+	| specifier_qualifier_other*, type_specifier_basic, (type_specifier_basic | specifier_qualifier_other)*
+	.
+
+abstract_declarator
+	= ptr_operator+
+	| ptr_operator*, direct_abstract_declarator
+	.
+
+direct_abstract_declarator
+	= -parenthesized_abstract_declarator
+	| direct_abstract_declarator?, array_suffix
+	| ^parenthesized_abstract_declarator>direct_abstract_declarator?, function_suffix
+	.
+-parenthesized_abstract_declarator = LEFT_PAR, abstract_declarator, RIGHT_PAR.
+
+{ Templates }
+
+template_declaration = template_head, (template_declaration | function_definition | simple_declaration
+                                      | function_declaration | alias_declaration | concept_definition).
+-template_head = TEMPLATE, template_parameters, requires_clause?.
+template_parameters = TOPEN, (template_parameter++COMMA)?, TCLOSE.
+
+{ A parameter declaration has a cost, so that class T is a type parameter
+  and not a parameter of the elaborated type class T. }
+-template_parameter
+	= type_parameter
+	| template_parameter_declaration
+	.
+-template_parameter_declaration =< parameter_declaration.
+
+type_parameter
+	= (CLASS | TYPENAME | type_constraint), ELLIPSIS?, IDENTIFIER?, (EQ, type_id)?
+	| template_head, (CLASS | TYPENAME), ELLIPSIS?, IDENTIFIER?, (EQ, id_expression)?
+	.
+type_constraint = (IDENTIFIER | template_id | qualified_name), !'::'.
+
+{ The constraints are primary expressions joined by && and ||, eg requires Small<T> && Number<T> }
+requires_clause = REQUIRES, constraint, ((AND_OP | OR_OP), constraint)*.
+-constraint = (IDENTIFIER | template_id | qualified_id), !'::' | TRUE | FALSE | LEFT_PAR, expression, RIGHT_PAR | fold | requires_expression.
+
+{ requires(T a) { a + a; typename T::type; { a.f() } noexcept -> Same<int>; requires Small<T>; } }
+requires_expression = REQUIRES, (LEFT_PAR, parameter_declaration_clause?, RIGHT_PAR)?, requirement_body.
+requirement_body = LEFT_BRACE, requirement*, RIGHT_BRACE.
+-requirement = simple_requirement | type_requirement | compound_requirement | nested_requirement.
+simple_requirement = expression, SEMICOLON.
+type_requirement = TYPENAME, (IDENTIFIER | template_id | qualified_name), SEMICOLON.
+compound_requirement = LEFT_BRACE, expression, RIGHT_BRACE, noexcept_specification?, (ARROW, type_constraint)?, SEMICOLON.
+nested_requirement = requires_clause, SEMICOLON.
+
+concept_definition = CONCEPT, IDENTIFIER, EQ, constant_expression, SEMICOLON.
+
+{ An explicit instantiation, eg template class Box<int>; }
+explicit_instantiation = EXTERN?, TEMPLATE, (simple_declaration | function_declaration).
+
+{ Namespaces and using }
+
+namespace_definition = INLINE?, NAMESPACE, attribute*, (IDENTIFIER | qualified_name)?, attribute*,
+                       namespace_body.
+namespace_body = LEFT_BRACE, external_declaration*, RIGHT_BRACE.
+
+namespace_alias = NAMESPACE, IDENTIFIER, EQ, (IDENTIFIER | qualified_name), SEMICOLON.
+
+using_directive = attribute*, USING, NAMESPACE, (IDENTIFIER | qualified_name), SEMICOLON.
+
+using_declaration = USING, (TYPENAME?, qualified_id, ELLIPSIS?)++COMMA, SEMICOLON
+                  | USING, ENUM, (IDENTIFIER | qualified_name), SEMICOLON.
+
+alias_declaration = USING, IDENTIFIER, attribute*, EQ, type_id, SEMICOLON.
+
+static_assert = STATIC_ASSERT, LEFT_PAR, constant_expression, (COMMA, (STRING_LITERAL | string_concatenation))?, RIGHT_PAR, SEMICOLON.
+
+linkage_specification = EXTERN, STRING_LITERAL, (namespace_body | -external_declaration).
+
+{ Statements }
+
+-statement = non_declaration_statement | declaration_statement.
+
+-non_declaration_statement
+	= labeled_statement
+	| case
+	| default
+	| block
+	| expression_statement
+	| empty_statement
+	| if
+	| switch
+	| while
+	| do
+	| for
+	| range_for
+	| break
+	| continue
+	| return
+	| co_return
+	| goto
+	| try
+	| attributed_statement
+	.
+
+{ A statement with attributes, eg [[fallthrough]]; [[likely]] return 1; or
+  __attribute__((__assume__(x > 0))); The attributes of a declaration are in its
+  declaration specifiers. }
+attributed_statement = (attribute_specifier | gnu_attribute)+, non_declaration_statement.
+
+labeled_statement = IDENTIFIER, COLON, statement.
+case = CASE, constant_expression, (ELLIPSIS, constant_expression)?, COLON, statement.
+default = DEFAULT, COLON, statement.
+
+{ The dangling else binds to the closest if: the alternative without else
+  cannot be followed by the keyword else (but by an identifier like elsewhere). }
+if
+	= IF, CONSTEXPR?, LEFT_PAR, init_statement?, condition, RIGHT_PAR, statement, (else | !kw_else)
+	| IF, EXCLAMATION?, CONSTEVAL, block, (else | !kw_else)
+	.
+else = ELSE, statement.
+-kw_else = 'else', ~['A'-'Z';'a'-'z';'0'-'9';'_'].
+
+switch = SWITCH, LEFT_PAR, init_statement?, condition, RIGHT_PAR, statement.
+
+{ An expression as a condition has the cost 1, so that if (T *p = f()) is a declaration. }
+condition = condition_expression | condition_declaration.
+-condition_expression =< expression.
+-condition_declaration = declaration_specifiers, declarator, initializer.
+
+{ An expression has the cost 1, like an expression statement, so that
+  for (T *p = q; ...) is a declaration. }
+init_statement = init_expression | simple_declaration | alias_declaration | SEMICOLON.
+-init_expression =< expression, SEMICOLON.
+
+while = WHILE, LEFT_PAR, condition, RIGHT_PAR, statement.
+do = DO, statement, WHILE, LEFT_PAR, expression, RIGHT_PAR, SEMICOLON.
+for = FOR, LEFT_PAR, init_statement, condition?, SEMICOLON, increment?, RIGHT_PAR, statement.
+increment = expression.
+range_for = FOR, LEFT_PAR, init_statement?, for_range_declaration, COLON, (expression | braced_init_list), RIGHT_PAR, statement.
+-for_range_declaration = declaration_specifiers, (declarator | structured_binding).
+
+block
+	= LEFT_BRACE, block_item*, RIGHT_BRACE
+	.
+
+{ A declaration is a statement, eg if (x) static_assert(true); }
+-block_item = statement.
+
+-declaration_statement
+	= simple_declaration
+	| alias_declaration
+	| EXTENSION, alias_declaration
+	| using_directive
+	| using_declaration
+	| static_assert
+	| namespace_alias
+	.
+
+{ An expression statement has the cost 1 (=<). Inside a block T *p; is either
+  a declaration or a multiplication of T with p. A compiler knows if T is a
+  type name, a grammar does not. The minimal cost parse is selected, i.e.
+  the declaration wins, since a statement that only multiplies is useless. }
+expression_statement =< expression, SEMICOLON.
+empty_statement = SEMICOLON.
+
+break = BREAK, SEMICOLON.
+continue = CONTINUE, SEMICOLON.
+return = RETURN, (expression | braced_init_list)?, SEMICOLON.
+co_return = CO_RETURN, (expression | braced_init_list)?, SEMICOLON.
+goto = GOTO, IDENTIFIER, SEMICOLON.
+
+try = TRY, block, catch+.
+catch = CATCH, LEFT_PAR, exception_declaration, RIGHT_PAR, block.
+-exception_declaration = declaration_specifiers, (declarator | abstract_declarator)? | ELLIPSIS.
+
+{ Top level }
+
+-external_declaration
+	= function_definition
+	| simple_declaration
+	| function_declaration
+	| template_declaration
+	| explicit_instantiation
+	| EXTENSION, (template_declaration | alias_declaration | using_declaration)
+	| namespace_definition
+	| namespace_alias
+	| linkage_specification
+	| using_directive
+	| using_declaration
+	| alias_declaration
+	| static_assert
+	| asm, SEMICOLON
+	| SEMICOLON
+	.
+
+{ A function definition, the type can be left out for a constructor, a
+  destructor or a conversion function. The body of a constructor can start
+  with the initializers of the members and bases, eg Point() : x_(0) {}.
+  A defaulted or deleted function, eg List() = default; is also a definition. }
+function_definition
+	= (declaration_specifiers | ^specifiers_none>declaration_specifiers)?, ^function_declarator>declarator, attribute*, virt_specifier*, requires_clause?, function_body
+	.
+
+-function_body
+	= ctor_initializer?, block
+	| function_try_block
+	| EQ, (defaulted | deleted), SEMICOLON
+	.
+function_try_block = TRY, ctor_initializer?, block, catch+.
+defaulted = DEFAULT.
+deleted = DELETE.
+
+ctor_initializer = COLON, mem_initializer++COMMA.
+mem_initializer = (IDENTIFIER | template_id | qualified_name), (arguments | braced_init_list), ELLIPSIS?.
+
+{ Generated part start: keywords and identifiers. }
+
+{ An identifier is not a keyword, eg integer, done and if_x are identifiers.
+  Each keyword alternative is followed by a char that cannot continue an identifier. }
+IDENTIFIER = !keyword, -idstart, -idchar*, !idchar, ws.
+-keyword = 'alignas', notid
+         | 'alignof', notid
+         | 'auto', notid
+         | 'bool', notid
+         | 'break', notid
+         | 'case', notid
+         | 'catch', notid
+         | 'char', notid
+         | 'char8_t', notid
+         | 'char16_t', notid
+         | 'char32_t', notid
+         | 'class', notid
+         | 'co_await', notid
+         | 'co_return', notid
+         | 'co_yield', notid
+         | 'concept', notid
+         | 'const', notid
+         | 'consteval', notid
+         | 'constexpr', notid
+         | 'constinit', notid
+         | 'const_cast', notid
+         | 'continue', notid
+         | 'decltype', notid
+         | '__decltype', notid
+         | 'default', notid
+         | 'delete', notid
+         | 'do', notid
+         | 'double', notid
+         | 'dynamic_cast', notid
+         | 'else', notid
+         | 'enum', notid
+         | 'explicit', notid
+         | 'export', notid
+         | 'extern', notid
+         | 'false', notid
+         | 'float', notid
+         | 'for', notid
+         | 'friend', notid
+         | 'goto', notid
+         | 'if', notid
+         | 'inline', notid
+         | 'int', notid
+         | 'long', notid
+         | 'mutable', notid
+         | 'namespace', notid
+         | 'new', notid
+         | 'noexcept', notid
+         | 'nullptr', notid
+         | 'operator', notid
+         | 'private', notid
+         | 'protected', notid
+         | 'public', notid
+         | 'register', notid
+         | 'reinterpret_cast', notid
+         | 'requires', notid
+         | 'return', notid
+         | 'short', notid
+         | 'signed', notid
+         | 'sizeof', notid
+         | 'static', notid
+         | 'static_assert', notid
+         | 'static_cast', notid
+         | 'struct', notid
+         | 'switch', notid
+         | 'template', notid
+         | 'this', notid
+         | 'thread_local', notid
+         | 'throw', notid
+         | 'true', notid
+         | 'try', notid
+         | 'typedef', notid
+         | 'typeid', notid
+         | 'typename', notid
+         | 'union', notid
+         | 'unsigned', notid
+         | 'using', notid
+         | 'virtual', notid
+         | 'void', notid
+         | 'volatile', notid
+         | 'wchar_t', notid
+         | 'while', notid
+         | '__attribute__', notid
+         | '__attribute', notid
+         | '__extension__', notid
+         | '__restrict', notid
+         | '__restrict__', notid
+         | '__inline', notid
+         | '__inline__', notid
+         | '__const', notid
+         | '__signed__', notid
+         | '__volatile__', notid
+         | '__typeof__', notid
+         | '__typeof', notid
+         | '__alignof__', notid
+         | '__int128', notid
+         | '__thread', notid
+         | '__asm__', notid
+         | 'asm', notid
+         | '__asm', notid
+         | '__builtin_va_arg', notid
+         | '__builtin_offsetof', notid.
+-notid = ~['A'-'Z';'a'-'z';'0'-'9';'_'].
+-idstart = ['A'-'Z';'a'-'z';'_'].
+-idchar = ['A'-'Z';'a'-'z';'0'-'9';'_'].
+
+-ALIGNAS = -'alignas', !idchar, ws.
+-ALIGNOF = -'alignof', !idchar, ws.
+AUTO = 'auto', !idchar, ws.
+BOOL = 'bool', !idchar, ws.
+-BREAK = -'break', !idchar, ws.
+-CASE = -'case', !idchar, ws.
+-CATCH = -'catch', !idchar, ws.
+CHAR = 'char', !idchar, ws.
+CHAR8_T = 'char8_t', !idchar, ws.
+CHAR16_T = 'char16_t', !idchar, ws.
+CHAR32_T = 'char32_t', !idchar, ws.
+CLASS = 'class', !idchar, ws.
+-CO_AWAIT = -'co_await', !idchar, ws.
+-CO_RETURN = -'co_return', !idchar, ws.
+-CO_YIELD = -'co_yield', !idchar, ws.
+-CONCEPT = -'concept', !idchar, ws.
+CONST = 'const', !idchar, ws.
+CONSTEVAL = 'consteval', !idchar, ws.
+CONSTEXPR = 'constexpr', !idchar, ws.
+CONSTINIT = 'constinit', !idchar, ws.
+CONST_CAST = 'const_cast', !idchar, ws.
+-CONTINUE = -'continue', !idchar, ws.
+-DECLTYPE = (-'decltype' | -'__decltype'), !idchar, ws.
+-DEFAULT = -'default', !idchar, ws.
+-DELETE = -'delete', !idchar, ws.
+-DO = -'do', !idchar, ws.
+DOUBLE = 'double', !idchar, ws.
+DYNAMIC_CAST = 'dynamic_cast', !idchar, ws.
+-ELSE = -'else', !idchar, ws.
+-ENUM = -'enum', !idchar, ws.
+EXPLICIT = 'explicit', !idchar, ws.
+EXPORT = 'export', !idchar, ws.
+EXTERN = 'extern', !idchar, ws.
+FALSE = 'false', !idchar, ws.
+FLOAT = 'float', !idchar, ws.
+-FOR = -'for', !idchar, ws.
+FRIEND = 'friend', !idchar, ws.
+-GOTO = -'goto', !idchar, ws.
+-IF = -'if', !idchar, ws.
+INLINE = 'inline', !idchar, ws.
+INT = 'int', !idchar, ws.
+LONG = 'long', !idchar, ws.
+MUTABLE = 'mutable', !idchar, ws.
+-NAMESPACE = -'namespace', !idchar, ws.
+-NEW = -'new', !idchar, ws.
+-NOEXCEPT = -'noexcept', !idchar, ws.
+NULLPTR = 'nullptr', !idchar, ws.
+-OPERATOR = -'operator', !idchar, ws.
+PRIVATE = 'private', !idchar, ws.
+PROTECTED = 'protected', !idchar, ws.
+PUBLIC = 'public', !idchar, ws.
+REGISTER = 'register', !idchar, ws.
+REINTERPRET_CAST = 'reinterpret_cast', !idchar, ws.
+-REQUIRES = -'requires', !idchar, ws.
+-RETURN = -'return', !idchar, ws.
+SHORT = 'short', !idchar, ws.
+SIGNED = 'signed', !idchar, ws.
+-SIZEOF = -'sizeof', !idchar, ws.
+STATIC = 'static', !idchar, ws.
+-STATIC_ASSERT = -'static_assert', !idchar, ws.
+STATIC_CAST = 'static_cast', !idchar, ws.
+STRUCT = 'struct', !idchar, ws.
+-SWITCH = -'switch', !idchar, ws.
+-TEMPLATE = -'template', !idchar, ws.
+THIS = 'this', !idchar, ws.
+THREAD_LOCAL = 'thread_local', !idchar, ws.
+-THROW = -'throw', !idchar, ws.
+TRUE = 'true', !idchar, ws.
+-TRY = -'try', !idchar, ws.
+TYPEDEF = 'typedef', !idchar, ws.
+-TYPEID = -'typeid', !idchar, ws.
+TYPENAME = 'typename', !idchar, ws.
+UNION = 'union', !idchar, ws.
+UNSIGNED = 'unsigned', !idchar, ws.
+-USING = -'using', !idchar, ws.
+VIRTUAL = 'virtual', !idchar, ws.
+VOID = 'void', !idchar, ws.
+VOLATILE = 'volatile', !idchar, ws.
+WCHAR_T = 'wchar_t', !idchar, ws.
+-WHILE = -'while', !idchar, ws.
+-ATTRIBUTE = (-'__attribute__' | -'__attribute'), !idchar, ws.
+-EXTENSION = -'__extension__', !idchar, ws.
+GNU_RESTRICT = ('__restrict__' | '__restrict'), !idchar, ws.
+GNU_INLINE = ('__inline__' | '__inline'), !idchar, ws.
+GNU_CONST = '__const', !idchar, ws.
+GNU_SIGNED = '__signed__', !idchar, ws.
+GNU_VOLATILE = '__volatile__', !idchar, ws.
+-GNU_TYPEOF = (-'__typeof__' | -'__typeof'), !idchar, ws.
+-GNU_ALIGNOF = -'__alignof__', !idchar, ws.
+INT128 = '__int128', !idchar, ws.
+THREAD = '__thread', !idchar, ws.
+-ASM = (-'__asm__' | -'asm'), !idchar, ws.
+-GNU_ASM = -'__asm', !idchar, ws.
+-BUILTIN_VA_ARG = -'__builtin_va_arg', !idchar, ws.
+-BUILTIN_OFFSETOF = -'__builtin_offsetof', !idchar, ws.
+
+{ Identifiers with a special meaning in some places, they are not keywords. }
+BUILTIN_TRAIT = ('__has_nothrow_assign'
+                 | '__has_nothrow_constructor'
+                 | '__has_nothrow_copy'
+                 | '__has_trivial_assign'
+                 | '__has_trivial_constructor'
+                 | '__has_trivial_copy'
+                 | '__has_trivial_destructor'
+                 | '__has_unique_object_representations'
+                 | '__has_virtual_destructor'
+                 | '__is_abstract'
+                 | '__is_aggregate'
+                 | '__is_arithmetic'
+                 | '__is_array'
+                 | '__is_assignable'
+                 | '__is_base_of'
+                 | '__is_bounded_array'
+                 | '__is_class'
+                 | '__is_compound'
+                 | '__is_const'
+                 | '__is_constructible'
+                 | '__is_convertible'
+                 | '__is_deducible'
+                 | '__is_destructible'
+                 | '__is_empty'
+                 | '__is_enum'
+                 | '__is_final'
+                 | '__is_floating_point'
+                 | '__is_function'
+                 | '__is_fundamental'
+                 | '__is_integral'
+                 | '__is_invocable'
+                 | '__is_layout_compatible'
+                 | '__is_literal_type'
+                 | '__is_lvalue_reference'
+                 | '__is_member_function_pointer'
+                 | '__is_member_object_pointer'
+                 | '__is_member_pointer'
+                 | '__is_nothrow_assignable'
+                 | '__is_nothrow_constructible'
+                 | '__is_nothrow_convertible'
+                 | '__is_nothrow_destructible'
+                 | '__is_nothrow_invocable'
+                 | '__is_object'
+                 | '__is_pod'
+                 | '__is_pointer'
+                 | '__is_pointer_interconvertible_base_of'
+                 | '__is_polymorphic'
+                 | '__is_reference'
+                 | '__is_rvalue_reference'
+                 | '__is_same'
+                 | '__is_same_as'
+                 | '__is_scalar'
+                 | '__is_scoped_enum'
+                 | '__is_signed'
+                 | '__is_standard_layout'
+                 | '__is_trivial'
+                 | '__is_trivially_assignable'
+                 | '__is_trivially_constructible'
+                 | '__is_trivially_copyable'
+                 | '__is_trivially_destructible'
+                 | '__is_unbounded_array'
+                 | '__is_union'
+                 | '__is_unsigned'
+                 | '__is_void'
+                 | '__is_volatile'
+                 | '__reference_constructs_from_temporary'
+                 | '__reference_converts_from_temporary'
+                 | '__array_rank'), !idchar, ws.
+BUILTIN_TYPE_TRAIT = ('__add_lvalue_reference'
+                      | '__add_pointer'
+                      | '__add_rvalue_reference'
+                      | '__decay'
+                      | '__remove_all_extents'
+                      | '__remove_cv'
+                      | '__remove_cvref'
+                      | '__remove_extent'
+                      | '__remove_pointer'
+                      | '__remove_reference'
+                      | '__underlying_type'), !idchar, ws.
+-BUILTIN_BIT_CAST = -'__builtin_bit_cast', !idchar, ws.
+OVERRIDE = 'override', !idchar, ws.
+FINAL = 'final', !idchar, ws.
+{ Generated part end. }

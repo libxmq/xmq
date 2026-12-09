@@ -413,6 +413,7 @@ translation_unit {
                                     ADD_ASSIGN = +=
                                     member_access {
                                         name = e
+                                        DOT  = .
                                         name = code
                                     }
                                 }
@@ -426,6 +427,7 @@ translation_unit {
                                 ADD_ASSIGN = +=
                                 member_access {
                                     name = e
+                                    DOT  = .
                                     name = code
                                 }
                             }

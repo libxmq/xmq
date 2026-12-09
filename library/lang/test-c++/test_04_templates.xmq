@@ -395,8 +395,10 @@ translation_unit {
                     member_access {
                         member_access {
                             name = e
+                            DOT  = .
                             name = value
                         }
+                        DOT  = .
                         name = value
                     }
                     EQUAL_SIGN = '='
@@ -420,8 +422,10 @@ translation_unit {
                         member_access {
                             member_access {
                                 name = e
+                                DOT  = .
                                 name = value
                             }
+                            DOT = .
                             template_id(name = convert)
                             {
                                 template_arguments {
@@ -499,6 +503,7 @@ translation_unit {
                                 PLUS = +
                                 member_access {
                                     name = bi
+                                    DOT  = .
                                     name = value
                                 }
                             }
@@ -506,8 +511,10 @@ translation_unit {
                             member_access {
                                 member_access {
                                     name = bb
+                                    DOT  = .
                                     name = value
                                 }
+                                DOT  = .
                                 name = value
                             }
                         }

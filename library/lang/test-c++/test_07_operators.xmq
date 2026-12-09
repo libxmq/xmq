@@ -589,6 +589,7 @@ translation_unit {
                                         ASTERISK = *
                                         name     = ptr
                                     }
+                                    DOT  = .
                                     name = count
                                 }
                                 arguments
@@ -633,6 +634,7 @@ translation_unit {
                 assignment {
                     member_access {
                         name = v
+                        DOT  = .
                         name = i
                     }
                     EQUAL_SIGN = '='
@@ -705,7 +707,7 @@ translation_unit {
                     primitive = char32_t
                 }
                 initializer {
-                    CHAR_LITERAL = Ux
+                    CHAR_LITERAL(prefix = U) = x
                 }
             }
             return {

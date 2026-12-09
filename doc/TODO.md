@@ -425,21 +425,28 @@ TypeScript:
 
 ## The C++ grammar: limitations
 
-`library/lang/c++.ixml` (with the cleanup `c++.xslq`) parses the `g++ -E` output of the
-programs in `library/lang/test-c++`, which use no system headers. Not done yet:
+`library/lang/c++.ixml` (with the cleanup `c++.xslq`) parses the programs in
+`library/lang/test-c++` and the `g++ -std=c++20 -E` output (GCC 14, libstdc++) of
+`<cstddef>`, `<initializer_list>`, `<new>`, `<cstdint>`, `<cstring>`, `<cstdlib>`,
+`<limits>`, `<type_traits>`, `<compare>`, `<utility>`, `<array>`, `<vector>` and `<string>`,
+without ambiguity. Not done yet:
 
-- **System headers are not tested.** A program that includes `<string>` or `<vector>`
-  brings libstdc++ with GNU builtins (eg `__is_same(T, U)`, `__builtin_*` calls with type
-  arguments), `__attribute__` in more places and much larger inputs. Try
-  `echo '#include <vector>' | g++ -E -x c++ - > v.ii; xmq ixml:lang/c++ v.ii`.
-- **Raw strings only without a delimiter:** `R"(...)"` works, `R"x(...)x"` does not,
-  since the end must repeat the delimiter. User defined literals (`10_km`), hex floats
-  (`0x1p3`) and digraphs are not supported.
+- **Slow on large inputs:** `<vector>` (26k lines) takes 100 s and `<string>` (32k lines)
+  120 s, the time grows faster than the size (`<utility>`, 6.7k lines, 21 s). Try
+  `echo '#include <string>' | g++ -std=c++20 -E -x c++ - > s.ii; time xmq ixml:lang/c++ s.ii`.
+- **Other headers are not tested,** eg `<map>`, `<memory>`, `<iostream>`, `<algorithm>`.
+- **Literals:** raw strings work only without a delimiter, `R"(...)"` but not
+  `R"x(...)x"`, since the end must repeat the delimiter. User defined literals work for
+  strings and chars (`"abc"sv`) but not for numbers (`10ms`, `1.5_km`), where the suffix
+  clashes with `10ul`. Hex floats (`0x1p3`) and digraphs are not supported.
 - **Guesses where the type of a name decides** (C++ knows it, the grammar does not):
   `T(x);` in a block is a call (C++: the declaration of x if T is a type),
   `Point q(r);` declares a function (right if r is a type), `int x(int(y));` gives the
   parameter the abstract type `int(y)` (C++: a parameter y of type int),
-  `Foo<N>` takes N as a type, `(T)(x)` is a cast and `a<b>>c` is `a < (b >> c)`.
+  `Foo<N>` takes N as a type, `(T)(x)` is a cast, `a<b>>c` is `a < (b >> c)`,
+  a template argument that can be a type is a type, so `F<bool(T::value)>` is a function
+  type (C++: a cast, since the dependent name T::value is not a type without typename),
+  and `f(T...)` is a pack expansion rather than C varargs without a comma.
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
 

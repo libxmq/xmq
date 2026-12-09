@@ -376,8 +376,10 @@ translation_unit {
                     member_access {
                         member_access {
                             name = w
+                            DOT  = .
                             name = inner
                         }
+                        DOT  = .
                         name = push
                     }
                     arguments {
@@ -399,8 +401,10 @@ translation_unit {
                     member_access {
                         member_access {
                             name = w
+                            DOT  = .
                             name = inner
                         }
+                        DOT  = .
                         name = each
                     }
                     arguments {

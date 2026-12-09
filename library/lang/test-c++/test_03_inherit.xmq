@@ -189,6 +189,7 @@ translation_unit {
                                     PLUS = +
                                     member_access {
                                         name = o
+                                        DOT  = .
                                         name = x
                                     }
                                 }
@@ -197,6 +198,7 @@ translation_unit {
                                     PLUS = +
                                     member_access {
                                         name = o
+                                        DOT  = .
                                         name = y
                                     }
                                 }
@@ -227,6 +229,7 @@ translation_unit {
                                 EQ_OP = '=='
                                 member_access {
                                     name = o
+                                    DOT  = .
                                     name = x
                                 }
                             }
@@ -236,6 +239,7 @@ translation_unit {
                                 EQ_OP = '=='
                                 member_access {
                                     name = o
+                                    DOT  = .
                                     name = y
                                 }
                             }
@@ -264,6 +268,7 @@ translation_unit {
                             ADD_ASSIGN = +=
                             member_access {
                                 name = o
+                                DOT  = .
                                 name = x
                             }
                         }
@@ -274,6 +279,7 @@ translation_unit {
                             ADD_ASSIGN = +=
                             member_access {
                                 name = o
+                                DOT  = .
                                 name = y
                             }
                         }
@@ -366,22 +372,26 @@ translation_unit {
                         additive {
                             member_access {
                                 name = a
+                                DOT  = .
                                 name = x
                             }
                             MINUS = -
                             member_access {
                                 name = b
+                                DOT  = .
                                 name = x
                             }
                         }
                         additive {
                             member_access {
                                 name = a
+                                DOT  = .
                                 name = y
                             }
                             MINUS = -
                             member_access {
                                 name = b
+                                DOT  = .
                                 name = y
                             }
                         }

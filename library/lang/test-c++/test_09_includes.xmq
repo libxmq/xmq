@@ -1,0 +1,2725 @@
+translation_unit {
+    namespace(name = std)
+    {
+        typedef(name = size_t)
+        {
+            type {
+                primitive = 'long unsigned int'
+            }
+        }
+        typedef(name = ptrdiff_t)
+        {
+            type {
+                primitive = 'long int'
+            }
+        }
+        typedef(name = nullptr_t)
+        {
+            type {
+                decltype_specifier {
+                    NULLPTR = nullptr
+                }
+            }
+        }
+        linkage_specification {
+            EXTERN         = extern
+            STRING_LITERAL = C++
+            function(name = __terminate)
+            {
+                gnu_attribute {
+                    attrpar = '__noreturn__, __always_inline__'
+                }
+                specifier = inline
+                type {
+                    primitive = void
+                }
+                noexcept
+                block {
+                    function(name = terminate)
+                    {
+                        type {
+                            primitive = void
+                        }
+                        noexcept
+                        gnu_attribute {
+                            attrpar = __noreturn__,__cold__
+                        }
+                    }
+                    expression_statement {
+                        call {
+                            name = terminate
+                            arguments
+                        }
+                    }
+                }
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        namespace(name = __cxx11)
+        {
+            inline
+            gnu_attribute {
+                attrpar = '__abi_tag__ "cxx11"'
+            }
+        }
+    }
+    namespace(name = __gnu_cxx)
+    {
+        namespace(name = __cxx11)
+        {
+            inline
+            gnu_attribute {
+                attrpar = '__abi_tag__ "cxx11"'
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        function(name = __is_constant_evaluated)
+        {
+            gnu_attribute {
+                attrpar = __always_inline__
+            }
+            specifier = constexpr
+            specifier = inline
+            type {
+                primitive = bool
+            }
+            noexcept
+            block {
+                return {
+                    call {
+                        name = __builtin_is_constant_evaluated
+                        arguments
+                    }
+                }
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        linkage_specification {
+            EXTERN         = extern
+            STRING_LITERAL = C++
+            function(name = __glibcxx_assert_fail)
+            {
+                gnu_attribute {
+                    attrpar = __noreturn__
+                }
+                type {
+                    primitive = void
+                }
+                parameter(name = __file)
+                {
+                    type {
+                        qualifier = const
+                        primitive = char
+                        pointer
+                    }
+                }
+                parameter(name = __line)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                parameter(name = __function)
+                {
+                    type {
+                        qualifier = const
+                        primitive = char
+                        pointer
+                    }
+                }
+                parameter(name = __condition)
+                {
+                    type {
+                        qualifier = const
+                        primitive = char
+                        pointer
+                    }
+                }
+                noexcept
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        function(name = __glibcxx_assert_fail)
+        {
+            gnu_attribute {
+                attrpar = '__always_inline__,__visibility__"default"'
+            }
+            specifier = inline
+            type {
+                primitive = void
+            }
+            block
+        }
+    }
+    namespace(name = __gnu_cxx)
+    {
+        typedef(name = __bfloat16_t)
+        {
+            type {
+                decltype_specifier {
+                    CONSTANT = 0.0bf16
+                }
+            }
+        }
+    }
+    typedef(name = ptrdiff_t)
+    {
+        type {
+            primitive = 'long int'
+        }
+    }
+    typedef(name = size_t)
+    {
+        type {
+            primitive = 'long unsigned int'
+        }
+    }
+    struct {
+        body {
+            variable(name = __max_align_ll)
+            {
+                type {
+                    primitive = 'long long'
+                }
+                gnu_attribute {
+                    attrpar = '__aligned____alignof__long long'
+                }
+            }
+            variable(name = __max_align_ld)
+            {
+                type {
+                    primitive = 'long double'
+                }
+                gnu_attribute {
+                    attrpar = '__aligned____alignof__long double'
+                }
+            }
+        }
+    }
+    typedef(name = max_align_t)
+    {
+        type {
+            struct {
+                body {
+                    variable(name = __max_align_ll)
+                    {
+                        type {
+                            primitive = 'long long'
+                        }
+                        gnu_attribute {
+                            attrpar = '__aligned____alignof__long long'
+                        }
+                    }
+                    variable(name = __max_align_ld)
+                    {
+                        type {
+                            primitive = 'long double'
+                        }
+                        gnu_attribute {
+                            attrpar = '__aligned____alignof__long double'
+                        }
+                    }
+                }
+            }
+        }
+    }
+    typedef(name = nullptr_t)
+    {
+        type {
+            decltype_specifier {
+                NULLPTR = nullptr
+            }
+        }
+    }
+    linkage_specification {
+        EXTERN         = extern
+        STRING_LITERAL = C++
+        namespace_body {
+            namespace(name = std)
+            {
+                using_declaration {
+                    name = ::max_align_t
+                }
+            }
+            namespace(name = std)
+            {
+                enum(name = byte)
+                {
+                    scoped
+                    base {
+                        primitive = 'unsigned char'
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    struct(name = __byte_operand)
+                    {
+                        body
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = bool
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = char
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'signed char'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'unsigned char'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = wchar_t
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = char8_t
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = char16_t
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = char32_t
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = short
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'unsigned short'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'unsigned int'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = long
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'unsigned long'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'long long'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    primitive = 'unsigned long long'
+                                }
+                            }
+                        }
+                        body {
+                            alias(name = __type)
+                            {
+                                type {
+                                    name = byte
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    qualifier = const
+                                    name      = _IntegerType
+                                }
+                            }
+                        }
+                        base {
+                            template_id(name = __byte_operand)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                        }
+                        body
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    qualifier = volatile
+                                    name      = _IntegerType
+                                }
+                            }
+                        }
+                        base {
+                            template_id(name = __byte_operand)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                        }
+                        body
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    struct {
+                        template_id(name = __byte_operand)
+                        {
+                            template_arguments {
+                                type {
+                                    qualifier = const
+                                    qualifier = volatile
+                                    name      = _IntegerType
+                                }
+                            }
+                        }
+                        base {
+                            template_id(name = __byte_operand)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                        }
+                        body
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    alias(name = __byte_op_t)
+                    {
+                        type {
+                            typename
+                            qualified_name {
+                                template_id(name = __byte_operand)
+                                {
+                                    template_arguments {
+                                        type {
+                                            name = _IntegerType
+                                        }
+                                    }
+                                }
+                                name = __type
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    function(name = operator<<)
+                    {
+                        attribute_specifier = __gnu__::__always_inline__
+                        specifier           = constexpr
+                        type {
+                            template_id(name = __byte_op_t)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                        }
+                        parameter(name = __b)
+                        {
+                            type {
+                                name = byte
+                            }
+                        }
+                        parameter(name = __shift)
+                        {
+                            type {
+                                name = _IntegerType
+                            }
+                        }
+                        noexcept
+                        block {
+                            return {
+                                cast {
+                                    name = byte
+                                    cast {
+                                        primitive = unsigned
+                                        primitive = char
+                                        shift {
+                                            cast {
+                                                primitive = unsigned
+                                                name      = __b
+                                            }
+                                            LEFT_OP = '<<'
+                                            name    = __shift
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    function(name = operator>>)
+                    {
+                        attribute_specifier = __gnu__::__always_inline__
+                        specifier           = constexpr
+                        type {
+                            template_id(name = __byte_op_t)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                        }
+                        parameter(name = __b)
+                        {
+                            type {
+                                name = byte
+                            }
+                        }
+                        parameter(name = __shift)
+                        {
+                            type {
+                                name = _IntegerType
+                            }
+                        }
+                        noexcept
+                        block {
+                            return {
+                                cast {
+                                    name = byte
+                                    cast {
+                                        primitive = unsigned
+                                        primitive = char
+                                        shift {
+                                            cast {
+                                                primitive = unsigned
+                                                name      = __b
+                                            }
+                                            RIGHT_OP = >>
+                                            name     = __shift
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator|)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            cast {
+                                name = byte
+                                cast {
+                                    primitive = unsigned
+                                    primitive = char
+                                    bitwise_or {
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __l
+                                        }
+                                        PIPE = |
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __r
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator&)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            cast {
+                                name = byte
+                                cast {
+                                    primitive = unsigned
+                                    primitive = char
+                                    bitwise_and {
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __l
+                                        }
+                                        AMPERSAND = '&'
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __r
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator^)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            cast {
+                                name = byte
+                                cast {
+                                    primitive = unsigned
+                                    primitive = char
+                                    bitwise_xor {
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __l
+                                        }
+                                        HAT = ^
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __r
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator~)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                    }
+                    parameter(name = __b)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            cast {
+                                name = byte
+                                cast {
+                                    primitive = unsigned
+                                    primitive = char
+                                    unary {
+                                        NEGATION = ~
+                                        cast {
+                                            primitive = unsigned
+                                            name      = __b
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    function(name = operator<<=)
+                    {
+                        attribute_specifier = __gnu__::__always_inline__
+                        specifier           = constexpr
+                        type {
+                            template_id(name = __byte_op_t)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                            reference
+                        }
+                        parameter(name = __b)
+                        {
+                            type {
+                                name = byte
+                                reference
+                            }
+                        }
+                        parameter(name = __shift)
+                        {
+                            type {
+                                name = _IntegerType
+                            }
+                        }
+                        noexcept
+                        block {
+                            return {
+                                assignment {
+                                    name       = __b
+                                    EQUAL_SIGN = '='
+                                    shift {
+                                        name    = __b
+                                        LEFT_OP = '<<'
+                                        name    = __shift
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    function(name = operator>>=)
+                    {
+                        attribute_specifier = __gnu__::__always_inline__
+                        specifier           = constexpr
+                        type {
+                            template_id(name = __byte_op_t)
+                            {
+                                template_arguments {
+                                    type {
+                                        name = _IntegerType
+                                    }
+                                }
+                            }
+                            reference
+                        }
+                        parameter(name = __b)
+                        {
+                            type {
+                                name = byte
+                                reference
+                            }
+                        }
+                        parameter(name = __shift)
+                        {
+                            type {
+                                name = _IntegerType
+                            }
+                        }
+                        noexcept
+                        block {
+                            return {
+                                assignment {
+                                    name       = __b
+                                    EQUAL_SIGN = '='
+                                    shift {
+                                        name     = __b
+                                        RIGHT_OP = >>
+                                        name     = __shift
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator|=)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                        reference
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                            reference
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            assignment {
+                                name       = __l
+                                EQUAL_SIGN = '='
+                                bitwise_or {
+                                    name = __l
+                                    PIPE = |
+                                    name = __r
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator&=)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                        reference
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                            reference
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            assignment {
+                                name       = __l
+                                EQUAL_SIGN = '='
+                                bitwise_and {
+                                    name      = __l
+                                    AMPERSAND = '&'
+                                    name      = __r
+                                }
+                            }
+                        }
+                    }
+                }
+                function(name = operator^=)
+                {
+                    attribute_specifier = __gnu__::__always_inline__
+                    specifier           = constexpr
+                    type {
+                        name = byte
+                        reference
+                    }
+                    parameter(name = __l)
+                    {
+                        type {
+                            name = byte
+                            reference
+                        }
+                    }
+                    parameter(name = __r)
+                    {
+                        type {
+                            name = byte
+                        }
+                    }
+                    noexcept
+                    block {
+                        return {
+                            assignment {
+                                name       = __l
+                                EQUAL_SIGN = '='
+                                bitwise_xor {
+                                    name = __l
+                                    HAT  = ^
+                                    name = __r
+                                }
+                            }
+                        }
+                    }
+                }
+                template {
+                    template_parameters {
+                        type_parameter(name = _IntegerType)
+                    }
+                    function(name = to_integer)
+                    {
+                        attribute_specifier = nodiscard,__gnu__::__always_inline__
+                        specifier           = constexpr
+                        type {
+                            name = _IntegerType
+                        }
+                        parameter(name = __b)
+                        {
+                            type {
+                                template_id(name = __byte_op_t)
+                                {
+                                    template_arguments {
+                                        type {
+                                            name = _IntegerType
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        noexcept
+                        block {
+                            return {
+                                call {
+                                    name = _IntegerType
+                                    arguments {
+                                        name = __b
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        gnu_attribute {
+            attrpar = '__visibility__ "default"'
+        }
+        template {
+            template_parameters {
+                type_parameter(name = _E)
+            }
+            class(name = initializer_list)
+            {
+                body {
+                    access = public
+                    typedef(name = value_type)
+                    {
+                        type {
+                            name = _E
+                        }
+                    }
+                    typedef(name = reference)
+                    {
+                        type {
+                            qualifier = const
+                            name      = _E
+                            reference
+                        }
+                    }
+                    typedef(name = const_reference)
+                    {
+                        type {
+                            qualifier = const
+                            name      = _E
+                            reference
+                        }
+                    }
+                    typedef(name = size_type)
+                    {
+                        type {
+                            name = size_t
+                        }
+                    }
+                    typedef(name = iterator)
+                    {
+                        type {
+                            qualifier = const
+                            name      = _E
+                            pointer
+                        }
+                    }
+                    typedef(name = const_iterator)
+                    {
+                        type {
+                            qualifier = const
+                            name      = _E
+                            pointer
+                        }
+                    }
+                    access = private
+                    variable(name = _M_array)
+                    {
+                        type {
+                            name = iterator
+                        }
+                    }
+                    variable(name = _M_len)
+                    {
+                        type {
+                            name = size_type
+                        }
+                    }
+                    function(name = initializer_list)
+                    {
+                        specifier = constexpr
+                        parameter(name = __a)
+                        {
+                            type {
+                                name = const_iterator
+                            }
+                        }
+                        parameter(name = __l)
+                        {
+                            type {
+                                name = size_type
+                            }
+                        }
+                        ctor_initializer {
+                            mem_initializer {
+                                name = _M_array
+                                arguments {
+                                    name = __a
+                                }
+                            }
+                            mem_initializer {
+                                name = _M_len
+                                arguments {
+                                    name = __l
+                                }
+                            }
+                        }
+                        block
+                    }
+                    access = public
+                    function(name = initializer_list)
+                    {
+                        specifier = constexpr
+                        noexcept
+                        ctor_initializer {
+                            mem_initializer {
+                                name = _M_array
+                                arguments {
+                                    CONSTANT = 0
+                                }
+                            }
+                            mem_initializer {
+                                name = _M_len
+                                arguments {
+                                    CONSTANT = 0
+                                }
+                            }
+                        }
+                        block
+                    }
+                    function(name = size)
+                    {
+                        specifier = constexpr
+                        type {
+                            name = size_type
+                        }
+                        qualifier = const
+                        noexcept
+                        block {
+                            return {
+                                name = _M_len
+                            }
+                        }
+                    }
+                    function(name = begin)
+                    {
+                        specifier = constexpr
+                        type {
+                            name = const_iterator
+                        }
+                        qualifier = const
+                        noexcept
+                        block {
+                            return {
+                                name = _M_array
+                            }
+                        }
+                    }
+                    function(name = end)
+                    {
+                        specifier = constexpr
+                        type {
+                            name = const_iterator
+                        }
+                        qualifier = const
+                        noexcept
+                        block {
+                            return {
+                                additive {
+                                    call {
+                                        name = begin
+                                        arguments
+                                    }
+                                    PLUS = +
+                                    call {
+                                        name = size
+                                        arguments
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        template {
+            template_parameters {
+                type_parameter(name = _Tp)
+            }
+            function(name = begin)
+            {
+                specifier = constexpr
+                type {
+                    qualifier = const
+                    name      = _Tp
+                    pointer
+                }
+                parameter(name = __ils)
+                {
+                    type {
+                        template_id(name = initializer_list)
+                        {
+                            template_arguments {
+                                type {
+                                    name = _Tp
+                                }
+                            }
+                        }
+                    }
+                }
+                noexcept
+                block {
+                    return {
+                        call {
+                            member_access {
+                                name = __ils
+                                DOT  = .
+                                name = begin
+                            }
+                            arguments
+                        }
+                    }
+                }
+            }
+        }
+        template {
+            template_parameters {
+                type_parameter(name = _Tp)
+            }
+            function(name = end)
+            {
+                specifier = constexpr
+                type {
+                    qualifier = const
+                    name      = _Tp
+                    pointer
+                }
+                parameter(name = __ils)
+                {
+                    type {
+                        template_id(name = initializer_list)
+                        {
+                            template_arguments {
+                                type {
+                                    name = _Tp
+                                }
+                            }
+                        }
+                    }
+                }
+                noexcept
+                block {
+                    return {
+                        call {
+                            member_access {
+                                name = __ils
+                                DOT  = .
+                                name = end
+                            }
+                            arguments
+                        }
+                    }
+                }
+            }
+        }
+    }
+    linkage_specification {
+        EXTERN         = extern
+        STRING_LITERAL = C++
+        namespace_body {
+            namespace(name = std)
+            {
+                gnu_attribute {
+                    attrpar = '__visibility__ "default"'
+                }
+                class(name = exception)
+                {
+                    body {
+                        access = public
+                        function(name = exception)
+                        {
+                            noexcept
+                            block
+                        }
+                        function(name = ~exception)
+                        {
+                            specifier = virtual
+                            noexcept
+                        }
+                        function(name = exception)
+                        {
+                            parameter {
+                                type {
+                                    qualifier = const
+                                    name      = exception
+                                    reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = operator=)
+                        {
+                            type {
+                                name = exception
+                                reference
+                            }
+                            parameter {
+                                type {
+                                    qualifier = const
+                                    name      = exception
+                                    reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = exception)
+                        {
+                            parameter {
+                                type {
+                                    name = exception
+                                    rvalue_reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = operator=)
+                        {
+                            type {
+                                name = exception
+                                reference
+                            }
+                            parameter {
+                                type {
+                                    name = exception
+                                    rvalue_reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = what)
+                        {
+                            specifier = virtual
+                            type {
+                                qualifier = const
+                                primitive = char
+                                pointer
+                            }
+                            qualifier = const
+                            noexcept
+                        }
+                    }
+                }
+            }
+        }
+    }
+    linkage_specification {
+        EXTERN         = extern
+        STRING_LITERAL = C++
+        namespace_body {
+            namespace(name = std)
+            {
+                class(name = bad_alloc)
+                {
+                    base {
+                        access = public
+                        name   = exception
+                    }
+                    body {
+                        access = public
+                        function(name = bad_alloc)
+                        {
+                            throw_specification
+                            block
+                        }
+                        function(name = bad_alloc)
+                        {
+                            parameter {
+                                type {
+                                    qualifier = const
+                                    name      = bad_alloc
+                                    reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = operator=)
+                        {
+                            type {
+                                name = bad_alloc
+                                reference
+                            }
+                            parameter {
+                                type {
+                                    qualifier = const
+                                    name      = bad_alloc
+                                    reference
+                                }
+                            }
+                            defaulted
+                        }
+                        function(name = ~bad_alloc)
+                        {
+                            specifier = virtual
+                            throw_specification
+                        }
+                        function(name = what)
+                        {
+                            specifier = virtual
+                            type {
+                                qualifier = const
+                                primitive = char
+                                pointer
+                            }
+                            qualifier = const
+                            throw_specification
+                        }
+                    }
+                }
+                class(name = bad_array_new_length)
+                {
+                    base {
+                        access = public
+                        name   = bad_alloc
+                    }
+                    body {
+                        access = public
+                        function(name = bad_array_new_length)
+                        {
+                            throw_specification
+                            block
+                        }
+                        function(name = ~bad_array_new_length)
+                        {
+                            specifier = virtual
+                            throw_specification
+                        }
+                        function(name = what)
+                        {
+                            specifier = virtual
+                            type {
+                                qualifier = const
+                                primitive = char
+                                pointer
+                            }
+                            qualifier = const
+                            throw_specification
+                        }
+                    }
+                }
+                enum(name = align_val_t)
+                {
+                    scoped
+                    base {
+                        name = size_t
+                    }
+                }
+                struct(name = nothrow_t)
+                {
+                    body {
+                        function(name = nothrow_t)
+                        {
+                            specifier = explicit
+                            defaulted
+                        }
+                    }
+                }
+                variable(name = nothrow)
+                {
+                    specifier = extern
+                    type {
+                        qualifier = const
+                        name      = nothrow_t
+                    }
+                }
+                typedef(name = new_handler)
+                {
+                    type {
+                        primitive = void
+                        declarator {
+                            parenthesized_declarator {
+                                pointer
+                                direct_declarator {
+                                    name = new_handler
+                                }
+                            }
+                            function_suffix
+                        }
+                    }
+                }
+                function(name = set_new_handler)
+                {
+                    type {
+                        name = new_handler
+                    }
+                    parameter {
+                        type {
+                            name = new_handler
+                        }
+                    }
+                    throw_specification
+                }
+                function(name = get_new_handler)
+                {
+                    type {
+                        name = new_handler
+                    }
+                    noexcept
+                }
+            }
+            function(name = 'operator new')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator new[]')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator new')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator new[]')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator new')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator new')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator new[]')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator new[]')
+            {
+                attribute_specifier = __nodiscard__
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = '__externally_visible__, __alloc_size__ 1, __malloc__'
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                parameter {
+                    type {
+                        qualifier = const
+                        name      = std::nothrow_t
+                        reference
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator delete[]')
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter {
+                    type {
+                        name = std::align_val_t
+                    }
+                }
+                noexcept
+                gnu_attribute {
+                    attrpar = __externally_visible__
+                }
+            }
+            function(name = 'operator new')
+            {
+                attribute_specifier = __nodiscard__
+                specifier           = inline
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter(name = __p)
+                {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                block {
+                    return {
+                        name = __p
+                    }
+                }
+            }
+            function(name = 'operator new[]')
+            {
+                attribute_specifier = __nodiscard__
+                specifier           = inline
+                type {
+                    primitive = void
+                    pointer
+                }
+                parameter {
+                    type {
+                        name = std::size_t
+                    }
+                }
+                parameter(name = __p)
+                {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                block {
+                    return {
+                        name = __p
+                    }
+                }
+            }
+            function(name = 'operator delete')
+            {
+                specifier = inline
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                block
+            }
+            function(name = 'operator delete[]')
+            {
+                specifier = inline
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                parameter {
+                    type {
+                        primitive = void
+                        pointer
+                    }
+                }
+                noexcept
+                block
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        template {
+            template_parameters {
+                type_parameter(name = _Tp)
+            }
+            function(name = launder)
+            {
+                attribute_specifier = nodiscard
+                specifier           = constexpr
+                type {
+                    name = _Tp
+                    pointer
+                }
+                parameter(name = __p)
+                {
+                    type {
+                        name = _Tp
+                        pointer
+                    }
+                }
+                noexcept
+                block {
+                    return {
+                        call {
+                            name = __builtin_launder
+                            arguments {
+                                name = __p
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        template {
+            template_parameters {
+                type_parameter(name = _Ret)
+                type_parameter(name = _Args)
+                {
+                    pack
+                }
+                parameter(name = _NE)
+                {
+                    type {
+                        primitive = bool
+                    }
+                }
+            }
+            function(name = launder)
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        name = _Ret
+                        abstract_declarator {
+                            direct_abstract_declarator {
+                                direct_abstract_declarator {
+                                    abstract_declarator {
+                                        pointer
+                                    }
+                                }
+                                function_suffix {
+                                    parameter {
+                                        type {
+                                            name = _Args
+                                        }
+                                        pack
+                                    }
+                                    noexcept {
+                                        name = _NE
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                deleted
+            }
+        }
+        template {
+            template_parameters {
+                type_parameter(name = _Ret)
+                type_parameter(name = _Args)
+                {
+                    pack
+                }
+                parameter(name = _NE)
+                {
+                    type {
+                        primitive = bool
+                    }
+                }
+            }
+            function(name = launder)
+            {
+                type {
+                    primitive = void
+                }
+                parameter {
+                    type {
+                        name = _Ret
+                        abstract_declarator {
+                            direct_abstract_declarator {
+                                direct_abstract_declarator {
+                                    abstract_declarator {
+                                        pointer
+                                    }
+                                }
+                                function_suffix {
+                                    parameter {
+                                        type {
+                                            name = _Args
+                                        }
+                                        pack
+                                    }
+                                    ELLIPSIS = ...
+                                    noexcept {
+                                        name = _NE
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                deleted
+            }
+        }
+        function(name = launder)
+        {
+            type {
+                primitive = void
+            }
+            parameter {
+                type {
+                    primitive = void
+                    pointer
+                }
+            }
+            deleted
+        }
+        function(name = launder)
+        {
+            type {
+                primitive = void
+            }
+            parameter {
+                type {
+                    qualifier = const
+                    primitive = void
+                    pointer
+                }
+            }
+            deleted
+        }
+        function(name = launder)
+        {
+            type {
+                primitive = void
+            }
+            parameter {
+                type {
+                    qualifier = volatile
+                    primitive = void
+                    pointer
+                }
+            }
+            deleted
+        }
+        function(name = launder)
+        {
+            type {
+                primitive = void
+            }
+            parameter {
+                type {
+                    qualifier = const
+                    qualifier = volatile
+                    primitive = void
+                    pointer
+                }
+            }
+            deleted
+        }
+        variable(name = hardware_destructive_interference_size)
+        {
+            specifier = inline
+            specifier = constexpr
+            type {
+                name = size_t
+            }
+            initializer {
+                CONSTANT = 64
+            }
+        }
+        variable(name = hardware_constructive_interference_size)
+        {
+            specifier = inline
+            specifier = constexpr
+            type {
+                name = size_t
+            }
+            initializer {
+                CONSTANT = 64
+            }
+        }
+    }
+    namespace(name = std)
+    {
+        struct(name = destroying_delete_t)
+        {
+            body {
+                function(name = destroying_delete_t)
+                {
+                    specifier = explicit
+                    defaulted
+                }
+            }
+        }
+        variable(name = destroying_delete)
+        {
+            specifier = inline
+            specifier = constexpr
+            type {
+                name = destroying_delete_t
+            }
+            initializer {
+                braced_init_list
+            }
+        }
+    }
+    template {
+        template_parameters {
+            type_parameter(name = T)
+        }
+        function(name = sum)
+        {
+            type {
+                name = T
+            }
+            parameter(name = values)
+            {
+                type {
+                    qualified_name {
+                        name = std
+                        template_id(name = initializer_list)
+                        {
+                            template_arguments {
+                                type {
+                                    name = T
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            block {
+                variable(name = total)
+                {
+                    type {
+                        name = T
+                    }
+                    initializer {
+                        braced_init_list
+                    }
+                }
+                range_for {
+                    variable(name = v)
+                    {
+                        type {
+                            qualifier = const
+                            name      = T
+                            reference
+                        }
+                        block {
+                            expression_statement {
+                                assignment {
+                                    name       = total
+                                    ADD_ASSIGN = +=
+                                    name       = v
+                                }
+                            }
+                        }
+                    }
+                    name = values
+                    block {
+                        expression_statement {
+                            assignment {
+                                name       = total
+                                ADD_ASSIGN = +=
+                                name       = v
+                            }
+                        }
+                    }
+                }
+                return {
+                    name = total
+                }
+            }
+        }
+    }
+    struct(name = Slot)
+    {
+        body {
+            variable(name = storage)
+            {
+                alignas {
+                    attrpar = int
+                }
+                type {
+                    name = std::byte
+                    array {
+                        sizeof {
+                            primitive = int
+                        }
+                    }
+                }
+            }
+            function(name = make)
+            {
+                type {
+                    primitive = int
+                    pointer
+                }
+                parameter(name = v)
+                {
+                    type {
+                        primitive = int
+                    }
+                }
+                block {
+                    return {
+                        new {
+                            placement {
+                                name = storage
+                            }
+                            new_type_id {
+                                type {
+                                    primitive = int
+                                }
+                            }
+                            arguments {
+                                name = v
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    function(name = main)
+    {
+        type {
+            primitive = int
+        }
+        block {
+            variable(name = n)
+            {
+                type {
+                    name = std::size_t
+                }
+                initializer {
+                    call {
+                        name = sum
+                        arguments {
+                            braced_init_list {
+                                CONSTANT = 1
+                                CONSTANT = 2
+                                CONSTANT = 3
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = s)
+            {
+                type {
+                    name = Slot
+                }
+            }
+            variable(name = p)
+            {
+                type {
+                    primitive = int
+                    pointer
+                }
+                initializer {
+                    call {
+                        member_access {
+                            name = s
+                            DOT  = .
+                            name = make
+                        }
+                        arguments {
+                            cpp_cast {
+                                STATIC_CAST = static_cast
+                                type {
+                                    primitive = int
+                                }
+                                name = n
+                            }
+                        }
+                    }
+                }
+            }
+            variable(name = b)
+            {
+                type {
+                    name = std::byte
+                }
+                initializer {
+                    bitwise_or {
+                        functional_cast {
+                            name = std::byte
+                            braced_init_list {
+                                CONSTANT = 0x0f
+                            }
+                        }
+                        PIPE = |
+                        functional_cast {
+                            name = std::byte
+                            braced_init_list {
+                                CONSTANT = 0xf0
+                            }
+                        }
+                    }
+                }
+            }
+            return {
+                additive {
+                    unary {
+                        ASTERISK = *
+                        name     = p
+                    }
+                    PLUS = +
+                    call {
+                        qualified_name {
+                            name = std
+                            template_id(name = to_integer)
+                            {
+                                template_arguments {
+                                    type {
+                                        primitive = int
+                                    }
+                                }
+                            }
+                        }
+                        arguments {
+                            name = b
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

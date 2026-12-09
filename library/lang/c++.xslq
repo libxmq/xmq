@@ -1,4 +1,4 @@
-/* v0a Cleanup after the ixml parse of C++ with c++.ixml, version v0a as the grammar.
+/* v0b Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    The grammar gives the expressions and statements their final shape, eg additive, call,
@@ -61,8 +61,25 @@ xsl:stylesheet(version   = 1.0
     {
         name {
             'operator'
+            // A word operator is separated by a space, eg operator new[].
+            xsl:if(test = "contains('abcdefghijklmnopqrstuvwxyz_', substring(operator_symbol, 1, 1))")
+            {
+                xsl:text = ' '
+            }
             xsl:value-of(select = operator_symbol)
         }
+    }
+    xsl:template(match = literal_operator_id)
+    {
+        name {
+            xsl:call-template(name = literal-operator-text)
+        }
+    }
+    // A literal operator, eg operator""sv.
+    xsl:template(name = literal-operator-text)
+    {
+        'operator""'
+        xsl:value-of(select = 'STRING_LITERAL/@suffix|IDENTIFIER')
     }
     xsl:template(match = destructor_name)
     {
@@ -88,7 +105,16 @@ xsl:stylesheet(version   = 1.0
                 xsl:when(test = self::operator_function_id)
                 {
                     'operator'
+                    // A word operator is separated by a space, eg operator new[].
+                    xsl:if(test = "contains('abcdefghijklmnopqrstuvwxyz_', substring(operator_symbol, 1, 1))")
+                    {
+                        xsl:text = ' '
+                    }
                     xsl:value-of(select = operator_symbol)
+                }
+                xsl:when(test = self::literal_operator_id)
+                {
+                    xsl:call-template(name = literal-operator-text)
                 }
                 xsl:when(test = self::destructor_name)
                 {
@@ -122,6 +148,11 @@ xsl:stylesheet(version   = 1.0
                 xsl:if(test = operator_function_id)
                 {
                     'operator'
+                    // A word operator is separated by a space, eg operator new[].
+                    xsl:if(test = "contains('abcdefghijklmnopqrstuvwxyz_', substring(operator_function_id/operator_symbol, 1, 1))")
+                    {
+                        xsl:text = ' '
+                    }
                     xsl:value-of(select = operator_function_id/operator_symbol)
                 }
                 xsl:text = '<'
@@ -522,7 +553,7 @@ xsl:stylesheet(version   = 1.0
                 xsl:apply-templates(select = abstract_declarator
                                     mode   = type)
             }
-            xsl:if(test = $spine/direct_declarator/ELLIPSIS|$d/ELLIPSIS)
+            xsl:if(test = '$spine/direct_declarator/ELLIPSIS|$d/ELLIPSIS|ELLIPSIS')
             {
                 pack
             }

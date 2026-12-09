@@ -265,6 +265,7 @@ translation_unit {
                         call {
                             member_access {
                                 name = p
+                                DOT  = .
                                 name = x
                             }
                             arguments
@@ -272,6 +273,7 @@ translation_unit {
                         call {
                             member_access {
                                 name = q
+                                DOT  = .
                                 name = y
                             }
                             arguments
@@ -283,6 +285,7 @@ translation_unit {
                 additive {
                     member_access {
                         name = pr
+                        DOT  = .
                         name = first
                     }
                     PLUS = +
