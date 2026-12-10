@@ -197,11 +197,12 @@ else
     echo "WARNING: build/libxmq_wasm/package not found, the playground cannot load libxmq, run make libxmq_wasm."
 fi
 
-mkdir -p build/web/ixml
-
-$XMQ web/ixml/index.htmq \
+# The ixml tutorial, its examples run the wasm libxmq like the playground.
+rm -rf build/web/ixml
+$XMQ web/ixml.htmq \
+     :replace-entity NAV --with-file=web/resources/nav.htmq \
      :replace-entity DATE "$TODAY" \
-     :to-html > build/web/ixml/index.html
+     :to-html > build/web/ixml.html
 
 $XMQ web/resources/languages.xmq :transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlanguages.xslq :to-html > build/web/languages.html
 

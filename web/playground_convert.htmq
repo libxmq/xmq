@@ -38,48 +38,25 @@ html(lang = en)
                     h2 = 'Convert xml, html, json, yaml and xmq'
                     p(class = lead) = 'Type or paste a document on the left, it is converted on the right as you type.
                                        The same as xmq car.xml :to-json on the command line.'
-                    div(class = buttons)
-                    {
-                        label {
-                            'From '
-                            select(id = from) {
-                                option(value = DETECT) = detect
-                                option(value = XMQ) = xmq
-                                option(value = HTMQ) = htmq
-                                option(value = XML) = xml
-                                option(value = HTML) = html
-                                option(value = JSON) = json
-                                option(value = YAML) = yaml
-                            }
-                        }
-                        label {
-                            ' to '
-                            select(id = to) {
-                                option(value = XMQ) = xmq
-                                option(value = HTMQ) = htmq
-                                option(value = XML) = xml
-                                option(value = HTML) = html
-                                option(value = JSON) = json
-                                option(value = YAML) = yaml
-                                option(value = CLINES) = clines
-                                option(value = TEXT) = text
-                            }
-                        }
-                        label {
-                            input(id   = compact
-                                  type = checkbox)
-                            ' compact'
-                        }
-                    }
                     div(class = 'demo split')
                     {
                         div {
-                            label(class = label
-                                  for   = input) {
+                            div(class = label) {
                                 b = input
                                 'editable'
+                                select(id         = from
+                                       aria-label = 'input format') {
+                                    option(value = DETECT) = detect
+                                    option(value = XMQ) = xmq
+                                    option(value = HTMQ) = htmq
+                                    option(value = XML) = xml
+                                    option(value = HTML) = html
+                                    option(value = JSON) = json
+                                    option(value = YAML) = yaml
+                                }
                             }
                             textarea(id         = input
+                                     aria-label = input
                                      spellcheck = false
                                      rows       = 16) = '<?xml version="1.0" encoding="UTF-8"?>
                                                         <!-- A car. -->
@@ -94,20 +71,24 @@ html(lang = en)
                                                         </car>'
                         }
                         div {
-                            label(class = label
-                                  for   = output) {
+                            div(class = label) {
                                 b(id = outname) = output.xmq
-                                'as you type'
+                                select(id         = to
+                                       aria-label = 'output format') {
+                                    option(value = XMQ) = xmq
+                                    option(value = XMQ_COMPACT) = xmq-compact
+                                    option(value = HTMQ) = htmq
+                                    option(value = HTMQ_COMPACT) = htmq-compact
+                                    option(value = XML) = xml
+                                    option(value = HTML) = html
+                                    option(value = JSON) = json
+                                    option(value = YAML) = yaml
+                                    option(value = CLINES) = clines
+                                    option(value = TEXT) = text
+                                }
                             }
                             div(id = output) = ''
                         }
-                    }
-                    p {
-                        'This page runs the C libxmq compiled to WebAssembly in your browser, the same parsers
-                         and printers as the xmq command line. It is downloaded when the page opens (1.3 MB,
-                         about 0.5 MB compressed) and cached by the browser. Nothing is sent to the server. Back to the '
-                        a(href = playground.html) = playground
-                        '.'
                     }
                     script(type = module) = '''import { playground } from "./resources/playground.js";
                                                

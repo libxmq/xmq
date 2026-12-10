@@ -1,0 +1,721 @@
+!DOCTYPE = html
+// The ixml tutorial, built into ixml.html. The examples are live through resources/playground.js.
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · ixml tutorial'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'A short tutorial on Invisible XML (ixml) with live examples that run xmq in your browser.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+        // The npm package libxmq (the C libxmq as wasm), served at libxmq/ (build_web.sh copies it).
+        script(type = importmap) = '{ "imports": { "libxmq": "./libxmq/esm/index.js" } }'
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            section(class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Invisible XML, a short tutorial'
+                    p(class = lead) {
+                        'Invisible XML (ixml) describes the structure of a text with a grammar. A parser '
+                        'uses the grammar to turn the text into a tree: XML, or with xmq also xmq, json '
+                        'or yaml. The text can be anything with a structure: a date, a csv file, a log, '
+                        'a programming language.'
+                    }
+                    p {
+                        'The examples on this page are live: edit the grammar or the input and the tree '
+                        'below them changes as you type. They run xmq in your browser, the C libxmq '
+                        'compiled to WebAssembly, which is downloaded when the page opens (1.3 MB, about '
+                        '0.5 MB compressed) and cached by the browser. Nothing is sent to the server.'
+                    }
+                    p {
+                        'This page is a shorter take on the '
+                        a(href = https://homepages.cwi.nl/~steven/ixml/tutorial/tutorial.xhtml) = 'ixml tutorial'
+                        ' by Steven Pemberton, which goes further. The language is defined by the '
+                        a(href = https://invisiblexml.org/1.0/) = 'ixml specification'
+                        '.'
+                    }
+                    p {
+                        'xmq comes with a '
+                        a(href = library.html) = 'library'
+                        ' of ixml grammars, for csv, configuration files, programming languages and '
+                        'more, and of the xslq transforms that clean up their trees. Use one with eg '
+                        code = 'xmq ixml:data/csv data.csv'
+                        '.'
+                    }
+                }
+            }
+            section(class = 'band play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'A first grammar'
+                    p {
+                        'A grammar is a list of rules. A rule has a name, an '
+                        code = '='
+                        ' (or a '
+                        code = ':'
+                        '), one or more alternatives separated by '
+                        code = ';'
+                        ' (or '
+                        code = '|'
+                        '), and ends with a '
+                        code = '.'
+                        '. An alternative is a sequence of terms separated by commas. A term is either '
+                        'the name of a rule, a nonterminal, or a quoted string, a terminal, that must be '
+                        'in the input exactly as written.'
+                    }
+                    p {
+                        'The first rule describes the whole input. Every rule that is used becomes an '
+                        'element of the tree, and the characters it matched become its text.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 4) = "time = hour, ':', minute.
+                                                            hour = digit, digit.
+                                                            minute = digit, digit.
+                                                            digit = '0'; '1'; '2'; '3'; '4'; '5'; '6'; '7'; '8'; '9'."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "14:05"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'Change the input to '
+                        code = '14:5'
+                        ' or '
+                        code = '1405'
+                        '. When the text does not match the grammar the result is a document with '
+                        code = 'ixml:state="failed"'
+                        ' that tells where the parse stopped and what was expected there.'
+                    }
+                }
+            }
+            section(class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Hiding elements and characters'
+                    p {
+                        'The tree above has an element for every digit, and the colon is text between '
+                        'the hour and the minute. A '
+                        code = '-'
+                        ' before the name of a rule, where it is defined, hides the element of the rule '
+                        'everywhere, its text stays. A '
+                        code = '-'
+                        ' before a terminal drops the characters from the tree. A '
+                        code = '-'
+                        ' before a nonterminal in an alternative hides that use of the rule only.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 4) = "time = hour, -':', minute.
+                                                            hour = digit, digit.
+                                                            minute = digit, digit.
+                                                            -digit = '0'; '1'; '2'; '3'; '4'; '5'; '6'; '7'; '8'; '9'."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "14:05"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'Try '
+                        code = '-hour = digit, digit.'
+                        ' or '
+                        code = "time = -hour, -':', minute."
+                        ' instead.'
+                    }
+                }
+            }
+            section(class = 'band play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Attributes and character sets'
+                    p {
+                        'A '
+                        code = '@'
+                        ' makes a rule, or one use of it, an attribute instead of an element. The value '
+                        'of an attribute is the text it matched, without structure.'
+                    }
+                    p {
+                        'Listing every digit is tedious. A character set in brackets matches one '
+                        'character: '
+                        code = "['0'-'9']"
+                        ' is the range of the digits, '
+                        code = "['+-']"
+                        ' matches a plus or a minus, and the two can be combined, '
+                        code = "['0'-'9'; 'a'-'f']"
+                        '.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 4) = "time = @hour, -':', @minute.
+                                                            hour = d, d.
+                                                            minute = d, d.
+                                                            -d = ['0'-'9']."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "14:05"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                }
+            }
+            section(class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Repetition and options'
+                    p {
+                        'A term followed by '
+                        code = '+'
+                        ' occurs one or more times, by '
+                        code = '*'
+                        ' zero or more times, and by '
+                        code = '?'
+                        ' it is optional. Parentheses group terms. '
+                        code = 'a++b'
+                        ' is one or more '
+                        code = 'a'
+                        ' separated by '
+                        code = 'b'
+                        ', and '
+                        code = 'a**b'
+                        ' is the same but also allows none.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 2) = "numbers = number++(-',', -' '*).
+                                                            number = '-'?, ['0'-'9']+."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "1, -22,333"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'The separator here is a comma followed by any number of spaces, both dropped '
+                        'from the tree. Add a space before a comma and see where the parse fails, then '
+                        'allow it in the grammar.'
+                    }
+                }
+            }
+            section(class = 'band play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Lines and other characters'
+                    p {
+                        'A '
+                        code = '~'
+                        ' before a set matches any character that is not in the set, so '
+                        code = '~[#a]*'
+                        ' reads the rest of a line: '
+                        code = '#a'
+                        ' is the newline, a character given by its hexadecimal code. A set can also hold '
+                        'Unicode character classes: '
+                        code = '[L]'
+                        ' is any letter, '
+                        code = '[Nd]'
+                        ' any decimal digit, '
+                        code = '[Zs]'
+                        ' any space.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 4) = "config = line++-#a.
+                                                            line = key, -'=', value.
+                                                            key = [L]+.
+                                                            value = ~[#a]*."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 3) = "name=xmq
+                                                            version=4.2
+                                                            language=Svenska"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'The input must match up to its very end, so a newline after the last line is an '
+                        'error here. A file usually ends with a newline, allow it with '
+                        code = 'config = line++-#a, -#a?.'
+                    }
+                }
+            }
+            section(class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Ambiguity'
+                    p {
+                        'A grammar is ambiguous when a text can be parsed in more than one way. The '
+                        'parser then gives one of the trees and marks it with '
+                        code = 'ixml:state="ambiguous"'
+                        '. Here '
+                        code = '5-3-1'
+                        ' can be read as '
+                        code = '(5-3)-1'
+                        ' and as '
+                        code = '5-(3-1)'
+                        ', which are not the same number.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 2) = "expr = expr, '-', expr; n.
+                                                            -n = ['0'-'9']+."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "5-3-1"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'Write the rule so that only one reading is possible. A rule that starts with '
+                        'itself, left recursion, groups to the left, as subtraction should:'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 2) = "expr = expr, '-', n; n.
+                                                            -n = ['0'-'9']+."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "5-3-1"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                }
+            }
+            section(class = 'band play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Precedence'
+                    p {
+                        'The same idea gives the operators their precedence. A sum is made of products, '
+                        'so '
+                        code = '*'
+                        ' binds harder than '
+                        code = '+'
+                        '. The rules '
+                        code = 'sum'
+                        ' and '
+                        code = 'product'
+                        ' are hidden, so the tree has an '
+                        code = 'add'
+                        ' or a '
+                        code = 'mul'
+                        ' only where there is an operator.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 6) = "expr = sum.
+                                                            -sum = add; product.
+                                                            add = sum, -'+', product.
+                                                            -product = mul; number.
+                                                            mul = product, -'*', number.
+                                                            number = ['0'-'9']+."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "1+2*3+4"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                    p {
+                        'Add a rule for subtraction and division, or for numbers in parentheses.'
+                    }
+                }
+            }
+            section(class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Insertions and renaming'
+                    p {
+                        code = "+'text'"
+                        ' inserts text into the tree that is not in the input. '
+                        code = '>name'
+                        ' gives the element of one use of a rule another name, so one rule can serve '
+                        'several purposes, and '
+                        code = '^'
+                        ' shows the element of a use of a rule that is hidden where it is defined. '
+                        'Renaming comes with ixml 1.1.'
+                    }
+                    div(class = ixmlex)
+                    {
+                        div(class = 'demo split')
+                        {
+                            div {
+                                div(class = label) {
+                                    b = grammar.ixml
+                                    'editable'
+                                }
+                                textarea(class      = grammar
+                                         aria-label = grammar
+                                         spellcheck = false
+                                         rows       = 2) = "time = ^d>hour, -':', ^d>minute, +' UTC'.
+                                                            -d = ['0'-'9'], ['0'-'9']."
+                            }
+                            div {
+                                div(class = label) {
+                                    b = input.txt
+                                    'editable'
+                                }
+                                textarea(class      = input
+                                         aria-label = input
+                                         spellcheck = false
+                                         rows       = 2) = "14:05"
+                            }
+                        }
+                        div(class = demo)
+                        {
+                            div {
+                                div(class = label) {
+                                    b(class = outname) = output.xml
+                                    select(class      = to
+                                           aria-label = 'output format') {
+                                        option(value = XML) = xml
+                                        option(value = XMQ) = xmq
+                                        option(value = XMQ_COMPACT) = xmq-compact
+                                        option(value = JSON) = json
+                                        option(value = YAML) = yaml
+                                    }
+                                }
+                                div(class = output) = ''
+                            }
+                        }
+                    }
+                }
+            }
+            section(class = 'band play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'On the command line'
+                    p {
+                        'Save the grammar and the text in files and give both to xmq, the tree is '
+                        'printed as xmq, or as xml, json or yaml:'
+                    }
+                    pre(class = cook) = '''xmq time.ixml time.txt
+                                           xmq time.ixml time.txt :to-xml
+                                           xmq time.ixml time.txt :to-json
+                                           xmq ixml:data/csv data.csv :to-json'''
+                    p {
+                        code = 'ixml:data/csv'
+                        ' is a grammar from the '
+                        a(href = library.html) = 'library'
+                        ' of grammars and transforms. The '
+                        a(href = playground_ixml.html) = 'playground'
+                        ' has a page for ixml with room for larger grammars, and the '
+                        a(href = https://homepages.cwi.nl/~steven/ixml/tutorial/tutorial.xhtml) = 'ixml tutorial'
+                        ' goes on with more of the language.'
+                    }
+                }
+            }
+            script(type = module) = '''import { ixmlExamples } from "./resources/playground.js";
+                                       ixmlExamples();'''
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

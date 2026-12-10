@@ -38,66 +38,52 @@ html(lang = en)
                     h2 = 'Parse any text with Invisible XML'
                     p(class = lead) = 'Write an ixml grammar and some text, the text is parsed with the grammar as you type
                                        and the tree is shown as xmq, xml, json... The same as xmq expr.ixml input.txt on the command line.'
-                    div(class = buttons)
+                    div(class = demo)
                     {
-                        label {
-                            'Show as '
-                            select(id = to) {
-                                option(value = XMQ) = xmq
-                                option(value = HTMQ) = htmq
-                                option(value = XML) = xml
-                                option(value = HTML) = html
-                                option(value = JSON) = json
-                                option(value = YAML) = yaml
-                                option(value = CLINES) = clines
-                                option(value = TEXT) = text
+                        div {
+                            div(class = label) {
+                                b = grammar.ixml
+                                'editable'
                             }
+                            textarea(id         = grammar
+                                     aria-label = grammar.ixml
+                                     spellcheck = false
+                                     rows       = 6) = "expr = term++-'+'.
+                                                       term = factor++-'*'.
+                                                       factor = [N]+."
                         }
-                        label {
-                            input(id   = compact
-                                  type = checkbox)
-                            ' compact'
-                        }
-                    }
-                    div {
-                        label(class = label
-                              for   = grammar) {
-                            b = grammar.ixml
-                            'editable'
-                        }
-                        textarea(id         = grammar
-                                 spellcheck = false
-                                 rows       = 6) = "expr = term++-'+'.
-                                                   term = factor++-'*'.
-                                                   factor = [N]+."
                     }
                     div(class = 'demo split')
                     {
                         div {
-                            label(class = label
-                                  for   = input) {
+                            div(class = label) {
                                 b = input.txt
                                 'editable'
                             }
                             textarea(id         = input
+                                     aria-label = input.txt
                                      spellcheck = false
                                      rows       = 6) = "1+23*4"
                         }
                         div {
-                            label(class = label
-                                  for   = output) {
+                            div(class = label) {
                                 b(id = outname) = output.xmq
-                                'as you type'
+                                select(id         = to
+                                       aria-label = 'output format') {
+                                    option(value = XMQ) = xmq
+                                    option(value = XMQ_COMPACT) = xmq-compact
+                                    option(value = HTMQ) = htmq
+                                    option(value = HTMQ_COMPACT) = htmq-compact
+                                    option(value = XML) = xml
+                                    option(value = HTML) = html
+                                    option(value = JSON) = json
+                                    option(value = YAML) = yaml
+                                    option(value = CLINES) = clines
+                                    option(value = TEXT) = text
+                                }
                             }
                             div(id = output) = ''
                         }
-                    }
-                    p {
-                        'This page runs the C libxmq compiled to WebAssembly in your browser, the same parsers
-                         and printers as the xmq command line. It is downloaded when the page opens (1.3 MB,
-                         about 0.5 MB compressed) and cached by the browser. Nothing is sent to the server. Back to the '
-                        a(href = playground.html) = playground
-                        '.'
                     }
                     script(type = module) = '''import { playground } from "./resources/playground.js";
                                                

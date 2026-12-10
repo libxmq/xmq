@@ -289,6 +289,14 @@ h1.tagline em { font-style: normal; color: var(--accent); }
     align-items: baseline;
 }
 .demo .label b { color: var(--text); font-weight: 600; }
+.demo .label select {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    padding: 0 0.3rem;
+}
 
 /* All code, including the pre blocks rendered by xmq (class xmq_auto/xmq_light). */
 pre, .demo pre.xmq, pre.xmq {

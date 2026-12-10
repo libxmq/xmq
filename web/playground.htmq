@@ -44,16 +44,19 @@ html(lang = en)
                             h2 {
                                 a(href = playground_convert.html) = Convert
                             }
-                            p = 'Convert xml, html, json, yaml, clines and xmq into each other, pretty or compact,
-                                 as you type.'
+                            p = 'Convert xml, html, json, yaml and xmq into each other, pretty or compact.'
                         }
                         div(class = feature) {
                             span(class = icon) = '::='
                             h2 {
                                 a(href = playground_ixml.html) = 'Parse with ixml'
                             }
-                            p = 'Write an Invisible XML grammar and parse any text with it, see the tree as xmq,
-                                 xml or json.'
+                            p {
+                                'Write an Invisible XML grammar and parse any text with it, see the tree as xmq,
+                                 xml or json. New to ixml? Start with '
+                                a(href = ixml.html) = 'the tutorial'
+                                '.'
+                            }
                         }
                         div(class = feature) {
                             span(class = icon) = 'xsl'

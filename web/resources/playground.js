@@ -1,12 +1,24 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 //
 // The shared part of the playground pages (playground_convert.html, playground_ixml.html
-// and playground_xsl.html). They run the C libxmq compiled to WebAssembly, the npm package
+// and playground_xsl.html) and of the live examples of the ixml tutorial (ixml/index.html). They run the C libxmq compiled to WebAssembly, the npm package
 // libxmq, which the page imports through its importmap. libxmq is downloaded when the page
 // opens; it is the same url on every page, so the browser downloads it once and then
 // revalidates its cached copy.
 
 const $ = (id) => document.getElementById(id);
+
+let loading = null;
+
+/** Import and initialize libxmq once, every caller gets the same promise. */
+function loadLibxmq()
+{
+    if (loading === null)
+    {
+        loading = import("libxmq").then(async (x) => { await x.xmqInit(); return x; });
+    }
+    return loading;
+}
 
 /** Show a text (an error, or a format that is not colored) in the output element. */
 function showText(output, text, cls)
@@ -51,14 +63,18 @@ class Run
         return doc;
     }
 
-    /** Parse the text with the ixml grammar. */
+    /**
+     * Parse the text with the ixml grammar. When the text does not match the grammar the
+     * result is, as on the command line, a document with ixml:state="failed" that says why.
+     */
     parseIXML(text, grammarText)
     {
         const grammar = this.parse(grammarText, "IXML", "grammar.ixml");
         const doc = this.newDoc("input");
         if (!this.x.xmqParseBufferWithIXML(doc, text, grammar, 0))
         {
-            throw new Error(this.x.xmqDocError(doc) ?? "cannot parse the input with the grammar");
+            const e = this.x.xmqDocError(doc);
+            if (e) throw new Error(e);
         }
         return doc;
     }
@@ -87,9 +103,14 @@ class Run
     }
 }
 
-/** Print the document in the format (eg "XMQ" or "JSON") into the output element. */
-function print(x, doc, to, compact, output)
+/**
+ * Print the document into the output element in the format of an output select, eg "XMQ",
+ * "XMQ_COMPACT" or "JSON".
+ */
+function print(x, doc, format, output)
 {
+    const compact = format.endsWith("_COMPACT");
+    const to = format.replace("_COMPACT", "");
     const os = x.xmqNewOutputSettings();
     try
     {
@@ -117,10 +138,16 @@ function print(x, doc, to, compact, output)
     }
 }
 
+/** The name of the output for the value of an output select, eg output.xmq for XMQ_COMPACT. */
+function outName(format)
+{
+    return "output." + format.replace("_COMPACT", "").toLowerCase();
+}
+
 /**
  * Start a playground page. The page has the elements output, outname (the name of the
- * output, eg output.json), to (the output format) and compact. run(r) makes the document
- * to print with the Run r. The page is updated when one of the elements in watch changes.
+ * output, eg output.json) and to (the output select). run(r) makes the document to print
+ * with the Run r. The page is updated when one of the elements in watch changes.
  */
 export async function playground(run, watch)
 {
@@ -130,12 +157,12 @@ export async function playground(run, watch)
     function update()
     {
         const to = $("to").value;
-        $("outname").textContent = "output." + to.toLowerCase();
+        $("outname").textContent = outName(to);
         if (x === null) return;
         const r = new Run(x);
         try
         {
-            print(x, run(r), to, $("compact").checked, output);
+            print(x, run(r), to, output);
         }
         catch (e)
         {
@@ -149,7 +176,7 @@ export async function playground(run, watch)
         }
     }
 
-    for (const id of [...watch, "to", "compact"])
+    for (const id of [...watch, "to"])
     {
         const el = $(id);
         el.addEventListener(el.tagName === "TEXTAREA" ? "input" : "change", update);
@@ -158,14 +185,63 @@ export async function playground(run, watch)
     showText(output, "Loading libxmq...");
     try
     {
-        x = await import("libxmq");
-        await x.xmqInit();
+        x = await loadLibxmq();
     }
     catch (e)
     {
-        x = null;
         showText(output, "Cannot load libxmq: " + e, "jserror");
         return;
     }
     update();
+}
+
+/**
+ * Make every element with the class ixmlex a live example: its textarea.grammar and
+ * textarea.input are parsed as you type and the tree is printed into its div.output, in
+ * the format of its select.to, with the name of the output in its .outname.
+ */
+export async function ixmlExamples()
+{
+    const examples = [...document.querySelectorAll(".ixmlex")];
+    let x = null;
+
+    function update(ex)
+    {
+        const output = ex.querySelector(".output");
+        const to = ex.querySelector("select.to").value;
+        ex.querySelector(".outname").textContent = outName(to);
+        if (x === null) return;
+        const r = new Run(x);
+        try
+        {
+            const doc = r.parseIXML(ex.querySelector("textarea.input").value, ex.querySelector("textarea.grammar").value);
+            print(x, doc, to, output);
+        }
+        catch (e)
+        {
+            showText(output, String(e.message ?? e), "jserror");
+        }
+        finally
+        {
+            r.free();
+        }
+    }
+
+    for (const ex of examples)
+    {
+        for (const t of ex.querySelectorAll("textarea")) t.addEventListener("input", () => update(ex));
+        ex.querySelector("select.to").addEventListener("change", () => update(ex));
+        update(ex);
+        showText(ex.querySelector(".output"), "Loading libxmq...");
+    }
+    try
+    {
+        x = await loadLibxmq();
+    }
+    catch (e)
+    {
+        for (const ex of examples) showText(ex.querySelector(".output"), "Cannot load libxmq: " + e, "jserror");
+        return;
+    }
+    for (const ex of examples) update(ex);
 }
