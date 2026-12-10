@@ -1,0 +1,78 @@
+!DOCTYPE = html
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · examples'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'Real world xml, html and json files rendered as XMQ: maven pom, rss, svg, docx, odt, xsd, xslt, soap, saml and more.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            // ---------------------------------------------------------------- Examples
+            section(id    = examples
+                    class = 'band alt')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'What does it look like?'
+                    p(class = lead) = 'Real world files rendered as XMQ. Each page can also show the original.'
+                    ul(class = chips)
+                    {
+                        li { a(href = resources/index.htmq_xmq.html) = 'the front page as htmq' }
+                        li { a(href = resources/pom.xml_xmq.html) = 'maven pom' }
+                        li { a(href = resources/rss.xml_xmq.html) = 'rss feed' }
+                        li { a(href = resources/diagonal.svg_xmq.html) = svg }
+                        li { a(href = resources/ibmpcjr_cart.xml_xmq.html) = 'mame cart driver' }
+                        li { a(href = resources/android_layout_main.xml_xmq.html) = 'android layout' }
+                        li { a(href = resources/jabber.xml_xmq.html) = jabber }
+                        li { a(href = resources/docx_example.xml_xmq.html) = docx }
+                        li { a(href = resources/odt_example.xml_xmq.html) = odt }
+                        li { a(href = resources/instances.json_xmq.html) = json }
+                        li { a(href = resources/xsd_example.xsd_xmq.html) = 'xsd schema' }
+                        li { a(href = resources/todos.xslt_xmq.html) = 'xslt transform' }
+                        li { a(href = resources/soap_response.xml_xmq.html) = 'soap response' }
+                        li { a(href = resources/java_pojo.xml_xmq.html) = 'java pojo jackson' }
+                        li { a(href = resources/saml_idp_metadata.xml_xmq.html) = 'saml idp metadata' }
+                        li { a(href = resources/saml_authn_response.xml_xmq.html) = 'saml authn response' }
+                        li { a(href = resources/SEQLXML26.xml_xmq.html) = 'WIPO ST.26 sequence listing' }
+                        li { a(href = resources/thresholds.xml_xmq.html) = 'imagemagick thresholds' }
+                        li { a(href = resources/crazy.xml_xmq.html) = 'heartbeat cluster config' }
+                    }
+                    p {
+                        'Curious how XMQ compares? Read '
+                        a(href = languages.html) = 'an exposé of existing markup/data-storage/xml-shorthand languages'
+                        '.'
+                    }
+                }
+            }
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

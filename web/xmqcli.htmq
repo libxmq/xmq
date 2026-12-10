@@ -1,0 +1,177 @@
+!DOCTYPE = html
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · the command line'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'The xmq cookbook: convert, pretty print, query, transform and parse with ixml on the command line.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            // ---------------------------------------------------------------- Cookbook
+            section(id    = cookbook
+                    class = band)
+            {
+                div(class = wrap)
+                {
+                    h2 = 'The xmq cookbook'
+                    p(class = lead) = 'The xmq tool converts between XMQ/HTMQ and XML/HTML/JSON, syntax highlights and pretty prints,
+                                       applies XSLT transforms, replaces entities, writes raw text and more.
+                                       Click a topic to see the commands.'
+                    div(class = foldtools)
+                    {
+                        button(type    = button
+                               onclick = "siteFoldAll('cookbook', true);") = 'Open all'
+                        button(type    = button
+                               onclick = "siteFoldAll('cookbook', false);") = 'Close all'
+                    }
+                    details(class = fold
+                            open)
+                    {
+                        summary {
+                            h3 = 'Pretty print, page and browse'
+                            span(class = teaser) = 'Colors in the terminal, a built in pager, or your web browser.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                            pre(class = cook) = '''# Pretty print as xmq using colors on terminal
+                                                   xmq pom.xml
+                                                   xmq data.json
+                                                   xmq index.html
+                                                   cat rss.xml | xmq
+
+                                                   # Use the built in pager.
+                                                   xmq pom.xml pa
+                                                   cat data.json | xmq pa
+                                                   xmq index.html delete //script delete //style pa
+                                                   curl -s 'https://dummyjson.com/todos?limit=20' | xmq pa
+
+                                                   # View in your default browser.
+                                                   xmq docbook.xml br
+                                                   xmq data.json br
+                                                   curl https://slashdot.org | xmq delete //script delete //style br'''
+                            } }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'Convert between formats'
+                            span(class = teaser) = 'xmq, xml, html, json, compact xmq, clines and tex.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                            pre(class = cook) = '''# Convert to xmq and store in file
+                                                   xmq pom.xml > pom.xmq
+                                                   xmq data.json > data.xmq
+
+                                                   # Convert to xml, html or json
+                                                   xmq pom.xmq to-xml > pom.xml
+                                                   xmq data.xmq to-json > data.json
+                                                   xmq index.htmq to-html > index.html
+                                                   xmq rest.json to-xml > rest.xml
+
+                                                   # Print xmq compact form on a single line.
+                                                   xmq pom.xml to-xmq --compact
+
+                                                   # Print DOM as clines (eg. /html/body="Hello")
+                                                   # useful for feeding into grep and other shell tools.
+                                                   xmq pom.xml to-clines
+
+                                                   # Render content for tex typesetting.
+                                                   xmq input.xmq render-tex > input_as_tex.tex ; xelatex input_as_tex.tex'''
+                            } }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'Query and edit with XPath'
+                            span(class = teaser) = 'Select, delete and compose new documents.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                            pre(class = cook) = '''# List all hyperlinks (a elements with children) in a web page.
+                                                   xmq index.html select //a
+
+                                                   # List all href attributes in a web page.
+                                                   xmq page.html select //a/@href
+
+                                                   # Compose a new web page with all the images from the source html.
+                                                   # And immediately view it using your default browser.
+                                                   xmq page.html select //img add-root body add-root html to-html br
+
+                                                   # Compose a new DOM from xmq snippets and write the xml
+                                                   xmq -z add weight=2.5ton add speed=123km/h add-root car to-xml'''
+                            } }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'Templates and transforms'
+                            span(class = teaser) = 'Replace entities with text or DOM, apply xslq transforms.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                            pre(class = cook) = '''# Replace entities with strings, you can also use --with-text-file=abc
+                                                   # which inserts the content safely quoted, or as DOM --with-file=abc.xml
+                                                   # where the file abc.xml has to be parseable (XML/HTML/XMQ/HTMQ/JSON).
+                                                   xmq template.htmq replace-entity DATE 2024-01-11 render-html --theme=lightbg > page.html
+                                                   xmq test.htmq replace-entity INFO --with-file=data.json render-html --theme=lightbg > page.html
+
+                                                   # Apply an xslq transform to some json to generate a html page.
+                                                   xmq todos.json transform todos.xslq to-html > list.html
+
+                                                   # Apply an xslq transform to generate plain text, ie keep only the text nodes.
+                                                   xmq todos.json transform todosframed.xslq to-text > list.txt'''
+                            } }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'Parse any text with IXML'
+                            span(class = teaser) = 'Turn csv, logs or your own little language into a tree.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                            pre(class = cook) = '''# Parse any input with a suitable ixml grammar. Output xmq/xml/json etc.
+                                                   # Check https://invisiblexml.org
+                                                   xmq --ixml=grammars/core/tsv.ixml input.txt'''
+                            } }
+                        }
+                    }
+                }
+            }
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

@@ -129,12 +129,32 @@ $XMQ web/index.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
      :replace-entity DATE "$TODAY" \
      :replace-entity SHIPORDER_XML --with-text-file=web/resources/shiporder.xml \
-     :replace-entity SHIPORDER_JSON --with-text-file=build/web/resources/shiporder.json \
      :replace-entity SHIPORDER_XMQ --with-file=build/rendered_shiporder_xmq.xml \
-     :replace-entity SHIPORDER_COMPACT_XMQ --with-file=build/rendered_shiporder_compact_xmq.xml \
-     :replace-entity WEBCONFIG_XML --with-text-file=web/resources/webconfig.xml \
      :replace-entity WEBCONFIG_JSON --with-text-file=build/web/resources/webconfig.json \
      :replace-entity WEBCONFIG_XMQ --with-file=build/rendered_webconfig_xmq.xml \
+     :to-html > build/web/index.html
+
+# The command line page, the xmq cookbook.
+$XMQ web/xmqcli.htmq \
+     :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :replace-entity DATE "$TODAY" \
+     :to-html > build/web/xmqcli.html
+
+# The examples page, real world files rendered as xmq (made by example above).
+$XMQ web/examples.htmq \
+     :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :replace-entity DATE "$TODAY" \
+     :to-html > build/web/examples.html
+
+# The learn page, the examples of xmq that used to be the Learn section of the index.
+$XMQ web/learn.htmq \
+     :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :replace-entity DATE "$TODAY" \
+     :replace-entity SHIPORDER_XML --with-text-file=web/resources/shiporder.xml \
+     :replace-entity SHIPORDER_XMQ --with-file=build/rendered_shiporder_xmq.xml \
+     :replace-entity SHIPORDER_JSON --with-text-file=build/web/resources/shiporder.json \
+     :replace-entity SHIPORDER_COMPACT_XMQ --with-file=build/rendered_shiporder_compact_xmq.xml \
+     :replace-entity WEBCONFIG_XML --with-text-file=web/resources/webconfig.xml \
      :replace-entity CONFIG_XMQ --with-file=build/rendered_config_xmq.xml \
      :replace-entity CONFIG_COMPACT_XMQ --with-file=build/rendered_config_compact_xmq.xml \
      :replace-entity CONFIG_XML --with-text-file=build/config.xml \
@@ -166,7 +186,7 @@ $XMQ web/index.htmq \
      :replace-entity DTD_EXAMPLE_XML --with-text-file=web/resources/dtd_example.xml \
      :replace-entity XSD_EXAMPLE_XSQ --with-file=build/xsd_example_xsq.xml \
      :replace-entity XSD_EXAMPLE_XSD --with-text-file=web/resources/xsd_example.xsd \
-     :to-html > build/web/index.html
+     :to-html > build/web/learn.html
 
 # The page of the namespace https://libxmq.org/ns, as ns/index.html so that the uri works.
 mkdir -p build/web/ns
