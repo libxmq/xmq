@@ -399,7 +399,7 @@ static int xp3_fmt_parse_token(const uint32_t *c, size_t n, bool names, Xp3FmtTo
 
 // Numbers as digits ////////////////////////////////////////////////////////////////////
 
-/** Write the decimal digits of the unsigned value. */
+/** Write the decimal digits of the unsigned value, buf needs room for 21 bytes. */
 static void xp3_fmt_u64_digits(uint64_t v, char *buf)
 {
     char tmp[24];
@@ -1168,7 +1168,7 @@ char *xp3_format_number(Xp3FmtNumber value, const char *picture, const Xp3Decima
                 {
                     xp3_fmt_cp(&b, df->exponent_separator);
                     if (exponent < 0) xp3_fmt_cp(&b, df->minus_sign);
-                    char es[16];
+                    char es[24];
                     xp3_fmt_u64_digits((uint64_t)(exponent < 0 ? -(int64_t)exponent : exponent), es);
                     for (int i = (int)strlen(es); i < s->min_exp; i++) xp3_fmt_cp(&b, df->zero_digit);
                     for (char *p = es; *p; p++) xp3_fmt_cp(&b, df->zero_digit + (uint32_t)(*p - '0'));
@@ -1498,7 +1498,7 @@ static void xp3_fmt_put_timezone(Xp3FmtBuf *b, const Xp3DateTime *v, const Xp3Fm
     }
     else if (numeric) hour_width = digits <= 2 ? t.mandatory : (t.mandatory > 2 ? t.mandatory - 2 : 1);
     xp3_fmt_str(b, tz < 0 ? "-" : "+");
-    char hs[8];
+    char hs[24];
     xp3_fmt_u64_digits((uint64_t)hours, hs);
     for (int i = (int)strlen(hs); i < hour_width; i++) xp3_fmt_cp(b, zero);
     for (char *p = hs; *p; p++) xp3_fmt_cp(b, zero + (uint32_t)(*p - '0'));
