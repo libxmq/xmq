@@ -790,3 +790,13 @@ xmq :parse --clines c.txt :to-xml   # xmq: c.txt: no warning, no error
 
 Either implement the reading (the inverse of the clines printer) or refuse `--clines` and
 `XMQ_CONTENT_CLINES` as input with a clear message.
+
+## Pretty json lacks the space after the colon of a text with attributes
+
+The text of an element that also has attributes is printed as `"|":"d"`, the other members
+get `": "`:
+
+```sh
+printf 'a { b(c=1) = d }' > j.xmq
+xmq j.xmq :to-json --pretty   # ... "_c": "1", "|":"d" ...
+```
