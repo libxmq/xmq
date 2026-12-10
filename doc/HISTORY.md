@@ -357,3 +357,8 @@ that broke other declarations.
 
 libxmq.so exported 1788 symbols, the internal xml, yaep and helper functions included; it
 now exports the 155 functions of xmq.h (D77).
+
+## 2026-12-10: the colon command line (v3)
+
+Commands start with a colon and one registry, xmqcommands.xmq, drives checking, :help,
+:commands and :complete in C and Java; every use of the old syntax was converted; :parse.
