@@ -67,7 +67,7 @@ export function print(doc: XMQDoc, options: PrintOptions = {}): string
 }
 
 /**
- * Render a document as syntax colored xmq in html, like xmq FILE render-html --nostyle:
+ * Render a document as syntax colored xmq in html, like xmq FILE :render-html --nostyle:
  * the xmq that print gives (the same options), inside a `<pre class="xmq xmq_auto">`,
  * every part in an element of its kind, eg `<xmqEN>car</xmqEN>` for an element name,
  * `<xmqC>` a comment, `<xmqQ>` a quote. The colors come from the style sheet of
@@ -85,7 +85,7 @@ export function renderHtml(doc: XMQDoc, options: RenderHtmlOptions = {}): string
 }
 
 /**
- * The css of the html rendering, like xmq render-html --onlystyle: the colors of the
+ * The css of the html rendering, like xmq :render-html --onlystyle: the colors of the
  * theme for the dark and the light background, following the preference of the browser
  * (prefers-color-scheme) for the class xmq_auto, forced for xmq_dark and xmq_light. Put
  * it in a `<style>` element of the page that shows the result of renderHtml or
@@ -100,7 +100,7 @@ export function renderHtmlStyle(options: RenderHtmlOptions = {}): string
 }
 
 /**
- * Syntax color an xmq text without pretty printing it, like xmq FILE tokenize --type=html:
+ * Syntax color an xmq text without pretty printing it, like xmq FILE :tokenize --type=html:
  * the text exactly as it is (its whitespace, comments and quoting), every token in an
  * element of its kind inside a `<pre class="xmq xmq_auto">`, the same elements as
  * renderHtml. The colors come from the style sheet of renderHtmlStyle, add it once to the
@@ -119,7 +119,7 @@ export function tokenizeHtml(xmq: string, options: TokenizeHtmlOptions = {}): st
 /**
  * The tokens of an xmq text, for syntax coloring in an editor: every part of the text in
  * order, whitespace and comments included, with its kind and its position, the same
- * tokens as xmq FILE tokenize --type=debugtokens. The positions start and end are UTF-16
+ * tokens as xmq FILE :tokenize --type=debugtokens. The positions start and end are UTF-16
  * code units (string indexes), the positions of editors; line and column are those of the
  * error messages.
  * @param xmq The xmq text.
@@ -135,7 +135,7 @@ export function tokens(xmq: string, options: ParseOptions = {}): XMQToken[]
 
 /**
  * Convert a document to a javascript value with the json conventions of xmq, the value of
- * the json that xmq FILE to-json prints: eg car { model = Volvo year = 1999 } gives
+ * the json that xmq FILE :to-json prints: eg car { model = Volvo year = 1999 } gives
  * { _: "car", model: "Volvo", year: 1999 }. The root element name is "_", attributes are
  * "_name", repeated names get [n], text among elements is "|", a comment "//". Numbers
  * become numbers, true false null become booleans and null. Where xmq prints text that is

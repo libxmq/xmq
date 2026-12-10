@@ -5,7 +5,7 @@
 // (w = 1 FILE), and two mutations of each file inside an element (a character deleted, a
 // < inserted, at positions from a fixed seed), which exercise the rejections. Each text is
 // parsed by javascript and printed, pretty and compact, and compared with
-// xmq --xmq FILE.xmq to-xmq [--compact]: the same text, or the same error message.
+// xmq --xmq FILE.xmq :to-xmq [--compact]: the same text, or the same error message.
 // C parses a fragment with its xml parser (a port of libxml2) as a document with
 // no_cdata and no_blanks and adds its root element; javascript has the same parser,
 // ported. Every case is classified into OUTPUT/embedded_xml_results.txt:

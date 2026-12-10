@@ -2,7 +2,7 @@
 // Like the other parsers (tests/test_max_depth_parsers.sh) 10000 nested elements are
 // parsed into a document, 10001 are an error with the same message as the C xmq, and not a
 // stack overflow (node and the browsers have a much smaller stack than C and Java). The
-// 10000 nested elements also print as xmq, the same as xmq --xmq FILE to-xmq --indent=0
+// 10000 nested elements also print as xmq, the same as xmq --xmq FILE :to-xmq --indent=0
 // (with indentation the output is 400 MB), and convert to json like xmq --xmq FILE to-json.
 //   node tests/libxmq_lite/test_004_depth.mjs build/libxmq_lite/package OUTPUT_DIR
 // The xmq binary is $XMQ, default build/default/release/xmq.

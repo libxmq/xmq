@@ -7,10 +7,10 @@
 // of the BMP, and cdata sections (text in xmq).
 // A random document is written as xml (the text escaped as xml, the easiest way to write
 // any text), and C turns it into xmq in three ways: xmq --trim=none FILE.xml to-xmq,
-// xmq FILE.xml to-xmq (trimmed) and xmq --trim=none FILE.xml to-xmq --compact (the
+// xmq FILE.xml :to-xmq (trimmed) and xmq --trim=none FILE.xml :to-xmq --compact (the
 // escapes and compounds of the compact form). Every such xmq is printed by javascript,
-// print(parse(xmq), OPTIONS), and by C, xmq --xmq FILE.xmq to-xmq OPTIONS. Two option
-// sets render html instead, renderHtml against xmq --xmq FILE.xmq render-html --nostyle,
+// print(parse(xmq), OPTIONS), and by C, xmq --xmq FILE.xmq :to-xmq OPTIONS. Two option
+// sets render html instead, renderHtml against xmq --xmq FILE.xmq :render-html --nostyle,
 // also --compact (the escapes of html, the colored parts). Many cases are one document,
 // the children of the root element; when the document differs every case of it is
 // compared alone, to name the cases that differ. The cases are the same every run (a

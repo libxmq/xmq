@@ -156,7 +156,7 @@ html(lang = en)
                             &SHIPORDER_XMQ;
                         }
                     }
-                    p(class = lead) = 'XMQ also maps to JSON. Here is a config file in XMQ and the JSON from: xmq webconfig.xmq to-json'
+                    p(class = lead) = 'XMQ also maps to JSON. Here is a config file in XMQ and the JSON from: xmq webconfig.xmq :to-json'
                     div(class = 'demo split')
                     {
                         div {
@@ -168,7 +168,7 @@ html(lang = en)
                         div {
                             div(class = label) {
                                 b = webconfig.json
-                                'xmq webconfig.xmq to-json'
+                                'xmq webconfig.xmq :to-json'
                             }
                             pre(class = 'xmq xmq_light') = &WEBCONFIG_JSON;
                         }

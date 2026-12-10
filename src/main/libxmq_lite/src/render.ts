@@ -2,7 +2,7 @@
 
 /**
  * The html rendering: the xmq of a document, pretty printed and syntax colored in html, like
- * xmq FILE render-html (the setup of Java Cli.setupRender and C xmqSetupDefaultColors for
+ * xmq FILE :render-html (the setup of Java Cli.setupRender and C xmqSetupDefaultColors for
  * render-html).
  */
 

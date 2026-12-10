@@ -200,9 +200,9 @@ struct XMQCliCommand
     XMQDoc *node_doq; // Owns node_doc (replace-entity --with-file).
     char *content_buffer; // Owns content when it was read from a file (replace-entity --with-text-file).
     const char *in_format_name; // A dynamically named format based on an ixml+xslt combo.
-    // Such an format can be: xmq -f core:csv-comma input.csv to-json
-    // or                     xmq --format=core:csv-comma input.csv to-json
-    // or                     xmq -f measurement:metar input.metar transform view:metar
+    // Such an format can be: xmq -f core:csv-comma input.csv :to-json
+    // or                     xmq --format=core:csv-comma input.csv :to-json
+    // or                     xmq -f measurement:metar input.metar :transform view:metar
     XMQContentType in_format;
     XMQContentType out_format;
     XMQRenderFormat render_to;
@@ -2721,7 +2721,7 @@ static bool run_xmq(const char **args, const char *out_file)
 /** Write the trace of the ixml parse to the --traceixml file, as xml or json if the file
     ends with .xml or .json, else as xmq. With --traceixml=terminal the trace is saved in
     trace_grammar.xmq (after the grammar file name) and shown with
-    xmq trace_grammar.xmq transform xsl:xmq-utils/render-trace-to-terminal to-text
+    xmq trace_grammar.xmq :transform xsl:xmq-utils/render-trace-to-terminal :to-text
     With --traceixml=br it is rendered with render-trace-to-html into trace_grammar.html,
     which is opened in the browser. */
 void save_ixml_trace(XMQCliCommand *command)
@@ -5511,7 +5511,7 @@ DownloadStatus download(LibraryMode mode, const char *suffix, const char *file, 
     return DOWNLOAD_OK;
 }
 
-// The library index and xmq check-library / refresh-library ///////////////////////////
+// The library index and xmq :check-library / :refresh-library ///////////////////////////
 
 /* SHA-256 (FIPS 180-4), to compare library files with the sha256 in the library index. */
 typedef struct { uint32_t h[8]; uint64_t len; unsigned char buf[64]; size_t used; } Sha256;
@@ -5662,7 +5662,7 @@ static bool refresh_library_file(const char *path, const char *sha)
     return true;
 }
 
-/** xmq check-library and xmq refresh-library. The library index, library_url()/index.xmq, lists
+/** xmq :check-library and xmq :refresh-library. The library index, library_url()/index.xmq, lists
     every file of the library with its sha256 and modification time (made by
     scripts/build_library_index.sh). Each is compared with the file xmq uses (find_library_file):
     a file that is missing, or that differs and is older than the one on libxmq.org, is listed
@@ -5884,7 +5884,7 @@ static int compare_strings(const void *a, const void *b)
     return strcmp(*(const char * const *)a, *(const char * const *)b);
 }
 
-/** xmq list-library: every grammar and transform with its versions, sorted by name:
+/** xmq :list-library: every grammar and transform with its versions, sorted by name:
     ixml:data/csv v2abcd v1abc */
 static bool cmd_list_library()
 {
@@ -5927,7 +5927,7 @@ static bool cmd_list_library()
     return true;
 }
 
-/** xmq describe-library ixml:data/csv: the description (the first comment) and the versions. */
+/** xmq :describe-library ixml:data/csv: the description (the first comment) and the versions. */
 static bool cmd_describe_library(const char *name)
 {
     if (!name)

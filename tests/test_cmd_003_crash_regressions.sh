@@ -1,8 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Regression tests for crashes found in the xmq cli: replace without =, quote-c and
-# unquote-c without top level text, replace/replace-entity on an empty document, load
+# Regression tests for crashes found in the xmq cli: :replace without =, :quote-c and
+# :unquote-c without top level text, :replace/:replace-entity on an empty document, :load
 # without argument, and entity cycles and references in the printers.
 # Each case checks the exit code (a crash gives rc>=128) and the output.
 

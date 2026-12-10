@@ -31,7 +31,7 @@ else
 fi
 
 # The jvm prints its warnings on stdout, where they corrupt the output, eg in a pipe
-# xmqj a.xml to-json | xmqj ... a warning that the hsperfdata file is locked by another
+# xmqj a.xml :to-json | xmqj ... a warning that the hsperfdata file is locked by another
 # process. -XX:-UsePerfData skips that file (only used by monitoring tools like jstat) and
 # the jvm warnings are printed on stderr instead.
 "$javaexe" -XX:-UsePerfData -Xlog:disable -Xlog:all=warning:stderr -Dsun.misc.URLClassPath.disableJarChecking=true -ea $JAVA_OPTS --enable-preview -jar "$jarfile" $RUN_ARGS "$@"

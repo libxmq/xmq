@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 # tokenize --type=html/tex/terminal/debugtokens/debugcontent, run by both
 # make test (xmq) and make testj (xmqj). Regressions:
-#  - xmq -i 'content' tokenize tokenized a file named 'content' (C).
+#  - xmq -i 'content' :tokenize tokenized a file named 'content' (C).
 #  - an unclosed compound at the end of the input crashed (Java) and is
 #    reported where the input ends, like C.
 #  - a failed tokenize prints no tokens, only the error (Java).

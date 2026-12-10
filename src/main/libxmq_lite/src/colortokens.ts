@@ -2,7 +2,7 @@
 
 /**
  * Syntax coloring without pretty printing: the xmq text as it is, with every token wrapped
- * in the html of its color, like xmq FILE tokenize --type=html. A port of the Java
+ * in the html of its color, like xmq FILE :tokenize --type=html. A port of the Java
  * XMQParseIntoColoredTokens (the C tokenize_* callbacks of
  * xmqSetupParseCallbacksColorizeTokens), for html only.
  */

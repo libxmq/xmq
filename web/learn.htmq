@@ -100,9 +100,9 @@ html(lang = en)
                                  Set the environment variable XMQ_THEME=darkbg or XMQ_THEME=lightbg to match your background color or XMQ_THEME=mono for no color.'
                             p(class = cmd) { span(class = code) = 'xmq shiporder.xml browse' }
                             p = 'Use shell redirection to store the XMQ output in a file. (The to-xmq command is the default command and can be left out here.)'
-                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml to-xmq > test.xmq' }
+                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml :to-xmq > test.xmq' }
                             p = 'To convert the XMQ to XML:'
-                            p(class = cmd) { span(class = code) = 'xmq shiporder.xmq to-xml > test.xml' }
+                            p(class = cmd) { span(class = code) = 'xmq shiporder.xmq :to-xml > test.xml' }
                             div(class = 'demo split')
                             {
                                 div {
@@ -160,14 +160,14 @@ html(lang = en)
                             } }
                             p = 'Every xmq file can be printed in compact form on a single line where whitespace between tokens is minimized.'
                             div(class = 'demo wrapcode') { div {
-                                div(class = label) { b = 'xmq config.xmq to-xmq --compact' }
+                                div(class = label) { b = 'xmq config.xmq :to-xmq --compact' }
                                 &CONFIG_COMPACT_XMQ;
                             } }
                             p = 'The only permitted whitespace between tokens are space (ascii 32) and newlines (ascii 10 or 13 or 13 10).
                                  All other whitespace (including tabs) must be quoted. Let us take a look at shiporder in compact form.
                                  (Any linebreaks below are due to your browser.)'
                             div(class = 'demo wrapcode') { div {
-                                div(class = label) { b = 'xmq shiporder.xml to-xmq --compact' }
+                                div(class = label) { b = 'xmq shiporder.xml :to-xmq --compact' }
                                 &SHIPORDER_COMPACT_XMQ;
                             } }
                             p {
@@ -216,7 +216,7 @@ html(lang = en)
                             p = 'As you can see, XMQ can be trivial, which is nice for your first config file, but when your program
                                  grows in complexity, so can your config file. You do not have to convert your config
                                  file to xml, but if you want to then you can supply your implicit root (in this case myconf):'
-                            p(class = cmd) { span(class = code) = 'xmq --root=myconf config.xmq to-xml > config.xml' }
+                            p(class = cmd) { span(class = code) = 'xmq --root=myconf config.xmq :to-xml > config.xml' }
                             div(class = demo) { div {
                                 div(class = label) { b = config.xml }
                                 pre(class = 'xmq xmq_light') = &CONFIG_XML;
@@ -286,7 +286,7 @@ html(lang = en)
                             p = 'You can also see that the &nabla; was replaced with the actual ∇. This happened because
                                  it was character entity, which is just another kind of quote.
                                  If you want to preserve all whitespace and restore the html entities then do:'
-                            p(class = cmd) { span(class = code) = 'xmq --trim=none welcome_traveller.html to-htmq --escape-non-7bit' }
+                            p(class = cmd) { span(class = code) = 'xmq --trim=none welcome_traveller.html :to-htmq --escape-non-7bit' }
                             div(class = demo) { div {
                                 div(class = label) { b = 'welcome_traveller.htmq' 'untrimmed' }
                                 &WELCOME_TRAVELLER_BACK_NOTRIM_HTMQ;
@@ -307,7 +307,7 @@ html(lang = en)
                         div(class = body)
                         {
                             p = 'The opposite of xmq pretty printing is xmq compact printing with no indentation and no newlines:'
-                            p(class = cmd) { span(class = code) = 'xmq welcome_traveller.htmq to-htmq --compact' }
+                            p(class = cmd) { span(class = code) = 'xmq welcome_traveller.htmq :to-htmq --compact' }
                             div(class = 'demo wrapcode') { div {
                                 div(class = label) { b = 'compact htmq' }
                                 &WELCOME_TRAVELLER_HTMQ_COMPACT;
@@ -321,7 +321,7 @@ html(lang = en)
                                 div(class = label) { b = multi.xmq }
                                 &MULTI_XMQ;
                             } }
-                            p(class = cmd) { span(class = code) = 'xmq multi.xmq to-xmq --compact' }
+                            p(class = cmd) { span(class = code) = 'xmq multi.xmq :to-xmq --compact' }
                             div(class = 'demo wrapcode') { div {
                                 div(class = label) { b = 'compact xmq' }
                                 &MULTI_COMPACT_XMQ;
@@ -389,7 +389,7 @@ html(lang = en)
                         div(class = body)
                         {
                             p = 'The xmq tool is useful to decode large html pages. Let us assume that you downloaded a large html page: index.html'
-                            p(class = cmd) { span(class = code) = 'xmq index.html delete /html/head delete //style delete //script pager' }
+                            p(class = cmd) { span(class = code) = 'xmq index.html :delete /html/head :delete //style :delete //script :page' }
                             p = 'This command will delete the head node and all style and script nodes, before using the pager to show you the htmq.
                                  The argument to delete is an xpath expression.'
                             p {
@@ -412,7 +412,7 @@ html(lang = en)
                             p = 'We can use the xmq tool to convert shiporder to json.
                                  You can see that the xml element name is folded as the key "_":"shiporder" and
                                  attributes are folded as children prefixed with underscores.'
-                            p(class = cmd) { span(class = code) = 'xmq shiporder.xmq to-json | jq .' }
+                            p(class = cmd) { span(class = code) = 'xmq shiporder.xmq :to-json | jq .' }
                             div(class = demo) { div {
                                 div(class = label) { b = shiporder.json }
                                 pre(class = 'xmq xmq_light') = &SHIPORDER_JSON;
@@ -484,7 +484,7 @@ html(lang = en)
                                 a(href = resources/todos.xslt) = todos.xslt
                                 ').'
                             }
-                            p(class = cmd) { span(class = code) = 'xmq todos.json transform todos.xslq to-html > todos.html' }
+                            p(class = cmd) { span(class = code) = 'xmq todos.json :transform todos.xslq :to-html > todos.html' }
                             div(class = demo) { div {
                                 div(class = label) { b = todos.xslq }
                                 &TODOS_XSLQ;
@@ -505,7 +505,7 @@ html(lang = en)
                                 a(href = resources/todosframed.xslq) = todosframed.xslq
                                 '.'
                             }
-                            p(class = cmd) { span(class = code) = 'xmq todos.json transform todosframed.xslq to-text' }
+                            p(class = cmd) { span(class = code) = 'xmq todos.json :transform todosframed.xslq :to-text' }
                             div(class = demo) { div {
                                 div(class = label) { b = todosframed.xslq }
                                 &TODOSFRAMED_XSLQ;

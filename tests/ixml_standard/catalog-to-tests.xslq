@@ -1,5 +1,5 @@
 // Turn the ixml test suite catalogs into a plan for tests/test_ixml_standard.sh:
-//   xmq --trim=none test-catalog.xml transform --stringparam=catalog=/abs/test-catalog.xml catalog-to-tests.xslq to-text
+//   xmq --trim=none test-catalog.xml :transform --stringparam=catalog=/abs/test-catalog.xml catalog-to-tests.xslq :to-text
 // The catalogs that a catalog refers to (test-set-ref) are followed, in document order.
 // Every line of the plan is a call of a shell function, the arguments are shell quoted:
 //   catalog PATH                       a catalog starts

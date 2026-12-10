@@ -1,8 +1,8 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // Render documents as syntax colored html with libxmq-lite (renderHtml) and
-// compare with the C xmq: xmq --xmq FILE render-html OPTIONS. The documents are those of
+// compare with the C xmq: xmq --xmq FILE :render-html OPTIONS. The documents are those of
 // test_005_print (the xmq inputs) and of test_008_json (every html and xml file, turned
-// into xmq by C). Every document is rendered with each option set below (the render-html
+// into xmq by C). Every document is rendered with each option set below (the :render-html
 // options: --nostyle is the default of renderHtml, the page option is render-html without
 // it), and the style of renderHtmlStyle is compared with render-html --onlystyle for a few
 // themes. Every case is classified into OUTPUT/render_html_results.txt:

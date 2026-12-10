@@ -1,7 +1,7 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // The trimming of quotes and comments (trim.ts) against the C xmq itself: random quotes
 // and comments (fixed seed) plus hand picked cases are put in one xmq document, and
-// xmq tokenize --type=debugcontent must print the same content as the javascript trimming.
+// xmq :tokenize --type=debugcontent must print the same content as the javascript trimming.
 //   node tests/libxmq_lite/test_002_trim.mjs build/libxmq_lite/package OUTPUT_DIR
 // The xmq binary is $XMQ, default build/default/release/xmq.
 import { execFileSync } from "node:child_process";

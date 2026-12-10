@@ -1,7 +1,7 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // The tokens of xmq texts with libxmq-lite (tokens) against the C xmq: the
 // kind, the text (from the UTF-16 offsets start and end), the line and the column of every
-// token are written like xmq FILE tokenize --type=debugtokens writes them,
+// token are written like xmq FILE :tokenize --type=debugtokens writes them,
 // [kind "text" line:col], and compared with C. The texts are those of
 // test_013_tokenize_html: the xmq inputs, their first half (which ends in the middle of a
 // token or a body and exercises the errors), and the xmq that C prints for them, pretty
@@ -37,7 +37,7 @@ const results = [];
 const counts = {};
 const failures = [];
 
-/** The tokens as xmq tokenize --type=debugtokens prints them. */
+/** The tokens as xmq :tokenize --type=debugtokens prints them. */
 function debugtokens(text, list)
 {
     let s = "";

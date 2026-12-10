@@ -1,9 +1,9 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // Syntax color xmq texts without pretty printing with libxmq-lite (tokenizeHtml)
-// and compare with the C xmq: xmq FILE tokenize --type=html. The texts are the xmq inputs
+// and compare with the C xmq: xmq FILE :tokenize --type=html. The texts are the xmq inputs
 // (inputs.mjs), the first half of each of them, which ends in the middle of a token or a
 // body and exercises the errors, and the xmq that C prints for them, pretty and compact
-// (xmq FILE to-xmq and to-xmq --compact, which quote and escape in other ways). tokenize has no options in xmq, so the default colors
+// (xmq FILE :to-xmq and :to-xmq --compact, which quote and escape in other ways). :tokenize has no options in xmq, so the default colors
 // are compared here, the theme, bg, id and class options share their code with renderHtml
 // (test_012_render_html). Every case is classified into OUTPUT/tokenize_html_results.txt:
 //   SAME          the same html

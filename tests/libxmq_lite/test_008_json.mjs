@@ -1,6 +1,6 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 // Convert documents to javascript values with toJson of libxmq-lite and compare them
-// with the json of the C xmq: the text of xmq ... to-json is read into a value with
+// with the json of the C xmq: the text of xmq ... :to-json is read into a value with
 // read_c_json below and both values are compared (as JSON.stringify, the key order
 // included). The C text is not always strict json, read_c_json reads what C prints: the
 // escapes \a \v \xHH, the numbers that C accepts (eg 1.e5, -01, read as javascript reads
@@ -8,9 +8,9 @@
 // toJson gives: a "key":value pair at the top or in an array is an object { key: value },
 // several values at the top are an array.
 // The documents:
-//   xmq   the inputs of inputs.mjs parsed by parse, C: xmq --xmq FILE to-json
+//   xmq   the inputs of inputs.mjs parsed by parse, C: xmq --xmq FILE :to-json
 //   xml   every tracked .html, .htm and .xml file, turned into xmq by C (xmq FILE to-xmq),
-//         then like xmq, C: xmq --xmq FILE.xmq to-json
+//         then like xmq, C: xmq --xmq FILE.xmq :to-json
 // Every case is classified into OUTPUT/json_results.txt:
 //   SAME          the same value
 //   DIFF          a different value, see OUTPUT/json/*.c and *.js

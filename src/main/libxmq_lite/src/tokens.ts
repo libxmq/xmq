@@ -1,7 +1,7 @@
 /* libxmq - Copyright (C) 2025-2026 Fredrik Öhrström (spdx: MIT) */
 
 /**
- * The tokens of an xmq text as printed by xmq tokenize --type=debugtokens and
+ * The tokens of an xmq text as printed by xmq :tokenize --type=debugtokens and
  * --type=debugcontent: a port of the Java XMQParseIntoTokens.
  */
 
@@ -165,7 +165,7 @@ export class XMQParseIntoTokens extends XMQParser
 }
 
 /**
- * The token output of xmq tokenize --type=debugtokens or --type=debugcontent, with the
+ * The token output of xmq :tokenize --type=debugtokens or --type=debugcontent, with the
  * final newline that the command line prints.
  * @throws XMQParseError If the xmq cannot be parsed.
  */
@@ -177,7 +177,7 @@ export function tokenize(xmq: string, type: TokenizeType, source: string = "-"):
 }
 
 /**
- * The kind of a token, the names of xmq tokenize --type=debugtokens (the C token
+ * The kind of a token, the names of xmq :tokenize --type=debugtokens (the C token
  * callbacks). The value kinds tell where the text is: an element value (key = value), an
  * attribute value, or inside a compound value ( ... ). An embedded xml fragment (eg
  * <b>x</b>) is one token, embedded_xml.

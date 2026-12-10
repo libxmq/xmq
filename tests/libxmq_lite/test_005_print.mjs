@@ -1,5 +1,5 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
-// Parse xmq with libxmq-lite, print it again as xmq and compare the text with the C xmq: xmq --xmq FILE to-xmq OPTIONS. The inputs are
+// Parse xmq with libxmq-lite, print it again as xmq and compare the text with the C xmq: xmq --xmq FILE :to-xmq OPTIONS. The inputs are
 // those of inputs.mjs. Every input is printed with each option set below (the to-xmq
 // options of the command line), and every case is classified into
 // OUTPUT/print_results.txt:

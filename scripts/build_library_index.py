@@ -2,8 +2,8 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Make the versioned copies of the library grammars and stylesheets and write the library
-# index, index.xmq, used by xmq list-library, describe-library, check-library and
-# refresh-library.
+# index, index.xmq, used by xmq :list-library, :describe-library, :check-library and
+# :refresh-library.
 #
 # The first comment of an ixml grammar or xslq stylesheet has its version, a major number
 # and a minor letter (a=1 b=2 ... z=26), eg v2c is version 2.3.0. There is no patch number,

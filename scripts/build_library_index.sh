@@ -1,7 +1,7 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Write the library index, index.xmq, for xmq check-library and xmq refresh-library:
+# Write the library index, index.xmq, for xmq :check-library and xmq :refresh-library:
 # every grammar and stylesheet of the library (the files that install.sh installs)
 # with its size, sha256 and modification time (UTC):
 #
@@ -39,7 +39,7 @@ sha256()
 OUT="$OUTDIR/index.xmq"
 TMP="$OUT.tmp"
 {
-    echo "// The library index, made by scripts/build_library_index.sh, see xmq help check-library."
+    echo "// The library index, made by scripts/build_library_index.sh, see xmq :help check-library."
     echo "library {"
     (cd "$LIBRARY" && find . -name 'test-*' -prune -o -name 'c-tests' -prune -o -type f \
          \( -name '*.ixml' -o -name '*.xslq' -o -name '*.xml' -o -name '*.xmq' \) ! -name 'index.xmq' -print) |

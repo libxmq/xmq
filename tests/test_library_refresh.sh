@@ -1,7 +1,7 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Test xmq check-library, refresh-library, list-library and describe-library against a library
+# Test xmq :check-library, :refresh-library, :list-library and :describe-library against a library
 # served from a local directory (XMQ_LIBRARY_URL=file://...) with the versioned copies and the
 # index made by scripts/build_library_index.py.
 # HOME is a fresh directory, so the downloads go to OUTPUT/home/.local/share/xmq/library.

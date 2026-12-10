@@ -3,7 +3,7 @@
    The api of xmq.h as data, for the generator of the wasm wrapper (generate.mjs). The
    input is xmq.h preprocessed with gcc -E -C -dD (the comments are kept) and parsed with
    ixml:lang/c, like scripts/generate_xmq_h_api_doc.sh does for the C api page. The output
-   is turned into json with xmq to-json; an element with the attribute A is an array:
+   is turned into json with xmq :to-json; an element with the attribute A is an array:
 
    api {
        functions(A) { function { name ret doc params(A) { param { name type } } } }

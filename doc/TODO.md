@@ -468,7 +468,7 @@ cannot start other programs on windows: `invoke_shell`, `invoke_cmd` and `run_xm
   Skipped by `tests/test.sh` for `cmd_003_for_each`, `cmd_004_for_each_dot` and
   `cmd_005_for_each_dotdot`.
   ```sh
-  wine xmq.exe -i 'r{t{name=a}}' for-each /r/t --shell='echo ${name}'
+  wine xmq.exe -i 'r{t{name=a}}' :for-each /r/t --shell='echo ${name}'
   ```
 - **An external ixml engine** (`XMQ_IXML_ENGINE`, eg markup-blitz) prints
   `Invoke cmd not implemented on windows.` and exits. `tests/test_ixml_engine.sh` is
@@ -477,7 +477,7 @@ cannot start other programs on windows: `invoke_shell`, `invoke_cmd` and `run_xm
   printf 's: "a".' > g.ixml
   XMQ_IXML_ENGINE=markup-blitz wine xmq.exe g.ixml -i a
   ```
-- **--traceixml=terminal and --traceixml=br** run xmq again to render the trace, and print
+- **--traceixml=terminal and --traceixml=br** run xmq again to render the trace, and :print
   `xmq: running xmq again is not yet implemented on Windows.` The trace file is still
   written. Skipped in `tests/test_traceixml.sh`.
   ```sh

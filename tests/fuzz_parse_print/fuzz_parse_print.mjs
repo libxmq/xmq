@@ -6,7 +6,7 @@
 // entities, compounds, comments, pis, doctypes, several roots, and also mutations (some
 // inserted, deleted or duplicated characters) of the generated xmq and of the xmq inputs
 // of the test suite, so many cases are invalid. Every case is compared:
-//   C_JAVA        xmq and xmqj with --xmq FILE to-xml, and to-xmq with every option set
+//   C_JAVA        xmq and xmqj with --xmq FILE :to-xml, and :to-xmq with every option set
 //                 (also --compact): the same exit code, stdout and stderr.
 //   C_JS_PARSE    javascript parse: the same error message as C (xmq --xmq FILE to-xml),
 //                 or both accept it.
