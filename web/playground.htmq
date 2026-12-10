@@ -67,11 +67,6 @@ html(lang = en)
                                  print the result in any format.'
                         }
                     }
-                    p {
-                        'The pages use the npm package libxmq, see '
-                        a(href = typescript-api.html) = 'its TypeScript api'
-                        '.'
-                    }
                 }
             }
         }
