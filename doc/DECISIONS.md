@@ -483,3 +483,8 @@ adjacent errors merge). Output xmq:error in https://libxmq.org/ns, root ixml:sta
 
 With --ixml-all-parses or a cost tie the alternatives are the children of the element
 xmq:ambiguous in https://libxmq.org/ns (like xmq:error), not of an element AMBIGUOUS.
+
+## D99 2026-12-10 The colon command line replaces the old one without compatibility
+
+Commands start with a colon (doc/NEW_CLI_GRAMMAR.md). There is one grammar and one cli
+version, no --cli=v2/v3 and no legacy mode; every use of the old syntax is converted.

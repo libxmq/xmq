@@ -152,7 +152,15 @@ final class Cli
 
     void parse(String[] args) throws Exit
     {
-        String line = CliJoin.join(args);
+        String line;
+        try
+        {
+            line = CliJoin.join(args);
+        }
+        catch (CliJoin.BadArgument e)
+        {
+            throw fail("xmq: bad command line, " + e.getMessage() + "\nTry 'xmq --help' for more information");
+        }
         XmlDocument tree;
         try
         {

@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-09T19:15:37Z)
+library(created = 2026-12-10T07:44:24Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -4427,29 +4427,38 @@ library(created = 2026-12-09T19:15:37Z)
                         A narrow column S0, S1... before every token is a position, the Earley set of the
                         items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/xmqcli.ixml
-         size        = 5790
-         sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274
-         mtime       = 2026-12-07T13:42:30Z
-         version     = 2d
+         size        = 2624
+         sha256      = 2c80185c88e6c0bb5e52f7f0281ccf610e8590ce46b382e79375e18068cbe647
+         mtime       = 2026-12-10T07:36:59Z
+         version     = 3a
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT
 
+                          A command starts with a colon, eg :select, and its arguments and options
+                          follow until the next command. The grammar knows no command names, the
+                          command registry checks names, arguments and options afterwards, see
+                          doc/NEW_CLI_GRAMMAR.md.
+
                           The command line arguments (argv) are joined into a single line, which is
                           parsed with this grammar. The line starts with xmq, then every argument
-                          follows separated by a single space. An argument that is empty or contains
+                          follows separated by a single space. A value that is empty or contains
                           whitespace, quotes or backslashes is written inside double quotes, where
-                          " and \ are escaped with a backslash. For an option with a value,
-                          --name=value, only the value is quoted, eg --shell="echo \"${.}\"".
+                          " and \ are escaped with a backslash. Only the value part is quoted: for
+                          --name=value the value and for :name:resource the resource. The joiner
+                          refuses an argument that starts with a colon or a minus but is not a well
+                          formed command or option, so quoting never turns it into a value.
 
-                          Example: xmq --trim=none index.html delete //script select -c "//a[@x=1]" to-html
-                          gives:   xmq { option(name=trim value=none) file=index.html
+                          Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
+                          gives:   xmq { option(name=trim value=none) arg=index.html
                                          command(name=delete){arg='//script'}
-                                         command(name=select){option(name=compact) arg='//a[@x=1]'}
+                                         command(name=select){option(name=c) arg='//a[@x=1]'}
                                          command(name=to-html) }
 
-                          An argument never starts with a minus, to give an argument starting with a
-                          minus, use -- before it: select -x -- -x''')
+                          The options and arguments before the first command are the implicit parse
+                          of the input. A value never starts with a minus or a colon, except a single
+                          - (stdin). To give such a value, write -- before it: :select -- -x
+                          -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcli_v2.ixml
          size        = 5790
          sha256      = f21e6ef4a1de0db2afd16ee8f9ba1abc8a94829936104a338dd82e08752e7274
@@ -4570,4 +4579,70 @@ library(created = 2026-12-09T19:15:37Z)
 
                           An argument never starts with a minus, to give an argument starting with a
                           minus, use -- before it: select -x -- -x''')
+    file(path        = xmq-utils/xmqcli_v3.ixml
+         size        = 2624
+         sha256      = 2c80185c88e6c0bb5e52f7f0281ccf610e8590ce46b382e79375e18068cbe647
+         mtime       = 2026-12-10T07:40:01Z
+         version     = 3a
+         summary     = 'The xmq command line.'
+         description = '''The xmq command line.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          A command starts with a colon, eg :select, and its arguments and options
+                          follow until the next command. The grammar knows no command names, the
+                          command registry checks names, arguments and options afterwards, see
+                          doc/NEW_CLI_GRAMMAR.md.
+
+                          The command line arguments (argv) are joined into a single line, which is
+                          parsed with this grammar. The line starts with xmq, then every argument
+                          follows separated by a single space. A value that is empty or contains
+                          whitespace, quotes or backslashes is written inside double quotes, where
+                          " and \ are escaped with a backslash. Only the value part is quoted: for
+                          --name=value the value and for :name:resource the resource. The joiner
+                          refuses an argument that starts with a colon or a minus but is not a well
+                          formed command or option, so quoting never turns it into a value.
+
+                          Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
+                          gives:   xmq { option(name=trim value=none) arg=index.html
+                                         command(name=delete){arg='//script'}
+                                         command(name=select){option(name=c) arg='//a[@x=1]'}
+                                         command(name=to-html) }
+
+                          The options and arguments before the first command are the implicit parse
+                          of the input. A value never starts with a minus or a colon, except a single
+                          - (stdin). To give such a value, write -- before it: :select -- -x
+                          -i takes the next argument as it is, it is the content to parse.''')
+    file(path        = xmq-utils/xmqcli_v3a.ixml
+         size        = 2624
+         sha256      = 2c80185c88e6c0bb5e52f7f0281ccf610e8590ce46b382e79375e18068cbe647
+         mtime       = 2026-12-10T07:40:01Z
+         version     = 3a
+         summary     = 'The xmq command line.'
+         description = '''The xmq command line.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          A command starts with a colon, eg :select, and its arguments and options
+                          follow until the next command. The grammar knows no command names, the
+                          command registry checks names, arguments and options afterwards, see
+                          doc/NEW_CLI_GRAMMAR.md.
+
+                          The command line arguments (argv) are joined into a single line, which is
+                          parsed with this grammar. The line starts with xmq, then every argument
+                          follows separated by a single space. A value that is empty or contains
+                          whitespace, quotes or backslashes is written inside double quotes, where
+                          " and \ are escaped with a backslash. Only the value part is quoted: for
+                          --name=value the value and for :name:resource the resource. The joiner
+                          refuses an argument that starts with a colon or a minus but is not a well
+                          formed command or option, so quoting never turns it into a value.
+
+                          Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
+                          gives:   xmq { option(name=trim value=none) arg=index.html
+                                         command(name=delete){arg='//script'}
+                                         command(name=select){option(name=c) arg='//a[@x=1]'}
+                                         command(name=to-html) }
+
+                          The options and arguments before the first command are the implicit parse
+                          of the input. A value never starts with a minus or a colon, except a single
+                          - (stdin). To give such a value, write -- before it: :select -- -x
+                          -i takes the next argument as it is, it is the content to parse.''')
 }

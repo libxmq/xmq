@@ -6,8 +6,9 @@
 # For every case, the arguments are joined into a command line by the C
 # joiner (src/main/c/xmq-cli-join.h) and by the Java joiner
 # (org.libxmq.imp.CliJoin, if the jar is built), both must produce the
-# expected line. The line is then parsed with the grammar using the C ixml
-# engine and the parse tree must match the expected (compact xmq) tree.
+# expected line, or the same "error: ..." for an argument the joiners refuse.
+# The line is then parsed with the grammar using the C ixml engine and the
+# parse tree must match the expected (compact xmq) tree.
 #
 # Usage: tests/test_cli_grammar.sh [XMQ_BINARY] [OUTPUT_DIR] [--print]
 # With --print the results are printed instead of compared, useful when
@@ -37,7 +38,12 @@ check()
     local exp_tree="$2"
     shift 2
     local line=$("$OUTPUT/cli_join" "$@")
-    local tree=$("$PROG" --ixml=$GRAMMAR -i "$line" to-xmq --compact 2>&1)
+    # A joiner error has no tree.
+    local tree=""
+    if [ "${line#error: }" = "$line" ]
+    then
+        tree=$("$PROG" --ixml=$GRAMMAR -i "$line" to-xmq --compact 2>&1)
+    fi
     if [ -n "$PRINT" ]
     then
         printf 'check %q %q' "$line" "$tree"

@@ -6503,7 +6503,13 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
     // Remember if we have found a print/save/pager command.
     XMQCliCommand *output = NULL;
 
-    char *line = xmq_cli_join_argv(argc, argv);
+    char join_error[1024];
+    char *line = xmq_cli_join_argv(argc, argv, join_error, sizeof(join_error));
+    if (!line)
+    {
+        fprintf(stderr, "xmq: bad command line, %s\nTry 'xmq --help' for more information\n", join_error);
+        return false;
+    }
     verbose_("xmq=", "command line: %s", line);
 
     XMQReturnDoc rd = xmqNewDoc();

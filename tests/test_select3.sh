@@ -13,7 +13,7 @@
 #   $x
 #   => ERROR XPath error : XPST0008 the variable $x is not declared
 #
-# The result is xmq file select3 EXPR to-xmq --compact (one line). An expected result that
+# The result is xmq file select3 -- EXPR to-xmq --compact (one line). An expected result that
 # starts with ERROR is the message on stderr, and xmq must exit with 1. Empty lines and
 # lines starting with # between the cases are skipped. The implicit timezone is UTC (TZ).
 # Only run by the C test suite, xmqj does not have select3.
@@ -52,12 +52,12 @@ do
     COUNT=$((COUNT+1))
     if [[ "$EXPECTED" == ERROR* ]]
     then
-        GOT=$("$PROG" "$INPUT" select3 "$EXPR" to-xmq --compact 2>&1 >/dev/null)
+        GOT=$("$PROG" "$INPUT" select3 -- "$EXPR" to-xmq --compact 2>&1 >/dev/null)
         RC=$?
         GOT="ERROR $GOT"
         WANT_RC=1
     else
-        GOT=$("$PROG" "$INPUT" select3 "$EXPR" to-xmq --compact 2>&1)
+        GOT=$("$PROG" "$INPUT" select3 -- "$EXPR" to-xmq --compact 2>&1)
         RC=$?
         WANT_RC=0
     fi
