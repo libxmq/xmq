@@ -71,6 +71,7 @@ final class Cli
         // --use-is= --use-es= --use-et= --use-cr= --use-nl= of the render commands.
         String use_is, use_es, use_et, use_cr, use_nl;
         String tokenize_type;
+        Cli parse; // The settings of a later :parse.
         int with_file; // replace-entity --with-file (1) or --with-text-file (2)
         // transform: the compiled stylesheet and the --stringparam/--param values (xpath expressions).
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
@@ -199,21 +200,65 @@ final class Cli
             return;
         }
         for (CliNormalize.Part g : plan.globals) globalOption(g.name(), g.value());
-        for (CliNormalize.Cmd c : plan.cmds)
+        for (int i = 0; i < plan.cmds.size(); i++)
         {
-            if (c.def != null)
+            CliNormalize.Cmd c = plan.cmds.get(i);
+            if (!c.name.equals("parse"))
             {
                 command(c.name, c.resource, c.parts);
                 continue;
             }
-            // The parse of the input.
-            for (CliNormalize.Part p : c.parts)
+            if (i == 0)
             {
-                if (p.isArg()) in = p.value();
-                else if (p.name().equals("content")) { in_is_content = true; in = p.value(); }
-                else globalOption(p.name(), p.value());
+                // The first parse, implicit or explicit, is the input.
+                setupParse(c.parts);
+                continue;
+            }
+            // A later :parse replaces the document, it has its own parse settings.
+            Command pc = new Command();
+            pc.name = "parse";
+            pc.parse = new Cli();
+            pc.parse.setupParse(c.parts);
+            if (pc.parse.ixml_trace_file != null) throw fail("xmq: --traceixml in a later :parse is not implemented in xmqj yet");
+            commands.add(pc);
+        }
+    }
+
+    /** The input and the parse settings of a parse in the plan. */
+    void setupParse(List<CliNormalize.Part> parts) throws Exit
+    {
+        for (CliNormalize.Part p : parts)
+        {
+            if (p.isArg()) in = p.value();
+            else if (p.name().equals("content")) { in_is_content = true; in = p.value(); }
+            else globalOption(p.name(), p.value());
+        }
+    }
+
+    /** Parse the input of a later :parse, null when it could not be parsed. */
+    XmlDocument parseNow() throws Exit
+    {
+        String content = readInput();
+        IXMLAnalyzer ixml = null;
+        if (ixml_source != null)
+        {
+            try
+            {
+                ixml = IXMLAnalyzer.compileParser(ixml_source);
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
             }
         }
+        loaded_content = content;
+        return load(content, source(), ixml);
+    }
+
+    /** The name of the input in messages. */
+    String source()
+    {
+        return in == null || (!in_is_content && in.equals("-")) ? "stdin" : in_is_content ? "-i argument" : in;
     }
 
     // The value attribute, null if not present (an empty value is "").
@@ -463,6 +508,7 @@ final class Cli
         case "list-library" -> "XMQ_CLI_CMD_LIST_LIBRARY";
         case "describe-library" -> "XMQ_CLI_CMD_DESCRIBE_LIBRARY";
         case "load" -> "XMQ_CLI_CMD_LOAD";
+        case "parse" -> "XMQ_CLI_CMD_PARSE";
         case "no-output" -> "XMQ_CLI_CMD_NO_OUTPUT";
         case "pa" -> "XMQ_CLI_CMD_PAGER";
         case "page" -> "XMQ_CLI_CMD_PAGER";
@@ -505,6 +551,13 @@ final class Cli
     {
         return switch (cmd)
         {
+        case "XMQ_CLI_CMD_PARSE" ->
+            "Usage: xmq :parse [options] <file>|-|--content=<text>\n"
+            + "Parse the file, stdin (-) or the content, the result replaces the document. Without a\n"
+            + "file or content stdin is parsed. The options are those before the first command, eg\n"
+            + "--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\n"
+            + "be given to the first parse.\n"
+            + "Example: xmq :parse --trim=none --xml page.xml :select //a\n";
         case "XMQ_CLI_CMD_LOAD" ->
             "Usage: xmq <input> :load <file>\n"
             + "       xmq <input> :load --alias=WORK <file>\n"
@@ -935,7 +988,7 @@ final class Cli
         {
             content = new String(buf, start, stop - start, StandardCharsets.UTF_8);
         }
-        String source = in == null || (!in_is_content && in.equals("-")) ? "stdin" : in_is_content ? "-i argument" : in;
+        String source = source();
         loaded_content = content;
         // Like C, tokenize works on the content and nothing is loaded before it.
         for (Command c : commands)
@@ -953,6 +1006,15 @@ final class Cli
         {
             switch (c.name)
             {
+            case "parse" -> {
+                doc = c.parse.parseNow();
+                if (c.parse.ixml_failed) ixml_failed = true;
+                if (doc == null) throw new Exit(1);
+                content = c.parse.loaded_content;
+                loaded_content = content;
+                source = c.parse.source();
+                yaml_input = c.parse.yaml_input;
+            }
             case "delete" -> delete(doc, c.args.get(0));
             case "delete-entity" -> deleteEntity(doc, c.args.get(0));
             case "select" -> doc = select(doc, c.args.get(0));

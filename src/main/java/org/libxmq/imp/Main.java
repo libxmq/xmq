@@ -541,6 +541,7 @@ A command starts with a colon. Write -- before an argument that starts with a co
 To get help on the commands below: xmq :help <command>
 
 COMMANDS
+  :parse
   :add
   :add-root
   :browse :page

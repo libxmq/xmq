@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-10T10:01:29Z)
+library(created = 2026-12-10T11:23:34Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -4679,7 +4679,7 @@ library(created = 2026-12-10T10:01:29Z)
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcommands.xmq
-         size        = 18460
-         sha256      = d79902f8f50f2af3956d8e88c9b1d71d528ba3ff1cb655ecfc1b97eeefd266ec
-         mtime       = 2026-12-10T09:27:24Z)
+         size        = 18687
+         sha256      = 1a87f892c5bd0d462e630ab4dda3f1c76f94480ff1da67f0e6ee0795b921c29e
+         mtime       = 2026-12-10T11:19:59Z)
 }

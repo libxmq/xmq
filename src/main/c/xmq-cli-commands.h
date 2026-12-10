@@ -94,6 +94,9 @@ static const XMQCliArgumentDef xmq_cli_args_help[] = {
 static const XMQCliArgumentDef xmq_cli_args_describe_library[] = {
     { "name", "name", false },
 };
+static const XMQCliArgumentDef xmq_cli_args_parse[] = {
+    { "file", "file", true },
+};
 static const XMQCliArgumentDef xmq_cli_args_load[] = {
     { "file", "file", true },
 };
@@ -318,6 +321,8 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       NULL, 0, NULL, 0 },
     { "describe-library", NULL, "library", true, false, false, "Describe a grammar or transform of the library.",
       xmq_cli_args_describe_library, 1, NULL, 0 },
+    { "parse", NULL, "parse", false, false, false, "Parse a file, stdin (-) or --content, the result replaces the document.",
+      xmq_cli_args_parse, 1, NULL, 0 },
     { "load", NULL, "load", false, false, false, "Load a second document, stored under the alias or replacing the document.",
       xmq_cli_args_load, 1, xmq_cli_opts_load, 1 },
     { "to-xmq", NULL, "to", false, false, false, "Convert to xmq.",
@@ -399,6 +404,6 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
     { "unquote-c", NULL, "quote", false, false, false, "Unquote a C string.",
       NULL, 0, NULL, 0 },
 };
-#define XMQ_CLI_NUM_COMMANDS 45
+#define XMQ_CLI_NUM_COMMANDS 46
 
 #endif

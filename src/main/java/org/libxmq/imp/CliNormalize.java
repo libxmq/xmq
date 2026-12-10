@@ -143,6 +143,8 @@ final class CliNormalize
         Cmd parse = new Cmd("parse", null);
         List<String> args = new ArrayList<>();
         boolean has_content = false;
+        boolean later_parse_seen = false;
+        String first_parse_option = null; // The first parse option before the first command, as written.
         for (; k < top.size(); k++)
         {
             XMQElement n = top.get(k);
@@ -169,6 +171,7 @@ final class CliNormalize
                 if (has_content) throw new Bad("xmq: the content to parse is already given");
                 has_content = true;
             }
+            if (first_parse_option == null) first_parse_option = shown;
             parse.parts.add(new Part(false, o.name(), value));
         }
 
@@ -178,6 +181,11 @@ final class CliNormalize
         if (first != null && first.inputNone())
         {
             if (!args.isEmpty() || !parse.parts.isEmpty()) throw new Bad("xmq: :" + first.name() + " reads no input");
+        }
+        else if (first != null && first.name().equals("parse") && args.isEmpty())
+        {
+            // The explicit :parse is the first parse, its options come after it.
+            if (!parse.parts.isEmpty()) throw new Bad("xmq: " + first_parse_option + " must come after :parse");
         }
         else
         {
@@ -217,10 +225,19 @@ final class CliNormalize
             {
                 throw new Bad("xmq: :" + def.name() + " takes no resource, got :" + cname + ":" + resource);
             }
+            if (categoryIs(def, "tokenize") && later_parse_seen)
+            {
+                throw new Bad("xmq: :" + def.name() + " tokenizes the first input, it cannot come after a second :parse");
+            }
+            boolean is_parse = def.name().equals("parse");
+            // The options of :parse are the parse options.
+            Option[] options = is_parse ? XMQCliCommands.PARSE : def.options();
+            boolean later_parse = is_parse && !cmds.isEmpty();
             Cmd c = new Cmd(def.name(), def);
             c.resource = resource;
             cmds.add(c);
             int nargs = 0;
+            int num_content = 0;
             for (XMQElement p : n.elements())
             {
                 if (p.name().equals("arg"))
@@ -236,7 +253,7 @@ final class CliNormalize
                 }
                 String name = attr(p, "name"), short_name = attr(p, "short"), value = attr(p, "value");
                 String shown = shown(name, short_name, value);
-                Option o = findOption(def.options(), name, short_name);
+                Option o = findOption(options, name, short_name);
                 if (o == null)
                 {
                     if (findOption(XMQCliCommands.GLOBAL, name, short_name) != null ||
@@ -247,8 +264,12 @@ final class CliNormalize
                     throw new Bad("xmq: unknown option " + shown + " for :" + def.name());
                 }
                 checkValue(o, shown, value);
+                if (is_parse && o.name().equals("content")) num_content++;
+                if (later_parse && o.name().equals("lines")) throw new Bad("xmq: --lines can only be given to the first parse");
                 c.parts.add(new Part(false, o.name(), value));
             }
+            if (is_parse && num_content + nargs > 1) throw new Bad("xmq: :parse takes one input, a file, - or --content");
+            if (later_parse) later_parse_seen = true;
             for (int a = nargs; a < def.arguments().length; a++)
             {
                 if (!def.arguments()[a].optional())

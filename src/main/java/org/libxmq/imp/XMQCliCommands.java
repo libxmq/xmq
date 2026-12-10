@@ -78,6 +78,10 @@ final class XMQCliCommands
             new Argument[] { new Argument("name", "name", false), },
             new Option[] {
             }),
+        new Command("parse", null, "parse", false, false, false, "Parse a file, stdin (-) or --content, the result replaces the document.",
+            new Argument[] { new Argument("file", "file", true), },
+            new Option[] {
+            }),
         new Command("load", null, "load", false, false, false, "Load a second document, stored under the alias or replacing the document.",
             new Argument[] { new Argument("file", "file", true), },
             new Option[] {

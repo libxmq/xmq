@@ -6,6 +6,11 @@ The old form (xmq pom.xml select //dependency to-json) is an error, with a hint
 that shows the colon form. Write -- before an argument that starts with a colon
 or a minus, eg :select -- -x. See xmq :help and man xmq.
 
+The new command :parse parses a file, stdin or --content with its own parse
+options, and the result replaces the document:
+    xmq a.xml :select //a :parse --trim=none b.xml :to-xml
+xmq :parse pom.xml is the same as xmq pom.xml.
+
 Java port of xmq working. Do "make xmqj" to build a java version of xmq.
 It will be found here: build/xmqj Do "make testj" to test it.
 

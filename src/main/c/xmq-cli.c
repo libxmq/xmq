@@ -82,6 +82,7 @@ typedef enum
     XMQ_CLI_CMD_NONE,
     XMQ_CLI_CMD_HELP,
     XMQ_CLI_CMD_LOAD,
+    XMQ_CLI_CMD_PARSE,
     XMQ_CLI_CMD_TO_XMQ,
     XMQ_CLI_CMD_TO_XML,
     XMQ_CLI_CMD_TO_HTMQ,
@@ -245,6 +246,9 @@ struct XMQCliCommand
 
     // If true then chip away one line at a time from the content.
     bool lines;
+    // A :parse after the first parse, it replaces the document and parses all its content
+    // again for every line of the first parse (--lines).
+    bool later_parse;
     // The content to be parsed one line at a time.
     const char *input_content_start;
     // The byte after the last input content byte.
@@ -549,6 +553,7 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "list-library")) return XMQ_CLI_CMD_LIST_LIBRARY;
     if (!strcmp(s, "describe-library")) return XMQ_CLI_CMD_DESCRIBE_LIBRARY;
     if (!strcmp(s, "load")) return XMQ_CLI_CMD_LOAD;
+    if (!strcmp(s, "parse")) return XMQ_CLI_CMD_PARSE;
     if (!strcmp(s, "no-output")) return XMQ_CLI_CMD_NO_OUTPUT;
     if (!strcmp(s, "pa")) return XMQ_CLI_CMD_PAGER;
     if (!strcmp(s, "page")) return XMQ_CLI_CMD_PAGER;
@@ -595,6 +600,7 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_LIST_LIBRARY: return "list-library";
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY: return "describe-library";
     case XMQ_CLI_CMD_LOAD: return "load";
+    case XMQ_CLI_CMD_PARSE: return "parse";
     case XMQ_CLI_CMD_TO_XMQ: return "to-xmq";
     case XMQ_CLI_CMD_TO_XML: return "to-xml";
     case XMQ_CLI_CMD_TO_HTMQ: return "to-htmq";
@@ -642,6 +648,7 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
     switch (cmd)
     {
     case XMQ_CLI_CMD_LOAD:
+    case XMQ_CLI_CMD_PARSE:
         return XMQ_CLI_CMD_GROUP_LOAD;
 
     case XMQ_CLI_CMD_TO_XMQ:
@@ -2254,6 +2261,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "\n"
            "To get help on the commands below: xmq :help <command>\n\n"
            "COMMANDS\n"
+           "  :parse\n"
            "  :add\n"
            "  :add-root\n"
            "  :browse :page :print :save-to\n"
@@ -2723,6 +2731,8 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
 {
     if (!command) return false;
 
+    // A :parse (or :load) replaces the current document.
+    if (command->env->doc) xmqFreeDoc(command->env->doc);
     XMQReturnDoc rd = xmqNewDoc();
     assert(rd.status == XMQ_OK);
     command->env->doc = rd.doc;
@@ -2782,6 +2792,13 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
                 command->input_current_line_start = command->input_content_start;
                 command->input_current_line_stop = command->input_content_stop;
             }
+            xmqSetOriginalSize(command->env->doc, command->input_current_line_stop-command->input_current_line_start);
+        }
+        else if (command->later_parse)
+        {
+            // Parsed again for the next line of the first parse.
+            command->input_current_line_start = command->input_content_start;
+            command->input_current_line_stop = command->input_content_stop;
             xmqSetOriginalSize(command->env->doc, command->input_current_line_stop-command->input_current_line_start);
         }
         else
@@ -4400,6 +4417,7 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
     case XMQ_CLI_CMD_NONE:
         return;
     case XMQ_CLI_CMD_LOAD:
+    case XMQ_CLI_CMD_PARSE:
         return;
     case XMQ_CLI_CMD_NO_OUTPUT:
         return;
@@ -4673,6 +4691,15 @@ void print_command_help(XMQCliCmd c)
     switch (c)
     {
     case XMQ_CLI_CMD_NONE:
+        break;
+    case XMQ_CLI_CMD_PARSE:
+        printf(
+            "Usage: xmq :parse [options] <file>|-|--content=<text>\n"
+            "Parse the file, stdin (-) or the content, the result replaces the document. Without a\n"
+            "file or content stdin is parsed. The options are those before the first command, eg\n"
+            "--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\n"
+            "be given to the first parse.\n"
+            "Example: xmq :parse --trim=none --xml page.xml :select //a\n");
         break;
     case XMQ_CLI_CMD_LOAD:
         printf(
@@ -5551,6 +5578,7 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
     case XMQ_CLI_CMD_NO_OUTPUT:
         return true;
     case XMQ_CLI_CMD_LOAD:
+    case XMQ_CLI_CMD_PARSE:
         return cmd_load(c, no_more_data);
     case XMQ_CLI_CMD_TO_XMQ:
     case XMQ_CLI_CMD_TO_XML:
@@ -6590,6 +6618,8 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
     size_t num_args = 0, args_cap = 0;
     bool has_content = false;
     bool parse_in_plan = false;
+    bool later_parse_seen = false;
+    const char *first_parse_option = NULL; // The first parse option before the first command, as written.
     for (; k < top.n; k++)
     {
         XMQNode *n = top.nodes[k];
@@ -6626,6 +6656,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             }
             has_content = true;
         }
+        if (!first_parse_option) first_parse_option = shown;
         cli_add_part(&parse.parts, &parse.num_parts, &parse.parts_cap, false, o->name, value);
     }
 
@@ -6638,6 +6669,17 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         if (num_args > 0 || parse.num_parts > 0)
         {
             fprintf(stderr, "xmq: :%s reads no input\n", first->name);
+            goto fail;
+        }
+        free(parse.parts);
+        parse.parts = NULL;
+    }
+    else if (first && !strcmp(first->name, "parse") && num_args == 0)
+    {
+        // The explicit :parse is the first parse, its options come after it.
+        if (parse.num_parts > 0)
+        {
+            fprintf(stderr, "xmq: %s must come after :parse\n", first_parse_option);
             goto fail;
         }
         free(parse.parts);
@@ -6697,9 +6739,20 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             fprintf(stderr, "xmq: :%s takes no resource, got :%s:%s\n", def->name, cname, resource);
             goto fail;
         }
+        if (cli_category_is(def, "tokenize") && later_parse_seen)
+        {
+            fprintf(stderr, "xmq: :%s tokenizes the first input, it cannot come after a second :parse\n", def->name);
+            goto fail;
+        }
+        bool is_parse = !strcmp(def->name, "parse");
+        // The options of :parse are the parse options.
+        const XMQCliOptionDef *options = is_parse ? xmq_cli_parse_options : def->options;
+        size_t num_options = is_parse ? XMQ_CLI_NUM_PARSE_OPTIONS : def->num_options;
+        bool later_parse = is_parse && plan->num_cmds > 0;
         CliCmd *c = cli_add_cmd(plan, plan->num_cmds, def->name, def);
         c->resource = resource;
         size_t nargs = 0;
+        size_t num_content = 0;
         parts = cli_children(doq, n);
         for (size_t j = 0; j < parts.n; j++)
         {
@@ -6720,7 +6773,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             const char *short_name = cli_attr(doq, p, "short");
             const char *value = cli_attr(doq, p, "value");
             const char *shown = cli_shown(name, short_name, value);
-            const XMQCliOptionDef *o = cli_find_option(def->options, def->num_options, name, short_name);
+            const XMQCliOptionDef *o = cli_find_option(options, num_options, name, short_name);
             if (!o)
             {
                 if (cli_find_option(xmq_cli_global_options, XMQ_CLI_NUM_GLOBAL_OPTIONS, name, short_name) ||
@@ -6735,10 +6788,22 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
                 goto fail;
             }
             if (!cli_check_value(o, shown, value)) goto fail;
+            if (is_parse && !strcmp(o->name, "content")) num_content++;
+            if (later_parse && !strcmp(o->name, "lines"))
+            {
+                fprintf(stderr, "xmq: --lines can only be given to the first parse\n");
+                goto fail;
+            }
             cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, false, o->name, value);
         }
         free(parts.nodes);
         parts.nodes = NULL;
+        if (is_parse && num_content + nargs > 1)
+        {
+            fprintf(stderr, "xmq: :parse takes one input, a file, - or --content\n");
+            goto fail;
+        }
+        if (later_parse) later_parse_seen = true;
         for (size_t a = nargs; a < def->num_arguments; a++)
         {
             if (!def->arguments[a].optional)
@@ -6884,6 +6949,44 @@ static const char *cli_part_string(CliPart *p)
     return cli_shown(p->name, NULL, p->value);
 }
 
+// Set up the command that parses the input from the options and the file of a parse in the
+// plan. An ixml:NAME grammar with a cleanup stylesheet in the library sets add_xslq.
+static bool cli_setup_parse(CliCmd *p, XMQCliCommand *command, bool *add_xslq, char *add_xslq_file)
+{
+    for (size_t j = 0; j < p->num_parts; j++)
+    {
+        CliPart *part = p->parts + j;
+        if (part->is_arg)
+        {
+            command->in = part->value;
+            continue;
+        }
+        if (!strcmp(part->name, "content"))
+        {
+            command->in_is_content = true;
+            command->in = part->value;
+            continue;
+        }
+        if (!strcmp(part->name, "ixml") && part->value && is_ixml_cmd(part->value))
+        {
+            if (command->ixml_source)
+            {
+                printf("You have already specified an ixml grammar!\n");
+                return false;
+            }
+            if (!cli_load_ixml_library(command, part->value, add_xslq, add_xslq_file)) return false;
+            continue;
+        }
+        const char *arg = cli_part_string(part);
+        if (!handle_global_option(arg, command))
+        {
+            fprintf(stderr, "xmq: the option %s is not handled\n", arg);
+            return false;
+        }
+    }
+    return true;
+}
+
 bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command)
 {
     char join_error[1024];
@@ -6953,42 +7056,11 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
     bool add_xslq = false;
     char add_xslq_file[1024];
     size_t first = 0;
-    if (plan.num_cmds > 0 && plan.cmds[0].def == NULL)
+    if (plan.num_cmds > 0 && !strcmp(plan.cmds[0].name, "parse"))
     {
-        // The parse of the input.
-        CliCmd *p = plan.cmds;
+        // The first parse, implicit or explicit, is done by the load command.
         first = 1;
-        for (size_t j = 0; j < p->num_parts; j++)
-        {
-            CliPart *part = p->parts + j;
-            if (part->is_arg)
-            {
-                load_command->in = part->value;
-                continue;
-            }
-            if (!strcmp(part->name, "content"))
-            {
-                load_command->in_is_content = true;
-                load_command->in = part->value;
-                continue;
-            }
-            if (!strcmp(part->name, "ixml") && part->value && is_ixml_cmd(part->value))
-            {
-                if (load_command->ixml_source)
-                {
-                    printf("You have already specified an ixml grammar!\n");
-                    goto fail;
-                }
-                if (!cli_load_ixml_library(load_command, part->value, &add_xslq, add_xslq_file)) goto fail;
-                continue;
-            }
-            const char *arg = cli_part_string(part);
-            if (!handle_global_option(arg, load_command))
-            {
-                fprintf(stderr, "xmq: the option %s is not handled\n", arg);
-                goto fail;
-            }
-        }
+        if (!cli_setup_parse(plan.cmds, load_command, &add_xslq, add_xslq_file)) goto fail;
     }
 
     if (add_xslq)
@@ -7006,6 +7078,23 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
         command = allocate_cli_command(command->env);
         prev->next = command;
         command->cmd = cmd_from(c->name);
+
+        if (command->cmd == XMQ_CLI_CMD_PARSE)
+        {
+            // A later :parse replaces the document.
+            command->later_parse = true;
+            bool add = false;
+            if (!cli_setup_parse(c, command, &add, add_xslq_file)) goto fail;
+            verbose_("xmq=", "found command parse");
+            if (add)
+            {
+                XMQCliCommand *xsl = allocate_cli_command(command->env);
+                command->next = xsl;
+                add_xsl_command(xsl, add_xslq_file);
+                command = xsl;
+            }
+            continue;
+        }
 
         if (!strcmp(c->name, "xsl"))
         {

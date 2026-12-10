@@ -445,7 +445,21 @@ Like \fBfor-each\fP, for each node selected by the XPath 3.1 expression, evaluat
 .BR statistics
 Print statistics about the document (size, number of elements, etc.).
 This is an output command; it produces output on the terminal.
-.SS LOAD, VALIDATE AND TRANSFORM COMMANDS
+.SS PARSE, LOAD, VALIDATE AND TRANSFORM COMMANDS
+
+.TP
+.BR ":parse" " [options] file|\-|\-\-content=TEXT"
+Parse the file, stdin (\fB\-\fP) or the content, the result replaces the
+document.  Without a file or content stdin is parsed.  The options are
+the parse options that can also come before the first command, eg
+\fB\-\-trim=none\fP, \fB\-\-xml\fP or \fB\-\-ixml=grammar.ixml\fP; they
+apply to this parse only.  A leading \fB:parse\fP is the parse of the
+input: \fBxmq :parse pom.xml\fP is the same as \fBxmq pom.xml\fP, and its
+options must come after it.  A later \fB:parse\fP replaces the document,
+eg \fBxmq a.xml :select //a :parse \-\-trim=none b.xml :to-xml\fP.
+\fB\-\-lines\fP can only be given to the first parse, a later parse is
+then parsed again for every line.  \fB:tokenize\fP cannot come after a
+later parse.
 
 .TP
 .BR ":load" " file [options]"

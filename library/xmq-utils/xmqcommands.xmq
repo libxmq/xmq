@@ -1,4 +1,4 @@
-/* v1a The commands of the xmq command line.
+/* v1b The commands of the xmq command line.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    The grammar xmqcli.ixml knows no command names, this registry does. xmqj
@@ -8,7 +8,7 @@
 
    global    Options before the first command that apply to the whole run.
    parse     Options before the first command that apply to the implicit parse
-             of the input file.
+             of the input file. They are also the options of the command :parse.
    command   name, alias (a second name), category, input=none for a command
              that needs no document (it must be the first command), resource=
              required for :name:resource, output=none for a command after which
@@ -73,6 +73,9 @@ commands {
         argument(name=name type=name)
     }
 
+    command(name=parse category=parse help='Parse a file, stdin (-) or --content, the result replaces the document.') {
+        argument(name=file type=file optional=true)
+    }
     command(name=load category=load help='Load a second document, stored under the alias or replacing the document.') {
         argument(name=file type=file optional=true)
         option(name=alias value=NAME help='Store the document under this name.')

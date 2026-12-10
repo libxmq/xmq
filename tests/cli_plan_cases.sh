@@ -56,3 +56,19 @@ plan $'xmq: --lines=x takes no value\nrc=1' --lines=x data.xml
 plan $'xmq: the content to parse is already given\nrc=1' -i a -i b
 plan $'xmq: --pretty=x takes no value\nrc=1' data.xml :to-json --pretty=x
 plan $'xmq: --type needs a value, eg --type=TYPE\nrc=1' data.xml :tokenize --type
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :parse a.xml
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = trim\n               value = none)\n        option(name = xml)\n        arg = a.xml\n    }\n    command(name = select)\n    {\n        arg = \'//a\'\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :parse --trim=none --xml a.xml :select //a
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = a=1)\n    }\n    command(name = to-json)\n    command(name = print)\n}\nrc=0' :parse -i a=1 :to-json
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = -\n    }\n    command(name = to-json)\n    command(name = print)\n}\nrc=0' :parse - :to-json
+plan $'xmq {\n    command(name = parse)\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :parse
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = g.ixml)\n        arg = b.txt\n    }\n    command(name = to-json)\n    command(name = print)\n}\nrc=0' a.xml :parse --ixml=g.ixml b.txt :to-json
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name = lines)\n        arg = a.xmq\n    }\n    command(name = parse)\n    {\n        arg = b.xmq\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' --lines a.xmq :parse b.xmq
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = a.csv\n    }\n    command(name = parse)\n    {\n        arg = b.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' ixml:data/csv a.csv :parse b.xml
+plan $'xmq: --trim=none must come after :parse\nrc=1' --trim=none :parse a.xml
+plan $'xmq: --lines can only be given to the first parse\nrc=1' a.xml :parse --lines b.xml
+plan $'xmq: too many arguments for :parse: b.xml\nrc=1' :parse a.xml b.xml
+plan $'xmq: :parse takes one input, a file, - or --content\nrc=1' :parse --content=x a.xml
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = print)\n}\nrc=0' :parse a.xml :to-json -p
+plan $'xmq: :tokenize tokenizes the first input, it cannot come after a second :parse\nrc=1' a.xml :parse b.xml :tokenize
+plan $'xmq: unknown option --bogus for :parse\nrc=1' a.xml :parse b.xml --bogus
+plan $'xmq: --progress must come before the first command\nrc=1' a.xml :parse b.xml --progress
