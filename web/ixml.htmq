@@ -63,6 +63,19 @@ html(lang = en)
                         code = 'xmq ixml:data/csv data.csv'
                         '.'
                     }
+                    div(class = buttons)
+                    {
+                        label {
+                            'Choose output format for all examples below: '
+                            select(id = all) {
+                                option(value = XML) = xml
+                                option(value = XMQ) = xmq
+                                option(value = XMQ_COMPACT) = xmq-compact
+                                option(value = JSON) = json
+                                option(value = YAML) = yaml
+                            }
+                        }
+                    }
                 }
             }
             section(class = 'band play')

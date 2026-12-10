@@ -198,7 +198,8 @@ export async function playground(run, watch)
 /**
  * Make every element with the class ixmlex a live example: its textarea.grammar and
  * textarea.input are parsed as you type and the tree is printed into its div.output, in
- * the format of its select.to, with the name of the output in its .outname.
+ * the format of its select.to, with the name of the output in its .outname. A select
+ * with the id all, if the page has one, sets the format of every example.
  */
 export async function ixmlExamples()
 {
@@ -233,6 +234,18 @@ export async function ixmlExamples()
         ex.querySelector("select.to").addEventListener("change", () => update(ex));
         update(ex);
         showText(ex.querySelector(".output"), "Loading libxmq...");
+    }
+    const all = $("all");
+    if (all)
+    {
+        all.addEventListener("change", () =>
+        {
+            for (const ex of examples)
+            {
+                ex.querySelector("select.to").value = all.value;
+                update(ex);
+            }
+        });
     }
     try
     {
