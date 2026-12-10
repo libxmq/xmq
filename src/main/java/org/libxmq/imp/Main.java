@@ -100,6 +100,13 @@ public class Main
             return;
         }
 
+        if (args[0].equals("generate-cli-commands"))
+        {
+            int status = runGenerateCliCommands(args);
+            if (status != 0) System.exit(status);
+            return;
+        }
+
         if (args[0].equals("analyze"))
         {
             int status = runAnalyze(args);
@@ -169,6 +176,28 @@ public class Main
         catch (java.io.IOException | IllegalArgumentException e)
         {
             System.err.println("xmqj generate-parser: " + e.getMessage());
+            return 1;
+        }
+    }
+
+    private static int runGenerateCliCommands(String[] args)
+    {
+        // xmqj generate-cli-commands --c|--java library/xmq-utils/xmqcommands.xmq
+        if (args.length != 3 || !(args[1].equals("--c") || args[1].equals("--java")))
+        {
+            System.err.println("Usage: xmqj generate-cli-commands --c|--java xmqcommands.xmq > out");
+            return 2;
+        }
+        try
+        {
+            String content = Files.readString(Path.of(args[2]), StandardCharsets.UTF_8);
+            CliCommandsGenerator g = new CliCommandsGenerator(load(content, args[2], false, false, "xmq"));
+            System.out.print(args[1].equals("--c") ? g.generateC(args[2]) : g.generateJava(args[2]));
+            return 0;
+        }
+        catch (java.io.IOException | ParseException | IllegalArgumentException e)
+        {
+            System.err.println("xmqj generate-cli-commands: " + e.getMessage());
             return 1;
         }
     }
@@ -499,6 +528,7 @@ Usage: xmqj [options] <file> ( <command> [options] )*
              The input format is auto detected for xmq/xml/json but you can force the input format here.
   generate-parser --c grammar.ixml [--prefix=name]  Generate a C LL(*) parser with a main function.
   generate-parser --java grammar.ixml [--package=a.b] [--class=Name]  Generate a Java LL(*) parser with a main method.
+  generate-cli-commands --c|--java xmqcommands.xmq  Generate the command table of the command line.
   analyze grammar.ixml [test.input] [--tree]  Analyze LL(*) suitability and emit a parser DOM,
              or with --tree parse the input with the LL(*) parser and print the parse tree.
   --ixml=grammar.ixml Parse the content using the supplied grammar file.

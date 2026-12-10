@@ -42,7 +42,7 @@ check()
     local tree=""
     if [ "${line#error: }" = "$line" ]
     then
-        tree=$("$PROG" --ixml=$GRAMMAR -i "$line" to-xmq --compact 2>&1)
+        tree=$("$PROG" --ixml=$GRAMMAR -i "$line" :to-xmq --compact 2>&1)
     fi
     if [ -n "$PRINT" ]
     then

@@ -416,3 +416,10 @@ then
     tests/test_cli_grammar.sh "$PROG" "$OUTPUT/cli_grammar"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
+
+# The command line normalized with the command registry xmqcommands.xmq (--show-cli).
+if [ -z $FILTER ] || [[ "cli_plan" =~ $FILTER ]]
+then
+    tests/test_cli_plan.sh "$PROG" "$OUTPUT/cli_plan"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi

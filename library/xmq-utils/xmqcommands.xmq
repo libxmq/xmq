@@ -1,0 +1,287 @@
+/* v1a The commands of the xmq command line.
+   Fredrik Öhrström (c) 2026 spdx: MIT
+
+   The grammar xmqcli.ixml knows no command names, this registry does. xmqj
+   generates the C table src/main/c/xmq-cli-commands.h and the Java class
+   XMQCliCommands.java from it (make generate_parsers), and the command line
+   checks every command, argument and option against them.
+
+   global    Options before the first command that apply to the whole run.
+   parse     Options before the first command that apply to the implicit parse
+             of the input file.
+   command   name, alias (a second name), category, input=none for a command
+             that needs no document (it must be the first command), resource=
+             required for :name:resource, output=none for a command after which
+             nothing is printed unless asked for.
+   argument  name (shown in help), type (file xpath xmq name text command),
+             optional=true.
+   option    name, short (resolved for this command only), value (the name of
+             the value, then --name=value is required), optional=true (the value
+             can be left out), alias (a second name). */
+
+commands {
+    global {
+        option(name=help short=h help='Print the help and exit.')
+        option(name=no-input short=z help='Start with an empty document, do not read any input.')
+        option(name=yes short=y help='Answer yes to questions, eg when downloading from the library.')
+        option(name=log-xmq short=lx help='Log in xmq format, not human readable text.')
+        option(name=verbose value=FILTER optional=true help='Print what is going on.')
+        option(name=debug value=FILTER optional=true help='Print debug output.')
+        option(name=trace value=FILTER optional=true help='Print even more debug output.')
+        option(name=progress help='Print progress while parsing.')
+        option(name=version help='Print the version and exit.')
+        option(name=license help='Print the license and exit.')
+        option(name=features help='Print the optional parts this xmq was built with and exit.')
+        option(name=check-bg-dark-light help='Exit with 0 for mono, 1 for a dark and 2 for a light terminal background.')
+        option(name=check-truecolor help='Exit with 0 if the terminal has true color, else 1.')
+        option(name=force-download help='Download library files even if they are already present.')
+        option(name=default-collation value=URI help='The default collation of the XPath 3.1 commands.')
+        option(name=default-element-namespace value=URI help='The default element namespace of the XPath 3.1 commands.')
+        option(name=xml-of-ixml help='Print the xml of the ixml grammar instead of parsing the input.')
+        option(name=we-should-stop-using-yaml help='Accept yaml input.')
+        option(name=show-cli help='Print the normalized command line as xmq and exit.')
+        option(name=check-cli help='Check the command line and exit, without reading the input.')
+    }
+    parse {
+        option(name=content short=i value=CONTENT help='Parse this content instead of a file.')
+        option(name=trim value=RULE help='How whitespace is trimmed: none or heuristic.')
+        option(name=root value=NAME help='Put the content inside this root element.')
+        option(name=lines help='Parse every line of the input as a separate document.')
+        option(name=no-merge alias=nomerge help='Do not merge consecutive text and entity nodes.')
+        option(name=xmq alias=htmq help='The input is xmq.')
+        option(name=xml help='The input is xml.')
+        option(name=html help='The input is html.')
+        option(name=json help='The input is json.')
+        option(name=yaml help='The input is yaml.')
+        option(name=clines help='The input is clines.')
+        option(name=text help='The input is text.')
+        option(name=ixml value=GRAMMAR optional=true help='Parse the input with this ixml grammar, or without a value: the input is an ixml grammar.')
+        option(name=ixml-engine value=ENGINE help='Use an external ixml engine.')
+        option(name=ixml-all-parses help='Print all parses of an ambiguous input.')
+        option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')
+        option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.')
+        option(name=complete help='Print the completions of an incomplete ixml input.')
+    }
+
+    command(name=help category=help input=none help='Print the help of a command.') {
+        argument(name=command type=command optional=true)
+    }
+    command(name=check-library category=library input=none help='List the library files that refresh-library would download.')
+    command(name=refresh-library category=library input=none help='Download new and changed library files.')
+    command(name=list-library category=library input=none help='List the grammars and transforms of the library.')
+    command(name=describe-library category=library input=none help='Describe a grammar or transform of the library.') {
+        argument(name=name type=name)
+    }
+
+    command(name=load category=load help='Load a second document, stored under the alias or replacing the document.') {
+        argument(name=file type=file optional=true)
+        option(name=alias value=NAME help='Store the document under this name.')
+    }
+
+    command(name=to-xmq category=to help='Convert to xmq.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+    }
+    command(name=to-htmq category=to help='Convert to htmq.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+    }
+    command(name=to-xml category=to help='Convert to xml.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=add-decl help='Add the xml declaration.')
+    }
+    command(name=to-html category=to help='Convert to html.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+    }
+    command(name=to-json category=to help='Convert to json, compact unless --pretty.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+    }
+    command(name=to-yaml category=to help='Convert to yaml.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+    }
+    command(name=to-text category=to help='Print the text content.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+    }
+    command(name=to-clines category=to help='Convert to clines.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+    }
+
+    command(name=render-terminal category=render help='Render as xmq with colors for the terminal.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+        option(name=theme value=THEME help='The color theme.')
+        option(name=bg value=BG help='The background: dark, light or mono.')
+        option(name=nostyle help='Do not print the style.')
+        option(name=onlystyle help='Print only the style.')
+        option(name=class value=NAME help='The css class of the rendered element.')
+        option(name=id value=NAME help='The id of the rendered element.')
+        option(name=use-cr value=TEXT help='Show a carriage return as TEXT.')
+        option(name=use-es value=TEXT help='Show an explicit space as TEXT.')
+        option(name=use-et value=TEXT help='Show an explicit tab as TEXT.')
+        option(name=use-is value=TEXT help='Show an indentation space as TEXT.')
+        option(name=use-nl value=TEXT help='Show a newline as TEXT.')
+    }
+    command(name=render-html category=render help='Render as xmq with colors in html.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+        option(name=theme value=THEME help='The color theme.')
+        option(name=bg value=BG help='The background: dark, light or mono.')
+        option(name=nostyle help='Do not print the style.')
+        option(name=onlystyle help='Print only the style.')
+        option(name=class value=NAME help='The css class of the rendered element.')
+        option(name=id value=NAME help='The id of the rendered element.')
+        option(name=use-cr value=TEXT help='Show a carriage return as TEXT.')
+        option(name=use-es value=TEXT help='Show an explicit space as TEXT.')
+        option(name=use-et value=TEXT help='Show an explicit tab as TEXT.')
+        option(name=use-is value=TEXT help='Show an indentation space as TEXT.')
+        option(name=use-nl value=TEXT help='Show a newline as TEXT.')
+    }
+    command(name=render-tex category=render help='Render as xmq with colors in tex.') {
+        option(name=compact short=c help='Print on a single line.')
+        option(name=pretty short=p help='Print with indentation.')
+        option(name=no-final-nl short=n help='No newline at the end.')
+        option(name=indent value=N help='Indent with N spaces.')
+        option(name=escape-newlines help='Write newlines as &#10;.')
+        option(name=escape-tabs help='Write tabs as &#9;.')
+        option(name=escape-non-7bit help='Write characters above 127 as entities.')
+        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
+        option(name=theme value=THEME help='The color theme.')
+        option(name=bg value=BG help='The background: dark, light or mono.')
+        option(name=nostyle help='Do not print the style.')
+        option(name=onlystyle help='Print only the style.')
+        option(name=class value=NAME help='The css class of the rendered element.')
+        option(name=id value=NAME help='The id of the rendered element.')
+        option(name=use-cr value=TEXT help='Show a carriage return as TEXT.')
+        option(name=use-es value=TEXT help='Show an explicit space as TEXT.')
+        option(name=use-et value=TEXT help='Show an explicit tab as TEXT.')
+        option(name=use-is value=TEXT help='Show an indentation space as TEXT.')
+        option(name=use-nl value=TEXT help='Show a newline as TEXT.')
+    }
+    command(name=tokenize category=tokenize help='Print the tokens of the xmq input.') {
+        option(name=type value=TYPE help='terminal, html, tex, debugtokens or debugcontent.')
+    }
+
+    command(name=print category=output help='Print the output to stdout.')
+    command(name=save-to category=output help='Save the output to a file.') {
+        argument(name=file type=file)
+    }
+    command(name=page alias=pa category=output help='Show the output in a pager.')
+    command(name=browse alias=br category=output help='Show the output in a browser.')
+    command(name=no-output category=output output=none help='Print nothing.')
+
+    command(name=select category=xpath help='Keep only the nodes selected by an XPath 1.0 expression.') {
+        argument(name=xpath type=xpath)
+    }
+    command(name=delete category=xpath help='Delete the nodes selected by an XPath 1.0 expression.') {
+        argument(name=xpath type=xpath)
+    }
+    command(name=replace category=xpath help='Replace the content of the nodes selected by xpath=value.') {
+        argument(name=xpath-value type=text)
+    }
+    command(name=select3 category=xpath help='Select with an XPath 3.1 expression.') {
+        argument(name=xpath type=xpath)
+        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
+        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+    }
+    command(name=delete3 category=xpath help='Delete the nodes selected by an XPath 3.1 expression.') {
+        argument(name=xpath type=xpath)
+        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
+        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+    }
+    command(name=replace3 category=xpath help='Replace the nodes selected by an XPath 3.1 expression with the text.') {
+        argument(name=xpath type=xpath)
+        argument(name=text type=text)
+        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
+        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+    }
+    command(name=add-root category=xpath help='Put a new root element around the document.') {
+        argument(name=name type=name)
+    }
+    command(name=add category=edit help='Append the xmq to the document.') {
+        argument(name=xmq type=xmq)
+    }
+    command(name=for-each category=for-each output=none help='Run a shell command for each node selected by an XPath 1.0 expression.') {
+        argument(name=xpath type=xpath)
+        option(name=shell value=COMMAND help='The shell command, ${...} is replaced with XPath values.')
+    }
+    command(name=for-each3 category=for-each output=none help='Run a shell command for each node selected by an XPath 3.1 expression.') {
+        argument(name=xpath type=xpath)
+        option(name=shell value=COMMAND help='The shell command, ${...} is replaced with XPath values.')
+        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
+        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+    }
+
+    command(name=delete-entity category=entity help='Delete the entity references with this name.') {
+        argument(name=name type=name)
+    }
+    command(name=replace-entity category=entity help='Replace the entity references with the text, or the content of a file.') {
+        argument(name=name type=name)
+        argument(name=text type=text optional=true)
+        option(name=with-file value=FILE optional=true help='Replace with the parsed content of the file.')
+        option(name=with-text-file value=FILE optional=true help='Replace with the text of the file.')
+    }
+    command(name=substitute-entity category=entity help='Replace the entity references with the entity value.') {
+        argument(name=name type=name)
+    }
+    command(name=substitute-char-entities category=entity help='Replace the character entities with their characters.')
+    command(name=expand-entities category=entity help='Expand the entities declared in the doctype.')
+
+    command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {
+        argument(name=stylesheet type=file)
+        option(name=param value=NAME=VALUE help='Bind the parameter to the XPath value.')
+        option(name=stringparam value=NAME=VALUE help='Bind the parameter to the string.')
+    }
+    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')
+    command(name=validate category=validate help='Validate with an xsd.') {
+        argument(name=xsd type=file)
+        option(name=silent help='Print nothing, only set the exit code.')
+    }
+
+    command(name=statistics category=info help='Print statistics of the document.')
+    command(name=heu category=info help='Guess the structure of the document.')
+    command(name=quote-c category=quote help='Quote the text as a C string.') {
+        option(name=add-nl help='Add a newline at the end.')
+    }
+    command(name=unquote-c category=quote help='Unquote a C string.')
+}

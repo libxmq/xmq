@@ -1,0 +1,58 @@
+# Cases for tests/test_cli_plan.sh: plan "expected --show-cli output and rc" args...
+# Print the actual values for new cases with: tests/test_cli_plan.sh "" "" --print
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = pom.xml\n    }\n    command(name = select)\n    {\n        arg = \'//a\'\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = print)\n}\nrc=0' pom.xml :select //a :to-json -p
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = trim\n               value = none)\n        option(name  = ixml\n               value = foo.ixml)\n        arg = foo.input\n    }\n    command(name = select)\n    {\n        arg = \'//a\'\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = print)\n}\nrc=0' --trim=none foo.ixml foo.input :select //a :to-json -p
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = data.csv\n    }\n    command(name     = xsl\n            resource = data/table-to-web)\n    command(name = to-html)\n    command(name = print)\n}\nrc=0' ixml:data/csv data.csv :xsl:data/table-to-web :to-html
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = a=2)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -i a=2
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = -\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -
+plan $'xmq {\n    command(name = parse)\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0'
+plan $'xmq {\n    option(name = no-input)\n    command(name = parse)\n    command(name = add)\n    {\n        arg = x=1\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -z :add x=1
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = save-to)\n    {\n        arg = out.json\n    }\n}\nrc=0' data.xml :to-json -p :save-to out.json
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = render-html)\n    command(name = browse)\n}\nrc=0' data.xml :browse
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = render-html)\n    command(name = browse)\n}\nrc=0' data.xml :br
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-html)\n    command(name = browse)\n}\nrc=0' data.xml :to-html :br
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-xmq)\n    command(name = page)\n}\nrc=0' data.xml :pa
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = for-each)\n    {\n        arg = \'//a\'\n        option(name  = shell\n               value = \'echo ${.}\')\n    }\n}\nrc=0' data.xml :for-each //a --shell=echo\ \$\{.\}
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = for-each)\n    {\n        arg = \'//a\'\n        option(name  = shell\n               value = x)\n    }\n    command(name = to-xml)\n    command(name = print)\n}\nrc=0' data.xml :for-each //a --shell=x :to-xml
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = no-output)\n}\nrc=0' data.xml :no-output
+plan $'xmq {\n    command(name = help)\n}\nrc=0' :help
+plan $'xmq {\n    command(name = help)\n    {\n        arg = select\n    }\n}\nrc=0' :help select
+plan $'xmq {\n    command(name = list-library)\n}\nrc=0' :list-library
+plan $'xmq {\n    command(name = describe-library)\n    {\n        arg = data/csv\n    }\n}\nrc=0' :describe-library data/csv
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = replace-entity)\n    {\n        arg = e\n        option(name  = with-file\n               value = f.xmq)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :replace-entity e --with-file=f.xmq
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = replace-entity)\n    {\n        option(name = with-file)\n        arg = e\n        arg = f.xmq\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :replace-entity --with-file e f.xmq
+plan $'xmq {\n    option(name = progress)\n    option(name = log-xmq)\n    command(name = parse)\n    {\n        option(name  = trim\n               value = none)\n        arg = data.xml\n    }\n    command(name = to-xml)\n    {\n        option(name = compact)\n        option(name = no-final-nl)\n        option(name = add-decl)\n    }\n    command(name = print)\n}\nrc=0' --progress --trim=none -lx data.xml :to-xml -c -n --add-decl
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = text)\n        option(name  = ixml\n               value = g.ixml)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' g.ixml -i text
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name = no-merge)\n        option(name = xmq)\n        arg = data.xmq\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' --nomerge --htmq data.xmq
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name = ixml)\n        arg = data.ixml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' --ixml data.ixml
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = g.ixml)\n        arg = data.txt\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' --ixml=g.ixml data.txt
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = select)\n    {\n        arg = -x\n    }\n    command(name = select)\n    {\n        arg = :x\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :select -- -x :select -- :x
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = add)\n    {\n        arg = "a = \'x y\'"\n    }\n    command(name = add)\n    {\n        arg = \'b\n               c\'\n    }\n    command(name = select)\n    {\n        arg = \'//a[@x="<&>"]\'\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :add a\ =\ \'x\ y\' :add $'b\nc' :select //a\[@x=\"\<\&\>\"\]
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = transform)\n    {\n        option(name  = stringparam\n               value = t=Hello)\n        arg = s.xslq\n    }\n    command(name = to-text)\n    command(name = print)\n}\nrc=0' data.xml :transform --stringparam=t=Hello s.xslq :to-text
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = select3)\n    {\n        arg = $v\n        option(name  = param\n               value = v=1)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :select3 \$v --param=v=1
+plan $'xmq {\n    option(name = check-cli)\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-xml)\n    command(name = print)\n}\nrc=0' --check-cli data.xml :to-xml
+plan $'xmq: too many input files: //a, a command starts with a colon, eg :select\nrc=1' data.xml select //a
+plan $'xmq: data.xml is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given, a command starts with a colon, eg :to-json\nrc=1' data.xml to-json
+plan $'xmq: too many input files: c\nrc=1' a b c
+plan $'xmq: too many input files: c\nrc=1' a.ixml b c
+plan $'xmq: unknown command :selec\nrc=1' data.xml :selec //a
+plan $'xmq: unknown option -q for :to-json\nrc=1' data.xml :to-json -q
+plan $'xmq: --trim=none must come before the first command\nrc=1' data.xml :to-json --trim=none
+plan $'xmq: -lx must come before the first command\nrc=1' data.xml :to-json -lx
+plan $'xmq: :select needs the argument xpath\nrc=1' data.xml :select
+plan $'xmq: too many arguments for :select: b\nrc=1' data.xml :select a b
+plan $'xmq: too many arguments for :select: to-xml, a command starts with a colon, eg :to-xml\nrc=1' data.xml :select a to-xml
+plan $'xmq: :xsl needs a resource, eg :xsl:NAME\nrc=1' data.xml :xsl
+plan $'xmq: :select takes no resource, got :select:x\nrc=1' data.xml :select:x //a
+plan $'xmq: you can only use one to/render/tokenize command.\nrc=1' data.xml :to-json :to-xml
+plan $'xmq: you can only use one print/save/pager/browse/noout command.\nrc=1' data.xml :print :print
+plan $'xmq: :help reads no input\nrc=1' data.xml :help
+plan $'xmq: :help must be the first command\nrc=1' :to-xml :help
+plan $'xmq: :help must be the first command\nrc=1' :help :help
+plan $'xmq: unknown option --bogus\nrc=1' --bogus data.xml
+plan $'xmq: unknown option -q\nrc=1' -q data.xml
+plan $'xmq: --trim needs a value, eg --trim=RULE\nrc=1' --trim data.xml
+plan $'xmq: --lines=x takes no value\nrc=1' --lines=x data.xml
+plan $'xmq: the content to parse is already given\nrc=1' -i a -i b
+plan $'xmq: --pretty=x takes no value\nrc=1' data.xml :to-json --pretty=x
+plan $'xmq: --type needs a value, eg --type=TYPE\nrc=1' data.xml :tokenize --type

@@ -1,0 +1,366 @@
+/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+*/
+package org.libxmq.imp;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.libxmq.XMQElement;
+import org.libxmq.imp.XMQCliCommands.Command;
+import org.libxmq.imp.XMQCliCommands.Option;
+
+/**
+ * Normalize the parsed command line into a plan with the command registry
+ * XMQCliCommands (generated from library/xmq-utils/xmqcommands.xmq): the global
+ * options, the implicit parse of the input (the options and arguments before the
+ * first command) and the commands, with every option given its long name. This
+ * must be identical to cli_build_plan in src/main/c/xmq-cli.c, including the
+ * error messages.
+ */
+final class CliNormalize
+{
+    /** An option (name is the long name, value null if none) or an argument (value is the text). */
+    record Part(boolean isArg, String name, String value)
+    {
+        /** The option as written, --name or --name=value, or the argument. */
+        String string()
+        {
+            if (isArg) return value;
+            return value == null ? "--" + name : "--" + name + "=" + value;
+        }
+    }
+
+    static final class Cmd
+    {
+        final String name;
+        String resource;
+        final Command def; // null for the implicit parse.
+        final List<Part> parts = new ArrayList<>();
+
+        Cmd(String name, Command def)
+        {
+            this.name = name;
+            this.def = def;
+        }
+    }
+
+    static final class Bad extends Exception
+    {
+        private static final long serialVersionUID = 1L;
+
+        Bad(String message)
+        {
+            super(message);
+        }
+    }
+
+    final List<Part> globals = new ArrayList<>();
+    final List<Cmd> cmds = new ArrayList<>();
+
+    static Command findCommand(String name)
+    {
+        for (Command d : XMQCliCommands.COMMANDS)
+        {
+            if (d.name().equals(name) || name.equals(d.alias())) return d;
+        }
+        return null;
+    }
+
+    /** Find an option by its long name (or alias) or, when name is null, by its short name. */
+    static Option findOption(Option[] opts, String name, String shortName)
+    {
+        for (Option o : opts)
+        {
+            if (name != null && (o.name().equals(name) || name.equals(o.alias()))) return o;
+            if (name == null && shortName.equals(o.shortName())) return o;
+        }
+        return null;
+    }
+
+    static boolean isGrammar(String s)
+    {
+        return s.startsWith("ixml:") || (s.length() > 5 && s.endsWith(".ixml"));
+    }
+
+    /** A hint when an argument is the name of a command, ie the old syntax without colon. */
+    static String colonHint(String arg)
+    {
+        return findCommand(arg) != null ? ", a command starts with a colon, eg :" + arg : "";
+    }
+
+    static void checkValue(Option o, String shown, String value) throws Bad
+    {
+        if (o.value() != null && value == null && !o.optional())
+        {
+            throw new Bad("xmq: " + shown + " needs a value, eg --" + o.name() + "=" + o.value());
+        }
+        if (o.value() == null && value != null) throw new Bad("xmq: " + shown + " takes no value");
+    }
+
+    static String shown(String name, String shortName, String value)
+    {
+        if (name == null) return "-" + shortName;
+        return value == null ? "--" + name : "--" + name + "=" + value;
+    }
+
+    static String attr(XMQElement e, String name)
+    {
+        if (e.attribute(name) == null) return null;
+        return e.attributeValue(name);
+    }
+
+    static boolean categoryIs(Command d, String category)
+    {
+        return d != null && category.equals(d.category());
+    }
+
+    CliNormalize(XMQElement root) throws Bad
+    {
+        List<XMQElement> top = root.elements();
+        int k = 0;
+
+        // The options and arguments before the first command.
+        Cmd parse = new Cmd("parse", null);
+        List<String> args = new ArrayList<>();
+        boolean has_content = false;
+        for (; k < top.size(); k++)
+        {
+            XMQElement n = top.get(k);
+            if (n.name().equals("command")) break;
+            if (n.name().equals("arg"))
+            {
+                args.add(n.textContent());
+                continue;
+            }
+            String name = attr(n, "name"), short_name = attr(n, "short"), value = attr(n, "value");
+            String shown = shown(name, short_name, value);
+            Option o = findOption(XMQCliCommands.GLOBAL, name, short_name);
+            if (o != null)
+            {
+                checkValue(o, shown, value);
+                globals.add(new Part(false, o.name(), value));
+                continue;
+            }
+            o = findOption(XMQCliCommands.PARSE, name, short_name);
+            if (o == null) throw new Bad("xmq: unknown option " + shown);
+            checkValue(o, shown, value);
+            if (o.name().equals("content"))
+            {
+                if (has_content) throw new Bad("xmq: the content to parse is already given");
+                has_content = true;
+            }
+            parse.parts.add(new Part(false, o.name(), value));
+        }
+
+        Command first = k < top.size() ? findCommand(top.get(k).attributeValue("name")) : null;
+        int first_k = k;
+
+        if (first != null && first.inputNone())
+        {
+            if (!args.isEmpty() || !parse.parts.isEmpty()) throw new Bad("xmq: :" + first.name() + " reads no input");
+        }
+        else
+        {
+            // The input file, or a grammar and the input file. With content (-i) only a grammar.
+            int max = has_content ? 1 : 2;
+            if (args.size() > max || (args.size() == max && !isGrammar(args.get(0))))
+            {
+                // The hint is for the first argument that is a command name.
+                String hint = "";
+                for (int i = 0; i < args.size() && hint.isEmpty(); i++) hint = colonHint(args.get(i));
+                if (args.size() > max) throw new Bad("xmq: too many input files: " + args.get(max) + hint);
+                throw new Bad("xmq: " + args.get(0) + " is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given" + hint);
+            }
+            int file = 0;
+            if (args.size() == max)
+            {
+                parse.parts.add(new Part(false, "ixml", args.get(0)));
+                file = 1;
+            }
+            if (file < args.size()) parse.parts.add(new Part(true, null, args.get(file)));
+            cmds.add(parse);
+        }
+
+        for (; k < top.size(); k++)
+        {
+            XMQElement n = top.get(k);
+            String cname = n.attributeValue("name");
+            String resource = attr(n, "resource");
+            Command def = findCommand(cname);
+            if (def == null) throw new Bad("xmq: unknown command :" + cname);
+            if (def.inputNone() && k != first_k) throw new Bad("xmq: :" + def.name() + " must be the first command");
+            if (def.resource() && resource == null)
+            {
+                throw new Bad("xmq: :" + def.name() + " needs a resource, eg :" + def.name() + ":NAME");
+            }
+            if (!def.resource() && resource != null)
+            {
+                throw new Bad("xmq: :" + def.name() + " takes no resource, got :" + cname + ":" + resource);
+            }
+            Cmd c = new Cmd(def.name(), def);
+            c.resource = resource;
+            cmds.add(c);
+            int nargs = 0;
+            for (XMQElement p : n.elements())
+            {
+                if (p.name().equals("arg"))
+                {
+                    String a = p.textContent();
+                    if (nargs == def.arguments().length)
+                    {
+                        throw new Bad("xmq: too many arguments for :" + def.name() + ": " + a + colonHint(a));
+                    }
+                    nargs++;
+                    c.parts.add(new Part(true, null, a));
+                    continue;
+                }
+                String name = attr(p, "name"), short_name = attr(p, "short"), value = attr(p, "value");
+                String shown = shown(name, short_name, value);
+                Option o = findOption(def.options(), name, short_name);
+                if (o == null)
+                {
+                    if (findOption(XMQCliCommands.GLOBAL, name, short_name) != null ||
+                        findOption(XMQCliCommands.PARSE, name, short_name) != null)
+                    {
+                        throw new Bad("xmq: " + shown + " must come before the first command");
+                    }
+                    throw new Bad("xmq: unknown option " + shown + " for :" + def.name());
+                }
+                checkValue(o, shown, value);
+                c.parts.add(new Part(false, o.name(), value));
+            }
+            for (int a = nargs; a < def.arguments().length; a++)
+            {
+                if (!def.arguments()[a].optional())
+                {
+                    throw new Bad("xmq: :" + def.name() + " needs the argument " + def.arguments()[a].name());
+                }
+            }
+        }
+
+        if (first == null || !first.inputNone())
+        {
+            // Add to-xmq when there is no to/render/tokenize command and print when there is no
+            // output command, unless a for-each or no-output makes the printing unnecessary.
+            int to = -1, output = -1;
+            boolean do_print = true;
+            for (int i = 0; i < cmds.size(); i++)
+            {
+                Command d = cmds.get(i).def;
+                if (d == null) continue;
+                if (categoryIs(d, "to") || categoryIs(d, "render") || categoryIs(d, "tokenize"))
+                {
+                    if (to >= 0) throw new Bad("xmq: you can only use one to/render/tokenize command.");
+                    to = i;
+                    do_print = true;
+                }
+                if (d.outputNone()) do_print = false;
+                if (categoryIs(d, "output"))
+                {
+                    if (output >= 0) throw new Bad("xmq: you can only use one print/save/pager/browse/noout command.");
+                    output = i;
+                }
+            }
+            if (to < 0 && do_print)
+            {
+                String name = output >= 0 && cmds.get(output).name.equals("browse") ? "render-html" : "to-xmq";
+                cmds.add(output >= 0 ? output : cmds.size(), new Cmd(name, findCommand(name)));
+                if (output >= 0) output++;
+            }
+            if (output < 0 && do_print) cmds.add(new Cmd("print", findCommand("print")));
+        }
+    }
+
+    static void xmlEscape(StringBuilder b, String s)
+    {
+        for (char c : s.toCharArray())
+        {
+            switch (c)
+            {
+            case '<' -> b.append("&lt;");
+            case '>' -> b.append("&gt;");
+            case '&' -> b.append("&amp;");
+            case '"' -> b.append("&quot;");
+            case '\n' -> b.append("&#10;");
+            case '\r' -> b.append("&#13;");
+            case '\t' -> b.append("&#9;");
+            default -> b.append(c);
+            }
+        }
+    }
+
+    static void xmlParts(StringBuilder b, List<Part> parts)
+    {
+        for (Part p : parts)
+        {
+            if (p.isArg())
+            {
+                b.append("<arg>");
+                xmlEscape(b, p.value());
+                b.append("</arg>");
+                continue;
+            }
+            b.append("<option name=\"").append(p.name()).append('"');
+            if (p.value() != null)
+            {
+                b.append(" value=\"");
+                xmlEscape(b, p.value());
+                b.append('"');
+            }
+            b.append("/>");
+        }
+    }
+
+    /** The plan as xml, printed by --show-cli, like cli_plan_to_xml in xmq-cli.c. */
+    String toXml()
+    {
+        StringBuilder b = new StringBuilder("<xmq>");
+        for (Part g : globals)
+        {
+            if (!g.name().equals("show-cli")) xmlParts(b, List.of(g));
+        }
+        for (Cmd c : cmds)
+        {
+            b.append("<command name=\"").append(c.name).append('"');
+            if (c.resource != null)
+            {
+                b.append(" resource=\"");
+                xmlEscape(b, c.resource);
+                b.append('"');
+            }
+            b.append('>');
+            xmlParts(b, c.parts);
+            b.append("</command>");
+        }
+        return b.append("</xmq>").toString();
+    }
+
+    boolean hasGlobal(String name)
+    {
+        for (Part g : globals)
+        {
+            if (g.name().equals(name)) return true;
+        }
+        return false;
+    }
+}

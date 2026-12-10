@@ -488,3 +488,8 @@ xmq:ambiguous in https://libxmq.org/ns (like xmq:error), not of an element AMBIG
 
 Commands start with a colon (doc/NEW_CLI_GRAMMAR.md). There is one grammar and one cli
 version, no --cli=v2/v3 and no legacy mode; every use of the old syntax is converted.
+
+## D100 2026-12-10 One command registry, library/xmq-utils/xmqcommands.xmq
+
+It lists commands, arguments, options with their short names (resolved per command), aliases,
+global and parse options; xmqj generates the C and Java tables, committed and checked.

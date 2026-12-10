@@ -1,4 +1,4 @@
-{ v3a The xmq command line.
+{ v3b The xmq command line.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   A command starts with a colon, eg :select, and its arguments and options
@@ -18,7 +18,7 @@
   Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
   gives:   xmq { option(name=trim value=none) arg=index.html
                  command(name=delete){arg='//script'}
-                 command(name=select){option(name=c) arg='//a[@x=1]'}
+                 command(name=select){option(short=c) arg='//a[@x=1]'}
                  command(name=to-html) }
 
   The options and arguments before the first command are the implicit parse
@@ -34,10 +34,11 @@ command = -':', @name, (-':', @resource)?, (s, operand)*.
 -operand = option | arg.
 
 { --name --name=value --name= and the short options -x -lx -i content.
-  The short names are resolved by the command registry. }
+  A short option has the attribute short instead of name, its long name is
+  resolved by the command registry. }
 option = -'--', @name, (-'=', @optvalue>value)?
-       | -'-', @short>name
-       | -'-', @input>name, s, @rawvalue>value.
+       | -'-', @short
+       | -'-', @input>short, s, @rawvalue>value.
 
 arg = value
     | -'--', s, rawvalue.

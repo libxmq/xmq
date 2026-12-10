@@ -33,6 +33,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"xmq-cli-join.h"
 #define XMQ_PARSER_NO_MAIN
 #include"xmq-cli-parser.h"
+#include"xmq-cli-commands.h"
 
 #include<assert.h>
 #include<ctype.h>
@@ -227,6 +228,7 @@ struct XMQCliCommand
     const char *help_command;
     const char *library_name; // describe-library ixml:data/csv
     bool print_version;
+    bool check_cli; // --check-cli, stop after the command line is checked and prepared.
     bool print_license;
     bool debug;
     bool verbose;
@@ -2051,6 +2053,11 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         command->ixml_trace_file = value;
         command->ixml_trace_terminal = !strcmp(value, "terminal");
         command->ixml_trace_browser = !strcmp(value, "br");
+        return true;
+    }
+    if (!strcmp(arg, "--check-cli"))
+    {
+        command->check_cli = true;
         return true;
     }
     if (!strcmp(arg, "--complete"))
@@ -6278,8 +6285,9 @@ void prepare_xsl_command(XMQCliCommand *command, const char *arg)
 // parser (xmq-cli-parser.h, generated with xmqj generate-parser --c). The grammar
 // decides what every argument is: a global option, a grammar, the input file or
 // content, a command, a command option or a command argument. The tree is then
-// walked and each option and argument is given to the same handlers as before
-// (handle_global_option, handle_option) as --name or --name=value or the argument.
+// normalized with the command registry (see cli_build_plan) and each option and
+// argument is given to the handlers (handle_global_option, handle_option) as
+// --name or --name=value or the argument.
 
 // The tree is walked with the xmq.h api only. Strings given to the handlers
 // are copies, since the handlers keep them for the whole run. The copies are
@@ -6345,19 +6353,6 @@ static CliNodes cli_children(XMQDoc *doq, XMQNode *n)
     CliNodes l = { NULL, 0, 0 };
     xmqForeachRel(doq, "*", cli_collect, &l, n);
     return l;
-}
-
-// Rebuild --name or --name=value from an option(name value) element.
-static const char *cli_option_string(XMQDoc *doq, XMQNode *opt)
-{
-    const char *name = cli_attr(doq, opt, "name");
-    const char *value = cli_attr(doq, opt, "value");
-    if (!name) name = "";
-    size_t len = strlen(name) + (value ? strlen(value) : 0) + 4;
-    char *buf = (char*)malloc(len);
-    if (value) snprintf(buf, len, "--%s=%s", name, value);
-    else snprintf(buf, len, "--%s", name);
-    return cli_keep(buf);
 }
 
 static void cli_print_parse_error(const char *line, xmqcli_Error *err)
@@ -6440,69 +6435,455 @@ static bool cli_load_ixml_library(XMQCliCommand *load_command, const char *arg, 
     return true;
 }
 
-static void cli_add_default_output(XMQCliCommand *load_command, XMQCliCommand *command,
-                                   XMQCliCommand *to, XMQCliCommand *output, bool do_print)
+// The command line is normalized into a plan with the command registry
+// (xmq-cli-commands.h, generated from library/xmq-utils/xmqcommands.xmq): the
+// global options, the implicit parse of the input (the options and arguments
+// before the first command) and the commands, with every option given its long
+// name. The registry checks command names, resources, options, option values and
+// the number of arguments. The implicit to-xmq and print are added at the end,
+// unless the commands print themselves or the first command needs no input.
+// --show-cli prints the plan, CliNormalize.java builds the same plan.
+
+typedef struct
 {
-    if (!to && do_print)
-    {
-        XMQCliCommand *to = allocate_cli_command(command->env);
-        if (output && output->cmd == XMQ_CLI_CMD_BROWSER)
-        {
-            to->cmd = XMQ_CLI_CMD_RENDER_HTML;
-        }
-        else
-        {
-            to->cmd = XMQ_CLI_CMD_TO_XMQ;
-        }
-        prepare_command(to, load_command);
+    bool is_arg;
+    const char *name;  // The long name of an option.
+    const char *value; // The value of an option (NULL if none) or the text of an argument.
+} CliPart;
 
-        if (!output)
+typedef struct
+{
+    const char *name;
+    const char *resource;
+    const XMQCliCommandDef *def; // NULL for the implicit parse.
+    CliPart *parts;
+    size_t num_parts, parts_cap;
+} CliCmd;
+
+typedef struct
+{
+    CliPart *globals;
+    size_t num_globals, globals_cap;
+    CliCmd *cmds;
+    size_t num_cmds, cmds_cap;
+} CliPlan;
+
+static void cli_add_part(CliPart **parts, size_t *n, size_t *cap, bool is_arg, const char *name, const char *value)
+{
+    if (*n == *cap)
+    {
+        *cap = *cap ? *cap * 2 : 8;
+        *parts = (CliPart*)realloc(*parts, *cap * sizeof(CliPart));
+    }
+    (*parts)[*n].is_arg = is_arg;
+    (*parts)[*n].name = name;
+    (*parts)[*n].value = value;
+    (*n)++;
+}
+
+static CliCmd *cli_add_cmd(CliPlan *plan, size_t at, const char *name, const XMQCliCommandDef *def)
+{
+    if (plan->num_cmds == plan->cmds_cap)
+    {
+        plan->cmds_cap = plan->cmds_cap ? plan->cmds_cap * 2 : 8;
+        plan->cmds = (CliCmd*)realloc(plan->cmds, plan->cmds_cap * sizeof(CliCmd));
+    }
+    memmove(plan->cmds + at + 1, plan->cmds + at, (plan->num_cmds - at) * sizeof(CliCmd));
+    plan->num_cmds++;
+    CliCmd *c = plan->cmds + at;
+    memset(c, 0, sizeof(*c));
+    c->name = name;
+    c->def = def;
+    return c;
+}
+
+static void cli_free_plan(CliPlan *plan)
+{
+    for (size_t i = 0; i < plan->num_cmds; i++) free(plan->cmds[i].parts);
+    free(plan->cmds);
+    free(plan->globals);
+}
+
+static const XMQCliCommandDef *cli_find_command(const char *name)
+{
+    for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
+    {
+        const XMQCliCommandDef *d = &xmq_cli_commands[i];
+        if (!strcmp(d->name, name) || (d->alias && !strcmp(d->alias, name))) return d;
+    }
+    return NULL;
+}
+
+// Find an option by its long name (or alias) or, when name is NULL, by its short name.
+static const XMQCliOptionDef *cli_find_option(const XMQCliOptionDef *opts, size_t n, const char *name, const char *short_name)
+{
+    for (size_t i = 0; i < n; i++)
+    {
+        const XMQCliOptionDef *o = &opts[i];
+        if (name && (!strcmp(o->name, name) || (o->alias && !strcmp(o->alias, name)))) return o;
+        if (!name && o->short_name && !strcmp(o->short_name, short_name)) return o;
+    }
+    return NULL;
+}
+
+static bool cli_is_grammar(const char *s)
+{
+    size_t len = strlen(s);
+    return is_ixml_cmd(s) != NULL || (len > 5 && !strcmp(s + len - 5, ".ixml"));
+}
+
+// A hint when an argument is the name of a command, ie the old syntax without colon.
+static const char *cli_colon_hint(const char *arg, char *buf, size_t size)
+{
+    buf[0] = 0;
+    if (cli_find_command(arg)) snprintf(buf, size, ", a command starts with a colon, eg :%s", arg);
+    return buf;
+}
+
+// Check the value of an option, shown is the option as written, eg -p or --pretty.
+static bool cli_check_value(const XMQCliOptionDef *o, const char *shown, const char *value)
+{
+    if (o->value && !value && !o->optional)
+    {
+        fprintf(stderr, "xmq: %s needs a value, eg --%s=%s\n", shown, o->name, o->value);
+        return false;
+    }
+    if (!o->value && value)
+    {
+        fprintf(stderr, "xmq: %s takes no value\n", shown);
+        return false;
+    }
+    return true;
+}
+
+// The option as written, eg -p --pretty --trim=none
+static const char *cli_shown(const char *name, const char *short_name, const char *value)
+{
+    size_t len = (name ? strlen(name) : strlen(short_name)) + (value ? strlen(value) : 0) + 4;
+    char *buf = (char*)malloc(len);
+    if (!name) snprintf(buf, len, "-%s", short_name);
+    else if (value) snprintf(buf, len, "--%s=%s", name, value);
+    else snprintf(buf, len, "--%s", name);
+    return cli_keep(buf);
+}
+
+static bool cli_category_is(const XMQCliCommandDef *d, const char *category)
+{
+    return d && d->category && !strcmp(d->category, category);
+}
+
+static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
+{
+    CliNodes top = cli_children(doq, xmqGetRootNode(doq));
+    CliNodes parts = { NULL, 0, 0 };
+    char hint[256];
+    hint[0] = 0;
+    size_t k = 0;
+
+    // The options and arguments before the first command.
+    CliCmd parse;
+    memset(&parse, 0, sizeof(parse));
+    parse.name = "parse";
+    CliPart *args = NULL;
+    size_t num_args = 0, args_cap = 0;
+    bool has_content = false;
+    bool parse_in_plan = false;
+    for (; k < top.n; k++)
+    {
+        XMQNode *n = top.nodes[k];
+        if (!strcmp(xmqGetName(n), "command")) break;
+        if (!strcmp(xmqGetName(n), "arg"))
         {
-            command->next = to;
-            command = to;
-            verbose_("xmq=", "added to-xmq command");
+            cli_add_part(&args, &num_args, &args_cap, true, NULL, cli_text(doq, n));
+            continue;
         }
-        else
+        const char *name = cli_attr(doq, n, "name");
+        const char *short_name = cli_attr(doq, n, "short");
+        const char *value = cli_attr(doq, n, "value");
+        const char *shown = cli_shown(name, short_name, value);
+        const XMQCliOptionDef *o = cli_find_option(xmq_cli_global_options, XMQ_CLI_NUM_GLOBAL_OPTIONS, name, short_name);
+        if (o)
         {
-            verbose_("xmq=", "inserted to-xmq command before output");
-            // We have a print but no to-xmq, lets insert
-            // the to-xmq before the print.
-            XMQCliCommand *prev = load_command;
-            while (prev && prev->next != output)
+            if (!cli_check_value(o, shown, value)) goto fail;
+            cli_add_part(&plan->globals, &plan->num_globals, &plan->globals_cap, false, o->name, value);
+            continue;
+        }
+        o = cli_find_option(xmq_cli_parse_options, XMQ_CLI_NUM_PARSE_OPTIONS, name, short_name);
+        if (!o)
+        {
+            fprintf(stderr, "xmq: unknown option %s\n", shown);
+            goto fail;
+        }
+        if (!cli_check_value(o, shown, value)) goto fail;
+        if (!strcmp(o->name, "content"))
+        {
+            if (has_content)
             {
-                prev = prev->next;
+                fprintf(stderr, "xmq: the content to parse is already given\n");
+                goto fail;
             }
-            if (prev && prev->next == output)
+            has_content = true;
+        }
+        cli_add_part(&parse.parts, &parse.num_parts, &parse.parts_cap, false, o->name, value);
+    }
+
+    const XMQCliCommandDef *first = NULL;
+    size_t first_k = k;
+    if (k < top.n) first = cli_find_command(cli_attr(doq, top.nodes[k], "name"));
+
+    if (first && first->input_none)
+    {
+        if (num_args > 0 || parse.num_parts > 0)
+        {
+            fprintf(stderr, "xmq: :%s reads no input\n", first->name);
+            goto fail;
+        }
+        free(parse.parts);
+        parse.parts = NULL;
+    }
+    else
+    {
+        // The input file, or a grammar and the input file. With content (-i) only a grammar.
+        size_t max = has_content ? 1 : 2;
+        if (num_args > max || (num_args == max && !cli_is_grammar(args[0].value)))
+        {
+            // The hint is for the first argument that is a command name.
+            for (size_t i = 0; i < num_args && !hint[0]; i++) cli_colon_hint(args[i].value, hint, sizeof(hint));
+            if (num_args > max) fprintf(stderr, "xmq: too many input files: %s%s\n", args[max].value, hint);
+            else fprintf(stderr, "xmq: %s is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given%s\n",
+                         args[0].value, hint);
+            goto fail;
+        }
+        size_t file = 0;
+        if (num_args == max)
+        {
+            cli_add_part(&parse.parts, &parse.num_parts, &parse.parts_cap, false, "ixml", args[0].value);
+            file = 1;
+        }
+        if (file < num_args)
+        {
+            cli_add_part(&parse.parts, &parse.num_parts, &parse.parts_cap, true, NULL, args[file].value);
+        }
+        CliCmd *p = cli_add_cmd(plan, plan->num_cmds, "parse", NULL);
+        *p = parse;
+        parse_in_plan = true;
+    }
+
+    for (; k < top.n; k++)
+    {
+        XMQNode *n = top.nodes[k];
+        const char *cname = cli_attr(doq, n, "name");
+        const char *resource = cli_attr(doq, n, "resource");
+        const XMQCliCommandDef *def = cli_find_command(cname);
+        if (!def)
+        {
+            fprintf(stderr, "xmq: unknown command :%s\n", cname);
+            goto fail;
+        }
+        if (def->input_none && k != first_k)
+        {
+            fprintf(stderr, "xmq: :%s must be the first command\n", def->name);
+            goto fail;
+        }
+        if (def->resource && !resource)
+        {
+            fprintf(stderr, "xmq: :%s needs a resource, eg :%s:NAME\n", def->name, def->name);
+            goto fail;
+        }
+        if (!def->resource && resource)
+        {
+            fprintf(stderr, "xmq: :%s takes no resource, got :%s:%s\n", def->name, cname, resource);
+            goto fail;
+        }
+        CliCmd *c = cli_add_cmd(plan, plan->num_cmds, def->name, def);
+        c->resource = resource;
+        size_t nargs = 0;
+        parts = cli_children(doq, n);
+        for (size_t j = 0; j < parts.n; j++)
+        {
+            XMQNode *p = parts.nodes[j];
+            if (!strcmp(xmqGetName(p), "arg"))
             {
-                prev->next = to;
-                to->next = output;
+                const char *a = cli_text(doq, p);
+                if (nargs == def->num_arguments)
+                {
+                    fprintf(stderr, "xmq: too many arguments for :%s: %s%s\n", def->name, a, cli_colon_hint(a, hint, sizeof(hint)));
+                    goto fail;
+                }
+                nargs++;
+                cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, true, NULL, a);
+                continue;
             }
-            else
+            const char *name = cli_attr(doq, p, "name");
+            const char *short_name = cli_attr(doq, p, "short");
+            const char *value = cli_attr(doq, p, "value");
+            const char *shown = cli_shown(name, short_name, value);
+            const XMQCliOptionDef *o = cli_find_option(def->options, def->num_options, name, short_name);
+            if (!o)
             {
-                command->next = to;
+                if (cli_find_option(xmq_cli_global_options, XMQ_CLI_NUM_GLOBAL_OPTIONS, name, short_name) ||
+                    cli_find_option(xmq_cli_parse_options, XMQ_CLI_NUM_PARSE_OPTIONS, name, short_name))
+                {
+                    fprintf(stderr, "xmq: %s must come before the first command\n", shown);
+                }
+                else
+                {
+                    fprintf(stderr, "xmq: unknown option %s for :%s\n", shown, def->name);
+                }
+                goto fail;
+            }
+            if (!cli_check_value(o, shown, value)) goto fail;
+            cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, false, o->name, value);
+        }
+        free(parts.nodes);
+        parts.nodes = NULL;
+        for (size_t a = nargs; a < def->num_arguments; a++)
+        {
+            if (!def->arguments[a].optional)
+            {
+                fprintf(stderr, "xmq: :%s needs the argument %s\n", def->name, def->arguments[a].name);
+                goto fail;
             }
         }
     }
+    free(top.nodes);
+    top.nodes = NULL;
+    free(args);
+    args = NULL;
 
-    if (!output && do_print)
+    if (!first || !first->input_none)
     {
-        command->next = allocate_cli_command(command->env);
-        command->next->cmd = XMQ_CLI_CMD_PRINT;
-        prepare_command(command->next, load_command);
-        verbose_("xmq=", "added print command");
+        // Add to-xmq when there is no to/render/tokenize command and print when there is no
+        // output command, unless a for-each or no-output makes the printing unnecessary.
+        long to = -1, output = -1;
+        bool do_print = true;
+        for (size_t i = 0; i < plan->num_cmds; i++)
+        {
+            const XMQCliCommandDef *d = plan->cmds[i].def;
+            if (!d) continue;
+            if (cli_category_is(d, "to") || cli_category_is(d, "render") || cli_category_is(d, "tokenize"))
+            {
+                if (to >= 0)
+                {
+                    fprintf(stderr, "xmq: you can only use one to/render/tokenize command.\n");
+                    goto fail;
+                }
+                to = (long)i;
+                do_print = true;
+            }
+            if (d->output_none) do_print = false;
+            if (cli_category_is(d, "output"))
+            {
+                if (output >= 0)
+                {
+                    fprintf(stderr, "xmq: you can only use one print/save/pager/browse/noout command.\n");
+                    goto fail;
+                }
+                output = (long)i;
+            }
+        }
+        if (to < 0 && do_print)
+        {
+            const char *name = (output >= 0 && !strcmp(plan->cmds[output].name, "browse")) ? "render-html" : "to-xmq";
+            size_t at = output >= 0 ? (size_t)output : plan->num_cmds;
+            cli_add_cmd(plan, at, name, cli_find_command(name));
+            if (output >= 0) output++;
+        }
+        if (output < 0 && do_print)
+        {
+            cli_add_cmd(plan, plan->num_cmds, "print", cli_find_command("print"));
+        }
     }
+    return true;
 
+fail:
+    free(parts.nodes);
+    free(top.nodes);
+    if (!parse_in_plan) free(parse.parts);
+    free(args);
+    return false;
+}
+
+static void cli_xml_escape(MemBuffer *mb, const char *s)
+{
+    char buf[2] = { 0, 0 };
+    for (; *s; s++)
+    {
+        if (*s == '<') membuffer_append(mb, "&lt;");
+        else if (*s == '>') membuffer_append(mb, "&gt;");
+        else if (*s == '&') membuffer_append(mb, "&amp;");
+        else if (*s == '"') membuffer_append(mb, "&quot;");
+        else if (*s == '\n') membuffer_append(mb, "&#10;");
+        else if (*s == '\r') membuffer_append(mb, "&#13;");
+        else if (*s == '\t') membuffer_append(mb, "&#9;");
+        else { buf[0] = *s; membuffer_append(mb, buf); }
+    }
+}
+
+static void cli_xml_parts(MemBuffer *mb, CliPart *parts, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+    {
+        if (parts[i].is_arg)
+        {
+            membuffer_append(mb, "<arg>");
+            cli_xml_escape(mb, parts[i].value);
+            membuffer_append(mb, "</arg>");
+            continue;
+        }
+        membuffer_append(mb, "<option name=\"");
+        membuffer_append(mb, parts[i].name);
+        membuffer_append(mb, "\"");
+        if (parts[i].value)
+        {
+            membuffer_append(mb, " value=\"");
+            cli_xml_escape(mb, parts[i].value);
+            membuffer_append(mb, "\"");
+        }
+        membuffer_append(mb, "/>");
+    }
+}
+
+// The plan as xml, printed by --show-cli, eg
+// xmq { command(name=parse){arg=pom.xml} command(name=select){arg=//a} command(name=to-xmq) command(name=print) }
+static char *cli_plan_to_xml(CliPlan *plan)
+{
+    MemBuffer *mb = new_membuffer();
+    membuffer_append(mb, "<xmq>");
+    for (size_t i = 0; i < plan->num_globals; i++)
+    {
+        if (!strcmp(plan->globals[i].name, "show-cli")) continue;
+        cli_xml_parts(mb, plan->globals + i, 1);
+    }
+    for (size_t i = 0; i < plan->num_cmds; i++)
+    {
+        CliCmd *c = plan->cmds + i;
+        membuffer_append(mb, "<command name=\"");
+        membuffer_append(mb, c->name);
+        membuffer_append(mb, "\"");
+        if (c->resource)
+        {
+            membuffer_append(mb, " resource=\"");
+            cli_xml_escape(mb, c->resource);
+            membuffer_append(mb, "\"");
+        }
+        membuffer_append(mb, ">");
+        cli_xml_parts(mb, c->parts, c->num_parts);
+        membuffer_append(mb, "</command>");
+    }
+    membuffer_append(mb, "</xmq>");
+    membuffer_append_null(mb);
+    return free_membuffer_but_return_trimmed_content(mb);
+}
+
+static const char *cli_part_string(CliPart *p)
+{
+    if (p->is_arg) return p->value;
+    return cli_shown(p->name, NULL, p->value);
 }
 
 bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command)
 {
-    bool add_xslq = false;
-    char add_xslq_file[1024];
-    // Remember if we have found a to/render/tokenize command.
-    XMQCliCommand *to = NULL;
-    // Remember if we have found a print/save/pager command.
-    XMQCliCommand *output = NULL;
-
     char join_error[1024];
     char *line = xmq_cli_join_argv(argc, argv, join_error, sizeof(join_error));
     if (!line)
@@ -6524,59 +6905,89 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
     }
     free(line);
 
-    CliNodes top = cli_children(doq, xmqGetRootNode(doq));
-    CliNodes parts = { NULL, 0, 0 };
-    size_t k = 0;
-
-    // Global options, the grammar and the source come before the first command.
-    for (; k < top.n; k++)
+    CliPlan plan;
+    memset(&plan, 0, sizeof(plan));
+    bool ok = cli_build_plan(doq, &plan);
+    xmqFreeDoc(doq);
+    if (!ok)
     {
-        XMQNode *n = top.nodes[k];
-        const char *what = xmqGetName(n);
-        if (!strcmp(what, "command")) break;
-        if (!strcmp(what, "option"))
-        {
-            const char *arg = cli_option_string(doq, n);
-            if (handle_global_option(arg, load_command)) continue;
-            printf("xmq: unrecognized global option: '%s'\nTry 'xmq --help' for more information\n", arg);
-            goto fail;
-        }
-        if (!strcmp(what, "grammar"))
-        {
-            const char *g = cli_text(doq, n);
-            if (load_command->ixml_source)
-            {
-                printf("You have already specified an ixml grammar!\n");
-                goto fail;
-            }
-            if (is_ixml_cmd(g))
-            {
-                if (!cli_load_ixml_library(load_command, g, &add_xslq, add_xslq_file)) goto fail;
-            }
-            else
-            {
-                verbose_("xmq=", "reading ixml file %s", g);
-                load_command->ixml_filename = strdup(g);
-                load_command->ixml_source = load_file_into_buffer(g);
-                if (load_command->ixml_source == NULL) exit(1);
-            }
-            continue;
-        }
-        if (!strcmp(what, "input"))
-        {
-            load_command->in_is_content = true;
-            load_command->in = cli_text(doq, n);
-            continue;
-        }
-        if (!strcmp(what, "file"))
-        {
-            load_command->in = cli_text(doq, n);
-            continue;
-        }
+        cli_free_plan(&plan);
+        return false;
     }
 
     XMQCliCommand *command = load_command;
-    bool do_print = true;
+
+    for (size_t i = 0; i < plan.num_globals; i++)
+    {
+        if (!strcmp(plan.globals[i].name, "show-cli"))
+        {
+            // Print the plan, it is loaded as xml content and printed with to-xmq.
+            load_command->in = cli_keep(cli_plan_to_xml(&plan));
+            load_command->in_is_content = true;
+            load_command->in_format = XMQ_CONTENT_XML;
+            load_command->flags |= XMQ_FLAG_TRIM_NONE;
+            XMQCliCommand *to = allocate_cli_command(command->env);
+            to->cmd = XMQ_CLI_CMD_TO_XMQ;
+            prepare_command(to, load_command);
+            load_command->next = to;
+            to->next = allocate_cli_command(command->env);
+            to->next->cmd = XMQ_CLI_CMD_PRINT;
+            prepare_command(to->next, load_command);
+            cli_free_plan(&plan);
+            return true;
+        }
+    }
+
+    for (size_t i = 0; i < plan.num_globals; i++)
+    {
+        const char *arg = cli_part_string(plan.globals + i);
+        if (!handle_global_option(arg, load_command))
+        {
+            fprintf(stderr, "xmq: the option %s is not handled\n", arg);
+            goto fail;
+        }
+    }
+
+    bool add_xslq = false;
+    char add_xslq_file[1024];
+    size_t first = 0;
+    if (plan.num_cmds > 0 && plan.cmds[0].def == NULL)
+    {
+        // The parse of the input.
+        CliCmd *p = plan.cmds;
+        first = 1;
+        for (size_t j = 0; j < p->num_parts; j++)
+        {
+            CliPart *part = p->parts + j;
+            if (part->is_arg)
+            {
+                load_command->in = part->value;
+                continue;
+            }
+            if (!strcmp(part->name, "content"))
+            {
+                load_command->in_is_content = true;
+                load_command->in = part->value;
+                continue;
+            }
+            if (!strcmp(part->name, "ixml") && part->value && is_ixml_cmd(part->value))
+            {
+                if (load_command->ixml_source)
+                {
+                    printf("You have already specified an ixml grammar!\n");
+                    goto fail;
+                }
+                if (!cli_load_ixml_library(load_command, part->value, &add_xslq, add_xslq_file)) goto fail;
+                continue;
+            }
+            const char *arg = cli_part_string(part);
+            if (!handle_global_option(arg, load_command))
+            {
+                fprintf(stderr, "xmq: the option %s is not handled\n", arg);
+                goto fail;
+            }
+        }
+    }
 
     if (add_xslq)
     {
@@ -6586,35 +6997,24 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
         load_command = command;
     }
 
-    for (; k < top.n; k++)
+    for (size_t i = first; i < plan.num_cmds; i++)
     {
-        XMQNode *n = top.nodes[k];
-        const char *cname = cli_attr(doq, n, "name");
-        parts = cli_children(doq, n);
+        CliCmd *c = plan.cmds + i;
         XMQCliCommand *prev = command;
         command = allocate_cli_command(command->env);
         prev->next = command;
-        command->cmd = cmd_from(cname);
+        command->cmd = cmd_from(c->name);
 
-        if (cname && !strcmp(cname, "xsl"))
+        if (!strcmp(c->name, "xsl"))
         {
-            // xsl:name, the name is the arg.
-            const char *x = "";
-            for (size_t j = 0; j < parts.n; j++)
-            {
-                if (!strcmp(xmqGetName(parts.nodes[j]), "arg")) { x = cli_text(doq, parts.nodes[j]); break; }
-            }
-            size_t len = strlen(x) + 5;
+            // :xsl:name transforms with the library stylesheet name.
+            size_t len = strlen(c->resource) + 5;
             char *buf = (char*)malloc(len);
-            snprintf(buf, len, "xsl:%s", x);
+            snprintf(buf, len, "xsl:%s", c->resource);
             prepare_xsl_command(command, buf);
             free(buf);
         }
-        if (command->cmd == XMQ_CLI_CMD_NONE)
-        {
-            fprintf(stderr, "xmq: no such command \"%s\"\n", cname ? cname : "");
-            exit(1);
-        }
+        assert(command->cmd != XMQ_CLI_CMD_NONE);
         prepare_command(command, load_command);
         verbose_("xmq=", "found command %s", cmd_name(command->cmd));
 
@@ -6626,67 +7026,26 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
         }
 
         // The command options and arguments, in order.
-        for (size_t j = 0; j < parts.n; j++)
+        for (size_t j = 0; j < c->num_parts; j++)
         {
-            XMQNode *c = parts.nodes[j];
-            bool is_option = !strcmp(xmqGetName(c), "option");
-            if (!is_option && cname && !strcmp(cname, "xsl")) continue; // Already used.
-            const char *arg = is_option ? cli_option_string(doq, c) : cli_text(doq, c);
-            if (!handle_option(arg, is_option, command))
+            CliPart *part = c->parts + j;
+            const char *arg = cli_part_string(part);
+            if (!handle_option(arg, !part->is_arg, command))
             {
-                if (is_option)
-                    printf("xmq: option \"%s\" not available for command \"%s\"\n", arg, cmd_name(command->cmd));
-                else
+                if (part->is_arg)
                     printf("xmq: bad argument \"%s\" for command \"%s\"\n", arg, cmd_name(command->cmd));
+                else
+                    printf("xmq: option \"%s\" not available for command \"%s\"\n", arg, cmd_name(command->cmd));
                 exit(1);
             }
             verbose_("xmq=", "found argument %s", arg);
         }
-
-        // Check if we should remember this command as a to/render/tokenize command?
-        if (cmd_group(command->cmd) == XMQ_CLI_CMD_GROUP_TO ||
-            cmd_group(command->cmd) == XMQ_CLI_CMD_GROUP_RENDER ||
-            cmd_group(command->cmd) == XMQ_CLI_CMD_GROUP_TOKENIZE)
-        {
-            if (to)
-            {
-                fprintf(stderr, "xmq: you can only use one to/render/tokenize command.\n");
-                goto fail;
-            }
-            to = command;
-            do_print = true;
-        }
-
-        if (cmd_group(command->cmd) == XMQ_CLI_CMD_GROUP_FOR_EACH ||
-            command->cmd == XMQ_CLI_CMD_NO_OUTPUT)
-        {
-            // These commands by default do not need to print the output.
-            do_print = false;
-        }
-
-        // Check if we should remember this command as an print/save/pager command?
-        if (cmd_group(command->cmd) == XMQ_CLI_CMD_GROUP_OUTPUT)
-        {
-            if (output)
-            {
-                fprintf(stderr, "xmq: you can only use one print/save/pager/browse/noout command.\n");
-                goto fail;
-            }
-            output = command;
-        }
-        free(parts.nodes);
-        parts.nodes = NULL;
     }
-    free(top.nodes);
-    xmqFreeDoc(doq);
-
-    cli_add_default_output(load_command, command, to, output, do_print);
+    cli_free_plan(&plan);
     return true;
 
 fail:
-    free(parts.nodes);
-    free(top.nodes);
-    xmqFreeDoc(doq);
+    cli_free_plan(&plan);
     return false;
 }
 
@@ -6920,6 +7279,11 @@ int main(int argc, const char **argv)
     xmqSetVerbose(verbose_enabled__);
     xmqSetLogHumanReadable(!log_xmq__);
 
+    if (load_command->check_cli)
+    {
+        free_all_cli_commands(load_command);
+        return 0;
+    }
     if (load_command->print_version) print_version_and_exit();
     if (load_command->print_license) print_license_and_exit();
     if (load_command->print_help) cmd_help(NULL);

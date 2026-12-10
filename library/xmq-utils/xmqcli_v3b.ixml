@@ -1,0 +1,66 @@
+{ v3b The xmq command line.
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  A command starts with a colon, eg :select, and its arguments and options
+  follow until the next command. The grammar knows no command names, the
+  command registry checks names, arguments and options afterwards, see
+  doc/NEW_CLI_GRAMMAR.md.
+
+  The command line arguments (argv) are joined into a single line, which is
+  parsed with this grammar. The line starts with xmq, then every argument
+  follows separated by a single space. A value that is empty or contains
+  whitespace, quotes or backslashes is written inside double quotes, where
+  " and \ are escaped with a backslash. Only the value part is quoted: for
+  --name=value the value and for :name:resource the resource. The joiner
+  refuses an argument that starts with a colon or a minus but is not a well
+  formed command or option, so quoting never turns it into a value.
+
+  Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
+  gives:   xmq { option(name=trim value=none) arg=index.html
+                 command(name=delete){arg='//script'}
+                 command(name=select){option(short=c) arg='//a[@x=1]'}
+                 command(name=to-html) }
+
+  The options and arguments before the first command are the implicit parse
+  of the input. A value never starts with a minus or a colon, except a single
+  - (stdin). To give such a value, write -- before it: :select -- -x
+  -i takes the next argument as it is, it is the content to parse. }
+
+xmq = ws, -'xmq', (s, operand)*, (s, command)*, ws.
+
+{ :name or :name:resource, eg :xsl:data/table-to-web }
+command = -':', @name, (-':', @resource)?, (s, operand)*.
+
+-operand = option | arg.
+
+{ --name --name=value --name= and the short options -x -lx -i content.
+  A short option has the attribute short instead of name, its long name is
+  resolved by the command registry. }
+option = -'--', @name, (-'=', @optvalue>value)?
+       | -'-', @short
+       | -'-', @input>short, s, @rawvalue>value.
+
+arg = value
+    | -'--', s, rawvalue.
+
+-name = ['a'-'z'; 'A'-'Z'], ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_']*.
+
+{ A short option is not -i alone, which takes the next argument. }
+-short = ['a'-'h'; 'j'-'z'; 'A'-'Z'; '0'-'9'], schar*
+       | 'i', schar+.
+-schar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'].
+-input = 'i'.
+
+-resource = qvalue | rbare.
+-optvalue = qvalue | rbare?.
+-rawvalue = qvalue | rbare.
+-value = qvalue | '-' | bare.
+
+-bare = ~['-'; ':'; ' '; #9; #a; #d; "'"; '"'; '\'], vchar*.
+-rbare = vchar+.
+-vchar = ~[' '; #9; #a; #d; "'"; '"'; '\'].
+
+-qvalue = -'"', (~['"'; '\'] | -'\', ['"'; '\'])*, -'"'.
+
+-s  = -[' '; #9; #a; #d]+.
+-ws = -[' '; #9; #a; #d]*.

@@ -93,6 +93,7 @@ final class Cli
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
+    boolean check_cli;       // --check-cli, stop after the command line is checked and prepared.
     /** --default-element-namespace=URI, null when not given (D95, D96). */
     String default_element_namespace;
     /** An ixml input was rejected, the failure document was output and xmq exits with 1. */
@@ -115,7 +116,7 @@ final class Cli
     static final String[] NOT_IMPLEMENTED = {
         "for-each", "statistics",
         "substitute-entity", "substitute-char-entities", "page", "pa", "browse", "br", "heu",
-        "load", "xsl", "replace",
+        "load", "xsl", "replace", "check-library", "refresh-library", "list-library", "describe-library",
     };
 
     /**
@@ -129,6 +130,7 @@ final class Cli
         try
         {
             cli.parse(args);
+            if (cli.check_cli) return 0;
             cli.perform();
             return 0;
         }
@@ -176,16 +178,40 @@ final class Cli
             b.append("Try 'xmq --help' for more information");
             throw fail(b.toString());
         }
-        for (XMQElement e : tree.rootElement().elements())
+        CliNormalize plan;
+        try
         {
-            switch (e.name())
+            plan = new CliNormalize(tree.rootElement());
+        }
+        catch (CliNormalize.Bad e)
+        {
+            throw fail(e.getMessage());
+        }
+        if (plan.hasGlobal("show-cli"))
+        {
+            // Print the plan, it is loaded as xml content and printed with to-xmq, like C.
+            in = plan.toXml();
+            in_is_content = true;
+            in_format = "xml";
+            trim_none = true;
+            command("to-xmq", null, List.of());
+            command("print", null, List.of());
+            return;
+        }
+        for (CliNormalize.Part g : plan.globals) globalOption(g.name(), g.value());
+        for (CliNormalize.Cmd c : plan.cmds)
+        {
+            if (c.def != null)
             {
-            case "option" -> globalOption(e.attributeValue("name"), value(e));
-            case "grammar" -> grammar(e.textContent());
-            case "input" -> { in_is_content = true; in = e.textContent(); }
-            case "file" -> in = e.textContent();
-            case "command" -> command(e);
-            default -> throw fail("xmq: unexpected " + e.name() + " in the command line tree");
+                command(c.name, c.resource, c.parts);
+                continue;
+            }
+            // The parse of the input.
+            for (CliNormalize.Part p : c.parts)
+            {
+                if (p.isArg()) in = p.value();
+                else if (p.name().equals("content")) { in_is_content = true; in = p.value(); }
+                else globalOption(p.name(), p.value());
             }
         }
     }
@@ -239,6 +265,7 @@ final class Cli
             if (value == null) throw fail("xmq: --traceixml needs a file name, eg --traceixml=trace.xmq");
             ixml_trace_file = value;
         }
+        case "check-cli" -> check_cli = true;
         case "version" -> { System.out.println("xmqj"); throw new Exit(0); }
         // Like the C version built without any XMQ_NO_... define.
         case "features" -> { System.out.println("xmq-printing json yaml xslt xsd ixml html"); throw new Exit(0); }
@@ -261,10 +288,10 @@ final class Cli
         }
     }
 
-    void command(XMQElement e) throws Exit
+    void command(String name, String resource, List<CliNormalize.Part> parts) throws Exit
     {
         Command c = new Command();
-        c.name = e.attributeValue("name");
+        c.name = name;
         c.use_color = env_use_color;
         c.bg_dark_mode = env_bg_dark_mode;
         c.bg_forced = env_bg_forced;
@@ -276,13 +303,13 @@ final class Cli
         }
         if (c.name.equals("to-json")) { c.compact = true; c.indent = 0; }
         if (c.name.equals("to-yaml")) c.indent = 2; // The default yaml output indentation.
-        for (XMQElement p : e.elements())
+        for (CliNormalize.Part p : parts)
         {
             if (c.name.equals("validate"))
             {
                 // Like handle_option of the validate group in the C version.
-                boolean is_option = p.name().equals("option");
-                String arg = is_option ? optionString(p.attributeValue("name"), value(p)) : p.textContent();
+                boolean is_option = !p.isArg();
+                String arg = p.string();
                 if (!validateArg(c, arg, is_option))
                 {
                     if (is_option) System.out.print("xmq: option \"" + arg + "\" not available for command \"validate\"\n");
@@ -291,8 +318,8 @@ final class Cli
                 }
                 continue;
             }
-            if (p.name().equals("option")) commandOption(c, p.attributeValue("name"), value(p));
-            else c.args.add(p.textContent());
+            if (!p.isArg()) commandOption(c, p.name(), p.value());
+            else c.args.add(p.value());
         }
         if (c.name.equals("transform") && !c.args.isEmpty())
         {
@@ -788,14 +815,12 @@ final class Cli
 
     void perform() throws Exit
     {
-        // Like the C command line: add to-xmq when there is no to/render/tokenize
-        // command and print when there is no output command.
-        boolean has_to = false, has_output = false, do_print = true;
+        // The implicit to-xmq and print are already in the commands, see CliNormalize.
         for (Command c : commands)
         {
             if (c.name.equals("help"))
             {
-                // Like cmd_help in xmq-cli.c: xmq help <command> prints the help of the command.
+                // Like cmd_help in xmq-cli.c: xmq :help <command> prints the help of the command.
                 if (c.args.isEmpty()) { Main.printHelp(); return; }
                 String cmd = cmdFrom(c.args.get(0));
                 if (cmd == null)
@@ -806,32 +831,6 @@ final class Cli
                 System.out.print(commandHelp(cmd));
                 return;
             }
-            if (isTo(c.name)) { has_to = true; do_print = true; }
-            if (c.name.equals("no-output")) do_print = false;
-            if (c.name.equals("print") || c.name.equals("save-to") || c.name.equals("no-output")) has_output = true;
-        }
-        if (!has_to && do_print)
-        {
-            Command to = new Command();
-            to.name = "to-xmq";
-            to.use_color = env_use_color;
-            to.bg_dark_mode = env_bg_dark_mode;
-            to.bg_forced = env_bg_forced;
-            to.truecolor = env_truecolor;
-            to.theme_spec = System.getenv("XMQ_THEME");
-            int at = commands.size();
-            for (int i = 0; i < commands.size(); i++)
-            {
-                String n = commands.get(i).name;
-                if (n.equals("print") || n.equals("save-to")) { at = i; break; }
-            }
-            commands.add(at, to);
-        }
-        if (!has_output && do_print)
-        {
-            Command print = new Command();
-            print.name = "print";
-            commands.add(print);
         }
 
         if (ixml_source != null && ixml_trace_file != null)

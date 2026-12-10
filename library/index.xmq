@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-10T07:44:24Z)
+library(created = 2026-12-10T09:26:15Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -4427,10 +4427,10 @@ library(created = 2026-12-10T07:44:24Z)
                         A narrow column S0, S1... before every token is a position, the Earley set of the
                         items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/xmqcli.ixml
-         size        = 2624
-         sha256      = 2c80185c88e6c0bb5e52f7f0281ccf610e8590ce46b382e79375e18068cbe647
-         mtime       = 2026-12-10T07:36:59Z
-         version     = 3a
+         size        = 2676
+         sha256      = 3e28661bbcf56e25ac629727e1d2540a0f17871965f121522c2df6092189c655
+         mtime       = 2026-12-10T09:26:00Z
+         version     = 3b
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4452,7 +4452,7 @@ library(created = 2026-12-10T07:44:24Z)
                           Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
                           gives:   xmq { option(name=trim value=none) arg=index.html
                                          command(name=delete){arg='//script'}
-                                         command(name=select){option(name=c) arg='//a[@x=1]'}
+                                         command(name=select){option(short=c) arg='//a[@x=1]'}
                                          command(name=to-html) }
 
                           The options and arguments before the first command are the implicit parse
@@ -4580,10 +4580,10 @@ library(created = 2026-12-10T07:44:24Z)
                           An argument never starts with a minus, to give an argument starting with a
                           minus, use -- before it: select -x -- -x''')
     file(path        = xmq-utils/xmqcli_v3.ixml
-         size        = 2624
-         sha256      = 2c80185c88e6c0bb5e52f7f0281ccf610e8590ce46b382e79375e18068cbe647
-         mtime       = 2026-12-10T07:40:01Z
-         version     = 3a
+         size        = 2676
+         sha256      = 3e28661bbcf56e25ac629727e1d2540a0f17871965f121522c2df6092189c655
+         mtime       = 2026-12-10T09:26:03Z
+         version     = 3b
          summary     = 'The xmq command line.'
          description = '''The xmq command line.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4605,7 +4605,7 @@ library(created = 2026-12-10T07:44:24Z)
                           Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
                           gives:   xmq { option(name=trim value=none) arg=index.html
                                          command(name=delete){arg='//script'}
-                                         command(name=select){option(name=c) arg='//a[@x=1]'}
+                                         command(name=select){option(short=c) arg='//a[@x=1]'}
                                          command(name=to-html) }
 
                           The options and arguments before the first command are the implicit parse
@@ -4645,4 +4645,41 @@ library(created = 2026-12-10T07:44:24Z)
                           of the input. A value never starts with a minus or a colon, except a single
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
+    file(path        = xmq-utils/xmqcli_v3b.ixml
+         size        = 2676
+         sha256      = 3e28661bbcf56e25ac629727e1d2540a0f17871965f121522c2df6092189c655
+         mtime       = 2026-12-10T09:26:03Z
+         version     = 3b
+         summary     = 'The xmq command line.'
+         description = '''The xmq command line.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          A command starts with a colon, eg :select, and its arguments and options
+                          follow until the next command. The grammar knows no command names, the
+                          command registry checks names, arguments and options afterwards, see
+                          doc/NEW_CLI_GRAMMAR.md.
+
+                          The command line arguments (argv) are joined into a single line, which is
+                          parsed with this grammar. The line starts with xmq, then every argument
+                          follows separated by a single space. A value that is empty or contains
+                          whitespace, quotes or backslashes is written inside double quotes, where
+                          " and \ are escaped with a backslash. Only the value part is quoted: for
+                          --name=value the value and for :name:resource the resource. The joiner
+                          refuses an argument that starts with a colon or a minus but is not a well
+                          formed command or option, so quoting never turns it into a value.
+
+                          Example: xmq --trim=none index.html :delete //script :select -c "//a[@x=1]" :to-html
+                          gives:   xmq { option(name=trim value=none) arg=index.html
+                                         command(name=delete){arg='//script'}
+                                         command(name=select){option(short=c) arg='//a[@x=1]'}
+                                         command(name=to-html) }
+
+                          The options and arguments before the first command are the implicit parse
+                          of the input. A value never starts with a minus or a colon, except a single
+                          - (stdin). To give such a value, write -- before it: :select -- -x
+                          -i takes the next argument as it is, it is the content to parse.''')
+    file(path        = xmq-utils/xmqcommands.xmq
+         size        = 18446
+         sha256      = b6e8384dd8e5bd1aa1762dc6a81439fdf2c762bb06740ef80333276f4034d11a
+         mtime       = 2026-12-10T09:24:43Z)
 }

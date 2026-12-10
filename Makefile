@@ -109,7 +109,7 @@ Build:
   javadoc_imp         Generate the javadoc of the implementation.
   doxygen             Generate the C api documentation in build/doxygen.
   web                 Build the web site in build/web.
-  generate_parsers    Regenerate the committed parsers from library/xmq-utils/xmqcli.ixml.
+  generate_parsers    Regenerate the committed parsers and command tables from library/xmq-utils/xmqcli.ixml and xmqcommands.xmq.
   generate_categories Regenerate the unicode categories in src/main/c/parts/text.c.
   library_index       Rebuild the index of the grammar library.
   lcov                Build debug and generate a code coverage report.
@@ -477,6 +477,12 @@ generate_parsers: build/xmqj
 	build/xmqj generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliParser.java.tmp src/main/java/org/libxmq/imp/XMQCliParser.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliParser.java"
+	build/xmqj generate-cli-commands --c library/xmq-utils/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
+	mv src/main/c/xmq-cli-commands.h.tmp src/main/c/xmq-cli-commands.h
+	@echo "Generated src/main/c/xmq-cli-commands.h"
+	build/xmqj generate-cli-commands --java library/xmq-utils/xmqcommands.xmq > src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp
+	mv src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp src/main/java/org/libxmq/imp/XMQCliCommands.java
+	@echo "Generated src/main/java/org/libxmq/imp/XMQCliCommands.java"
 
 # Run the xmq examples of the test suite through library/core/xmq.ixml (ixml
 # engine, generated C parser if build/xmqj exists, and the xmq.xslq round trip).
