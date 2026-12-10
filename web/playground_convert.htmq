@@ -36,8 +36,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Convert xml, html, json, yaml and xmq'
-                    p(class = lead) = 'Type or paste a document on the left, it is converted on the right as you type.
-                                       The same as xmq car.xml :to-json on the command line.'
                     div(class = 'demo split')
                     {
                         div {

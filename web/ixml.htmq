@@ -36,12 +36,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Invisible XML, a short tutorial'
-                    p(class = lead) {
-                        'Invisible XML (ixml) describes the structure of a text with a grammar. A parser '
-                        'uses the grammar to turn the text into a tree: XML, or with xmq also xmq, json '
-                        'or yaml. The text can be anything with a structure: a date, a csv file, a log, '
-                        'a programming language.'
-                    }
                     p {
                         'The examples on this page are live: edit the grammar or the input and the tree '
                         'below them changes as you type. They run xmq in your browser, the C libxmq '

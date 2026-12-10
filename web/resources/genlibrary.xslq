@@ -51,9 +51,6 @@ xsl:stylesheet(version   = 1.0
                                 em = library
                                 '.'
                             }
-                            p(class = lead) = 'Grammars and transforms that xmq downloads on demand from libxmq.org.
-                                               Parse with ixml:name, the stylesheet with the same name is then applied
-                                               to clean up the parse. Transform with xsl:name.'
                             p(class = cmd) {
                                 span(class = code) = 'xmq ixml:data/csv table.csv :to-json'
                             }

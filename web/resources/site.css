@@ -171,7 +171,6 @@ section.band.alt { background: var(--bg-alt); }
     .features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.lead { font-size: 1.12rem; color: var(--muted); max-width: 46rem; }
 .kicker {
     font-family: var(--mono);
     font-size: 0.85rem;

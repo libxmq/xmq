@@ -35,7 +35,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'What does it look like?'
-                    p(class = lead) = 'Real world files rendered as XMQ. Each page can also show the original.'
                     ul(class = chips)
                     {
                         li { a(href = resources/index.htmq_xmq.html) = 'the front page as htmq' }

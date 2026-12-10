@@ -136,8 +136,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Same content, less noise'
-                    p(class = lead) = 'The XML on the left and the XMQ on the right are the same document.
-                                       The XMQ is what you get from: xmq shiporder.xml'
                     div(class = 'demo split')
                     {
                         div {
@@ -156,7 +154,6 @@ html(lang = en)
                             &SHIPORDER_XMQ;
                         }
                     }
-                    p(class = lead) = 'XMQ also maps to JSON. Here is a config file in XMQ and the JSON from: xmq webconfig.xmq :to-json'
                     div(class = 'demo split')
                     {
                         div {

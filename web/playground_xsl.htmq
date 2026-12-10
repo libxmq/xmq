@@ -36,8 +36,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Transform with xslt'
-                    p(class = lead) = 'Write an xslt 1.0 stylesheet, as xslq or as xslt, and a document. The document is
-                                       transformed as you type. The same as xmq car.xml :transform summary.xslq on the command line.'
                     div(class = demo)
                     {
                         div {

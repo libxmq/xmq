@@ -35,9 +35,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'The xmq cookbook'
-                    p(class = lead) = 'The xmq tool converts between XMQ/HTMQ and XML/HTML/JSON, syntax highlights and pretty prints,
-                                       applies XSLT transforms, replaces entities, writes raw text and more.
-                                       Click a topic to see the commands.'
                     div(class = foldtools)
                     {
                         button(type    = button

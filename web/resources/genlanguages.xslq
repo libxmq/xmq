@@ -48,12 +48,6 @@ xsl:stylesheet(version   = 1.0
                                 em = data
                                 ' languages.'
                             }
-                            p(class = lead) {
-                                'A list of '
-                                xsl:value-of(select = 'count(lang)')
-                                ' markup, data-storage, configuration and configuration generator languages,
-                                 from GML in 1969 until today. Each with a small example.'
-                            }
                             p {
                                 'Source '
                                 a(href = resources/languages.xmq) = languages.xmq

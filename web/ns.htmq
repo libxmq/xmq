@@ -36,9 +36,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'The namespace https://libxmq.org/ns'
-                    p(class = lead) = 'libxmq uses this namespace for the names it adds to a document,
-                                       usually with the prefix xmq. There are two uses: the markers that a
-                                       transform outputs, and the error nodes of the ixml error recovery.'
                 }
             }
             section(class = band)

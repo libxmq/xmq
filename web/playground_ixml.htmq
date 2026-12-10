@@ -36,8 +36,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Parse any text with Invisible XML'
-                    p(class = lead) = 'Write an ixml grammar and some text, the text is parsed with the grammar as you type
-                                       and the tree is shown as xmq, xml, json... The same as xmq expr.ixml input.txt on the command line.'
                     div(class = demo)
                     {
                         div {

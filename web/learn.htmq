@@ -35,7 +35,6 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'Learn XMQ'
-                    p(class = lead) = 'A guided tour, from why XMQ exists to JSON, XSLT and schemas. Open the chapters that interest you.'
                     div(class = foldtools)
                     {
                         button(type    = button
