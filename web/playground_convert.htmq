@@ -38,6 +38,11 @@ html(lang = en)
                     h2 = 'Convert xml, html, json, yaml and xmq'
                     div(class = 'demo split')
                     {
+                        button(id         = swap
+                               class      = swap
+                               type       = button
+                               aria-label = 'swap input and output'
+                               disabled) = '↔'
                         div {
                             div(class = label) {
                                 b = input

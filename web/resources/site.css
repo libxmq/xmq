@@ -288,6 +288,26 @@ h1.tagline em { font-style: normal; color: var(--accent); }
     align-items: baseline;
 }
 .demo .label b { color: var(--text); font-weight: 600; }
+/* The swap button of the convert playground, in the middle of the header of a split demo. */
+.demo.split { position: relative; }
+.demo .swap {
+    position: absolute;
+    top: 0.2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.2;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    padding: 0 0.5rem;
+    cursor: pointer;
+}
+.demo .swap:hover:enabled { border-color: var(--link); color: var(--link); }
+.demo .swap:disabled { color: var(--muted); cursor: default; opacity: 0.5; }
 .demo .label select {
     font: inherit;
     color: var(--text);

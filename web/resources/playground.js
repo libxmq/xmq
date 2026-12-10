@@ -144,25 +144,42 @@ function outName(format)
     return "output." + format.replace("_COMPACT", "").toLowerCase();
 }
 
+/** The output formats that can be read back as input, by the swap button. */
+const READABLE = ["XMQ", "HTMQ", "XML", "HTML", "JSON", "YAML"];
+
 /**
  * Start a playground page. The page has the elements output, outname (the name of the
  * output, eg output.json) and to (the output select). run(r) makes the document to print
  * with the Run r. The page is updated when one of the elements in watch changes.
+ * A page that converts the textarea input in the format of the select from can also have
+ * a button swap, which moves the output to the input and the formats the other way.
  */
 export async function playground(run, watch)
 {
     const output = $("output");
     let x = null;
+    // The format of the printed document as it was read (the detected one), eg "JSON",
+    // or null when the output is an error.
+    let readAs = null;
 
     function update()
     {
         const to = $("to").value;
         $("outname").textContent = outName(to);
-        if (x === null) return;
+        readAs = null;
+        if (x === null)
+        {
+            updateSwap();
+            return;
+        }
         const r = new Run(x);
         try
         {
-            print(x, run(r), to, output);
+            const doc = run(r);
+            print(x, doc, to, output);
+            const type = x.xmqGetOriginalContentType(doc);
+            const name = Object.keys(x).find((k) => k.startsWith("XMQ_CONTENT_") && x[k] === type);
+            readAs = name ? name.substring("XMQ_CONTENT_".length) : "DETECT";
         }
         catch (e)
         {
@@ -174,8 +191,33 @@ export async function playground(run, watch)
         {
             r.free();
         }
+        updateSwap();
     }
 
+    /** The swap button works when there is an output that can be read back. */
+    function updateSwap()
+    {
+        const swap = $("swap");
+        if (!swap) return;
+        const to = $("to").value.replace("_COMPACT", "");
+        swap.disabled = readAs === null || !READABLE.includes(to);
+        swap.title = swap.disabled ? "This output cannot be read back as input"
+                                   : "Swap: the output becomes the input";
+    }
+
+    /** Move the output to the input, its format to from, and the input format to to. */
+    function swapInputOutput()
+    {
+        if ($("swap").disabled) return;
+        const to = $("to").value.replace("_COMPACT", "");
+        const from = $("from").value === "DETECT" ? readAs : $("from").value;
+        $("input").value = output.textContent;
+        $("from").value = to;
+        if ([...$("to").options].some((o) => o.value === from)) $("to").value = from;
+        update();
+    }
+
+    if ($("swap")) $("swap").addEventListener("click", swapInputOutput);
     for (const id of [...watch, "to"])
     {
         const el = $(id);
