@@ -109,6 +109,16 @@ xsl:stylesheet(version   = 1.0
                                     xsl:with-param(name = s select = 'normalize-space($intro)')
                                 }
                             }
+                            // The page of libxmq points to the smaller libxmq-lite, which has no entry in the menu.
+                            xsl:if(test = '$package = "libxmq"')
+                            {
+                                p {
+                                    'There is also '
+                                    a(href = typescript-lite-api.html) = libxmq-lite
+                                    ', a much smaller library written in TypeScript without WebAssembly. It reads xmq
+                                     and embedded xml and prints and renders xmq, for editors and small pages.'
+                                }
+                            }
                             xsl:if(test = '$examples')
                             {
                                 p(class = examples)
