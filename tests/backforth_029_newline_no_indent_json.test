@@ -14,6 +14,6 @@ SECOND
 {"_":"html","body":{"pre":{"x":"'","|":")\n{"}}}
 END
 ARGS_FIRST
-CMDS_FIRST to-xmq
+CMDS_FIRST :to-xmq
 ARGS_SECOND
-CMDS_SECOND to-json
+CMDS_SECOND :to-json

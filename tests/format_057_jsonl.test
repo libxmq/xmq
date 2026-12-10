@@ -10,4 +10,4 @@ _{speed=33 car=saab}
 _{speed=1 car=ford}
 END
 ARGS --lines
-CMDS to-xmq --compact
+CMDS :to-xmq --compact

@@ -53,7 +53,7 @@ with_timeout()
 }
 export -f with_timeout
 export X J OUT
-# one to-xml|to-html file [commands...]
+# one :to-xml|:to-html file [commands...]
 one()
 {
     to=$1
@@ -75,10 +75,10 @@ touch "$OUT/differ.txt"
 # Every xml file plain, the files declaring entities also after expand-entities,
 # and every html file to-html and to-xml.
 {
-    sed 's/^/to-xml /' "$FILES"
-    grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | sed 's/^/to-xml /;s/$/ expand-entities/'
-    sed 's/^/to-html /' "$HTML_FILES"
-    sed 's/^/to-xml /' "$HTML_FILES"
+    sed 's/^/:to-xml /' "$FILES"
+    grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | sed 's/^/:to-xml /;s/$/ :expand-entities/'
+    sed 's/^/:to-html /' "$HTML_FILES"
+    sed 's/^/:to-xml /' "$HTML_FILES"
 } | xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _
 
 NH=$(( $(wc -l < "$HTML_FILES") ))
@@ -105,7 +105,7 @@ do
     for x in "$d"/*.xsl
     do
         b=$(basename "$x" .xsl)
-        [ -f "$d/$b.xml" ] && echo "$k $b $d to-xml" >> "$XSLT_CASES" && echo "$k $b $d to-html" >> "$XSLT_CASES"
+        [ -f "$d/$b.xml" ] && echo "$k $b $d :to-xml" >> "$XSLT_CASES" && echo "$k $b $d :to-html" >> "$XSLT_CASES"
     done
 done
 onex()
@@ -115,8 +115,8 @@ onex()
     d=$3
     to=$4
     r="$OUT/x_${k}_${b}_${to}"
-    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
-    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
+    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" :transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
+    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" :transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
     if cmp -s "$r.c" "$r.j"
     then
         rm "$r.c" "$r.j"
@@ -173,8 +173,8 @@ onev()
     i=$2
     s=$3
     k=$(echo "$d $i $s" | md5sum | cut -c1-12)
-    (cd "$d"; with_timeout 60 "$X" "$i" validate "$s" to-xml > "$OUT/v_$k.c" 2>&1; echo "rc=$?" >> "$OUT/v_$k.c")
-    (cd "$d"; with_timeout 120 "$J" "$i" validate "$s" to-xml > "$OUT/v_$k.j" 2>&1; echo "rc=$?" >> "$OUT/v_$k.j")
+    (cd "$d"; with_timeout 60 "$X" "$i" :validate "$s" :to-xml > "$OUT/v_$k.c" 2>&1; echo "rc=$?" >> "$OUT/v_$k.c")
+    (cd "$d"; with_timeout 120 "$J" "$i" :validate "$s" :to-xml > "$OUT/v_$k.j" 2>&1; echo "rc=$?" >> "$OUT/v_$k.j")
     if cmp -s "$OUT/v_$k.c" "$OUT/v_$k.j"
     then
         rm "$OUT/v_$k.c" "$OUT/v_$k.j"

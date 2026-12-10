@@ -13,7 +13,7 @@ fi
 
 mkdir -p $OUTPUT
 
-echo ' { "howdy"        :123 }' | $PROG - to-json -c -n > $OUTPUT/output.json
+echo ' { "howdy"        :123 }' | $PROG - :to-json -c -n > $OUTPUT/output.json
 
 if [ -s $OUTPUT/output.json ] && [ "$(tail -c 1 $OUTPUT/output.json | od -An -tu1)" != "  10" ]; then
     echo OK: $TEST_NAME
@@ -25,7 +25,7 @@ fi
 
 TEST_NAME="Test special 007 --no-final-nl for xmq."
 
-echo ' { "howdy"        :123 }' | $PROG - to-xmq -c -n > $OUTPUT/output.xmq
+echo ' { "howdy"        :123 }' | $PROG - :to-xmq -c -n > $OUTPUT/output.xmq
 
 if [ -s $OUTPUT/output.xmq ] && [ "$(tail -c 1 $OUTPUT/output.xmq | od -An -tu1)" != "  10" ]; then
     echo OK: $TEST_NAME

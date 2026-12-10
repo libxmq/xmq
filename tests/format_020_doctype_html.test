@@ -7,4 +7,4 @@ XMQ
 <html><body><p>Howdy</p></body></html>
 END
 ARGS
-CMDS to-html
+CMDS :to-html

@@ -45,20 +45,20 @@ cat > $OUTPUT/doc.xml <<'XML'
 XML
 
 check "before expansion" 0 '<r a="1&at;2" c="A">Hello World!A&foo;B&el;B</r>' \
-      $OUTPUT/doc.xml select /r to-xml
+      $OUTPUT/doc.xml :select /r :to-xml
 check "all" 0 '<r a="1a bxyz2" c="A">Hello World!AxyzB<b x="xyz">inxyz</b>tailB</r>' \
-      $OUTPUT/doc.xml expand-entities select /r to-xml
+      $OUTPUT/doc.xml :expand-entities :select /r :to-xml
 check "xpath sees the expansion" 0 "'1'" \
-      $OUTPUT/doc.xml expand-entities select 'string(/r) = "Hello World!AxyzBinxyztailB" and count(//b) = 1'
+      $OUTPUT/doc.xml :expand-entities :select 'string(/r) = "Hello World!AxyzBinxyztailB" and count(//b) = 1'
 check "xpath before expansion" 0 "'1'" \
-      $OUTPUT/doc.xml select 'string(/r) = "Hello World!ABB" and count(//b) = 0'
+      $OUTPUT/doc.xml :select 'string(/r) = "Hello World!ABB" and count(//b) = 0'
 check "xmq" 0 "r(a = '1a bxyz2'
   c = A)
 {
     'Hello World!AxyzB'
     b(x = xyz) = inxyz
     'tailB'
-}" $OUTPUT/doc.xml expand-entities select /r
+}" $OUTPUT/doc.xml :expand-entities :select /r
 
 # Namespaces inside the replacement text are those in scope at the reference.
 cat > $OUTPUT/ns.xml <<'XML'
@@ -68,10 +68,10 @@ cat > $OUTPUT/ns.xml <<'XML'
 <r xmlns:q="urn:q"><a xmlns:q="urn:other">&e;</a>&e;</r>
 XML
 check "namespaces" 0 "'1'" \
-      $OUTPUT/ns.xml expand-entities select 'namespace-uri(/r/a/*) = "urn:other" and namespace-uri(/r/*[2]) = "urn:q"'
+      $OUTPUT/ns.xml :expand-entities :select 'namespace-uri(/r/a/*) = "urn:other" and namespace-uri(/r/*[2]) = "urn:q"'
 
 # Undeclared entities in xmq are kept.
-check "undeclared kept" 0 'a{b=&x;}' -i 'a{b=&x;}' expand-entities to-xmq --compact
+check "undeclared kept" 0 'a{b=&x;}' -i 'a{b=&x;}' :expand-entities :to-xmq --compact
 
 # Errors.
 cat > $OUTPUT/loop.xml <<'XML'
@@ -81,7 +81,7 @@ cat > $OUTPUT/loop.xml <<'XML'
 ]>
 <r>&a;</r>
 XML
-check "loop" 1 'xmq: Detected an entity reference loop' $OUTPUT/loop.xml expand-entities
+check "loop" 1 'xmq: Detected an entity reference loop' $OUTPUT/loop.xml :expand-entities
 
 cat > $OUTPUT/unbalanced.xml <<'XML'
 <!DOCTYPE r [
@@ -89,7 +89,7 @@ cat > $OUTPUT/unbalanced.xml <<'XML'
 ]>
 <r>&a;</r>
 XML
-check "unbalanced" 1 'xmq: Premature end of data in tag x line 1' $OUTPUT/unbalanced.xml expand-entities
+check "unbalanced" 1 'xmq: Premature end of data in tag x line 1' $OUTPUT/unbalanced.xml :expand-entities
 
 {
     echo '<!DOCTYPE lolz ['
@@ -106,7 +106,7 @@ check "unbalanced" 1 'xmq: Premature end of data in tag x line 1' $OUTPUT/unbala
     echo '<lolz>&lol9;</lolz>'
 } > $OUTPUT/lol.xml
 check "billion laughs" 1 'xmq: Maximum entity amplification factor exceeded, see xmlCtxtSetMaxAmplification.' \
-      $OUTPUT/lol.xml expand-entities
+      $OUTPUT/lol.xml :expand-entities
 
 if [ "$FAILED" = "0" ]
 then

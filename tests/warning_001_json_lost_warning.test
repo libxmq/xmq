@@ -10,4 +10,4 @@ xmq: Warning! The element "alfa" loses its attributes when converted to a json a
 {"alfa":["Hello","World!"]}
 END
 ARGS
-CMDS to-json
+CMDS :to-json

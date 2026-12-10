@@ -31,19 +31,19 @@ set --
 for f in src/main/java/org/libxmq/*.java
 do
     name=$(basename "$f" .java)
-    "$XMQ" library/lang/java.ixml "$f" transform library/lang/java.xslq to-xml > "$TMP/$name.xml" || exit 1
+    "$XMQ" library/lang/java.ixml "$f" :transform library/lang/java.xslq :to-xml > "$TMP/$name.xml" || exit 1
     echo "    file(name = $name) { &$name; }" >> "$TMP/java-api.xmq"
-    set -- "$@" replace-entity "$name" --with-file="$TMP/$name.xml"
+    set -- "$@" :replace-entity "$name" --with-file="$TMP/$name.xml"
 done
 echo "}" >> "$TMP/java-api.xmq"
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" "$TMP/java-api.xmq" "$@" \
-       transform --stringparam=date="$TODAY" \
+       :transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$(pwd)/examples/java/examples.xmq" \
                  --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
                  web/resources/genjavaapi.xslq \
-       to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
+       :to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"
 echo "Wrote $OUT"

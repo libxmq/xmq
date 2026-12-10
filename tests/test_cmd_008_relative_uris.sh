@@ -67,13 +67,13 @@ check()
 
 cd "$OUTPUT/elsewhere" || exit 1
 check "xslt absolute" "r{imported=yes nav=deep included=yes nav=hello}" \
-      "$("$PROG" ../in.xmq transform "$OUTPUT/d/main.xslq" to-xmq --compact 2>&1)"
+      "$("$PROG" ../in.xmq :transform "$OUTPUT/d/main.xslq" :to-xmq --compact 2>&1)"
 check "xslt relative" "r{imported=yes nav=deep included=yes nav=hello}" \
-      "$("$PROG" ../in.xmq transform ../d/main.xslq to-xmq --compact 2>&1)"
+      "$("$PROG" ../in.xmq :transform ../d/main.xslq :to-xmq --compact 2>&1)"
 check "xsd include" "car{model=Volvo}" \
-      "$("$PROG" ../car.xmq validate ../d/main.xsd to-xmq --compact 2>&1)"
+      "$("$PROG" ../car.xmq :validate ../d/main.xsd :to-xmq --compact 2>&1)"
 cd "$OUTPUT/d" || exit 1
 check "xslt in its directory" "r{imported=yes nav=deep included=yes nav=hello}" \
-      "$("$PROG" ../in.xmq transform main.xslq to-xmq --compact 2>&1)"
+      "$("$PROG" ../in.xmq :transform main.xslq :to-xmq --compact 2>&1)"
 
 exit $FAILED

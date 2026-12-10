@@ -506,53 +506,53 @@ final class Cli
         return switch (cmd)
         {
         case "XMQ_CLI_CMD_LOAD" ->
-            "Usage: xmq <input> load <file>\n"
-            + "       xmq <input> load --alias=WORK <file>\n"
+            "Usage: xmq <input> :load <file>\n"
+            + "       xmq <input> :load --alias=WORK <file>\n"
             + "Load a second document and store it under the alias. If no alias is given, then the first document is replaced.\n";
         case "XMQ_CLI_CMD_ADD" ->
-            "Usage: xmq <input> add <xmq>\n"
+            "Usage: xmq <input> :add <xmq>\n"
             + "Append the xmq to the DOM.\n";
         case "XMQ_CLI_CMD_ADD_ROOT" ->
-            "Usage: xmq <input> add-root <root-element-name>\n"
+            "Usage: xmq <input> :add-root <root-element-name>\n"
             + "Place a new root node below all existing nodes. Useful after a select.\n";
         case "XMQ_CLI_CMD_CHECK_LIBRARY" ->
-            "Usage: xmq check-library\n"
+            "Usage: xmq :check-library\n"
             + "List the library files (ixml grammars and xsl transforms) that refresh-library would\n"
             + "download: new on https://libxmq.org/library or changed there more recently. The files\n"
-            + "are compared with the library xmq uses (see refresh-library) using the sha256 and\n"
+            + "are compared with the library xmq uses (see :refresh-library) using the sha256 and\n"
             + "modification time listed in https://libxmq.org/library/index.xmq\n";
         case "XMQ_CLI_CMD_REFRESH_LIBRARY" ->
-            "Usage: xmq refresh-library\n"
+            "Usage: xmq :refresh-library\n"
             + "Download the library files (ixml grammars and xsl transforms) that are new on\n"
             + "https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.\n"
             + "Files there are used before the library installed with xmq (share/xmq/library), so\n"
             + "after make install the library can be refreshed without reinstalling.\n";
         case "XMQ_CLI_CMD_LIST_LIBRARY" ->
-            "Usage: xmq list-library\n"
+            "Usage: xmq :list-library\n"
             + "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n"
             + "(or the installed library index, if libxmq.org cannot be reached) with their versions:\n"
             + "  ixml:data/csv   v2abcd v1abc\n"
             + "A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\n"
             + "latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\n"
             + "A published version only changes in its comments, for example:\n"
-            + "  xmq ixml:data/csv data.csv xsl:work/report_v2 to-text\n"
+            + "  xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text\n"
             + "uses the latest csv grammar and the latest version 2 of the report.\n";
         case "XMQ_CLI_CMD_DESCRIBE_LIBRARY" ->
-            "Usage: xmq describe-library <ixml:name|xsl:name>\n"
+            "Usage: xmq :describe-library <ixml:name|xsl:name>\n"
             + "Print the description (the first comment) of a library grammar or transform and its\n"
-            + "versions, for example: xmq describe-library ixml:data/csv\n";
+            + "versions, for example: xmq :describe-library ixml:data/csv\n";
         case "XMQ_CLI_CMD_HELP" ->
-            "Usage: xmq help <command>\n"
+            "Usage: xmq :help <command>\n"
             + "Print more detailed help about the command.\n";
         case "XMQ_CLI_CMD_HEU" ->
-            "Usage: xmq <input.yml|input.json> heu [to-xmq to-yaml ...]\n"
+            "Usage: xmq <input.yml|input.json> :heu [:to-xmq :to-yaml ...]\n"
             + "Guess using a heuristic, names of unnamed elements (elements named _) by using the name of the parent:\n"
             + "an unnamed child of an element named for example 'branches' is renamed 'branch'\n"
             + "(steps -> step, branches -> branch, houses -> house, cities -> city)\n"
             + "and an unnamed root is named with the --root=<name>\n"
             + "option if given, or after the input file name if not.\n";
         case "XMQ_CLI_CMD_SELECT3" ->
-            "Usage: xmq <input> select3 <xpath> [options]\n"
+            "Usage: xmq <input> :select3 <xpath> [options]\n"
             + "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
             + "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             + "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
@@ -573,22 +573,22 @@ final class Cli
             + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
         case "XMQ_CLI_CMD_DELETE3" ->
-            "Usage: xmq <input> delete3 <xpath> [options]\n"
+            "Usage: xmq <input> :delete3 <xpath> [options]\n"
             + "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
             + "nodes; the document node is kept. The options and the evaluation are those of select3.\n"
             + "Options:\n"
             + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
         case "XMQ_CLI_CMD_REPLACE3" ->
-            "Usage: xmq <input> replace3 <xpath> <text> [options]\n"
+            "Usage: xmq <input> :replace3 <xpath> <text> [options]\n"
             + "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
-            + "  xmq pom.xml replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 to-xml\n"
+            + "  xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\n"
             + "The result must be nodes. The options and the evaluation are those of select3.\n"
             + "Options:\n"
             + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
         case "XMQ_CLI_CMD_FOR_EACH3" ->
-            "Usage: xmq <input> for-each3 <xpath> --shell=<command> [options]\n"
+            "Usage: xmq <input> :for-each3 <xpath> --shell=<command> [options]\n"
             + "Run the command for each node selected by the XPath 3.1 expression, in the order of the\n"
             + "result, like for-each. The result must be nodes. The options and the evaluation are\n"
             + "those of select3.\n"
@@ -596,89 +596,89 @@ final class Cli
             + "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n";
         case "XMQ_CLI_CMD_DELETE" ->
-            "Usage: xmq <input> delete <xpath>\n"
+            "Usage: xmq <input> :delete <xpath>\n"
             + "Delete all nodes matching xpath.\n";
         case "XMQ_CLI_CMD_VALIDATE" ->
-            "Usage: xmq <input> validate <xsd>\n"
+            "Usage: xmq <input> :validate <xsd>\n"
             + "Validate document against the supplied xsd. Exit with error if validation fails.\n";
         case "XMQ_CLI_CMD_NO_OUTPUT" ->
-            "Usage: xmq <input> no-output\n"
-            + "Do not print any output, can be used after for example validate.\n";
+            "Usage: xmq <input> :no-output\n"
+            + "Do not print any output, can be used after for example :validate.\n";
         case "XMQ_CLI_CMD_BROWSER" ->
-            "Usage: xmq <input> browse\n"
-            + "       xmq <input> br\n"
+            "Usage: xmq <input> :browse\n"
+            + "       xmq <input> :br\n"
             + "Render the document as html and open it in the default web browser.\n";
         case "XMQ_CLI_CMD_PAGER" ->
-            "Usage: xmq <input> page\n"
-            + "       xmq <input> pa\n"
+            "Usage: xmq <input> :page\n"
+            + "       xmq <input> :pa\n"
             + "Render the document for the terminal and show it in the built-in pager. The output\n"
             + "must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\n"
             + "keys and enter move a line, < and > jump to the start and the end.\n";
         case "XMQ_CLI_CMD_PRINT" ->
-            "Usage: xmq <input> to-xml print\n"
+            "Usage: xmq <input> :to-xml :print\n"
             + "Print the output of the previous to/render/tokenize command on stdout. This is what\n"
             + "happens when no output command is given.\n";
         case "XMQ_CLI_CMD_SAVE_TO" ->
-            "Usage: xmq <input> to-xml save-to <file>\n"
+            "Usage: xmq <input> :to-xml :save-to <file>\n"
             + "Write the output of the previous to/render/tokenize command to the file.\n";
         case "XMQ_CLI_CMD_DELETE_ENTITY" ->
-            "Usage: xmq <input> delete-entity <name>\n"
+            "Usage: xmq <input> :delete-entity <name>\n"
             + "Delete the entity, its declaration and its references.\n";
         case "XMQ_CLI_CMD_REPLACE" ->
-            "Usage: xmq <input> replace <xpath>=<text>\n"
+            "Usage: xmq <input> :replace <xpath>=<text>\n"
             + "Replace the content of the nodes matching xpath with the text, eg\n"
-            + "  xmq pom.xml replace '//version=1.2' to-xml\n";
+            + "  xmq pom.xml :replace '//version=1.2' :to-xml\n";
         case "XMQ_CLI_CMD_REPLACE_ENTITY" ->
-            "Usage: xmq <input> replace-entity <name> <xmq>\n"
-            + "       xmq <input> replace-entity --with-file <name> <file>\n"
-            + "       xmq <input> replace-entity --with-text-file <name> <file>\n"
+            "Usage: xmq <input> :replace-entity <name> <xmq>\n"
+            + "       xmq <input> :replace-entity --with-file <name> <file>\n"
+            + "       xmq <input> :replace-entity --with-text-file <name> <file>\n"
             + "Replace the references to the entity with the xmq content, or with the parsed content of\n"
             + "the file (xmq, xml, html, json...), or with the content of the file as text.\n";
         case "XMQ_CLI_CMD_SUBSTITUTE_ENTITY" ->
-            "Usage: xmq <input> substitute-entity <name>\n"
+            "Usage: xmq <input> :substitute-entity <name>\n"
             + "Expand the references to the entity declared in the doctype with its replacement text,\n"
             + "parsed as content, also inside attribute values.\n";
         case "XMQ_CLI_CMD_EXPAND_ENTITIES" ->
-            "Usage: xmq <input> expand-entities\n"
+            "Usage: xmq <input> :expand-entities\n"
             + "Expand the references to all entities declared in the doctype, like substitute-entity.\n"
             + "Character references, undeclared and external entities are kept.\n";
         case "XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES" ->
-            "Usage: xmq <input> substitute-char-entities\n"
+            "Usage: xmq <input> :substitute-char-entities\n"
             + "Replace the character references (&#65; and &#x41;) with the characters.\n";
         case "XMQ_CLI_CMD_SELECT" ->
-            "Usage: xmq <input> select <xpath>\n"
+            "Usage: xmq <input> :select <xpath>\n"
             + "Keep only the nodes matching the XPath 1.0 expression, in document order. A selected\n"
             + "document node keeps its children.\n";
         case "XMQ_CLI_CMD_FOR_EACH" ->
-            "Usage: xmq <input> for-each <xpath> --shell=<command>\n"
+            "Usage: xmq <input> :for-each <xpath> --shell=<command>\n"
             + "Run the command with /bin/sh for each node matching xpath. In the command ${.} is the\n"
             + "text of the node, ${..} its name and ${name} the text of its child element name, eg\n"
-            + "  xmq pom.xml for-each //dependency --shell='echo ${artifactId} ${version}'\n";
+            + "  xmq pom.xml :for-each //dependency --shell='echo ${artifactId} ${version}'\n";
         case "XMQ_CLI_CMD_STATISTICS" ->
-            "Usage: xmq <input> statistics\n"
+            "Usage: xmq <input> :statistics\n"
             + "Print statistics about the document: the size of the source, the number of elements and\n"
             + "text nodes and their sizes.\n";
         case "XMQ_CLI_CMD_TOKENIZE" ->
-            "Usage: xmq <input> tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
+            "Usage: xmq <input> :tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
             + "Print the tokens of the xmq input, without building a document: colored for the\n"
             + "terminal, as html or tex markup, or one token per line for debugging.\n";
         case "XMQ_CLI_CMD_TRANSFORM" ->
-            "Usage: xmq <input> transform <file.xslq|file.xslt|xsl:name> [options]\n"
+            "Usage: xmq <input> :transform <file.xslq|file.xslt|xsl:name> [options]\n"
             + "Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
-            + "transform, eg xsl:data/table-to-web.\n"
+            + "transform, eg :xsl:data/table-to-web.\n"
             + "Options:\n"
             + "  --param=NAME=VALUE        Set the parameter to the XPath expression VALUE.\n"
             + "  --stringparam=NAME=VALUE  Set the parameter to the string VALUE.\n";
         case "XMQ_CLI_CMD_QUOTE_C" ->
-            "Usage: xmq <input> quote-c [--add-nl]\n"
+            "Usage: xmq <input> :quote-c [--add-nl]\n"
             + "Replace the document with its text content quoted as a C string literal.\n"
             + "--add-nl adds a newline after the literal.\n";
         case "XMQ_CLI_CMD_UNQUOTE_C" ->
-            "Usage: xmq <input> unquote-c\n"
+            "Usage: xmq <input> :unquote-c\n"
             + "Replace the document, whose text content is a quoted C string literal, with the\n"
             + "unquoted string.\n";
         case "XMQ_CLI_CMD_TO_XMQ" ->
-            "Usage: xmq <input> to-xmq [options]\n"
+            "Usage: xmq <input> :to-xmq [options]\n"
             + "Print the document as xmq. This is the default when no to/render command is given.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
@@ -690,7 +690,7 @@ final class Cli
             + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
             + "  --prefer-double-quotes  Use double quotes where possible.\n";
         case "XMQ_CLI_CMD_TO_HTMQ" ->
-            "Usage: xmq <input> to-htmq [options]\n"
+            "Usage: xmq <input> :to-htmq [options]\n"
             + "Print the document as htmq.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
@@ -702,7 +702,7 @@ final class Cli
             + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
             + "  --prefer-double-quotes  Use double quotes where possible.\n";
         case "XMQ_CLI_CMD_TO_XML" ->
-            "Usage: xmq <input> to-xml [options]\n"
+            "Usage: xmq <input> :to-xml [options]\n"
             + "Print the document as xml.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
@@ -710,21 +710,21 @@ final class Cli
             + "  -n --no-final-nl    Do not end the output with a newline.\n"
             + "  --add-decl          Start with the <?xml ...?> declaration.\n";
         case "XMQ_CLI_CMD_TO_HTML" ->
-            "Usage: xmq <input> to-html [options]\n"
+            "Usage: xmq <input> :to-html [options]\n"
             + "Print the document as html, compact unless --pretty is given.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
             + "  -c --compact        Print on a single line.\n"
             + "  -n --no-final-nl    Do not end the output with a newline.\n";
         case "XMQ_CLI_CMD_TO_JSON" ->
-            "Usage: xmq <input> to-json [options]\n"
+            "Usage: xmq <input> :to-json [options]\n"
             + "Print the document as json, compact unless --pretty is given.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
             + "  -c --compact        Print on a single line.\n"
             + "  -n --no-final-nl    Do not end the output with a newline.\n";
         case "XMQ_CLI_CMD_TO_YAML" ->
-            "Usage: xmq <input> to-yaml [options]\n"
+            "Usage: xmq <input> :to-yaml [options]\n"
             + "Print the document as yaml, starting with the comment # we should stop using yaml\n"
             + "unless the global option --we-should-stop-using-yaml is given.\n"
             + "Options:\n"
@@ -737,21 +737,21 @@ final class Cli
             + "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
             + "  --prefer-double-quotes  Use double quotes where possible.\n";
         case "XMQ_CLI_CMD_TO_TEXT" ->
-            "Usage: xmq <input> to-text [options]\n"
+            "Usage: xmq <input> :to-text [options]\n"
             + "Print the text content of the document.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
             + "  -c --compact        Print on a single line.\n"
             + "  -n --no-final-nl    Do not end the output with a newline.\n";
         case "XMQ_CLI_CMD_TO_CLINES" ->
-            "Usage: xmq <input> to-clines [options]\n"
+            "Usage: xmq <input> :to-clines [options]\n"
             + "Print the document as clines, one path=value per line, eg /r/a=\"1\".\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
             + "  -c --compact        Print on a single line.\n"
             + "  -n --no-final-nl    Do not end the output with a newline.\n";
         case "XMQ_CLI_CMD_RENDER_TERMINAL" ->
-            "Usage: xmq <input> render-terminal [options]\n"
+            "Usage: xmq <input> :render-terminal [options]\n"
             + "Render the document as colored xmq for the terminal. This is the default when the\n"
             + "output is a terminal.\n"
             + "Options:\n"
@@ -771,7 +771,7 @@ final class Cli
             + "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
             + "                           return, an explicit space, a tab, an indentation space and a newline.\n";
         case "XMQ_CLI_CMD_RENDER_HTML" ->
-            "Usage: xmq <input> render-html [options]\n"
+            "Usage: xmq <input> :render-html [options]\n"
             + "Render the document as colored xmq in a html page with css for a light and a dark theme.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"
@@ -790,7 +790,7 @@ final class Cli
             + "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
             + "                           return, an explicit space, a tab, an indentation space and a newline.\n";
         case "XMQ_CLI_CMD_RENDER_TEX" ->
-            "Usage: xmq <input> render-tex [options]\n"
+            "Usage: xmq <input> :render-tex [options]\n"
             + "Render the document as colored xmq in a LaTeX document.\n"
             + "Options:\n"
             + "  -p --pretty         Pretty print.\n"

@@ -268,7 +268,7 @@ html(lang = en)
                                                        const colored = to === "XMQ" || to === "HTMQ";
                                                        if (colored)
                                                        {
-                                                           // As xmq render-html --theme=lightbg --nostyle, colored by xmq.css.
+                                                           // As xmq :render-html --theme=lightbg --nostyle, colored by xmq.css.
                                                            x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
                                                            x.xmqSetRenderRaw(os, true);
                                                            x.xmqSetRenderTheme(os, "lightbg");

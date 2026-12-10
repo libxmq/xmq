@@ -4,4 +4,4 @@ OUTPUT
 0
 END
 ARGS
-CMDS render-html | wc -c
+CMDS :render-html | wc -c

@@ -16,4 +16,4 @@ html {
     }
 }
 END
-CMDS to-htmq --escape-non-7bit
+CMDS :to-htmq --escape-non-7bit

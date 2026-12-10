@@ -9,4 +9,4 @@ a(x = ( &#8658;
          b' ))
 END
 ARGS --trim=none
-CMDS to-xmq --escape-non-7bit
+CMDS :to-xmq --escape-non-7bit

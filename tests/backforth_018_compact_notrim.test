@@ -19,6 +19,6 @@ lines {
 }
 END
 ARGS_FIRST --trim=none
-CMDS_FIRST to-xmq --compact
+CMDS_FIRST :to-xmq --compact
 ARGS_SECOND --trim=heuristic
-CMDS_SECOND to-xmq
+CMDS_SECOND :to-xmq

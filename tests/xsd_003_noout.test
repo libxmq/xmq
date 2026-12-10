@@ -17,4 +17,4 @@ shiporder {
 }
 OUTPUT
 END
-CMDS no-output
+CMDS :no-output

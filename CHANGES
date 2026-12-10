@@ -1,3 +1,10 @@
+ATTENTION! New command line syntax. A command now starts with a colon:
+    xmq pom.xml :select //dependency :to-json
+    xmq index.html :delete //script :br
+    xmq ixml:data/csv data.csv :xsl:data/table-to-web :to-html
+The old form (xmq pom.xml select //dependency to-json) is an error, with a hint
+that shows the colon form. Write -- before an argument that starts with a colon
+or a minus, eg :select -- -x. See xmq :help and man xmq.
 
 Java port of xmq working. Do "make xmqj" to build a java version of xmq.
 It will be found here: build/xmqj Do "make testj" to test it.

@@ -16,5 +16,5 @@ root {
     x = 1
 }
 END
-CMDS_FIRST to-xml
-CMDS_SECOND to-xmq
+CMDS_FIRST :to-xml
+CMDS_SECOND :to-xmq

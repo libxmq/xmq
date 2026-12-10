@@ -15,5 +15,5 @@ lines = ( 'alfa'
 SECOND
 lines=('alfa'&#10;&#10;'beta'&#10;&#10;'gamma')
 END
-CMDS_FIRST to-xmq --escape-newlines
-CMDS_SECOND to-xmq --compact
+CMDS_FIRST :to-xmq --escape-newlines
+CMDS_SECOND :to-xmq --compact

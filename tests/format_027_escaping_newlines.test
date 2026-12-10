@@ -18,4 +18,4 @@ p {
 }
 END
 ARGS --trim=none
-CMDS to-xmq
+CMDS :to-xmq

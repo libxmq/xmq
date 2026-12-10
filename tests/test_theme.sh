@@ -28,7 +28,7 @@ ENV=$(grep ENV $TEST_FILE | cut -b 4- | tr -d '\n')
 ARGS=$(grep ARGS $TEST_FILE | cut -b 5- | tr -d '\n')
 CMDS=$(grep CMDS $TEST_FILE | cut -b 5- | tr -d '\n')
 
-eval "$ENV $PROG $ARGS $OUTPUT/${TEST_NAME}.input $CMDS render-tex | grep definecolor > $OUTPUT/${TEST_NAME}.output"
+eval "$ENV $PROG $ARGS $OUTPUT/${TEST_NAME}.input $CMDS :render-tex | grep definecolor > $OUTPUT/${TEST_NAME}.output"
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then

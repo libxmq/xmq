@@ -20,6 +20,6 @@ ixml(ixml:state = failed
 }
 END
 ARGS=
-CMDS=to-xmq
+CMDS=:to-xmq
 EXIT=1
 ONLY_INTERNAL_ENGINE=true

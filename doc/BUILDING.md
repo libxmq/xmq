@@ -84,7 +84,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
   `ixml_parse_*`, `ixml_not_*`, `format_*`, `backforth_*` or
   `xmqixml_*` (`test_xmqixml_format.sh`).
 - `error_*.test` inputs are invalid xmq on purpose, even when a plain
-  `xmq file to-xml` happens to accept them.
+  `xmq file :to-xml` happens to accept them.
 
 ## Conventions for comparison test scripts
 

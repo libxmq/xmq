@@ -16,7 +16,7 @@ mkdir -p $OUTPUT
 
 echo "http{name=default port=123}" > $OUTPUT/input.xmq
 
-$PROG $OUTPUT/input.xmq replace /http/name=server replace /http/port=44 to-xmq --compact > $OUTPUT/output.xmq
+$PROG $OUTPUT/input.xmq :replace /http/name=server :replace /http/port=44 :to-xmq --compact > $OUTPUT/output.xmq
 
 echo "http{name=server port=44}" > $OUTPUT/expected_output.xmq
 

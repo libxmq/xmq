@@ -36,8 +36,8 @@ else
     exit 1
 fi
 
-$PROG $TEST_DIR/${TEST_NAME}.output.xmq to-xml > $OUTPUT/${TEST_NAME}.output.xml 2>/dev/null
-$PROG --trim=none $TEST_DIR/${TEST_NAME}.output.xml to-xml > $OUTPUT/${TEST_NAME}.output2.xml 2>/dev/null
+$PROG $TEST_DIR/${TEST_NAME}.output.xmq :to-xml > $OUTPUT/${TEST_NAME}.output.xml 2>/dev/null
+$PROG --trim=none $TEST_DIR/${TEST_NAME}.output.xml :to-xml > $OUTPUT/${TEST_NAME}.output2.xml 2>/dev/null
 
 if diff $OUTPUT/${TEST_NAME}.output.xml  $OUTPUT/${TEST_NAME}.output2.xml
 then

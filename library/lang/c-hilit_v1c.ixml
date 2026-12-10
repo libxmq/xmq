@@ -24,8 +24,8 @@
   name in lower case is a name. Render it with lang/c-hilit-to-html or
   lang/c-hilit-to-terminal:
 
-    xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-    xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text }
+    xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+    xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text }
 
 c = item*.
 

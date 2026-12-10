@@ -79,8 +79,8 @@ expected_failure()
     [ -f "$1" ] || return 1
     local nots
     local costs
-    nots=$(env -u XMQ_IXML_ENGINE "$PROG" library/core/ixmlnotcost.ixml "$1" select 'count(//not)' to-text 2>/dev/null)
-    costs=$(env -u XMQ_IXML_ENGINE "$PROG" library/core/ixmlnotcost.ixml "$1" select 'count(//@cost)' to-text 2>/dev/null)
+    nots=$(env -u XMQ_IXML_ENGINE "$PROG" library/core/ixmlnotcost.ixml "$1" :select 'count(//not)' :to-text 2>/dev/null)
+    costs=$(env -u XMQ_IXML_ENGINE "$PROG" library/core/ixmlnotcost.ixml "$1" :select 'count(//@cost)' :to-text 2>/dev/null)
     if [ "$supports_not" = no ] && [ "${nots:-0}" != 0 ]; then return 0; fi
     if [ "$supports_cost" = no ] && [ "${costs:-0}" != 0 ]; then return 0; fi
     return 1

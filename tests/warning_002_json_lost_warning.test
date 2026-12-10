@@ -9,4 +9,4 @@ xmq: Warning! The element name "alfa" is lost when converted to an unnamed json 
 [1,2]
 END
 ARGS
-CMDS to-json
+CMDS :to-json

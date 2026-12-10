@@ -37,7 +37,7 @@ for (const [name, text] of xmq_inputs())
 {
     const file = path.join(output, name.replace(/[\/]/g, "_") + ".xmq");
     fs.writeFileSync(file, text);
-    const c = spawnSync(xmq, ["--xmq", file, "to-xmq"], { encoding: "utf8" });
+    const c = spawnSync(xmq, ["--xmq", file, ":to-xmq"], { encoding: "utf8" });
     let js_error = null;
     try
     {

@@ -7,4 +7,4 @@ OUTPUT
                             ^
 END
 ARGS
-CMDS to-xml 2>&1 | sed 's|^.*/|.../|'
+CMDS :to-xml 2>&1 | sed 's|^.*/|.../|'

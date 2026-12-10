@@ -24,7 +24,7 @@ cat > $OUTPUT/expected.xmq <<EOF
 child = 'Hello Homebrew!'
 EOF
 
-$PROG $OUTPUT/input.xml select //child > $OUTPUT/output.xmq
+$PROG $OUTPUT/input.xml :select //child > $OUTPUT/output.xmq
 RC="$?"
 
 if [ "$?" = "0" ]

@@ -21,5 +21,5 @@ all:
   noll: "null"
 END
 ARGS_SECOND --yaml
-CMDS_FIRST to-yaml
-CMDS_SECOND to-yaml
+CMDS_FIRST :to-yaml
+CMDS_SECOND :to-yaml

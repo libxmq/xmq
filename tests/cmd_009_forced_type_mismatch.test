@@ -5,4 +5,4 @@ xmq: .../cmd_009_forced_type_mismatch.input: expected xmq source
 
 END
 ARGS --xmq
-CMDS to-xml 2>&1 | sed 's|^xmq: .*/|xmq: .../|'
+CMDS :to-xml 2>&1 | sed 's|^xmq: .*/|xmq: .../|'

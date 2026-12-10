@@ -17,8 +17,8 @@ echo "div{&dom; p=&text;}" > $OUTPUT/with_input.xmq
 echo "b=bold" > $OUTPUT/with_dom.xmq
 printf 'a<b & c' > $OUTPUT/with_text.txt
 
-$PROG $OUTPUT/with_input.xmq replace-entity --with-file dom $OUTPUT/with_dom.xmq \
-      replace-entity --with-text-file text $OUTPUT/with_text.txt to-xmq --compact > $OUTPUT/with_output.xmq 2>&1
+$PROG $OUTPUT/with_input.xmq :replace-entity --with-file dom $OUTPUT/with_dom.xmq \
+      :replace-entity --with-text-file text $OUTPUT/with_text.txt :to-xmq --compact > $OUTPUT/with_output.xmq 2>&1
 
 echo "div{b=bold p='a<b & c'}" > $OUTPUT/with_expected.xmq
 

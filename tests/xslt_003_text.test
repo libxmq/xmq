@@ -34,4 +34,4 @@ EXPECTED
 torkel 23h 58m 2011-10-21
 boo 2h 43m 2024-12-20
 END
-CMDS to-text
+CMDS :to-text

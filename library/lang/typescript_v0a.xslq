@@ -21,7 +21,7 @@
 //     stays a jsdoc element, eg the first child of the function it documents.
 //
 //   xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
-//   xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq
+//   xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq
 
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)

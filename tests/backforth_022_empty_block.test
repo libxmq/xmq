@@ -16,6 +16,6 @@ SECOND
 '
 END
 ARGS_FIRST
-CMDS_FIRST to-xmq --compact
+CMDS_FIRST :to-xmq --compact
 ARGS_SECOND
-CMDS_SECOND to-xmq
+CMDS_SECOND :to-xmq

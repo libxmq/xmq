@@ -9,4 +9,4 @@ XMQ
 <row>&yes;</row>
 END
 ARGS
-CMDS to-xml
+CMDS :to-xml

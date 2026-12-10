@@ -16,4 +16,4 @@ html {
 }
 END
 ARGS
-CMDS to-xmq --escape-tabs
+CMDS :to-xmq --escape-tabs

@@ -8,7 +8,7 @@
 
   The parse tree is turned into the xml dom of the xmq document by xmq.xslq:
 
-      xmq xmq.ixml input.xmq transform xmq.xslq
+      xmq xmq.ixml input.xmq :transform xmq.xslq
 
   gives the same document as xmq input.xmq. The tree:
 

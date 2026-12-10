@@ -72,7 +72,7 @@ function record(name, opts, cls)
 function compare(name, doc, c_args, args, options)
 {
     const opts = args.join(" ");
-    const c = spawnSync(xmq, [...c_args, "render-html", ...args], { encoding: "utf8" });
+    const c = spawnSync(xmq, [...c_args, ":render-html", ...args], { encoding: "utf8" });
     if (c.status !== 0)
     {
         record(name, opts, "SKIP_C_REJECTS");
@@ -115,7 +115,7 @@ function compare_xmq(name, file, text, option_sets)
     {
         if (doc === null)
         {
-            const c = spawnSync(xmq, ["--xmq", file, "render-html", ...args], { encoding: "utf8" });
+            const c = spawnSync(xmq, ["--xmq", file, ":render-html", ...args], { encoding: "utf8" });
             record(name, args.join(" "), c.status !== 0 ? "SKIP_C_REJECTS" : "SKIP_JS_REJECTS");
             continue;
         }
@@ -134,14 +134,14 @@ for (const [name, text] of xmq_inputs())
 // The html and xml files, as xmq.
 for (const file of execFileSync("git", ["ls-files", "*.html", "*.htm", "*.xml"], { encoding: "utf8" }).split("\n").filter(f => f !== ""))
 {
-    const c = spawnSync(xmq, [file, "to-xmq"], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 30 });
+    const c = spawnSync(xmq, [file, ":to-xmq"], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 30 });
     const xmq_file = path.join(output, file.replace(/[\/]/g, "_") + ".xmq");
     let cls = null;
     if (c.status !== 0) cls = "SKIP_C_REJECTS";
     else
     {
         fs.writeFileSync(xmq_file, c.stdout);
-        if (spawnSync(xmq, ["--xmq", xmq_file, "to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 }).status !== 0) cls = "C_INVALID_XMQ";
+        if (spawnSync(xmq, ["--xmq", xmq_file, ":to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 }).status !== 0) cls = "C_INVALID_XMQ";
     }
     if (cls !== null)
     {
@@ -156,7 +156,7 @@ const any = path.join(output, "style.xmq");
 fs.writeFileSync(any, "a = 1\n");
 for (const theme of STYLE_THEMES)
 {
-    const args = ["render-html", "--onlystyle", ...(theme !== undefined ? ["--theme=" + theme] : [])];
+    const args = [":render-html", "--onlystyle", ...(theme !== undefined ? ["--theme=" + theme] : [])];
     const c = spawnSync(xmq, [any, ...args], { encoding: "utf8" });
     const js = lib.renderHtmlStyle(theme !== undefined ? { theme } : {}) + "\n";
     const name = "style " + (theme ?? "default");

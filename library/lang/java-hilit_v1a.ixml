@@ -21,8 +21,8 @@
 
   Render it with lang/java-hilit-to-html or lang/java-hilit-to-terminal:
 
-    xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
-    xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text }
+    xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+    xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text }
 
 java = item*.
 

@@ -38,10 +38,10 @@ awk '/^# [0-9]+ "/ { keep = ($3 ~ /xmq\.h"$/); print; next } keep' "$TMP/api.i" 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" library/lang/c.ixml "$TMP/xmq_h.i" \
-       transform --stringparam=date="$TODAY" \
+       :transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$(pwd)/examples/c/examples.xmq" \
                  --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
                  web/resources/genapi.xslq \
-       to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
+       :to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"
 echo "Wrote $OUT"

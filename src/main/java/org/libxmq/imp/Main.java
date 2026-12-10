@@ -507,7 +507,8 @@ public class Main
     }
 
     static String help = """
-Usage: xmqj [options] <file> ( <command> [options] )*
+Usage: xmqj [options] [<grammar>] <file> ( :<command> [arguments] [options] )*
+A command starts with a colon. Write -- before an argument that starts with a colon or a minus.
 
   --debug    Output debug information on stderr.
   --help     Display this help and exit.
@@ -537,38 +538,38 @@ Usage: xmqj [options] <file> ( <command> [options] )*
   -z         Do not read from stdin nor from a file. Start with an empty dom.
   -i "a=2" Do not read from a file, use the next argument as the content to parse.
 
-To get help on the commands below: xmq help <command>
+To get help on the commands below: xmq :help <command>
 
 COMMANDS
-  add
-  add-root
-  browser pager
-  delete delete-entity
-  for-each
-  help
-  no-output
-  render-html render-terminal render-tex
-  replace replace-entity
-  quote-c unquote-c
-  select
-  statistics
-  substitite-char-entities substitute-entity
-  to-html to-htmq to-json to-lines to-text to-xml to-xmq
-  tokenize
-  transform
-  validate
-  lsp
+  :add
+  :add-root
+  :browse :page
+  :delete :delete-entity
+  :for-each
+  :help
+  :no-output
+  :render-html :render-terminal :render-tex
+  :replace :replace-entity
+  :quote-c :unquote-c
+  :select
+  :statistics
+  :substitute-char-entities :substitute-entity
+  :to-clines :to-html :to-htmq :to-json :to-text :to-xml :to-xmq
+  :tokenize
+  :transform
+  :validate
+  lsp        (xmqj lsp) Run the language server.
 
 EXAMPLES
-  xmq pom.xml page
-  xmq index.html delete //script delete //style browse
-  xmq template.htmq replace-entity DATE 2024-02-08 to-html > index.html
-  xmq data.json select /_/work transform format.xslq to-xml > data.xml
-  xmq data.html select "//tr[@class='print_list_table_content']" \
-                delete //@class \
-                add-root Course \
-                transform --stringparam=title=Welcome cols.xslq to-text
-  xmq work.xml validate --silent work.xsd no-output
+  xmq pom.xml :page
+  xmq index.html :delete //script :delete //style :browse
+  xmq template.htmq :replace-entity DATE 2024-02-08 :to-html > index.html
+  xmq data.json :select /_/work :transform format.xslq :to-xml > data.xml
+  xmq data.html :select "//tr[@class='print_list_table_content']" \
+                :delete //@class \
+                :add-root Course \
+                :transform --stringparam=title=Welcome cols.xslq :to-text
+  xmq work.xml :validate --silent work.xsd :no-output
 """;
 
 

@@ -100,7 +100,7 @@ check()
     do
         local in=$file depth=$MAX
         if [ "$out" = "to-xmq" ]; then in=$xmq_file; depth=$XMQ_MAX; fi
-        if ! "${cmd[@]}" "$in" $out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
+        if ! "${cmd[@]}" "$in" :$out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
         then
             echo "ERR: max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
             ok=false
@@ -118,7 +118,7 @@ check()
     fi
 
     # 10001 deep is an error.
-    "${cmd[@]}" "$over" to-xml > "$OUTPUT/over_$lang.out" 2> "$OUTPUT/over_$lang.err"
+    "${cmd[@]}" "$over" :to-xml > "$OUTPUT/over_$lang.out" 2> "$OUTPUT/over_$lang.err"
     local rc=$?
     if [ "$rc" -gt 128 ]
     then
@@ -174,17 +174,17 @@ then
     # Nested comments in an ixml grammar are counted, not parsed recursively.
     { chars '{' 200000; chars '}' 200000; echo ' s: "x".'; } > "$OUTPUT/comments.ixml"
     printf 'x' > "$OUTPUT/x.txt"
-    no_crash ixml_nested_comments 's = x' "$PROG" "$OUTPUT/comments.ixml" "$OUTPUT/x.txt" to-xmq
+    no_crash ixml_nested_comments 's = x' "$PROG" "$OUTPUT/comments.ixml" "$OUTPUT/x.txt" :to-xmq
     # Nested groups in an ixml grammar are limited.
     { printf 's: '; chars '(' 1001; printf '"x"'; chars ')' 1001; echo '.'; } > "$OUTPUT/groups.ixml"
-    no_crash ixml_nested_groups 'groups are nested too deep' "$PROG" "$OUTPUT/groups.ixml" "$OUTPUT/x.txt" to-xmq
+    no_crash ixml_nested_groups 'groups are nested too deep' "$PROG" "$OUTPUT/groups.ixml" "$OUTPUT/x.txt" :to-xmq
     { printf 's: '; chars '(' 1000; printf '"x"'; chars ')' 1000; echo '.'; } > "$OUTPUT/groups_ok.ixml"
-    no_crash ixml_nested_groups_ok 's = x' "$PROG" "$OUTPUT/groups_ok.ixml" "$OUTPUT/x.txt" to-xmq
+    no_crash ixml_nested_groups_ok 's = x' "$PROG" "$OUTPUT/groups_ok.ixml" "$OUTPUT/x.txt" :to-xmq
     # A hidden recursive rule gives a deep parse tree without elements, the tree is
     # walked when generating the dom and freed without recursion.
     printf "s: -'(', -s, -')'; 'x'.\n" > "$OUTPUT/hidden.ixml"
     { chars '(' 200000; printf 'x'; chars ')' 200000; } > "$OUTPUT/hidden.txt"
-    no_crash ixml_hidden_recursion 's = x' "$PROG" "$OUTPUT/hidden.ixml" "$OUTPUT/hidden.txt" to-xmq
+    no_crash ixml_hidden_recursion 's = x' "$PROG" "$OUTPUT/hidden.ixml" "$OUTPUT/hidden.txt" :to-xmq
 fi
 
 if [ "$failed" = "0" ]

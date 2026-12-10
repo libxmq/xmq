@@ -2,7 +2,7 @@
 .SH NAME
 xmq \- Command-line xmq/htmq/xml/html/json/yaml processor
 .SH SYNOPSIS
-\fBxmq\fP [global-options] <input> [commands-and-options ...]
+\fBxmq\fP [global-options] [parse-options] [<grammar>] [<input>] [:command [arguments-and-options] ...]
 .SH DESCRIPTION
 
 The xmq tool can extract data from, and convert between, xmq, htmq, xml,
@@ -31,7 +31,7 @@ Command and option ordering matters: there are two kinds of options.
 \fIGlobal options\fP (the ones in the next section) are recognized before
 any input or command, and \fIper-command options\fP (most of the ones
 documented in the "OPTIONS" section) must be placed immediately after the
-command they apply to, e.g. \fBxmq pom.xml to-json \-p\fP.
+command they apply to, e.g. \fBxmq pom.xml :to-json \-p\fP.
 .SH GLOBAL OPTIONS
 
 Options in this section are recognized before the input file and the
@@ -45,7 +45,7 @@ Print help.
 .TP
 .BR \-z ", " \-\-no-input " (empty dom)"
 Start with an empty DOM; any input file is ignored.  Combine with
-\fBadd\fP to build a document from scratch.
+\fB:add\fP to build a document from scratch.
 
 .TP
 .BR \-y ", " \-\-yes
@@ -55,7 +55,7 @@ library files).
 .TP
 .BR \-i " (in-is-content)"
 The next argument is the content to be parsed, not a file name, e.g.
-\fBxmq \-i 'a=2' render-terminal\fP .
+\fBxmq \-i 'a=2' :render-terminal\fP .
 
 .TP
 .BR \-\-xmq ", " \-\-htmq", " \-\-xml", " \-\-html", " \-\-ixml", " \-\-json", " \-\-yaml", " \-\-clines ",
@@ -103,7 +103,7 @@ Load an invisible xml grammar from FILE.
 The grammar defines how the input text is parsed.
 .br
 .RS
-\fBxmq input.txt \-\-ixml=mygrammar.ixml to-json\fP
+\fBxmq input.txt \-\-ixml=mygrammar.ixml :to-json\fP
 .RE
 .IP
 The grammar can also be given in xml form, ie the grammar parsed with the
@@ -113,9 +113,9 @@ like any other xml, xmq or json document. For example, make the xml form of a
 grammar and use it:
 .br
 .RS
-\fBxmq ixml:core/ixml mygrammar.ixml to-xml > mygrammar.xml\fP
+\fBxmq ixml:core/ixml mygrammar.ixml :to-xml > mygrammar.xml\fP
 .br
-\fBxmq input.txt \-\-ixml=mygrammar.xml to-json\fP
+\fBxmq input.txt \-\-ixml=mygrammar.xml :to-json\fP
 .RE
 
 .TP
@@ -137,11 +137,11 @@ Render the trace as a web page, as LaTeX or in the terminal with colors:
 .RS
 \fBxmq \-\-traceixml=trace.xmq formula.ixml \-i 1+2*3+4\fP
 .br
-\fBxmq trace.xmq transform xsl:xmq-utils/render-trace-to-html to-html > trace.html\fP
+\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-html :to-html > trace.html\fP
 .br
-\fBxmq trace.xmq transform xsl:xmq-utils/render-trace-to-tex to-text > trace.tex\fP
+\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-tex :to-text > trace.tex\fP
 .br
-\fBxmq trace.xmq transform xsl:xmq-utils/render-trace-to-terminal to-text | less -RS\fP
+\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-terminal :to-text | less -RS\fP
 .RE
 .IP
 With \fB\-\-traceixml=terminal\fP the trace is saved in trace_GRAMMAR.xmq, after the
@@ -208,74 +208,80 @@ Print the version and exit.
 Print the license and exit.
 .SH COMMANDS
 
+A command starts with a colon, eg \fB:select\fP, and its arguments and
+options follow until the next command.  A value that starts with a colon
+or a minus is written after \fB\-\-\fP, eg \fB:select \-\- \-x\fP.  A
+library stylesheet is a command with a resource, eg
+\fB:xsl:data/table-to-web\fP.  An unknown command or option is an error.
+
 The commands are executed in order.  Most document-modifying commands
-(add, delete, replace, ...) must come before an output command (to-*,
-render-*, tokenize, save-to, page, browse, print).
+(:add, :delete, :replace, ...) must come before an output command (:to-*,
+:render-*, :tokenize, :save-to, :page, :browse, :print).
 .SS OUTPUT COMMANDS
 
 .TP
-.BR "to-xmq" " [options]"
+.BR ":to-xmq" " [options]"
 Write the document out as xmq.  This is the default output format when
 no output command is given.
 
 .TP
-.BR "to-htmq" " [options]"
+.BR ":to-htmq" " [options]"
 Write the document out as htmq (a htmq subset of xmq).
 Output is pretty printed by default; use \fB\-c\fP for the compact
 one-line form.
 
 .TP
-.BR "to-xml" " [options]"
+.BR ":to-xml" " [options]"
 Write the document out as xml.
 The \fB<?xml ...?>\fP declaration is left out by default; use
 \fB\-\-add-decl\fP to include it.
 
 .TP
-.BR "to-html" " [options]"
+.BR ":to-html" " [options]"
 Write the document out as html (no declaration emitted).
 Output is compact by default; use \fB\-p\fP for pretty printing.
 
 .TP
-.BR "to-json" " [options]"
+.BR ":to-json" " [options]"
 Write the document out as json.
 Output is compact by default; use \fB\-p\fP for a pretty-printed form.
 
 .TP
-.BR "to-yaml" " [options]"
+.BR ":to-yaml" " [options]"
 Write the document out as yaml. The output starts with the comment
 \fB# we should stop using yaml\fP, unless the global option
 \fB\-\-we-should-stop-using-yaml\fP is given (the comment is not repeated
 when the yaml already starts with it).
 
 .TP
-.BR "to-text" " [options]"
+.BR ":to-text" " [options]"
 Write the plain text content of the document.
 
 .TP
-.BR "to-clines" " [options]"
+.BR ":to-clines" " [options]"
 Write the document as c-lines: one path-based key=value pair per line
 with c-style quoting, e.g. \fB/_/a/@name="value"\fP or
 \fB/_/list/_="one"\fP .
 
 .TP
-.BR "render-terminal" " [options]"
+.BR ":render-terminal" " [options]"
 Render the document formatted for a terminal and print it.
 This is the default rendering when the output goes to a tty.
 This command honors the \fB\-\-theme=\fP and \fB\-\-bg=\fP options (see
 THEME AND COLORS below).
 
 .TP
-.BR "render-html" " [options]"
+.BR ":render-html" " [options]"
 Render the document as a self-contained html page with embedded css
 (both a light and a dark color scheme are included and the browser
 picks the right one with \fBprefers-color-scheme\fP).
 
 .TP
-.BR "render-tex" " [options]"
+.BR ":render-tex" " [options]"
 Render the document as a LaTeX file.
 
 .TP
-.BR "tokenize " "[\-\-type=terminal|html|tex|debugtokens|debugcontent]"
+.BR ":tokenize " "[\-\-type=terminal|html|tex|debugtokens|debugcontent]"
 Tokenize the input without building a DOM and print the tokens.
 .br
 .RS
@@ -290,32 +296,32 @@ Tokenize the input without building a DOM and print the tokens.
 .SS DOCUMENT MODIFICATION COMMANDS
 
 .TP
-.BR "add" " xmq-content"
+.BR ":add" " xmq-content"
 Parse xmq-content as xmq and append it to the document as new
 top-level content (a sibling after the document's last element).
 
 .TP
-.BR "add-root" " NAME"
+.BR ":add-root" " NAME"
 Wrap the (possibly rootless) document in a new root element with the
 given name.
 
 .TP
-.BR "delete" " [xpath-expression]"
+.BR ":delete" " [xpath-expression]"
 Remove the node(s) matching the xpath expression.
 A non-matching expression leaves the document unchanged.
 Invoked without an expression the document is passed through unmodified.
 
 .TP
-.BR "delete3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":delete3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
 Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fBselect3\fP.
 Every item of the result must be a node; the document node is kept.
 
 .TP
-.BR "select" " xpath-expression"
+.BR ":select" " xpath-expression"
 Keep only the node(s) matching the xpath expression (XPath 1.0).
 
 .TP
-.BR "select3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":select3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
 Select with an XPath 3.1 expression, with the document as context item. The result
 is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
@@ -356,19 +362,19 @@ digits and seconds at most nine fraction digits. The implicit timezone is the lo
 timezone, set by the environment variable TZ.
 
 .TP
-.BR "replace" " xpath=value"
+.BR ":replace" " xpath=value"
 Replace the content of the node(s) matching the xpath expression with the
 text given after the \fB=\fP. The text is not parsed, \fBreplace '//a=q{z=1}'\fP
 sets the content of \fIa\fP to the text \fBq{z=1}\fP.
 
 .TP
-.BR "replace3" " xpath-expression text [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":replace3" " xpath-expression text [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
 Replace the content of every node selected by the XPath 3.1 expression, evaluated like
 for \fBselect3\fP, with the text, eg \fBreplace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
 Every item of the result must be a node.
 
 .TP
-.BR "replace-entity" " ENTITY new-content"
+.BR ":replace-entity" " ENTITY new-content"
 Set the content of the named entity to the given xmq content (the
 entity is created if it does not already exist).
 .TP
@@ -381,13 +387,13 @@ The second argument is a file, its content is the replacement as plain text:
 \fBreplace-entity --with-text-file ENTITY file\fP
 
 .TP
-.BR "delete-entity" " [ENTITY]"
+.BR ":delete-entity" " [ENTITY]"
 Remove the entity named ENTITY (both its definition and any
 references).
 Invoked without a name it is a harmless no-op.
 
 .TP
-.BR "substitute-entity" " ENTITY"
+.BR ":substitute-entity" " ENTITY"
 Expand the references to the entity ENTITY declared in the doctype: each
 reference is replaced with the replacement text of the entity, parsed as
 content (text, elements, comments...), also inside attribute values.
@@ -422,7 +428,7 @@ The input must be a valid xmq (or json) document.
 .SS DATA EXTRACTION COMMANDS
 
 .TP
-.BR "for-each" " xpath-expression \-\-shell=\(dqcommand\(dq"
+.BR ":for-each" " xpath-expression \-\-shell=\(dqcommand\(dq"
 For each node matching the xpath expression, xmq looks for
 \fB${name}\fP occurrences in the command, sets a shell environment
 variable for each one (with \fB.\fP meaning the node's text, \fB..\fP
@@ -431,7 +437,7 @@ text), and runs the command under \fB/bin/sh\fP .
 The command is executed once per matched node.
 
 .TP
-.BR "for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
 Like \fBfor-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
 \fBselect3\fP, in the order of the result. Every item of the result must be a node.
 
@@ -442,7 +448,7 @@ This is an output command; it produces output on the terminal.
 .SS LOAD, VALIDATE AND TRANSFORM COMMANDS
 
 .TP
-.BR "load" " file [options]"
+.BR ":load" " file [options]"
 Read and parse another file (format auto-detected; .yml/.yaml files
 are parsed as yaml; an ixml grammar can be applied with the
 \fB\-\-ixml=\fP global option) and merge the result into the document.
@@ -451,7 +457,7 @@ are parsed as yaml; an ixml grammar can be applied with the
 Rename the loaded document's root element to NAME before merging.
 
 .TP
-.BR "validate" " schema-file.xsd [options]"
+.BR ":validate" " schema-file.xsd [options]"
 Validate the document against the given xml schema (xsd 1.0).
 The schema may import or include other schemas, they are loaded relative
 to the schema file. Every validation error is printed on stderr and xmq
@@ -461,7 +467,7 @@ exits with status 1 if the document does not validate.
 Print no messages, exit with status 1 at the first validation error.
 
 .TP
-.BR "transform" " xslfile.xslq|library_name [options]"
+.BR ":transform" " xslfile.xslq|library_name [options]"
 Apply the given xsl transform (in xslq format) to the document.
 The transform can be a local file or a library name, eg
 \fBxsl:data/table-to-web\fP, from the library installed with xmq, else
@@ -475,7 +481,7 @@ Set a string parameter in the transform.
 .SS QUOTE / UNQUOTE
 
 .TP
-.BR "quote-c" " [options]"
+.BR ":quote-c" " [options]"
 Output the document content as a C-quoted string literal (with quotes
 and escapes), suitable for embedding in C source.
 .TP
@@ -497,7 +503,7 @@ Print the output (the default if no output destination is given).
 Consume the document without producing any output at all.
 
 .TP
-.BR "page" " (pa)"
+.BR ":page" " (:pa)"
 Page the output in a built-in pager (requires a terminal as output;
 xmq reports an error and exits if stdout is not a tty).
 Keys:
@@ -512,21 +518,21 @@ Keys:
 .fi
 
 .TP
-.BR "browse" " (br)"
+.BR ":browse" " (:br)"
 Open the rendered html in the default browser.
 
 .TP
-.BR "save-to" " filename"
+.BR ":save-to" " filename"
 Save the output to a file.
 .SS HELP
 
 .TP
-.BR "help" " [command]"
+.BR ":help" " [command]"
 Print the help text, optionally for a specific command.
 .SS LIBRARY
 
 .TP
-.BR "check-library"
+.BR ":check-library"
 List the library files (ixml grammars and xsl transforms) that refresh-library
 would download: new on https://libxmq.org/library, or changed there more
 recently than the library file xmq uses. The files are compared using the sha256
@@ -534,13 +540,13 @@ and modification time in the library index https://libxmq.org/library/index.xmq.
 A file that differs but is newer locally is listed and never replaced.
 
 .TP
-.BR "refresh-library"
+.BR ":refresh-library"
 Download the library files that check-library lists into
 $HOME/.local/share/xmq/library, where they are used before the library installed
 with xmq. So after \fBmake install\fP the library can be refreshed without
 reinstalling xmq. A download is only kept if its sha256 is the one in the index.
 .TP
-.BR "list-library"
+.BR ":list-library"
 List the ixml grammars and xsl transforms of the library with their versions,
 for example \fBixml:data/csv  v2abcd v1abc\fP, and when the library index was
 created. The index is fetched from https://libxmq.org/library, or if that fails
@@ -554,11 +560,11 @@ the latest version, \fBixml:data/csv_v2\fP the latest 2.x and
 script can lock a major version:
 
 .nf
-    xmq ixml:data/csv data.csv xsl:work/report_v2 to-text > report.txt
+    xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text > report.txt
 .fi
 
 .TP
-.BR "describe-library" " ixml:name|xsl:name"
+.BR ":describe-library" " ixml:name|xsl:name"
 Print the description (the first comment) of a library grammar or transform,
 its version, the available versions and when the library index was created.
 .SH "OPTIONS FOR to-*/render-*/tokenize"
@@ -816,93 +822,93 @@ Pretty print:
 .RS
 .nf
 $ xmq pom.xml
-$ xmq pom.xml render-terminal
+$ xmq pom.xml :render-terminal
 .fi
 .RE
 .TP
 Convert between formats:
 .RS
 .nf
-$ xmq pom.xml to-json > pom.json
-$ xmq pom.json to-html br
-$ xmq pom.xml to-html > pom.html
-$ xmq pom.xml to-json save-to pom.json
-$ xmq pom.xml to-text
-$ xmq pom.yml to-htmq -p
+$ xmq pom.xml :to-json > pom.json
+$ xmq pom.json :to-html :br
+$ xmq pom.xml :to-html > pom.html
+$ xmq pom.xml :to-json :save-to pom.json
+$ xmq pom.xml :to-text
+$ xmq pom.yml :to-htmq -p
 .fi
 .RE
 .TP
 Tokenize:
 .RS
 .nf
-$ xmq pom.xml tokenize \-\-type=html
-$ xmq pom.xml tokenize \-\-type=debugcontent
+$ xmq pom.xml :tokenize \-\-type=html
+$ xmq pom.xml :tokenize \-\-type=debugcontent
 .fi
 .RE
 .TP
 Extract data with xpath / for-each:
 .RS
 .nf
-$ xmq pom.xml select //dependency save-to deps.xmq
-$ xmq pom.xml for-each //dependency \-\-shell='echo \&"${artifactId} \&-${version}"'
-$ xmq pom.xml for-each //dependency \-\-shell='echo \&"${..} says ${.}"'
+$ xmq pom.xml :select //dependency :save-to deps.xmq
+$ xmq pom.xml :for-each //dependency \-\-shell='echo \&"${artifactId} \&-${version}"'
+$ xmq pom.xml :for-each //dependency \-\-shell='echo \&"${..} says ${.}"'
 .fi
 .RE
 .TP
 Transform with xslq:
 .RS
 .nf
-$ xmq pom.xml transform web-view.xslq to-html > web.html
-$ xmq data.json transform xsl:data/table-to-web br
-$ xmq pom.xml transform mvn \-\-stringparam=version=1.2.3 to-html
+$ xmq pom.xml :transform web-view.xslq :to-html > web.html
+$ xmq data.json :transform xsl:data/table-to-web :br
+$ xmq pom.xml :transform mvn \-\-stringparam=version=1.2.3 :to-html
 .fi
 .RE
 .TP
 Build a document from scratch:
 .RS
 .nf
-$ xmq \-z add name=Fred add age=42 add-root person to-xml
-$ xmq \-z add a=1 add b=2 to-json -p
+$ xmq \-z :add name=Fred :add age=42 :add-root person :to-xml
+$ xmq \-z :add a=1 :add b=2 :to-json -p
 .fi
 .RE
 .TP
 Validate:
 .RS
 .nf
-$ xmq data.xml validate data.xsd
-$ xmq data.json validate schema.json \-\-silent
+$ xmq data.xml :validate data.xsd
+$ xmq data.json :validate schema.json \-\-silent
 .fi
 .RE
 .TP
 Use an invisible xml grammar:
 .RS
 .nf
-$ xmq input.txt \-\-ixml=mygrammar.ixml to-json
-$ xmq ixml:data/csv input.csv xsl:data/table-to-web br
-$ xmq input.txt \-\-ixml=mygrammar.xml to-json
+$ xmq input.txt \-\-ixml=mygrammar.ixml :to-json
+$ xmq ixml:data/csv input.csv :xsl:data/table-to-web :br
+$ xmq input.txt \-\-ixml=mygrammar.xml :to-json
 .fi
 .RE
 .TP
 Load one document into another:
 .RS
 .nf
-$ xmq base.pom.xml load extra.xmq to-html
-$ xmq base.pom.xml load \-\-alias=EXTRA extra.xmq to-html
+$ xmq base.pom.xml :load extra.xmq :to-html
+$ xmq base.pom.xml :load \-\-alias=EXTRA extra.xmq :to-html
 .fi
 .RE
 .TP
 Statistics:
 .RS
 .nf
-$ xmq pom.xml statistics
+$ xmq pom.xml :statistics
 .fi
 .RE
 .TP
 Quote/unquote for C:
 .RS
 .nf
-$ xmq \-i 'hello, "world"' quote-c
-$ echo \-n \(dqhello \\\\(cq\(dq | xmq \- unquote-c
+$ xmq \-i 'hello, "world"' :quote-c
+$ echo \-n \(dqhello \\\\(cq\(dq | xmq \- :unquote-c
 .fi
 .RE
 .SH EXIT STATUS

@@ -14,4 +14,4 @@ NAME=Howdy DATA=1 2 3
 NAME=Dowdy DATA=4 5 6
 END
 ARGS
-CMDS for-each /enter/test --shell='echo NAME="${name}" DATA="${data}"'
+CMDS :for-each /enter/test --shell='echo NAME="${name}" DATA="${data}"'

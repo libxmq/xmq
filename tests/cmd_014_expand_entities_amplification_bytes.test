@@ -5,4 +5,4 @@ OUTPUT
 xmq: Maximum entity amplification factor exceeded, see xmlCtxtSetMaxAmplification.
 END
 ARGS
-CMDS expand-entities to-xmq 2>&1
+CMDS :expand-entities :to-xmq 2>&1

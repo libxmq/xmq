@@ -47,7 +47,7 @@ case "$KIND" in
         echo '#include "xmq.h"' > "$TMP/api.c"
         $CC -E -C -dD -Isrc/main/c "$TMP/api.c" > "$TMP/api.i" || exit 1
         awk '/^# [0-9]+ "/ { keep = ($3 ~ /xmq\.h"$/); print; next } keep' "$TMP/api.i" > "$TMP/xmq_h.i"
-        "$XMQ" library/lang/c.ixml "$TMP/xmq_h.i" transform src/main/libxmq_wasm/xmq_h_api.xslq to-json > "$TMP/api.json" || exit 1
+        "$XMQ" library/lang/c.ixml "$TMP/xmq_h.i" :transform src/main/libxmq_wasm/xmq_h_api.xslq :to-json > "$TMP/api.json" || exit 1
         node src/main/libxmq_wasm/generate.mjs "$TMP/api.json" - "$TMP/src" > /dev/null || exit 1
         SRC="$TMP/src"
         PACKAGE=libxmq
@@ -67,22 +67,22 @@ set --
 for f in "$SRC"/*.ts
 do
     name=$(basename "$f" .ts)
-    "$XMQ" library/lang/typescript.ixml "$f" transform library/lang/typescript.xslq to-xml > "$TMP/$name.xml" || exit 1
+    "$XMQ" library/lang/typescript.ixml "$f" :transform library/lang/typescript.xslq :to-xml > "$TMP/$name.xml" || exit 1
     echo "    file(name = $name) { &$name; }" >> "$TMP/ts-api.xmq"
-    set -- "$@" replace-entity "$name" --with-file="$TMP/$name.xml"
+    set -- "$@" :replace-entity "$name" --with-file="$TMP/$name.xml"
 done
 echo "}" >> "$TMP/ts-api.xmq"
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" "$TMP/ts-api.xmq" "$@" \
-       transform --stringparam=date="$TODAY" \
+       :transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$EXAMPLES" \
                  --stringparam=package="$PACKAGE" \
                  --stringparam=source="$SOURCE" \
                  --stringparam=teaser="$TEASER" \
                  --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
                  web/resources/gentypescriptapi.xslq \
-       to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
+       :to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"
 echo "Wrote $OUT"

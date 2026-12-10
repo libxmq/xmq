@@ -145,9 +145,9 @@ def normalized(library, file, ext):
         grammar = os.path.join(library, 'core', 'ixmlnotcost.ixml')
         if not os.path.exists(grammar):
             grammar = os.path.join(SCRIPT_DIR, '..', 'library', 'core', 'ixmlnotcost.ixml')
-        cmd = [xmq, grammar, file, 'delete', '//comment', 'to-xmq']
+        cmd = [xmq, grammar, file, ':delete', '//comment', ':to-xmq']
     else:
-        cmd = [xmq, file, 'delete', '//comment()', 'to-xmq']
+        cmd = [xmq, file, ':delete', '//comment()', ':to-xmq']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or 'ixml:state' in r.stdout:
         return None
@@ -259,7 +259,7 @@ def main():
             print(f'Error: {e}', file=sys.stderr)
         sys.exit(1)
 
-    out = ['// The library index, made by scripts/build_library_index.py, see xmq help list-library.',
+    out = ['// The library index, made by scripts/build_library_index.py, see xmq :help list-library.',
            f'library(created = {utc(datetime.datetime.now(datetime.timezone.utc).timestamp())})',
            '{']
     prefix = '    file('

@@ -5,7 +5,7 @@ OUTPUT="$2"
 
 mkdir -p $OUTPUT
 
-$PROG render-tex > $OUTPUT/tjo.tex <<EOF
+$PROG :render-tex > $OUTPUT/tjo.tex <<EOF
 work { data(i=2) { foo bar = '123' } }
 EOF
 

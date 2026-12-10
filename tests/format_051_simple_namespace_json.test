@@ -9,4 +9,4 @@ XMQ
 {"_":"element","_xmlns:foo":"http://a.b.c","foo:spam":"Viking"}
 END
 ARGS
-CMDS to-json
+CMDS :to-json

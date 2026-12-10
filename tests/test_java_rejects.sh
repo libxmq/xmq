@@ -28,7 +28,7 @@ reject()
         C) printf 'class A { %s }' "$code" > "$OUTPUT/case.java" ;;
         M) printf 'class A { void f() { %s } }' "$code" > "$OUTPUT/case.java" ;;
     esac
-    if $PROG "$GRAMMAR" "$OUTPUT/case.java" to-xml 2> /dev/null | grep -q 'ixml:state="failed"'
+    if $PROG "$GRAMMAR" "$OUTPUT/case.java" :to-xml 2> /dev/null | grep -q 'ixml:state="failed"'
     then
         passed=$((passed+1))
     else

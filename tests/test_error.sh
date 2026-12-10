@@ -28,7 +28,7 @@ sed -n '/^ERROR$/,/^END$/p' $TEST_FILE | tail -n +2 | sed '$d' > $OUTPUT/${TEST_
 # without either it runs without a limit).
 TIMEOUT=""
 if command -v timeout > /dev/null; then TIMEOUT="timeout 60"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 60"; fi
-$TIMEOUT $PROG $OUTPUT/${TEST_NAME}.input tokenize --type=debugtokens > $OUTPUT/${TEST_NAME}.tokens 2> $OUTPUT/${TEST_NAME}.err
+$TIMEOUT $PROG $OUTPUT/${TEST_NAME}.input :tokenize --type=debugtokens > $OUTPUT/${TEST_NAME}.tokens 2> $OUTPUT/${TEST_NAME}.err
 
 cat $OUTPUT/${TEST_NAME}.err | sed 's|'${OUTPUT}'|...|'  > $OUTPUT/${TEST_NAME}.error
 

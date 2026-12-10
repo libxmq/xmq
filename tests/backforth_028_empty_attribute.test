@@ -11,6 +11,6 @@ div {
 }
 END
 ARGS_FIRST
-CMDS_FIRST to-json
+CMDS_FIRST :to-json
 ARGS_SECOND
-CMDS_SECOND to-xmq
+CMDS_SECOND :to-xmq

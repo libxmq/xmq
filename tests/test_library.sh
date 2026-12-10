@@ -111,12 +111,12 @@ do
             # Parse and transform in one command, like a user would do. Going
             # through the printed parse tree would depend on the xmq printer
             # reproducing every text exactly.
-            if ! $PROG "$ixml" "$inp" transform $xslq > $xmqout; then
+            if ! $PROG "$ixml" "$inp" :transform $xslq > $xmqout; then
                 fail "$name xmq $kind";
                 continue;
             fi
         elif [ -n "$xslq" ]; then
-            if ! $PROG $src transform $xslq > $xmqout; then
+            if ! $PROG $src :transform $xslq > $xmqout; then
                 fail "$name xmq $kind";
                 continue;
             fi
@@ -146,7 +146,7 @@ do
         #         If there was no cleanup transform either, there is nothing
         #         new to test here.
         if [ -n "$toxslq" ]; then
-            if ! $PROG $xmqout transform $toxslq to-text > $rtout; then
+            if ! $PROG $xmqout :transform $toxslq :to-text > $rtout; then
                 fail "$name roundtrip $kind";
                 continue;
             fi

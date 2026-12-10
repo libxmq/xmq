@@ -15,9 +15,9 @@ fi
 mkdir -p $OUTPUT
 
 echo "c = Howdy" > $OUTPUT/input.xmq
-$PROG $OUTPUT/input.xmq render-html --theme=darkbg > $OUTPUT/output.rendered.html
+$PROG $OUTPUT/input.xmq :render-html --theme=darkbg > $OUTPUT/output.rendered.html
 
-$PROG $OUTPUT/input.xmq render-html --theme=darkbg | $PROG to-xmq --compact | $PROG to-html > $OUTPUT/output.rerendered.html
+$PROG $OUTPUT/input.xmq :render-html --theme=darkbg | $PROG :to-xmq --compact | $PROG :to-html > $OUTPUT/output.rerendered.html
 
 $PROG $OUTPUT/output.rendered.html > $OUTPUT/output.rendered.htmq
 $PROG $OUTPUT/output.rerendered.html > $OUTPUT/output.rerendered.htmq

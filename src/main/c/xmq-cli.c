@@ -2210,7 +2210,8 @@ bool cmd_help(XMQCliCommand *cmd)
             return true;
         }
     }
-    printf("Usage: xmq [options] <file> ( <command> [options] )*\n"
+    printf("Usage: xmq [options] [<grammar>] <file> ( :<command> [arguments] [options] )*\n"
+           "A command starts with a colon. Write -- before an argument that starts with a colon or a minus.\n"
            "\n"
            "  --debug    Output debug information on stderr.\n"
            "  --default-collation=<uri>\n"
@@ -2251,37 +2252,38 @@ bool cmd_help(XMQCliCommand *cmd)
            "  -z         Do not read from stdin nor from a file. Start with an empty dom.\n"
            "  -i \"a=2\" Do not read from a file, use the next argument as the content to parse.\n"
            "\n"
-           "To get help on the commands below: xmq help <command>\n\n"
+           "To get help on the commands below: xmq :help <command>\n\n"
            "COMMANDS\n"
-           "  add\n"
-           "  add-root\n"
-           "  browser pager\n"
-           "  check-library refresh-library list-library describe-library\n"
-           "  delete delete3 delete-entity\n"
-           "  for-each for-each3\n"
-           "  help\n"
-           "  heu\n"
-           "  no-output\n"
-           "  render-html render-terminal render-tex\n"
-           "  replace replace3 replace-entity\n"
-           "  quote-c unquote-c\n"
-           "  select select3\n"
-           "  statistics\n"
-           "  expand-entities substitute-char-entities substitute-entity\n"
-           "  to-html to-htmq to-json to-lines to-text to-xmq to-yaml\n"
-           "  tokenize\n"
-           "  transform\n"
-           "  validate\n\n"
+           "  :add\n"
+           "  :add-root\n"
+           "  :browse :page :print :save-to\n"
+           "  :check-library :refresh-library :list-library :describe-library\n"
+           "  :delete :delete3 :delete-entity\n"
+           "  :for-each :for-each3\n"
+           "  :help\n"
+           "  :heu\n"
+           "  :no-output\n"
+           "  :render-html :render-terminal :render-tex\n"
+           "  :replace :replace3 :replace-entity\n"
+           "  :quote-c :unquote-c\n"
+           "  :select :select3\n"
+           "  :statistics\n"
+           "  :expand-entities :substitute-char-entities :substitute-entity\n"
+           "  :to-clines :to-html :to-htmq :to-json :to-text :to-xml :to-xmq :to-yaml\n"
+           "  :tokenize\n"
+           "  :transform :xsl:NAME\n"
+           "  :validate\n\n"
            "EXAMPLES\n"
-           "  xmq pom.xml page\n"
-           "  xmq index.html delete //script delete //style browse\n"
-           "  xmq template.htmq replace-entity DATE 2024-02-08 to-html > index.html\n"
-           "  xmq data.json select /_/work transform format.xslq to-xml > data.xml\n"
-           "  xmq data.html select \"//tr[@class='print_list_table_content']\" \\\n"
-           "                delete //@class \\\n"
-           "                add-root Course \\\n"
-           "                transform --stringparam=title=Welcome cols.xslq to-text\n"
-           "  xmq work.xml validate --silent work.xsd no-output\n"
+           "  xmq pom.xml :page\n"
+           "  xmq index.html :delete //script :delete //style :browse\n"
+           "  xmq template.htmq :replace-entity DATE 2024-02-08 :to-html > index.html\n"
+           "  xmq data.json :select /_/work :transform format.xslq :to-xml > data.xml\n"
+           "  xmq data.html :select \"//tr[@class='print_list_table_content']\" \\\n"
+           "                :delete //@class \\\n"
+           "                :add-root Course \\\n"
+           "                :transform --stringparam=title=Welcome cols.xslq :to-text\n"
+           "  xmq work.xml :validate --silent work.xsd :no-output\n"
+           "  xmq ixml:data/csv data.csv :xsl:data/table-to-web :browse\n"
         );
 
     exit(0);
@@ -2586,7 +2588,7 @@ void save_ixml_trace(XMQCliCommand *command)
 
     if (command->ixml_trace_terminal)
     {
-        const char *args[] = { self_exe(), file, "transform", "xsl:xmq-utils/render-trace-to-terminal", "to-text", NULL };
+        const char *args[] = { self_exe(), file, ":xsl:xmq-utils/render-trace-to-terminal", ":to-text", NULL };
         if (!run_xmq(args, NULL))
         {
             fprintf(stderr, "xmq: could not show the ixml trace %s in the terminal\n", file);
@@ -2595,7 +2597,7 @@ void save_ixml_trace(XMQCliCommand *command)
 
     if (command->ixml_trace_browser)
     {
-        const char *args[] = { self_exe(), file, "transform", "xsl:xmq-utils/render-trace-to-html", "to-html", NULL };
+        const char *args[] = { self_exe(), file, ":xsl:xmq-utils/render-trace-to-html", ":to-html", NULL };
         if (!run_xmq(args, html_file))
         {
             fprintf(stderr, "xmq: could not render the ixml trace %s to %s\n", file, html_file);
@@ -4674,31 +4676,31 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_LOAD:
         printf(
-            "Usage: xmq <input> load <file>\n"
-            "       xmq <input> load --alias=WORK <file>\n"
+            "Usage: xmq <input> :load <file>\n"
+            "       xmq <input> :load --alias=WORK <file>\n"
             "Load a second document and store it under the alias. If no alias is given, then the first document is replaced.\n");
         break;
     case XMQ_CLI_CMD_ADD:
         printf(
-            "Usage: xmq <input> add <xmq>\n"
+            "Usage: xmq <input> :add <xmq>\n"
             "Append the xmq to the DOM.\n");
         break;
     case XMQ_CLI_CMD_ADD_ROOT:
         printf(
-            "Usage: xmq <input> add-root <root-element-name>\n"
+            "Usage: xmq <input> :add-root <root-element-name>\n"
             "Place a new root node below all existing nodes. Useful after a select.\n");
         break;
     case XMQ_CLI_CMD_CHECK_LIBRARY:
         printf(
-            "Usage: xmq check-library\n"
+            "Usage: xmq :check-library\n"
             "List the library files (ixml grammars and xsl transforms) that refresh-library would\n"
             "download: new on https://libxmq.org/library or changed there more recently. The files\n"
-            "are compared with the library xmq uses (see refresh-library) using the sha256 and\n"
+            "are compared with the library xmq uses (see :refresh-library) using the sha256 and\n"
             "modification time listed in https://libxmq.org/library/index.xmq\n");
         break;
     case XMQ_CLI_CMD_REFRESH_LIBRARY:
         printf(
-            "Usage: xmq refresh-library\n"
+            "Usage: xmq :refresh-library\n"
             "Download the library files (ixml grammars and xsl transforms) that are new on\n"
             "https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.\n"
             "Files there are used before the library installed with xmq (share/xmq/library), so\n"
@@ -4706,30 +4708,30 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_LIST_LIBRARY:
         printf(
-            "Usage: xmq list-library\n"
+            "Usage: xmq :list-library\n"
             "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n"
             "(or the installed library index, if libxmq.org cannot be reached) with their versions:\n"
             "  ixml:data/csv   v2abcd v1abc\n"
             "A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\n"
             "latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\n"
             "A published version only changes in its comments, for example:\n"
-            "  xmq ixml:data/csv data.csv xsl:work/report_v2 to-text\n"
+            "  xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text\n"
             "uses the latest csv grammar and the latest version 2 of the report.\n");
         break;
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY:
         printf(
-            "Usage: xmq describe-library <ixml:name|xsl:name>\n"
+            "Usage: xmq :describe-library <ixml:name|xsl:name>\n"
             "Print the description (the first comment) of a library grammar or transform and its\n"
-            "versions, for example: xmq describe-library ixml:data/csv\n");
+            "versions, for example: xmq :describe-library ixml:data/csv\n");
         break;
     case XMQ_CLI_CMD_HELP:
         printf(
-            "Usage: xmq help <command>\n"
+            "Usage: xmq :help <command>\n"
             "Print more detailed help about the command.\n");
         break;
     case XMQ_CLI_CMD_HEU:
         printf(
-            "Usage: xmq <input.yml|input.json> heu [to-xmq to-yaml ...]\n"
+            "Usage: xmq <input.yml|input.json> :heu [:to-xmq :to-yaml ...]\n"
             "Guess using a heuristic, names of unnamed elements (elements named _) by using the name of the parent:\n"
             "an unnamed child of an element named for example 'branches' is renamed 'branch'\n"
             "(steps -> step, branches -> branch, houses -> house, cities -> city)\n"
@@ -4738,7 +4740,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_SELECT3:
         printf(
-            "Usage: xmq <input> select3 <xpath> [options]\n"
+            "Usage: xmq <input> :select3 <xpath> [options]\n"
             "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
             "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
             "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
@@ -4761,7 +4763,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_DELETE3:
         printf(
-            "Usage: xmq <input> delete3 <xpath> [options]\n"
+            "Usage: xmq <input> :delete3 <xpath> [options]\n"
             "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
             "nodes; the document node is kept. The options and the evaluation are those of select3.\n"
             "Options:\n"
@@ -4770,9 +4772,9 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_REPLACE3:
         printf(
-            "Usage: xmq <input> replace3 <xpath> <text> [options]\n"
+            "Usage: xmq <input> :replace3 <xpath> <text> [options]\n"
             "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
-            "  xmq pom.xml replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 to-xml\n"
+            "  xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\n"
             "The result must be nodes. The options and the evaluation are those of select3.\n"
             "Options:\n"
             "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
@@ -4780,7 +4782,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_FOR_EACH3:
         printf(
-            "Usage: xmq <input> for-each3 <xpath> --shell=<command> [options]\n"
+            "Usage: xmq <input> :for-each3 <xpath> --shell=<command> [options]\n"
             "Run the command for each node selected by the XPath 3.1 expression, in the order of the\n"
             "result, like for-each. The result must be nodes. The options and the evaluation are\n"
             "those of select3.\n"
@@ -4790,129 +4792,129 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_DELETE:
         printf(
-            "Usage: xmq <input> delete <xpath>\n"
+            "Usage: xmq <input> :delete <xpath>\n"
             "Delete all nodes matching xpath.\n");
         break;
     case XMQ_CLI_CMD_VALIDATE:
         printf(
-            "Usage: xmq <input> validate <xsd>\n"
+            "Usage: xmq <input> :validate <xsd>\n"
             "Validate document against the supplied xsd. Exit with error if validation fails.\n");
         break;
     case XMQ_CLI_CMD_NO_OUTPUT:
         printf(
-            "Usage: xmq <input> no-output\n"
-            "Do not print any output, can be used after for example validate.\n");
+            "Usage: xmq <input> :no-output\n"
+            "Do not print any output, can be used after for example :validate.\n");
         break;
     case XMQ_CLI_CMD_BROWSER:
         printf(
-            "Usage: xmq <input> browse\n"
-            "       xmq <input> br\n"
+            "Usage: xmq <input> :browse\n"
+            "       xmq <input> :br\n"
             "Render the document as html and open it in the default web browser.\n");
         break;
     case XMQ_CLI_CMD_PAGER:
         printf(
-            "Usage: xmq <input> page\n"
-            "       xmq <input> pa\n"
+            "Usage: xmq <input> :page\n"
+            "       xmq <input> :pa\n"
             "Render the document for the terminal and show it in the built-in pager. The output\n"
             "must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\n"
             "keys and enter move a line, < and > jump to the start and the end.\n");
         break;
     case XMQ_CLI_CMD_PRINT:
         printf(
-            "Usage: xmq <input> to-xml print\n"
+            "Usage: xmq <input> :to-xml :print\n"
             "Print the output of the previous to/render/tokenize command on stdout. This is what\n"
             "happens when no output command is given.\n");
         break;
     case XMQ_CLI_CMD_SAVE_TO:
         printf(
-            "Usage: xmq <input> to-xml save-to <file>\n"
+            "Usage: xmq <input> :to-xml :save-to <file>\n"
             "Write the output of the previous to/render/tokenize command to the file.\n");
         break;
     case XMQ_CLI_CMD_DELETE_ENTITY:
         printf(
-            "Usage: xmq <input> delete-entity <name>\n"
+            "Usage: xmq <input> :delete-entity <name>\n"
             "Delete the entity, its declaration and its references.\n");
         break;
     case XMQ_CLI_CMD_REPLACE:
         printf(
-            "Usage: xmq <input> replace <xpath>=<text>\n"
+            "Usage: xmq <input> :replace <xpath>=<text>\n"
             "Replace the content of the nodes matching xpath with the text, eg\n"
-            "  xmq pom.xml replace '//version=1.2' to-xml\n");
+            "  xmq pom.xml :replace '//version=1.2' :to-xml\n");
         break;
     case XMQ_CLI_CMD_REPLACE_ENTITY:
         printf(
-            "Usage: xmq <input> replace-entity <name> <xmq>\n"
-            "       xmq <input> replace-entity --with-file <name> <file>\n"
-            "       xmq <input> replace-entity --with-text-file <name> <file>\n"
+            "Usage: xmq <input> :replace-entity <name> <xmq>\n"
+            "       xmq <input> :replace-entity --with-file <name> <file>\n"
+            "       xmq <input> :replace-entity --with-text-file <name> <file>\n"
             "Replace the references to the entity with the xmq content, or with the parsed content of\n"
             "the file (xmq, xml, html, json...), or with the content of the file as text.\n");
         break;
     case XMQ_CLI_CMD_SUBSTITUTE_ENTITY:
         printf(
-            "Usage: xmq <input> substitute-entity <name>\n"
+            "Usage: xmq <input> :substitute-entity <name>\n"
             "Expand the references to the entity declared in the doctype with its replacement text,\n"
             "parsed as content, also inside attribute values.\n");
         break;
     case XMQ_CLI_CMD_EXPAND_ENTITIES:
         printf(
-            "Usage: xmq <input> expand-entities\n"
+            "Usage: xmq <input> :expand-entities\n"
             "Expand the references to all entities declared in the doctype, like substitute-entity.\n"
             "Character references, undeclared and external entities are kept.\n");
         break;
     case XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES:
         printf(
-            "Usage: xmq <input> substitute-char-entities\n"
+            "Usage: xmq <input> :substitute-char-entities\n"
             "Replace the character references (&#65; and &#x41;) with the characters.\n");
         break;
     case XMQ_CLI_CMD_SELECT:
         printf(
-            "Usage: xmq <input> select <xpath>\n"
+            "Usage: xmq <input> :select <xpath>\n"
             "Keep only the nodes matching the XPath 1.0 expression, in document order. A selected\n"
             "document node keeps its children.\n");
         break;
     case XMQ_CLI_CMD_FOR_EACH:
         printf(
-            "Usage: xmq <input> for-each <xpath> --shell=<command>\n"
+            "Usage: xmq <input> :for-each <xpath> --shell=<command>\n"
             "Run the command with /bin/sh for each node matching xpath. In the command ${.} is the\n"
             "text of the node, ${..} its name and ${name} the text of its child element name, eg\n"
-            "  xmq pom.xml for-each //dependency --shell='echo ${artifactId} ${version}'\n");
+            "  xmq pom.xml :for-each //dependency --shell='echo ${artifactId} ${version}'\n");
         break;
     case XMQ_CLI_CMD_STATISTICS:
         printf(
-            "Usage: xmq <input> statistics\n"
+            "Usage: xmq <input> :statistics\n"
             "Print statistics about the document: the size of the source, the number of elements and\n"
             "text nodes and their sizes.\n");
         break;
     case XMQ_CLI_CMD_TOKENIZE:
         printf(
-            "Usage: xmq <input> tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
+            "Usage: xmq <input> :tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
             "Print the tokens of the xmq input, without building a document: colored for the\n"
             "terminal, as html or tex markup, or one token per line for debugging.\n");
         break;
     case XMQ_CLI_CMD_TRANSFORM:
         printf(
-            "Usage: xmq <input> transform <file.xslq|file.xslt|xsl:name> [options]\n"
+            "Usage: xmq <input> :transform <file.xslq|file.xslt|xsl:name> [options]\n"
             "Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
-            "transform, eg xsl:data/table-to-web.\n"
+            "transform, eg :xsl:data/table-to-web.\n"
             "Options:\n"
             "  --param=NAME=VALUE        Set the parameter to the XPath expression VALUE.\n"
             "  --stringparam=NAME=VALUE  Set the parameter to the string VALUE.\n");
         break;
     case XMQ_CLI_CMD_QUOTE_C:
         printf(
-            "Usage: xmq <input> quote-c [--add-nl]\n"
+            "Usage: xmq <input> :quote-c [--add-nl]\n"
             "Replace the document with its text content quoted as a C string literal.\n"
             "--add-nl adds a newline after the literal.\n");
         break;
     case XMQ_CLI_CMD_UNQUOTE_C:
         printf(
-            "Usage: xmq <input> unquote-c\n"
+            "Usage: xmq <input> :unquote-c\n"
             "Replace the document, whose text content is a quoted C string literal, with the\n"
             "unquoted string.\n");
         break;
     case XMQ_CLI_CMD_TO_XMQ:
         printf(
-            "Usage: xmq <input> to-xmq [options]\n"
+            "Usage: xmq <input> :to-xmq [options]\n"
             "Print the document as xmq. This is the default when no to/render command is given.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4926,7 +4928,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_HTMQ:
         printf(
-            "Usage: xmq <input> to-htmq [options]\n"
+            "Usage: xmq <input> :to-htmq [options]\n"
             "Print the document as htmq.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4940,7 +4942,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_XML:
         printf(
-            "Usage: xmq <input> to-xml [options]\n"
+            "Usage: xmq <input> :to-xml [options]\n"
             "Print the document as xml.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4950,7 +4952,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_HTML:
         printf(
-            "Usage: xmq <input> to-html [options]\n"
+            "Usage: xmq <input> :to-html [options]\n"
             "Print the document as html, compact unless --pretty is given.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4959,7 +4961,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_JSON:
         printf(
-            "Usage: xmq <input> to-json [options]\n"
+            "Usage: xmq <input> :to-json [options]\n"
             "Print the document as json, compact unless --pretty is given.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4968,7 +4970,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_YAML:
         printf(
-            "Usage: xmq <input> to-yaml [options]\n"
+            "Usage: xmq <input> :to-yaml [options]\n"
             "Print the document as yaml, starting with the comment # we should stop using yaml\n"
             "unless the global option --we-should-stop-using-yaml is given.\n"
             "Options:\n"
@@ -4983,7 +4985,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_TEXT:
         printf(
-            "Usage: xmq <input> to-text [options]\n"
+            "Usage: xmq <input> :to-text [options]\n"
             "Print the text content of the document.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -4992,7 +4994,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_TO_CLINES:
         printf(
-            "Usage: xmq <input> to-clines [options]\n"
+            "Usage: xmq <input> :to-clines [options]\n"
             "Print the document as clines, one path=value per line, eg /r/a=\"1\".\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -5001,7 +5003,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_RENDER_TERMINAL:
         printf(
-            "Usage: xmq <input> render-terminal [options]\n"
+            "Usage: xmq <input> :render-terminal [options]\n"
             "Render the document as colored xmq for the terminal. This is the default when the\n"
             "output is a terminal.\n"
             "Options:\n"
@@ -5023,7 +5025,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_RENDER_HTML:
         printf(
-            "Usage: xmq <input> render-html [options]\n"
+            "Usage: xmq <input> :render-html [options]\n"
             "Render the document as colored xmq in a html page with css for a light and a dark theme.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -5044,7 +5046,7 @@ void print_command_help(XMQCliCmd c)
         break;
     case XMQ_CLI_CMD_RENDER_TEX:
         printf(
-            "Usage: xmq <input> render-tex [options]\n"
+            "Usage: xmq <input> :render-tex [options]\n"
             "Render the document as colored xmq in a LaTeX document.\n"
             "Options:\n"
             "  -p --pretty         Pretty print.\n"
@@ -6141,7 +6143,7 @@ static bool cmd_describe_library(const char *name)
 {
     if (!name)
     {
-        fprintf(stderr, "Usage: xmq describe-library <ixml:name|xsl:name>\n");
+        fprintf(stderr, "Usage: xmq :describe-library <ixml:name|xsl:name>\n");
         return false;
     }
     XMQDoc *doc = load_library_index();

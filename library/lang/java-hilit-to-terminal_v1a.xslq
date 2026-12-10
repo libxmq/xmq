@@ -1,8 +1,8 @@
 // v1a Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text
-//   xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text | less -R
+//   xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+//   xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
 //
 // The colors are the 16 standard ansi colors, so they follow the palette of the
 // terminal and work on both dark and light backgrounds.

@@ -10,4 +10,4 @@ enter = ( 'Howdy'
           'There' )
 END
 ARGS
-CMDS delete-entity alfa to-xmq
+CMDS :delete-entity alfa :to-xmq

@@ -59,79 +59,79 @@ xmq csv.ixml input.txt
 
 # Parse any input with a downloadable ixml grammar from https://libxmq.org
 # and apply a downloadable xsl transform
-xmq ixml:data/csv myfile.csv xsl:data/table-to-web to-html br
+xmq ixml:data/csv myfile.csv :xsl:data/table-to-web :to-html :br
 
 # Use the built in pager (pa) to scroll up and down.
-xmq pom.xml pa
-cat rss.xml | xmq pa
-curl -s 'https://dummyjson.com/todos?limit=10' | xmq pa
+xmq pom.xml :pa
+cat rss.xml | xmq :pa
+curl -s 'https://dummyjson.com/todos?limit=10' | xmq :pa
 
 # View the yaml file, but add some heuristics to add missing element names.
-xmq setup.yaml heu pa
+xmq setup.yaml :heu :pa
 
 # Convert to yaml. The output starts with the comment "# we should stop using yaml",
 # leave it out with --we-should-stop-using-yaml.
-xmq config.json to-yaml
-xmq --we-should-stop-using-yaml config.json to-yaml
+xmq config.json :to-yaml
+xmq --we-should-stop-using-yaml config.json :to-yaml
 # Likewise for json. You can compare with or without heu.
-xmq config.json heu pa
+xmq config.json :heu :pa
 
 # Browse (br) the content as a web page
-xmq pom.xml br
-xmq rest.json br
+xmq pom.xml :br
+xmq rest.json :br
 
 # View a large index.html but delete script and style tags.
-xmq index.html delete //script delete //style pa
+xmq index.html :delete //script :delete //style :pa
 
 # The same but render to browse_tmp_dn.html and browse it.
-xmq index.html delete //script delete //style br
+xmq index.html :delete //script :delete //style :br
 
 # List all hyperlinks in a web page.
-xmq index.html select //a
+xmq index.html :select //a
 
 # Compose a new web page with all the images from the source html.
 # And immediately view it using your default browser.
-xmq page.html select //img add-root body add-root html to-html br
+xmq page.html :select //img :add-root body :add-root html :to-html :br
 
 # List all href attributes in a web page.
-xmq page.html select //a/@href
+xmq page.html :select //a/@href
 
 # Replace entities with strings, you can also use replace-entity --with-text-file NAME abc.txt
 # which inserts the content of the file safely quoted, or as DOM replace-entity --with-file NAME abc.xml
 # where the file has be parseable. Force the generated html to have a light background.
-xmq template.htmq replace-entity DATE 2024-01-11 replace-entity NAME 'Hercules' render-html --bg=light > page.html
+xmq template.htmq :replace-entity DATE 2024-01-11 :replace-entity NAME 'Hercules' :render-html --bg=light > page.html
 
 # Force ansi color and assume dark background when sending to pipe.
-xmq data.xml render-terminal --bg=dark | tee copy
+xmq data.xml :render-terminal --bg=dark | tee copy
 
 # Force no color when printing on terminal
-xmq data.xml render-terminal --bg=mono
+xmq data.xml :render-terminal --bg=mono
 or
 XMQ_BG=mono xmq data.xml
 
 # Apply an xslq transform to some json to generate a html page.
-xmq todos.json transform todos.xslq to-html > list.html
+xmq todos.json :transform todos.xslq :to-html > list.html
 
 # Apply an xslq transform to generate plain text, ie keep only the text nodes.
-xmq todos.json transform todosframed.xslq to-text > list.txt
+xmq todos.json :transform todosframed.xslq :to-text > list.txt
 
 # Convert xml to json.
-xmq pom.xml to-json | jq .
+xmq pom.xml :to-json | jq .
 
 # Convert to xml.
-xmq rest.json to-xml
+xmq rest.json :to-xml
 
 # Print xmq compact form on a single line.
-xmq pom.xml to-xmq --compact
+xmq pom.xml :to-xmq --compact
 
 # Print DOM as clines (eg. /html/body="Hello")
-xmq pom.xml to-clines
+xmq pom.xml :to-clines
 
 # Render content for tex typesetting.
-xmq input.xmq render-tex > input_as_tex.tex ; xelatex input_as_tex.tex
+xmq input.xmq :render-tex > input_as_tex.tex ; xelatex input_as_tex.tex
 
 # Compose a new DOM from xmq snippets and write the xml
-xmq -z add weight=2.5ton add speed=123km/h add-root car to-xml
+xmq -z :add weight=2.5ton :add speed=123km/h :add-root car :to-xml
 ```
 
 ## Use IXML to convert any input into XML/JSON/XMQ
@@ -156,7 +156,7 @@ date {
 }
 ```
 
-or if you prefer JSON: xmq dates.ixml -i '22 November 2024' to-json | jq .`
+or if you prefer JSON: xmq dates.ixml -i '22 November 2024' :to-json | jq .`
 ```
 {
   "_": "date",
@@ -166,7 +166,7 @@ or if you prefer JSON: xmq dates.ixml -i '22 November 2024' to-json | jq .`
 }
 ```
 
-or if you prefer XML: xmq dates.ixml -i '22 November 2024' to-xml` (manually pretty printed)
+or if you prefer XML: xmq dates.ixml -i '22 November 2024' :to-xml` (manually pretty printed)
 ```
 <date>
     <day>22</day>
@@ -180,7 +180,7 @@ Check out [https://invisiblexml.org/](https://invisiblexml.org/) for more inform
 The grammar can also be given in xml form, ie the grammar parsed with the ixml grammar.
 Use `--ixml=` with a grammar file ending in .xml, .xmq or .json:
 ```
-xmq ixml:core/ixml dates.ixml to-xml > dates.xml
+xmq ixml:core/ixml dates.ixml :to-xml > dates.xml
 xmq --ixml=dates.xml -i '22 November 2024'
 ```
 gives the same date as above. The xml form looks like this:
@@ -253,7 +253,7 @@ Even if you are running within a dark terminal you can force a light
 coloring with `XMQ_BG=light` and vice versa. This is useful when
 spawning a browser and you want a specific mode in the browser,
 without listening to the browser dark/light mode preference.  For
-example: `XMQ_BG=light xmq info.xml br`
+example: `XMQ_BG=light xmq info.xml :br`
 
 You can also modify the individual colors with XMQ_THEME. There are 15 colors that can be changed.
 
@@ -296,17 +296,17 @@ You can curl it from here: `curl https://libxmq.org/library/themes/default`
 
 You can override the foreground and background color when generting html. For example if you want a white background instead of the light yellow default:
 ```
-XMQ_BG=light XMQ_THEME=BG=#ffffff xmq input.ixml br
+XMQ_BG=light XMQ_THEME=BG=#ffffff xmq input.ixml :br
 ```
 
 Or if you want a dark background instead of the dark grey.
 ```
-XMQ_BG=dark XMQ_THEME=BG=#000000 xmq input.ixml br
+XMQ_BG=dark XMQ_THEME=BG=#000000 xmq input.ixml :br
 ```
 
 Or override them both, since the CSS contains both light and dark.
 ```
-XMQ_BG=light XMQ_THEME=light+BG=#ffffff,dark+BG=#000000 ./xmq foo.xmq br
+XMQ_BG=light XMQ_THEME=light+BG=#ffffff,dark+BG=#000000 ./xmq foo.xmq :br
 ```
 
 ## Using xmq.h and xmq.c in your program

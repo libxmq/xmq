@@ -85,7 +85,7 @@ or not yet implemented features.
 ## The xmq language
 
 - **Check against the real xmq parser** before changing a grammar or test
-  because they disagree: run `xmq file to-xml`.
+  because they disagree: run `xmq file :to-xml`.
 - **Quote and comment trimming depends only on the content,** not the
   column. The rules are `xmq_trim_quote` in `src/main/c/xmq.c` (rules r6-r10
   in `doc/xmq.tex`); `library/core/xmq.xslq` reimplements them in xslt 1.0.

@@ -51,7 +51,7 @@ a =
     ^"
 check tokenize 'a = \xff' "tokenize.xmq:1:5: error: invalid UTF-8: 0xFF
 a = 
-    ^" tokenize
+    ^" :tokenize
 
 check json.json '{"a":1,\n "b":"x\xa7y"}\n' "json.json:2:8: error: invalid UTF-8: 0xA7
  \"b\":\"x

@@ -1,5 +1,5 @@
-// The library index, made by scripts/build_library_index.py, see xmq help list-library.
-library(created = 2026-12-10T09:26:15Z)
+// The library index, made by scripts/build_library_index.py, see xmq :help list-library.
+library(created = 2026-12-10T10:01:29Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -239,9 +239,9 @@ library(created = 2026-12-10T09:26:15Z)
          summary     = 'The ixml grammar for ixml, from the ixml specification.'
          description = 'The ixml grammar for ixml, from the ixml specification.')
     file(path        = core/ixmlnotcost.ixml
-         size        = 3148
-         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
-         mtime       = 2026-12-09T12:31:28Z
+         size        = 3150
+         sha256      = 45451e9f1422df1bc862327bc023b31401977f1b45cf3ac913f2e784620cec79
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -249,12 +249,12 @@ library(created = 2026-12-10T09:26:15Z)
                         renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
-                          xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+                          xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1.ixml
-         size        = 3148
-         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
-         mtime       = 2026-12-09T12:31:28Z
+         size        = 3150
+         sha256      = 45451e9f1422df1bc862327bc023b31401977f1b45cf3ac913f2e784620cec79
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -262,7 +262,7 @@ library(created = 2026-12-10T09:26:15Z)
                         renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
-                          xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+                          xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1a.ixml
          size        = 3068
@@ -291,9 +291,9 @@ library(created = 2026-12-10T09:26:15Z)
                           xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1c.ixml
-         size        = 3148
-         sha256      = 990db7ee5c0f2e27c0781332672d16f2e99e1f52426c20f1e6ccccddc4f36ddf
-         mtime       = 2026-12-09T12:31:28Z
+         size        = 3150
+         sha256      = 45451e9f1422df1bc862327bc023b31401977f1b45cf3ac913f2e784620cec79
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -301,12 +301,12 @@ library(created = 2026-12-10T09:26:15Z)
                         renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
-                          xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+                          xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/xmq.ixml
-         size        = 7044
-         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
-         mtime       = 2026-12-04T00:02:18Z
+         size        = 7045
+         sha256      = 8c7a7878c582e4782c73dfaa29ac30d6d1fc63a86f1ff0aa0dbcdf57c1cfcfdb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'The xmq language in ixml.'
          description = 'The xmq language in ixml.
@@ -319,7 +319,7 @@ library(created = 2026-12-10T09:26:15Z)
 
                         The parse tree is turned into the xml dom of the xmq document by xmq.xslq:
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The tree:
 
@@ -337,15 +337,15 @@ library(created = 2026-12-10T09:26:15Z)
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
     file(path        = core/xmq.xslq
-         size        = 30433
-         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
-         mtime       = 2026-12-09T12:04:35Z
+         size        = 30434
+         sha256      = f7a3d91ef39135fd8fad2669785ac1b11b8ab904f78d3355a8cc923b1095c31c
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
          description = 'Build the xmq document from the parse tree of xmq.ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The element and attribute
                         names come from the name attributes, the namespaces from the xmlns
@@ -357,9 +357,9 @@ library(created = 2026-12-10T09:26:15Z)
                         output as marker elements in the namespace https://libxmq.org/ns
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = core/xmq_v2.ixml
-         size        = 7044
-         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
-         mtime       = 2026-12-04T00:02:18Z
+         size        = 7045
+         sha256      = 8c7a7878c582e4782c73dfaa29ac30d6d1fc63a86f1ff0aa0dbcdf57c1cfcfdb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'The xmq language in ixml.'
          description = 'The xmq language in ixml.
@@ -372,7 +372,7 @@ library(created = 2026-12-10T09:26:15Z)
 
                         The parse tree is turned into the xml dom of the xmq document by xmq.xslq:
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The tree:
 
@@ -390,15 +390,15 @@ library(created = 2026-12-10T09:26:15Z)
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
     file(path        = core/xmq_v2.xslq
-         size        = 30433
-         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
-         mtime       = 2026-12-09T12:04:35Z
+         size        = 30434
+         sha256      = f7a3d91ef39135fd8fad2669785ac1b11b8ab904f78d3355a8cc923b1095c31c
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
          description = 'Build the xmq document from the parse tree of xmq.ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The element and attribute
                         names come from the name attributes, the namespaces from the xmlns
@@ -483,9 +483,9 @@ library(created = 2026-12-10T09:26:15Z)
                         output as marker elements in the namespace https://libxmq.org/xmq/markers
                         that xmq replaces after the transform, see xmq_replace_transform_markers.')
     file(path        = core/xmq_v2c.ixml
-         size        = 7044
-         sha256      = 5501fa98fb4373dbaac4b54473b48bfab11597cded8ecfb3218a33afe1f14a58
-         mtime       = 2026-12-04T00:02:18Z
+         size        = 7045
+         sha256      = 8c7a7878c582e4782c73dfaa29ac30d6d1fc63a86f1ff0aa0dbcdf57c1cfcfdb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'The xmq language in ixml.'
          description = 'The xmq language in ixml.
@@ -498,7 +498,7 @@ library(created = 2026-12-10T09:26:15Z)
 
                         The parse tree is turned into the xml dom of the xmq document by xmq.xslq:
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The tree:
 
@@ -516,15 +516,15 @@ library(created = 2026-12-10T09:26:15Z)
                         xmq.xslq like the xmq parser does. An entity keeps its name without & and ;
                         eg nbsp or #10.')
     file(path        = core/xmq_v2c.xslq
-         size        = 30433
-         sha256      = 393e2e6a910338650bbe7381eb6d3973ddee09f1f64538e01b177c358b2c2d9a
-         mtime       = 2026-12-09T12:04:35Z
+         size        = 30434
+         sha256      = f7a3d91ef39135fd8fad2669785ac1b11b8ab904f78d3355a8cc923b1095c31c
+         mtime       = 2026-12-10T10:01:23Z
          version     = 2c
          summary     = 'Build the xmq document from the parse tree of xmq.ixml.'
          description = 'Build the xmq document from the parse tree of xmq.ixml.
                         by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
-                            xmq xmq.ixml input.xmq transform xmq.xslq
+                            xmq xmq.ixml input.xmq :transform xmq.xslq
 
                         gives the same document as xmq input.xmq. The element and attribute
                         names come from the name attributes, the namespaces from the xmlns
@@ -626,9 +626,9 @@ library(created = 2026-12-10T09:26:15Z)
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
     file(path        = lang/c++-hilit.ixml
-         size        = 9231
-         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
-         mtime       = 2026-12-09T19:15:35Z
+         size        = 9235
+         sha256      = 4c8cd9fbedbad1aed8e4b12b71bf7807dc1e26be858338198463c152c2429673
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -658,12 +658,12 @@ library(created = 2026-12-10T09:26:15Z)
                           R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
                           are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit_v0.ixml
-         size        = 9231
-         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
-         mtime       = 2026-12-09T19:15:35Z
+         size        = 9235
+         sha256      = 4c8cd9fbedbad1aed8e4b12b71bf7807dc1e26be858338198463c152c2429673
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -693,12 +693,12 @@ library(created = 2026-12-10T09:26:15Z)
                           R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
                           are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit_v0a.ixml
-         size        = 9231
-         sha256      = e6db5033a0bac50c6eb1756412364162d32da9ed9c9704a40888afab81435eb9
-         mtime       = 2026-12-09T19:15:35Z
+         size        = 9235
+         sha256      = 4c8cd9fbedbad1aed8e4b12b71bf7807dc1e26be858338198463c152c2429673
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -728,8 +728,8 @@ library(created = 2026-12-10T09:26:15Z)
                           R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
                           are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c++-hilit foo.cc xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c++.ixml
          size        = 45981
          sha256      = 33f8dcd8fa5eb6a613d91d3b1491b342972b27310b742b257944c02bb56a8b2c
@@ -802,9 +802,9 @@ library(created = 2026-12-10T09:26:15Z)
                             cost, so T *p; in a block is a declaration.
                           - The dangling else binds to the closest if, using !kw_else.')
     file(path        = lang/c++.xslq
-         size        = 27080
-         sha256      = 6c3890d556a26f4e7e0b29d09f8383687c6cbcf1731722ec51e17fe43412f813
-         mtime       = 2026-12-09T19:15:32Z
+         size        = 27081
+         sha256      = a9b41b5c0747b9b0e63df167822c316133b30fb51d226feb3d1bf3af80359a27
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0b
          summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.'
          description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
@@ -829,7 +829,7 @@ library(created = 2026-12-10T09:26:15Z)
                         function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
 
                           xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
-                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
+                          xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
     file(path        = lang/c++_v0.ixml
          size        = 45981
          sha256      = 33f8dcd8fa5eb6a613d91d3b1491b342972b27310b742b257944c02bb56a8b2c
@@ -902,9 +902,9 @@ library(created = 2026-12-10T09:26:15Z)
                             cost, so T *p; in a block is a declaration.
                           - The dangling else binds to the closest if, using !kw_else.')
     file(path        = lang/c++_v0.xslq
-         size        = 27080
-         sha256      = 6c3890d556a26f4e7e0b29d09f8383687c6cbcf1731722ec51e17fe43412f813
-         mtime       = 2026-12-09T19:15:32Z
+         size        = 27081
+         sha256      = a9b41b5c0747b9b0e63df167822c316133b30fb51d226feb3d1bf3af80359a27
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0b
          summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.'
          description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
@@ -929,7 +929,7 @@ library(created = 2026-12-10T09:26:15Z)
                         function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
 
                           xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
-                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
+                          xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
     file(path        = lang/c++_v0a.ixml
          size        = 39253
          sha256      = 81e2395ad21568961b250fa2956e42ad7feed4145985287565818f8dc7fd9e90
@@ -1102,9 +1102,9 @@ library(created = 2026-12-10T09:26:15Z)
                             cost, so T *p; in a block is a declaration.
                           - The dangling else binds to the closest if, using !kw_else.')
     file(path        = lang/c++_v0b.xslq
-         size        = 27080
-         sha256      = 6c3890d556a26f4e7e0b29d09f8383687c6cbcf1731722ec51e17fe43412f813
-         mtime       = 2026-12-09T19:15:32Z
+         size        = 27081
+         sha256      = a9b41b5c0747b9b0e63df167822c316133b30fb51d226feb3d1bf3af80359a27
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0b
          summary     = 'Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.'
          description = "Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
@@ -1129,32 +1129,32 @@ library(created = 2026-12-10T09:26:15Z)
                         function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
 
                           xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
-                          xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq")
+                          xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
     file(path        = lang/c-hilit-to-html.xslq
-         size        = 3472
-         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
-         mtime       = 2026-12-09T16:28:31Z
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>. Text that could not be
                         parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-html_v1.xslq
-         size        = 3472
-         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
-         mtime       = 2026-12-09T16:28:31Z
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
@@ -1175,47 +1175,47 @@ library(created = 2026-12-10T09:26:15Z)
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/c-hilit-to-html_v1b.xslq
-         size        = 3472
-         sha256      = b8eb0630b4e9b9a82fc7951b6cb57948036223ce331319ad2deab78f3c5b1dc8
-         mtime       = 2026-12-09T16:28:31Z
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.c (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>. Text that could not be
                         parsed (xmq:error, from %error recovery) has a red wavy underline.')
     file(path        = lang/c-hilit-to-terminal.xslq
-         size        = 2536
-         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
-         mtime       = 2026-12-09T17:13:51Z
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
                         (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
                         where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
     file(path        = lang/c-hilit-to-terminal_v1.xslq
-         size        = 2536
-         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
-         mtime       = 2026-12-09T17:13:51Z
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
@@ -1251,31 +1251,31 @@ library(created = 2026-12-10T09:26:15Z)
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
                         (xmq:error, from %error recovery) is red and underlined.')
     file(path        = lang/c-hilit-to-terminal_v1c.xslq
-         size        = 2536
-         sha256      = 26e996f517dba25d1f0d53aaddf635bc329eaf6db1810db12e675ba217ee1e77
-         mtime       = 2026-12-09T17:13:51Z
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
          description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. Text that could not be parsed
                         (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
                         where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
     file(path        = lang/c-hilit-to-tex.xslq
-         size        = 5501
-         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
-         mtime       = 2026-12-09T17:13:40Z
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
                           pdflatex foo.tex
 
                         The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
@@ -1283,15 +1283,15 @@ library(created = 2026-12-10T09:26:15Z)
                         (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
                         parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit-to-tex_v1.xslq
-         size        = 5501
-         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
-         mtime       = 2026-12-09T17:13:51Z
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
                           pdflatex foo.tex
 
                         The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
@@ -1299,15 +1299,15 @@ library(created = 2026-12-10T09:26:15Z)
                         (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
                         parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit-to-tex_v1a.xslq
-         size        = 5501
-         sha256      = 8a97c339bf5c61e66c3848740e578ef97e23e4ba7452c1df817ef2efbbf2e576
-         mtime       = 2026-12-09T17:13:51Z
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
          description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
                           pdflatex foo.tex
 
                         The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
@@ -1315,9 +1315,9 @@ library(created = 2026-12-10T09:26:15Z)
                         (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
                         parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit.ixml
-         size        = 6288
-         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
-         mtime       = 2026-12-09T15:27:30Z
+         size        = 6292
+         sha256      = 5bd5f8bb360683ca7e9dabaa6ac4095358bf9cec1f87e509be84bcf0b0ff912b
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1346,12 +1346,12 @@ library(created = 2026-12-10T09:26:15Z)
                           name in lower case is a name. Render it with lang/c-hilit-to-html or
                           lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c-hilit_v1.ixml
-         size        = 6288
-         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
-         mtime       = 2026-12-09T15:27:30Z
+         size        = 6292
+         sha256      = 5bd5f8bb360683ca7e9dabaa6ac4095358bf9cec1f87e509be84bcf0b0ff912b
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1380,8 +1380,8 @@ library(created = 2026-12-10T09:26:15Z)
                           name in lower case is a name. Render it with lang/c-hilit-to-html or
                           lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c-hilit_v1a.ixml
          size        = 5995
          sha256      = 1cd2a1c1306f72bbf3af4afd022744378beefcd1dc04ca2ef0dd52e508800ece
@@ -1447,9 +1447,9 @@ library(created = 2026-12-10T09:26:15Z)
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
                             xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
     file(path        = lang/c-hilit_v1c.ixml
-         size        = 6288
-         sha256      = e0e1ddfc11408c9b5ebcc1e088461418bea6d572f41c98c0c367e1ae417d43d8
-         mtime       = 2026-12-09T15:27:30Z
+         size        = 6292
+         sha256      = 5bd5f8bb360683ca7e9dabaa6ac4095358bf9cec1f87e509be84bcf0b0ff912b
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1c
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1478,8 +1478,8 @@ library(created = 2026-12-10T09:26:15Z)
                           name in lower case is a name. Render it with lang/c-hilit-to-html or
                           lang/c-hilit-to-terminal:
 
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-                            xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text''')
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c.ixml
          size        = 20578
          sha256      = f88424cf35c91b9863b0a110c20bb94b1c193af96de5330ec90448e53d985884
@@ -1799,93 +1799,93 @@ library(created = 2026-12-10T09:26:15Z)
                         between external declarations and between the items of a block. The skipped text
                         is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/java-hilit-to-html.xslq
-         size        = 3296
-         sha256      = 99f547bf32f13e20bb02af52db289f7dcca9ea8283d7d841f9a7fc97de7e6195
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
          description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=Foo.java (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/java-hilit-to-html_v1.xslq
-         size        = 3296
-         sha256      = 99f547bf32f13e20bb02af52db289f7dcca9ea8283d7d841f9a7fc97de7e6195
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
          description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=Foo.java (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/java-hilit-to-html_v1a.xslq
-         size        = 3296
-         sha256      = 99f547bf32f13e20bb02af52db289f7dcca9ea8283d7d841f9a7fc97de7e6195
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
          description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=Foo.java (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/java-hilit-to-terminal.xslq
-         size        = 2505
-         sha256      = c4eb9dfc9db3f1a37e4d3c966892caed5fdf041ad77fcbd753cb99a425541b32
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
          description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds.')
     file(path        = lang/java-hilit-to-terminal_v1.xslq
-         size        = 2505
-         sha256      = c4eb9dfc9db3f1a37e4d3c966892caed5fdf041ad77fcbd753cb99a425541b32
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
          description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds.')
     file(path        = lang/java-hilit-to-terminal_v1a.xslq
-         size        = 2505
-         sha256      = c4eb9dfc9db3f1a37e4d3c966892caed5fdf041ad77fcbd753cb99a425541b32
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
          description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text
-                          xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text | less -R
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
 
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds.')
     file(path        = lang/java-hilit.ixml
-         size        = 5259
-         sha256      = 460a8413628ad3eea22b26f812931f4f9755dccf7bef6542c967ffcdbb392110
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 5263
+         sha256      = 102eb40790aa014713c8f56c87099a3e3994434f87af0db33fbfe33ee1382f97
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1911,12 +1911,12 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/java-hilit-to-html or lang/java-hilit-to-terminal:
 
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text''')
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit_v1.ixml
-         size        = 5259
-         sha256      = 460a8413628ad3eea22b26f812931f4f9755dccf7bef6542c967ffcdbb392110
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 5263
+         sha256      = 102eb40790aa014713c8f56c87099a3e3994434f87af0db33fbfe33ee1382f97
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1942,12 +1942,12 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/java-hilit-to-html or lang/java-hilit-to-terminal:
 
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text''')
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit_v1a.ixml
-         size        = 5259
-         sha256      = 460a8413628ad3eea22b26f812931f4f9755dccf7bef6542c967ffcdbb392110
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 5263
+         sha256      = 102eb40790aa014713c8f56c87099a3e3994434f87af0db33fbfe33ee1382f97
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1973,8 +1973,8 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/java-hilit-to-html or lang/java-hilit-to-terminal:
 
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
-                            xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-terminal to-text''')
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text''')
     file(path        = lang/java.ixml
          size        = 27620
          sha256      = 757644f6a1307a6b3058f97faf0522f2a962be04e29cb762c28b697f8ee4fa34
@@ -2064,9 +2064,9 @@ library(created = 2026-12-10T09:26:15Z)
                           method references on a generic type (List<String>::size),
                           module-info.java and the Java 21 features (record patterns, patterns in switch).''')
     file(path        = lang/java.xslq
-         size        = 24548
-         sha256      = fbe5551029cf68c4d50dc2f418b3f542382b08185bab56a59ee37a5c6bad72a9
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 24549
+         sha256      = c644b976837fae9d85e7a0ecd302fd92c6323d6c165f236b8b42236a796691e2
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0h
          summary     = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.'
          description = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.
@@ -2092,7 +2092,7 @@ library(created = 2026-12-10T09:26:15Z)
                             (/** ... */) stays a javadoc element, eg the first child of the method it documents.
 
                           xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
-                          xmq library/lang/java.ixml Foo.java transform library/lang/java.xslq')
+                          xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq')
     file(path        = lang/java_v0.ixml
          size        = 27620
          sha256      = 757644f6a1307a6b3058f97faf0522f2a962be04e29cb762c28b697f8ee4fa34
@@ -2182,9 +2182,9 @@ library(created = 2026-12-10T09:26:15Z)
                           method references on a generic type (List<String>::size),
                           module-info.java and the Java 21 features (record patterns, patterns in switch).''')
     file(path        = lang/java_v0.xslq
-         size        = 24548
-         sha256      = fbe5551029cf68c4d50dc2f418b3f542382b08185bab56a59ee37a5c6bad72a9
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 24549
+         sha256      = c644b976837fae9d85e7a0ecd302fd92c6323d6c165f236b8b42236a796691e2
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0h
          summary     = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.'
          description = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.
@@ -2210,7 +2210,7 @@ library(created = 2026-12-10T09:26:15Z)
                             (/** ... */) stays a javadoc element, eg the first child of the method it documents.
 
                           xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
-                          xmq library/lang/java.ixml Foo.java transform library/lang/java.xslq')
+                          xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq')
     file(path        = lang/java_v0a.ixml
          size        = 10748
          sha256      = 14057ee8c9f0232ccd76ef83e6d09a139de99d9d658a890ce2eceb3718681469
@@ -2895,9 +2895,9 @@ library(created = 2026-12-10T09:26:15Z)
                           method references on a generic type (List<String>::size),
                           module-info.java and the Java 21 features (record patterns, patterns in switch).''')
     file(path        = lang/java_v0h.xslq
-         size        = 24548
-         sha256      = fbe5551029cf68c4d50dc2f418b3f542382b08185bab56a59ee37a5c6bad72a9
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 24549
+         sha256      = c644b976837fae9d85e7a0ecd302fd92c6323d6c165f236b8b42236a796691e2
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0h
          summary     = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.'
          description = 'Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.
@@ -2923,53 +2923,53 @@ library(created = 2026-12-10T09:26:15Z)
                             (/** ... */) stays a javadoc element, eg the first child of the method it documents.
 
                           xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
-                          xmq library/lang/java.ixml Foo.java transform library/lang/java.xslq')
+                          xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq')
     file(path        = lang/typescript-hilit-to-html.xslq
-         size        = 3313
-         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
-         mtime       = 2026-12-02T17:53:36Z
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
          description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.ts (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/typescript-hilit-to-html_v0.xslq
-         size        = 3313
-         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
-         mtime       = 2026-12-02T17:53:36Z
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
          description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.ts (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/typescript-hilit-to-html_v0a.xslq
-         size        = 3313
-         sha256      = 317c3c2f2503eef53946223e71724c345a8d152e813cd933be5dbc325738f3a3
-         mtime       = 2026-12-02T17:53:36Z
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
          description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
                         Fredrik Öhrström (c) 2026 spdx: MIT
 
-                          xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
 
                         The page follows the light/dark preference of the browser, like ixml2html. The title
                         can be set with --stringparam=title=foo.ts (transform with a file) and the elements
                         are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/typescript-hilit.ixml
-         size        = 5954
-         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
-         mtime       = 2026-12-02T17:52:44Z
+         size        = 5956
+         sha256      = 9718750b9ac89530c2a33385ab85aa1581a1a37d73dc87d4fa76a6b3e2adaab8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -2999,11 +2999,11 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/typescript-hilit-to-html:
 
-                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+                            xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html''')
     file(path        = lang/typescript-hilit_v0.ixml
-         size        = 5954
-         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
-         mtime       = 2026-12-02T17:52:44Z
+         size        = 5956
+         sha256      = 9718750b9ac89530c2a33385ab85aa1581a1a37d73dc87d4fa76a6b3e2adaab8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -3033,11 +3033,11 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/typescript-hilit-to-html:
 
-                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+                            xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html''')
     file(path        = lang/typescript-hilit_v0a.ixml
-         size        = 5954
-         sha256      = 1dcf01b9728b14d5b5dbb3797b002f9e440ec08a5c0522fba26534071b6a6e75
-         mtime       = 2026-12-02T17:52:44Z
+         size        = 5956
+         sha256      = 9718750b9ac89530c2a33385ab85aa1581a1a37d73dc87d4fa76a6b3e2adaab8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -3067,7 +3067,7 @@ library(created = 2026-12-10T09:26:15Z)
 
                           Render it with lang/typescript-hilit-to-html:
 
-                            xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html''')
+                            xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html''')
     file(path        = lang/typescript.ixml
          size        = 32649
          sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
@@ -3165,9 +3165,9 @@ library(created = 2026-12-10T09:26:15Z)
                         with || and &&, the left side of an assignment can be any expression and a
                         class declaration needs no name (only export default class needs none).')
     file(path        = lang/typescript.xslq
-         size        = 29050
-         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
-         mtime       = 2026-12-02T17:46:22Z
+         size        = 29051
+         sha256      = 0d7503ec9f0693b2aa18b8f2bd29c46d74543342ea67c44ffd8b3962ecccd707
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
@@ -3193,7 +3193,7 @@ library(created = 2026-12-10T09:26:15Z)
                             stays a jsdoc element, eg the first child of the function it documents.
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
-                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+                          xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
     file(path        = lang/typescript_v0.ixml
          size        = 32649
          sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
@@ -3291,9 +3291,9 @@ library(created = 2026-12-10T09:26:15Z)
                         with || and &&, the left side of an assignment can be any expression and a
                         class declaration needs no name (only export default class needs none).')
     file(path        = lang/typescript_v0.xslq
-         size        = 29050
-         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
-         mtime       = 2026-12-02T17:46:22Z
+         size        = 29051
+         sha256      = 0d7503ec9f0693b2aa18b8f2bd29c46d74543342ea67c44ffd8b3962ecccd707
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
@@ -3319,7 +3319,7 @@ library(created = 2026-12-10T09:26:15Z)
                             stays a jsdoc element, eg the first child of the function it documents.
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
-                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+                          xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
     file(path        = lang/typescript_v0a.ixml
          size        = 32649
          sha256      = 90034b24b3504ffc73c8e9b825901e7a94f1954e8542fe7c7bd7ad5da1f04a37
@@ -3417,9 +3417,9 @@ library(created = 2026-12-10T09:26:15Z)
                         with || and &&, the left side of an assignment can be any expression and a
                         class declaration needs no name (only export default class needs none).')
     file(path        = lang/typescript_v0a.xslq
-         size        = 29050
-         sha256      = bde37dd8e3c11893aa8912bd12a36da40cac27b8d56d4544f8578d030e7ea09b
-         mtime       = 2026-12-02T17:46:22Z
+         size        = 29051
+         sha256      = 0d7503ec9f0693b2aa18b8f2bd29c46d74543342ea67c44ffd8b3962ecccd707
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
@@ -3445,7 +3445,7 @@ library(created = 2026-12-10T09:26:15Z)
                             stays a jsdoc element, eg the first child of the function it documents.
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
-                          xmq library/lang/typescript.ixml foo.ts transform library/lang/typescript.xslq')
+                          xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
     file(path        = lang/xpath31.ixml
          size        = 15487
          sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
@@ -3549,9 +3549,9 @@ library(created = 2026-12-10T09:26:15Z)
                           (unknown prefixes, functions and variables), the arity of a named function reference,
                           and the parts that XPath 3.1 leaves to a host language.''')
     file(path        = lang/xpath31.xslq
-         size        = 1561
-         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
-         mtime       = 2026-12-05T08:14:07Z
+         size        = 1562
+         sha256      = 6643efe6f33a9e38e2b2bd958d5394dea654236d2ca72f2dfb88bfce78e5b0a8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
@@ -3565,7 +3565,7 @@ library(created = 2026-12-10T09:26:15Z)
                         IntegerLiteral = 2 }. The other elements are copied.
 
                           xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
-                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
+                          xmq library/lang/xpath31.ixml expr.txt :transform library/lang/xpath31.xslq')
     file(path        = lang/xpath31_v0.ixml
          size        = 15487
          sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
@@ -3669,9 +3669,9 @@ library(created = 2026-12-10T09:26:15Z)
                           (unknown prefixes, functions and variables), the arity of a named function reference,
                           and the parts that XPath 3.1 leaves to a host language.''')
     file(path        = lang/xpath31_v0.xslq
-         size        = 1561
-         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
-         mtime       = 2026-12-05T08:14:07Z
+         size        = 1562
+         sha256      = 6643efe6f33a9e38e2b2bd958d5394dea654236d2ca72f2dfb88bfce78e5b0a8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
@@ -3685,7 +3685,7 @@ library(created = 2026-12-10T09:26:15Z)
                         IntegerLiteral = 2 }. The other elements are copied.
 
                           xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
-                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
+                          xmq library/lang/xpath31.ixml expr.txt :transform library/lang/xpath31.xslq')
     file(path        = lang/xpath31_v0a.ixml
          size        = 15487
          sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
@@ -3789,9 +3789,9 @@ library(created = 2026-12-10T09:26:15Z)
                           (unknown prefixes, functions and variables), the arity of a named function reference,
                           and the parts that XPath 3.1 leaves to a host language.''')
     file(path        = lang/xpath31_v0a.xslq
-         size        = 1561
-         sha256      = b6b890d7c7a84558a3922cd3e43cd8d1d043c18b7ae8aba7dd95352f0ec7655e
-         mtime       = 2026-12-05T08:14:07Z
+         size        = 1562
+         sha256      = 6643efe6f33a9e38e2b2bd958d5394dea654236d2ca72f2dfb88bfce78e5b0a8
+         mtime       = 2026-12-10T10:01:23Z
          version     = 0a
          summary     = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.'
          description = 'Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
@@ -3805,15 +3805,15 @@ library(created = 2026-12-10T09:26:15Z)
                         IntegerLiteral = 2 }. The other elements are copied.
 
                           xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
-                          xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq')
+                          xmq library/lang/xpath31.ixml expr.txt :transform library/lang/xpath31.xslq')
     file(path        = meas/metar-to-html.xslq
-         size        = 96098
-         sha256      = bb01042466131b12a9526537a21714eb33c9f580209c6dd151a61eb83e0ced94
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 96100
+         sha256      = 8c0558e6926c97af60e0aac47d99a368d723c5763a4c45ef697d2736d270d20f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render a METAR report, parsed with metar.ixml, as a web page:'
          description = 'Render a METAR report, parsed with metar.ixml, as a web page:
-                          xmq ixml:meas/metar metar.inp xsl:meas/metar-to-html to-html > metar.html
+                          xmq ixml:meas/metar metar.inp :xsl:meas/metar-to-html :to-html > metar.html
 
                         A blue header shows the station, the time, the flight category (VFR, MVFR,
                         IFR, LIFR) and the temperature, dew point, pressure and visibility.
@@ -3833,13 +3833,13 @@ library(created = 2026-12-10T09:26:15Z)
                         The groups after a trend (BECMG, TEMPO) are the forecast, they are not drawn
                         but printed with the trend.')
     file(path        = meas/metar-to-html_v1.xslq
-         size        = 96098
-         sha256      = bb01042466131b12a9526537a21714eb33c9f580209c6dd151a61eb83e0ced94
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 96100
+         sha256      = 8c0558e6926c97af60e0aac47d99a368d723c5763a4c45ef697d2736d270d20f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render a METAR report, parsed with metar.ixml, as a web page:'
          description = 'Render a METAR report, parsed with metar.ixml, as a web page:
-                          xmq ixml:meas/metar metar.inp xsl:meas/metar-to-html to-html > metar.html
+                          xmq ixml:meas/metar metar.inp :xsl:meas/metar-to-html :to-html > metar.html
 
                         A blue header shows the station, the time, the flight category (VFR, MVFR,
                         IFR, LIFR) and the temperature, dew point, pressure and visibility.
@@ -3876,13 +3876,13 @@ library(created = 2026-12-10T09:26:15Z)
                         The groups after a trend (BECMG, TEMPO) are the forecast, they are not drawn
                         but printed with the trend.')
     file(path        = meas/metar-to-html_v1b.xslq
-         size        = 96098
-         sha256      = bb01042466131b12a9526537a21714eb33c9f580209c6dd151a61eb83e0ced94
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 96100
+         sha256      = 8c0558e6926c97af60e0aac47d99a368d723c5763a4c45ef697d2736d270d20f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render a METAR report, parsed with metar.ixml, as a web page:'
          description = 'Render a METAR report, parsed with metar.ixml, as a web page:
-                          xmq ixml:meas/metar metar.inp xsl:meas/metar-to-html to-html > metar.html
+                          xmq ixml:meas/metar metar.inp :xsl:meas/metar-to-html :to-html > metar.html
 
                         A blue header shows the station, the time, the flight category (VFR, MVFR,
                         IFR, LIFR) and the temperature, dew point, pressure and visibility.
@@ -4001,13 +4001,13 @@ library(created = 2026-12-10T09:26:15Z)
                         Not supported yet: runway state groups like 8849//91, wind shear groups
                         and the time groups (FM, TL, AT) after a trend.')
     file(path        = meas/taf-to-html.xslq
-         size        = 71785
-         sha256      = e12b812c54e25b1340c6e1f865b5e816a2cd62c0382038f57ff52de9f063385e
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 71787
+         sha256      = 3ba8eaee0502f05a65ca5920bf77f5f673ebfeabf146d137f1a0b4d9dcfcea0f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render a TAF forecast, parsed with taf.ixml, as a web page:'
          description = 'Render a TAF forecast, parsed with taf.ixml, as a web page:
-                          xmq ixml:meas/taf taf.inp xsl:meas/taf-to-html to-html > taf.html
+                          xmq ixml:meas/taf taf.inp :xsl:meas/taf-to-html :to-html > taf.html
 
                         A blue header shows the station, the issue time, the validity period, the
                         flight category (VFR, MVFR, IFR, LIFR) of the base forecast and the maximum
@@ -4022,13 +4022,13 @@ library(created = 2026-12-10T09:26:15Z)
                         Below every period gets a card with a weather icon, the wind arrow, the
                         visibility, the weather and the cloud layers with their okta symbols.')
     file(path        = meas/taf-to-html_v1.xslq
-         size        = 71785
-         sha256      = e12b812c54e25b1340c6e1f865b5e816a2cd62c0382038f57ff52de9f063385e
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 71787
+         sha256      = 3ba8eaee0502f05a65ca5920bf77f5f673ebfeabf146d137f1a0b4d9dcfcea0f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render a TAF forecast, parsed with taf.ixml, as a web page:'
          description = 'Render a TAF forecast, parsed with taf.ixml, as a web page:
-                          xmq ixml:meas/taf taf.inp xsl:meas/taf-to-html to-html > taf.html
+                          xmq ixml:meas/taf taf.inp :xsl:meas/taf-to-html :to-html > taf.html
 
                         A blue header shows the station, the issue time, the validity period, the
                         flight category (VFR, MVFR, IFR, LIFR) of the base forecast and the maximum
@@ -4043,13 +4043,13 @@ library(created = 2026-12-10T09:26:15Z)
                         Below every period gets a card with a weather icon, the wind arrow, the
                         visibility, the weather and the cloud layers with their okta symbols.')
     file(path        = meas/taf-to-html_v1a.xslq
-         size        = 71785
-         sha256      = e12b812c54e25b1340c6e1f865b5e816a2cd62c0382038f57ff52de9f063385e
-         mtime       = 2026-11-22T15:18:11Z
+         size        = 71787
+         sha256      = 3ba8eaee0502f05a65ca5920bf77f5f673ebfeabf146d137f1a0b4d9dcfcea0f
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1a
          summary     = 'Render a TAF forecast, parsed with taf.ixml, as a web page:'
          description = 'Render a TAF forecast, parsed with taf.ixml, as a web page:
-                          xmq ixml:meas/taf taf.inp xsl:meas/taf-to-html to-html > taf.html
+                          xmq ixml:meas/taf taf.inp :xsl:meas/taf-to-html :to-html > taf.html
 
                         A blue header shows the station, the issue time, the validity period, the
                         flight category (VFR, MVFR, IFR, LIFR) of the base forecast and the maximum
@@ -4225,13 +4225,13 @@ library(created = 2026-12-10T09:26:15Z)
          summary     = 'Parse the ixml trace lines printed by xmq --trace (used by the OpenMike scripts).'
          description = 'Parse the ixml trace lines printed by xmq --trace (used by the OpenMike scripts).')
     file(path        = xmq-utils/render-trace-to-html.xslq
-         size        = 17738
-         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
-         mtime       = 2026-12-09T10:08:55Z
+         size        = 17740
+         sha256      = e361b5c4222fa0322e89b9dee3b272892f2e6e0dda368522204d00d180b527bb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
-                          xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
+                          xmq trace.xmq :transform render-trace-to-html.xslq :to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
                         A narrow column S0, S1... before every token is a position, the Earley set of the
@@ -4242,13 +4242,13 @@ library(created = 2026-12-10T09:26:15Z)
                         alternatives are all built, the ones not chosen are struck out, and the last row
                         shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-html_v1.xslq
-         size        = 17738
-         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
-         mtime       = 2026-12-09T10:10:44Z
+         size        = 17740
+         sha256      = e361b5c4222fa0322e89b9dee3b272892f2e6e0dda368522204d00d180b527bb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
-                          xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
+                          xmq trace.xmq :transform render-trace-to-html.xslq :to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
                         A narrow column S0, S1... before every token is a position, the Earley set of the
@@ -4274,13 +4274,13 @@ library(created = 2026-12-10T09:26:15Z)
                         alternatives are all built, the ones not chosen are struck out, and the last row
                         shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-html_v1b.xslq
-         size        = 17738
-         sha256      = 33176ec571d0ce4f6eb5d7d7af6517d20437c107f6e04d22d22a9fc2e434a9d9
-         mtime       = 2026-12-09T10:10:44Z
+         size        = 17740
+         sha256      = e361b5c4222fa0322e89b9dee3b272892f2e6e0dda368522204d00d180b527bb
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a web page:
-                          xmq trace.xmq transform render-trace-to-html.xslq to-html > trace.html
+                          xmq trace.xmq :transform render-trace-to-html.xslq :to-html > trace.html
                         Every Earley item is a row: a cell spans the input it matched, below the tokens,
                         and the rule with the dot is to the right. The items used in the tree are marked.
                         A narrow column S0, S1... before every token is a position, the Earley set of the
@@ -4291,15 +4291,15 @@ library(created = 2026-12-10T09:26:15Z)
                         alternatives are all built, the ones not chosen are struck out, and the last row
                         shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-terminal.xslq
-         size        = 25660
-         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
-         mtime       = 2026-12-09T10:37:57Z
+         size        = 25664
+         sha256      = 5ad10a1bd69781a976e4923019b25c0cfc5c91e2423b1e5f4b2f6dc582add550
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
          description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
                         with ansi colors:
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text | less -RS
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text | less -RS
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
                         matched below the tokens, and the rule with the dot is to the right. The items used in
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
@@ -4308,15 +4308,15 @@ library(created = 2026-12-10T09:26:15Z)
                         A narrow column S0, S1... before every token is a position, the Earley set of the
                         items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-terminal_v1.xslq
-         size        = 25660
-         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
-         mtime       = 2026-12-09T10:38:41Z
+         size        = 25664
+         sha256      = 5ad10a1bd69781a976e4923019b25c0cfc5c91e2423b1e5f4b2f6dc582add550
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
          description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
                         with ansi colors:
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text | less -RS
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text | less -RS
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
                         matched below the tokens, and the rule with the dot is to the right. The items used in
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
@@ -4340,15 +4340,15 @@ library(created = 2026-12-10T09:26:15Z)
                         column shows the latest node added over it. The new node is dark green, its parent
                         orange, the nodes not chosen by cost are struck out, and the last row is the chosen tree.')
     file(path        = xmq-utils/render-trace-to-terminal_v1b.xslq
-         size        = 25660
-         sha256      = 9864a23239fa3778674994480186cd9894a2f81969efb5fa7537dd940e5f573e
-         mtime       = 2026-12-09T10:38:41Z
+         size        = 25664
+         sha256      = 5ad10a1bd69781a976e4923019b25c0cfc5c91e2423b1e5f4b2f6dc582add550
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal'
          description = 'Render an ixml trace, recorded with xmq --traceixml=parse.xmq (or xmqj), in the terminal
                         with ansi colors:
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text
-                          xmq parse.xmq transform library/xmq-utils/render-trace-to-terminal.xslq to-text | less -RS
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text
+                          xmq parse.xmq :transform library/xmq-utils/render-trace-to-terminal.xslq :to-text | less -RS
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
                         matched below the tokens, and the rule with the dot is to the right. The items used in
                         the tree are dark green. Then the tree building: every row adds a node, top-down, and a
@@ -4357,13 +4357,13 @@ library(created = 2026-12-10T09:26:15Z)
                         A narrow column S0, S1... before every token is a position, the Earley set of the
                         items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-tex.xslq
-         size        = 17647
-         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
-         mtime       = 2026-12-09T10:38:25Z
+         size        = 17649
+         sha256      = 51c0ad80c592b158c5917f2ae760c4217404aec185f68161d95a401b4d251d68
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
-                          xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
+                          xmq trace.xmq :transform render-trace-to-tex.xslq :to-text > trace.tex
                           pdflatex trace.tex; pdflatex trace.tex
                         (longtable needs two runs to line up the columns)
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
@@ -4375,13 +4375,13 @@ library(created = 2026-12-10T09:26:15Z)
                         A narrow column S0, S1... before every token is a position, the Earley set of the
                         items that end there: an item that has matched nothing is a dot in its position.')
     file(path        = xmq-utils/render-trace-to-tex_v1.xslq
-         size        = 17647
-         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
-         mtime       = 2026-12-09T10:38:41Z
+         size        = 17649
+         sha256      = 51c0ad80c592b158c5917f2ae760c4217404aec185f68161d95a401b4d251d68
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
-                          xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
+                          xmq trace.xmq :transform render-trace-to-tex.xslq :to-text > trace.tex
                           pdflatex trace.tex; pdflatex trace.tex
                         (longtable needs two runs to line up the columns)
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
@@ -4409,13 +4409,13 @@ library(created = 2026-12-10T09:26:15Z)
                         parent orange. When a choice is made by cost the alternatives are all built, the ones
                         not chosen are grey, and the last row shows the chosen tree.')
     file(path        = xmq-utils/render-trace-to-tex_v1b.xslq
-         size        = 17647
-         sha256      = ae077c6dcf5be92eb293d64ecc3e830e03d3dcf3ccb90c6235f544ecacb2e755
-         mtime       = 2026-12-09T10:38:41Z
+         size        = 17649
+         sha256      = 51c0ad80c592b158c5917f2ae760c4217404aec185f68161d95a401b4d251d68
+         mtime       = 2026-12-10T10:01:23Z
          version     = 1b
          summary     = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:'
          description = 'Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
-                          xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
+                          xmq trace.xmq :transform render-trace-to-tex.xslq :to-text > trace.tex
                           pdflatex trace.tex; pdflatex trace.tex
                         (longtable needs two runs to line up the columns)
                         Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it
@@ -4679,7 +4679,7 @@ library(created = 2026-12-10T09:26:15Z)
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcommands.xmq
-         size        = 18446
-         sha256      = b6e8384dd8e5bd1aa1762dc6a81439fdf2c762bb06740ef80333276f4034d11a
-         mtime       = 2026-12-10T09:24:43Z)
+         size        = 18460
+         sha256      = d79902f8f50f2af3956d8e88c9b1d71d528ba3ff1cb655ecfc1b97eeefd266ec
+         mtime       = 2026-12-10T09:27:24Z)
 }

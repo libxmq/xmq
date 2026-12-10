@@ -31,6 +31,6 @@ s {
 }
 END
 ARGS=
-CMDS=to-xmq
+CMDS=:to-xmq
 EXIT=0
 ONLY_INTERNAL_ENGINE=true

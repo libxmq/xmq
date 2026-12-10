@@ -74,7 +74,7 @@ for (const [name, text] of xmq_inputs())
     for (const [args, options] of OPTION_SETS)
     {
         const opts = args.join(" ");
-        const c = spawnSync(xmq, ["--xmq", file, "to-xmq", ...args], { encoding: "utf8" });
+        const c = spawnSync(xmq, ["--xmq", file, ":to-xmq", ...args], { encoding: "utf8" });
         let cls, detail = "";
         if (c.status !== 0)
         {

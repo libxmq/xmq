@@ -1,7 +1,7 @@
 // v1a Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-tex to-text > foo.tex
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
 //   pdflatex foo.tex
 //
 // The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,

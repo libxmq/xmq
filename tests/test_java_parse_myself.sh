@@ -74,7 +74,7 @@ then
     {
         local tree=$1
         local out=${tree%.xmq}.clean
-        if ! "$PROG" --trim=none "$tree" transform library/lang/java.xslq > "$out" 2> "$out.err"
+        if ! "$PROG" --trim=none "$tree" :transform library/lang/java.xslq > "$out" 2> "$out.err"
         then
             echo "FAIL cleanup $tree: $(head -1 "$out.err")"
         elif grep -qE '^ *(primary|field_select|call|index|reference|outer_new|outer_this|outer_super|class_selector|conditional_expression|leading_comment|rbrace)( |$|\()' "$out"

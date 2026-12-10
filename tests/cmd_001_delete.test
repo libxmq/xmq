@@ -10,4 +10,4 @@ enter = ( 'Howdy'
           'There' )
 END
 ARGS
-CMDS delete //style delete //script to-xmq
+CMDS :delete //style :delete //script :to-xmq

@@ -40,6 +40,6 @@ SECOND
 
 END
 ARGS_FIRST --trim=none
-CMDS_FIRST render-tex --nostyle
+CMDS_FIRST :render-tex --nostyle
 ARGS_SECOND --text
-CMDS_SECOND to-text
+CMDS_SECOND :to-text

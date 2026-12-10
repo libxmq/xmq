@@ -12,9 +12,9 @@ fi
 
 mkdir -p $OUTPUT/samples_output
 
-$PROG ixml:data/csv tests/samples/plumbing_products.csv xsl:data/table-to-web to-html > $OUTPUT/samples_output/plumbing_products.html
+$PROG ixml:data/csv tests/samples/plumbing_products.csv :xsl:data/table-to-web :to-html > $OUTPUT/samples_output/plumbing_products.html
 
-COUNT=$($PROG $OUTPUT/samples_output/plumbing_products.html select 'count(//td)' to-text)
+COUNT=$($PROG $OUTPUT/samples_output/plumbing_products.html :select 'count(//td)' :to-text)
 
 if [ "$COUNT" != "110" ]
 then
@@ -25,7 +25,7 @@ fi
 
 echo "OK: sample plumbing_products count td"
 
-LAST=$($PROG $OUTPUT/samples_output/plumbing_products.html select '/html/body/table/tr[last()]/td[last()]' to-text)
+LAST=$($PROG $OUTPUT/samples_output/plumbing_products.html :select '/html/body/table/tr[last()]/td[last()]' :to-text)
 
 if [ "$LAST" != "2025-09-30" ]
 then

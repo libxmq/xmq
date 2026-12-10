@@ -78,7 +78,7 @@ expected += "\n";
 fs.mkdirSync(output, { recursive: true });
 const file = path.join(output, "trim.xmq");
 fs.writeFileSync(file, doc);
-const got = execFileSync(xmq, [file, "tokenize", "--type=debugcontent"], { encoding: "utf8" });
+const got = execFileSync(xmq, [file, ":tokenize", "--type=debugcontent"], { encoding: "utf8" });
 fs.writeFileSync(path.join(output, "trim.expected"), expected);
 fs.writeFileSync(path.join(output, "trim.got"), got);
 

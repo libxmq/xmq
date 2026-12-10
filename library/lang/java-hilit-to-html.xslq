@@ -1,7 +1,7 @@
 // v1a Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/java-hilit Foo.java xsl:lang/java-hilit-to-html to-html > Foo.html
+//   xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
 //
 // The page follows the light/dark preference of the browser, like ixml2html. The title
 // can be set with --stringparam=title=Foo.java (transform with a file) and the elements

@@ -54,7 +54,7 @@ parse_one()
         out=$OUTPUT/$name.xmq
         "$PARSER" "$src" > "$out" 2> "$OUTPUT/$name.stderr"
     else
-        "$PROG" --progress "$GRAMMAR" "$src" to-xml > "$out" 2> "$OUTPUT/$name.stderr"
+        "$PROG" --progress "$GRAMMAR" "$src" :to-xml > "$out" 2> "$OUTPUT/$name.stderr"
     fi
     local rc=$?
     local secs=$(echo "$(date +%s.%N) - $start" | bc)

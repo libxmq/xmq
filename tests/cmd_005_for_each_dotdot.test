@@ -14,4 +14,4 @@ name=Howdy
 name=Dowdy
 END
 ARGS
-CMDS for-each /enter/test/name --shell='echo ${..}="${.}"'
+CMDS :for-each /enter/test/name --shell='echo ${..}="${.}"'

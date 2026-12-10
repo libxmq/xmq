@@ -20,7 +20,7 @@
    function suffix, eg (*fp)(int), is kept in the type as the raw declarator.
 
      xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
-     xmq library/lang/c++.ixml foo.ii transform library/lang/c++.xslq */
+     xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq */
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {

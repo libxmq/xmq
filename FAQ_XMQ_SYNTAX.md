@@ -215,7 +215,7 @@ As in xml, the declarations are attributes: `x:root(xmlns:x = urn:x) { x:a = 1 }
 ### Can a file have several root elements?
 
 Yes. `a = 1 b = 2` is valid XMQ, which is convenient for config files. Give an implicit root when
-it is converted or loaded: `xmq --root=conf config.xmq to-xml`, `xmq config.xmq add-root conf`, or
+it is converted or loaded: `xmq --root=conf config.xmq :to-xml`, `xmq config.xmq :add-root conf`, or
 `xmqParseFile(doc, "config.xmq", "conf", 0)` in C.
 
 ### Can I embed xml in an xmq file?
@@ -273,7 +273,7 @@ r(id = 3) {
 }
 ```
 
-is, with `xmq file.xmq to-json`:
+is, with `xmq file.xmq :to-json`:
 
 ```json
 {"_":"r","_id":"3","n":5,"s":"5","t":true,"list":[1,2],"p[0]":"a","p[1]":"b"}
@@ -313,5 +313,5 @@ A checklist of the mistakes that are easy to make:
 6. Align the closing quote of a multiline quote with the text, or the difference becomes content.
 7. Comments are `//` and `/* */`, not `#` or `<!-- -->`, and never between an element and its `{`.
 8. Attribute values cannot have a body, use a compound value `( ... )`.
-9. Check the result: `xmq file.xmq to-xml` reports the line and column of an error.
-10. Let xmq print the canonical form: `xmq file.xml to-xmq`, `xmq file.json`, `xmq file.xmq --compact`.
+9. Check the result: `xmq file.xmq :to-xml` reports the line and column of an error.
+10. Let xmq print the canonical form: `xmq file.xml :to-xmq`, `xmq file.json`, `xmq file.xmq :to-xmq --compact`.

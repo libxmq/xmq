@@ -14,6 +14,6 @@ alfa {
 }
 END
 ARGS_FIRST
-CMDS_FIRST to-xml
+CMDS_FIRST :to-xml
 ARGS_SECOND --trim=none
-CMDS_SECOND to-xmq
+CMDS_SECOND :to-xmq

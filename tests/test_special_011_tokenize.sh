@@ -35,21 +35,21 @@ printf 'a = (\n' > $O/bad.xmq
     for t in html tex terminal
     do
         echo "== $t"
-        $PROG $O/t.xmq tokenize --type=$t 2>&1 | cat -v
+        $PROG $O/t.xmq :tokenize --type=$t 2>&1 | cat -v
         echo "[rc=$?]"
     done
     echo "== -i"
-    $PROG -i 'a=1' tokenize --type=html 2>&1; echo "[rc=$?]"
+    $PROG -i 'a=1' :tokenize --type=html 2>&1; echo "[rc=$?]"
     echo "== bad"
-    $PROG $O/bad.xmq tokenize --type=debugtokens 2>&1; echo "[rc=$?]"
+    $PROG $O/bad.xmq :tokenize --type=debugtokens 2>&1; echo "[rc=$?]"
     echo "== xml"
-    $PROG -i '<a/>' tokenize 2>&1; echo "[rc=$?]"
+    $PROG -i '<a/>' :tokenize 2>&1; echo "[rc=$?]"
     echo "== unknown type"
-    $PROG $O/t.xmq tokenize --type=location 2>&1; echo "[rc=$?]"
-    $PROG $O/t.xmq tokenize --type=nosuch 2>&1; echo "[rc=$?]"
+    $PROG $O/t.xmq :tokenize --type=location 2>&1; echo "[rc=$?]"
+    $PROG $O/t.xmq :tokenize --type=nosuch 2>&1; echo "[rc=$?]"
     echo "== debugcontent"
-    $PROG $O/t.xmq tokenize --type=debugcontent 2>&1
-    $PROG $O/c.xmq tokenize --type=debugcontent 2>&1
+    $PROG $O/t.xmq :tokenize --type=debugcontent 2>&1
+    $PROG $O/c.xmq :tokenize --type=debugcontent 2>&1
 } | sed "s|$O/||" > $O/out
 
 cat > $O/expected << 'EOF'

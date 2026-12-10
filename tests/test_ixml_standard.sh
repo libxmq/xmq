@@ -69,7 +69,7 @@ case "$PROCESSOR" in
     xmq)
         # xmq reads a grammar in xml form with --ixml=grammar.xml as well.
         XML_GRAMMARS=1
-        run_processor() { timeout "$TIMEOUT" "$XMQ" --ixml="$1" "$2" to-xml > "$3" 2> "$4"; }
+        run_processor() { timeout "$TIMEOUT" "$XMQ" --ixml="$1" "$2" :to-xml > "$3" 2> "$4"; }
         # The xml form of a grammar: the grammar parsed with the ixml grammar.
         run_grammar_xml() { run_processor "$IXML_IXML" "$1" "$2" "$3"; }
         ;;
@@ -105,8 +105,8 @@ FAILURES=$OUTPUT/failures.txt
 
 # 1. The plan.
 CATALOG=$SUITE/tests/test-catalog.xml
-if ! "$XMQ" --trim=none "$CATALOG" transform --stringparam=catalog="$CATALOG" \
-     "$ROOT/tests/ixml_standard/catalog-to-tests.xslq" to-text > "$OUTPUT/plan.sh"
+if ! "$XMQ" --trim=none "$CATALOG" :transform --stringparam=catalog="$CATALOG" \
+     "$ROOT/tests/ixml_standard/catalog-to-tests.xslq" :to-text > "$OUTPUT/plan.sh"
 then
     echo "Could not make the test plan from $CATALOG"
     exit 1
@@ -117,9 +117,9 @@ canon()
 {
     if [ -n "$2" ]
     then
-        "$XMQ" --xml --trim=none "$1" transform --stringparam=which="$2" "$CANON" to-text 2> /dev/null
+        "$XMQ" --xml --trim=none "$1" :transform --stringparam=which="$2" "$CANON" :to-text 2> /dev/null
     else
-        "$XMQ" --xml --trim=none "$1" transform "$CANON" to-text 2> /dev/null
+        "$XMQ" --xml --trim=none "$1" :transform "$CANON" :to-text 2> /dev/null
     fi
 }
 
@@ -299,18 +299,18 @@ test_end()
         cp "$grammar" "$WORK/input.txt"
         if [ -n "$expects_xml" ]
         then
-            RUN="xmq --ixml=$IXML_IXML $WORK/input.txt to-xml"
+            RUN="xmq --ixml=$IXML_IXML $WORK/input.txt :to-xml"
             run_grammar_xml "$WORK/input.txt" "$WORK/out.xml" "$WORK/err.txt"
         else
             # Is the grammar accepted? Parse an empty input with it.
             : > "$WORK/empty.txt"
-            RUN="xmq --ixml=$grammar -i '' to-xml"
+            RUN="xmq --ixml=$grammar -i '' :to-xml"
             run_processor "$grammar" "$WORK/empty.txt" "$WORK/out.xml" "$WORK/err.txt"
         fi
         rc=$?
     else
         cp "$INPUT" "$WORK/input.txt"
-        RUN="xmq --ixml=$grammar $WORK/input.txt to-xml"
+        RUN="xmq --ixml=$grammar $WORK/input.txt :to-xml"
         run_processor "$grammar" "$WORK/input.txt" "$WORK/out.xml" "$WORK/err.txt"
         rc=$?
     fi

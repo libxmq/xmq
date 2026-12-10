@@ -21,7 +21,7 @@
 //     (/** ... */) stays a javadoc element, eg the first child of the method it documents.
 //
 //   xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
-//   xmq library/lang/java.ixml Foo.java transform library/lang/java.xslq
+//   xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq
 
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)

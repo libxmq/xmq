@@ -45,42 +45,42 @@ XMQ
 B=$OUTPUT/books.xmq
 
 check "delete3" 0 '<library><book id="b2"><title>Dune</title></book><book id="b3"><title>1984</title><price>7.25</price></book></library>' \
-      $B delete3 '//book[xs:decimal(price) > 9]/price, //book[1], //book[1]/title, //@year' to-xml
+      $B :delete3 '//book[xs:decimal(price) > 9]/price, //book[1], //book[1]/title, //@year' :to-xml
 
 check "delete3 keeps the document node" 0 '<library/>' \
-      $B delete3 '/, //book' to-xml
+      $B :delete3 '/, //book' :to-xml
 
 check "delete3 with a parameter and the default collation" 0 '<library><book id="b1" year="1954"><title>Fellowship</title><price>12.50</price></book></library>' \
-      --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' $B delete3 '//book[title = ("dune", $t)]' --stringparam=t=1984 to-xml
+      --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' $B :delete3 '//book[title = ("dune", $t)]' --stringparam=t=1984 :to-xml
 
 check "delete3 needs nodes" 1 'xmq: delete3 needs nodes, the result has the xs:integer 1' \
-      $B delete3 '1, //book' to-xml
+      $B :delete3 '1, //book' :to-xml
 
 check "delete3 syntax error" 1 'XPath error : XPST0003 no alternative of ws matches, found end of input
 //book[
        ^' \
-      $B delete3 '//book[' to-xml
+      $B :delete3 '//book[' :to-xml
 
 check "replace3 every node" 0 '<library><book id="X" year="1954">X</book><book id="X" year="1965"><title>Dune</title><price>9.99</price></book><book id="X" year="1949"><title>X</title><price>7.25</price></book></library>' \
-      $B replace3 '//book[@year < 1960]/title, //book[1], //@id' X to-xml
+      $B :replace3 '//book[@year < 1960]/title, //book[1], //@id' X :to-xml
 
 check "replace3 with a predicate with =" 0 '12.50 9.99 0' \
-      $B replace3 '//book[@id = $x]/price' 0 --stringparam=x=b3 select3 '//price/string()' to-text
+      $B :replace3 '//book[@id = $x]/price' 0 --stringparam=x=b3 :select3 '//price/string()' :to-text
 
 check "replace3 needs nodes" 1 'xmq: replace3 needs nodes, the result has the map(*) map{xs:integer "1":(xs:integer "2")}' \
-      $B replace3 'map{1:2}' X to-xml
+      $B :replace3 'map{1:2}' X :to-xml
 
 check "for-each3 in the order of the result" 0 'book 1984
 book Dune
 book Fellowship' \
-      $B for-each3 'reverse(//book)' --shell='echo ${..} ${title}'
+      $B :for-each3 'reverse(//book)' --shell='echo ${..} ${title}'
 
 check "for-each3 an attribute runs for its element" 0 'book
 book' \
-      $B for-each3 '//book[@year > 1950]/@id' --shell='echo ${..}'
+      $B :for-each3 '//book[@year > 1950]/@id' --shell='echo ${..}'
 
 check "for-each3 needs --shell" 1 'xmq: for-each3 expects --shell=<command>' \
-      $B for-each3 '//book'
+      $B :for-each3 '//book'
 
 if [ "$FAILED" = "0" ]
 then

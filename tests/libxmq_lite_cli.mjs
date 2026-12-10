@@ -3,11 +3,11 @@
 // (tests/test_single.sh, tests/test_pipes.sh, tests/test_error.sh, tests/test_formatting.sh)
 // can run with it as the xmq binary. It accepts only the subset of the xmq command line
 // that these tests use:
-//   [--xmq] FILE|- [to-xmq [--indent=n] [--escape-newlines] [--escape-non-7bit]
+//   [--xmq] FILE|- [:to-xmq [--indent=n] [--escape-newlines] [--escape-non-7bit]
 //       [--escape-tabs] [--prefer-double-quotes] [--compact]]
-//   FILE|- tokenize --type=debugtokens|debugcontent|html
-//   -i CONTENT tokenize --type=...
-//   tokenize --type=...   (reads stdin)
+//   FILE|- :tokenize --type=debugtokens|debugcontent|html
+//   -i CONTENT :tokenize --type=...
+//   :tokenize --type=...   (reads stdin)
 // The input type is detected like xmq does (xmqDetectContentType): xmq is parsed with
 // parse. Xml, html, json and anything else is an error with exit code 2 and
 // "libxmq_lite_cli: not supported: REASON" on stderr, so that a test outside the subset is
@@ -45,14 +45,14 @@ if (args[i] === "-i")
     source = "-i argument";
     i += 2;
 }
-else if (args[i] === "-" || args[i] === "tokenize")
+else if (args[i] === "-" || args[i] === ":tokenize")
 {
     // Like xmq, the input is stdin when the command comes first.
     if (args[i] === "-") i++;
     content = fs.readFileSync(0, "utf8");
     source = "stdin";
 }
-else if (args[i] !== undefined && !args[i].startsWith("-"))
+else if (args[i] !== undefined && !args[i].startsWith("-") && !args[i].startsWith(":"))
 {
     source = args[i];
     content = fs.readFileSync(source, "utf8");
@@ -119,15 +119,15 @@ function load()
     }
 }
 
-let cmd = args[i] === undefined ? "to-xmq" : args[i];
+let cmd = args[i] === undefined ? ":to-xmq" : args[i];
 i++;
 
-if (cmd === "tokenize")
+if (cmd === ":tokenize")
 {
     if (forced !== null) unsupported("tokenize with input options");
     const opt = args[i++];
     const type = opt === "--type=debugtokens" ? "debugtokens" : opt === "--type=debugcontent" ? "debugcontent" : opt === "--type=html" ? "html" : null;
-    if (type === null || i < args.length) unsupported("tokenize " + args.slice(i - 1).join(" "));
+    if (type === null || i < args.length) unsupported(":tokenize " + args.slice(i - 1).join(" "));
     try
     {
         process.stdout.write(type === "html" ? lib.tokenizeHtml(content, { source }) : tokenize(content, type, source));
@@ -139,7 +139,7 @@ if (cmd === "tokenize")
         process.exit(1);
     }
 }
-else if (cmd === "to-xmq")
+else if (cmd === ":to-xmq")
 {
     const options = {};
     for (; i < args.length; i++)
@@ -151,7 +151,7 @@ else if (cmd === "to-xmq")
         else if (args[i] === "--escape-tabs") options.escapeTabs = true;
         else if (args[i] === "--prefer-double-quotes") options.preferDoubleQuotes = true;
         else if (args[i] === "--compact") options.compact = true;
-        else unsupported("to-xmq " + args[i]);
+        else unsupported(":to-xmq " + args[i]);
     }
     const doc = load();
     const out = lib.print(doc, options);

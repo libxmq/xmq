@@ -56,7 +56,7 @@ fi
 echo '#include "xmq.h"' > "$OUT/api.c"
 $CC -E -C -dD -Idist "$OUT/api.c" > "$OUT/api.i"
 awk '/^# [0-9]+ "/ { keep = ($3 ~ /xmq\.h"$/); print; next } keep' "$OUT/api.i" > "$OUT/xmq_h.i"
-"$XMQ" library/lang/c.ixml "$OUT/xmq_h.i" transform "$SRC/xmq_h_api.xslq" to-json > "$OUT/api.json.tmp"
+"$XMQ" library/lang/c.ixml "$OUT/xmq_h.i" :transform "$SRC/xmq_h_api.xslq" :to-json > "$OUT/api.json.tmp"
 mv "$OUT/api.json.tmp" "$OUT/api.json"
 rm -f "$OUT/api.c" "$OUT/api.i"
 

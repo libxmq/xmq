@@ -29,7 +29,7 @@ CMDS=$(grep CMDS $TEST_FILE | cut -b 5- | tr -d '\n')
 
 if [ "$CMDS" = "" ]
 then
-    CMDS="to-xmq"
+    CMDS=":to-xmq"
 fi
 
 $PROG $ARGS --ixml=library/core/xmq.ixml $OUTPUT/${TEST_NAME}.input $CMDS > $OUTPUT/${TEST_NAME}.output

@@ -55,10 +55,10 @@ xsl:stylesheet(version   = 1.0
                                                Parse with ixml:name, the stylesheet with the same name is then applied
                                                to clean up the parse. Transform with xsl:name.'
                             p(class = cmd) {
-                                span(class = code) = 'xmq ixml:data/csv table.csv to-json'
+                                span(class = code) = 'xmq ixml:data/csv table.csv :to-json'
                             }
                             p(class = cmd) {
-                                span(class = code) = 'xmq list-library'
+                                span(class = code) = 'xmq :list-library'
                             }
                             div(class = filter) {
                                 label(for = libfilter) = 'Filter'
@@ -276,7 +276,7 @@ xsl:stylesheet(version   = 1.0
                         p = 'Transform with the stylesheet:'
                         p(class = cmd) {
                             span(class = code) {
-                                'xmq input.xml xsl:'
+                                'xmq input.xml :xsl:'
                                 xsl:value-of(select = $stem)
                             }
                         }

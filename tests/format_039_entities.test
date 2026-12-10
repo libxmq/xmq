@@ -23,4 +23,4 @@ goo(x = ( &prutt;
                          'YYY' )
 END
 ARGS
-CMDS to-xmq
+CMDS :to-xmq

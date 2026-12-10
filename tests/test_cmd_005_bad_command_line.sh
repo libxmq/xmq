@@ -1,6 +1,7 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
-# Error messages for command lines that the grammar xmqcli.ixml rejects.
+# Error messages for command lines that the joiner, the grammar xmqcli.ixml or the
+# command registry xmqcommands.xmq rejects.
 
 PROG=$1
 OUTPUT=$2
@@ -29,23 +30,26 @@ check()
     fi
 }
 
-check "xmq: bad command line, expected 'c' in name1, found 'k'
-xmq pom.xml selekt //x
-                ^
-Try 'xmq --help' for more information" pom.xml selekt //x
+check "xmq: bad command line, bad command :1x, a command is :name or :name:resource, write -- before a value that starts with a colon
+Try 'xmq --help' for more information" pom.xml :1x
 
-check "xmq: bad command line, no alternative of name1 matches, found end of input
-xmq pom.xml select
-                  ^
-Try 'xmq --help' for more information" pom.xml select
+check "xmq: bad command line, -- must be followed by an argument
+Try 'xmq --help' for more information" pom.xml :select --
 
-check "xmq: option \"--x\" not available for command \"select\"" pom.xml select -x //a
+check "xmq: unknown command :selekt" pom.xml :selekt //x
 
-check "xmq: option \"--add-nl\" not available for command \"unquote-c\"" pom.xml unquote-c --add-nl
+check "xmq: :select needs the argument xpath" pom.xml :select
 
-check "xmq: unrecognized global option: '--bogus'
-Try 'xmq --help' for more information" --bogus pom.xml
+check "xmq: too many input files: //x, a command starts with a colon, eg :select" pom.xml select //x
 
-check "xmq: Unknown command bogus" help bogus
+check "xmq: unknown option -x for :select" pom.xml :select -x //a
+
+check "xmq: unknown option --add-nl for :unquote-c" pom.xml :unquote-c --add-nl
+
+check "xmq: unknown option --bogus" --bogus pom.xml
+
+check "xmq: --trim=none must come before the first command" pom.xml :to-xml --trim=none
+
+check "xmq: Unknown command bogus" :help bogus
 
 echo "OK: test cmd 005 bad command line"

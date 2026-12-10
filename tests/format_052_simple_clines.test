@@ -19,4 +19,4 @@ XMQ
 /alfa="Svejsan"
 END
 ARGS
-CMDS to-clines
+CMDS :to-clines

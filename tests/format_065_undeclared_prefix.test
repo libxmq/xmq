@@ -11,4 +11,4 @@ r {
 }
 END
 ARGS
-CMDS to-xmq
+CMDS :to-xmq

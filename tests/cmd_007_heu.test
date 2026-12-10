@@ -44,4 +44,4 @@ cmd_007_heu {
 }
 END
 ARGS --yaml
-CMDS heu
+CMDS :heu

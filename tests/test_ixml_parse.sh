@@ -23,7 +23,7 @@ mkdir -p $OUTPUT
 
 ARGS=$(grep ^ARGS $TEST_FILE | cut -b 6- | tr -d '\n')
 ONLY_INTERNAL_ENGINE=$(grep ^ONLY_INTERNAL_ENGINE $TEST_FILE)
-# Optional commands after the input, eg CMDS=to-xml, and the expected exit code, eg EXIT=1.
+# Optional commands after the input, eg CMDS=:to-xml, and the expected exit code, eg EXIT=1.
 CMDS=$(grep ^CMDS= $TEST_FILE | cut -b 6- | tr -d '\n')
 EXIT=$(grep ^EXIT= $TEST_FILE | cut -b 6- | tr -d '\n')
 EXIT=${EXIT:-any}

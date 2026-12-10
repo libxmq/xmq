@@ -26,18 +26,18 @@ check()
     mkdir -p "$d"
     cat > "$d/g.ixml"
     # The xml form: the grammar parsed with the ixml grammar.
-    "$PROG" --ixml=library/core/ixml.ixml "$d/g.ixml" to-xml > "$d/g.xml" || fail "$name: no xml form"
-    "$PROG" "$d/g.xml" to-xmq > "$d/g.xmq" || fail "$name: no xmq form"
-    "$PROG" "$d/g.xml" to-json > "$d/g.json" || fail "$name: no json form"
+    "$PROG" --ixml=library/core/ixml.ixml "$d/g.ixml" :to-xml > "$d/g.xml" || fail "$name: no xml form"
+    "$PROG" "$d/g.xml" :to-xmq > "$d/g.xmq" || fail "$name: no xmq form"
+    "$PROG" "$d/g.xml" :to-json > "$d/g.json" || fail "$name: no json form"
 
     rm -f "$d/trace.ixml.xmq"
-    "$PROG" --traceixml="$d/trace.ixml.xmq" --ixml="$d/g.ixml" -i "$input" to-xml > "$d/out.ixml.xml" 2>&1
-    "$PROG" "$d/trace.ixml.xmq" select /trace/grammar to-xmq > "$d/rules.ixml" || fail "$name: no trace"
+    "$PROG" --traceixml="$d/trace.ixml.xmq" --ixml="$d/g.ixml" -i "$input" :to-xml > "$d/out.ixml.xml" 2>&1
+    "$PROG" "$d/trace.ixml.xmq" :select /trace/grammar :to-xmq > "$d/rules.ixml" || fail "$name: no trace"
     for form in xml xmq json
     do
         rm -f "$d/trace.$form.xmq"
-        "$PROG" --traceixml="$d/trace.$form.xmq" --ixml="$d/g.$form" -i "$input" to-xml > "$d/out.$form.xml" 2>&1
-        "$PROG" "$d/trace.$form.xmq" select /trace/grammar to-xmq > "$d/rules.$form" 2>&1 || fail "$name: no trace with the $form form"
+        "$PROG" --traceixml="$d/trace.$form.xmq" --ixml="$d/g.$form" -i "$input" :to-xml > "$d/out.$form.xml" 2>&1
+        "$PROG" "$d/trace.$form.xmq" :select /trace/grammar :to-xmq > "$d/rules.$form" 2>&1 || fail "$name: no trace with the $form form"
         diff -q "$d/rules.ixml" "$d/rules.$form" > /dev/null || fail "$name: the $form form gives another yaep grammar, see $d"
         diff -q "$d/out.ixml.xml" "$d/out.$form.xml" > /dev/null || fail "$name: the $form form gives another result, see $d"
     done
@@ -96,15 +96,15 @@ cat > "$OUTPUT/alias.xml" <<'GRAMMAR'
 </ixml>
 GRAMMAR
 printf 'S: a>first, b. a: "a". b>second: "b".\n' > "$OUTPUT/alias.ixml"
-"$PROG" --ixml="$OUTPUT/alias.ixml" -i ab to-xml > "$OUTPUT/alias.ixml.out" || fail "alias: the ixml grammar failed"
-"$PROG" --ixml="$OUTPUT/alias.xml" -i ab to-xml > "$OUTPUT/alias.xml.out" || fail "alias: the xml grammar failed"
+"$PROG" --ixml="$OUTPUT/alias.ixml" -i ab :to-xml > "$OUTPUT/alias.ixml.out" || fail "alias: the ixml grammar failed"
+"$PROG" --ixml="$OUTPUT/alias.xml" -i ab :to-xml > "$OUTPUT/alias.xml.out" || fail "alias: the xml grammar failed"
 diff -q "$OUTPUT/alias.ixml.out" "$OUTPUT/alias.xml.out" > /dev/null || fail "alias: the xml form gives another result"
 
 # Not grammars: an unknown element and a hex that is not hex, both exit 1.
 printf '<ixml><rule name="S"><alt><gurka/></alt></rule></ixml>\n' > "$OUTPUT/unknown.xml"
-"$PROG" --ixml="$OUTPUT/unknown.xml" -i a to-xml > /dev/null 2> "$OUTPUT/unknown.err" && fail "unknown element: exit 0"
+"$PROG" --ixml="$OUTPUT/unknown.xml" -i a :to-xml > /dev/null 2> "$OUTPUT/unknown.err" && fail "unknown element: exit 0"
 grep -q 'unexpected element gurka' "$OUTPUT/unknown.err" || fail "unknown element: no message"
 printf '<ixml><rule name="S"><alt><literal hex="CAFFEINE"/></alt></rule></ixml>\n' > "$OUTPUT/badhex.xml"
-"$PROG" --ixml="$OUTPUT/badhex.xml" -i a to-xml > /dev/null 2>&1 && fail "bad hex: exit 0"
+"$PROG" --ixml="$OUTPUT/badhex.xml" -i a :to-xml > /dev/null 2>&1 && fail "bad hex: exit 0"
 
 echo "OK: ixml grammar forms"

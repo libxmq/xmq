@@ -6,6 +6,6 @@ SECOND
 <x><b>Hello</b><i>World</i></x>
 END
 ARGS_FIRST
-CMDS_FIRST to-json
+CMDS_FIRST :to-json
 ARGS_SECOND
-CMDS_SECOND to-xml
+CMDS_SECOND :to-xml

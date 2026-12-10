@@ -5,10 +5,10 @@ javascript with typescript types, for the browser and node. It can:
 
 - parse xmq, with the same error messages as the `xmq` command line and the offset of the
   error in the text, also xmq with embedded xml (`<b>x</b>`) and so xml itself,
-- format xmq (pretty or compact), like `xmq FILE to-xmq`,
+- format xmq (pretty or compact), like `xmq FILE :to-xmq`,
 - syntax color xmq as html, formatted or the text as it was written,
 - split xmq into tokens for the syntax coloring of an editor,
-- convert xmq to a javascript value with the json conventions of `xmq to-json`.
+- convert xmq to a javascript value with the json conventions of `xmq :to-json`.
 
 It is a port of the Java implementation of libxmq and gives the same output as the C
 `xmq`. It has no dependencies and needs no DOM. It is not a library for xml work: the
@@ -30,7 +30,7 @@ console.log(print(doc));
 // preferDoubleQuotes, and compact: car{model=Volvo year=1999}
 console.log(print(doc, { indent: 2 }));
 
-// { _: "car", model: "Volvo", year: 1999 }, the value of the json of xmq to-json.
+// { _: "car", model: "Volvo", year: 1999 }, the value of the json of xmq :to-json.
 const car = toJson(doc);
 
 // The tokens: [{ kind: "element_name", start: 0, end: 3, line: 1, column: 1 }, ...]
@@ -123,22 +123,22 @@ while skipping quoted strings, also in text: `<p>don't</p>` is not closed.
   error in the text), `source` and the message of the C xmq.
 - `print(doc, options?)`: the document as xmq, without a final newline. Options: `indent`,
   `escapeNewlines`, `escapeNon7bit`, `escapeTabs`, `preferDoubleQuotes`, and `compact`
-  for the compact form on one line (`xmq to-xmq --compact`).
+  for the compact form on one line (`xmq :to-xmq --compact`).
 - `renderHtml(doc, options?)`: the document as syntax colored xmq in html, the same as
-  `xmq FILE render-html --nostyle`: a `<pre class="xmq xmq_auto">` with every part in an
+  `xmq FILE :render-html --nostyle`: a `<pre class="xmq xmq_auto">` with every part in an
   element of its kind (`<xmqEN>` element name, `<xmqEK>` key, `<xmqEKV>` value, `<xmqAK>`
   attribute, `<xmqQ>` quote, `<xmqE>` entity, `<xmqC>` comment...). Options: those of
   `print`, `theme` (the colors, like `--theme=`, eg `"EN=#ff0000:EK=#00ff00_B"`), `bg`
   (`"auto"` follows the browser, `"dark"`, `"light"`), `id` and `class` of the pre, and
-  `page: true` for a whole html page with the style sheet, like `xmq FILE render-html`.
+  `page: true` for a whole html page with the style sheet, like `xmq FILE :render-html`.
 - `renderHtmlStyle(options?)`: the css of the colors for `renderHtml` and
   `tokenizeHtml` (`render-html --onlystyle`), for the dark and the light background. Add
   it once to the page.
 - `tokenizeHtml(xmq, options?)`: the xmq text syntax colored without formatting, the
-  same as `xmq FILE tokenize --type=html`: the text exactly as it was written, its tokens in
+  same as `xmq FILE :tokenize --type=html`: the text exactly as it was written, its tokens in
   the elements of `renderHtml`. Options: `source`, `theme`, `bg`, `id` and `class`. Throws
   `XMQParseError` for a syntax error, and `Error` for xml, html or json text.
-- `tokens(xmq, options?)`: the tokens of the text, the same as `xmq FILE tokenize
+- `tokens(xmq, options?)`: the tokens of the text, the same as `xmq FILE :tokenize
   --type=debugtokens`: every part of the text in order, whitespace and comments included,
   as `{ kind, start, end, line, column }`. `start` and `end` are UTF-16 indexes (the
   positions of an editor), `line` and `column` those of the error messages. The kinds are

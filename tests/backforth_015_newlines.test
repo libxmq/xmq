@@ -13,5 +13,5 @@ lines.=.'alfa
 
 .........gamma'
 END
-CMDS_FIRST to-xmq --compact
-CMDS_SECOND render-terminal --use-is=.
+CMDS_FIRST :to-xmq --compact
+CMDS_SECOND :render-terminal --use-is=.

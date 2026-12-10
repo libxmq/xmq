@@ -25,7 +25,7 @@
 
   Render it with lang/typescript-hilit-to-html:
 
-    xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html }
+    xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html }
 
 typescript = item*.
 

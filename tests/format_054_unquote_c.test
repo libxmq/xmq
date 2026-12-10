@@ -12,4 +12,4 @@ rad2
 rad3
 END
 ARGS --text
-CMDS unquote-c to-text
+CMDS :unquote-c :to-text

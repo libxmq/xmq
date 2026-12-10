@@ -48,7 +48,7 @@ html(lang = en)
                     h2 = 'Transform markers'
                     p = 'An xslt 1.0 transform cannot create an entity reference, a doctype, an empty text
                          node, a namespace declaration that is not used, or a name with an undeclared prefix.
-                         A transform run with xmq transform can instead output these marker elements, and
+                         A transform run with xmq :transform can instead output these marker elements, and
                          xmq replaces them after the transform.'
                     pre(class = cook) = '''xmq:entity(name = nbsp)        the entity reference &nbsp;
 xmq:entity(name = #10)         the character (merged into the text)

@@ -46,7 +46,7 @@ xsl:stylesheet(version   = 1.0
 EOF
 
 
-OUTPUT=$($PROG -z transform $OUTPUT/foo.xslq)
+OUTPUT=$($PROG -z :transform $OUTPUT/foo.xslq)
 EXPECT="result(xmlns:my = urn:my) = m³"
 
 if [ "$OUTPUT" = "$EXPECT" ]

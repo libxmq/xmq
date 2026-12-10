@@ -65,76 +65,76 @@ echo 'hello world' > $OUTPUT/hello.txt
 : > $OUTPUT/empty.xmq
 
 # 1. replace with space separated value must give an error, not crash.
-$PROG --xmq $OUTPUT/tree.xmq replace '/root/a/b 2' to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/tree.xmq :replace '/root/a/b 2' :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace path value" 1 "" "xmq: replace expects xpath=value, got: /root/a/b 2"
 
 # 2. replace with path<file syntax must give an error, not crash.
-$PROG --xmq $OUTPUT/tree.xmq replace "/root/a/b<$OUTPUT/new.xmq" to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/tree.xmq :replace "/root/a/b<$OUTPUT/new.xmq" :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace path<file" 1 "" "xmq: replace expects xpath=value, got: /root/a/b<$OUTPUT/new.xmq"
 
 # The working path=value form still works.
-$PROG --xmq $OUTPUT/tree.xmq replace '/root/a/b=2' to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/tree.xmq :replace '/root/a/b=2' :to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace path=value" 0 "root{a{b=2}}" ""
 
 # 3. quote-c on an xmq document (elements, no top level text) quotes the text content.
-echo 'a { b = 1 }' | $PROG --xmq quote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+echo 'a { b = 1 }' | $PROG --xmq :quote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "quote-c xmq input" 0 '"1"' ""
 
-echo 'r { a = x b = 2 }' | $PROG --xmq quote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+echo 'r { a = x b = 2 }' | $PROG --xmq :quote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "quote-c xmq input multiple" 0 '"x2"' ""
 
 # quote-c on empty text input gives an empty quoted string.
-$PROG --text $OUTPUT/empty.xmq quote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --text $OUTPUT/empty.xmq :quote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "quote-c empty input" 0 '""' ""
 
 # 4. unquote-c on input detected as xmq (no top level text) must not crash. The empty
 # text is not a quoted c string (like xmqj).
-$PROG $OUTPUT/hello.txt unquote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG $OUTPUT/hello.txt :unquote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "unquote-c xmq input" 0 "[Not a valid C escaped string]" ""
 
 # unquote-c of a quoted string, and of one whose closing quote is missing.
 echo '"a\tb\nc"' > $OUTPUT/quoted.txt
-$PROG --text $OUTPUT/quoted.txt unquote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --text $OUTPUT/quoted.txt :unquote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "unquote-c quoted" 0 "$(printf 'a\tb\nc')" ""
 printf '"abc\\' > $OUTPUT/unclosed.txt
-$PROG --text $OUTPUT/unclosed.txt unquote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --text $OUTPUT/unclosed.txt :unquote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "unquote-c unclosed" 0 "[Not a valid C escaped string]" ""
 
-$PROG --text $OUTPUT/hello.txt quote-c to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --text $OUTPUT/hello.txt :quote-c :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "quote-c text input" 0 '"hello world\n"' ""
 
 # 5. replace / replace-entity on an empty document is a no-op.
-$PROG --xmq $OUTPUT/empty.xmq replace 'a=1' to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/empty.xmq :replace 'a=1' :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace empty doc" 0 "" ""
 
-$PROG --xmq $OUTPUT/empty.xmq replace-entity E to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/empty.xmq :replace-entity E to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace-entity empty doc" 0 "" ""
 
-$PROG --xmq $OUTPUT/empty.xmq replace-entity E 'x' to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG --xmq $OUTPUT/empty.xmq :replace-entity E 'x' :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace-entity with value empty doc" 0 "" ""
 
 # replace-entity --with-file of an empty file replaces the entity with nothing (was an assert).
 printf "p { 'a' &E; 'b' }\\n" > $OUTPUT/ent.xmq
 : > $OUTPUT/empty_content.xmq
-$PROG $OUTPUT/ent.xmq replace-entity E --with-file=$OUTPUT/empty_content.xmq to-text > $OUTPUT/out 2> $OUTPUT/err
+$PROG $OUTPUT/ent.xmq :replace-entity E --with-file=$OUTPUT/empty_content.xmq :to-text > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "replace-entity with empty file" 0 "ab" ""
 
 # 6. load without argument, stdin already consumed, must report an error, not crash.
-$PROG load < /dev/null > $OUTPUT/out 2> $OUTPUT/err
+$PROG :load < /dev/null > $OUTPUT/out 2> $OUTPUT/err
 RC=$?
 check "load no argument" 1 IGNORE IGNORE
 if ! grep -q "Could not read stdin" $OUTPUT/err
@@ -152,12 +152,12 @@ cat > $OUTPUT/entcycle.xml <<'EOF2'
                <!ENTITY prutt "PRUTT&copy;"> ]>
 <goo x="&prutt;alfa">X&copy;Y</goo>
 EOF2
-for cmd in to-json to-clines to-xml to-html to-yaml
+for cmd in :to-json :to-clines :to-xml :to-html :to-yaml
 do
     $PROG $OUTPUT/entcycle.xml $cmd > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
     check "entity cycle $cmd" 0 IGNORE IGNORE
 done
-$PROG $OUTPUT/entcycle.xml to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG $OUTPUT/entcycle.xml :to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 # Entities are never expanded implicitly (xmqExpandEntities expands them): the references
 # in the attribute and in the content are kept, they are not character entities. An
 # attribute value is printed like the content of an element.
@@ -166,16 +166,16 @@ check "entity cycle to-json output" 0 '{"!DOCTYPE":"goo [\n<!ENTITY copy \"&#169
 # An element whose only content is an entity reference that is not a character
 # entity: the json value printer read the (missing) content of the reference.
 echo 'a{d=&e;}' > $OUTPUT/entonly.xmq
-$PROG $OUTPUT/entonly.xmq to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG $OUTPUT/entonly.xmq :to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "entity only to-json output" 0 '{"_":"a","d":"&e;"}' ''
 
 # An attribute that is only an undefined entity reference: xmlNodeListGetString
 # returns NULL, which crashed the json and clines printers. In json &nbsp; is the
 # non-breaking space, like in the content of an element.
 echo 'alfa(c = &nbsp;) { x = 1 }' > $OUTPUT/undefent.xmq
-$PROG $OUTPUT/undefent.xmq to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG $OUTPUT/undefent.xmq :to-json > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "undefined entity attribute to-json" 0 '{"_":"alfa","_c":" ","x":1}' ''
-$PROG $OUTPUT/undefent.xmq to-clines > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG $OUTPUT/undefent.xmq :to-clines > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "undefined entity attribute to-clines" 0 '/alfa/@c=""
 /alfa/x="1"' ''
 
@@ -183,10 +183,10 @@ check "undefined entity attribute to-clines" 0 '/alfa/@c=""
 # aborted on asserts, the parse now stops at the syntax error.
 printf 'doc: item+. item: "x", "y".' > $OUTPUT/recover.ixml
 printf 'xyq' > $OUTPUT/recover.txt
-$PROG --ixml=$OUTPUT/recover.ixml $OUTPUT/recover.txt to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG --ixml=$OUTPUT/recover.ixml $OUTPUT/recover.txt :to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "ixml try to recover" 1 "ixml(ixml:state=failed xmlns:ixml=http://invisiblexml.org/NS){info=('ixml:1:3: syntax error'&#10;'xyq'&#10;'  ^'&#10;\"expected item: 'xy'\"&#10;'expected end of input')line=1 column=3 pos=3 expected(rule=item)=\"'xy'\"expected='end of input'}" IGNORE
 printf 'q' > $OUTPUT/recover_none.txt
-$PROG --ixml=$OUTPUT/recover.ixml $OUTPUT/recover_none.txt to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+$PROG --ixml=$OUTPUT/recover.ixml $OUTPUT/recover_none.txt :to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "ixml try to recover at start" 1 IGNORE IGNORE
 
 if [ "$FAILED" = "0" ]

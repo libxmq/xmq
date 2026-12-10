@@ -297,9 +297,9 @@ for (let round = 0; ROUNDS === 0 || round < ROUNDS; round++)
     for (const c of cases)
     {
         c.base = base.length;
-        base.push(["--xmq", c.file, "to-xml"]);
-        for (const [args] of PRINT_OPTIONS) base.push(["--xmq", c.file, "to-xmq", ...args]);
-        for (const args of C_JAVA_ONLY) base.push(["--xmq", c.file, "to-xmq", ...args]);
+        base.push(["--xmq", c.file, ":to-xml"]);
+        for (const [args] of PRINT_OPTIONS) base.push(["--xmq", c.file, ":to-xmq", ...args]);
+        for (const args of C_JAVA_ONLY) base.push(["--xmq", c.file, ":to-xmq", ...args]);
     }
     const cres = await run_c(base);
     const jres = run_java(base, dir);

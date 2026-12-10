@@ -8,4 +8,4 @@ OUTPUT
 <x>&ff;&a;&nbsp;</x>
 END
 ARGS
-CMDS to-xml
+CMDS :to-xml

@@ -71,14 +71,14 @@ $PROG -i "body(name=1){content=''''alfa'''}" > null 2>&1
 testerr $? "body(name=1){content=''''alfa'''}"
 
 # This is valid xmq.
-$PROG -i "body(name=1){content='''alfa'''}" select //body/content > null 2>&1
+$PROG -i "body(name=1){content='''alfa'''}" :select //body/content > null 2>&1
 testok $? "body(name=1){content='''alfa'''} select //body/content"
 
 # Lines
 $PROG -i "alfa
 beta
 gamma
-delta" add-root banana > null 2>&1
+delta" :add-root banana > null 2>&1
 testok $? "body(name=1){content='''alfa'''} select //body/content"
 
 

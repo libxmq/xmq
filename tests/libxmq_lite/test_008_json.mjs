@@ -240,11 +240,11 @@ function compare_xmq(name, file, text)
     }
     catch (e)
     {
-        const c = spawnSync(xmq, ["--xmq", file, "to-json"], { encoding: "utf8" });
+        const c = spawnSync(xmq, ["--xmq", file, ":to-json"], { encoding: "utf8" });
         record(name, c.status !== 0 ? "SKIP_C_REJECTS" : "SKIP_JS_REJECTS");
         return;
     }
-    compare(name, doc, ["--xmq", file, "to-json"], {});
+    compare(name, doc, ["--xmq", file, ":to-json"], {});
 }
 
 // The xmq inputs.
@@ -258,7 +258,7 @@ for (const [name, text] of xmq_inputs())
 // The html and xml files, as xmq.
 for (const file of execFileSync("git", ["ls-files", "*.html", "*.htm", "*.xml"], { encoding: "utf8" }).split("\n").filter(f => f !== ""))
 {
-    const c = spawnSync(xmq, [file, "to-xmq"], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 30 });
+    const c = spawnSync(xmq, [file, ":to-xmq"], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 30 });
     if (c.status !== 0)
     {
         record(file, "SKIP_C_REJECTS");
@@ -266,7 +266,7 @@ for (const file of execFileSync("git", ["ls-files", "*.html", "*.htm", "*.xml"],
     }
     const xmq_file = path.join(output, file.replace(/[\/]/g, "_") + ".xmq");
     fs.writeFileSync(xmq_file, c.stdout);
-    if (spawnSync(xmq, ["--xmq", xmq_file, "to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 }).status !== 0)
+    if (spawnSync(xmq, ["--xmq", xmq_file, ":to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 }).status !== 0)
     {
         record(file, "C_INVALID_XMQ");
         continue;

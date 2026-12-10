@@ -5,7 +5,7 @@ xsl:stylesheet(version   = 1.0
                doctype-system = about:legacy-compat
                encoding       = utf-8
                indent         = yes)
-    // The build date, eg xmq languages.xmq transform --stringparam=date="2026-11-21 09:00" genlanguages.xslq to-html
+    // The build date, eg xmq languages.xmq :transform --stringparam=date="2026-11-21 09:00" genlanguages.xslq :to-html
     xsl:param(name = date)
     // The absolute path of web/resources/nav.htmq, the top menu of every page.
     xsl:param(name = nav)
@@ -62,7 +62,7 @@ xsl:stylesheet(version   = 1.0
                                 ', generated with:'
                             }
                             p(class = cmd) {
-                                span(class = code) = 'xmq languages.xmq transform genlanguages.xslq to-html'
+                                span(class = code) = 'xmq languages.xmq :transform genlanguages.xslq :to-html'
                             }
                             div(class = filter) {
                                 label(for = langfilter) = 'Filter'

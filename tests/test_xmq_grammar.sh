@@ -81,7 +81,7 @@ mkdir -p "$SEEN"
 k=0
 for f in "$OUTPUT"/candidates/*.xmq
 do
-    "$PROG" --xmq "$f" to-xml > /dev/null 2>&1 || continue
+    "$PROG" --xmq "$f" :to-xml > /dev/null 2>&1 || continue
     # A known limitation of xmq.ixml: quotes of at most 9 quote chars.
     grep -qE "'{10}|\"{10}" "$f" && continue
     sum=$(cksum < "$f" | tr ' ' '_')
@@ -145,7 +145,7 @@ one()
         # The round trip: the parse tree transformed by xmq.xslq must be the
         # same document as the one the xmq parser builds.
         with_timeout "$TIMEOUT" "$PROG" "$f" > "$e.xmq_expected" 2>&1
-        with_timeout "$TIMEOUT" "$PROG" "$GRAMMAR" "$f" transform "$XSLQ" > "$e.xmq_roundtrip" 2>&1
+        with_timeout "$TIMEOUT" "$PROG" "$GRAMMAR" "$f" :transform "$XSLQ" > "$e.xmq_roundtrip" 2>&1
         if cmp -s "$e.xmq_expected" "$e.xmq_roundtrip"; then result=SAME; else result=ROUNDTRIP; fi
     fi
     echo "$result $(basename $f) $(cat $e.from)"

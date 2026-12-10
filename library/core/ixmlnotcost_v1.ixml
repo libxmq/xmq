@@ -3,7 +3,7 @@
   renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
   be deleted, eg to compare two versions of a grammar ignoring changes in the
   comments:
-    xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+    xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
   Based on the ixml grammar for ixml from the ixml specification. }
 {version 2022-06-07}
          ixml: s, prolog?, rule++RS, s.

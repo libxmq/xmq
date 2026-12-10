@@ -82,13 +82,13 @@ open(p, "w", encoding="utf-8").write(s)' "$1" "$2"
 TOTAL=$(grep -c 'file(path' "$OUTPUT/server/index.xmq")
 
 # Nothing is downloaded yet, every file is new.
-"$PROG" check-library > "$OUTPUT/check1.txt" || fail "check-library failed"
+"$PROG" :check-library > "$OUTPUT/check1.txt" || fail "check-library failed"
 [ "$(grep -c '^new ' "$OUTPUT/check1.txt")" = "$TOTAL" ] || fail "not all $TOTAL files are new"
 [ -d "$CACHE/data" ] && fail "check-library downloaded files"
 
-"$PROG" refresh-library > "$OUTPUT/refresh1.txt" || fail "refresh-library failed"
+"$PROG" :refresh-library > "$OUTPUT/refresh1.txt" || fail "refresh-library failed"
 cmp -s "$OUTPUT/server/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "csv.ixml was not refreshed"
-"$PROG" check-library > "$OUTPUT/check2.txt"
+"$PROG" :check-library > "$OUTPUT/check2.txt"
 grep -q "The library is up to date ($TOTAL files)" "$OUTPUT/check2.txt" || fail "not up to date after refresh-library"
 
 # A change in a comment only does not need a new version, it is copied to csv_v1a.ixml and csv_v1.ixml.
@@ -108,46 +108,46 @@ scripts/build_library_index.py "$OUTPUT/server" > /dev/null 2>&1 || fail "the in
 cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1b.ixml" || fail "no csv_v1b.ixml"
 cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1.ixml" || fail "csv_v1.ixml is not the latest 1.x"
 grep -q "changed = 'x'" "$OUTPUT/server/data/csv_v1a.ixml" && fail "csv_v1a.ixml was changed"
-"$PROG" check-library > "$OUTPUT/check3.txt"
+"$PROG" :check-library > "$OUTPUT/check3.txt"
 grep -q '^updated data/csv.ixml' "$OUTPUT/check3.txt" || fail "the changed csv.ixml is not listed"
 grep -q '^new     data/csv_v1b.ixml' "$OUTPUT/check3.txt" || fail "the new csv_v1b.ixml is not listed"
-"$PROG" refresh-library > /dev/null || fail "refresh-library of csv.ixml failed"
+"$PROG" :refresh-library > /dev/null || fail "refresh-library of csv.ixml failed"
 cmp -s "$OUTPUT/server/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "the changed csv.ixml was not refreshed"
 
 # A file changed locally, more recently than the one on the server, is kept.
 echo '{mine}' >> "$CACHE/data/tsv.ixml"
 touch_later 7200 "$CACHE/data/tsv.ixml"
-"$PROG" check-library > "$OUTPUT/check4.txt"
+"$PROG" :check-library > "$OUTPUT/check4.txt"
 grep -q '^newer   data/tsv.ixml' "$OUTPUT/check4.txt" || fail "the local tsv.ixml is not listed as newer"
-"$PROG" refresh-library > /dev/null
+"$PROG" :refresh-library > /dev/null
 grep -q '{mine}' "$CACHE/data/tsv.ixml" || fail "refresh-library replaced the newer local tsv.ixml"
 
 # A download with another sha256 than the index is not used.
 rm "$CACHE/core/xmq.ixml"
 bad_sha256 core/xmq.ixml "$OUTPUT/server/index.xmq"
-"$PROG" refresh-library > /dev/null 2> "$OUTPUT/badsha.err" && fail "a bad sha256 exits 0"
+"$PROG" :refresh-library > /dev/null 2> "$OUTPUT/badsha.err" && fail "a bad sha256 exits 0"
 grep -q 'is not the one in the library index' "$OUTPUT/badsha.err" || fail "no message for a bad sha256"
 [ -f "$CACHE/core/xmq.ixml" ] && fail "a download with a bad sha256 was kept"
 
 # The refreshed files are used for ixml: names before the installed library.
 printf 'a,b\n1,2\n' > "$OUTPUT/in.csv"
-"$PROG" --verbose ixml:data/csv "$OUTPUT/in.csv" to-xmq 2>&1 > /dev/null | grep -q "$CACHE/data/csv.ixml" || fail "ixml:data/csv does not use the refreshed file"
+"$PROG" --verbose ixml:data/csv "$OUTPUT/in.csv" :to-xmq 2>&1 > /dev/null | grep -q "$CACHE/data/csv.ixml" || fail "ixml:data/csv does not use the refreshed file"
 
 # The versions of a grammar and its description, with the date of the index.
-"$PROG" list-library > "$OUTPUT/list.txt" || fail "list-library failed"
+"$PROG" :list-library > "$OUTPUT/list.txt" || fail "list-library failed"
 grep -q '^Library index .* created [0-9-]* [0-9:]* UTC$' "$OUTPUT/list.txt" || fail "list-library does not print when the index was created"
 grep -q '^ixml:data/csv  *v1ab$' "$OUTPUT/list.txt" || fail "list-library does not list ixml:data/csv v1ab"
 grep -qE '^xsl:core/xmq  *v[0-9]+[a-z]+$' "$OUTPUT/list.txt" || fail "list-library does not list xsl:core/xmq with its versions"
 grep -q 'csv_v1' "$OUTPUT/list.txt" && fail "list-library lists the versioned copies"
-"$PROG" describe-library ixml:data/csv > "$OUTPUT/describe.txt" || fail "describe-library failed"
+"$PROG" :describe-library ixml:data/csv > "$OUTPUT/describe.txt" || fail "describe-library failed"
 grep -q '^Library index .* created ' "$OUTPUT/describe.txt" || fail "describe-library does not print when the index was created"
 grep -q '^ixml:data/csv v1b$' "$OUTPUT/describe.txt" || fail "describe-library does not print the version"
 grep -q '^Create a table/tr/td from a csv file' "$OUTPUT/describe.txt" || fail "describe-library does not print the description"
 grep -q '^Versions of ixml:data/csv: v1ab$' "$OUTPUT/describe.txt" || fail "describe-library does not print the versions"
-"$PROG" describe-library ixml:data/csv_v1a | grep -q '^ixml:data/csv_v1a v1a$' || fail "describe-library of csv_v1a"
-"$PROG" describe-library ixml:data/nothing > /dev/null 2>&1 && fail "describe-library of a missing name exits 0"
+"$PROG" :describe-library ixml:data/csv_v1a | grep -q '^ixml:data/csv_v1a v1a$' || fail "describe-library of csv_v1a"
+"$PROG" :describe-library ixml:data/nothing > /dev/null 2>&1 && fail "describe-library of a missing name exits 0"
 
 # A major version name is used like any library name.
-"$PROG" ixml:data/csv_v1 "$OUTPUT/in.csv" to-xmq | grep -q 'td = 1' || fail "ixml:data/csv_v1 does not parse"
+"$PROG" ixml:data/csv_v1 "$OUTPUT/in.csv" :to-xmq | grep -q 'td = 1' || fail "ixml:data/csv_v1 does not parse"
 
 echo "OK: library refresh"

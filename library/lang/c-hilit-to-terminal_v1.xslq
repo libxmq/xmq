@@ -1,8 +1,8 @@
 // v1c Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-//   xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
 //
 // The colors are the 16 standard ansi colors, so they follow the palette of the
 // terminal and work on both dark and light backgrounds. Text that could not be parsed

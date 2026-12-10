@@ -31,7 +31,7 @@ CMDS=$(grep ^CMDS $TEST_FILE | cut -b 5- | tr -d '\n')
 ARGS=$(grep ^ARGS $TEST_FILE | cut -b 5- | tr -d '\n')
 TARGS=$(grep ^TARGS $TEST_FILE | cut -b 6- | tr -d '\n')
 
-$PROG $ARGS $OUTPUT/${TEST_NAME}.xml transform $TARGS $OUTPUT/${TEST_NAME}.xslt $CMDS > $OUTPUT/${TEST_NAME}.output
+$PROG $ARGS $OUTPUT/${TEST_NAME}.xml :transform $TARGS $OUTPUT/${TEST_NAME}.xslt $CMDS > $OUTPUT/${TEST_NAME}.output
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then

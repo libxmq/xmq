@@ -46,6 +46,6 @@ scalars:
   - *x
 replitwoo: *lerepp
 END
-CMDS_FIRST to-yaml
-CMDS_SECOND to-yaml
+CMDS_FIRST :to-yaml
+CMDS_SECOND :to-yaml
 ARGS_SECOND --yaml

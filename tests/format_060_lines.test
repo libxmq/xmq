@@ -10,4 +10,4 @@ grep = 10
 grep = 10
 END
 ARGS --lines --ixml=tests/grepnumber.ixml
-CMDS to-xmq
+CMDS :to-xmq

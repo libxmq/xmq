@@ -13,7 +13,7 @@ fi
 
 mkdir -p $OUTPUT
 
-$PROG pom.xml to-json -p > $OUTPUT/output.json
+$PROG pom.xml :to-json -p > $OUTPUT/output.json
 jq . $OUTPUT/output.json > $OUTPUT/jqoutput.json
 
 if diff $OUTPUT/output.json $OUTPUT/jqoutput.json > /dev/null

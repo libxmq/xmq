@@ -67,7 +67,7 @@ function compare(name, text)
 {
     const file = path.join(output, "case.xmq");
     fs.writeFileSync(file, text);
-    const c = spawnSync(xmq, ["--xmq", file, "to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 });
+    const c = spawnSync(xmq, ["--xmq", file, ":to-xmq"], { encoding: "utf8", maxBuffer: 1 << 30 });
     let doc = null, js_error = null;
     try
     {
@@ -90,7 +90,7 @@ function compare(name, text)
         record(name, "ONLY_JS_REJECTS", "JS:\n" + (js_error.stack ?? js_error.message));
         return;
     }
-    const cc = spawnSync(xmq, ["--xmq", file, "to-xmq", "--compact"], { encoding: "utf8", maxBuffer: 1 << 30 });
+    const cc = spawnSync(xmq, ["--xmq", file, ":to-xmq", "--compact"], { encoding: "utf8", maxBuffer: 1 << 30 });
     const nl = (s) => s === "" ? "" : s + "\n";
     const pretty = nl(lib.print(doc));
     const compact = nl(lib.print(doc, { compact: true }));

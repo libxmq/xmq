@@ -1,7 +1,7 @@
 /* v2c Build the xmq document from the parse tree of xmq.ixml.
    by Fredrik Öhrström (c) 2024-2026 spdx: MIT
 
-       xmq xmq.ixml input.xmq transform xmq.xslq
+       xmq xmq.ixml input.xmq :transform xmq.xslq
 
    gives the same document as xmq input.xmq. The element and attribute
    names come from the name attributes, the namespaces from the xmlns

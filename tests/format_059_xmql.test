@@ -10,4 +10,4 @@ XMQ
 <v><speed>1</speed><car>ford</car></v>
 END
 ARGS --lines
-CMDS to-xml
+CMDS :to-xml

@@ -42,8 +42,8 @@ const OPTION_SETS = [
     [["--prefer-double-quotes"], { preferDoubleQuotes: true }],
     [["--compact"], { compact: true }],
     // The html rendering, renderHtml against render-html --nostyle.
-    [["render-html", "--nostyle"], { render: true }],
-    [["render-html", "--nostyle", "--compact"], { render: true, compact: true }],
+    [[":render-html", "--nostyle"], { render: true }],
+    [[":render-html", "--nostyle", "--compact"], { render: true, compact: true }],
 ];
 const PER_DOCUMENT = 100;
 
@@ -166,7 +166,7 @@ const XMQ_FORMS = [
 function to_xmq(xml, file, form)
 {
     fs.writeFileSync(file, xml);
-    const c = spawnSync(xmq, [...form[1], file, "to-xmq", ...form[2]], { encoding: "utf8" });
+    const c = spawnSync(xmq, [...form[1], file, ":to-xmq", ...form[2]], { encoding: "utf8" });
     return c.status === 0 ? c.stdout : null;
 }
 
@@ -176,7 +176,7 @@ function compare(xml, file, form, args, options)
     const text = to_xmq(xml, file + ".xml", form);
     if (text === null) return ["C FAILED to make xmq", ""];
     fs.writeFileSync(file + ".xmq", text);
-    const cmd = args[0] === "render-html" ? args : ["to-xmq", ...args];
+    const cmd = args[0] === ":render-html" ? args : [":to-xmq", ...args];
     const c = spawnSync(xmq, ["--xmq", file + ".xmq", ...cmd], { encoding: "utf8" });
     if (c.status !== 0 && / error: /.test(c.stderr)) return "C_INVALID_XMQ";
     if (c.status !== 0) return ["C FAILED " + c.stderr, ""];

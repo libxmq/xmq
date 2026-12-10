@@ -19,4 +19,4 @@ r {
 }
 END
 ARGS
-CMDS expand-entities to-xmq 2>&1 | sed 's|^[^ ]*/cmd_012|.../cmd_012|'
+CMDS :expand-entities :to-xmq 2>&1 | sed 's|^[^ ]*/cmd_012|.../cmd_012|'

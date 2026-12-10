@@ -1,7 +1,7 @@
 // v0a Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/typescript-hilit foo.ts xsl:lang/typescript-hilit-to-html to-html > foo.html
+//   xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
 //
 // The page follows the light/dark preference of the browser, like ixml2html. The title
 // can be set with --stringparam=title=foo.ts (transform with a file) and the elements

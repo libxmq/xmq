@@ -61,7 +61,7 @@ function compare(name, text)
 {
     const file = path.join(output, name.replace(/[\/]/g, "_") + (name.endsWith(".xmq") ? "" : ".xmq"));
     fs.writeFileSync(file, text);
-    const c = spawnSync(xmq, [file, "tokenize", "--type=debugtokens"], { encoding: "utf8" });
+    const c = spawnSync(xmq, [file, ":tokenize", "--type=debugtokens"], { encoding: "utf8" });
     const c_out = c.status === 0 ? c.stdout : "ERROR " + c.stderr;
     let js, list = null;
     try
@@ -98,7 +98,7 @@ for (const [name, text] of xmq_inputs())
     if (half > 0) compare(name + ".half", text.substring(0, half));
     for (const [suffix, args] of [[".print", []], [".compact", ["--compact"]]])
     {
-        const p = spawnSync(xmq, [path.join(output, "input.xmq"), "to-xmq", ...args], { encoding: "utf8" });
+        const p = spawnSync(xmq, [path.join(output, "input.xmq"), ":to-xmq", ...args], { encoding: "utf8" });
         if (p.status === 0 && p.stdout !== "") compare(name + suffix, p.stdout);
     }
 }

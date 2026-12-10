@@ -9,7 +9,8 @@
 # (a copy of tests/test.sh that does not stop at the first failure), the failures are
 # listed at the end and the exit code is 0. The log is OUTPUT/../test_xmqjs.log.
 # Known failures, wasm cannot start other programs:
-#   - cmd_003_for_each, cmd_004_for_each_dot, cmd_005_for_each_dotdot (for-each runs sh).
+#   - cmd_003_for_each, cmd_004_for_each_dot, cmd_005_for_each_dotdot and the two for-each3
+#     cases of cmd 012 (for-each and for-each3 run sh).
 #   - the kaffepot and markup-blitz engine tests (XMQ_IXML_ENGINE runs another program).
 #   - traceixml --traceixml=terminal (runs xmq again to render the trace).
 #

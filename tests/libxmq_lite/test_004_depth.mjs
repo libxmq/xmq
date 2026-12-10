@@ -50,7 +50,7 @@ fs.mkdirSync(output, { recursive: true });
 const ok_kv = "a{".repeat(MAX - 1) + "b=1" + "}".repeat(MAX - 1) + "\n";
 const ok_file = path.join(output, "deep_ok.xmq");
 fs.writeFileSync(ok_file, ok_kv);
-const cp = spawnSync(xmq, ["--xmq", ok_file, "to-xmq", "--indent=0"], { encoding: "utf8", maxBuffer: 1 << 30 });
+const cp = spawnSync(xmq, ["--xmq", ok_file, ":to-xmq", "--indent=0"], { encoding: "utf8", maxBuffer: 1 << 30 });
 try
 {
     const js = lib.print(lib.parse(ok_kv), { indent: 0 }) + "\n";
@@ -65,7 +65,7 @@ catch (e)
 // Json: {"_":"a","a":{"a":...{"b":1}}}.
 try
 {
-    const cj = spawnSync(xmq, ["--xmq", ok_file, "to-json"], { encoding: "utf8", maxBuffer: 1 << 30 });
+    const cj = spawnSync(xmq, ["--xmq", ok_file, ":to-json"], { encoding: "utf8", maxBuffer: 1 << 30 });
     // JSON.stringify recurses, walk the value in a loop instead.
     const expected = '{"_":"a",' + '"a":{'.repeat(MAX - 2) + '"b":1' + "}".repeat(MAX - 1);
     let v = lib.toJson(lib.parse(ok_kv));
@@ -88,7 +88,7 @@ catch (e)
 const deep = "a{".repeat(MAX + 1) + "}".repeat(MAX + 1) + "\n";
 const file = path.join(output, "deep.xmq");
 fs.writeFileSync(file, deep);
-const c = spawnSync(xmq, [file, "tokenize", "--type=debugtokens"], { encoding: "utf8" });
+const c = spawnSync(xmq, [file, ":tokenize", "--type=debugtokens"], { encoding: "utf8" });
 for (const [what, f] of [["parse", () => lib.parse(deep, { source: file })],
                          ["tokens", () => lib.tokens(deep, { source: file })]])
 {

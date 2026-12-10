@@ -9,7 +9,7 @@
 // IntegerLiteral = 2 }. The other elements are copied.
 //
 //   xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
-//   xmq library/lang/xpath31.ixml expr.txt transform library/lang/xpath31.xslq
+//   xmq library/lang/xpath31.ixml expr.txt :transform library/lang/xpath31.xslq
 
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)

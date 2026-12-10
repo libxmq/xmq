@@ -16,7 +16,7 @@ mkdir -p $OUTPUT
 
 echo "div(id=&id; style=('color:'&color;)){'>'&welcome;'<'}" > $OUTPUT/input.xmq
 
-$PROG $OUTPUT/input.xmq replace-entity id 4711 replace-entity color red replace-entity welcome "Welcome stranger!" to-xmq --compact > $OUTPUT/output.xmq
+$PROG $OUTPUT/input.xmq :replace-entity id 4711 :replace-entity color red :replace-entity welcome "Welcome stranger!" :to-xmq --compact > $OUTPUT/output.xmq
 
 echo "div(id=4711 style=color:red)='>Welcome stranger!<'" > $OUTPUT/expected_output.xmq
 

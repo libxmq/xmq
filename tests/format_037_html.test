@@ -15,4 +15,4 @@ XMQ
 </body></html>
 END
 ARGS
-CMDS to-html
+CMDS :to-html

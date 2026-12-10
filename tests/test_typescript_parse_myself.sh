@@ -61,7 +61,7 @@ clean_one()
 {
     local src=$1
     local out=$OUTPUT/$(echo "$src" | tr '/' '_').clean
-    if ! "$PROG" "$GRAMMAR" "$src" transform "$CLEANUP" > "$out" 2> "$out.err"
+    if ! "$PROG" "$GRAMMAR" "$src" :transform "$CLEANUP" > "$out" 2> "$out.err"
     then
         echo "FAIL cleanup $src: $(head -1 "$out.err")"
     elif grep -qE "$RAW" "$out"

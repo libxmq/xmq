@@ -39,19 +39,19 @@ check()
 echo '<project xmlns="urn:pom" a="1"><version>1</version><x:v xmlns:x="urn:x">2</x:v></project>' > $OUTPUT/pom.xml
 echo '<r><version>1</version></r>' > $OUTPUT/plain.xml
 
-check "select" 0 '2' $OUTPUT/pom.xml select 'count(//version) + count(//@a)' to-text
+check "select" 0 '2' $OUTPUT/pom.xml :select 'count(//version) + count(//@a)' :to-text
 
 check "delete" 0 '<project xmlns="urn:pom" a="1"><x:v xmlns:x="urn:x">2</x:v></project>' \
-      $OUTPUT/pom.xml delete //version to-xml
+      $OUTPUT/pom.xml :delete //version :to-xml
 
 check "no default element namespace" 0 '0' \
-      --default-element-namespace= $OUTPUT/pom.xml select 'count(//version)' to-text
+      --default-element-namespace= $OUTPUT/pom.xml :select 'count(//version)' :to-text
 
 check "another default element namespace" 0 '1' \
-      --default-element-namespace=urn:x $OUTPUT/pom.xml select 'count(//v)' to-text
+      --default-element-namespace=urn:x $OUTPUT/pom.xml :select 'count(//v)' :to-text
 
 check "a document without a default namespace" 0 '1' \
-      $OUTPUT/plain.xml select 'count(//version)' to-text
+      $OUTPUT/plain.xml :select 'count(//version)' :to-text
 
 if [ "$FAILED" = "0" ]
 then

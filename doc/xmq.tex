@@ -164,16 +164,16 @@ config file can be as simple as this:
 \vspace{-5mm}
 The standalone xmq tool can convert from such a root-less config file to XML like this:
 
-\rule{2cm}{0cm}\texttt{xmq /etc/config.xmq add-root config to-xml > config.xml}
+\rule{2cm}{0cm}\texttt{xmq /etc/config.xmq :add-root config :to-xml > config.xml}
 
 The same tool can read and write any XML/HTML file since XMQ is 100\% compatible and can
 pretty print the XMQ/HTMQ (terminal, browser, tex) and perform other functions on the DOM.
 
 \rule{2cm}{0cm}\texttt{xmq work.xml}\\
 \rule{2cm}{0cm}\texttt{xmq work.xml browse} \\
-\rule{2cm}{0cm}\texttt{xmq page.htmq to-html > page.html} \\
-\rule{2cm}{0cm}\texttt{xmq data.xml transform work.xslq to-text > report.txt} \\
-\rule{2cm}{0cm}\texttt{xmq index.html delete //style delete //script page} \\
+\rule{2cm}{0cm}\texttt{xmq page.htmq :to-html > page.html} \\
+\rule{2cm}{0cm}\texttt{xmq data.xml :transform work.xslq :to-text > report.txt} \\
+\rule{2cm}{0cm}\texttt{xmq index.html :delete //style :delete //script :page} \\
 
 \vspace{-4mm}
 {\flushleft{\large\textsc{\color{Red}{Whitespace}}}} It is always possible to pretty print XMQ because
@@ -288,7 +288,7 @@ because this would introduce unwanted whitespace in the output.
 \xmqI \xmqI \xmqI \xmqI \xmqNS{xsl}:\xmqXSL{template}(\xmqAK{match}\xmqI =\xmqI \xmqAKV{total})\linebreak
 \}
 }
-\POS{31mm}{70mm}{\texttt{xmq todos.json transform todos.xslq}}%
+\POS{31mm}{70mm}{\texttt{xmq todos.json :transform todos.xslq}}%
 \POS{-24.5mm}{70mm}{%
 \fbox{\begin{minipage}[b][53mm][b]{6cm}
 \texttt{\small\flushleft\noindent \xmqEN{html}\xmqI \{\linebreak
@@ -307,7 +307,7 @@ because this would introduce unwanted whitespace in the output.
 }
 \end{minipage}}
 }
-\POS{79mm}{70mm}{\texttt{xmq todos.json select /\_\,/todos/\_\,/what}}%
+\POS{79mm}{70mm}{\texttt{xmq todos.json :select /\_\,/todos/\_\,/what}}%
 \POS{70mm}{70mm}{%
 \fbox{\begin{minipage}[b][6.5mm][b]{6cm}
 \texttt{\flushleft\noindent \xmqEK{what}\xmqI =\xmqI \xmqEKV{'}\xmqEKV{Bake pastries}\xmqEKV{'}\linebreak

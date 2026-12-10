@@ -39,19 +39,19 @@ echo '<r a="1" b="2"><x>1</x><x>2</x><y><x>3</x></y></r>' > $OUTPUT/doc.xml
 
 check "elements" '<x>1</x>
 <x>2</x>
-<x>3</x>' $OUTPUT/doc.xml select //x to-xml
+<x>3</x>' $OUTPUT/doc.xml :select //x :to-xml
 
 check "attributes" '<a>1</a>
-<b>2</b>' $OUTPUT/doc.xml select '/r/@*' to-xml
+<b>2</b>' $OUTPUT/doc.xml :select '/r/@*' :to-xml
 
 check "nested" '<r a="1" b="2"/>
 <x>1</x>
 <x>2</x>
 <y/>
-<x>3</x>' $OUTPUT/doc.xml select '//*' to-xml
+<x>3</x>' $OUTPUT/doc.xml :select '//*' :to-xml
 
 check "element and its attribute" '<r b="2"><x>1</x><x>2</x><y><x>3</x></y></r>
-<a>1</a>' $OUTPUT/doc.xml select '/r | /r/@a' to-xml
+<a>1</a>' $OUTPUT/doc.xml :select '/r | /r/@a' :to-xml
 
 # The document node gives its top nodes (comments and pis too), not a document in the
 # document, and a selected descendant is taken out of it.
@@ -60,13 +60,13 @@ printf '<!--c--><?p d?><r a="1"><x/></r><!--e-->' > $OUTPUT/top.xml
 check "document node" '<!--c-->
 <?p d?>
 <r a="1"><x/></r>
-<!--e-->' $OUTPUT/top.xml select / to-xml
+<!--e-->' $OUTPUT/top.xml :select / :to-xml
 
 check "document node and a descendant" '<!--c-->
 <?p d?>
 <r a="1"/>
 <!--e-->
-<x/>' $OUTPUT/top.xml select '/ | //x' to-xml
+<x/>' $OUTPUT/top.xml :select '/ | //x' :to-xml
 
 if [ "$FAILED" = "0" ]
 then

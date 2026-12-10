@@ -8,4 +8,4 @@ XMQ
 <xmqEN>foo</xmqEN></pre>
 END
 ARGS
-CMDS render-html --nostyle --theme=dark
+CMDS :render-html --nostyle --theme=dark

@@ -45,11 +45,11 @@ stay at the top level. Xmq with no element at all gets no root. This is the same
 in the Java parser:
 
 ```sh
-printf "a = 1 b = 2\n" | xmq --root=list --xmq - to-xml            # <list><a>1</a><b>2</b></list>
-printf "// c\na = 1 b = 2\n" | xmq --root=list --xmq - to-xml      # <!--c--> <a>1</a> <b>2</b>
-printf "'x' a = 1 b = 2\n" | xmq --root=list --xmq - to-xml       # x <a>1</a> <b>2</b>
-printf "list { x = 1 } b = 2\n" | xmq --root=list --xmq - to-xml  # two root elements
-printf "'hello'\n" | xmq --root=list --xmq - to-xml               # hello, no root element
+printf "a = 1 b = 2\n" | xmq --root=list --xmq - :to-xml            # <list><a>1</a><b>2</b></list>
+printf "// c\na = 1 b = 2\n" | xmq --root=list --xmq - :to-xml      # <!--c--> <a>1</a> <b>2</b>
+printf "'x' a = 1 b = 2\n" | xmq --root=list --xmq - :to-xml       # x <a>1</a> <b>2</b>
+printf "list { x = 1 } b = 2\n" | xmq --root=list --xmq - :to-xml  # two root elements
+printf "'hello'\n" | xmq --root=list --xmq - :to-xml               # hello, no root element
 ```
 
 Should comments, pis and a doctype before
@@ -59,7 +59,7 @@ xmqj yet`.
 
 ## A duplicate attribute in xmq gives xml that is not well-formed
 
-`printf 'a(x=1 x=2)\n' | xmq --xmq - to-xml` prints `<a x="1" x="2"/>`, an xml parser
+`printf 'a(x=1 x=2)\n' | xmq --xmq - :to-xml` prints `<a x="1" x="2"/>`, an xml parser
 rejects it. Java (`xmqj`) does the same. The xmq parser should reject the duplicate
 attribute or decide which one is kept. libxmq-lite keeps both like C, and
 `toJson` keeps the last one. `web/resources/syntactic_sugar.xmq` has one
@@ -94,8 +94,8 @@ limit.
 
 ```sh
 printf '<r><PSČ>1</PSČ><abcde>2</abcde></r>\n' > a.xml
-xmq a.xml to-xmq     # PSČ  = 1 and abcde = 2, the = signs are not aligned
-xmqj a.xml to-xmq    # PSČ   = 1, aligned
+xmq a.xml :to-xmq     # PSČ  = 1 and abcde = 2, the = signs are not aligned
+xmqj a.xml :to-xmq    # PSČ   = 1, aligned
 ```
 
 `print_utf8_internal` in `src/main/c/parts/utf8.c` finds the end of a utf8 character with
@@ -113,8 +113,8 @@ alike: `default_namespace` of the parse state is never reset when the element en
 
 ```sh
 printf 'r { a(xmlns=urn:x) = 1 b = 2 }\n' > ns.xmq
-xmq ns.xmq select '//*[namespace-uri()="urn:x"]' to-xml   # selects a and b
-xmq ns.xmq to-xml      # <r><a xmlns="urn:x">1</a><b>2</b></r>, b is shown without it
+xmq ns.xmq :select '//*[namespace-uri()="urn:x"]' :to-xml   # selects a and b
+xmq ns.xmq :to-xml      # <r><a xmlns="urn:x">1</a><b>2</b></r>, b is shown without it
 ```
 
 The xml that C prints loses the namespace of `b` (it is not declared where `b` is), so the
@@ -128,17 +128,17 @@ alike:
 
 ```sh
 printf 'r(xmlns:q = urn:q) { a(xmlns:q = urn:other) { q:x } q:y }\n' > ns.xmq
-xmq ns.xmq to-xml    # <r xmlns:q="urn:other"><a><q:x/></a><q:y/></r>
+xmq ns.xmq :to-xml    # <r xmlns:q="urn:other"><a><q:x/></a><q:y/></r>
 ```
 
 Expected `<r xmlns:q="urn:q"><a xmlns:q="urn:other"><q:x/></a><q:y/></r>`. Probably the
 same cause as the default namespace that is used by the following siblings (above): the
 parser keeps the namespaces in its state, not per element.
 
-## xmq select of a string prints an unformatted message
+## xmq :select of a string prints an unformatted message
 
 ```sh
-printf 'r = 1\n' | xmq --xmq - select 'string(/r)'
+printf 'r = 1\n' | xmq --xmq - :select 'string(/r)'
 # (Unknown xpath select result type %d) (log) Unknown xpath select result type 4
 ```
 
@@ -152,7 +152,7 @@ string result should print the value, or give a clear error.
 to the pi, and the pi gets the value of the next key = value:
 
 ```sh
-printf "r { &apos; ?pi = ( 'a' ) x = 1 }\n" | xmq --xmq - to-xml
+printf "r { &apos; ?pi = ( 'a' ) x = 1 }\n" | xmq --xmq - :to-xml
 # <r>&apos;<x/><?pi 1?></r>, the 'a' is a child of the entity reference &apos;
 ```
 
@@ -167,8 +167,8 @@ newline, and the next print gives another comment:
 
 ```sh
 printf '/* a\n\n*/\na = 1\n' > c.xmq   # the comment text is "a\n"
-xmq --xmq c.xmq to-xmq                  # /* a */
-xmq --xmq c.xmq to-xmq | xmq --xmq - to-xmq   # // a
+xmq --xmq c.xmq :to-xmq                  # /* a */
+xmq --xmq c.xmq :to-xmq | xmq --xmq - :to-xmq   # // a
 ```
 
 Most of the ROUNDTRIP findings of `make fuzz_parse_print` (print, parse and print again
@@ -183,9 +183,9 @@ an attribute the result cannot be parsed. As an element value it parses, but the
 becomes a node of its own after the element:
 
 ```sh
-printf "a(bb=('  ' &#9;))\n" | xmq --xmq - to-xmq        # a(bb = '  '\n  &#9;)  attributes are not closed
-printf "a = ('  ' &#9;)\n" | xmq --xmq - to-xmq          # a = '  '\n&#9;     the tab is outside of a
-printf '<a bb=" &#9;"/>' | xmq --trim=none - to-xmq --compact   # a(bb=' '&#9;)
+printf "a(bb=('  ' &#9;))\n" | xmq --xmq - :to-xmq        # a(bb = '  '\n  &#9;)  attributes are not closed
+printf "a = ('  ' &#9;)\n" | xmq --xmq - :to-xmq          # a = '  '\n&#9;     the tab is outside of a
+printf '<a bb=" &#9;"/>' | xmq --trim=none - :to-xmq --compact   # a(bb=' '&#9;)
 printf '<a>\t\t</a>' | xmq --trim=none -                       # a = &#9;\n&#9;     one tab is outside of a
 ```
 
@@ -201,9 +201,9 @@ only accepts a name that starts with an ascii letter or `_` (rule r1 of `doc/xmq
 so the printed xmq cannot be read again:
 
 ```sh
-printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - to-xmq                    # r { ä = 1 }
-printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - to-xmq | xmq --xmq - to-xml  # error: unexpected character "ä"
-printf '<p><img gentus?.?></p>' | xmq --html - to-xmq                  # ... img(gentus?.?)
+printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - :to-xmq                    # r { ä = 1 }
+printf '<r><\xc3\xa4>1</\xc3\xa4></r>' | xmq - :to-xmq | xmq --xmq - :to-xml  # error: unexpected character "ä"
+printf '<p><img gentus?.?></p>' | xmq --html - :to-xmq                  # ... img(gentus?.?)
 ```
 
 The same happens for an element with an empty prefix (`<:/>` in
@@ -219,12 +219,12 @@ Two differences of the entity values of the internal subset. libxml2 2.16 (`xmll
 ```sh
 printf '<!DOCTYPE r [<!ENTITY %% p "PP"> <!ENTITY a "x%%p;y">]>\n<r>&a;</r>\n' > pe.xml
 xmllint --noent pe.xml        # PEReferences forbidden in internal subset (fatal)
-xmq pe.xml expand-entities to-xml    # <r>x%p;y</r>, the reference is kept as text
-xmqj pe.xml expand-entities to-xml   # <r>xPPy</r>, the parameter entity is expanded
+xmq pe.xml :expand-entities :to-xml    # <r>x%p;y</r>, the reference is kept as text
+xmqj pe.xml :expand-entities :to-xml   # <r>xPPy</r>, the parameter entity is expanded
 
 printf '<!DOCTYPE r [<!ENTITY a "x&#q;y">]>\n<r/>\n' > cr.xml
 xmllint cr.xml    # CharRef: invalid decimal value, at the reference
-xmq cr.xml to-xml # xmlParseCharRef: invalid decimal value, at the start of the value
+xmq cr.xml :to-xml # xmlParseCharRef: invalid decimal value, at the start of the value
 ```
 
 A parameter entity reference inside a markup declaration of the internal subset is not
@@ -244,8 +244,8 @@ that C rejects, and prints the declarations of the internal subset as they were 
 one per line like C, but not normalized like libxml2 does:
 
 ```sh
-printf '!DOCTYPE = "r [<!garbage"\nr\n' | xmq --xmq - to-xmq   # doctype could not be parsed
-printf '!DOCTYPE = "r [<!ENTITY  a   \x27b\x27>]"\nr\n' | xmq --xmq - to-xmq   # <!ENTITY a "b">
+printf '!DOCTYPE = "r [<!garbage"\nr\n' | xmq --xmq - :to-xmq   # doctype could not be parsed
+printf '!DOCTYPE = "r [<!ENTITY  a   \x27b\x27>]"\nr\n' | xmq --xmq - :to-xmq   # <!ENTITY a "b">
 ```
 
 javascript prints `!DOCTYPE = r` for the first (the broken internal subset is dropped) and
@@ -274,7 +274,7 @@ xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
     xsl:template(match = '@*|node()') { xsl:copy { xsl:apply-templates(select = '@*|node()') } }
 }
 XSL
-xmq t.xmq transform id.xslq to-xmq --compact
+xmq t.xmq :transform id.xslq :to-xmq --compact
 # r{a b c(t=x)}    expected r{a=&app.x; b=&nbsp; c(t=(&lt; 'x'))}
 ```
 
@@ -321,7 +321,7 @@ for every reference. The gaps below remain for a program that edits slots itself
    // a(t = 'A and &app.b;'), one TEXT child: &app.b; is no longer an entity
    ```
 
-   The CLI gets it right, `xmq two.xmq replace-entity app.a A` gives
+   The CLI gets it right, `xmq two.xmq :replace-entity app.a A` gives
    `a(t=('A' ' and '&app.b;))`, because it replaces the reference node with a text node.
 2. **No way to create a text node.** `XMQ` creates documents, elements, key values and
    attributes, but no bare text node, so `ref.replaceWith(text)` is not possible (in
@@ -363,18 +363,18 @@ Suggested additions:
 | `XMQNode.copy()`, a deep copy | 6 |
 | javadoc of `value()` and `rawValue()` | 3, 4 |
 
-## replace-entity NAME --with-file=FILE works in C but not in Java
+## :replace-entity NAME --with-file=FILE works in C but not in Java
 
 C accepts both forms of `replace-entity` with a file: the current one,
-`replace-entity --with-file NAME FILE`, and the older one,
-`replace-entity NAME --with-file=FILE` (the same for `--with-text-file`). Java
+`:replace-entity --with-file NAME FILE`, and the older one,
+`:replace-entity NAME --with-file=FILE` (the same for `--with-text-file`). Java
 (`build/xmqj`) only accepts the current form:
 
 ```sh
 printf 'html{body{div = &calc;}}\n' > p.xmq
 printf 'b = x\n' > w.xmq
-xmq  p.xmq replace-entity calc --with-file=w.xmq to-xmq --compact  # html{body{div{b=x}}}
-xmqj p.xmq replace-entity calc --with-file=w.xmq to-xmq --compact  # xmq: option "--with-file=w.xmq"
+xmq  p.xmq :replace-entity calc --with-file=w.xmq :to-xmq --compact  # html{body{div{b=x}}}
+xmqj p.xmq :replace-entity calc --with-file=w.xmq :to-xmq --compact  # xmq: option "--with-file=w.xmq"
                          # not available for command "replace-entity", rc 1
 ```
 
@@ -390,8 +390,8 @@ older form, with the C xmq. `make testcj` has no case for it; add one.
 
 ```sh
 printf '!DOCTYPE = a\nx = 1\n!DOCTYPE = b\nr\n' > dd.xmq
-xmq --xmq dd.xmq to-xmq     # x = 1 !DOCTYPE = b r
-xmqj --xmq dd.xmq to-xmq    # !DOCTYPE = a x = 1 !DOCTYPE = b r
+xmq --xmq dd.xmq :to-xmq     # x = 1 !DOCTYPE = b r
+xmqj --xmq dd.xmq :to-xmq    # !DOCTYPE = a x = 1 !DOCTYPE = b r
 ```
 
 libxmq-lite prints the same as Java. An xml document has at most one doctype,
@@ -497,7 +497,7 @@ Other limitations of the windows builds:
   linux manage it, and `to-xml` and `to-json` are fine everywhere.
   ```sh
   python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
-  wine build/i686-w64-mingw32/release/xmq.exe deep.xmq to-xmq > /dev/null
+  wine build/i686-w64-mingw32/release/xmq.exe deep.xmq :to-xmq > /dev/null
   ```
 
 ## Windows: download the library without curl.exe
@@ -563,9 +563,9 @@ xmq (D90), which keeps only json's string, number, boolean and null, and keys be
 strings; function items have no DOM form at all, so they are an error in the result:
 
 ```
-xmq foo.xml select3 "(3, '3', xs:date('2020-01-01'))"      # 3 3 2020-01-01
-xmq foo.xml select3 "map{1:'a','1':'b'}" to-json           # {"1":"a","1":"b"}
-xmq foo.xml select3 "abs#1"                                # xmq: select3 cannot put a function in the result
+xmq foo.xml :select3 "(3, '3', xs:date('2020-01-01'))"      # 3 3 2020-01-01
+xmq foo.xml :select3 "map{1:'a','1':'b'}" :to-json           # {"1":"a","1":"b"}
+xmq foo.xml :select3 "abs#1"                                # xmq: select3 cannot put a function in the result
 ```
 
 Consider an option, eg `--add-types`, that wraps each item of the result sequence in
@@ -581,7 +581,7 @@ The json reader turns the key `_` into an element `_`, which the json printer ta
 an anonymous object or value, so the key comes back empty (in C and Java):
 
 ```
-echo '{"_":1}' | xmq - to-json
+echo '{"_":1}' | xmq - :to-json
 {"":1}
 ```
 
@@ -596,9 +596,9 @@ the grammar rule where the prediction failed, often `ws`, since every token of t
 grammar ends with optional whitespace, instead of what was expected:
 
 ```
-xmq -i 'r' select3 'let $x := 1 return $x +'
+xmq -i 'r' :select3 'let $x := 1 return $x +'
 XPath error : XPST0003 no alternative of ws matches, found end of input
-xmq -i 'r' select3 '//x ]'
+xmq -i 'r' :select3 '//x ]'
 XPath error : XPST0003 expected EOF in input, found ']'
 ```
 
@@ -615,7 +615,7 @@ The UCA collation uses the DUCET of UCA 15.1, so every language collates like th
 other than en, und or root is FOCH0002. In Swedish å, ä and ö sort after z:
 
 ```
-xmq -i r select3 "sort(('ö', 'z', 'a'), 'http://www.w3.org/2013/collation/UCA?lang=sv')" to-text
+xmq -i r :select3 "sort(('ö', 'z', 'a'), 'http://www.w3.org/2013/collation/UCA?lang=sv')" :to-text
 a ö z
 ```
 
@@ -633,7 +633,7 @@ no name (`[ZN]` writes `+01:00`); and format-integer has the numbering sequences
 digit families, A a I i W w Ww, Α α ① ⑴ ⒈, others fall back to 1:
 
 ```
-xmq -i 'r' select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
+xmq -i 'r' :select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
 '[Language: en]December'
 ```
 
@@ -647,7 +647,7 @@ is the error FOCH0003, which F&O 3.1 allows. The same holds for the serializatio
 `normalization-form` (SESU0011). Two QT3 cases of fn-normalize-unicode are skipped for it.
 
 ```
-xmq -i 'r' select3 'normalize-unicode("x", "FULLY-NORMALIZED")'
+xmq -i 'r' :select3 'normalize-unicode("x", "FULLY-NORMALIZED")'
 XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
 ```
 
@@ -657,7 +657,7 @@ XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported,
 F&O allows:
 
 ```
-xmq -i 'r' select3 'parse-json("[1,]", map{"liberal":true()})'
+xmq -i 'r' :select3 'parse-json("[1,]", map{"liberal":true()})'
 XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3
 ```
 
@@ -670,9 +670,9 @@ URI, eg http, is FODC0002 (FOUT1170 for the texts), and the command line has no
 collections, so `collection()` is FODC0002:
 
 ```
-xmq -i 'r' select3 'doc("http://example.org/x.xml")'
+xmq -i 'r' :select3 'doc("http://example.org/x.xml")'
 XPath error : FODC0002 the document "http://example.org/x.xml" cannot be read, only local files can be read
-xmq -i 'r' select3 'collection()'
+xmq -i 'r' :select3 'collection()'
 XPath error : FODC0002 there is no default collection
 ```
 
@@ -681,7 +681,7 @@ one leaves it out (QT3 parse-xml-010). An xml:id attribute keeps its whitespace 
 being normalized as XDM 3.1 asks (QT3 fn-doc-37):
 
 ```
-xmq -i 'r' select3 "parse-xml('<a xml:id=\"  x \"/>')/a/@xml:id = 'x'"
+xmq -i 'r' :select3 "parse-xml('<a xml:id=\"  x \"/>')/a/@xml:id = 'x'"
 'false'
 ```
 
@@ -707,7 +707,7 @@ The namespace axis is not implemented (1 QT3 case). Documents are untyped, so
 not FOTY0012 (6 cases):
 
 ```
-xmq -i '<r xmlns:p="urn:p"/>' select3 'count(/r/namespace::*)'
+xmq -i '<r xmlns:p="urn:p"/>' :select3 'count(/r/namespace::*)'
 xmq: select3 does not implement the namespace axis yet
 ```
 
@@ -719,7 +719,7 @@ of text.c, which the ixml engine uses too, but the blocks (`\p{IsGreek}`) from
 4.0.1 are unknown names, which is FORX0002:
 
 ```
-xmq -i 'r' select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}")'
+xmq -i 'r' :select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}")'
 XPath error : FORX0002 invalid regular expression "\p{IsEmoticons}": unknown block IsEmoticons at offset 15
 ```
 
@@ -736,7 +736,7 @@ needs about 2 GB (some 490 bytes a step). When the memory runs out the error is 
 found by the select3 fuzzer (`make run_fuzz_clang_select3`) with its 2 GB limit:
 
 ```
-xmq -i 'r' select3 'fold-left(1 to 9717544, 0, function($a, $b) { $a + 1 })'
+xmq -i 'r' :select3 'fold-left(1 to 9717544, 0, function($a, $b) { $a + 1 })'
 XPath error : XPDY0130 out of memory
 ```
 
@@ -750,7 +750,7 @@ same characters can take exponential time, so a search stops after `XP3_RE_MAX_S
 (50000000) steps with the error XPDY0130:
 
 ```
-xmq -i 'r' select3 'matches(string-join((1 to 30) ! "a"), "^(a*)*b$")'
+xmq -i 'r' :select3 'matches(string-join((1 to 30) ! "a"), "^(a*)*b$")'
 XPath error : XPDY0130 the regular expression needs more than 50000000 steps of backtracking
 ```
 

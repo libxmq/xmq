@@ -49,4 +49,4 @@ EXPECTED
 │Bake pastries│
 └─────────────┘
 END
-CMDS to-text
+CMDS :to-text

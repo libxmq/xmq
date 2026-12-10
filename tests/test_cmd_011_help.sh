@@ -1,7 +1,7 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# xmq help <command> prints the help of the command and exits with 0, an unknown command
+# xmq :help <command> prints the help of the command and exits with 0, an unknown command
 # exits with 1. Run by both the C (make test) and the Java (make testj) test suites.
 
 PROG=$1
@@ -34,14 +34,14 @@ check()
     fi
 }
 
-check "delete" 0 'Usage: xmq <input> delete <xpath>
-Delete all nodes matching xpath.' help delete
+check "delete" 0 'Usage: xmq <input> :delete <xpath>
+Delete all nodes matching xpath.' :help delete
 
-check "an alias" 0 'Usage: xmq <input> browse
-       xmq <input> br
-Render the document as html and open it in the default web browser.' help br
+check "an alias" 0 'Usage: xmq <input> :browse
+       xmq <input> :br
+Render the document as html and open it in the default web browser.' :help br
 
-check "unknown command" 1 'xmq: Unknown command bogus' help bogus
+check "unknown command" 1 'xmq: Unknown command bogus' :help bogus
 
 if [ "$FAILED" = "0" ]
 then

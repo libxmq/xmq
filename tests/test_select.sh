@@ -28,7 +28,7 @@ SELECT=$(grep SELECT $TEST_FILE | cut -b 8- | tr -d '\n')
 XPATH=$(echo "$SELECT" | cut -f 1 -d ' ')
 echo "$SELECT" | cut -f 2 -d ' ' > $OUTPUT/${TEST_NAME}.expected
 
-$PROG $OUTPUT/${TEST_NAME}.input select "$XPATH" to-xmq --compact > $OUTPUT/${TEST_NAME}.output
+$PROG $OUTPUT/${TEST_NAME}.input :select "$XPATH" :to-xmq --compact > $OUTPUT/${TEST_NAME}.output
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then

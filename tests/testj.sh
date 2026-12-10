@@ -113,7 +113,7 @@ fi
 for i in tests/cmd_???_*.test
 do
     if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
-    if grep -q '^CMDS \(for-each\|heu\)' "$i"; then continue; fi
+    if grep -q '^CMDS :\(for-each\|heu\)' "$i"; then continue; fi
     tests/test_cmd.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done

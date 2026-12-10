@@ -1,5 +1,5 @@
 // v1b Render an ixml trace, recorded with xmq --traceixml=trace.xmq (or xmqj), as a LaTeX document:
-//   xmq trace.xmq transform render-trace-to-tex.xslq to-text > trace.tex
+//   xmq trace.xmq :transform render-trace-to-tex.xslq :to-text > trace.tex
 //   pdflatex trace.tex; pdflatex trace.tex
 // (longtable needs two runs to line up the columns)
 // Like render-trace-to-html.xslq: every Earley item is a row, a cell spans the input it

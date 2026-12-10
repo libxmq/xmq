@@ -25,6 +25,6 @@ SECOND
 pre(id=x class='xmq xmq_auto y'){xmqEK=?pi' = 'xmqEKV=x<y &#10;xmqEN=doc'('xmqAK=a' = 'xmqCP='(' ' 'xmqAKV="'"xmqAKV=1 xmqAKV="'"&#10;'          'xmqE='&'xmqE=lt xmqE=; &#10;'          'xmqAKV="'"xmqAKV=2 xmqAKV="'" ' 'xmqCP=')'&#10;'    'xmqAK=b' = 'xmqAKV=p&q')'&#10;'{'&#10;'    'xmqEK=t'  = 'xmqEKV="'"xmqEKV='a<b & c>d {x} _y_ \z #1'xmqEKV="'"&#10;'    'xmqEK=e'  = 'xmqE='&'xmqE=lt xmqE=; &#10;'    'xmqEK=nb' = 'xmqEKV="'"xmqEKV{'a'xmqUW=' ' 'b'}xmqEKV="'"&#10;'    'xmqEK=m'  = 'xmqEKV="'"xmqEKV=line1 &#10;'          'xmqEKV=line2 xmqEKV="'"&#10;'}'}
 END
 ARGS_FIRST --trim=none
-CMDS_FIRST render-html --nostyle --id=x --class=y
+CMDS_FIRST :render-html --nostyle --id=x --class=y
 ARGS_SECOND --trim=none
-CMDS_SECOND to-xmq --compact
+CMDS_SECOND :to-xmq --compact
