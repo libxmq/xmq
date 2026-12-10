@@ -1,0 +1,19 @@
+== the text of the page
+car(id = 1)
+{
+    model = Volvo
+    year  = 1999
+}
+
+== as json
+{
+    "_": "car",
+    "_id": "1",
+    "model": "Volvo",
+    "year": 1999
+}
+
+== a text that cannot be parsed
+input:1:15: error: quote is not closed
+car { model = 'Volvo }
+              ^

@@ -1,0 +1,10 @@
+== messages
+Listing the todos
+== as xmq
+ul {
+    li = 'Call the bank'
+}
+
+== as the xsl:output asks for
+<ul><li>Call the bank</li></ul>
+

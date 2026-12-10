@@ -1,22 +1,19 @@
-# Run all the examples of the wasm libxmq (the npm package libxmq) against the locally
-# built package. Run make libxmq_wasm in the root of the xmq source tree first.
+# Build and run all the examples of the wasm libxmq (the npm package libxmq) against the
+# locally built package. Run make libxmq_wasm, and make libxmq_lite for the TypeScript
+# compiler, in the root of the xmq source tree first. run skips the browser example, build
+# it and open it with make -C browser serve.
 
-XMQ_ROOT ?= ../..
-PKG ?= $(XMQ_ROOT)/build/libxmq_wasm/package
-
-EXAMPLES = $(patsubst %/,%,$(sort $(dir $(wildcard */*.mjs))))
+EXAMPLES = $(patsubst %/Makefile,%,$(wildcard */Makefile))
 
 all: run
 
-# The package is found as node_modules/libxmq.
-node_modules/libxmq:
-	mkdir -p node_modules
-	ln -sfn $(abspath $(PKG)) node_modules/libxmq
+build:
+	@for e in $(EXAMPLES); do $(MAKE) -s -C $$e || exit 1; done
 
-run: node_modules/libxmq
-	@for e in $(EXAMPLES); do echo "== $$e"; (cd $$e && node $$e.mjs) || exit 1; done
+run:
+	@for e in $(filter-out browser,$(EXAMPLES)); do echo "== $$e"; $(MAKE) -s -C $$e run || exit 1; done
 
 clean:
-	rm -rf node_modules
+	@for e in $(EXAMPLES); do $(MAKE) -s -C $$e clean; done
 
-.PHONY: all run clean
+.PHONY: all build run clean

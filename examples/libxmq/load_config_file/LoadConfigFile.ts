@@ -11,7 +11,7 @@ await xmqInit();
 const file = process.argv.length > 2 ? process.argv[2] : "car.xmq";
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK) process.exit(1);
+if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 // The implicit root "car" is used if the file has no root element.

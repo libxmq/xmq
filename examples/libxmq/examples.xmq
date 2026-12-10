@@ -1,45 +1,78 @@
-// The examples of the wasm libxmq (the npm package libxmq), ports of the C examples that
-// print the same. Each example is a directory with name.mjs, run with node.
-// line_printf of the C examples is missing, since xmqLinePrintf (varargs) is not wrapped.
+// The examples of the wasm libxmq (the npm package libxmq), listed on its TypeScript api
+// page (typescript-api.html) by web/resources/gentypescriptapi.xslq. Each example is a
+// directory with Class.ts and a Makefile; they are compiled with tsc --strict against the
+// package and run with node, except browser, a page that runs in the browser. The first
+// ones are ports of the C examples that print the same; line_printf is missing, since
+// xmqLinePrintf (varargs) is not wrapped.
 examples {
-    example(name = load_config_file) {
+    example(name  = load_config_file
+            class = LoadConfigFile) {
         title = 'Load a config file'
         summary = 'Parse car.xmq and read strings, integers and doubles with xpaths.'
     }
-    example(name = create_dom) {
+    example(name  = create_dom
+            class = CreateDom) {
         title = 'Create a document'
         summary = 'Build a small document from scratch and print it as compact xmq.'
     }
-    example(name = create_html) {
+    example(name  = create_html
+            class = CreateHtml) {
         title = 'Create html'
         summary = 'Build a page with a doctype, elements and attributes, print it as html.'
     }
-    example(name = create_json) {
+    example(name  = create_json
+            class = CreateJson) {
         title = 'Create json'
         summary = 'Build a document with a string and an array, print it as json.'
     }
-    example(name = default_namespace) {
+    example(name  = default_namespace
+            class = DefaultNamespace) {
         title = 'Default namespace'
         summary = 'Declare a default namespace on the root and inherit it in the children.'
     }
-    example(name = namespace_prefixes) {
+    example(name  = namespace_prefixes
+            class = NamespacePrefixes) {
         title = 'Namespace prefixes'
         summary = 'Mix namespaces with prefixes and elements in no namespace.'
     }
-    example(name = add_namespace) {
+    example(name  = add_namespace
+            class = AddNamespace) {
         title = 'Add a namespace'
         summary = 'Declare an extra namespace with xmqAddNamespace and use it with NS_ANCESTOR.'
     }
-    example(name = generated_prefixes) {
+    example(name  = generated_prefixes
+            class = GeneratedPrefixes) {
         title = 'Generated prefixes'
         summary = 'NS_ANCESTOR with an undeclared namespace declares it on the root as ns1, ns2...'
     }
-    example(name = parse_with_ixml) {
+    example(name  = parse_with_ixml
+            class = ParseWithIxml) {
         title = 'Parse with ixml'
         summary = 'Parse text with an ixml grammar, sum the values with xmqForeach and time it.'
     }
-    example(name = selection_iterator) {
+    example(name  = selection_iterator
+            class = SelectionIterator) {
         title = 'Selection iterator'
         summary = 'Iterate over the nodes selected by an xpath with xmqSelect and xmqSelectionNext.'
+    }
+    example(name  = convert_formats
+            class = ConvertFormats) {
+        title = 'Convert formats'
+        summary = 'Parse json and print it as xmq, compact xmq, xml and yaml.'
+    }
+    example(name  = transform_xslt
+            class = TransformXslt) {
+        title = 'Transform with xslt'
+        summary = 'Compile an xslq stylesheet, set a parameter, collect xsl:message and transform.'
+    }
+    example(name  = validate_xsd
+            class = ValidateXsd) {
+        title = 'Validate with xsd'
+        summary = 'Compile a schema written in xmq and validate a valid and an invalid document.'
+    }
+    example(name  = browser
+            class = Convert) {
+        title = 'In the browser'
+        summary = 'A page that converts xml, json, yaml or xmq as you type, served by any static server.'
     }
 }

@@ -6,7 +6,10 @@
 # against the built package and the TypeScript examples in examples/typescript against the
 # built libxmq-lite, run them and compare their output with tests/examples/<name>.expected.
 # The C, the Java and the wasm version of an example print the same (the wasm examples
-# have no line_printf, since xmqLinePrintf is not wrapped). The TypeScript examples are examples of their own (an editor library, see
+# have no line_printf, since xmqLinePrintf is not wrapped). The wasm examples are TypeScript,
+# compiled with the tsc of libxmq-lite; the ones without a C version (convert_formats,
+# transform_xslt, validate_xsd and the browser example, run in headless firefox by
+# tests/test_examples_browser.mjs if firefox is found) have tests/examples/<name>.wasm.expected. The TypeScript examples are examples of their own (an editor library, see
 # examples/typescript/examples.xmq) with tests/examples/<name>.typescript.expected. The examples
 # are copied to the output dir and built there, so the source tree is left clean. The
 # timing line printed by parse_with_ixml is removed before the compare. The Java
@@ -145,22 +148,45 @@ else
     done
 fi
 
-if [ ! -f "$LIBXMQ_WASM/package/package.json" ]
+if [ ! -f "$LIBXMQ_WASM/package/package.json" ] || [ ! -x "$LIBXMQ_JS/tools/node_modules/.bin/tsc" ]
 then
-    echo "Skipping the wasm libxmq examples, $LIBXMQ_WASM not built, run make libxmq_wasm."
+    echo "Skipping the wasm libxmq examples, $LIBXMQ_WASM not built (make libxmq_wasm) or no tsc (make libxmq_lite)."
 else
+    LIBXMQ_WASM=$(realpath "$LIBXMQ_WASM")
+    LIBXMQ_JS=$(realpath "$LIBXMQ_JS")
     cp -r examples/libxmq "$OUT/libxmq"
-    rm -rf "$OUT/libxmq/node_modules"
-    mkdir -p "$OUT/libxmq/node_modules"
-    ln -sfn "$(realpath "$LIBXMQ_WASM/package")" "$OUT/libxmq/node_modules/libxmq"
     for d in "$OUT"/libxmq/*/
     do
         name=$(basename "$d")
-        [ -f "$d/$name.mjs" ] || continue
-        (cd "$d" && node "$name.mjs") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.wasm.output"
-        if [ "${PIPESTATUS[0]}" != "0" ]
+        [ -f "$d/Makefile" ] || continue
+        class=$(sed -n 's/^PROG = //p' "$d/Makefile")
+        make -s -C "$d" clean > /dev/null
+        if ! make -s -C "$d" PKG="$LIBXMQ_WASM/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.wasm.build" 2>&1 \
+           || [ -s "$OUT/$name.wasm.build" ]
+        then
+            echo "ERROR: wasm example $name failed to build or has errors"
+            cat "$OUT/$name.wasm.build"
+            FAILED=1
+            continue
+        fi
+        if [ "$name" = "browser" ]
+        then
+            # The page runs in headless firefox, skipped without firefox (exit code 2).
+            node tests/test_examples_browser.mjs "$d" > "$OUT/$name.wasm.output" 2>&1
+            rc=$?
+            if [ "$rc" = "2" ]
+            then
+                echo "Skipping the browser example of the wasm libxmq, firefox not found."
+                continue
+            fi
+        else
+            (cd "$d" && node "out/$class.js") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.wasm.output"
+            rc=${PIPESTATUS[0]}
+        fi
+        if [ "$rc" != "0" ]
         then
             echo "ERROR: wasm example $name failed to run"
+            cat "$OUT/$name.wasm.output"
             FAILED=1
         else
             check "$name" Wasm "$OUT/$name.wasm.output"

@@ -1,0 +1,32 @@
+== xmq
+_ {
+    id       = 17
+    customer = Anna
+    items(A)
+    {
+        _ {
+            name  = pen
+            count = 2
+        }
+        _ {
+            name  = ink
+            count = 1
+        }
+    }
+}
+
+== compact xmq
+_{id=17 customer=Anna items(A){_{name=pen count=2}_{name=ink count=1}}}
+
+== xml
+<_><id>17</id><customer>Anna</customer><items A=""><_><name>pen</name><count>2</count></_><_><name>ink</name><count>1</count></_></items></_>
+
+== yaml
+id: 17
+customer: Anna
+items:
+    - name: pen
+      count: 2
+    - name: ink
+      count: 1
+

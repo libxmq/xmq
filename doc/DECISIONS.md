@@ -506,3 +506,9 @@ test checks that doc/xmq.1 names every command and option of the registry.
 playground.html links to playground_convert, _ixml and _xsl, which share resources/playground.js
 and the wasm libxmq; the old libxmq-lite and server side playground and converter.html are gone.
 libxmq is downloaded when a page opens (no button), the browser cache keeps it between pages.
+
+## D103 2026-12-10 The examples of the wasm libxmq are TypeScript
+
+examples/libxmq/<name>/Class.ts, compiled with tsc --strict against the package types, print
+the same as the C examples (or their own .wasm.expected), are listed on the TS api page, and
+examples/libxmq/browser shows the package in a browser page.

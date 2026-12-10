@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<!-- The browser example of the wasm libxmq: make builds out/Convert.js, make serve serves
+     this directory, then open http://localhost:8000/ -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>libxmq in the browser</title>
+<!-- The package, linked as node_modules/libxmq by make. -->
+<script type="importmap">{ "imports": { "libxmq": "./node_modules/libxmq/esm/index.js" } }</script>
+<style>
+body { font-family: sans-serif; margin: 2rem; }
+textarea, pre { font-family: monospace; width: 100%; box-sizing: border-box; }
+pre { background: #f4f4f4; padding: 0.5rem; min-height: 4rem; }
+</style>
+</head>
+<body>
+<h1>libxmq in the browser</h1>
+<p>Type xml, json, yaml or xmq, it is converted as you type.</p>
+<textarea id="input" rows="8">&lt;car id="1"&gt;&lt;model&gt;Volvo&lt;/model&gt;&lt;year&gt;1999&lt;/year&gt;&lt;/car&gt;</textarea>
+<p>Convert to
+<select id="format">
+<option>xmq</option>
+<option>xml</option>
+<option>json</option>
+<option>yaml</option>
+</select></p>
+<pre id="output">Loading libxmq...</pre>
+<script type="module" src="out/Convert.js"></script>
+</body>
+</html>

@@ -21,8 +21,11 @@ xsl:stylesheet(version   = 1.0
     xsl:param(name = date)
     // The absolute path of web/resources/nav.htmq, the top menu of every page.
     xsl:param(name = nav)
-    // The path to examples/typescript/examples.xmq, the examples linked from the page.
+    // The path to the examples.xmq of the examples linked from the page, and their directory
+    // in the repository and on the web site, eg examples/typescript.
     xsl:param(name = examples)
+    xsl:param(name   = examples_dir
+              select = '"examples/typescript"')
     // The npm package, the sources and the summary of the functions.
     xsl:param(name   = package
               select = '"libxmq-lite"')
@@ -124,10 +127,10 @@ xsl:stylesheet(version   = 1.0
                                 p(class = examples)
                                 {
                                     a(class = label
-                                      href  = 'https://github.com/libxmq/xmq/tree/master/examples/typescript') = 'Examples:'
+                                      href  = 'https://github.com/libxmq/xmq/tree/master/{$examples_dir}') = 'Examples:'
                                     xsl:for-each(select = 'document($examples)/examples/example')
                                     {
-                                        a(href  = 'examples/typescript/{@name}/{@class}.ts.html'
+                                        a(href  = '{$examples_dir}/{@name}/{@class}.ts.html'
                                           title = '{summary}') {
                                             xsl:value-of(select = '@class')
                                             '.ts'

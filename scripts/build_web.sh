@@ -270,14 +270,17 @@ done
 
 # The TypeScript examples, linked from the TypeScript api page, rendered with
 # ixml:lang/typescript-hilit.
-for d in examples/typescript/*/
+for d in examples/typescript/*/ examples/libxmq/*/
 do
+    [ -f "$d/Makefile" ] || continue
     name=$(basename "$d")
     class=$(sed -n 's/^PROG = //p' "$d/Makefile")
-    out="build/web/examples/typescript/$name"
+    out="build/web/$(dirname "$d")/$name"
     mkdir -p "$out"
     find "$d" -maxdepth 1 -type f -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
+    # The page of the browser example only works where it is built, show its source.
+    if [ -f "$out/index.html" ]; then mv "$out/index.html" "$out/index.html.txt"; fi
     $XMQ library/lang/typescript-hilit.ixml "$d$class.ts" \
          :transform --stringparam=title="$class.ts" library/lang/typescript-hilit-to-html.xslq \
          :to-html > "$out/$class.ts.html"

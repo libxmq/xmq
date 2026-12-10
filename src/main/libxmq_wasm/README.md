@@ -143,8 +143,9 @@ returns, so C cleans up first.
 
 ## Examples
 
-More examples, ports of the C examples, are in
-[examples/libxmq](https://github.com/libxmq/xmq/tree/master/examples/libxmq), and the
+More examples, in TypeScript, are in
+[examples/libxmq](https://github.com/libxmq/xmq/tree/master/examples/libxmq): ports of the C
+examples, json/xml/yaml conversion, xslt, xsd and a browser page. The
 [playground](https://libxmq.org/playground.html) of the web site uses this package in the
 browser.
 

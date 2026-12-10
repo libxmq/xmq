@@ -11,7 +11,7 @@ await xmqInit();
 
 // The grammar: skip an a, then a comma separated list of numbers B.
 let rd = xmqNewDoc();
-if (rd.status !== XMQ_OK) process.exit(1);
+if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const ixml = rd.doc;
 
 let ok = xmqParseBufferWithType(ixml, "decode = -'a', B++-','. B=[N]+.", null, XMQ_CONTENT_IXML, 0);
@@ -24,11 +24,12 @@ if (!ok)
 const start = process.hrtime.bigint();
 
 // The user data of C is any value here, an object holds the sum.
-const total = { sum: 0 };
+type Total = { sum: number };
+const total: Total = { sum: 0 };
 for (let i = 0; i < ROUNDS; ++i)
 {
     rd = xmqNewDoc();
-    if (rd.status !== XMQ_OK) process.exit(1);
+    if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
     const decode = rd.doc;
 
     ok = xmqParseBufferWithIXML(decode, "a123,2,444", ixml, 0);
@@ -42,7 +43,7 @@ for (let i = 0; i < ROUNDS; ++i)
     // Called by xmqForeach for each node found by the xpath.
     xmqForeach(decode, "//B", (doc, node, t) =>
     {
-        t.sum += xmqGetIntRel(doc, ".", node);
+        (t as Total).sum += xmqGetIntRel(doc, ".", node);
         return XMQ_CONTINUE;
     }, total);
     xmqFreeDoc(decode);

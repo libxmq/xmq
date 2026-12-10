@@ -39,6 +39,7 @@ case "$KIND" in
         SOURCE=src/main/libxmq_lite/src
         TEASER="Parse, print, render and convert."
         EXAMPLES="$(pwd)/examples/typescript/examples.xmq"
+        EXAMPLES_DIR=examples/typescript
         ;;
     wasm)
         mkdir -p "$TMP/src"
@@ -53,7 +54,8 @@ case "$KIND" in
         PACKAGE=libxmq
         SOURCE="src/main/libxmq_wasm and xmq.h"
         TEASER="The functions of xmq.h."
-        EXAMPLES=""
+        EXAMPLES="$(pwd)/examples/libxmq/examples.xmq"
+        EXAMPLES_DIR=examples/libxmq
         ;;
     *)
         echo "Usage: generate_typescript_api_doc.sh [output.html] [xmq binary] [lite|wasm]"
@@ -78,6 +80,7 @@ TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" "$TMP/ts-api.xmq" "$@" \
        :transform --stringparam=date="$TODAY" \
                  --stringparam=examples="$EXAMPLES" \
+                 --stringparam=examples_dir="$EXAMPLES_DIR" \
                  --stringparam=package="$PACKAGE" \
                  --stringparam=source="$SOURCE" \
                  --stringparam=teaser="$TEASER" \

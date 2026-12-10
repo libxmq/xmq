@@ -1,0 +1,5 @@
+{
+    "private": true,
+    "type": "module",
+    "description": "The examples of the wasm libxmq, see examples.xmq."
+}
