@@ -1,88 +1,41 @@
-# Bash auto completion for xmq
+# libxmq - Copyright (C) 2023-2026 Fredrik Öhrström (spdx: MIT)
+# Bash completion for xmq, source this file in ~/.bashrc:
+#   source /path/to/xmq/scripts/autocompletion_for_xmq.sh
+#
+# The words come from xmq itself (xmq :complete), which knows the commands and the
+# options of every command from its command registry: a word that starts with a colon
+# completes to a command, a word that starts with a minus to an option of the current
+# command (or a global or parse option before the first command). Other words are
+# completed as file names.
 
 _xmq()
 {
-    local cur prev opts
-    COMPREPLY=()
-    cur="$2"
-    prev="$3"
-    prevprev="${COMP_WORDS[COMP_CWORD-2]}"
+    local prog="${COMP_WORDS[0]}"
+    # The whole word before the cursor, bash splits it at : and = (COMP_WORDBREAKS).
+    local line="${COMP_LINE:0:COMP_POINT}"
+    local word="${line##* }"
+    local IFS=$'\n'
+    local words=( $("$prog" :complete --line="$COMP_LINE" --point="$COMP_POINT" 2>/dev/null) )
 
-    compopt +o default
-
-    opts="--clines --empty --html --htmq --ixml= --json --text --xml --xmq -z
-          --debug --lines --log-xmq --no-merge --trace --trim= --verbose
-          --ixml-all-parses --ixml-try-to-recover
-          delete load no-output replace save-to statistics
-          to-clines to-html to-json to-xml
-          transform page browse
-          to-xmq
-          --compact
-          replace-entity
-          --with-file= --with-text-file=
-          render-html
-          --id= --class= --theme= --nostyle --onlystyle
-          render-tex"
-
-#    echo -e "\nCUR=>${cur}< PREV=>${prev}< PPREV=>${prevprev}<\n"
-
-    if [ "$prevprev" = "--trim" ] || [ "$prev" = "--trim" ]
+    if [ ${#words[@]} -eq 0 ]
     then
-        COMPREPLY=( $(compgen -W "none default"  -- "${cur}") )
-	return 0
+        # Not a command or an option, complete a file name.
+        compopt -o default
+        COMPREPLY=()
+        return 0
     fi
 
-    if [ "$prevprev" = "--ixml" ] || [ "$prev" = "--ixml" ]
-    then
-	COMPREPLY=( $(compgen -S .ixml -- "${cur}") )
-	compopt -o default
-	return 0
-    fi
+    # Bash only replaces the part of the word after the last : or =, remove the part before.
+    local cut="${word%"${word##*[:=]}"}"
+    COMPREPLY=( "${words[@]#"$cut"}" )
 
-    COMPREPLY=( $(compgen -f -W "${opts}" -- "${cur}") )
-
-    if [[ "${COMPREPLY[@]}" =~ "=" ]]
+    if [ ${#words[@]} -eq 1 ] && [[ "${words[0]}" == *[:=] ]]
     then
-        # Do not add space after =
+        # Do not add a space after --name= or :xsl:
         compopt -o nospace
     fi
-
     return 0
-
-    # Handle --xxxxxx=
-    if [[ ${prev} == "--"* && ${cur} == "=" ]]
-    then
-        compopt -o filenames
-        COMPREPLY=(*)
-        return 0
-    fi
-
-    # Handle --xxxxx=path
-    if [[ ${prev} == '=' ]]
-    then
-        # Unescape space
-        cur=${cur//\\ / }
-        # Expand tilder to $HOME
-        [[ ${cur} == "~/"* ]] && cur=${cur/\~/$HOME}
-        # Show completion if path exist (and escape spaces)
-        compopt -o filenames
-        local files=("${cur}"*)
-        [[ -e ${files[0]} ]] && COMPREPLY=( "${files[@]// /\ }" )
-        return 0
-    fi
-
-    COMPREPLY=( $(compgen -f -W "${opts}" -- "${cur}") )
-
-    return 0
-
-#    if [[ ${#COMPREPLY[@]} == 1 && ${COMPREPLY[0]} != "--"*"=" ]]
-#    then
-#        # If there's only one option, without =, then allow a space##
-#	compopt +o nospace +o filenames
-#        COMPREPLY=( $(compgen -f -- "${cur}" ) )
-#        return 0
-#    fi
-
 }
 
 complete -F _xmq xmq
+complete -F _xmq xmqj

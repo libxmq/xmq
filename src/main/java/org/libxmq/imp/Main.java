@@ -192,6 +192,7 @@ public class Main
         {
             String content = Files.readString(Path.of(args[2]), StandardCharsets.UTF_8);
             CliCommandsGenerator g = new CliCommandsGenerator(load(content, args[2], false, false, "xmq"));
+            g.registry = content;
             System.out.print(args[1].equals("--c") ? g.generateC(args[2]) : g.generateJava(args[2]));
             return 0;
         }
@@ -541,24 +542,6 @@ A command starts with a colon. Write -- before an argument that starts with a co
 To get help on the commands below: xmq :help <command>
 
 COMMANDS
-  :parse
-  :add
-  :add-root
-  :browse :page
-  :delete :delete-entity
-  :for-each
-  :help
-  :no-output
-  :render-html :render-terminal :render-tex
-  :replace :replace-entity
-  :quote-c :unquote-c
-  :select
-  :statistics
-  :substitute-char-entities :substitute-entity
-  :to-clines :to-html :to-htmq :to-json :to-text :to-xml :to-xmq
-  :tokenize
-  :transform
-  :validate
   lsp        (xmqj lsp) Run the language server.
 
 EXAMPLES
@@ -576,7 +559,9 @@ EXAMPLES
 
     static void printHelp()
     {
-        System.out.print(help);
+        // The list of the commands comes from the registry, like in the C version.
+        int at = help.indexOf("COMMANDS\n") + "COMMANDS\n".length();
+        System.out.print(help.substring(0, at) + Cli.commandList() + help.substring(at));
     }
 
     /**

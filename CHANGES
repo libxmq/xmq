@@ -11,6 +11,11 @@ options, and the result replaces the document:
     xmq a.xml :select //a :parse --trim=none b.xml :to-xml
 xmq :parse pom.xml is the same as xmq pom.xml.
 
+The commands, their options and their help come from one registry,
+library/xmq-utils/xmqcommands.xmq: xmq :help COMMAND prints the help made from it,
+xmq :commands parses it as a document, and xmq :complete gives bash completion
+(source scripts/autocompletion_for_xmq.sh).
+
 Java port of xmq working. Do "make xmqj" to build a java version of xmq.
 It will be found here: build/xmqj Do "make testj" to test it.
 

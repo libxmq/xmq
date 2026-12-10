@@ -224,6 +224,7 @@ An xml fragment `<...>` is accepted inside xmq and parsed as xml.
 
 `library/xmq-utils/xmqcli.ixml` describes the command line, and the parser generated
 from it parses the arguments of xmq (and of xmqj since 2026-11-14).
+Since D99 and D100 the grammar knows no command names, the registry xmqcommands.xmq does.
 
 ## D47 2026-11-14 libxml2 and libxslt are forked
 
@@ -493,3 +494,9 @@ version, no --cli=v2/v3 and no legacy mode; every use of the old syntax is conve
 
 It lists commands, arguments, options with their short names (resolved per command), aliases,
 global and parse options; xmqj generates the C and Java tables, committed and checked.
+
+## D101 2026-12-10 Help, completion and :commands come from the registry
+
+The full help of every command is in xmqcommands.xmq; :help prints it with a generated usage.
+:complete --line --point does bash completion, :commands parses the embedded registry, and a
+test checks that doc/xmq.1 names every command and option of the registry.

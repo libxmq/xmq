@@ -109,6 +109,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "complete" =~ $FILTER ]]
+then
+    tests/test_cmd_015_complete.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "help" =~ $FILTER ]]
 then
     tests/test_cmd_011_help.sh "$PROG" "$OUTPUT"

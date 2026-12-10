@@ -423,3 +423,10 @@ then
     tests/test_cli_plan.sh "$PROG" "$OUTPUT/cli_plan"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
+
+# The man page documents every command and option of the registry.
+if [ -z $FILTER ] || [[ "cli_man" =~ $FILTER ]]
+then
+    tests/test_cli_man.sh "$PROG"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi

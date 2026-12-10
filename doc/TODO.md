@@ -757,3 +757,23 @@ XPath error : XPDY0130 the regular expression needs more than 50000000 steps of 
 The answer is false. A fix could memoize (instruction, position) pairs for
 expressions without back references, which bounds the work by the program size times
 the string length.
+
+## The command line: the later parts of doc/NEW_CLI_GRAMMAR.md
+
+The colon commands, the registry `library/xmq-utils/xmqcommands.xmq`, `:parse`,
+`:commands`, `:complete` and the help made from the registry are done (D99-D101). These
+parts of the design are not started, each needs its own plan:
+
+- **Named documents:** `:parse a.xml --as=a` keeps a document by name, later commands
+  pick one (`--doc=a`), `xmq:a` refers to it, eg as the grammar of a later parse. Today a
+  later `:parse` replaces the document and `:load --alias=NAME` stores the alias but does
+  not use it.
+- **URIs:** `xmq:NAME` for named documents, next to `ixml:NAME` and `xsl:NAME`.
+- **:inject:** insert a named document into the current one at an XPath.
+- **Embedded parse:** `:parse --ixml=house.ixml --select=//house [--replace|--replace-content]`
+  parses the text of every selected element and splices the result into the document.
+- **:xquery:** needs an XQuery engine; only XPath 3.1 (`:select3`) exists.
+- **Several outputs:** only one to/render/tokenize and one output command are allowed,
+  `xmq a.xml :to-json :save-to a.json :to-xml :save-to a.xml` is an error.
+- **Completion of values:** `xmq :complete` completes commands and options, not library
+  names after `:xsl:` or `ixml:`, nor the values of `--trim=` and `--type=`.

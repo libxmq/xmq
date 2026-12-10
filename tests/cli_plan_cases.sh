@@ -72,3 +72,9 @@ plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    
 plan $'xmq: :tokenize tokenizes the first input, it cannot come after a second :parse\nrc=1' a.xml :parse b.xml :tokenize
 plan $'xmq: unknown option --bogus for :parse\nrc=1' a.xml :parse b.xml --bogus
 plan $'xmq: --progress must come before the first command\nrc=1' a.xml :parse b.xml --progress
+plan $'xmq {\n    command(name = commands)\n    command(name = select)\n    {\n        arg = \'//command\'\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :commands :select //command
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    command(name = commands)\n    command(name = to-json)\n    command(name = print)\n}\nrc=0' a.xml :commands :to-json
+plan $'xmq: --trim=none cannot be used with :commands\nrc=1' --trim=none :commands
+plan $'xmq {\n    command(name = complete)\n    {\n        option(name  = line\n               value = \'xmq :to\')\n        option(name  = point\n               value = 10)\n    }\n}\nrc=0' :complete --line=xmq\ :to --point=10
+plan $'xmq: :complete reads no input\nrc=1' a.xml :complete --line=x
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = a=1)\n    }\n    command(name = parse)\n    {\n        arg = b.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -i a=1 :parse b.xml

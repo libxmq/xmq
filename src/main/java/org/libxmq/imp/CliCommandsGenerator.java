@@ -39,11 +39,13 @@ final class CliCommandsGenerator
     record Option(String name, String alias, String shortName, String value, boolean optional, String help) {}
     record Argument(String name, String type, boolean optional) {}
     record Command(String name, String alias, String category, boolean inputNone, boolean resource,
-                   boolean outputNone, String help, List<Argument> arguments, List<Option> options) {}
+                   boolean outputNone, String help, String text, List<Argument> arguments, List<Option> options) {}
 
     final List<Option> global = new ArrayList<>();
     final List<Option> parse = new ArrayList<>();
     final List<Command> commands = new ArrayList<>();
+    /** The registry as written, parsed by :commands. */
+    String registry = "";
 
     static String attr(XMQElement e, String name)
     {
@@ -79,9 +81,11 @@ final class CliCommandsGenerator
             case "command" -> {
                 List<Argument> args = new ArrayList<>();
                 List<Option> opts = new ArrayList<>();
+                String text = null;
                 for (XMQElement p : e.elements())
                 {
-                    if (p.name().equals("argument"))
+                    if (p.name().equals("text")) text = p.textContent();
+                    else if (p.name().equals("argument"))
                     {
                         args.add(new Argument(attr(p, "name"), attr(p, "type"), "true".equals(attr(p, "optional"))));
                     }
@@ -90,7 +94,7 @@ final class CliCommandsGenerator
                 }
                 commands.add(new Command(attr(e, "name"), attr(e, "alias"), attr(e, "category"),
                                          "none".equals(attr(e, "input")), "required".equals(attr(e, "resource")),
-                                         "none".equals(attr(e, "output")), attr(e, "help"), args, opts));
+                                         "none".equals(attr(e, "output")), attr(e, "help"), text, args, opts));
             }
             default -> throw new IllegalArgumentException("unexpected " + e.name() + " in commands");
             }
@@ -106,9 +110,24 @@ final class CliCommandsGenerator
         {
             if (ch == '"' || ch == '\\') b.append('\\').append(ch);
             else if (ch == '\n') b.append("\\n");
+            else if (ch == '\t') b.append("\\t");
+            else if (ch == '?' && c && b.charAt(b.length() - 1) == '?') b.append("\\?"); // No trigraphs.
             else b.append(ch);
         }
         return b.append('"').toString();
+    }
+
+    /** A long text as one string literal per line, joined with + in Java. */
+    static void lines(StringBuilder b, String text, boolean c, String indent)
+    {
+        String[] ls = text.split("\n", -1);
+        for (int i = 0; i < ls.length; i++)
+        {
+            if (i == ls.length - 1 && ls[i].isEmpty()) break;
+            boolean nl = i < ls.length - 1;
+            if (i > 0) b.append('\n');
+            b.append(indent).append(i > 0 && !c ? "+ " : "").append(lit(ls[i] + (nl ? "\n" : ""), c));
+        }
     }
 
     static String ident(String s)
@@ -143,6 +162,7 @@ final class CliCommandsGenerator
         b.append("// :name:resource. output_none: nothing is printed after it unless asked for.\n");
         b.append("typedef struct\n{\n    const char *name;\n    const char *alias;\n    const char *category;\n");
         b.append("    bool input_none;\n    bool resource;\n    bool output_none;\n    const char *help;\n");
+        b.append("    const char *text; // The full help, NULL if none.\n");
         b.append("    const XMQCliArgumentDef *arguments;\n    size_t num_arguments;\n");
         b.append("    const XMQCliOptionDef *options;\n    size_t num_options;\n} XMQCliCommandDef;\n\n");
         cOptions(b, "xmq_cli_global_options", global);
@@ -170,11 +190,16 @@ final class CliCommandsGenerator
             b.append("    { ").append(lit(c.name(), true)).append(", ").append(lit(c.alias(), true)).append(", ")
              .append(lit(c.category(), true)).append(", ").append(c.inputNone()).append(", ").append(c.resource())
              .append(", ").append(c.outputNone()).append(", ").append(lit(c.help(), true)).append(",\n      ")
+             .append(lit(c.text(), true)).append(",\n      ")
              .append(c.arguments().isEmpty() ? "NULL" : "xmq_cli_args_" + id).append(", ").append(c.arguments().size())
              .append(", ").append(c.options().isEmpty() ? "NULL" : "xmq_cli_opts_" + id).append(", ")
              .append(c.options().size()).append(" },\n");
         }
-        b.append("};\n#define XMQ_CLI_NUM_COMMANDS ").append(commands.size()).append("\n\n#endif\n");
+        b.append("};\n#define XMQ_CLI_NUM_COMMANDS ").append(commands.size()).append("\n\n");
+        b.append("// The registry as written, the document of :commands.\n");
+        b.append("static const char *xmq_cli_registry =\n");
+        lines(b, registry, true, "    ");
+        b.append(";\n\n#endif\n");
         return b.toString();
     }
 
@@ -200,7 +225,7 @@ final class CliCommandsGenerator
         b.append("    record Option(String name, String alias, String shortName, String value, boolean optional, String help) {}\n");
         b.append("    record Argument(String name, String type, boolean optional) {}\n");
         b.append("    record Command(String name, String alias, String category, boolean inputNone, boolean resource,\n");
-        b.append("                   boolean outputNone, String help, Argument[] arguments, Option[] options) {}\n\n");
+        b.append("                   boolean outputNone, String help, String text, Argument[] arguments, Option[] options) {}\n\n");
         b.append("    static final Option[] GLOBAL = {\n");
         jOptions(b, global, "        ");
         b.append("    };\n\n    static final Option[] PARSE = {\n");
@@ -211,6 +236,7 @@ final class CliCommandsGenerator
             b.append("        new Command(").append(lit(c.name(), false)).append(", ").append(lit(c.alias(), false)).append(", ")
              .append(lit(c.category(), false)).append(", ").append(c.inputNone()).append(", ").append(c.resource())
              .append(", ").append(c.outputNone()).append(", ").append(lit(c.help(), false)).append(",\n");
+            b.append("            ").append(lit(c.text(), false)).append(",\n");
             b.append("            new Argument[] {");
             for (Argument a : c.arguments())
             {
@@ -221,7 +247,10 @@ final class CliCommandsGenerator
             jOptions(b, c.options(), "                ");
             b.append("            }),\n");
         }
-        b.append("    };\n}\n");
+        b.append("    };\n\n    /** The registry as written, the document of :commands. */\n");
+        b.append("    static final String REGISTRY =\n");
+        lines(b, registry, false, "        ");
+        b.append(";\n}\n");
         return b.toString();
     }
 }

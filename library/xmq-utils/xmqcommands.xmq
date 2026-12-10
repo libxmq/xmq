@@ -1,4 +1,4 @@
-/* v1b The commands of the xmq command line.
+/* v1c The commands of the xmq command line.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    The grammar xmqcli.ixml knows no command names, this registry does. xmqj
@@ -13,6 +13,8 @@
              that needs no document (it must be the first command), resource=
              required for :name:resource, output=none for a command after which
              nothing is printed unless asked for.
+   text      The full help of the command, :help COMMAND prints it after the usage
+             (made from the arguments) and before the options.
    argument  name (shown in help), type (file xpath xmq name text command),
              optional=true.
    option    name, short (resolved for this command only), value (the name of
@@ -64,24 +66,70 @@ commands {
     }
 
     command(name=help category=help input=none help='Print the help of a command.') {
+        text = '''Print more detailed help about the command.'''
         argument(name=command type=command optional=true)
     }
-    command(name=check-library category=library input=none help='List the library files that refresh-library would download.')
-    command(name=refresh-library category=library input=none help='Download new and changed library files.')
-    command(name=list-library category=library input=none help='List the grammars and transforms of the library.')
+    command(name=check-library category=library input=none help='List the library files that refresh-library would download.') {
+        text = '''List the library files (ixml grammars and xsl transforms) that refresh-library would
+                  download: new on https://libxmq.org/library or changed there more recently. The files
+                  are compared with the library xmq uses (see :refresh-library) using the sha256 and
+                  modification time listed in https://libxmq.org/library/index.xmq'''
+    }
+    command(name=refresh-library category=library input=none help='Download new and changed library files.') {
+        text = '''Download the library files (ixml grammars and xsl transforms) that are new on
+                  https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.
+                  Files there are used before the library installed with xmq (share/xmq/library), so
+                  after make install the library can be refreshed without reinstalling.'''
+    }
+    command(name=list-library category=library input=none help='List the grammars and transforms of the library.') {
+        text = '''List the ixml grammars and xsl transforms in the library on https://libxmq.org/library
+                  (or the installed library index, if libxmq.org cannot be reached) with their versions:
+                    ixml:data/csv   v2abcd v1abc
+                  A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the
+                  latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.
+                  A published version only changes in its comments, for example:
+                    xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text
+                  uses the latest csv grammar and the latest version 2 of the report.'''
+    }
     command(name=describe-library category=library input=none help='Describe a grammar or transform of the library.') {
+        text = '''Print the description (the first comment) of a library grammar or transform and its
+                  versions, for example: xmq :describe-library ixml:data/csv'''
         argument(name=name type=name)
     }
 
     command(name=parse category=parse help='Parse a file, stdin (-) or --content, the result replaces the document.') {
+        text = '''Parse the file, stdin (-) or the content, the result replaces the document. Without a
+                  file or content stdin is parsed. The options are those before the first command, eg
+                  --trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only
+                  be given to the first parse.
+                  Example: xmq :parse --trim=none --xml page.xml :select //a'''
         argument(name=file type=file optional=true)
     }
+    command(name=commands category=parse help='Parse this registry of the commands, it replaces the document.') {
+        text = '''The registry of the commands, arguments and options of xmq (xmqcommands.xmq) becomes
+                  the document, so it can be queried like any other document, eg
+                    xmq :commands :select3 'string-join(//command[@category="to"]/@name, " ")' :to-text
+                  Like :parse it replaces the document, and a leading :commands is the first parse.'''
+    }
+    command(name=complete category=help input=none help='Print the completions of a command line, used by bash.') {
+        text = '''Print the words that can complete the word at the cursor, one per line: the commands
+                  for a word that starts with a colon, the options of the current command (or the global
+                  and parse options before the first command) for a word that starts with a minus.
+                  Nothing is printed for other words, bash then completes file names. The bash
+                  completion script scripts/autocompletion_for_xmq.sh calls it like this:
+                    xmq :complete --line="$COMP_LINE" --point="$COMP_POINT"'''
+        option(name=line value=LINE help='The command line, the value of $COMP_LINE.')
+        option(name=point value=N help='The position of the cursor in the line, the value of $COMP_POINT.')
+    }
     command(name=load category=load help='Load a second document, stored under the alias or replacing the document.') {
+        text = '''Load a second document and store it under the alias. If no alias is given, then the first document is replaced.
+                  Also: xmq <input> :load --alias=WORK <file>'''
         argument(name=file type=file optional=true)
         option(name=alias value=NAME help='Store the document under this name.')
     }
 
     command(name=to-xmq category=to help='Convert to xmq.') {
+        text = '''Print the document as xmq. This is the default when no to/render command is given.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -92,6 +140,7 @@ commands {
         option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
     }
     command(name=to-htmq category=to help='Convert to htmq.') {
+        text = '''Print the document as htmq.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -102,22 +151,27 @@ commands {
         option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
     }
     command(name=to-xml category=to help='Convert to xml.') {
+        text = '''Print the document as xml.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
         option(name=add-decl help='Add the xml declaration.')
     }
     command(name=to-html category=to help='Convert to html.') {
+        text = '''Print the document as html, compact unless --pretty is given.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
     }
     command(name=to-json category=to help='Convert to json, compact unless --pretty.') {
+        text = '''Print the document as json, compact unless --pretty is given.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
     }
     command(name=to-yaml category=to help='Convert to yaml.') {
+        text = '''Print the document as yaml, starting with the comment # we should stop using yaml
+                  unless the global option --we-should-stop-using-yaml is given.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -128,17 +182,21 @@ commands {
         option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')
     }
     command(name=to-text category=to help='Print the text content.') {
+        text = '''Print the text content of the document.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
     }
     command(name=to-clines category=to help='Convert to clines.') {
+        text = '''Print the document as clines, one path=value per line, eg /r/a="1".'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
     }
 
     command(name=render-terminal category=render help='Render as xmq with colors for the terminal.') {
+        text = '''Render the document as colored xmq for the terminal. This is the default when the
+                  output is a terminal.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -160,6 +218,7 @@ commands {
         option(name=use-nl value=TEXT help='Show a newline as TEXT.')
     }
     command(name=render-html category=render help='Render as xmq with colors in html.') {
+        text = '''Render the document as colored xmq in a html page with css for a light and a dark theme.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -181,6 +240,7 @@ commands {
         option(name=use-nl value=TEXT help='Show a newline as TEXT.')
     }
     command(name=render-tex category=render help='Render as xmq with colors in tex.') {
+        text = '''Render the document as colored xmq in a LaTeX document.'''
         option(name=compact short=c help='Print on a single line.')
         option(name=pretty short=p help='Print with indentation.')
         option(name=no-final-nl short=n help='No newline at the end.')
@@ -202,89 +262,167 @@ commands {
         option(name=use-nl value=TEXT help='Show a newline as TEXT.')
     }
     command(name=tokenize category=tokenize help='Print the tokens of the xmq input.') {
+        text = '''Print the tokens of the xmq input, without building a document: colored for the
+                  terminal, as html or tex markup, or one token per line for debugging.'''
         option(name=type value=TYPE help='terminal, html, tex, debugtokens or debugcontent.')
     }
 
-    command(name=print category=output help='Print the output to stdout.')
+    command(name=print category=output help='Print the output to stdout.') {
+        text = '''Print the output of the previous to/render/tokenize command on stdout. This is what
+                  happens when no output command is given.'''
+    }
     command(name=save-to category=output help='Save the output to a file.') {
+        text = '''Write the output of the previous to/render/tokenize command to the file.'''
         argument(name=file type=file)
     }
-    command(name=page alias=pa category=output help='Show the output in a pager.')
-    command(name=browse alias=br category=output help='Show the output in a browser.')
-    command(name=no-output category=output output=none help='Print nothing.')
+    command(name=page alias=pa category=output help='Show the output in a pager.') {
+        text = '''Render the document for the terminal and show it in the built-in pager. The output
+                  must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow
+                  keys and enter move a line, < and > jump to the start and the end.'''
+    }
+    command(name=browse alias=br category=output help='Show the output in a browser.') {
+        text = '''Render the document as html and open it in the default web browser.'''
+    }
+    command(name=no-output category=output output=none help='Print nothing.') {
+        text = '''Do not print any output, can be used after for example :validate.'''
+    }
 
     command(name=select category=xpath help='Keep only the nodes selected by an XPath 1.0 expression.') {
+        text = '''Keep only the nodes matching the XPath 1.0 expression, in document order. A selected
+                  document node keeps its children.'''
         argument(name=xpath type=xpath)
     }
     command(name=delete category=xpath help='Delete the nodes selected by an XPath 1.0 expression.') {
+        text = '''Delete all nodes matching xpath.'''
         argument(name=xpath type=xpath)
     }
     command(name=replace category=xpath help='Replace the content of the nodes selected by xpath=value.') {
+        text = '''Replace the content of the nodes matching xpath with the text, eg
+                    xmq pom.xml :replace '//version=1.2' :to-xml
+                  sets the text of every version element to 1.2.'''
         argument(name=xpath-value type=text)
     }
     command(name=select3 category=xpath help='Select with an XPath 3.1 expression.') {
+        text = '''Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
+                  document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
+                  atomic types, cast, castable, instance of, treat, the xs: constructor functions,
+                  for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings
+                  (with regex), numbers, math, aggregates, QNames, nodes, dates, times and
+                  durations, and format-number, format-integer and format-date/time (English).
+                  Inline functions, function references, maps, arrays, the lookup ? and the map,
+                  array and higher order functions work. A map or an array in the result becomes
+                  elements as when json is read (to-json prints it as json), a function is an error.
+                  Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,
+                  unparsed-text, parse-xml, the uri functions, the environment variables and
+                  random-number-generator work; documents and texts are read from local files, the
+                  static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC
+                  and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no
+                  tailorings); transform and load-xquery-module give "select3 does not implement ...
+                  yet".'''
         argument(name=xpath type=xpath)
-        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
-        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')
+        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')
     }
     command(name=delete3 category=xpath help='Delete the nodes selected by an XPath 3.1 expression.') {
+        text = '''Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be
+                  nodes; the document node is kept. The options and the evaluation are those of select3.'''
         argument(name=xpath type=xpath)
-        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
-        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')
+        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')
     }
     command(name=replace3 category=xpath help='Replace the nodes selected by an XPath 3.1 expression with the text.') {
+        text = '''Replace the content of every node selected by the XPath 3.1 expression with the text, eg
+                    xmq pom.xml :replace3 '//dependency[artifactId = "junit"]/version' 4.13 :to-xml
+                  The result must be nodes. The options and the evaluation are those of select3.'''
         argument(name=xpath type=xpath)
         argument(name=text type=text)
-        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
-        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')
+        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')
     }
     command(name=add-root category=xpath help='Put a new root element around the document.') {
+        text = '''Place a new root node below all existing nodes. Useful after a select.'''
         argument(name=name type=name)
     }
     command(name=add category=edit help='Append the xmq to the document.') {
+        text = '''Append the xmq to the DOM.'''
         argument(name=xmq type=xmq)
     }
     command(name=for-each category=for-each output=none help='Run a shell command for each node selected by an XPath 1.0 expression.') {
+        text = '''Run the command with /bin/sh for each node matching xpath. In the command ${.} is the
+                  text of the node, ${..} its name and ${name} the text of its child element name, eg
+                    xmq pom.xml :for-each //dependency --shell='echo ${artifactId} ${version}'
+                  The single quotes keep the shell of the command line from expanding ${...}.'''
         argument(name=xpath type=xpath)
         option(name=shell value=COMMAND help='The shell command, ${...} is replaced with XPath values.')
     }
     command(name=for-each3 category=for-each output=none help='Run a shell command for each node selected by an XPath 3.1 expression.') {
+        text = '''Run the command for each node selected by the XPath 3.1 expression, in the order of the
+                  result, like for-each. The result must be nodes. The options and the evaluation are
+                  those of select3.'''
         argument(name=xpath type=xpath)
         option(name=shell value=COMMAND help='The shell command, ${...} is replaced with XPath values.')
-        option(name=param value=NAME=VALUE help='Bind the variable $NAME to the XPath value.')
-        option(name=stringparam value=NAME=VALUE help='Bind the variable $NAME to the string.')
+        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')
+        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')
     }
 
     command(name=delete-entity category=entity help='Delete the entity references with this name.') {
+        text = '''Delete the entity, its declaration and its references.'''
         argument(name=name type=name)
     }
     command(name=replace-entity category=entity help='Replace the entity references with the text, or the content of a file.') {
+        text = '''Replace the references to the entity with the xmq content, or with the parsed content of
+                  the file (xmq, xml, html, json...), or with the content of the file as text.
+                  Also: xmq <input> :replace-entity --with-file <name> <file>
+                  Also: xmq <input> :replace-entity --with-text-file <name> <file>'''
         argument(name=name type=name)
         argument(name=text type=text optional=true)
         option(name=with-file value=FILE optional=true help='Replace with the parsed content of the file.')
         option(name=with-text-file value=FILE optional=true help='Replace with the text of the file.')
     }
     command(name=substitute-entity category=entity help='Replace the entity references with the entity value.') {
+        text = '''Expand the references to the entity declared in the doctype with its replacement text,
+                  parsed as content, also inside attribute values.'''
         argument(name=name type=name)
     }
-    command(name=substitute-char-entities category=entity help='Replace the character entities with their characters.')
-    command(name=expand-entities category=entity help='Expand the entities declared in the doctype.')
+    command(name=substitute-char-entities category=entity help='Replace the character entities with their characters.') {
+        text = '''Replace the character references (&#65; and &#x41;) with the characters.'''
+    }
+    command(name=expand-entities category=entity help='Expand the entities declared in the doctype.') {
+        text = '''Expand the references to all entities declared in the doctype, like substitute-entity.
+                  Character references, undeclared and external entities are kept.'''
+    }
 
     command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {
+        text = '''Transform the document with the xsl transform (XSLT 1.0), a file or a library
+                  transform, eg :xsl:data/table-to-web.'''
         argument(name=stylesheet type=file)
-        option(name=param value=NAME=VALUE help='Bind the parameter to the XPath value.')
-        option(name=stringparam value=NAME=VALUE help='Bind the parameter to the string.')
+        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')
+        option(name=stringparam value=NAME=VALUE help='Set the parameter to the string VALUE.')
     }
     command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')
     command(name=validate category=validate help='Validate with an xsd.') {
+        text = '''Validate document against the supplied xsd. Exit with error if validation fails.'''
         argument(name=xsd type=file)
         option(name=silent help='Print nothing, only set the exit code.')
     }
 
-    command(name=statistics category=info help='Print statistics of the document.')
-    command(name=heu category=info help='Guess the structure of the document.')
+    command(name=statistics category=info help='Print statistics of the document.') {
+        text = '''Print statistics about the document: the size of the source, the number of elements and
+                  text nodes and their sizes.'''
+    }
+    command(name=heu category=info help='Guess the structure of the document.') {
+        text = '''Guess using a heuristic, names of unnamed elements (elements named _) by using the name of the parent:
+                  an unnamed child of an element named for example 'branches' is renamed 'branch'
+                  (steps -> step, branches -> branch, houses -> house, cities -> city)
+                  and an unnamed root is named with the --root=<name>
+                  option if given, or after the input file name if not.'''
+    }
     command(name=quote-c category=quote help='Quote the text as a C string.') {
+        text = '''Replace the document with its text content quoted as a C string literal.'''
         option(name=add-nl help='Add a newline at the end.')
     }
-    command(name=unquote-c category=quote help='Unquote a C string.')
+    command(name=unquote-c category=quote help='Unquote a C string.') {
+        text = '''Replace the document, whose text content is a quoted C string literal, with the
+                  unquoted string.'''
+    }
 }

@@ -182,10 +182,14 @@ final class CliNormalize
         {
             if (!args.isEmpty() || !parse.parts.isEmpty()) throw new Bad("xmq: :" + first.name() + " reads no input");
         }
-        else if (first != null && first.name().equals("parse") && args.isEmpty())
+        else if (categoryIs(first, "parse") && args.isEmpty() && !has_content)
         {
             // The explicit :parse is the first parse, its options come after it.
-            if (!parse.parts.isEmpty()) throw new Bad("xmq: " + first_parse_option + " must come after :parse");
+            if (!parse.parts.isEmpty() && first.name().equals("commands"))
+            {
+                throw new Bad("xmq: " + first_parse_option + " cannot be used with :commands");
+            }
+            if (!parse.parts.isEmpty()) throw new Bad("xmq: " + first_parse_option + " must come after :" + first.name());
         }
         else
         {
@@ -232,7 +236,7 @@ final class CliNormalize
             boolean is_parse = def.name().equals("parse");
             // The options of :parse are the parse options.
             Option[] options = is_parse ? XMQCliCommands.PARSE : def.options();
-            boolean later_parse = is_parse && !cmds.isEmpty();
+            boolean later_parse = categoryIs(def, "parse") && !cmds.isEmpty();
             Cmd c = new Cmd(def.name(), def);
             c.resource = resource;
             cmds.add(c);

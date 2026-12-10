@@ -158,6 +158,11 @@ Use the named ixml engine implementation.
 Can also be set with the \fBXMQ_IXML_ENGINE\fP environment variable.
 
 .TP
+.BR \-\-complete
+Print what could follow the input parsed with the ixml grammar, one per
+line: string, char, charset or end, a tab, the rule, a tab and the text.
+
+.TP
 .BR \-\-progress
 Print the parse progress on stderr when parsing with an ixml grammar.
 
@@ -206,6 +211,22 @@ Print the version and exit.
 .TP
 .BR \-\-license
 Print the license and exit.
+
+.TP
+.BR \-\-features
+Print the optional parts this xmq was built with and exit, eg
+\fBxmq-printing json yaml xslt xsd ixml html\fP.
+
+.TP
+.BR \-\-show-cli
+Print the normalized command line as xmq and exit: the global options, the
+parses with their options and the commands with the long option names,
+including the implicit \fB:to-xmq\fP and \fB:print\fP.
+
+.TP
+.BR \-\-check-cli
+Check the command line and exit with 0 if it is valid, without reading any
+input.
 .SH COMMANDS
 
 A command starts with a colon, eg \fB:select\fP, and its arguments and
@@ -281,7 +302,7 @@ picks the right one with \fBprefers-color-scheme\fP).
 Render the document as a LaTeX file.
 
 .TP
-.BR ":tokenize " "[\-\-type=terminal|html|tex|debugtokens|debugcontent]"
+.BR ":tokenize" " [\-\-type=terminal|html|tex|debugtokens|debugcontent]"
 Tokenize the input without building a DOM and print the tokens.
 .br
 .RS
@@ -402,6 +423,17 @@ Note that when the output format is xmq, references that survive in the
 document are still written on output as \fB%name%\fP.
 
 .TP
+.BR ":expand-entities"
+Expand the references to all entities declared in the doctype, like
+\fB:substitute-entity\fP.  Character references, undeclared and external
+entities are kept.
+
+.TP
+.BR ":substitute-char-entities"
+Replace the character references (\fB&#65;\fP and \fB&#x41;\fP) with the
+characters.
+
+.TP
 .BR expand-entities
 Expand all entities declared in the doctype, like \fBsubstitute-entity\fP
 does for one entity. Entities are never expanded when the input is parsed,
@@ -462,6 +494,13 @@ then parsed again for every line.  \fB:tokenize\fP cannot come after a
 later parse.
 
 .TP
+.BR ":commands"
+Parse the registry of the commands, arguments and options of xmq
+(library/xmq-utils/xmqcommands.xmq, built into xmq), it replaces the
+document like \fB:parse\fP, eg
+\fBxmq :commands :select3 'string-join(//command/@name, " ")' :to-text\fP.
+
+.TP
 .BR ":load" " file [options]"
 Read and parse another file (format auto-detected; .yml/.yaml files
 are parsed as yaml; an ixml grammar can be applied with the
@@ -492,6 +531,11 @@ Set a numeric parameter in the transform.
 .TP
 .BR \-\-stringparam=NAME=VALUE
 Set a string parameter in the transform.
+
+.TP
+.BR ":xsl:NAME"
+Transform with the library stylesheet NAME, eg \fB:xsl:data/table-to-web\fP,
+the same as \fB:transform xsl:NAME\fP.
 .SS QUOTE / UNQUOTE
 
 .TP
@@ -503,17 +547,17 @@ and escapes), suitable for embedding in C source.
 Append a newline after the closing quote of the quoted output.
 
 .TP
-.BR unquote-c
+.BR ":unquote-c"
 Interpret the input as a C string literal, decode its escapes and print
 the resulting plain content.
 .SS OUTPUT DESTINATION COMMANDS
 
 .TP
-.BR print
+.BR ":print"
 Print the output (the default if no output destination is given).
 
 .TP
-.BR no-output
+.BR ":no-output"
 Consume the document without producing any output at all.
 
 .TP
@@ -543,6 +587,29 @@ Save the output to a file.
 .TP
 .BR ":help" " [command]"
 Print the help text, optionally for a specific command.
+
+.TP
+.BR ":complete" " \-\-line=LINE \-\-point=N"
+Print the words that complete the word before the cursor at position N of the
+command line LINE, one per line: the commands for a word that starts with a
+colon, the options of the current command (or the global and parse options
+before the first command) for a word that starts with a minus.  Used by the bash
+completion scripts/autocompletion_for_xmq.sh with \fB$COMP_LINE\fP and
+\fB$COMP_POINT\fP.
+
+.SS INFORMATION COMMANDS
+
+.TP
+.BR ":statistics"
+Print statistics about the document: the size of the source, the number of
+elements and text nodes and their sizes.
+
+.TP
+.BR ":heu"
+Guess, with a heuristic, the names of unnamed elements (named _, eg from json
+or yaml) from the name of the parent: an unnamed child of \fBbranches\fP is
+named \fBbranch\fP.  An unnamed root is named with \fB\-\-root=NAME\fP or after
+the input file.
 .SS LIBRARY
 
 .TP

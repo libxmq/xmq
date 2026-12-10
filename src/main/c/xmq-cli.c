@@ -124,7 +124,8 @@ typedef enum
     XMQ_CLI_CMD_CHECK_LIBRARY,
     XMQ_CLI_CMD_REFRESH_LIBRARY,
     XMQ_CLI_CMD_LIST_LIBRARY,
-    XMQ_CLI_CMD_DESCRIBE_LIBRARY
+    XMQ_CLI_CMD_DESCRIBE_LIBRARY,
+    XMQ_CLI_CMD_COMPLETE
 } XMQCliCmd;
 
 typedef enum {
@@ -249,6 +250,9 @@ struct XMQCliCommand
     // A :parse after the first parse, it replaces the document and parses all its content
     // again for every line of the first parse (--lines).
     bool later_parse;
+    // :complete --line=LINE --point=N
+    const char *complete_line;
+    const char *complete_point;
     // The content to be parsed one line at a time.
     const char *input_content_start;
     // The byte after the last input content byte.
@@ -428,7 +432,6 @@ void prepare_ixml_command(XMQCliCommand *c, const char *arg);
 void prepare_xsl_command(XMQCliCommand *c, const char *arg);
 static void xsl_library_file(XMQCliCommand *command, const char *file, char *local_file, size_t size);
 void add_xsl_command(XMQCliCommand *command, const char *local_file);
-void print_command_help(XMQCliCmd c);
 void print_license_and_exit();
 void print_version_and_exit();
 void put_char(int c);
@@ -554,6 +557,8 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "describe-library")) return XMQ_CLI_CMD_DESCRIBE_LIBRARY;
     if (!strcmp(s, "load")) return XMQ_CLI_CMD_LOAD;
     if (!strcmp(s, "parse")) return XMQ_CLI_CMD_PARSE;
+    if (!strcmp(s, "commands")) return XMQ_CLI_CMD_PARSE;
+    if (!strcmp(s, "complete")) return XMQ_CLI_CMD_COMPLETE;
     if (!strcmp(s, "no-output")) return XMQ_CLI_CMD_NO_OUTPUT;
     if (!strcmp(s, "pa")) return XMQ_CLI_CMD_PAGER;
     if (!strcmp(s, "page")) return XMQ_CLI_CMD_PAGER;
@@ -599,6 +604,7 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_REFRESH_LIBRARY: return "refresh-library";
     case XMQ_CLI_CMD_LIST_LIBRARY: return "list-library";
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY: return "describe-library";
+    case XMQ_CLI_CMD_COMPLETE: return "complete";
     case XMQ_CLI_CMD_LOAD: return "load";
     case XMQ_CLI_CMD_PARSE: return "parse";
     case XMQ_CLI_CMD_TO_XMQ: return "to-xmq";
@@ -723,6 +729,7 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
     case XMQ_CLI_CMD_REFRESH_LIBRARY:
     case XMQ_CLI_CMD_LIST_LIBRARY:
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY:
+    case XMQ_CLI_CMD_COMPLETE:
         return XMQ_CLI_CMD_GROUP_NONE;
     }
     return XMQ_CLI_CMD_GROUP_NONE;
@@ -2201,19 +2208,200 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
     return false;
 }
 
+// The command of a name or an alias in the registry, NULL if unknown.
+static const XMQCliCommandDef *cli_command_def(const char *name)
+{
+    for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
+    {
+        const XMQCliCommandDef *d = &xmq_cli_commands[i];
+        if (!strcmp(d->name, name) || (d->alias && !strcmp(d->alias, name))) return d;
+    }
+    return NULL;
+}
+
+// The options of a command, the parse options for :parse.
+static const XMQCliOptionDef *cli_command_options(const XMQCliCommandDef *d, size_t *n)
+{
+    if (!strcmp(d->name, "parse"))
+    {
+        *n = XMQ_CLI_NUM_PARSE_OPTIONS;
+        return xmq_cli_parse_options;
+    }
+    *n = d->num_options;
+    return d->options;
+}
+
+// An option as shown in the help, eg -c, --compact or --indent=N or --ixml[=GRAMMAR]
+static void cli_option_left(const XMQCliOptionDef *o, char *buf, size_t size)
+{
+    snprintf(buf, size, "%s%s%s--%s%s%s%s",
+             o->short_name ? "-" : "", o->short_name ? o->short_name : "", o->short_name ? ", " : "",
+             o->name,
+             o->value ? (o->optional ? "[=" : "=") : "", o->value ? o->value : "",
+             o->value && o->optional ? "]" : "");
+}
+
+static void cli_print_usage(const XMQCliCommandDef *d, const char *name, const char *prefix)
+{
+    size_t num_options;
+    cli_command_options(d, &num_options);
+    bool no_input = d->input_none || !strcmp(d->category, "parse");
+    printf("%sxmq %s:%s%s", prefix, no_input ? "" : "<input> ", name, d->resource ? ":<name>" : "");
+    for (size_t i = 0; i < d->num_arguments; i++)
+    {
+        const XMQCliArgumentDef *a = &d->arguments[i];
+        printf(a->optional ? " [<%s>]" : " <%s>", a->name);
+    }
+    printf("%s\n", num_options > 0 ? " [options]" : "");
+}
+
+// The help of a command, made from the registry: the usage, the text and the options.
+static void cli_print_command_help(const XMQCliCommandDef *d)
+{
+    cli_print_usage(d, d->name, "Usage: ");
+    if (d->alias) cli_print_usage(d, d->alias, "       ");
+    printf("%s\n", d->text ? d->text : d->help);
+    size_t num_options;
+    const XMQCliOptionDef *options = cli_command_options(d, &num_options);
+    if (num_options == 0) return;
+    printf("Options:\n");
+    char left[256];
+    int width = 0;
+    for (size_t i = 0; i < num_options; i++)
+    {
+        cli_option_left(&options[i], left, sizeof(left));
+        if ((int)strlen(left) > width) width = (int)strlen(left);
+    }
+    for (size_t i = 0; i < num_options; i++)
+    {
+        cli_option_left(&options[i], left, sizeof(left));
+        printf("  %-*s  %s\n", width, left, options[i].help);
+    }
+}
+
+// The list of the commands in the general help, with their one line help.
+static void cli_print_command_list()
+{
+    char left[256];
+    int width = 0;
+    for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
+    {
+        const XMQCliCommandDef *d = &xmq_cli_commands[i];
+        snprintf(left, sizeof(left), ":%s%s%s%s", d->name, d->resource ? ":NAME" : "", d->alias ? " :" : "", d->alias ? d->alias : "");
+        if ((int)strlen(left) > width) width = (int)strlen(left);
+    }
+    for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
+    {
+        const XMQCliCommandDef *d = &xmq_cli_commands[i];
+        snprintf(left, sizeof(left), ":%s%s%s%s", d->name, d->resource ? ":NAME" : "", d->alias ? " :" : "", d->alias ? d->alias : "");
+        printf("  %-*s  %s\n", width, left, d->help);
+    }
+}
+
+// Print an option for :complete if it starts with the word: --name, or --name= when the
+// option needs a value, and -s if it has a short name.
+static void cli_complete_options(const XMQCliOptionDef *options, size_t n, const char *word)
+{
+    char buf[256];
+    for (size_t i = 0; i < n; i++)
+    {
+        const XMQCliOptionDef *o = &options[i];
+        snprintf(buf, sizeof(buf), "--%s%s", o->name, o->value && !o->optional ? "=" : "");
+        if (!strncmp(buf, word, strlen(word))) printf("%s\n", buf);
+    }
+    for (size_t i = 0; i < n; i++)
+    {
+        const XMQCliOptionDef *o = &options[i];
+        if (!o->short_name) continue;
+        snprintf(buf, sizeof(buf), "-%s", o->short_name);
+        if (!strncmp(buf, word, strlen(word))) printf("%s\n", buf);
+    }
+}
+
+// :complete --line=LINE --point=N prints the words that complete the word before the cursor:
+// the commands for a word that starts with a colon, the options of the current command (the
+// global and parse options before the first command) for a word that starts with a minus.
+// The words are separated by spaces, the first word is the program.
+static bool cli_complete(const char *line, const char *point)
+{
+    if (!line) line = "";
+    size_t len = strlen(line);
+    size_t at = point ? (size_t)atol(point) : len;
+    if (at > len) at = len;
+    char *prefix = (char*)malloc(at + 1);
+    memcpy(prefix, line, at);
+    prefix[at] = 0;
+    // The word at the cursor and the last command before it.
+    char *word = prefix;
+    const char *command = NULL;
+    bool first = true;
+    for (char *p = prefix; *p; )
+    {
+        while (*p == ' ') p++;
+        if (!*p) { word = p; break; }
+        char *start = p;
+        while (*p && *p != ' ') p++;
+        if (!*p) { word = start; break; }
+        *p = 0;
+        if (!first && start[0] == ':') command = start + 1;
+        first = false;
+        p++;
+        word = p;
+    }
+    if (word[0] == ':')
+    {
+        for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
+        {
+            const XMQCliCommandDef *d = &xmq_cli_commands[i];
+            char buf[256];
+            snprintf(buf, sizeof(buf), ":%s%s", d->name, d->resource ? ":" : "");
+            if (!strncmp(buf, word, strlen(word))) printf("%s\n", buf);
+            if (!d->alias) continue;
+            snprintf(buf, sizeof(buf), ":%s", d->alias);
+            if (!strncmp(buf, word, strlen(word))) printf("%s\n", buf);
+        }
+    }
+    else if (word[0] == '-')
+    {
+        const XMQCliCommandDef *d = NULL;
+        if (command)
+        {
+            // :xsl:name is the command xsl.
+            char name[256];
+            snprintf(name, sizeof(name), "%s", command);
+            char *colon = strchr(name, ':');
+            if (colon) *colon = 0;
+            d = cli_command_def(name);
+        }
+        if (d)
+        {
+            size_t n;
+            const XMQCliOptionDef *options = cli_command_options(d, &n);
+            cli_complete_options(options, n, word);
+        }
+        else if (!command)
+        {
+            cli_complete_options(xmq_cli_global_options, XMQ_CLI_NUM_GLOBAL_OPTIONS, word);
+            cli_complete_options(xmq_cli_parse_options, XMQ_CLI_NUM_PARSE_OPTIONS, word);
+        }
+    }
+    free(prefix);
+    return true;
+}
+
 bool cmd_help(XMQCliCommand *cmd)
 {
     if (cmd)
     {
         if (cmd->help_command)
         {
-            XMQCliCmd c = cmd_from(cmd->help_command);
-            if (c == XMQ_CLI_CMD_NONE)
+            const XMQCliCommandDef *d = cli_command_def(cmd->help_command);
+            if (!d)
             {
                 printf("xmq: Unknown command %s\n", cmd->help_command);
                 return false;
             }
-            print_command_help(c);
+            cli_print_command_help(d);
             return true;
         }
     }
@@ -2260,27 +2448,9 @@ bool cmd_help(XMQCliCommand *cmd)
            "  -i \"a=2\" Do not read from a file, use the next argument as the content to parse.\n"
            "\n"
            "To get help on the commands below: xmq :help <command>\n\n"
-           "COMMANDS\n"
-           "  :parse\n"
-           "  :add\n"
-           "  :add-root\n"
-           "  :browse :page :print :save-to\n"
-           "  :check-library :refresh-library :list-library :describe-library\n"
-           "  :delete :delete3 :delete-entity\n"
-           "  :for-each :for-each3\n"
-           "  :help\n"
-           "  :heu\n"
-           "  :no-output\n"
-           "  :render-html :render-terminal :render-tex\n"
-           "  :replace :replace3 :replace-entity\n"
-           "  :quote-c :unquote-c\n"
-           "  :select :select3\n"
-           "  :statistics\n"
-           "  :expand-entities :substitute-char-entities :substitute-entity\n"
-           "  :to-clines :to-html :to-htmq :to-json :to-text :to-xml :to-xmq :to-yaml\n"
-           "  :tokenize\n"
-           "  :transform :xsl:NAME\n"
-           "  :validate\n\n"
+           "COMMANDS\n");
+    cli_print_command_list();
+    printf("\n"
            "EXAMPLES\n"
            "  xmq pom.xml :page\n"
            "  xmq index.html :delete //script :delete //style :browse\n"
@@ -4428,6 +4598,7 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
     case XMQ_CLI_CMD_REFRESH_LIBRARY:
     case XMQ_CLI_CMD_LIST_LIBRARY:
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY:
+    case XMQ_CLI_CMD_COMPLETE:
         return;
     }
 }
@@ -4684,417 +4855,6 @@ void open_browser(const char *file)
         fprintf(stderr, "xmq: command failed rc=%d:\n%s\n", rc, buf);
     }
 #endif
-}
-
-void print_command_help(XMQCliCmd c)
-{
-    switch (c)
-    {
-    case XMQ_CLI_CMD_NONE:
-        break;
-    case XMQ_CLI_CMD_PARSE:
-        printf(
-            "Usage: xmq :parse [options] <file>|-|--content=<text>\n"
-            "Parse the file, stdin (-) or the content, the result replaces the document. Without a\n"
-            "file or content stdin is parsed. The options are those before the first command, eg\n"
-            "--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\n"
-            "be given to the first parse.\n"
-            "Example: xmq :parse --trim=none --xml page.xml :select //a\n");
-        break;
-    case XMQ_CLI_CMD_LOAD:
-        printf(
-            "Usage: xmq <input> :load <file>\n"
-            "       xmq <input> :load --alias=WORK <file>\n"
-            "Load a second document and store it under the alias. If no alias is given, then the first document is replaced.\n");
-        break;
-    case XMQ_CLI_CMD_ADD:
-        printf(
-            "Usage: xmq <input> :add <xmq>\n"
-            "Append the xmq to the DOM.\n");
-        break;
-    case XMQ_CLI_CMD_ADD_ROOT:
-        printf(
-            "Usage: xmq <input> :add-root <root-element-name>\n"
-            "Place a new root node below all existing nodes. Useful after a select.\n");
-        break;
-    case XMQ_CLI_CMD_CHECK_LIBRARY:
-        printf(
-            "Usage: xmq :check-library\n"
-            "List the library files (ixml grammars and xsl transforms) that refresh-library would\n"
-            "download: new on https://libxmq.org/library or changed there more recently. The files\n"
-            "are compared with the library xmq uses (see :refresh-library) using the sha256 and\n"
-            "modification time listed in https://libxmq.org/library/index.xmq\n");
-        break;
-    case XMQ_CLI_CMD_REFRESH_LIBRARY:
-        printf(
-            "Usage: xmq :refresh-library\n"
-            "Download the library files (ixml grammars and xsl transforms) that are new on\n"
-            "https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.\n"
-            "Files there are used before the library installed with xmq (share/xmq/library), so\n"
-            "after make install the library can be refreshed without reinstalling.\n");
-        break;
-    case XMQ_CLI_CMD_LIST_LIBRARY:
-        printf(
-            "Usage: xmq :list-library\n"
-            "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n"
-            "(or the installed library index, if libxmq.org cannot be reached) with their versions:\n"
-            "  ixml:data/csv   v2abcd v1abc\n"
-            "A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\n"
-            "latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\n"
-            "A published version only changes in its comments, for example:\n"
-            "  xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text\n"
-            "uses the latest csv grammar and the latest version 2 of the report.\n");
-        break;
-    case XMQ_CLI_CMD_DESCRIBE_LIBRARY:
-        printf(
-            "Usage: xmq :describe-library <ixml:name|xsl:name>\n"
-            "Print the description (the first comment) of a library grammar or transform and its\n"
-            "versions, for example: xmq :describe-library ixml:data/csv\n");
-        break;
-    case XMQ_CLI_CMD_HELP:
-        printf(
-            "Usage: xmq :help <command>\n"
-            "Print more detailed help about the command.\n");
-        break;
-    case XMQ_CLI_CMD_HEU:
-        printf(
-            "Usage: xmq <input.yml|input.json> :heu [:to-xmq :to-yaml ...]\n"
-            "Guess using a heuristic, names of unnamed elements (elements named _) by using the name of the parent:\n"
-            "an unnamed child of an element named for example 'branches' is renamed 'branch'\n"
-            "(steps -> step, branches -> branch, houses -> house, cities -> city)\n"
-           "and an unnamed root is named with the --root=<name>\n"
-            "option if given, or after the input file name if not.\n");
-        break;
-    case XMQ_CLI_CMD_SELECT3:
-        printf(
-            "Usage: xmq <input> :select3 <xpath> [options]\n"
-            "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
-            "document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\n"
-            "atomic types, cast, castable, instance of, treat, the xs: constructor functions,\n"
-            "for, let, some, every and if work, with the F&O 3.1 functions on sequences, strings\n"
-            "(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
-            "durations, and format-number, format-integer and format-date/time (English).\n"
-            "Inline functions, function references, maps, arrays, the lookup ? and the map,\n"
-            "array and higher order functions work. A map or an array in the result becomes\n"
-            "elements as when json is read (to-json prints it as json), a function is an error.\n"
-            "Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,\n"
-            "unparsed-text, parse-xml, the uri functions, the environment variables and\n"
-            "random-number-generator work; documents and texts are read from local files, the\n"
-            "static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\n"
-            "and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\n"
-            "tailorings); transform and load-xquery-module give \"select3 does not implement ...\n"
-            "yet\".\n"
-            "Options:\n"
-            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
-            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
-        break;
-    case XMQ_CLI_CMD_DELETE3:
-        printf(
-            "Usage: xmq <input> :delete3 <xpath> [options]\n"
-            "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
-            "nodes; the document node is kept. The options and the evaluation are those of select3.\n"
-            "Options:\n"
-            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
-            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
-        break;
-    case XMQ_CLI_CMD_REPLACE3:
-        printf(
-            "Usage: xmq <input> :replace3 <xpath> <text> [options]\n"
-            "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
-            "  xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\n"
-            "The result must be nodes. The options and the evaluation are those of select3.\n"
-            "Options:\n"
-            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
-            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
-        break;
-    case XMQ_CLI_CMD_FOR_EACH3:
-        printf(
-            "Usage: xmq <input> :for-each3 <xpath> --shell=<command> [options]\n"
-            "Run the command for each node selected by the XPath 3.1 expression, in the order of the\n"
-            "result, like for-each. The result must be nodes. The options and the evaluation are\n"
-            "those of select3.\n"
-            "Options:\n"
-            "  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.\n"
-            "  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.\n");
-        break;
-    case XMQ_CLI_CMD_DELETE:
-        printf(
-            "Usage: xmq <input> :delete <xpath>\n"
-            "Delete all nodes matching xpath.\n");
-        break;
-    case XMQ_CLI_CMD_VALIDATE:
-        printf(
-            "Usage: xmq <input> :validate <xsd>\n"
-            "Validate document against the supplied xsd. Exit with error if validation fails.\n");
-        break;
-    case XMQ_CLI_CMD_NO_OUTPUT:
-        printf(
-            "Usage: xmq <input> :no-output\n"
-            "Do not print any output, can be used after for example :validate.\n");
-        break;
-    case XMQ_CLI_CMD_BROWSER:
-        printf(
-            "Usage: xmq <input> :browse\n"
-            "       xmq <input> :br\n"
-            "Render the document as html and open it in the default web browser.\n");
-        break;
-    case XMQ_CLI_CMD_PAGER:
-        printf(
-            "Usage: xmq <input> :page\n"
-            "       xmq <input> :pa\n"
-            "Render the document for the terminal and show it in the built-in pager. The output\n"
-            "must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\n"
-            "keys and enter move a line, < and > jump to the start and the end.\n");
-        break;
-    case XMQ_CLI_CMD_PRINT:
-        printf(
-            "Usage: xmq <input> :to-xml :print\n"
-            "Print the output of the previous to/render/tokenize command on stdout. This is what\n"
-            "happens when no output command is given.\n");
-        break;
-    case XMQ_CLI_CMD_SAVE_TO:
-        printf(
-            "Usage: xmq <input> :to-xml :save-to <file>\n"
-            "Write the output of the previous to/render/tokenize command to the file.\n");
-        break;
-    case XMQ_CLI_CMD_DELETE_ENTITY:
-        printf(
-            "Usage: xmq <input> :delete-entity <name>\n"
-            "Delete the entity, its declaration and its references.\n");
-        break;
-    case XMQ_CLI_CMD_REPLACE:
-        printf(
-            "Usage: xmq <input> :replace <xpath>=<text>\n"
-            "Replace the content of the nodes matching xpath with the text, eg\n"
-            "  xmq pom.xml :replace '//version=1.2' :to-xml\n");
-        break;
-    case XMQ_CLI_CMD_REPLACE_ENTITY:
-        printf(
-            "Usage: xmq <input> :replace-entity <name> <xmq>\n"
-            "       xmq <input> :replace-entity --with-file <name> <file>\n"
-            "       xmq <input> :replace-entity --with-text-file <name> <file>\n"
-            "Replace the references to the entity with the xmq content, or with the parsed content of\n"
-            "the file (xmq, xml, html, json...), or with the content of the file as text.\n");
-        break;
-    case XMQ_CLI_CMD_SUBSTITUTE_ENTITY:
-        printf(
-            "Usage: xmq <input> :substitute-entity <name>\n"
-            "Expand the references to the entity declared in the doctype with its replacement text,\n"
-            "parsed as content, also inside attribute values.\n");
-        break;
-    case XMQ_CLI_CMD_EXPAND_ENTITIES:
-        printf(
-            "Usage: xmq <input> :expand-entities\n"
-            "Expand the references to all entities declared in the doctype, like substitute-entity.\n"
-            "Character references, undeclared and external entities are kept.\n");
-        break;
-    case XMQ_CLI_CMD_SUBSTITUTE_CHAR_ENTITIES:
-        printf(
-            "Usage: xmq <input> :substitute-char-entities\n"
-            "Replace the character references (&#65; and &#x41;) with the characters.\n");
-        break;
-    case XMQ_CLI_CMD_SELECT:
-        printf(
-            "Usage: xmq <input> :select <xpath>\n"
-            "Keep only the nodes matching the XPath 1.0 expression, in document order. A selected\n"
-            "document node keeps its children.\n");
-        break;
-    case XMQ_CLI_CMD_FOR_EACH:
-        printf(
-            "Usage: xmq <input> :for-each <xpath> --shell=<command>\n"
-            "Run the command with /bin/sh for each node matching xpath. In the command ${.} is the\n"
-            "text of the node, ${..} its name and ${name} the text of its child element name, eg\n"
-            "  xmq pom.xml :for-each //dependency --shell='echo ${artifactId} ${version}'\n");
-        break;
-    case XMQ_CLI_CMD_STATISTICS:
-        printf(
-            "Usage: xmq <input> :statistics\n"
-            "Print statistics about the document: the size of the source, the number of elements and\n"
-            "text nodes and their sizes.\n");
-        break;
-    case XMQ_CLI_CMD_TOKENIZE:
-        printf(
-            "Usage: xmq <input> :tokenize --type=terminal|html|tex|debugtokens|debugcontent\n"
-            "Print the tokens of the xmq input, without building a document: colored for the\n"
-            "terminal, as html or tex markup, or one token per line for debugging.\n");
-        break;
-    case XMQ_CLI_CMD_TRANSFORM:
-        printf(
-            "Usage: xmq <input> :transform <file.xslq|file.xslt|xsl:name> [options]\n"
-            "Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
-            "transform, eg :xsl:data/table-to-web.\n"
-            "Options:\n"
-            "  --param=NAME=VALUE        Set the parameter to the XPath expression VALUE.\n"
-            "  --stringparam=NAME=VALUE  Set the parameter to the string VALUE.\n");
-        break;
-    case XMQ_CLI_CMD_QUOTE_C:
-        printf(
-            "Usage: xmq <input> :quote-c [--add-nl]\n"
-            "Replace the document with its text content quoted as a C string literal.\n"
-            "--add-nl adds a newline after the literal.\n");
-        break;
-    case XMQ_CLI_CMD_UNQUOTE_C:
-        printf(
-            "Usage: xmq <input> :unquote-c\n"
-            "Replace the document, whose text content is a quoted C string literal, with the\n"
-            "unquoted string.\n");
-        break;
-    case XMQ_CLI_CMD_TO_XMQ:
-        printf(
-            "Usage: xmq <input> :to-xmq [options]\n"
-            "Print the document as xmq. This is the default when no to/render command is given.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n");
-        break;
-    case XMQ_CLI_CMD_TO_HTMQ:
-        printf(
-            "Usage: xmq <input> :to-htmq [options]\n"
-            "Print the document as htmq.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n");
-        break;
-    case XMQ_CLI_CMD_TO_XML:
-        printf(
-            "Usage: xmq <input> :to-xml [options]\n"
-            "Print the document as xml.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --add-decl          Start with the <?xml ...?> declaration.\n");
-        break;
-    case XMQ_CLI_CMD_TO_HTML:
-        printf(
-            "Usage: xmq <input> :to-html [options]\n"
-            "Print the document as html, compact unless --pretty is given.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n");
-        break;
-    case XMQ_CLI_CMD_TO_JSON:
-        printf(
-            "Usage: xmq <input> :to-json [options]\n"
-            "Print the document as json, compact unless --pretty is given.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n");
-        break;
-    case XMQ_CLI_CMD_TO_YAML:
-        printf(
-            "Usage: xmq <input> :to-yaml [options]\n"
-            "Print the document as yaml, starting with the comment # we should stop using yaml\n"
-            "unless the global option --we-should-stop-using-yaml is given.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n");
-        break;
-    case XMQ_CLI_CMD_TO_TEXT:
-        printf(
-            "Usage: xmq <input> :to-text [options]\n"
-            "Print the text content of the document.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n");
-        break;
-    case XMQ_CLI_CMD_TO_CLINES:
-        printf(
-            "Usage: xmq <input> :to-clines [options]\n"
-            "Print the document as clines, one path=value per line, eg /r/a=\"1\".\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n");
-        break;
-    case XMQ_CLI_CMD_RENDER_TERMINAL:
-        printf(
-            "Usage: xmq <input> :render-terminal [options]\n"
-            "Render the document as colored xmq for the terminal. This is the default when the\n"
-            "output is a terminal.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n"
-            "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
-            "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
-            "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
-            "  --nostyle                Leave out the style (css or latex preamble).\n"
-            "  --onlystyle              Print only the style.\n"
-            "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
-            "                           return, an explicit space, a tab, an indentation space and a newline.\n");
-        break;
-    case XMQ_CLI_CMD_RENDER_HTML:
-        printf(
-            "Usage: xmq <input> :render-html [options]\n"
-            "Render the document as colored xmq in a html page with css for a light and a dark theme.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n"
-            "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
-            "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
-            "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
-            "  --nostyle                Leave out the style (css or latex preamble).\n"
-            "  --onlystyle              Print only the style.\n"
-            "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
-            "                           return, an explicit space, a tab, an indentation space and a newline.\n");
-        break;
-    case XMQ_CLI_CMD_RENDER_TEX:
-        printf(
-            "Usage: xmq <input> :render-tex [options]\n"
-            "Render the document as colored xmq in a LaTeX document.\n"
-            "Options:\n"
-            "  -p --pretty         Pretty print.\n"
-            "  -c --compact        Print on a single line.\n"
-            "  -n --no-final-nl    Do not end the output with a newline.\n"
-            "  --indent=NUM        Indent with NUM spaces.\n"
-            "  --escape-newlines   Escape newlines inside quotes.\n"
-            "  --escape-tabs       Escape tabs.\n"
-            "  --escape-non-7bit   Escape all characters that are not 7 bit ascii.\n"
-            "  --prefer-double-quotes  Use double quotes where possible.\n"
-            "  --theme=light|dark|SPEC  Use a light, dark or custom theme.\n"
-            "  --bg=light|dark|mono     Force the background color, mono turns off the colors.\n"
-            "  --class=NAME --id=NAME   (render-html) The css class and the id of the rendered element.\n"
-            "  --nostyle                Leave out the style (css or latex preamble).\n"
-            "  --onlystyle              Print only the style.\n"
-            "  --use-cr= --use-es= --use-et= --use-is= --use-nl=  The strings that show a carriage\n"
-            "                           return, an explicit space, a tab, an indentation space and a newline.\n");
-        break;
-    default:
-        printf("Help not written yet.\n");
-    }
 }
 
 KEY read_key(int *c)
@@ -5642,6 +5402,7 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
     case XMQ_CLI_CMD_REFRESH_LIBRARY:
     case XMQ_CLI_CMD_LIST_LIBRARY:
     case XMQ_CLI_CMD_DESCRIBE_LIBRARY:
+    case XMQ_CLI_CMD_COMPLETE:
         // Handled in main before any input is read.
         return true;
     }
@@ -6534,16 +6295,6 @@ static void cli_free_plan(CliPlan *plan)
     free(plan->globals);
 }
 
-static const XMQCliCommandDef *cli_find_command(const char *name)
-{
-    for (size_t i = 0; i < XMQ_CLI_NUM_COMMANDS; i++)
-    {
-        const XMQCliCommandDef *d = &xmq_cli_commands[i];
-        if (!strcmp(d->name, name) || (d->alias && !strcmp(d->alias, name))) return d;
-    }
-    return NULL;
-}
-
 // Find an option by its long name (or alias) or, when name is NULL, by its short name.
 static const XMQCliOptionDef *cli_find_option(const XMQCliOptionDef *opts, size_t n, const char *name, const char *short_name)
 {
@@ -6566,7 +6317,7 @@ static bool cli_is_grammar(const char *s)
 static const char *cli_colon_hint(const char *arg, char *buf, size_t size)
 {
     buf[0] = 0;
-    if (cli_find_command(arg)) snprintf(buf, size, ", a command starts with a colon, eg :%s", arg);
+    if (cli_command_def(arg)) snprintf(buf, size, ", a command starts with a colon, eg :%s", arg);
     return buf;
 }
 
@@ -6662,7 +6413,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
 
     const XMQCliCommandDef *first = NULL;
     size_t first_k = k;
-    if (k < top.n) first = cli_find_command(cli_attr(doq, top.nodes[k], "name"));
+    if (k < top.n) first = cli_command_def(cli_attr(doq, top.nodes[k], "name"));
 
     if (first && first->input_none)
     {
@@ -6674,12 +6425,13 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         free(parse.parts);
         parse.parts = NULL;
     }
-    else if (first && !strcmp(first->name, "parse") && num_args == 0)
+    else if (cli_category_is(first, "parse") && num_args == 0 && !has_content)
     {
         // The explicit :parse is the first parse, its options come after it.
         if (parse.num_parts > 0)
         {
-            fprintf(stderr, "xmq: %s must come after :parse\n", first_parse_option);
+            if (!strcmp(first->name, "commands")) fprintf(stderr, "xmq: %s cannot be used with :commands\n", first_parse_option);
+            else fprintf(stderr, "xmq: %s must come after :%s\n", first_parse_option, first->name);
             goto fail;
         }
         free(parse.parts);
@@ -6718,7 +6470,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         XMQNode *n = top.nodes[k];
         const char *cname = cli_attr(doq, n, "name");
         const char *resource = cli_attr(doq, n, "resource");
-        const XMQCliCommandDef *def = cli_find_command(cname);
+        const XMQCliCommandDef *def = cli_command_def(cname);
         if (!def)
         {
             fprintf(stderr, "xmq: unknown command :%s\n", cname);
@@ -6748,7 +6500,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         // The options of :parse are the parse options.
         const XMQCliOptionDef *options = is_parse ? xmq_cli_parse_options : def->options;
         size_t num_options = is_parse ? XMQ_CLI_NUM_PARSE_OPTIONS : def->num_options;
-        bool later_parse = is_parse && plan->num_cmds > 0;
+        bool later_parse = cli_category_is(def, "parse") && plan->num_cmds > 0;
         CliCmd *c = cli_add_cmd(plan, plan->num_cmds, def->name, def);
         c->resource = resource;
         size_t nargs = 0;
@@ -6853,12 +6605,12 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         {
             const char *name = (output >= 0 && !strcmp(plan->cmds[output].name, "browse")) ? "render-html" : "to-xmq";
             size_t at = output >= 0 ? (size_t)output : plan->num_cmds;
-            cli_add_cmd(plan, at, name, cli_find_command(name));
+            cli_add_cmd(plan, at, name, cli_command_def(name));
             if (output >= 0) output++;
         }
         if (output < 0 && do_print)
         {
-            cli_add_cmd(plan, plan->num_cmds, "print", cli_find_command("print"));
+            cli_add_cmd(plan, plan->num_cmds, "print", cli_command_def("print"));
         }
     }
     return true;
@@ -6953,6 +6705,14 @@ static const char *cli_part_string(CliPart *p)
 // plan. An ixml:NAME grammar with a cleanup stylesheet in the library sets add_xslq.
 static bool cli_setup_parse(CliCmd *p, XMQCliCommand *command, bool *add_xslq, char *add_xslq_file)
 {
+    if (!strcmp(p->name, "commands"))
+    {
+        // :commands parses the registry of the commands.
+        command->in = xmq_cli_registry;
+        command->in_is_content = true;
+        command->in_format = XMQ_CONTENT_XMQ;
+        return true;
+    }
     for (size_t j = 0; j < p->num_parts; j++)
     {
         CliPart *part = p->parts + j;
@@ -7056,7 +6816,7 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
     bool add_xslq = false;
     char add_xslq_file[1024];
     size_t first = 0;
-    if (plan.num_cmds > 0 && !strcmp(plan.cmds[0].name, "parse"))
+    if (plan.num_cmds > 0 && (!strcmp(plan.cmds[0].name, "parse") || !strcmp(plan.cmds[0].name, "commands")))
     {
         // The first parse, implicit or explicit, is done by the load command.
         first = 1;
@@ -7079,9 +6839,19 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
         prev->next = command;
         command->cmd = cmd_from(c->name);
 
+        if (command->cmd == XMQ_CLI_CMD_COMPLETE)
+        {
+            for (size_t j = 0; j < c->num_parts; j++)
+            {
+                if (!strcmp(c->parts[j].name, "line")) command->complete_line = c->parts[j].value;
+                else command->complete_point = c->parts[j].value;
+            }
+            continue;
+        }
+
         if (command->cmd == XMQ_CLI_CMD_PARSE)
         {
-            // A later :parse replaces the document.
+            // A later :parse (or :commands) replaces the document.
             command->later_parse = true;
             bool add = false;
             if (!cli_setup_parse(c, command, &add, add_xslq_file)) goto fail;
@@ -7390,6 +7160,12 @@ int main(int argc, const char **argv)
     {
         // These need no input.
         int rc = cmd_library(load_command->next->cmd == XMQ_CLI_CMD_REFRESH_LIBRARY) ? 0 : 1;
+        free_all_cli_commands(load_command);
+        return rc;
+    }
+    if (load_command->next && load_command->next->cmd == XMQ_CLI_CMD_COMPLETE)
+    {
+        int rc = cli_complete(load_command->next->complete_line, load_command->next->complete_point) ? 0 : 1;
         free_all_cli_commands(load_command);
         return rc;
     }
