@@ -1,9 +1,9 @@
 // The examples of the wasm libxmq (the npm package libxmq), listed on its TypeScript api
 // page (typescript-api.html) by web/resources/gentypescriptapi.xslq. Each example is a
 // directory with Class.ts and a Makefile; they are compiled with tsc --strict against the
-// package and run with node, except browser, a page that runs in the browser. The first
-// ones are ports of the C examples that print the same; line_printf is missing, since
-// xmqLinePrintf (varargs) is not wrapped.
+// package and run with node, except browser, a page that runs in the browser. They print
+// the same as the C examples of the same name; line_printf is missing, since
+// xmqLinePrintf (varargs) is not wrapped, and browser has no C version.
 examples {
     example(name  = load_config_file
             class = LoadConfigFile) {

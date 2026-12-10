@@ -45,4 +45,16 @@ examples {
         title = 'Selection iterator'
         summary = 'Iterate over the nodes selected by an xpath with xmqSelect and xmqSelectionNext.'
     }
+    example(name = convert_formats) {
+        title = 'Convert formats'
+        summary = 'Parse json and print it as xmq, compact xmq, xml and yaml.'
+    }
+    example(name = transform_xslt) {
+        title = 'Transform with xslt'
+        summary = 'Compile an xslq stylesheet, set a parameter, collect xsl:message and transform.'
+    }
+    example(name = validate_xsd) {
+        title = 'Validate with xsd'
+        summary = 'Compile a schema written in xmq and validate a valid and an invalid document.'
+    }
 }

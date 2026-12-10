@@ -510,5 +510,5 @@ libxmq is downloaded when a page opens (no button), the browser cache keeps it b
 ## D103 2026-12-10 The examples of the wasm libxmq are TypeScript
 
 examples/libxmq/<name>/Class.ts, compiled with tsc --strict against the package types, print
-the same as the C examples (or their own .wasm.expected), are listed on the TS api page, and
+the same as the C examples of the same name, are listed on the TS api page, and
 examples/libxmq/browser shows the package in a browser page.

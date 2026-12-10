@@ -7,9 +7,9 @@
 # built libxmq-lite, run them and compare their output with tests/examples/<name>.expected.
 # The C, the Java and the wasm version of an example print the same (the wasm examples
 # have no line_printf, since xmqLinePrintf is not wrapped). The wasm examples are TypeScript,
-# compiled with the tsc of libxmq-lite; the ones without a C version (convert_formats,
-# transform_xslt, validate_xsd and the browser example, run in headless firefox by
-# tests/test_examples_browser.mjs if firefox is found) have tests/examples/<name>.wasm.expected. The TypeScript examples are examples of their own (an editor library, see
+# compiled with the tsc of libxmq-lite; the browser example, which has no C version, is run
+# in headless firefox by tests/test_examples_browser.mjs if firefox is found and has
+# tests/examples/browser.wasm.expected. The TypeScript examples are examples of their own (an editor library, see
 # examples/typescript/examples.xmq) with tests/examples/<name>.typescript.expected. The examples
 # are copied to the output dir and built there, so the source tree is left clean. The
 # timing line printed by parse_with_ixml is removed before the compare. The Java
