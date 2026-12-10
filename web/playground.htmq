@@ -7,7 +7,7 @@ html(lang = en)
         meta(name    = viewport
              content = 'width=device-width, initial-scale=1')
         meta(name    = description
-             content = 'XMQ is a human friendly notation that captures exactly the content of XML, HTML and JSON. The xmq tool converts, pretty prints, queries, transforms and parses any text with IXML.')
+             content = 'Try xmq in your browser: convert between xml, html, json, yaml and xmq, parse any text with Invisible XML, transform with xslt.')
         meta(name    = color-scheme
              content = 'light dark')
         // Apply a forced light/dark theme before the first paint.
@@ -17,8 +17,6 @@ html(lang = en)
         link(rel  = stylesheet
              href = resources/site.css)
         script(src = resources/code.js) = ''
-        // libxmq-lite, served at libxmq/ (build_web.sh copies the package).
-        script(type = importmap) = '{ "imports": { "libxmq-lite": "./libxmq-lite/esm/index.js" } }'
     }
     body(onload = 'siteInit();')
     {
@@ -30,191 +28,46 @@ html(lang = en)
         }
         main(id = main)
         {
-            // ---------------------------------------------------------------- Convert in the browser
-            section(id    = convert
-                    class = 'band alt play')
+            section(class = 'band alt')
             {
                 div(class = wrap)
                 {
-                    h2 = 'Convert xml or xmq to xmq in your browser'
-                    p(class = lead) = 'Type or paste xml or xmq on the left, it is shown as xmq on the right as you type.
-                                       It runs in your browser with libxmq-lite, nothing is sent to the server.
-                                       Xml is read like xmq reads embedded xml: the xml declaration and the doctype are
-                                       dropped, the whitespace between elements is dropped and the text is kept as it is.
-                                       A comment after the root element is an error.'
-                    div(class = 'demo split')
+                    h2 = 'The playground'
+                    p(class = lead) = 'Try xmq in your browser. The pages run the C libxmq compiled to WebAssembly,
+                                       the same parsers, printers, ixml engine and xslt as the xmq command line.
+                                       It is downloaded once (1.3 MB, about 0.5 MB compressed) and cached by the browser.
+                                       Nothing is sent to the server.'
+                    div(class = features)
                     {
-                        div {
-                            label(class = label
-                                  for   = jsinput) {
-                                b = input
-                                'xml or xmq, editable'
+                        div(class = feature) {
+                            span(class = icon) = '<>'
+                            h2 {
+                                a(href = playground_convert.html) = Convert
                             }
-                            textarea(id         = jsinput
-                                     spellcheck = false
-                                     rows       = 14) = '<?xml version="1.0" encoding="UTF-8"?>
-                                                         <!-- A car. -->
-                                                         <car id="1">
-                                                             <model>Volvo</model>
-                                                             <year>1999</year>
-                                                             <owners>
-                                                                 <name>Anna Andersson</name>
-                                                                 <name>Bertil Berg</name>
-                                                             </owners>
-                                                             <note>Very &amp; fast</note>
-                                                         </car>'
+                            p = 'Convert xml, html, json, yaml, clines and xmq into each other, pretty or compact,
+                                 as you type.'
                         }
-                        div {
-                            label(class = label
-                                  for   = jsoutput) {
-                                b = output.xmq
-                                'as you type'
+                        div(class = feature) {
+                            span(class = icon) = '::='
+                            h2 {
+                                a(href = playground_ixml.html) = 'Parse with ixml'
                             }
-                            div(id = jsoutput) = ''
+                            p = 'Write an Invisible XML grammar and parse any text with it, see the tree as xmq,
+                                 xml or json.'
                         }
-                    }
-                    div(class = buttons)
-                    {
-                        label {
-                            'Indentation '
-                            select(id = jsindent) {
-                                option = 4
-                                option = 2
-                                option = 8
+                        div(class = feature) {
+                            span(class = icon) = 'xsl'
+                            h2 {
+                                a(href = playground_xsl.html) = 'Transform with xslt'
                             }
-                        }
-                        label {
-                            input(id   = jscompact
-                                  type = checkbox)
-                            ' compact'
-                        }
-                        label {
-                            input(id   = jsescapenl
-                                  type = checkbox)
-                            ' escape newlines'
+                            p = 'Transform a document with an xslt 1.0 stylesheet, written as xslq or xslt, and
+                                 print the result in any format.'
                         }
                     }
                     p {
-                        'See '
-                        a(href = typescript-lite-api.html) = 'the TypeScript api'
-                        ' of libxmq-lite.'
-                    }
-                    script(type = module) = '''import { parse, renderHtml, XMQParseError } from "libxmq-lite";
-
-                                               const input = document.getElementById("jsinput");
-                                               const output = document.getElementById("jsoutput");
-
-                                               // Parse the input (xmq, or xml as embedded xml) and show it as
-                                               // colored xmq, or the error message of the xmq command line.
-                                               function update()
-                                               {
-                                                   const options = {
-                                                       bg: "light",
-                                                       indent: Number(document.getElementById("jsindent").value),
-                                                       compact: document.getElementById("jscompact").checked,
-                                                       escapeNewlines: document.getElementById("jsescapenl").checked,
-                                                   };
-                                                   try
-                                                   {
-                                                       output.innerHTML = renderHtml(parse(input.value, { source: "input" }), options);
-                                                   }
-                                                   catch (e)
-                                                   {
-                                                       if (!(e instanceof XMQParseError)) throw e;
-                                                       const pre = document.createElement("pre");
-                                                       pre.className = "jserror";
-                                                       pre.textContent = e.message;
-                                                       output.replaceChildren(pre);
-                                                   }
-                                               }
-
-                                               input.addEventListener("input", update);
-                                               for (const id of ["jsindent", "jscompact", "jsescapenl"])
-                                               {
-                                                   document.getElementById(id).addEventListener("change", update);
-                                               }
-                                               update();'''
-                }
-            }
-            // ---------------------------------------------------------------- Playground
-            section(id    = try
-                    class = 'band play')
-            {
-                div(class = wrap)
-                {
-                    h2 = 'Try it yourself'
-                    h3 = 'Pick one of your files and view it as xmq'
-                    form(id      = upload
-                         method  = post
-                         enctype = multipart/form-data
-                         action  = view?light)
-                    {
-                        input(name     = uploadFile
-                              id       = uploadFile
-                              type     = file
-                              onchange = 'siteSubmit(this.form);'
-                              hidden)
-                        button(type    = button
-                               class   = 'btn primary'
-                               title   = 'Max 200KB, logs cleared after 30 days.'
-                               onclick = 'siteUpload();') = 'Upload an XML/HTML/JSON/YAML file and render as XMQ'
-                    }
-                    h3 = 'Parse any text file using invisible xml'
-                    p(class = lead) = 'Write an IXML grammar on the left and some input on the right, then parse it.
-                                       Or upload your own XML, HTML or JSON file and see it as XMQ.'
-                    div(id = ixmldiv)
-                    {
-                        form(id      = useixml
-                             method  = post
-                             enctype = multipart/form-data
-                             action  = useixml?light)
-                        {
-                            input(id    = how
-                                  type  = hidden
-                                  name  = how
-                                  value = to-xmq)
-                            div(class = 'demo split')
-                            {
-                                div {
-                                    label(class = label
-                                          for   = grammar) {
-                                        b = grammar.ixml
-                                        'editable'
-                                    }
-                                    textarea(id         = grammar
-                                             name       = grammar
-                                             spellcheck = false) = "S = S, '+', M | M.
-                                                                    M = M, '*', T | T.
-                                                                    T = [N]+."
-                                }
-                                div {
-                                    label(class = label
-                                          for   = content) {
-                                        b = input.txt
-                                        'editable'
-                                    }
-                                    textarea(id         = content
-                                             name       = content
-                                             spellcheck = false) = "1+2*3"
-                                }
-                            }
-                        }
-                        div(class = buttons)
-                        {
-                            button(type    = button
-                                   class   = 'btn primary'
-                                   onclick = "siteParse('to-xmq');") = 'Parse to XMQ'
-                            button(type    = button
-                                   class   = 'btn primary'
-                                   onclick = "siteParse('to-xml');") = 'Parse to XML'
-                            button(type    = button
-                                   class   = 'btn primary'
-                                   onclick = "siteParse('to-json');") = 'Parse to JSON'
-                            button(type    = button
-                                   class   = btn
-                                   title   = 'Show the parse tree'
-                                   onclick = "siteParse('trace-parse');") = 'Trace xml parse'
-                        }
+                        'The pages use the npm package libxmq, see '
+                        a(href = typescript-api.html) = 'its TypeScript api'
+                        '.'
                     }
                 }
             }

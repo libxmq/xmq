@@ -145,7 +145,7 @@ returns, so C cleans up first.
 
 More examples, ports of the C examples, are in
 [examples/libxmq](https://github.com/libxmq/xmq/tree/master/examples/libxmq), and the
-[converter](https://libxmq.org/converter.html) of the web site uses this package in the
+[playground](https://libxmq.org/playground.html) of the web site uses this package in the
 browser.
 
 Parse xml and print it as json:

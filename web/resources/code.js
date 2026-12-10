@@ -140,24 +140,6 @@ function siteCycleTheme()
     siteApplyTheme();
 }
 
-// Server side renderings (upload and ixml) use the current light/dark scheme.
-function siteSubmit(form)
-{
-    form.action = form.action.replace(/\?(light|dark)$/, "") + "?" + siteEffectiveTheme();
-    form.submit();
-}
-
-function siteUpload()
-{
-    document.getElementById("uploadFile").click();
-}
-
-function siteParse(how)
-{
-    document.getElementById("how").value = how;
-    siteSubmit(document.getElementById("useixml"));
-}
-
 // Open the details element that contains (or is) the target of the url hash.
 function siteOpenHash()
 {

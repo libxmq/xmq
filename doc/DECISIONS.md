@@ -500,3 +500,9 @@ global and parse options; xmqj generates the C and Java tables, committed and ch
 The full help of every command is in xmqcommands.xmq; :help prints it with a generated usage.
 :complete --line --point does bash completion, :commands parses the embedded registry, and a
 test checks that doc/xmq.1 names every command and option of the registry.
+
+## D102 2026-12-10 The playground is three pages that load libxmq when they open
+
+playground.html links to playground_convert, _ixml and _xsl, which share resources/playground.js
+and the wasm libxmq; the old libxmq-lite and server side playground and converter.html are gone.
+libxmq is downloaded when a page opens (no button), the browser cache keeps it between pages.

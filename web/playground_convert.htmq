@@ -1,0 +1,128 @@
+!DOCTYPE = html
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · playground · convert'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'Convert xml, html, json, yaml and xmq into each other in your browser with libxmq compiled to WebAssembly.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+        // The npm package libxmq (the C libxmq as wasm), served at libxmq/ (build_web.sh copies it).
+        script(type = importmap) = '{ "imports": { "libxmq": "./libxmq/esm/index.js" } }'
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            section(id    = play
+                    class = 'band alt play')
+            {
+                div(class = wrap)
+                {
+                    h2 = 'Convert xml, html, json, yaml and xmq'
+                    p(class = lead) = 'Type or paste a document on the left, it is converted on the right as you type.
+                                       The same as xmq car.xml :to-json on the command line.'
+                    div(class = buttons)
+                    {
+                        label {
+                            'From '
+                            select(id = from) {
+                                option(value = DETECT) = detect
+                                option(value = XMQ) = xmq
+                                option(value = HTMQ) = htmq
+                                option(value = XML) = xml
+                                option(value = HTML) = html
+                                option(value = JSON) = json
+                                option(value = YAML) = yaml
+                            }
+                        }
+                        label {
+                            ' to '
+                            select(id = to) {
+                                option(value = XMQ) = xmq
+                                option(value = HTMQ) = htmq
+                                option(value = XML) = xml
+                                option(value = HTML) = html
+                                option(value = JSON) = json
+                                option(value = YAML) = yaml
+                                option(value = CLINES) = clines
+                                option(value = TEXT) = text
+                            }
+                        }
+                        label {
+                            input(id   = compact
+                                  type = checkbox)
+                            ' compact'
+                        }
+                    }
+                    div(class = 'demo split')
+                    {
+                        div {
+                            label(class = label
+                                  for   = input) {
+                                b = input
+                                'editable'
+                            }
+                            textarea(id         = input
+                                     spellcheck = false
+                                     rows       = 16) = '<?xml version="1.0" encoding="UTF-8"?>
+                                                        <!-- A car. -->
+                                                        <car id="1">
+                                                            <model>Volvo</model>
+                                                            <year>1999</year>
+                                                            <owners>
+                                                                <name>Anna Andersson</name>
+                                                                <name>Bertil Berg</name>
+                                                            </owners>
+                                                            <note>Very &amp; fast</note>
+                                                        </car>'
+                        }
+                        div {
+                            label(class = label
+                                  for   = output) {
+                                b(id = outname) = output.xmq
+                                'as you type'
+                            }
+                            div(id = output) = ''
+                        }
+                    }
+                    p {
+                        'This page runs the C libxmq compiled to WebAssembly in your browser, the same parsers
+                         and printers as the xmq command line. It is downloaded when the page opens (1.3 MB,
+                         about 0.5 MB compressed) and cached by the browser. Nothing is sent to the server. Back to the '
+                        a(href = playground.html) = playground
+                        '.'
+                    }
+                    script(type = module) = '''import { playground } from "./resources/playground.js";
+                                               
+                                               const $ = (id) => document.getElementById(id);
+                                               playground((r) => r.parse($("input").value, $("from").value, "input"), ["input", "from"]);'''
+                }
+            }
+        }
+        footer {
+            div(class = wrap)
+            {
+                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
+                p = ( 'Last updated '
+                      &DATE; )
+            }
+        }
+    }
+}

@@ -168,45 +168,33 @@ $XMQ web/index.htmq \
      :replace-entity XSD_EXAMPLE_XSD --with-text-file=web/resources/xsd_example.xsd \
      :to-html > build/web/index.html
 
-# The playground: libxmq-lite in the browser, the upload and the ixml parse. The
-# page loads the package (make libxmq_lite) from libxmq-lite/.
-$XMQ web/playground.htmq \
-     :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
-     :to-html > build/web/playground.html
-
 # The page of the namespace https://libxmq.org/ns, as ns/index.html so that the uri works.
 mkdir -p build/web/ns
 $XMQ web/ns.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
      :replace-entity DATE "$TODAY" \
      :to-html > build/web/ns/index.html
-if [ ! -f build/libxmq_lite/package/esm/index.js ]
-then
-    echo "build/libxmq_lite/package not found, run make libxmq_lite."
-    exit 1
-fi
-rm -rf build/web/libxmq-lite
-mkdir -p build/web/libxmq-lite
-mkdir -p build/web/libxmq-lite/esm
-cp build/libxmq_lite/package/esm/*.js build/web/libxmq-lite/esm/
-cp build/libxmq_lite/package/LICENSE build/libxmq_lite/package/package.json build/web/libxmq-lite/
 
-# The converter: the C libxmq as wasm (the npm package libxmq, make libxmq_wasm, which
-# needs emscripten) in the browser, loaded from libxmq/. Without the package the page is
-# still built but cannot load, so warn.
-$XMQ web/converter.htmq \
-     :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
-     :to-html > build/web/converter.html
-rm -rf build/web/libxmq
+# The playground: playground.html links to the pages that run the C libxmq as wasm (the
+# npm package libxmq, make libxmq_wasm, which needs emscripten) in the browser, loaded
+# from libxmq/ by resources/playground.js. Without the package the pages are still built
+# but cannot load, so warn.
+cp web/resources/playground.js build/web/resources
+for page in playground playground_convert playground_ixml playground_xsl
+do
+    $XMQ web/$page.htmq \
+         :replace-entity NAV --with-file=web/resources/nav.htmq \
+         :replace-entity DATE "$TODAY" \
+         :to-html > build/web/$page.html
+done
+rm -rf build/web/libxmq build/web/libxmq-lite build/web/converter.html
 if [ -f build/libxmq_wasm/package/esm/index.js ]
 then
     mkdir -p build/web/libxmq/esm
     cp build/libxmq_wasm/package/esm/*.js build/web/libxmq/esm/
     cp build/libxmq_wasm/package/libxmq.wasm build/libxmq_wasm/package/LICENSE build/libxmq_wasm/package/package.json build/web/libxmq/
 else
-    echo "WARNING: build/libxmq_wasm/package not found, converter.html cannot load libxmq, run make libxmq_wasm."
+    echo "WARNING: build/libxmq_wasm/package not found, the playground cannot load libxmq, run make libxmq_wasm."
 fi
 
 mkdir -p build/web/ixml

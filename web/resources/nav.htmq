@@ -7,7 +7,6 @@ nav(class      = wrap
         'mq'
     }
     a(href = playground.html) = Playground
-    a(href = converter.html) = Converter
     a(href = 'index.html#examples') = Examples
     a(href = library.html) = Library
     a(href = c-api.html) = 'C api'
