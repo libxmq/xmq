@@ -650,7 +650,7 @@ enable_address_randomization:
 
 clean:
 	@echo "Removing release, debug, asan, gtkdoc build dirs."
-	@for x in $(BUILDDIRS); do echo; rm -rf $${x}release $${x}debug $${x}asan $${x}fuzz $${x}generated_autocomplete.h; done
+	@for x in $(BUILDDIRS); do echo; rm -rf $${x}release $${x}debug $${x}asan $${x}fuzz; done
 	@rm -rf build/gtkdoc
 	@rm -rf xmq_browsing*
 	@rm -f build/xmqj

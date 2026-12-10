@@ -106,10 +106,6 @@ POSIX_SUFFIX:=
 
 EXTRA_LIBS := $($(PLATFORM)_LIBS)
 
-$(OUTPUT_ROOT)/generated_autocomplete.h: $(SRC_ROOT)/scripts/autocompletion_for_xmq.sh
-	echo Generating autocomplete include.
-	cat $< | sed 's/\\/\\\\/g' | sed 's/\"/\\\"/g' | sed 's/^\(.*\)$$/"\1\\n"/g'> $@
-
 $(OUTPUT_ROOT)/generated_filetypes.h: $(SRC_ROOT)/scripts/filetypes.inc
 	echo Generating filetypes include.
 	echo '#define LIST_OF_SUFFIXES \\' > $@
@@ -126,7 +122,6 @@ ifeq ($(PLATFORM),WINAPI)
 LDFLAGS += -Wl,--stack,8388608
 endif
 
-$(OUTPUT_ROOT)/$(TYPE)/xmq_genautocomp.o: $(OUTPUT_ROOT)/generated_autocomplete.h
 $(OUTPUT_ROOT)/$(TYPE)/fileinfo.o: $(OUTPUT_ROOT)/generated_filetypes.h
 
 $(OUTPUT_ROOT)/$(TYPE)/%.o: $(SRC_ROOT)/src/main/c/%.c $(PARTS_SOURCES)
@@ -221,7 +216,6 @@ ifeq ($(CLEAN),clean)
 # Clean!
 release debug asan fuzz:
 	rm -f $(OUTPUT_ROOT)/$(TYPE)/*
-	rm -f $(OUTPUT_ROOT)/$(TYPE)/generated_autocomplete.h
 	rm -f $(OUTPUT_ROOT)/$(TYPE)/generated_filetypes.h
 else
 # Build!

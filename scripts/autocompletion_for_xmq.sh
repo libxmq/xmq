@@ -1,6 +1,11 @@
 # libxmq - Copyright (C) 2023-2026 Fredrik Öhrström (spdx: MIT)
-# Bash completion for xmq, source this file in ~/.bashrc:
+# Bash completion for xmq. make install (or make install_user, into ~/.local) installs it
+# as share/bash-completion/completions/xmq, where the bash-completion package loads it the
+# first time xmq is completed, so nothing is needed in ~/.bashrc. Without bash-completion,
+# or to use it from the source tree, source it in ~/.bashrc:
 #   source /path/to/xmq/scripts/autocompletion_for_xmq.sh
+# xmqj is completed too, but when the file is loaded by bash-completion only after xmq
+# has been completed once.
 #
 # The words come from xmq itself (xmq :complete), which knows the commands and the
 # options of every command from its command registry: a word that starts with a colon
