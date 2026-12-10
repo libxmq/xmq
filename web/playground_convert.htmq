@@ -97,13 +97,5 @@ html(lang = en)
                 }
             }
         }
-        footer {
-            div(class = wrap)
-            {
-                p = 'XMQ and libxmq by Fredrik Öhrström · oehrstroem@gmail.com · MIT licensed'
-                p = ( 'Last updated '
-                      &DATE; )
-            }
-        }
     }
 }

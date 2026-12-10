@@ -127,7 +127,6 @@ example crazy.xml
 
 $XMQ web/index.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :replace-entity SHIPORDER_XML --with-text-file=web/resources/shiporder.xml \
      :replace-entity SHIPORDER_XMQ --with-file=build/rendered_shiporder_xmq.xml \
      :replace-entity WEBCONFIG_JSON --with-text-file=build/web/resources/webconfig.json \
@@ -137,19 +136,16 @@ $XMQ web/index.htmq \
 # The command line page, the xmq cookbook.
 $XMQ web/xmqcli.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :to-html > build/web/xmqcli.html
 
 # The examples page, real world files rendered as xmq (made by example above).
 $XMQ web/examples.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :to-html > build/web/examples.html
 
 # The learn page, the examples of xmq that used to be the Learn section of the index.
 $XMQ web/learn.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :replace-entity SHIPORDER_XML --with-text-file=web/resources/shiporder.xml \
      :replace-entity SHIPORDER_XMQ --with-file=build/rendered_shiporder_xmq.xml \
      :replace-entity SHIPORDER_JSON --with-text-file=build/web/resources/shiporder.json \
@@ -192,7 +188,6 @@ $XMQ web/learn.htmq \
 mkdir -p build/web/ns
 $XMQ web/ns.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :to-html > build/web/ns/index.html
 
 # The playground: playground.html links to the pages that run the C libxmq as wasm (the
@@ -204,7 +199,6 @@ for page in playground playground_convert playground_ixml playground_xsl
 do
     $XMQ web/$page.htmq \
          :replace-entity NAV --with-file=web/resources/nav.htmq \
-         :replace-entity DATE "$TODAY" \
          :to-html > build/web/$page.html
 done
 rm -rf build/web/libxmq build/web/libxmq-lite build/web/converter.html
@@ -221,7 +215,6 @@ fi
 rm -rf build/web/ixml
 $XMQ web/ixml.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
-     :replace-entity DATE "$TODAY" \
      :to-html > build/web/ixml.html
 
 $XMQ web/resources/languages.xmq :transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlanguages.xslq :to-html > build/web/languages.html
