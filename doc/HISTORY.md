@@ -367,3 +367,8 @@ Commands start with a colon and one registry, xmqcommands.xmq, drives checking, 
 
 The return structs did not force a check of the status; now every fallible call returns an
 XMQStatus and gives its object through an out-parameter (D105, doc/C_API.md), also in wasm.
+
+## 2026-12-11: C23 attributes in lang/c
+
+lang/c v1d accepts [[nodiscard]], which gcc 15 gives for XMQ_NODISCARD; before, the %error
+recovery of it made the wasm build hang when it parsed xmq.h.

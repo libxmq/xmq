@@ -124,8 +124,12 @@ const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "siz
 
 function norm(t)
 {
-    // XMQ_NODISCARD is only a compiler warning, it does not change the type.
-    return t.replace(/\b_Bool\b/g, "bool").replace(/__attribute__\s*(\(\(\s*)?warn_unused_result(\s*\)\))?/g, "").trim();
+    // XMQ_NODISCARD is only a compiler warning, it does not change the type: gcc gives
+    // __attribute__((warn_unused_result)), C23 (the default of gcc 15) [[nodiscard]].
+    return t.replace(/\b_Bool\b/g, "bool")
+        .replace(/__attribute__\s*(\(\(\s*)?warn_unused_result(\s*\)\))?/g, "")
+        .replace(/(\[\[\s*)?\bnodiscard\b(\s*\]\])?/g, "")
+        .trim();
 }
 
 // The doc of a parameter, from the @param lines of the doc comment.

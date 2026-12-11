@@ -1,0 +1,161 @@
+translation_unit {
+    comment = ' C23 attributes, eg [[nodiscard]] from XMQ_NODISCARD with gcc 15. '
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                storage_class_specifier {
+                    TYPEDEF = typedef
+                }
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = S
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                attribute {
+                    attrlist = nodiscard
+                }
+                type_identifier {
+                    IDENTIFIER = S
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        direct_declarator {
+                            IDENTIFIER = f
+                        }
+                        function_suffix {
+                            parameter_type_list {
+                                parameter_list {
+                                    parameter_declaration {
+                                        declaration_specifiers {
+                                            type_specifier_basic {
+                                                INT = int
+                                            }
+                                        }
+                                        declarator {
+                                            pointer {
+                                                ASTERISK = *
+                                                ASTERISK = *
+                                            }
+                                            direct_declarator {
+                                                IDENTIFIER = x
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                attribute {
+                    attrlist = 'deprecated("use g[0]"), gnu::cold'
+                }
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        direct_declarator {
+                            IDENTIFIER = g
+                        }
+                        function_suffix {
+                            parameter_type_list {
+                                parameter_list {
+                                    parameter_declaration {
+                                        declaration_specifiers {
+                                            type_specifier_basic {
+                                                VOID = void
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = h
+                    }
+                    attribute {
+                        attrlist = maybe_unused
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                attribute {
+                    ATTRIBUTE = __attribute__
+                    attrpar   = warn_unused_result
+                }
+                type_identifier {
+                    IDENTIFIER = S
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        direct_declarator {
+                            IDENTIFIER = k
+                        }
+                        function_suffix {
+                            parameter_type_list {
+                                parameter_list {
+                                    parameter_declaration {
+                                        declaration_specifiers {
+                                            type_specifier_basic {
+                                                INT = int
+                                            }
+                                        }
+                                        declarator {
+                                            pointer {
+                                                ASTERISK = *
+                                            }
+                                            direct_declarator {
+                                                IDENTIFIER = b
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

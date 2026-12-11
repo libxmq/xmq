@@ -1,4 +1,4 @@
-{ v1c A C grammar written in IXML.
+{ v1d A C grammar written in IXML.
 
 Copyright (c) 2024-2026 Fredrik Öhrström libxmq (spdx: MIT)
 
@@ -41,6 +41,10 @@ Tokens use the not operator ! to implement maximal munch, e.g. an
 IDENTIFIER cannot be followed by another identifier character (!idchar) and
 the token + cannot be followed by + or =. Keywords cannot be identifiers
 (!keyword).
+
+An attribute is a gcc __attribute__((...)) or a C23 [[...]], eg [[nodiscard]]
+(gcc 15 defaults to C23). Both are accepted where an attribute can be, the
+content is the text of attrpar or attrlist.
 
 C is not context free, since x * y; is either a declaration or
 an expression depending on whether x is a typedef name. Some heuristics
@@ -451,10 +455,14 @@ function_suffix = LEFT_PAR, parameter_type_list?, RIGHT_PAR.
 
 pointer = (ASTERISK, (type_qualifier | attribute)*)+.
 
-attribute = ATTRIBUTE, attrpar, ws.
+attribute = ATTRIBUTE, attrpar, ws
+          | -"[[", attrlist, -"]]", ws.
 asm = ASM, attrpar, ws.
 attrpar = -"(", (-achar | -attrpar)*, -")".
 -achar = ~["()"].
+attrlist = (-abchar | -attrsub)*.
+-attrsub = "[", (-abchar | -attrsub)*, "]".
+-abchar = ~["[]"].
 
 parameter_type_list
 	= parameter_list, (COMMA, ELLIPSIS)?

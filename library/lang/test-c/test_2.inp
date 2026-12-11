@@ -1,0 +1,6 @@
+/* C23 attributes, eg [[nodiscard]] from XMQ_NODISCARD with gcc 15. */
+typedef int S;
+[[nodiscard]] S f(int **x);
+[[deprecated("use g[0]"), gnu::cold]] int g(void);
+int h [[maybe_unused]];
+__attribute__((warn_unused_result)) S k(int *b);
