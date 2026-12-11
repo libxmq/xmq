@@ -107,6 +107,8 @@ Usage: make [target] [linux64|winapi64|arm32] [VAR=value...]
 
 Build:
   release             Build the release xmq, libxmq.a, libxmq.so and testinternals (the default).
+  xmq                 Build only the release command line xmq.
+  libxmq              Build only the release library libxmq.a and libxmq.so.
   all                 Build everything, one after the other: release, dist, xmqj (and the maven
                       package), xmqjs and xmq_node_package, libxmq_wasm and libxmq_lite_package
                       (needs emcc, npm and maven). Not the documentation.
@@ -266,6 +268,14 @@ release:
 	@echo Building release for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
+
+# Only the C command line xmq, or only the C library libxmq.a and libxmq.so, of the release.
+xmq:
+	@for x in $(BUILDDIRS); do echo; echo Bulding xmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_xmq ; done
+	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
+
+libxmq:
+	@for x in $(BUILDDIRS); do echo; echo Bulding libxmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_libxmq ; done
 
 debug:
 	@echo Building debug for $(words $(BUILDDIRS)) host\(s\).
@@ -732,7 +742,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all all_doc release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
+.PHONY: all all_doc release xmq libxmq debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi
