@@ -53,6 +53,7 @@ final class XMQCliCommands
         new Option("ixml-engine", null, null, "ENGINE", false, "Use an external ixml engine."),
         new Option("ixml-all-parses", null, null, null, false, "Print all parses of an ambiguous input."),
         new Option("ixml-fail-silent", null, null, null, false, "Do not print the failure document of a failed ixml parse."),
+        new Option("ixml-recover", null, null, null, false, "Recover from a failed ixml parse with the %error rules of the grammar."),
         new Option("traceixml", null, null, "FILE", false, "Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br."),
         new Option("complete", null, null, null, false, "Print the completions of an incomplete ixml input."),
     };
@@ -482,6 +483,7 @@ final class XMQCliCommands
         + "        option(name=ixml-engine value=ENGINE help='Use an external ixml engine.')\n"
         + "        option(name=ixml-all-parses help='Print all parses of an ambiguous input.')\n"
         + "        option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')\n"
+        + "        option(name=ixml-recover help='Recover from a failed ixml parse with the %error rules of the grammar.')\n"
         + "        option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.')\n"
         + "        option(name=complete help='Print the completions of an incomplete ixml input.')\n"
         + "    }\n"

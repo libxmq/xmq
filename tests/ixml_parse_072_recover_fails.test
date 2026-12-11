@@ -19,7 +19,7 @@ ixml(ixml:state = failed
     expected(rule = num) = "['0'-'9']"
 }
 END
-ARGS=
+ARGS=--ixml-recover
 CMDS=:to-xmq
 EXIT=1
 ONLY_INTERNAL_ENGINE=true

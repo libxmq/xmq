@@ -7535,7 +7535,7 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
     run->at_end_data = NULL;
 
     bool recovered = false;
-    if (rc && run->failure && state->ixml_has_error_rules)
+    if (rc && run->failure && state->ixml_has_error_rules && (flags & XMQ_FLAG_IXML_TRY_TO_RECOVER))
     {
         // Parse again where %error matches the skipped text, each skipped character costs 1,
         // so the cheapest tree skips the least. Keep the first failure document, its message

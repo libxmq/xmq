@@ -523,3 +523,8 @@ reader reads such keys back, and a top level mapping with one key becomes the ro
 Like sqlite (doc/C_API.md): no XMQReturn* structs, xmqOf(s, &doc), xmqSelect(doc, xpath, &sel),
 the xmqParse* functions return the status too; the allocating ones are XMQ_NODISCARD, the old api
 is removed at once. Java keeps exceptions, wasm returns { status, value } for an out-parameter.
+
+## D106 2026-12-11 %error recovers only with --ixml-recover
+
+Changes D97: a grammar with %error recovers from a failed parse only with --ixml-recover (also on
+:parse), XMQ_FLAG_IXML_TRY_TO_RECOVER in C and wasm; without it %error matches nothing.

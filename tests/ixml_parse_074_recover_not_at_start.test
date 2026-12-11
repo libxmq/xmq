@@ -16,7 +16,7 @@ s(ixml:state = recovered
     xmq:error(xmlns:xmq = https://libxmq.org/ns) = '"'
 }
 END
-ARGS=
+ARGS=--ixml-recover
 CMDS=:to-xmq
 EXIT=0
 ONLY_INTERNAL_ENGINE=true

@@ -225,7 +225,8 @@ typedef enum
     XMQ_FLAG_NOMERGE = 8,
     /** When ixml parse is ambiguous generate all parses. */
     XMQ_FLAG_IXML_ALL_PARSES = 16,
-    /** Ignored, kept for compatibility: a grammar with %error always recovers from a failed parse. */
+    /** Recover from a failed ixml parse with the %error rules of the grammar (D106): parse again
+        where %error skips as few characters as possible. Without it %error never matches. */
     XMQ_FLAG_IXML_TRY_TO_RECOVER = 32,
     /** If the ixml parse fails generate an empty document and no errors. */
     XMQ_FLAG_IXML_FAIL_SILENT = 64,

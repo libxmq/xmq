@@ -372,3 +372,7 @@ XMQStatus and gives its object through an out-parameter (D105, doc/C_API.md), al
 
 lang/c v1d accepts [[nodiscard]], which gcc 15 gives for XMQ_NODISCARD; before, the %error
 recovery of it made the wasm build hang when it parsed xmq.h.
+
+## 2026-12-11: ixml error recovery only when asked for
+
+%error recovers from a failed parse only with --ixml-recover, or XMQ_FLAG_IXML_TRY_TO_RECOVER (D106).

@@ -200,6 +200,10 @@ num = ["0"-"9"]+.
 
 * The normal parse ignores `%error`, it matches nothing. A correct input is parsed as
   if the alternatives with `%error` were not there, and costs nothing extra.
+* Recovery is only tried when asked for, with `--ixml-recover` (eg
+  `xmq :parse --ixml=prog.ixml --ixml-recover prog.txt`), or the flag
+  `XMQ_FLAG_IXML_TRY_TO_RECOVER` of `xmqParseBufferWithIXML`. Without it a failed parse
+  gives the failure document, as if the grammar had no `%error`.
 * If the normal parse fails and the grammar uses `%error`, the input is parsed
   again. Now `%error` matches one or more characters, each skipped character costs 2
   and each `%error` 1 more (like `=<`). So the tree that skips the fewest characters is

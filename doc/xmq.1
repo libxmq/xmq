@@ -127,6 +127,12 @@ Report all parses matched by the ixml grammar, not just the first.
 Do not warn if an ixml parse fails.
 
 .TP
+.BR \-\-ixml-recover
+Recover from a failed ixml parse with the %error rules of the grammar: the input is
+parsed again where %error skips as few characters as possible, the skipped text becomes
+xmq:error. Without it %error matches nothing.
+
+.TP
 .BR \-\-traceixml=FILE|terminal|br
 Write a trace of the ixml parse to FILE: the grammar rules, the input tokens,
 every Earley item and the nodes added to the tree, in the order the tree is built,

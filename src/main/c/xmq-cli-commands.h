@@ -84,10 +84,11 @@ static const XMQCliOptionDef xmq_cli_parse_options[] = {
     { "ixml-engine", NULL, NULL, "ENGINE", false, "Use an external ixml engine." },
     { "ixml-all-parses", NULL, NULL, NULL, false, "Print all parses of an ambiguous input." },
     { "ixml-fail-silent", NULL, NULL, NULL, false, "Do not print the failure document of a failed ixml parse." },
+    { "ixml-recover", NULL, NULL, NULL, false, "Recover from a failed ixml parse with the %error rules of the grammar." },
     { "traceixml", NULL, NULL, "FILE", false, "Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br." },
     { "complete", NULL, NULL, NULL, false, "Print the completions of an incomplete ixml input." },
 };
-#define XMQ_CLI_NUM_PARSE_OPTIONS 18
+#define XMQ_CLI_NUM_PARSE_OPTIONS 19
 
 static const XMQCliArgumentDef xmq_cli_args_help[] = {
     { "command", "command", true },
@@ -528,6 +529,7 @@ static const char *xmq_cli_registry =
     "        option(name=ixml-engine value=ENGINE help='Use an external ixml engine.')\n"
     "        option(name=ixml-all-parses help='Print all parses of an ambiguous input.')\n"
     "        option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')\n"
+    "        option(name=ixml-recover help='Recover from a failed ixml parse with the %error rules of the grammar.')\n"
     "        option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.')\n"
     "        option(name=complete help='Print the completions of an incomplete ixml input.')\n"
     "    }\n"

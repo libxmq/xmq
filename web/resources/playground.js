@@ -66,12 +66,13 @@ class Run
     /**
      * Parse the text with the ixml grammar. When the text does not match the grammar the
      * result is, as on the command line, a document with ixml:state="failed" that says why.
+     * A grammar with %error recovers (like xmq --ixml-recover), so that it can be tried here.
      */
     parseIXML(text, grammarText)
     {
         const grammar = this.parse(grammarText, "IXML", "grammar.ixml");
         const doc = this.newDoc("input");
-        if (this.x.xmqParseBufferWithIXML(doc, text, grammar, 0) !== this.x.XMQ_OK)
+        if (this.x.xmqParseBufferWithIXML(doc, text, grammar, this.x.XMQ_FLAG_IXML_TRY_TO_RECOVER) !== this.x.XMQ_OK)
         {
             const e = this.x.xmqDocError(doc);
             if (e) throw new Error(e);

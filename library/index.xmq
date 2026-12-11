@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-11T20:02:41Z)
+library(created = 2026-12-11T19:41:49Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -239,27 +239,27 @@ library(created = 2026-12-11T20:02:41Z)
          summary     = 'The ixml grammar for ixml, from the ixml specification.'
          description = 'The ixml grammar for ixml, from the ixml specification.')
     file(path        = core/ixmlnotcost.ixml
-         size        = 3150
-         sha256      = 45451e9f1422df1bc862327bc023b31401977f1b45cf3ac913f2e784620cec79
-         mtime       = 2026-12-11T20:02:41Z
-         version     = 1c
+         size        = 3143
+         sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
+         mtime       = 2026-12-11T19:41:49Z
+         version     = 1d
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-                        renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
+                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1.ixml
-         size        = 3150
-         sha256      = 45451e9f1422df1bc862327bc023b31401977f1b45cf3ac913f2e784620cec79
-         mtime       = 2026-12-11T20:02:41Z
-         version     = 1c
+         size        = 3143
+         sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
+         mtime       = 2026-12-11T19:41:49Z
+         version     = 1d
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-                        renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
+                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
@@ -299,6 +299,19 @@ library(created = 2026-12-11T20:02:41Z)
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
                         renaming name>alias and %error, the text skipped by xmq --ixml-try-to-recover. Comments are kept as comment elements, so that they can
+                        be deleted, eg to compare two versions of a grammar ignoring changes in the
+                        comments:
+                          xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
+                        Based on the ixml grammar for ixml from the ixml specification.')
+    file(path        = core/ixmlnotcost_v1d.ixml
+         size        = 3143
+         sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
+         mtime       = 2026-12-11T19:41:49Z
+         version     = 1d
+         summary     = 'The ixml grammar for ixml with the xmq extensions.'
+         description = 'The ixml grammar for ixml with the xmq extensions.
+                        The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
@@ -1483,7 +1496,7 @@ library(created = 2026-12-11T20:02:41Z)
     file(path        = lang/c.ixml
          size        = 20912
          sha256      = 4a9a9e693455be50a71f2feb00c29970074d26cc88b69adb4e3eb59dce259f89
-         mtime       = 2026-12-11T19:41:53Z
+         mtime       = 2026-12-11T19:33:19Z
          version     = 1d
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1553,7 +1566,7 @@ library(created = 2026-12-11T20:02:41Z)
     file(path        = lang/c_v1.ixml
          size        = 20912
          sha256      = 4a9a9e693455be50a71f2feb00c29970074d26cc88b69adb4e3eb59dce259f89
-         mtime       = 2026-12-11T19:41:53Z
+         mtime       = 2026-12-11T19:38:24Z
          version     = 1d
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -4759,5 +4772,5 @@ library(created = 2026-12-11T20:02:41Z)
     file(path        = xmq-utils/xmqcommands.xmq
          size        = 29983
          sha256      = 62fc2b9369dedba08b783dca9ccecfc9ad5def1c7f7f4e6c5fa866beefa4c094
-         mtime       = 2026-12-11T19:41:53Z)
+         mtime       = 2026-12-11T19:40:14Z)
 }

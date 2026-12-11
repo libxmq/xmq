@@ -94,6 +94,8 @@ final class Cli
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
+    // --ixml-recover: recover from a failed parse with the %error rules of the grammar.
+    boolean ixml_recover;
     boolean check_cli;       // --check-cli, stop after the command line is checked and prepared.
     /** --default-element-namespace=URI, null when not given (D95, D96). */
     String default_element_namespace;
@@ -325,6 +327,7 @@ final class Cli
              "ixml-all-parses" -> { }
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
+        case "ixml-recover" -> ixml_recover = true;
         case "traceixml" -> {
             if (value == null) throw fail("xmq: --traceixml needs a file name, eg --traceixml=trace.xmq");
             ixml_trace_file = value;
@@ -931,7 +934,7 @@ final class Cli
             XmlDocument d = ixml.parseInputOrFailure(content, ixml_fail_silent);
             if (IXMLAnalyzer.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
             {
-                XmlDocument recovered = recover(content);
+                XmlDocument recovered = ixml_recover ? recover(content) : null;
                 if (recovered != null) return recovered;
                 ixml_failed = true;
             }

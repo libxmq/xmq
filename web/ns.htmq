@@ -68,8 +68,9 @@ xmq:element(name = a:b) {...}  the element renamed to a:b'''
                 div(class = wrap)
                 {
                     h2 = 'ixml error recovery'
-                    p = 'An ixml grammar can use the extension %error. When the input does not parse,
-                         xmq parses it again where %error skips as few characters as possible. The
+                    p = 'An ixml grammar can use the extension %error. When the input does not parse
+                         and --ixml-recover is given, xmq parses it again where %error skips as few
+                         characters as possible. The
                          skipped text becomes the element xmq:error, or the attribute xmq:error when
                          written @%error, and the root gets ixml:state="recovered".'
                     pre(class = cook) = '''prog = stmt*.
