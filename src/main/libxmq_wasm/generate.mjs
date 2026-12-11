@@ -13,7 +13,9 @@
 //   start, stop           one buffer parameter: a string (UTF-8) or an Uint8Array
 //   text, len             one string parameter
 //   XMQDoc * etc          a handle, see runtime.ts
-//   XMQReturnDoc etc      an object { status, doc }
+//   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { status, doc } (D105): a trailing
+//                         out-parameter of a handle or a char ** becomes a field of the result,
+//                         named after its type (doc, node, attr, selection, xslt, xsd, string)
 //   char **, size_t *, XMQNode **  an XMQOut { value } that receives the value
 //   callback, user_data   a javascript function and any javascript value
 //   int64_t               bigint
@@ -100,21 +102,25 @@ for (const e of api.enums)
     enumDocs.set(e.name, typeof e.doc === "string" ? e.doc : "");
 }
 
-const STRUCT_RETURNS = {
-    XMQReturnDoc: { size: 8, field: "doc", type: "XMQDoc" },
-    XMQReturnNode: { size: 8, field: "node", type: "XMQNode" },
-    XMQReturnAttr: { size: 8, field: "attr", type: "XMQAttr" },
-    XMQReturnXslt: { size: 8, field: "xslt", type: "XMQXslt" },
-    XMQReturnXsd: { size: 8, field: "xsd", type: "XMQXsd" },
+// The results of a function that returns an XMQStatus and gives its value through a trailing
+// out-parameter (D105), by the type of the out-parameter.
+const OUT_RETURNS = {
+    "XMQDoc * *": { name: "XMQReturnDoc", field: "doc", type: "XMQDoc" },
+    "XMQNode * *": { name: "XMQReturnNode", field: "node", type: "XMQNode" },
+    "XMQAttr * *": { name: "XMQReturnAttr", field: "attr", type: "XMQAttr" },
+    "XMQSelection * *": { name: "XMQReturnSelection", field: "selection", type: "XMQSelection" },
+    "XMQXslt * *": { name: "XMQReturnXslt", field: "xslt", type: "XMQXslt" },
+    "XMQXsd * *": { name: "XMQReturnXsd", field: "xsd", type: "XMQXsd" },
     // A string that the caller frees: it is copied into javascript and freed.
-    XMQReturnString: { size: 8, field: "string", type: "string" },
+    "char * *": { name: "XMQReturnString", field: "string", type: "string" },
 };
 
 const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "size_t": "number" };
 
 function norm(t)
 {
-    return t.replace(/\b_Bool\b/g, "bool").trim();
+    // XMQ_NODISCARD is only a compiler warning, it does not change the type.
+    return t.replace(/\b_Bool\b/g, "bool").replace(/__attribute__\s*(\(\(\s*)?warn_unused_result(\s*\)\))?/g, "").trim();
 }
 
 // The doc of a parameter, from the @param lines of the doc comment.
@@ -169,6 +175,12 @@ function wrap(f)
     let usesAlloc = false;
     const handleArgs = []; // [name, type] of the handle parameters
     let sret = null;
+
+    // A trailing out-parameter of a function that returns a status is the value of the result.
+    const last = params[params.length - 1];
+    const outRet = ret === "XMQStatus" && last && OUT_RETURNS[last.type] ? OUT_RETURNS[last.type] : null;
+    const outParam = outRet ? params.pop() : null;
+    if (outParam) rename(f, outParam.name, null);
 
     if (FREE_FUNCTIONS.has(f.name))
     {
@@ -395,7 +407,7 @@ function wrap(f)
         jsRet = "bigint";
         result = "BigInt(r)";
     }
-    else if (enums.has(ret))
+    else if (enums.has(ret) && !outRet)
     {
         jsRet = ret;
         result = "r as " + ret;
@@ -424,17 +436,16 @@ function wrap(f)
         if (OWNED[rh]) result = "owned(" + rh + ", r, " + resultDeps + ")";
         else result = "borrowed(" + rh + ", r, " + ownerExpr + ")";
     }
-    else if (STRUCT_RETURNS[ret])
+    else if (outRet)
     {
-        const s = STRUCT_RETURNS[ret];
-        jsRet = ret;
-        sret = s.size;
-        const value = s.type === "string"
-            ? "jstrFree(peekPtr(rp + 4))"
-            : OWNED[s.type]
-            ? "owned(" + s.type + ", peekPtr(rp + 4), " + resultDeps + ")"
-            : "borrowed(" + s.type + ", peekPtr(rp + 4), " + ownerExpr + ")";
-        result = "{ status: peek32(rp) as XMQStatus, " + s.field + ": " + value + " }";
+        jsRet = outRet.name;
+        const value = outRet.type === "string"
+            ? "jstrFree(peekPtr(op))"
+            : OWNED[outRet.type]
+            ? "owned(" + outRet.type + ", peekPtr(op), " + resultDeps + ")"
+            : "borrowed(" + outRet.type + ", peekPtr(op), " + ownerExpr + ")";
+        result = "{ status: r as XMQStatus, " + outRet.field + ": " + value + " }";
+        note(f, "The " + outParam.name + " of C is the " + outRet.field + " of the result.");
     }
     else if (ret === "XMQContentMark")
     {
@@ -456,16 +467,18 @@ function wrap(f)
         }
     }
 
+    if (outRet) usesAlloc = true;
     const body = [];
     body.push("const m = wasm();");
     if (usesAlloc || sret) body.push("const a: number[] = [];");
     const inner = [];
     inner.push(...pre);
     if (sret) inner.push("const rp = calloc(" + sret + ", a);");
-    const call = "m._" + f.name + "(" + [...(sret ? ["rp"] : []), ...args].join(", ") + ")";
+    if (outRet) inner.push("const op = calloc(4, a);");
+    const call = "m._" + f.name + "(" + [...(sret ? ["rp"] : []), ...args, ...(outRet ? ["op"] : [])].join(", ") + ")";
     inner.push((result !== null && !sret ? "const r = " : "") + call + ";");
     if (PRINTS.has(f.name)) inner.push("printed(" + handleArgs.map(([n]) => n).join(", ") + ");");
-    if (result !== null && sret === null)
+    if (result !== null && sret === null && !outRet)
     {
         if (post.some(s => s.includes("res."))) throw new Error("internal: res without a struct result");
         inner.push(...post);
@@ -597,13 +610,13 @@ for (const h of HANDLES)
     types.push("");
 }
 
-// The struct results.
+// The results of the functions with a trailing out-parameter.
 out.push("////////////////////////////////////////////////////////////////////////////////////////");
 out.push("// Results");
 out.push("");
-for (const [name, s] of Object.entries(STRUCT_RETURNS))
+for (const s of Object.values(OUT_RETURNS))
 {
-    out.push("export interface " + name + " { status: XMQStatus; " + s.field + ": " + s.type + " | null; }");
+    out.push("export interface " + s.name + " { status: XMQStatus; " + s.field + ": " + s.type + " | null; }");
 }
 out.push("");
 

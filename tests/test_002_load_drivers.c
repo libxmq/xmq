@@ -36,12 +36,10 @@ XMQProceed add_driver(XMQDoc *doc, XMQNode *driver, void *user_data)
 
 int main(int argc, char **argv)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
-    bool ok = xmqParseFile(doc, argv[1], "config", 0);
-    if (!ok) {
+    if (xmqParseFile(doc, argv[1], "config", 0) != XMQ_OK) {
         printf("Could not load file %s.\n", argv[1]);
         return 1;
     }
@@ -50,5 +48,5 @@ int main(int argc, char **argv)
 
     xmqFreeDoc(doc);
 
-    return ok ? 0 : 1;
+    return 0;
 }

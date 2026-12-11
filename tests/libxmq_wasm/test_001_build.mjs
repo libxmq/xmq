@@ -27,19 +27,18 @@ async function test(kind, create)
     check(kind + " exports", missing.length === 0, missing.join(" "));
     check(kind + " version", m.UTF8ToString(m._xmqVersion()) === version, m.UTF8ToString(m._xmqVersion()));
 
-    // XMQReturnDoc xmqOf(const char *s) returns a struct: wasm passes a pointer to the
-    // result (status at offset 0, doc at offset 4) as a hidden first argument.
+    // XMQStatus xmqOf(const char *s, XMQDoc **doc) returns the status and writes the
+    // document to the out-parameter.
     const of = (text) =>
     {
         const n = m.lengthBytesUTF8(text) + 1;
         const s = m._malloc(n);
         m.stringToUTF8(text, s, n);
-        const rd = m._malloc(8);
-        m._xmqOf(rd, s);
+        const dp = m._malloc(4);
+        const status = m._xmqOf(s, dp);
         m._free(s);
-        const status = m.getValue(rd, "i32");
-        const doc = m.getValue(rd + 4, "*");
-        m._free(rd);
+        const doc = m.getValue(dp, "*");
+        m._free(dp);
         return { status, doc };
     };
     let rd = of("car { model = Volvo }");

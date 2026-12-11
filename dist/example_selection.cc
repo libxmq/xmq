@@ -22,10 +22,11 @@ static int freed_selections = 0;
 class Selection
 {
 public:
-    Selection(XMQDoc *doc, const char *xpath) : sel_(xmqSelect(doc, xpath))
+    Selection(XMQDoc *doc, const char *xpath) : sel_(NULL)
     {
+        XMQStatus status = xmqSelect(doc, xpath, &sel_);
         if (!sel_) throw std::bad_alloc();
-        if (xmqSelectionStatus(sel_) != XMQ_OK)
+        if (status != XMQ_OK)
         {
             std::string e = xmqSelectionError(sel_);
             xmqFreeSelection(sel_);
@@ -64,11 +65,9 @@ static std::string title_of(XMQDoc *doc, XMQNode *book)
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) fail("no document");
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
     const char *xmq = "library { book { title = Dune } book { } book { title = Emma } }";
-    if (!xmqParseBufferWithType(doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0)) fail("parse");
+    if (xmqOf(xmq, &doc) != XMQ_OK) fail("parse");
 
     // The second book has no title, title_of throws inside the loop.
     std::vector<std::string> titles;

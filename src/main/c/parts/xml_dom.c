@@ -1672,11 +1672,12 @@ XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns)
     return XMQ_ERROR_BAD_VALUE;
 }
 
-XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns)
+XMQStatus xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
 {
+    if (attr) *attr = NULL;
     if (!element || element->kind != XML_DOM_ELEMENT || !name || !value)
     {
-        return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        return XMQ_ERROR_BAD_VALUE;
     }
 
     XmlNs *ans = NULL;
@@ -1691,17 +1692,20 @@ XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const 
     {
         char *prefix = NULL;
         const char *uri = xml_ns_split_puri(ns.uri, &prefix);
-        if (!uri) return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        if (!uri) return XMQ_ERROR_BAD_VALUE;
         ans = xml_ns_prep_ancestor(element, uri, prefix);
         free(prefix);
         break;
     }
     default:
         // You cannot use NS_HERE for an attribute.
-        return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        return XMQ_ERROR_BAD_VALUE;
     }
 
-    return (XMQReturnAttr){ XMQ_OK, xml_node_set_attr(element, name, ans, value) };
+    XMQAttr *a = xml_node_set_attr(element, name, ans, value);
+    if (!a) return XMQ_ERROR_OOM;
+    if (attr) *attr = a;
+    return XMQ_OK;
 }
 
 #endif // XML_DOM_MODULE

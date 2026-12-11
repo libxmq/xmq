@@ -5780,7 +5780,7 @@ static Xp3SeqType *xp3_signature_type(Xp3Ctx *c, const char *text)
     size_t len = strlen(text) + 32;
     char *expr = (char*)xp3_alloc(c, len);
     snprintf(expr, len, "() instance of %s", text);
-    XMQDoc *tree = xmqNewDoc().doc;
+    XMQDoc *tree = xmq_new_doc();
     if (c->num_var_trees == c->cap_var_trees)
     {
         XMQDoc **trees = (XMQDoc**)xp3_alloc(c, 2 * c->cap_var_trees * sizeof(XMQDoc*));
@@ -10012,7 +10012,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     memset(error, 0, sizeof(*error));
 
     Xp3SyntaxError se;
-    XMQDoc *tree = xmqNewDoc().doc;
+    XMQDoc *tree = xmq_new_doc();
     if (!xp3_parse_expression(tree, expr, NULL, &se))
     {
         xmqFreeDoc(tree);
@@ -10085,7 +10085,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         const Xp3Variable *var = &settings->variables[i];
         var_asts[i] = NULL;
         if (var->node) continue;
-        XMQDoc *vt = xmqNewDoc().doc;
+        XMQDoc *vt = xmq_new_doc();
         c->var_trees[c->num_var_trees++] = vt;
         if (!xp3_parse_expression(vt, var->select, NULL, &se))
         {

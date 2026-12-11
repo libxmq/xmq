@@ -8,8 +8,8 @@ Known bugs, limitations and deferred work, each with a minimal repro.
 with `%s`, which is undefined behaviour in C; glibc and emscripten print `(null)`:
 
 ```c
-XMQReturnDoc rd = xmqOf("car {");
-printf("%s", xmqDocError(rd.doc));   // (null):1:5: error: body is not closed ...
+XMQDoc *doc = NULL;
+if (xmqOf("car {", &doc) != XMQ_OK) printf("%s", xmqDocError(doc));   // (null):1:5: error: ...
 ```
 
 A document without a source name should get a name for the messages, eg `-` like
@@ -49,7 +49,8 @@ The doc of `xmqLineDoc` says "a compact single line xmq string, without any newl
 but the result ends with the final newline of the printer:
 
 ```c
-char *s = xmqLineDoc(xmqNewLineConfig(), xmqOf("a { b = 1 }").doc);   // "a{b=1}\n"
+XMQDoc *doc = NULL;
+if (xmqOf("a { b = 1 }", &doc) == XMQ_OK) s = xmqLineDoc(xmqNewLineConfig(), doc);   // "a{b=1}\n"
 ```
 
 Either drop the final newline (`xmqSetFinalNewline(settings, false)` in xmqLineDoc) or

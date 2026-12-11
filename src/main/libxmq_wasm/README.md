@@ -93,10 +93,10 @@ types of C become:
 | `int64_t` | bigint |
 | an enum | its constants with the C names, eg `XMQ_CONTENT_XML` |
 | `XMQDoc *`, `XMQNode *`... | a handle object, `null` for NULL |
-| `XMQReturnDoc` etc | an object `{ status, doc }` |
+| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `string`) |
 | `XMQNS` | `NS_NONE`, `NS_PARENT`, `NS_HERE(uri)`, `NS_ANCESTOR(uri)` |
 | `XMQAttrList` | `{ array: [{ name, value }, ...] }` |
-| `char **`, `size_t *`, `XMQNode **` out parameters | an object `{ value }` that receives the value |
+| other `char **`, `size_t *`, `XMQNode **` out parameters | an object `{ value }` that receives the value |
 | a callback and its `void *user_data` | a javascript function and any javascript value |
 | `XMQWriter` | `{ writer_state, write(writer_state, text) }` |
 
@@ -122,7 +122,7 @@ much C memory a handle holds.
 
 ```js
 {
-    using sel = xmqSelect(doc, "/car/*");
+    using sel = xmqSelect(doc, "/car/*").selection;
     const node = { value: null };
     while (xmqSelectionNext(sel, node)) console.log(xmqGetName(node.value));
 }   // the selection is freed here
@@ -154,11 +154,11 @@ Parse xml and print it as json:
 ```js
 import { xmqInit, xmqNewDoc, xmqParseBufferWithType, xmqDocError, xmqNewOutputSettings,
          xmqSetOutputFormat, xmqSetupPrintMemory, xmqPrint, xmqFreeOutputSettings,
-         xmqFreeDoc, XMQ_CONTENT_XML, XMQ_CONTENT_JSON } from "libxmq";
+         xmqFreeDoc, XMQ_OK, XMQ_CONTENT_XML, XMQ_CONTENT_JSON } from "libxmq";
 
 await xmqInit();
 const { doc } = xmqNewDoc();
-if (!xmqParseBufferWithType(doc, "<car><model>Volvo</model></car>", null, XMQ_CONTENT_XML, 0))
+if (xmqParseBufferWithType(doc, "<car><model>Volvo</model></car>", null, XMQ_CONTENT_XML, 0) !== XMQ_OK)
 {
     throw new Error(xmqDocError(doc));
 }
@@ -231,7 +231,7 @@ and a relative path is relative to `process.cwd()` at the time of the call.
 
 ```js
 const doc = xmqNewDoc().doc;
-if (!xmqParseFileWithType(doc, "cars.xml", null, XMQ_CONTENT_DETECT, 0)) console.log(xmqDocError(doc));
+if (xmqParseFileWithType(doc, "cars.xml", null, XMQ_CONTENT_DETECT, 0) !== XMQ_OK) console.log(xmqDocError(doc));
 const { xslt } = xmqCompileXslt(stylesheet, null); // xsl:import reads the files next to it
 ```
 

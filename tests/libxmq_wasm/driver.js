@@ -59,13 +59,13 @@ function load(x, io, path, ct, flags)
     if (useFiles)
     {
         const doc = x.xmqNewDoc().doc;
-        return { doc, ok: x.xmqParseFileWithType(doc, path, null, ct, flags) };
+        return { doc, ok: x.xmqParseFileWithType(doc, path, null, ct, flags) === x.XMQ_OK };
     }
     const buf = io.readFile(path.startsWith("file://") ? path.substring(7) : path);
     if (buf === null) return null;
     const doc = x.xmqNewDoc().doc;
     x.xmqSetDocSourceName(doc, path);
-    const ok = x.xmqParseBufferWithType(doc, buf, null, ct, flags);
+    const ok = x.xmqParseBufferWithType(doc, buf, null, ct, flags) === x.XMQ_OK;
     return { doc, ok };
 }
 
@@ -185,7 +185,7 @@ function caseIxml(x, io, o, f)
     if (buf === null) { o.put("cannot read\n"); x.xmqFreeDoc(g.doc); return; }
     const doc = x.xmqNewDoc().doc;
     x.xmqSetDocSourceName(doc, f[2]);
-    const ok = x.xmqParseBufferWithIXML(doc, buf, g.doc, 0);
+    const ok = x.xmqParseBufferWithIXML(doc, buf, g.doc, 0) === x.XMQ_OK;
     putStatus(o, "parse", ok);
     putStatus(o, "errno", x.xmqDocErrno(doc));
     if (!ok) putError(x, o, doc);

@@ -14,8 +14,7 @@ let rd = xmqNewDoc();
 if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const ixml = rd.doc;
 
-let ok = xmqParseBufferWithType(ixml, "decode = -'a', B++-','. B=[N]+.", null, XMQ_CONTENT_IXML, 0);
-if (!ok)
+if (xmqParseBufferWithType(ixml, "decode = -'a', B++-','. B=[N]+.", null, XMQ_CONTENT_IXML, 0) !== XMQ_OK)
 {
     process.stdout.write("Grammar error\n" + xmqDocError(ixml));
     process.exit(1);
@@ -32,8 +31,7 @@ for (let i = 0; i < ROUNDS; ++i)
     if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
     const decode = rd.doc;
 
-    ok = xmqParseBufferWithIXML(decode, "a123,2,444", ixml, 0);
-    if (!ok)
+    if (xmqParseBufferWithIXML(decode, "a123,2,444", ixml, 0) !== XMQ_OK)
     {
         process.stdout.write("Parse error\n" + xmqDocError(decode));
         process.exit(1);

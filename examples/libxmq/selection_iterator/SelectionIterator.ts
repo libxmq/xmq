@@ -4,7 +4,7 @@
 // are then taken one at a time with xmqSelectionNext.
 //
 // The document is created and parsed from an xmq buffer in one call with xmqOf.
-import { xmqInit, xmqOf, xmqDocError, xmqSelect, xmqSelectionNext, xmqGetContent, xmqFreeSelection,
+import { xmqInit, xmqOf, xmqDocError, xmqSelect, xmqSelectionNext, xmqSelectionError, xmqGetContent, xmqFreeSelection,
          xmqFreeDoc, XMQ_OK } from "libxmq";
 import type { XMQNode, XMQOut } from "libxmq";
 
@@ -21,7 +21,15 @@ if (rd.status !== XMQ_OK)
     process.exit(1);
 }
 
-const titles = xmqSelect(doc, "//title"); // Evaluated here, the selection stores the result.
+const rs = xmqSelect(doc, "//title"); // Evaluated here, the selection stores the result.
+const titles = rs.selection;
+if (rs.status !== XMQ_OK)
+{
+    console.error(xmqSelectionError(titles));
+    xmqFreeSelection(titles);
+    xmqFreeDoc(doc);
+    process.exit(1);
+}
 // The XMQNode** of C becomes an output object, xmqSelectionNext sets its value.
 const title: XMQOut<XMQNode | null> = { value: null };
 while (xmqSelectionNext(titles, title) && title.value !== null)

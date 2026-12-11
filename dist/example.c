@@ -15,12 +15,11 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data);
 void demonstrate_load_xmq_file()
 {
     const char *file = "example.xmq";
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    bool ok = xmqParseFile(doc, file, "car", 0);
-    if (!ok) {
+    if (xmqParseFile(doc, file, "car", 0) != XMQ_OK) {
         printf("Parse error in %s\n%s",
                file,
                xmqDocError(doc));
@@ -42,15 +41,15 @@ void demonstrate_load_xmq_file()
 
 void demonstrate_building_dom_0()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "greeting", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *car = rn.node;
-    rn = xmqAddKeyValue(doc, car, "hello", "world", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    XMQNode *car = NULL;
+    rc = xmqAddRootElement(doc, "greeting", NS_NONE, &car);
+    assert(rc == XMQ_OK);
+    rc = xmqAddKeyValue(doc, car, "hello", "world", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -78,22 +77,24 @@ void demonstrate_building_html()
     // Create html output.
     const char *exp = "<!DOCTYPE html>\n<html><body><a href=\"https://libxmq.org\"></a></body></html>\n";
 
-    XMQReturnDoc page = xmqNewDoc();
-    assert(page.status == XMQ_OK);
-    XMQDoc *doc = page.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQStatus status = xmqSetDocType(doc, "html");
-    assert(status == XMQ_OK);
+    rc = xmqSetDocType(doc, "html");
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode html = xmqAddRootElement(doc, "html", NS_NONE);
-    assert(html.status == XMQ_OK);
+    XMQNode *html = NULL;
+    rc = xmqAddRootElement(doc, "html", NS_NONE, &html);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode body = xmqAddElement(doc, html.node, "body", NS_PARENT);
-    assert(body.status == XMQ_OK);
+    XMQNode *body = NULL;
+    rc = xmqAddElement(doc, html, "body", NS_PARENT, &body);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode a = xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
-                                             XMQ_ATTRS( { "href", "https://libxmq.org" } ));
-    assert(a.status == XMQ_OK);
+    rc = xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
+                                XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -119,26 +120,28 @@ void demonstrate_building_html()
 
 void demonstrate_building_json()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "request", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *request = rn.node;
+    XMQNode *request = NULL;
+    rc = xmqAddRootElement(doc, "request", NS_NONE, &request);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
-                                 XMQ_ATTRS( { "S", "" } ));
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
+                                 XMQ_ATTRS( { "S", "" } ), NULL);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode names = xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
-                                                 XMQ_ATTRS( { "A", "" } ));
+    XMQNode *names = NULL;
+    rc = xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
+                                XMQ_ATTRS( { "A", "" } ), &names);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, names.node, "_", "samuel", NS_NONE);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE, NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, names.node, "_", "isildur", NS_NONE);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE, NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -165,19 +168,19 @@ void demonstrate_building_json()
 
 void demonstrate_building_dom_1()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *car = rn.node;
+    XMQNode *car = NULL;
+    rc = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -202,30 +205,32 @@ void demonstrate_building_dom_1()
 
 void demonstrate_building_dom_2()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *robot = rn.node;
-    rn = xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    XMQNode *robot = NULL;
+    rc = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"), &robot);
+    assert(rc == XMQ_OK);
+    rc = xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElement(doc, robot, "car", NS_HERE("{c}urn:cargo"));
-    assert(rn.status == XMQ_OK);
+    XMQNode *car = NULL;
+    rc = xmqAddElement(doc, robot, "car", NS_HERE("{c}urn:cargo"), &car);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, rn.node, "model", "escargo", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElement(doc, robot, "box", NS_NONE);
-    assert(rn.status == XMQ_OK);
+    XMQNode *box = NULL;
+    rc = xmqAddElement(doc, robot, "box", NS_NONE, &box);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, rn.node, "color", "blue", NS_PARENT);
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT, NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -252,19 +257,19 @@ void demonstrate_building_dom_2()
 
 void demonstrate_building_dom_3()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
-
-    XMQReturnNode rn = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"));
-    assert(rn.status == XMQ_OK);
-
-    XMQStatus rc = xmqAddNamespace(doc, rn.node, NS_HERE("{s}urn:soft"));
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
     assert(rc == XMQ_OK);
 
-    XMQNode *robot = rn.node;
-    rn = xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"));
-    assert(rn.status == XMQ_OK);
+    XMQNode *robot = NULL;
+    rc = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"), &robot);
+    assert(rc == XMQ_OK);
+
+    rc = xmqAddNamespace(doc, robot, NS_HERE("{s}urn:soft"));
+    assert(rc == XMQ_OK);
+
+    rc = xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -291,22 +296,22 @@ void demonstrate_building_dom_3()
 
 void demonstrate_building_dom_4()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *box = rn.node;
+    XMQNode *box = NULL;
+    rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"));
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
-    assert(rn.status == XMQ_OK);
+    rc = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL);
+    assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -333,13 +338,13 @@ void demonstrate_building_dom_4()
 
 void demonstrate_ixml_parse()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *ixml = rd.doc;
-    bool ok = xmqParseBufferWithType(ixml,
-                                     "decode = -'a', B++-','. B=[N]+.",
-                                     NULL, NULL, XMQ_CONTENT_IXML, 0);
-    assert(ok);
+    XMQDoc *ixml = NULL;
+    XMQStatus rc = xmqNewDoc(&ixml);
+    assert(rc == XMQ_OK);
+    rc = xmqParseBufferWithType(ixml,
+                                "decode = -'a', B++-','. B=[N]+.",
+                                NULL, NULL, XMQ_CONTENT_IXML, 0);
+    assert(rc == XMQ_OK);
 
     struct timeval stop, start;
     gettimeofday(&start, NULL);
@@ -347,14 +352,14 @@ void demonstrate_ixml_parse()
     bool b = false;
     for (int i=0; i<10000; ++i)
     {
-        XMQReturnDoc rd = xmqNewDoc();
-        assert(rd.status == XMQ_OK);
-        XMQDoc *decode = rd.doc;
+        XMQDoc *decode = NULL;
+        rc = xmqNewDoc(&decode);
+        assert(rc == XMQ_OK);
         b = xmqParseBufferWithIXML(decode,
                                    "a123,2,444",
                                    NULL,
                                    ixml,
-                                   0);
+                                   0) == XMQ_OK;
         int sum = 0;
         xmqForeach(decode, "//B", add_value, &sum);
         xmqFreeDoc(decode);

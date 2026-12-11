@@ -66,6 +66,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<termios.h>
 #endif
 
+/** Create an empty document, the command line gives up when memory is exhausted. */
+static XMQDoc *cli_new_doc()
+{
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: out of memory\n");
+        exit(1);
+    }
+    return doc;
+}
+
 
 typedef enum
 {
@@ -1388,10 +1400,8 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
         if (!is_option && command->xsd == NULL)
         {
-            XMQReturnDoc rd = xmqNewDoc();
-            assert(rd.status == XMQ_OK);
-            XMQDoc *doq = rd.doc;
-            bool ok = xmqParseFileWithType(doq, arg, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE);
+            XMQDoc *doq = cli_new_doc();
+            bool ok = xmqParseFileWithType(doq, arg, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) == XMQ_OK;
 
             if (!ok)
             {
@@ -1410,13 +1420,13 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
             memset(&settings, 0, sizeof(settings));
             settings.message_callback = cli_xsd_parse_message;
             settings.message_user_data = (void*)arg;
-            XMQReturnXsd rx = xmqCompileXsd(doq, &settings);
-            if (rx.status == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+            XMQXsd *xsd = NULL;
+            if (xmqCompileXsd(doq, &settings, &xsd) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
             {
                 fprintf(stderr, "%s", xmqDocError(doq));
                 exit(1);
             }
-            command->xsd = rx.xsd;
+            command->xsd = xsd;
             return true;
         }
     }
@@ -2582,9 +2592,7 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
 {
     if (command->ixml_grammar == NULL)
     {
-        XMQReturnDoc rd = xmqNewDoc();
-        assert(rd.status == XMQ_OK);
-        command->ixml_grammar = rd.doc;
+        command->ixml_grammar = cli_new_doc();
         xmqSetDocSourceName(command->ixml_grammar, command->ixml_filename);
 
         // --ixml=grammar.xml (or .xmq .json) is a grammar in xml form, read it with the
@@ -2593,17 +2601,16 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
         size_t fn_len = fn ? strlen(fn) : 0;
         if (fn && !(fn_len >= 5 && !strcmp(fn + fn_len - 5, ".ixml")))
         {
-            XMQReturnDoc gd = xmqNewDoc();
-            assert(gd.status == XMQ_OK);
-            xmqSetDocSourceName(gd.doc, fn);
-            if (!xmqParseBufferWithType(gd.doc, command->ixml_source, NULL, NULL, XMQ_CONTENT_DETECT, 0))
+            XMQDoc *gd = cli_new_doc();
+            xmqSetDocSourceName(gd, fn);
+            if (xmqParseBufferWithType(gd, command->ixml_source, NULL, NULL, XMQ_CONTENT_DETECT, 0) != XMQ_OK)
             {
-                fprintf(stderr, "%s\n", xmqDocError(gd.doc));
+                fprintf(stderr, "%s\n", xmqDocError(gd));
                 exit(1);
             }
             char *error = NULL;
-            char *text = xmqIXMLFromDoc(gd.doc, &error);
-            xmqFreeDoc(gd.doc);
+            char *text = xmqIXMLFromDoc(gd, &error);
+            xmqFreeDoc(gd);
             if (!text)
             {
                 fprintf(stderr, "xmq: %s: %s\n", fn, error);
@@ -2614,7 +2621,7 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
             command->ixml_source = text;
         }
 
-        bool ok = xmqParseBufferWithType(command->ixml_grammar, command->ixml_source, NULL, NULL, XMQ_CONTENT_IXML, 0);
+        bool ok = xmqParseBufferWithType(command->ixml_grammar, command->ixml_source, NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
         verbose_("xmq=", "parse ixml grammar %zu bytes from %s", strlen(command->ixml_source), command->ixml_filename);
 
         if (!ok)
@@ -2634,7 +2641,7 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
                                      command->input_current_line_start,
                                      command->input_current_line_stop,
                                      command->ixml_grammar,
-                                     flags);
+                                     flags) == XMQ_OK;
 
     if (command->ixml_trace_file) save_ixml_trace(command);
 
@@ -2832,7 +2839,7 @@ void load_using_external_ixml_engine(XMQCliCommand *command, const char *engine,
                                    tmp_out,
                                    NULL,
                                    XMQ_CONTENT_XML,
-                                   XMQ_FLAG_TRIM_NONE);
+                                   XMQ_FLAG_TRIM_NONE) == XMQ_OK;
 
     if (!ok)
     {
@@ -2868,9 +2875,12 @@ void load_using_external_ixml_engine(XMQCliCommand *command, const char *engine,
         char *failure = (char*)malloc(len);
         snprintf(failure, len, "%s%s }", head, quoted);
         xmqFreeDoc(command->env->doc);
-        XMQReturnDoc rd = xmqNewDoc();
-        command->env->doc = rd.doc;
-        xmqParseBuffer(command->env->doc, failure, failure+strlen(failure), NULL, 0);
+        command->env->doc = cli_new_doc();
+        // The failure document is built from quoted text, it always parses.
+        if (xmqParseBuffer(command->env->doc, failure, failure+strlen(failure), NULL, 0) != XMQ_OK)
+        {
+            fprintf(stderr, "%s", xmqDocError(command->env->doc));
+        }
         free(failure);
         free(quoted);
         free(msg);
@@ -2903,9 +2913,7 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
 
     // A :parse (or :load) replaces the current document.
     if (command->env->doc) xmqFreeDoc(command->env->doc);
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    command->env->doc = rd.doc;
+    command->env->doc = cli_new_doc();
 
     if (command->no_input)
     {
@@ -2936,9 +2944,7 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
         if (command->in) from = command->in;
         if (command->input_content_start == NULL)
         {
-            XMQReturnDoc rd = xmqNewDoc();
-            assert(rd.status == XMQ_OK);
-            XMQDoc *tmp = rd.doc;
+            XMQDoc *tmp = cli_new_doc();
             size_t len = 0;
             verbose_("xmq=", "cmd-load from %s", from);
             bool ok = load_file(tmp, command->in, &len, &command->input_content_start);
@@ -3023,7 +3029,7 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
                                          command->input_current_line_stop,
                                          command->implicit_root,
                                          command->in_format,
-                                         command->flags);
+                                         command->flags) == XMQ_OK;
 
         if (!ok)
         {
@@ -3329,14 +3335,14 @@ bool cmd_transform(XMQCliCommand *command)
     }
 
     verbose_("xmq=", "applying stylesheet");
-    XMQReturnDoc rd = xmqTransform(command->xslt, command->env->doc);
+    XMQDoc *rd = NULL;
     XmlDom *result = NULL;
-    if (rd.status == XMQ_OK)
+    if (xmqTransform(command->xslt, command->env->doc, &rd) == XMQ_OK)
     {
         // Take over the native dom of the result.
-        result = xmq_get_dom(rd.doc);
-        xmq_set_dom(rd.doc, NULL);
-        xmqFreeDoc(rd.doc);
+        result = xmq_get_dom(rd);
+        xmq_set_dom(rd, NULL);
+        xmqFreeDoc(rd);
     }
     if (!result) result = xml_dom_new();
     XmlDom *old = xmq_get_dom(command->env->doc);
@@ -4047,13 +4053,11 @@ bool cmd_add(XMQCliCommand *command)
     XmlDom* doc = xmq_get_dom(command->env->doc);
     verbose_("xmq=", "adding xmq >%s<", command->add_xmq);
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = cli_new_doc();
     const char *start = command->add_xmq;
     const char *stop = start+strlen(start);
 
-    bool ok = xmqParseBuffer(doq, start, stop, NULL, 0);
+    bool ok = xmqParseBuffer(doq, start, stop, NULL, 0) == XMQ_OK;
     if (!ok)
     {
         const char *error = xmqDocError(doq);
@@ -5693,9 +5697,8 @@ static bool cmd_library(bool refresh)
         fprintf(stderr, "xmq: could not fetch the library index %s\n", url);
         return false;
     }
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doc = rd.doc;
-    if (!xmqParseFile(doc, index_file, NULL, 0))
+    XMQDoc *doc = cli_new_doc();
+    if (xmqParseFile(doc, index_file, NULL, 0) != XMQ_OK)
     {
         fprintf(stderr, "xmq: could not read the library index %s\n", url);
         xmqFreeDoc(doc);
@@ -5791,9 +5794,9 @@ static XMQDoc *load_library_index()
         fprintf(stderr, "xmq: could not fetch the library index %s, using %s\n", url, index_file);
         from = index_file;
     }
-    XMQDoc *doc = xmqNewDoc().doc;
+    XMQDoc *doc = cli_new_doc();
     XMQNode *root = NULL;
-    if (xmqParseFile(doc, index_file, NULL, 0)) root = xml_dom_root_element(xmq_get_dom(doc));
+    if (xmqParseFile(doc, index_file, NULL, 0) == XMQ_OK) root = xml_dom_root_element(xmq_get_dom(doc));
     if (!root || strcmp(xml_node_name(root), "library"))
     {
         fprintf(stderr, "xmq: could not read the library index %s\n", index_file);
@@ -5975,9 +5978,7 @@ static bool cmd_describe_library(const char *name)
 
 bool load_xslt(XMQCliCommand *command, const char *arg)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = cli_new_doc();
 
     // We load the xslt transform with TRIM_NONE! Why?
     // XSLT transform are terribly picky with whitespace and the xslt compiler will also trim whitespace
@@ -5986,7 +5987,7 @@ bool load_xslt(XMQCliCommand *command, const char *arg)
     // find them.
     //
     // When loading an xslq transform the default is TRIM_NONE anyway since it is xmq.
-    bool ok = xmqParseFileWithType(doq, arg, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE);
+    bool ok = xmqParseFileWithType(doq, arg, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) == XMQ_OK;
 
     if (!ok)
     {
@@ -6010,13 +6011,13 @@ bool load_xslt(XMQCliCommand *command, const char *arg)
     }
     command->xslt_doq = doq;
     // The messages are printed on stderr, like libxslt does.
-    XMQReturnXslt rx = xmqCompileXslt(doq, NULL);
-    if (rx.status == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    XMQXslt *xslt = NULL;
+    if (xmqCompileXslt(doq, NULL, &xslt) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
     {
         fprintf(stderr, "%s", xmqDocError(doq));
         exit(1);
     }
-    command->xslt = rx.xslt;
+    command->xslt = xslt;
     return true;
 }
 
@@ -6758,8 +6759,7 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
     }
     verbose_("xmq=", "command line: %s", line);
 
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = cli_new_doc();
     xmqcli_Error err;
     if (!xmqcli_parse(doq, line, line + strlen(line), &err))
     {

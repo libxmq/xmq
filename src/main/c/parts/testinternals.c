@@ -374,9 +374,9 @@ void test_xml_dom()
     DOM_CHECK(xml_node_apply_xmqns(n5, NS_NONE) == XMQ_OK);
     DOM_CHECK(xml_node_ns_uri(n5) == NULL);
     DOM_CHECK(xml_node_apply_xmqns(n5, NS_HERE("{broken")) == XMQ_ERROR_BAD_VALUE);
-    XMQReturnAttr ra = xml_node_set_attr_xmqns(n2, "k", "v", NS_ANCESTOR("{p}urn:p"));
-    DOM_CHECK(ra.status == XMQ_OK && xml_node_ns(xml_attr_node(ra.attr)) == xml_node_ns(n1));
-    DOM_CHECK(xml_node_set_attr_xmqns(n2, "k", "v", NS_HERE("urn:x")).status == XMQ_ERROR_BAD_VALUE);
+    XMQAttr *ra = NULL;
+    DOM_CHECK(xml_node_set_attr_xmqns(n2, "k", "v", NS_ANCESTOR("{p}urn:p"), &ra) == XMQ_OK && xml_node_ns(xml_attr_node(ra)) == xml_node_ns(n1));
+    DOM_CHECK(xml_node_set_attr_xmqns(n2, "k", "v", NS_HERE("urn:x"), NULL) == XMQ_ERROR_BAD_VALUE);
     DOM_CHECK(!strcmp(xml_ns_uri(xml_ns_lookup_prefix(n3, "xml")), XML_DOM_XML_NAMESPACE));
     DOM_CHECK(xml_ns_lookup_href(n3, "urn:p") == xml_node_ns(n1));
     // A closer redeclaration of p shadows the outer one.

@@ -7,23 +7,22 @@ char *test = __FILE__;
 
 int main(int argc, char **argv)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
-    bool ok = xmqParseFile(doc, argv[1], "car", 0);
-    if (!ok) {
+    if (xmqParseFile(doc, argv[1], "car", 0) != XMQ_OK) {
         printf("Could not load file %s.\n", argv[1]);
+        xmqFreeDoc(doc);
         return 1;
     }
+
+    bool ok = true;
     const char *model = xmqGetString(doc, "/car/model");
     int32_t speed = xmqGetInt(doc, "/car/speed");
     double weight = xmqGetDouble(doc, "/car/weight");
     const char *registration = xmqGetString(doc, "/car/registration");
     const char *color = xmqGetString(doc, "/car/color");
     const char *history = xmqGetString(doc, "/car/history");
-
-    ok = true;
 
     ok &= expectString(test, model, "Saab");
     ok &= expectInteger(test, speed, 123);

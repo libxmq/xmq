@@ -11,13 +11,11 @@ int main(int argc, char **argv)
 {
     const char *file = argc > 1 ? argv[1] : "car.xmq";
 
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
     // The implicit root "car" is used if the file has no root element.
-    bool ok = xmqParseFile(doc, file, "car", 0);
-    if (!ok)
+    if (xmqParseFile(doc, file, "car", 0) != XMQ_OK)
     {
         printf("Parse error in %s\n%s", file, xmqDocError(doc));
         xmqFreeDoc(doc);

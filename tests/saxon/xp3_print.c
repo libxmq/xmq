@@ -119,8 +119,9 @@ static void print_path(XMQNode *n)
 
 static void evaluate_all(const char *file, char **expressions, size_t num_expressions)
 {
-    XMQDoc *doc = xmqNewDoc().doc;
-    if (!xmqParseFileWithType(doc, file, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE))
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK ||
+        xmqParseFileWithType(doc, file, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
     {
         printf("### %s PARSE\n", file);
         xmqFreeDoc(doc);

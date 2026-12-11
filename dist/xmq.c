@@ -633,6 +633,18 @@ void *stack_rock(Stack *s);
 #include<stdbool.h>
 #include<stdlib.h>
 
+// The status and a string, that the caller frees, returned by the quoting functions.
+// Defined here and in xmq_internals.h, whichever is included first.
+#ifndef XMQ_RETURN_STRING_DEFINED
+#define XMQ_RETURN_STRING_DEFINED
+struct XMQReturnString
+{
+    XMQStatus status;
+    char *string;
+};
+typedef struct XMQReturnString XMQReturnString;
+#endif
+
 /**
     UTF8Char: storage for 1 to 4 utf8 bytes
 
@@ -1046,7 +1058,7 @@ const char *xml_ns_split_puri(const char *puri, char **out_prefix);
 /** Apply an xmq.h XMQNS action to a new element (already linked into its parent). */
 XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns);
 /** Set an attribute using an xmq.h XMQNS action (NS_HERE is not allowed for attributes). */
-XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns);
+XMQStatus xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns, XMQAttr **attr);
 
 #define XML_DOM_MODULE
 
@@ -8694,6 +8706,21 @@ struct XMQReturnXMLNode
 };
 typedef struct XMQReturnXMLNode XMQReturnXMLNode;
 
+// The status and a string, that the caller frees, returned by the quoting functions.
+// Defined here and in text.h, whichever is included first.
+#ifndef XMQ_RETURN_STRING_DEFINED
+#define XMQ_RETURN_STRING_DEFINED
+struct XMQReturnString
+{
+    XMQStatus status;
+    char *string;
+};
+typedef struct XMQReturnString XMQReturnString;
+#endif
+
+// Create an empty document, NULL when out of memory.
+XMQDoc *xmq_new_doc();
+
 // DECLARATIONS /////////////////////////////////////////////////
 
 #define LIST_OF_XMQ_TOKENS  \
@@ -9431,6 +9458,13 @@ void write_safe_html(XMQWrite write, void *writer_state, const char *start, cons
 void write_safe_tex(XMQWrite write, void *writer_state, const char *start, const char *stop);
 bool xmqVerbose();
 void xmqSetupParseCallbacksNoop(XMQParseCallbacks *callbacks);
+bool xmq_parse_buffer(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root, int flags);
+bool xmq_parse_file(XMQDoc *doq, const char *file, const char *implicit_root, int flags);
+bool xmq_parse_reader(XMQDoc *doq, XMQReader *reader, const char *implicit_root, int flags);
+bool xmq_parse_buffer_with_type(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root, XMQContentType ct, int flags);
+bool xmq_parse_file_with_type(XMQDoc *doq, const char *file, const char *implicit_root, XMQContentType ct, int flags);
+bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags);
+bool xmq_parse_file_with_ixml(XMQDoc *doc, const char *file_name, XMQDoc *ixml_grammar, int flags);
 bool xmq_parse_buffer_html(XMQDoc *doq, const char *start, const char *stop, int flags);
 bool xmq_parse_buffer_xml(XMQDoc *doq, const char *start, const char *stop, int flags);
 bool xmq_parse_buffer_text(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root);
@@ -10465,9 +10499,8 @@ bool xmqTokenizeFile(XMQParseState *state, const char *file)
     size_t fsize = 0;
     XMQContentType content = XMQ_CONTENT_XMQ;
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = xmq_new_doc();
+    assert(doq);
 
     if (file)
     {
@@ -11230,13 +11263,20 @@ LIST_OF_XMQ_TOKENS
     callbacks->magic_cookie = MAGIC_COOKIE;
 }
 
-XMQReturnDoc xmqNewDoc()
+XMQDoc *xmq_new_doc()
 {
     XMQDoc *d = (XMQDoc*)malloc(sizeof(XMQDoc));
-    if (!d) return (XMQReturnDoc){ XMQ_ERROR_OOM, NULL };
+    if (!d) return NULL;
     memset(d, 0, sizeof(XMQDoc));
     d->dom_ = xml_dom_new();
-    return (XMQReturnDoc){ XMQ_OK, d };
+    return d;
+}
+
+XMQStatus xmqNewDoc(XMQDoc **doc)
+{
+    if (!doc) return XMQ_ERROR_BAD_VALUE;
+    *doc = xmq_new_doc();
+    return *doc ? XMQ_OK : XMQ_ERROR_OOM;
 }
 
 XMQStatus xmqSetDocType(XMQDoc *doq, const char *name)
@@ -11253,15 +11293,17 @@ const char *get_prefix_and_uri(const char *puri, char **out_prefix)
     return xml_ns_split_puri(puri, out_prefix);
 }
 
-XMQReturnNode xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns)
+XMQStatus xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns, XMQNode **node)
 {
-    if (!doq || !name) return (XMQReturnNode){ XMQ_ERROR_BAD_VALUE, NULL };
+    if (node) *node = NULL;
+    if (!doq || !name) return XMQ_ERROR_BAD_VALUE;
 
     XMQNode *new_node = xml_node_new_element(doq->dom_, name, NULL);
     xml_dom_set_root_element(doq->dom_, new_node);
     if (ns.action != XMQ_NS_PARENT) xml_node_apply_xmqns(new_node, ns);
     doq->root_ = new_node;
-    return (XMQReturnNode){ XMQ_OK, new_node };
+    if (node) *node = new_node;
+    return XMQ_OK;
 }
 
 XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns)
@@ -11288,26 +11330,30 @@ XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns)
     return rc;
 }
 
-XMQReturnNode xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns)
+XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node)
 {
-    if (!doq || !parent || !name) return (XMQReturnNode){ XMQ_ERROR_BAD_VALUE, NULL };
+    if (node) *node = NULL;
+    if (!doq || !parent || !name) return XMQ_ERROR_BAD_VALUE;
     // Default to place the new node in the same namespace as the parent node.
     // But this can be overridden below.
     XMQNode *new_node = xml_node_new_element(doq->dom_, name, xml_node_ns(parent));
     xml_node_append_child(parent, new_node);
     if (ns.action != XMQ_NS_PARENT) xml_node_apply_xmqns(new_node, ns);
 
-    return (XMQReturnNode){ XMQ_OK, new_node };
+    if (node) *node = new_node;
+    return XMQ_OK;
 }
 
-XMQReturnNode xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns)
+XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node)
 {
-    assert(key);
-    assert(value);
-    XMQReturnNode rn = xmqAddElement(doq, parent, key, ns);
-    if (rn.status != XMQ_OK) return rn;
-    xml_node_append_child(rn.node, xml_node_new_text(doq->dom_, value));
-    return rn;
+    if (node) *node = NULL;
+    if (!key || !value) return XMQ_ERROR_BAD_VALUE;
+    XMQNode *n = NULL;
+    XMQStatus rc = xmqAddElement(doq, parent, key, ns, &n);
+    if (rc != XMQ_OK) return rc;
+    xml_node_append_child(n, xml_node_new_text(doq->dom_, value));
+    if (node) *node = n;
+    return XMQ_OK;
 }
 
 XMQStatus xmqAddText(XMQDoc *doq, XMQNode *parent, const char *text, size_t len)
@@ -11348,12 +11394,13 @@ XMQContentMark xmqContentMark(XMQNode *node)
     return m;
 }
 
-XMQReturnNode xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name)
+XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element)
 {
     XMQNode *n = node;
-    if (!doq || !n || !name) return (XMQReturnNode){ XMQ_ERROR_BAD_VALUE, NULL };
+    if (element) *element = NULL;
+    if (!doq || !n || !name) return XMQ_ERROR_BAD_VALUE;
     XMQNode *w = xml_node_new_element(doq->dom_, name, xml_node_ns(n));
-    if (!w) return (XMQReturnNode){ XMQ_ERROR_OOM, NULL };
+    if (!w) return XMQ_ERROR_OOM;
     XMQNode *mc = (XMQNode*)mark.child;
     XMQNode *c = mc ? xml_node_next(mc) : xml_node_first_child(n);
     if (mc && xml_node_kind(mc) == XML_DOM_TEXT && xml_node_content(mc))
@@ -11384,7 +11431,8 @@ XMQReturnNode xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, co
         a = next;
     }
     xml_node_add_child(n, w);
-    return (XMQReturnNode){ XMQ_OK, w };
+    if (element) *element = w;
+    return XMQ_OK;
 }
 
 XMQStatus xmq_add_attrs(XMQDoc *doc, XMQNode *node, const XMQAddAttr *attrs, size_t num_attrs);
@@ -11397,41 +11445,44 @@ XMQStatus xmq_add_attrs(XMQDoc *doc, XMQNode *node, const XMQAddAttr *attrs, siz
         if (!name) break;
         const char *value = aa->value;
         if (!value) value = "";
-        XMQReturnAttr ra = xmqSetAttribute(doc, node, name, value, NS_NONE);
-        if (ra.status != XMQ_OK) break;
+        if (xmqSetAttribute(doc, node, name, value, NS_NONE, NULL) != XMQ_OK) break;
     }
     return XMQ_OK;
 }
 
-XMQReturnNode xmqAddKeyValueWithAttrs(XMQDoc *doq,
-                                      XMQNode *parent,
-                                      const char *key,
-                                      const char *value,
-                                      XMQNS ns,
-                                      XMQAttrList attrs)
+XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
+                                  XMQNode *parent,
+                                  const char *key,
+                                  const char *value,
+                                  XMQNS ns,
+                                  XMQAttrList attrs,
+                                  XMQNode **node)
 {
-    XMQReturnNode rn = xmqAddKeyValue(doq, parent, key, value, ns);
-    if (rn.status == XMQ_OK)
+    XMQNode *n = NULL;
+    XMQStatus rc = xmqAddKeyValue(doq, parent, key, value, ns, &n);
+    if (rc == XMQ_OK)
     {
-        xmq_add_attrs(doq, rn.node, attrs.array, attrs.count);
+        xmq_add_attrs(doq, n, attrs.array, attrs.count);
     }
-
-    return rn;
+    if (node) *node = n;
+    return rc;
 }
 
-XMQReturnNode xmqAddElementWithAttrs(XMQDoc *doq,
-                                     XMQNode *parent,
-                                     const char *name,
-                                     XMQNS ns,
-                                     XMQAttrList attrs)
+XMQStatus xmqAddElementWithAttrs(XMQDoc *doq,
+                                 XMQNode *parent,
+                                 const char *name,
+                                 XMQNS ns,
+                                 XMQAttrList attrs,
+                                 XMQNode **node)
 {
-    XMQReturnNode rn = xmqAddElement(doq, parent, name, ns);
-    if (rn.status == XMQ_OK)
+    XMQNode *n = NULL;
+    XMQStatus rc = xmqAddElement(doq, parent, name, ns, &n);
+    if (rc == XMQ_OK)
     {
-        xmq_add_attrs(doq, rn.node, attrs.array, attrs.count);
+        xmq_add_attrs(doq, n, attrs.array, attrs.count);
     }
-
-    return rn;
+    if (node) *node = n;
+    return rc;
 }
 
 /*
@@ -11513,11 +11564,12 @@ bool xmqMoveElement(XMQDoc *from_doq,
     return false;
 }
 
-XMQReturnAttr xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns)
+XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
 {
+    if (attr) *attr = NULL;
     // NULLs not accepted.
-    if (!doq || !node || !name || !value) return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
-    return xml_node_set_attr_xmqns(node, name, value, ns);
+    if (!doq || !node || !name || !value) return XMQ_ERROR_BAD_VALUE;
+    return xml_node_set_attr_xmqns(node, name, value, ns, attr);
 }
 
 XmlDom *xmq_get_dom(XMQDoc *doq)
@@ -11748,7 +11800,7 @@ const char *skip_any_potential_bom(const char *start, const char *stop)
     return start;
 }
 
-bool xmqParseBuffer(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root, int flags)
+bool xmq_parse_buffer(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root, int flags)
 {
     bool rc = true;
     XMQOutputSettings *output_settings = xmqNewOutputSettings();
@@ -11787,7 +11839,7 @@ bool xmqParseBuffer(XMQDoc *doq, const char *start, const char *stop, const char
     return rc;
 }
 
-bool xmqParseFile(XMQDoc *doq, const char *file, const char *implicit_root, int flags)
+bool xmq_parse_file(XMQDoc *doq, const char *file, const char *implicit_root, int flags)
 {
     bool ok = true;
     char *buffer = NULL;
@@ -11850,7 +11902,7 @@ bool xmqParseFile(XMQDoc *doq, const char *file, const char *implicit_root, int 
         goto exit;
     }
 
-    ok = xmqParseBuffer(doq, buffer, buffer+fsize, implicit_root, flags);
+    ok = xmq_parse_buffer(doq, buffer, buffer+fsize, implicit_root, flags);
 
     exit:
 
@@ -13631,11 +13683,14 @@ void xmq_fixup_comments_after_readin(XMQDoc *doq)
 
 const char *xmqDocError(XMQDoc *doq)
 {
+    // A function that could not allocate the document returns NULL for it.
+    if (!doq) return "out of memory";
     return doq->error_;
 }
 
 XMQStatus xmqDocErrno(XMQDoc *doq)
 {
+    if (!doq) return XMQ_ERROR_OOM;
     return (XMQStatus)doq->errno_;
 }
 
@@ -13960,6 +14015,8 @@ char *xmq_comment(int indent, const char *start, const char *stop, XMQQuoteSetti
     return xmq_quote_default(indent, start, stop, settings);
 }
 
+static XMQSelection *xmq_select_rel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+
 int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data)
 {
     return xmqForeachRel(doq, xpath, cb, user_data, NULL);
@@ -13968,7 +14025,7 @@ int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_da
 int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative)
 {
     // Built on the selection, the nodes are taken one at a time and handed to the callback.
-    XMQSelection *sel = xmqSelectRel(doq, xpath, relative);
+    XMQSelection *sel = xmq_select_rel(doq, xpath, relative);
     if (!sel) return 0;
     int size = (int)xmqSelectionCount(sel);
     if (cb)
@@ -13996,12 +14053,24 @@ struct XMQSelection
     char *error;
 };
 
-XMQSelection *xmqSelect(XMQDoc *doc, const char *xpath)
+XMQStatus xmqSelect(XMQDoc *doc, const char *xpath, XMQSelection **selection)
 {
-    return xmqSelectRel(doc, xpath, NULL);
+    return xmqSelectRel(doc, xpath, NULL, selection);
 }
 
-XMQSelection *xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative)
+XMQStatus xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative, XMQSelection **selection)
+{
+    if (!selection) return XMQ_ERROR_BAD_VALUE;
+    *selection = NULL;
+    if (!doc || !xpath) return XMQ_ERROR_BAD_VALUE;
+    *selection = xmq_select_rel(doc, xpath, relative);
+    if (!*selection) return XMQ_ERROR_OOM;
+    return (*selection)->status;
+}
+
+/** Evaluate the xpath into a new selection, NULL if doc or xpath is NULL or memory is
+    exhausted. A failed xpath gives a selection with the status XMQ_ERROR_XPATH and its message. */
+static XMQSelection *xmq_select_rel(XMQDoc *doc, const char *xpath, XMQNode *relative)
 {
     if (!doc || !xpath) return NULL;
     XMQSelection *sel = (XMQSelection*)calloc(1, sizeof(XMQSelection));
@@ -14556,10 +14625,10 @@ static bool xmq_prefix_taken(const XMQNode *node, const char *prefix, const XmlN
     return xmq_prefix_declared_below(node, prefix, decl);
 }
 
-XMQReturnString xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, const char *old_prefix, const char *new_prefix)
+XMQStatus xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, const char *old_prefix, const char *new_prefix, char **prefix)
 {
-    XMQReturnString ret = { XMQ_ERROR_NAMESPACE_NOT_FOUND, NULL };
-    if (!doq || !node || xml_node_kind(node) != XML_DOM_ELEMENT) return ret;
+    if (prefix) *prefix = NULL;
+    if (!doq || !node || xml_node_kind(node) != XML_DOM_ELEMENT) return XMQ_ERROR_NAMESPACE_NOT_FOUND;
     if (old_prefix && !*old_prefix) old_prefix = NULL;
     if (new_prefix && !*new_prefix) new_prefix = NULL;
 
@@ -14576,7 +14645,7 @@ XMQReturnString xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, 
             break;
         }
     }
-    if (!decl) return ret;
+    if (!decl) return XMQ_ERROR_NAMESPACE_NOT_FOUND;
 
     if (!new_prefix)
     {
@@ -14589,19 +14658,18 @@ XMQReturnString xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, 
                 xmq_ns_used_by_attribute(node, decl) ||
                 xmq_no_ns_element_reached(node))
             {
-                ret.status = XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN;
-                return ret;
+                return XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN;
             }
             xml_ns_set_prefix(decl, NULL);
         }
-        ret.status = XMQ_OK;
-        ret.string = strdup("");
-        return ret;
+        if (prefix) *prefix = strdup("");
+        return XMQ_OK;
     }
 
     // The requested prefix, or the first free of prefix1, prefix2...
     size_t len = strlen(new_prefix);
     char *chosen = (char*)malloc(len + 21);
+    if (!chosen) return XMQ_ERROR_OOM;
     strcpy(chosen, new_prefix);
     if (!old_prefix || strcmp(old_prefix, new_prefix))
     {
@@ -14611,12 +14679,12 @@ XMQReturnString xmqChangePrefix(XMQDoc *doq, XMQNode *node, const char *ns_uri, 
         }
         xml_ns_set_prefix(decl, chosen);
     }
-    ret.status = XMQ_OK;
-    ret.string = chosen;
-    return ret;
+    if (prefix) *prefix = chosen;
+    else free(chosen);
+    return XMQ_OK;
 }
 
-bool xmqParseReader(XMQDoc *doq, XMQReader *reader, const char *implicit_root, int flags)
+bool xmq_parse_reader(XMQDoc *doq, XMQReader *reader, const char *implicit_root, int flags)
 {
     if (!doq || !reader || !reader->read) return false;
     MemBuffer *mb = new_membuffer();
@@ -14631,15 +14699,14 @@ bool xmqParseReader(XMQDoc *doq, XMQReader *reader, const char *implicit_root, i
     membuffer_append_null(mb);
     size_t size = mb->used_ - 1;
     char *buffer = free_membuffer_but_return_trimmed_content(mb);
-    bool ok = xmqParseBuffer(doq, buffer, buffer + size, implicit_root, flags);
+    bool ok = xmq_parse_buffer(doq, buffer, buffer + size, implicit_root, flags);
     free(buffer);
     return ok;
 }
 
 bool xmqTokenizeFileDescriptor(XMQParseState *state, int fd)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = xmq_new_doc();
     size_t fsize = 0;
     const char *buffer = NULL;
     if (!load_fd(doq, fd, &fsize, &buffer))
@@ -14764,7 +14831,7 @@ bool xmq_parse_buffer_clines(XMQDoc *doq, const char *start, const char *stop)
     return true;
 }
 
-bool xmqParseBufferWithType(XMQDoc *doq,
+bool xmq_parse_buffer_with_type(XMQDoc *doq,
                             const char *start,
                             const char *stop,
                             const char *implicit_root,
@@ -14821,8 +14888,8 @@ bool xmqParseBufferWithType(XMQDoc *doq,
 
     switch (ct)
     {
-    case XMQ_CONTENT_XMQ: ok = xmqParseBuffer(doq, start, stop, implicit_root, flags); break;
-    case XMQ_CONTENT_HTMQ: ok = xmqParseBuffer(doq, start, stop, implicit_root, flags); break;
+    case XMQ_CONTENT_XMQ: ok = xmq_parse_buffer(doq, start, stop, implicit_root, flags); break;
+    case XMQ_CONTENT_HTMQ: ok = xmq_parse_buffer(doq, start, stop, implicit_root, flags); break;
     case XMQ_CONTENT_XML: ok = xmq_parse_buffer_xml(doq, start, stop, flags); break;
     case XMQ_CONTENT_HTML: ok = xmq_parse_buffer_html(doq, start, stop, flags); break;
 #ifdef XMQ_NO_JSON
@@ -14863,27 +14930,79 @@ exit:
     return ok;
 }
 
-/** Create a document from an xmq buffer, a xmqNewDoc and a
-    xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call. */
-XMQReturnDoc xmqOf(const char *s)
+/** The status of a parse of the document by one of the internal parse functions: XMQ_OK when
+    it succeeded, otherwise the error stored in the document. A failure that stored no error
+    (eg a NULL argument) is XMQ_ERROR_BAD_VALUE. */
+static XMQStatus xmq_parse_status(XMQDoc *doq, bool ok)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status == XMQ_OK)
-    {
-        if (!s)
-        {
-            rd.status = XMQ_ERROR_BAD_VALUE;
-        }
-        else
-        {
-            if (!xmqParseBufferWithType(rd.doc, s, NULL, NULL, XMQ_CONTENT_XMQ, 0))
-                rd.status = xmqDocErrno(rd.doc);
-        }
-    }
-    return rd;
+    if (ok) return XMQ_OK;
+    if (doq && doq->errno_) return (XMQStatus)doq->errno_;
+    return XMQ_ERROR_BAD_VALUE;
 }
 
-bool xmqParseFileWithType(XMQDoc *doq,
+XMQStatus xmqParseBuffer(XMQDoc *doc, const char *start, const char *stop, const char *implicit_root, int flags)
+{
+    if (!doc || !start) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_buffer(doc, start, stop, implicit_root, flags));
+}
+
+XMQStatus xmqParseFile(XMQDoc *doc, const char *file, const char *implicit_root, int flags)
+{
+    if (!doc || !file) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_file(doc, file, implicit_root, flags));
+}
+
+XMQStatus xmqParseReader(XMQDoc *doc, XMQReader *reader, const char *implicit_root, int flags)
+{
+    if (!doc || !reader) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_reader(doc, reader, implicit_root, flags));
+}
+
+XMQStatus xmqParseBufferWithType(XMQDoc *doc,
+                                 const char *start,
+                                 const char *stop,
+                                 const char *implicit_root,
+                                 XMQContentType ct,
+                                 int flags)
+{
+    if (!doc || !start) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_buffer_with_type(doc, start, stop, implicit_root, ct, flags));
+}
+
+XMQStatus xmqParseFileWithType(XMQDoc *doc,
+                               const char *file,
+                               const char *implicit_root,
+                               XMQContentType ct,
+                               int flags)
+{
+    if (!doc) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_file_with_type(doc, file, implicit_root, ct, flags));
+}
+
+XMQStatus xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
+{
+    if (!doc || !start || !ixml_grammar) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_buffer_with_ixml(doc, start, stop, ixml_grammar, flags));
+}
+
+XMQStatus xmqParseFileWithIXML(XMQDoc *doc, const char *file, XMQDoc *ixml_grammar, int flags)
+{
+    if (!doc || !ixml_grammar) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(doc, xmq_parse_file_with_ixml(doc, file, ixml_grammar, flags));
+}
+
+/** Create a document from an xmq buffer, a xmqNewDoc and a
+    xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call. */
+XMQStatus xmqOf(const char *s, XMQDoc **doc)
+{
+    if (!doc) return XMQ_ERROR_BAD_VALUE;
+    *doc = xmq_new_doc();
+    if (!*doc) return XMQ_ERROR_OOM;
+    if (!s) return XMQ_ERROR_BAD_VALUE;
+    return xmq_parse_status(*doc, xmq_parse_buffer_with_type(*doc, s, NULL, NULL, XMQ_CONTENT_XMQ, 0));
+}
+
+bool xmq_parse_file_with_type(XMQDoc *doq,
                           const char *file,
                           const char *implicit_root,
                           XMQContentType ct,
@@ -14905,7 +15024,7 @@ bool xmqParseFileWithType(XMQDoc *doq,
     }
     if (!rc) return false;
 
-    rc = xmqParseBufferWithType(doq, buffer, buffer+fsize, implicit_root, ct, flags);
+    rc = xmq_parse_buffer_with_type(doq, buffer, buffer+fsize, implicit_root, ct, flags);
 
     free((void*)buffer);
 
@@ -15874,9 +15993,8 @@ void handle_yaep_syntax_error(YaepParseRun *pr,
     expected_free(&expected);
     free(buf);
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *failure = rd.doc;
+    XMQDoc *failure = xmq_new_doc();
+    assert(failure);
     xml_dom_free(failure->dom_);
     xmq_set_dom(failure, new_doc);
     pr->failure = failure;
@@ -16445,8 +16563,7 @@ static void trace_event(YaepParseRun *pr, YaepTraceEvent *ev)
 
 static void trace_recorder_start(IXMLTraceRecorder *r, YaepParseRun *run)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    r->trace = rd.doc;
+    r->trace = xmq_new_doc();
     r->dom = r->trace->dom_;
     XMQNode *root = xml_node_new_element(r->dom, "trace", NULL);
     xml_dom_set_root_element(r->dom, root);
@@ -16604,7 +16721,7 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     return true;
 }
 
-bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
+bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
 {
     bool ok = false;
 
@@ -16762,7 +16879,7 @@ bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XM
     return ok;
 }
 
-bool xmqParseFileWithIXML(XMQDoc *doc, const char *file_name, XMQDoc *ixml_grammar, int flags)
+bool xmq_parse_file_with_ixml(XMQDoc *doc, const char *file_name, XMQDoc *ixml_grammar, int flags)
 {
     const char *buffer;
     size_t buffer_len = 0;
@@ -16770,7 +16887,7 @@ bool xmqParseFileWithIXML(XMQDoc *doc, const char *file_name, XMQDoc *ixml_gramm
 
     if (!ok) return false;
 
-    ok = xmqParseBufferWithIXML(doc, buffer, buffer+buffer_len, ixml_grammar, flags);
+    ok = xmq_parse_buffer_with_ixml(doc, buffer, buffer+buffer_len, ixml_grammar, flags);
 
     free((char*)buffer);
 
@@ -16785,7 +16902,7 @@ bool xmq_parse_buffer_ixml(XMQDoc *ixml_grammar, const char *start, const char *
     return xmq_set_doc_error_excluded(ixml_grammar, "ixml", "XMQ_NO_IXML");
 }
 
-bool xmqParseBufferWithIXML(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
+bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop, XMQDoc *ixml_grammar, int flags)
 {
     (void)start; (void)stop; (void)ixml_grammar; (void)flags;
     return xmq_set_doc_error_excluded(doc, "ixml", "XMQ_NO_IXML");
@@ -16810,7 +16927,7 @@ XMQDoc *xmqTakeIXMLTrace(XMQDoc *doc)
     return NULL;
 }
 
-bool xmqParseFileWithIXML(XMQDoc *doc, const char *file_name, XMQDoc *ixml_grammar, int flags)
+bool xmq_parse_file_with_ixml(XMQDoc *doc, const char *file_name, XMQDoc *ixml_grammar, int flags)
 {
     (void)file_name; (void)ixml_grammar; (void)flags;
     return xmq_set_doc_error_excluded(doc, "ixml", "XMQ_NO_IXML");
@@ -17233,8 +17350,7 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
             path += 7;
             if (!strncmp(path, "localhost/", 10)) path += 9;
         }
-        XMQReturnDoc rd = xmqNewDoc();
-        doq = rd.doc;
+        doq = xmq_new_doc();
         // Like libxml2, an uri reference with %XX escapes is a file name once unescaped.
         char *unescaped = NULL;
         if (!strchr(path, ':') && strchr(path, '%'))
@@ -17243,7 +17359,7 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
             if (f) fclose(f);
             else unescaped = xml_uri_unescape_string(path, -1, NULL);
         }
-        bool parsed = xmqParseFileWithType(doq, unescaped ? unescaped : path, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE);
+        bool parsed = xmq_parse_file_with_type(doq, unescaped ? unescaped : path, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE);
         free(unescaped);
         if (!parsed)
         {
@@ -17261,12 +17377,14 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
 }
 
 
-XMQReturnXslt xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings)
+XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt **xslt)
 {
-    XMQReturnXslt ret = { XMQ_ERROR_XSLT_COMPILE, NULL };
+    if (!xslt) return XMQ_ERROR_BAD_VALUE;
+    *xslt = NULL;
     XmlDom *src = stylesheet ? xmq_get_dom(stylesheet) : NULL;
-    if (!src) return ret;
+    if (!src) return XMQ_ERROR_XSLT_COMPILE;
     XMQXslt *x = (XMQXslt*)calloc(1, sizeof(XMQXslt));
+    if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
     // A copy of the stylesheet, the compiler changes it.
     XmlDom *dom = xml_dom_new();
@@ -17299,13 +17417,12 @@ XMQReturnXslt xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings)
         xmq_set_doc_error(stylesheet, x->messages);
         x->messages = NULL;
         free(x);
-        return ret;
+        return XMQ_ERROR_XSLT_COMPILE;
     }
     free_membuffer_and_free_content(x->messages);
     x->messages = NULL;
-    ret.status = XMQ_OK;
-    ret.xslt = x;
-    return ret;
+    *xslt = x;
+    return XMQ_OK;
 }
 
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
@@ -17362,11 +17479,12 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
     xslt->params[2 * xslt->num_params] = NULL;
 }
 
-XMQReturnDoc xmqTransform(XMQXslt *xslt, XMQDoc *doc)
+XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 {
-    XMQReturnDoc ret = { XMQ_ERROR_XSLT_TRANSFORM, NULL };
+    if (!result) return XMQ_ERROR_BAD_VALUE;
+    *result = NULL;
     XmlDom *source = doc ? xmq_get_dom(doc) : NULL;
-    if (!xslt || !source) return ret;
+    if (!xslt || !source) return XMQ_ERROR_XSLT_TRANSFORM;
     xslt->messages = new_membuffer();
     int type = XML_LIBXSLT1_OUTPUT_XML;
     XmlDom *res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
@@ -17374,19 +17492,23 @@ XMQReturnDoc xmqTransform(XMQXslt *xslt, XMQDoc *doc)
     {
         xmq_set_doc_error(doc, xslt->messages);
         xslt->messages = NULL;
-        return ret;
+        return XMQ_ERROR_XSLT_TRANSFORM;
     }
     free_membuffer_and_free_content(xslt->messages);
     xslt->messages = NULL;
-    XMQReturnDoc rd = xmqNewDoc();
-    XmlDom *old = xmq_get_dom(rd.doc);
-    xmq_set_dom(rd.doc, res);
+    XMQDoc *rd = xmq_new_doc();
+    if (!rd)
+    {
+        xml_dom_free(res);
+        return XMQ_ERROR_OOM;
+    }
+    XmlDom *old = xmq_get_dom(rd);
+    xmq_set_dom(rd, res);
     if (old) xml_dom_free(old);
-    rd.doc->original_content_type_ = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
-                                     type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
-    ret.status = XMQ_OK;
-    ret.doc = rd.doc;
-    return ret;
+    rd->original_content_type_ = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
+                                 type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
+    *result = rd;
+    return XMQ_OK;
 }
 
 char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len)
@@ -17410,12 +17532,12 @@ void xmqFreeXslt(XMQXslt *xslt)
 
 #else // XMQ_NO_LIBXSLT
 
-XMQReturnXslt xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings)
+XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt **xslt)
 {
     (void)settings;
+    if (xslt) *xslt = NULL;
     xmq_set_doc_error_excluded(stylesheet, "xslt", "XMQ_NO_LIBXSLT");
-    XMQReturnXslt ret = { XMQ_ERROR_EXCLUDED_FROM_BUILD, NULL };
-    return ret;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
 }
 
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
@@ -17423,12 +17545,12 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
     (void)xslt; (void)name; (void)value; (void)is_xpath;
 }
 
-XMQReturnDoc xmqTransform(XMQXslt *xslt, XMQDoc *doc)
+XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 {
     (void)xslt;
+    if (result) *result = NULL;
     xmq_set_doc_error_excluded(doc, "xslt", "XMQ_NO_LIBXSLT");
-    XMQReturnDoc ret = { XMQ_ERROR_EXCLUDED_FROM_BUILD, NULL };
-    return ret;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
 }
 
 char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len)
@@ -17515,12 +17637,14 @@ static XmlDom *xmq_xsd_loader(void *user_data, const char *uri)
     return dom;
 }
 
-XMQReturnXsd xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings)
+XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd)
 {
-    XMQReturnXsd ret = { XMQ_ERROR_XSD_COMPILE, NULL };
+    if (!xsd) return XMQ_ERROR_BAD_VALUE;
+    *xsd = NULL;
     XmlDom *src = schema ? xmq_get_dom(schema) : NULL;
-    if (!src) return ret;
+    if (!src) return XMQ_ERROR_XSD_COMPILE;
     XMQXsd *x = (XMQXsd*)calloc(1, sizeof(XMQXsd));
+    if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
     // A copy of the schema document, it must live as long as the schema.
     x->dom = xml_dom_new();
@@ -17550,13 +17674,12 @@ XMQReturnXsd xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings)
         x->messages = NULL;
         xml_dom_free(x->dom);
         free(x);
-        return ret;
+        return XMQ_ERROR_XSD_COMPILE;
     }
     free_membuffer_and_free_content(x->messages);
     x->messages = NULL;
-    ret.status = XMQ_OK;
-    ret.xsd = x;
-    return ret;
+    *xsd = x;
+    return XMQ_OK;
 }
 
 void xmqSetXsdMessageCallback(XMQXsd *xsd, XMQXsdMessageCallback callback, void *user_data)
@@ -17607,12 +17730,12 @@ void xmqFreeXsd(XMQXsd *xsd)
 
 #else // XMQ_NO_XSD
 
-XMQReturnXsd xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings)
+XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd)
 {
     (void)settings;
+    if (xsd) *xsd = NULL;
     xmq_set_doc_error_excluded(schema, "xsd", "XMQ_NO_XSD");
-    XMQReturnXsd ret = { XMQ_ERROR_EXCLUDED_FROM_BUILD, NULL };
-    return ret;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
 }
 
 void xmqSetXsdMessageCallback(XMQXsd *xsd, XMQXsdMessageCallback callback, void *user_data)
@@ -30455,11 +30578,12 @@ XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns)
     return XMQ_ERROR_BAD_VALUE;
 }
 
-XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns)
+XMQStatus xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
 {
+    if (attr) *attr = NULL;
     if (!element || element->kind != XML_DOM_ELEMENT || !name || !value)
     {
-        return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        return XMQ_ERROR_BAD_VALUE;
     }
 
     XmlNs *ans = NULL;
@@ -30474,17 +30598,20 @@ XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const 
     {
         char *prefix = NULL;
         const char *uri = xml_ns_split_puri(ns.uri, &prefix);
-        if (!uri) return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        if (!uri) return XMQ_ERROR_BAD_VALUE;
         ans = xml_ns_prep_ancestor(element, uri, prefix);
         free(prefix);
         break;
     }
     default:
         // You cannot use NS_HERE for an attribute.
-        return (XMQReturnAttr){ XMQ_ERROR_BAD_VALUE, NULL };
+        return XMQ_ERROR_BAD_VALUE;
     }
 
-    return (XMQReturnAttr){ XMQ_OK, xml_node_set_attr(element, name, ans, value) };
+    XMQAttr *a = xml_node_set_attr(element, name, ans, value);
+    if (!a) return XMQ_ERROR_OOM;
+    if (attr) *attr = a;
+    return XMQ_OK;
 }
 
 #endif // XML_DOM_MODULE
@@ -43121,13 +43248,25 @@ void xml_xpath_result_free(XmlXPathResult *r)
 // file to build something else than a libxmq document. ctx is the void *ctx
 // given to the parse function, a node is a void*.
 #ifndef XMQ_ADD_ROOT_ELEMENT
-#define XMQ_ADD_ROOT_ELEMENT(ctx, name) ((void*)xmqAddRootElement((XMQDoc*)(ctx), (name), NS_NONE).node)
+static void *xp3_add_root_element(void *ctx, const char *name)
+{
+    XMQNode *node = NULL;
+    if (xmqAddRootElement((XMQDoc*)ctx, name, NS_NONE, &node) != XMQ_OK) return NULL;
+    return node;
+}
+#define XMQ_ADD_ROOT_ELEMENT(ctx, name) xp3_add_root_element((ctx), (name))
 #endif
 #ifndef XMQ_ADD_ELEMENT
-#define XMQ_ADD_ELEMENT(ctx, parent, name) ((void*)xmqAddElement((XMQDoc*)(ctx), (XMQNode*)(parent), (name), NS_NONE).node)
+static void *xp3_add_element(void *ctx, void *parent, const char *name)
+{
+    XMQNode *node = NULL;
+    if (xmqAddElement((XMQDoc*)ctx, (XMQNode*)parent, name, NS_NONE, &node) != XMQ_OK) return NULL;
+    return node;
+}
+#define XMQ_ADD_ELEMENT(ctx, parent, name) xp3_add_element((ctx), (parent), (name))
 #endif
 #ifndef XMQ_SET_ATTRIBUTE
-#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE)
+#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE, NULL)
 #endif
 #ifndef XMQ_ADD_TEXT
 #define XMQ_ADD_TEXT(ctx, node, text, len) xmqAddText((XMQDoc*)(ctx), (XMQNode*)(node), (text), (len))
@@ -43142,7 +43281,7 @@ void xml_xpath_result_free(XmlXPathResult *r)
 #ifndef XMQ_CONTENT_MARK
 #define XMQ_MARK_TYPE XMQContentMark
 #define XMQ_CONTENT_MARK(ctx, node) xmqContentMark((XMQNode*)(node))
-#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name))
+#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name), NULL)
 #endif
 
 #define xp3_EOF 0x110000
@@ -54463,8 +54602,13 @@ int main(int argc, char **argv)
     char *buf = xp3_read_all(f, &len);
     if (file) fclose(f);
 
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = NULL;
+    if (xmqNewDoc(&doq) != XMQ_OK)
+    {
+        fprintf(stderr, "xp3: out of memory\n");
+        free(buf);
+        return 1;
+    }
     xp3_Error err;
     if (!xp3_parse(doq, buf, buf + len, &err))
     {
@@ -96210,7 +96354,7 @@ static Xp3SeqType *xp3_signature_type(Xp3Ctx *c, const char *text)
     size_t len = strlen(text) + 32;
     char *expr = (char*)xp3_alloc(c, len);
     snprintf(expr, len, "() instance of %s", text);
-    XMQDoc *tree = xmqNewDoc().doc;
+    XMQDoc *tree = xmq_new_doc();
     if (c->num_var_trees == c->cap_var_trees)
     {
         XMQDoc **trees = (XMQDoc**)xp3_alloc(c, 2 * c->cap_var_trees * sizeof(XMQDoc*));
@@ -100442,7 +100586,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     memset(error, 0, sizeof(*error));
 
     Xp3SyntaxError se;
-    XMQDoc *tree = xmqNewDoc().doc;
+    XMQDoc *tree = xmq_new_doc();
     if (!xp3_parse_expression(tree, expr, NULL, &se))
     {
         xmqFreeDoc(tree);
@@ -100515,7 +100659,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         const Xp3Variable *var = &settings->variables[i];
         var_asts[i] = NULL;
         if (var->node) continue;
-        XMQDoc *vt = xmqNewDoc().doc;
+        XMQDoc *vt = xmq_new_doc();
         c->var_trees[c->num_var_trees++] = vt;
         if (!xp3_parse_expression(vt, var->select, NULL, &se))
         {

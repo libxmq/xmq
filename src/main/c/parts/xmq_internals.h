@@ -89,6 +89,21 @@ struct XMQReturnXMLNode
 };
 typedef struct XMQReturnXMLNode XMQReturnXMLNode;
 
+// The status and a string, that the caller frees, returned by the quoting functions.
+// Defined here and in text.h, whichever is included first.
+#ifndef XMQ_RETURN_STRING_DEFINED
+#define XMQ_RETURN_STRING_DEFINED
+struct XMQReturnString
+{
+    XMQStatus status;
+    char *string;
+};
+typedef struct XMQReturnString XMQReturnString;
+#endif
+
+// Create an empty document, NULL when out of memory.
+XMQDoc *xmq_new_doc();
+
 // DECLARATIONS /////////////////////////////////////////////////
 
 #define LIST_OF_XMQ_TOKENS  \

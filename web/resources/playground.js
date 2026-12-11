@@ -56,7 +56,7 @@ class Run
     parse(text, type, name)
     {
         const doc = this.newDoc(name);
-        if (!this.x.xmqParseBufferWithType(doc, text, null, this.x["XMQ_CONTENT_" + type], 0))
+        if (this.x.xmqParseBufferWithType(doc, text, null, this.x["XMQ_CONTENT_" + type], 0) !== this.x.XMQ_OK)
         {
             throw new Error(this.x.xmqDocError(doc) ?? "cannot parse " + name);
         }
@@ -71,7 +71,7 @@ class Run
     {
         const grammar = this.parse(grammarText, "IXML", "grammar.ixml");
         const doc = this.newDoc("input");
-        if (!this.x.xmqParseBufferWithIXML(doc, text, grammar, 0))
+        if (this.x.xmqParseBufferWithIXML(doc, text, grammar, 0) !== this.x.XMQ_OK)
         {
             const e = this.x.xmqDocError(doc);
             if (e) throw new Error(e);

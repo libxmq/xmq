@@ -27,14 +27,14 @@ static void collect(void *user_data, const char *message)
 /* Parse an xmq text, exit with the error message if it is not valid xmq. */
 static XMQDoc *parse(const char *text, const char *name)
 {
-    XMQReturnDoc rd = xmqOf(text);
-    if (rd.status != XMQ_OK)
+    XMQDoc *doc = NULL;
+    if (xmqOf(text, &doc) != XMQ_OK)
     {
-        printf("%s", xmqDocError(rd.doc));
+        printf("%s", xmqDocError(doc));
         exit(1);
     }
-    xmqSetDocSourceName(rd.doc, name);
-    return rd.doc;
+    xmqSetDocSourceName(doc, name);
+    return doc;
 }
 
 int main()
@@ -68,22 +68,20 @@ int main()
 
     Messages messages = { NULL, 0 };
     XMQXsltSettings settings = { NULL, NULL, collect, &messages };
-    XMQReturnXslt rx = xmqCompileXslt(stylesheet, &settings);
-    if (rx.status != XMQ_OK)
+    XMQXslt *xslt = NULL;
+    if (xmqCompileXslt(stylesheet, &settings, &xslt) != XMQ_OK)
     {
         printf("%s", xmqDocError(stylesheet));
         return 1;
     }
-    XMQXslt *xslt = rx.xslt;
     xmqSetXsltParam(xslt, "who", "Anna", false);
 
-    XMQReturnDoc rt = xmqTransform(xslt, todos);
-    if (rt.status != XMQ_OK)
+    XMQDoc *result = NULL;
+    if (xmqTransform(xslt, todos, &result) != XMQ_OK)
     {
         printf("%s", xmqDocError(todos));
         return 1;
     }
-    XMQDoc *result = rt.doc;
     printf("== messages\n%s", messages.text ? messages.text : "");
 
     XMQOutputSettings *os = xmqNewOutputSettings();

@@ -16,7 +16,7 @@ if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 xmqSetDocSourceName(doc, "order.json");
 
-if (!xmqParseBufferWithType(doc, json, null, XMQ_CONTENT_JSON, 0))
+if (xmqParseBufferWithType(doc, json, null, XMQ_CONTENT_JSON, 0) !== XMQ_OK)
 {
     process.stdout.write(xmqDocError(doc) ?? "cannot parse order.json\n");
     xmqFreeDoc(doc);

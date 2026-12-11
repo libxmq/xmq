@@ -15,8 +15,7 @@ if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 // The implicit root "car" is used if the file has no root element.
-const ok = xmqParseFile(doc, file, "car", 0);
-if (!ok)
+if (xmqParseFile(doc, file, "car", 0) !== XMQ_OK)
 {
     process.stdout.write("Parse error in " + file + "\n" + xmqDocError(doc));
     xmqFreeDoc(doc);

@@ -21,14 +21,12 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
 int main()
 {
     // The grammar: skip an a, then a comma separated list of numbers B.
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *ixml = rd.doc;
+    XMQDoc *ixml = NULL;
+    if (xmqNewDoc(&ixml) != XMQ_OK) return 1;
 
-    bool ok = xmqParseBufferWithType(ixml,
-                                     "decode = -'a', B++-','. B=[N]+.",
-                                     NULL, NULL, XMQ_CONTENT_IXML, 0);
-    if (!ok)
+    if (xmqParseBufferWithType(ixml,
+                               "decode = -'a', B++-','. B=[N]+.",
+                               NULL, NULL, XMQ_CONTENT_IXML, 0) != XMQ_OK)
     {
         printf("Grammar error\n%s", xmqDocError(ixml));
         return 1;
@@ -40,12 +38,10 @@ int main()
     int sum = 0;
     for (int i = 0; i < ROUNDS; ++i)
     {
-        rd = xmqNewDoc();
-        if (rd.status != XMQ_OK) return 1;
-        XMQDoc *decode = rd.doc;
+        XMQDoc *decode = NULL;
+        if (xmqNewDoc(&decode) != XMQ_OK) return 1;
 
-        ok = xmqParseBufferWithIXML(decode, "a123,2,444", NULL, ixml, 0);
-        if (!ok)
+        if (xmqParseBufferWithIXML(decode, "a123,2,444", NULL, ixml, 0) != XMQ_OK)
         {
             printf("Parse error\n%s", xmqDocError(decode));
             return 1;

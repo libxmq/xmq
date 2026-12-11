@@ -11,15 +11,15 @@ void test_building_doc_0()
     const char *exp = "car{model=escargo color=green}\n";
     // <car><model>escargo</model><color>green</color></car>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "car", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *car = rn.node;
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
+    XMQNode *car = NULL;
+    rc = xmqAddRootElement(doc, "car", NS_NONE, &car);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -50,15 +50,15 @@ void test_building_doc_1()
     const char *exp = "car(xmlns=urn:cargo){model=escargo color=green}\n";
     // <car xmlns="urn:cargo"><model>escargo</model><color>green</color></car>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *car = rn.node;
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
+    XMQNode *car = NULL;
+    rc = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -88,15 +88,15 @@ void test_building_doc_2()
     // Build a document with a prefixed namespace.
     const char *exp = "abc:car(xmlns:abc=urn:cargo){abc:model=escargo abc:color=green}\n";
     // <abc:car xmlns:abc="urn:cargo"><abc:model>escargo</abc:model><abc:color>green</abc:color></abc:car>
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "car", NS_HERE("{abc}urn:cargo"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *car = rn.node;
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
+    XMQNode *car = NULL;
+    rc = xmqAddRootElement(doc, "car", NS_HERE("{abc}urn:cargo"), &car);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -127,14 +127,14 @@ void test_building_doc_3()
     const char *exp = "coffee(xmlns=urn:shop){price=12.5}\n";
     // <coffee xmlns="urn:shop"><price>12.5</price></coffee>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "coffee", NS_HERE("urn:shop"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *coffee = rn.node;
-    xmqAddKeyValue(doc, coffee, "price", "12.5", NS_ANCESTOR("urn:shop"));
+    XMQNode *coffee = NULL;
+    rc = xmqAddRootElement(doc, "coffee", NS_HERE("urn:shop"), &coffee);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(doc, coffee, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -164,20 +164,20 @@ void test_building_doc_4()
     const char *exp = "poof:coffee(xmlns:poof=urn:shop){bar(xmlns=urn:barrista){poof:price=12.5 woot=money}}\n";
     // <poof:coffee xmlns:poof="urn:shop"><bar xmlns="urn:barrista"><poof:price>12.5</poof:price><woot>money</woot></poof:coffee>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "coffee", NS_HERE("{poof}urn:shop"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *coffee = rn.node;
+    XMQNode *coffee = NULL;
+    rc = xmqAddRootElement(doc, "coffee", NS_HERE("{poof}urn:shop"), &coffee);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElement(doc, coffee, "bar", NS_HERE("urn:barrista"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *bar = rn.node;
+    XMQNode *bar = NULL;
+    rc = xmqAddElement(doc, coffee, "bar", NS_HERE("urn:barrista"), &bar);
+    assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "12.5", NS_ANCESTOR("urn:shop"));
-    xmqAddKeyValue(doc, bar, "woot", "money", NS_PARENT);
+    xmqAddKeyValue(doc, bar, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
+    xmqAddKeyValue(doc, bar, "woot", "money", NS_PARENT, NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -209,19 +209,19 @@ void test_building_doc_5()
     const char *exp = "box(xmlns=urn:blue xmlns:c=urn:coffee){bar{c:price=99}}\n";
     // <box xmlns="urn:blue" xmlns:c="urn:coffee"><bar><c:price>99</c:price></bar></box>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *box = rn.node;
+    XMQNode *box = NULL;
+    rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElement(doc, box, "bar", NS_PARENT);
-    assert(rn.status == XMQ_OK);
-    XMQNode *bar = rn.node;
+    XMQNode *bar = NULL;
+    rc = xmqAddElement(doc, box, "bar", NS_PARENT, &bar);
+    assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("{c}urn:coffee"));
+    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("{c}urn:coffee"), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -253,19 +253,19 @@ void test_building_doc_6()
     const char *exp = "box(xmlns=urn:blue xmlns:ns1=urn:coffee){bar{ns1:price=99}}\n";
     // <box xmlns="urn:blue" xmlns:ns1="urn:coffee"><bar><ns1:price>99</ns1:price></bar></box>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *box = rn.node;
+    XMQNode *box = NULL;
+    rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElement(doc, box, "bar", NS_PARENT);
-    assert(rn.status == XMQ_OK);
-    XMQNode *bar = rn.node;
+    XMQNode *bar = NULL;
+    rc = xmqAddElement(doc, box, "bar", NS_PARENT, &bar);
+    assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("urn:coffee"));
+    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("urn:coffee"), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -296,17 +296,17 @@ void test_building_doc_7()
     // assigned unique prefixes.
     const char *exp = "box(xmlns=urn:blue xmlns:ns1=urn:soft xmlns:ns2=urn:bar){ns1:flower=many ns1:power=123 ns2:soft=petal}\n";
     // <box xmlns="urn:blue" xmlns:ns1="urn:soft" xmlns:ns2="urn:bar"><ns1:flower>many</ns1:flower><ns1:power>123</ns1:power><ns2:soft>petal</ns2:soft></box>
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
-    assert(rn.status == XMQ_OK);
-    XMQNode *box = rn.node;
+    XMQNode *box = NULL;
+    rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft")); // gets the prefix ns1
-    xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft")); // gets the same prefix.
-    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar")); // gets a new prefix ns2.
+    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL); // gets the prefix ns1
+    xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL); // gets the same prefix.
+    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL); // gets a new prefix ns2.
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -338,18 +338,18 @@ void test_building_doc_8()
     const char *exp = "flower(xmlns=urn:power xmlns:s=urn:soft){s:petals=many}\n";
     // <flower xmlns="urn:power" xmlns:s="urn:soft"><s:petals>many</s:petals></flower>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
-
-    XMQReturnNode rn = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"));
-    assert(rn.status == XMQ_OK);
-
-    XMQStatus rc = xmqAddNamespace(doc, rn.node, NS_HERE("{s}urn:soft"));
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
     assert(rc == XMQ_OK);
 
-    XMQNode *robot = rn.node;
-    xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"));
+    XMQNode *robot = NULL;
+    rc = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"), &robot);
+    assert(rc == XMQ_OK);
+
+    rc = xmqAddNamespace(doc, robot, NS_HERE("{s}urn:soft"));
+    assert(rc == XMQ_OK);
+
+    xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -380,17 +380,17 @@ void test_building_doc_9()
     const char *exp = "p:flower(xmlns:p=urn:power){p:petals(id=123 S)=many}\n";
     // <p:flower xmlns:p="urn:power"><p:petals id="123" S="">many</p:petals></p:flower>
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "flower", NS_HERE("{p}urn:power"));
-    assert(rn.status == XMQ_OK);
+    XMQNode *robot = NULL;
+    rc = xmqAddRootElement(doc, "flower", NS_HERE("{p}urn:power"), &robot);
+    assert(rc == XMQ_OK);
 
-    XMQNode *robot = rn.node;
     xmqAddKeyValueWithAttrs(doc, robot, "petals", "many", NS_PARENT,
                             XMQ_ATTRS( { "id", "123" },
-                                       { "S", "" } ));
+                                       { "S", "" } ), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -420,19 +420,22 @@ void test_building_doc_10()
     // Create json output.
     const char *exp = "{\"_\":\"request\",\"key\":\"123\",\"names\":[\"Bohrlaika\",\"Wolfbane\",\"Isildur\"]}\n";
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    XMQReturnNode request = xmqAddRootElement(doc, "request", NS_NONE);
+    XMQNode *request = NULL;
+    rc = xmqAddRootElement(doc, "request", NS_NONE, &request);
+    assert(rc == XMQ_OK);
 
-    xmqAddKeyValueWithAttrs(doc, request.node, "key", "123", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
+    xmqAddKeyValueWithAttrs(doc, request, "key", "123", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
 
-    XMQReturnNode array = xmqAddElementWithAttrs(doc, request.node, "names", NS_PARENT, XMQ_ATTRS( { "A", "" } ));
+    XMQNode *array = NULL;
+    xmqAddElementWithAttrs(doc, request, "names", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &array);
 
-    xmqAddKeyValueWithAttrs(doc, array.node, "_", "Bohrlaika", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
-    xmqAddKeyValueWithAttrs(doc, array.node, "_", "Wolfbane", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
-    xmqAddKeyValueWithAttrs(doc, array.node, "_", "Isildur", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Bohrlaika", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Wolfbane", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Isildur", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 
@@ -462,16 +465,19 @@ void test_building_doc_11()
     // Create html output.
     const char *exp = "<!DOCTYPE html>\n<html><body><a href=\"https://libxmq.org\"></a></body></html>\n";
 
-    XMQReturnDoc page = xmqNewDoc();
-    XMQDoc *doc = page.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
     xmqSetDocType(doc, "html");
-    XMQReturnNode html = xmqAddRootElement(doc, "html", NS_NONE);
+    XMQNode *html = NULL;
+    xmqAddRootElement(doc, "html", NS_NONE, &html);
 
-    XMQReturnNode body = xmqAddElement(doc, html.node, "body", NS_PARENT);
+    XMQNode *body = NULL;
+    xmqAddElement(doc, html, "body", NS_PARENT, &body);
 
-    XMQReturnNode a = xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
-                                             XMQ_ATTRS( { "href", "https://libxmq.org" } ));
+    xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
+                           XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
 
     XMQOutputSettings *os = xmqNewOutputSettings();
 

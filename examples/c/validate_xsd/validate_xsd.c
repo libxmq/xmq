@@ -28,14 +28,14 @@ static void collect(void *user_data, const char *message, bool is_warning)
 /* Parse an xmq text, exit with the error message if it is not valid xmq. */
 static XMQDoc *parse(const char *text, const char *name)
 {
-    XMQReturnDoc rd = xmqOf(text);
-    if (rd.status != XMQ_OK)
+    XMQDoc *doc = NULL;
+    if (xmqOf(text, &doc) != XMQ_OK)
     {
-        printf("%s", xmqDocError(rd.doc));
+        printf("%s", xmqDocError(doc));
         exit(1);
     }
-    xmqSetDocSourceName(rd.doc, name);
-    return rd.doc;
+    xmqSetDocSourceName(doc, name);
+    return doc;
 }
 
 int main()
@@ -58,13 +58,12 @@ int main()
 
     Messages messages = { NULL, 0 };
     XMQXsdSettings settings = { NULL, NULL, collect, &messages };
-    XMQReturnXsd rx = xmqCompileXsd(schema, &settings);
-    if (rx.status != XMQ_OK)
+    XMQXsd *xsd = NULL;
+    if (xmqCompileXsd(schema, &settings, &xsd) != XMQ_OK)
     {
         printf("%s", xmqDocError(schema));
         return 1;
     }
-    XMQXsd *xsd = rx.xsd;
 
     const char *cars[][2] = {
         { "car1.xmq", "car { model = Volvo year = 1999 }" },

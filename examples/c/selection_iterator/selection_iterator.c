@@ -6,7 +6,9 @@
    thrown exception cannot leak it.
 
    The document is created and parsed from an xmq buffer in one call
-   with xmqOf. */
+   with xmqOf. Every call that can fail returns a status and gives its
+   result through an out-parameter, the free functions accept NULL, so
+   one cleanup block at the end is enough. */
 
 #include "xmq.h"
 
@@ -15,23 +17,33 @@
 
 int main(void)
 {
-    XMQReturnDoc rd = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}");
+    XMQDoc *doc = NULL;
+    XMQSelection *titles = NULL;
+    int rc;
 
-    if (rd.status != XMQ_OK)
+    rc = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}", &doc);
+    if (rc != XMQ_OK)
     {
-        fprintf(stderr, "%s\n", xmqDocError(rd.doc));
-        xmqFreeDoc(rd.doc);
-        exit(1);
+        // The doc is set also on a parse error, it carries the message.
+        fprintf(stderr, "%s\n", xmqDocError(doc));
+        goto cleanup;
     }
 
-    XMQSelection *titles = xmqSelect(rd.doc, "//title"); // Evaluated here, selection stores result.
+    rc = xmqSelect(doc, "//title", &titles); // Evaluated here, selection stores result.
+    if (rc != XMQ_OK)
+    {
+        fprintf(stderr, "%s\n", xmqSelectionError(titles));
+        goto cleanup;
+    }
+
     XMQNode *title = NULL;
     while (xmqSelectionNext(titles, &title))
     {
         printf("%s\n", xmqGetContent(title));
     }
 
+cleanup:
     xmqFreeSelection(titles);
-    xmqFreeDoc(rd.doc);
-    return 0;
+    xmqFreeDoc(doc);
+    return rc == XMQ_OK ? 0 : 1;
 }

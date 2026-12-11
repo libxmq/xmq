@@ -1,0 +1,139 @@
+# The C api
+
+The C api of libxmq follows sqlite (D105): every call that can fail returns an `XMQStatus`
+and gives its object through an out-parameter, the message lives on a document, free
+functions accept NULL, and the compiler warns when the status of an allocating or parsing
+call is dropped.
+
+```c
+rc = f(..., &out);
+if (rc != XMQ_OK) goto cleanup;
+```
+
+## Why sqlite and not an unwrap function
+
+The earlier return structs (`XMQReturnDoc` etc) were meant to make it harder to miss a
+status, but the value could still be used without looking at it. An idea that hid the
+value behind an opaque `XMQPayload *` that only `xmqUnwrapDoc(rd, handler, user_data)`
+could open borrows Rust's `Result`, but C has no support for it:
+
+- a cast `(XMQDoc*)rd.payload` compiles, so it is a nudge, not a guarantee;
+- the check moves instead of going away: after a handler that rejects, the caller still
+  tests `if (!doc)`; only a handler that never returns (longjmp, exit) removes the test;
+- a handler and `user_data` on every call, and a default handler in a library that calls
+  `exit`, are unwelcome in servers and guis;
+- returning a struct by value is awkward for some ffis (Python ctypes, wasm).
+
+The sqlite form is the idiom C programmers already know from the most deployed C library,
+has no callbacks, and an `int` plus out-parameters binds easily from other languages.
+
+## The rules
+
+- A function that allocates something the caller frees, or that can fail with a message,
+  returns an `XMQStatus` and gives its result through an out-parameter.
+- A function that returns a pointer into something that already exists (a node of a
+  document, the content of a node) returns that pointer directly, eg `xmqSelectionNext`,
+  `xmqGetContent`.
+- The message of a failed parse is read with `xmqDocError(doc)`. `xmqOf` returns the
+  document even when parsing fails, so that the message has somewhere to live; only on
+  `XMQ_ERROR_OOM` is it NULL, and `xmqDocError(NULL)` returns "out of memory". An error
+  that was only printed (eg by the xml parser) leaves `xmqDocError` NULL; the status is
+  `xmqDocErrno(doc)`.
+- The message of a failed xpath is on the selection, which `xmqSelect` returns also on
+  `XMQ_ERROR_XPATH`: `xmqSelectionError(sel)`. The messages of a failed xslt compile are
+  also in `xmqDocError(stylesheet)`, of a failed transform in `xmqDocError(doc)`.
+- Every free function accepts NULL, so one cleanup block works whatever was created.
+- `XMQ_NODISCARD` (`[[nodiscard]]` for C23 and C++17, else `warn_unused_result` for gcc
+  and clang) marks the functions that allocate or parse: `xmqNewDoc`, `xmqOf`, the
+  `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqChangePrefix`, `xmqCompileXslt`,
+  `xmqTransform`, `xmqCompileXsd` and `xmqValidate`. The node builders (`xmqAddElement`
+  etc) are not marked, since gcc does not let a `(void)` cast silence the warning.
+- An out-parameter for a node or an attribute that the caller does not need may be NULL,
+  like the `pzTail` of `sqlite3_prepare_v2`. The out-parameter of a function that allocates
+  must not be NULL (`XMQ_ERROR_BAD_VALUE`).
+- The documentation of each function lists the statuses it returns. A check written
+  `rc != XMQ_OK` treats a warning (`XMQ_WARNING_QUOTES_NEEDED`) as an error.
+
+## The functions
+
+| Before | Now |
+|---|---|
+| `XMQReturnDoc xmqNewDoc()` | `XMQStatus xmqNewDoc(XMQDoc **doc)` |
+| `XMQReturnDoc xmqOf(s)` | `XMQStatus xmqOf(const char *s, XMQDoc **doc)` |
+| `XMQReturnNode xmqAddRootElement(...)` | `XMQStatus xmqAddRootElement(..., XMQNode **node)` |
+| `XMQReturnNode xmqAddElement(...)`, `xmqAddElementWithAttrs`, `xmqAddKeyValue`, `xmqAddKeyValueWithAttrs`, `xmqWrapContent` | the same with `XMQNode **node` last |
+| `XMQReturnAttr xmqSetAttribute(...)` | `XMQStatus xmqSetAttribute(..., XMQAttr **attr)` |
+| `XMQReturnString xmqChangePrefix(...)` | `XMQStatus xmqChangePrefix(..., char **prefix)` |
+| `XMQSelection *xmqSelect(doc, xpath)` | `XMQStatus xmqSelect(XMQDoc *doc, const char *xpath, XMQSelection **selection)` |
+| `XMQSelection *xmqSelectRel(doc, xpath, rel)` | `XMQStatus xmqSelectRel(..., XMQSelection **selection)` |
+| `XMQReturnXslt xmqCompileXslt(...)` | `XMQStatus xmqCompileXslt(..., XMQXslt **xslt)` |
+| `XMQReturnDoc xmqTransform(xslt, doc)` | `XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)` |
+| `XMQReturnXsd xmqCompileXsd(...)` | `XMQStatus xmqCompileXsd(..., XMQXsd **xsd)` |
+| `bool xmqParseFile(...)` and the other `bool xmqParse*` | `XMQStatus`; `xmqParseFile(doc, NULL, ...)` is `XMQ_ERROR_BAD_VALUE`, read stdin with `xmqParseFileWithType` |
+| `XMQReturnDoc` ... `XMQReturnXsd` | removed |
+
+The old functions were removed at once, with a major version.
+
+## Example
+
+```c
+#include "xmq.h"
+#include <stdio.h>
+
+int main(void)
+{
+    XMQDoc *doc = NULL;
+    XMQSelection *titles = NULL;
+    XMQStatus rc;
+
+    rc = xmqOf("library{book{title=Dune}}", &doc);
+    if (rc != XMQ_OK)
+    {
+        // doc is set even on a parse error, only on XMQ_ERROR_OOM it is NULL,
+        // and xmqDocError(NULL) returns "out of memory".
+        fprintf(stderr, "parse: %s\n", xmqDocError(doc));
+        goto cleanup;
+    }
+
+    rc = xmqSelect(doc, "//title", &titles);
+    if (rc != XMQ_OK)
+    {
+        // The xpath error is stored on the selection.
+        fprintf(stderr, "select: %s\n", titles ? xmqSelectionError(titles) : "out of memory");
+        goto cleanup;
+    }
+
+    XMQNode *title = NULL;
+    while (xmqSelectionNext(titles, &title))
+    {
+        // A node of doc and its content, valid as long as doc is.
+        printf("%s\n", xmqGetContent(title));
+    }
+
+cleanup:
+    // Both accept NULL, so one cleanup block works whatever was created.
+    xmqFreeSelection(titles);
+    xmqFreeDoc(doc);
+    return rc == XMQ_OK ? 0 : 1;
+}
+```
+
+The selection returns nodes (`xmqSelectionNext(titles, &node)`) instead of hiding them
+behind a sqlite style step and column api: the rest of libxmq works on nodes (`xmqGetName`,
+`xmqSelectRel`, `xmqForeachRel`), and sql rows are the end of the line where xmq nodes are
+not.
+
+## Other languages
+
+- Java keeps exceptions: a status becomes a thrown exception with the message.
+- The wasm/TypeScript api returns `{ status, value }` for a function with a trailing
+  out-parameter, the field named after its type, eg `const { status, doc } = xmqOf(s)` and
+  `xmqSelect(doc, xpath).selection`. The `xmqParse*` functions return the status.
+
+## Out of memory
+
+The shape of the api only makes out of memory reportable, not correct. That every
+allocation path frees what it has and returns `XMQ_ERROR_OOM` is only shown by fault
+injection, failing the n-th malloc for every n, as sqlite does. sqlite also lets the
+program choose an own allocator (`SQLITE_CONFIG_MALLOC`), a fixed heap or heap limits;
+libxmq has none of these yet.

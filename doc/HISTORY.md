@@ -362,3 +362,8 @@ now exports the 155 functions of xmq.h (D77).
 
 Commands start with a colon and one registry, xmqcommands.xmq, drives checking, :help,
 :commands and :complete in C and Java; every use of the old syntax was converted; :parse.
+
+## 2026-12-11: a C api in the style of sqlite
+
+The return structs did not force a check of the status; now every fallible call returns an
+XMQStatus and gives its object through an out-parameter (D105, doc/C_API.md), also in wasm.

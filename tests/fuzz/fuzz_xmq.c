@@ -58,14 +58,14 @@ static int eval_select3(const uint8_t *expr, size_t elen, const char *doc, size_
     e[elen] = 0;
     char *d = (char*)malloc(dlen ? dlen : 1);
     if (dlen) memcpy(d, doc, dlen);
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status == XMQ_OK && xmqParseBufferWithType(rd.doc, d, d + dlen, NULL, XMQ_CONTENT_XML, 0))
+    XMQDoc *xd = NULL;
+    if (xmqNewDoc(&xd) == XMQ_OK && xmqParseBufferWithType(xd, d, d + dlen, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK)
     {
         // No static base URI: the documents are relative paths from the current directory.
         Xp3Settings settings;
         memset(&settings, 0, sizeof(settings));
         Xp3Error error;
-        XmlDom *dom = xmq_get_dom(rd.doc);
+        XmlDom *dom = xmq_get_dom(xd);
         Xp3Result *r = xp3_evaluate(e, xml_dom_document(dom), &settings, &error);
         if (r)
         {
@@ -78,7 +78,7 @@ static int eval_select3(const uint8_t *expr, size_t elen, const char *doc, size_
             xp3_result_free(r);
         }
     }
-    if (rd.status == XMQ_OK) xmqFreeDoc(rd.doc);
+    xmqFreeDoc(xd);
     free(d);
     free(e);
     return 0;
@@ -118,19 +118,19 @@ static int parse_with_ixml(const uint8_t *data, size_t size)
     if (glen) memcpy(g, data, glen);
     if (clen) memcpy(c, nul + 1, clen);
 
-    XMQReturnDoc rg = xmqNewDoc();
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rg.status == XMQ_OK && rd.status == XMQ_OK &&
-        xmqParseBufferWithType(rg.doc, g, g + glen, NULL, XMQ_CONTENT_IXML, 0))
+    XMQDoc *gd = NULL;
+    XMQDoc *cd = NULL;
+    if (xmqNewDoc(&gd) == XMQ_OK && xmqNewDoc(&cd) == XMQ_OK &&
+        xmqParseBufferWithType(gd, g, g + glen, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK)
     {
-        if (xmqParseBufferWithIXML(rd.doc, c, c + clen, rg.doc, 0))
+        if (xmqParseBufferWithIXML(cd, c, c + clen, gd, 0) == XMQ_OK)
         {
-            print_as(rd.doc, XMQ_CONTENT_XMQ);
-            print_as(rd.doc, XMQ_CONTENT_XML);
+            print_as(cd, XMQ_CONTENT_XMQ);
+            print_as(cd, XMQ_CONTENT_XML);
         }
     }
-    if (rd.status == XMQ_OK) xmqFreeDoc(rd.doc);
-    if (rg.status == XMQ_OK) xmqFreeDoc(rg.doc);
+    xmqFreeDoc(cd);
+    xmqFreeDoc(gd);
     free(g);
     free(c);
     return 0;
@@ -167,11 +167,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     const char *start = buf;
     const char *stop = buf + len;
 
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) { free(buf); return 0; }
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) { free(buf); return 0; }
 
-    if (xmqParseBufferWithType(doc, start, stop, NULL, ct, 0))
+    if (xmqParseBufferWithType(doc, start, stop, NULL, ct, 0) == XMQ_OK)
     {
         print_as(doc, XMQ_CONTENT_XMQ);
         print_as(doc, XMQ_CONTENT_XML);

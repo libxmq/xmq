@@ -82,8 +82,7 @@ function print(x, doc, format, setup)
 function parse(x, text, ct)
 {
     const { doc } = x.xmqNewDoc();
-    const ok = x.xmqParseBufferWithType(doc, text, null, ct, 0);
-    if (!ok) throw new Error("parse failed: " + x.xmqDocError(doc));
+    if (x.xmqParseBufferWithType(doc, text, null, ct, 0) !== x.XMQ_OK) throw new Error("parse failed: " + x.xmqDocError(doc));
     return doc;
 }
 
@@ -115,11 +114,11 @@ async function test(kind, x)
     eq(kind + " xmqDetectContentType string", x.xmqDetectContentType("<a>ö<b>2</b></a>"), x.XMQ_CONTENT_XML);
     eq(kind + " xmqDetectContentType bytes", x.xmqDetectContentType(bytes), x.XMQ_CONTENT_XML);
     let d2 = x.xmqNewDoc().doc;
-    eq(kind + " xmqParseBufferWithType bytes", x.xmqParseBufferWithType(d2, bytes, null, x.XMQ_CONTENT_XML, 0), true);
+    eq(kind + " xmqParseBufferWithType bytes", x.xmqParseBufferWithType(d2, bytes, null, x.XMQ_CONTENT_XML, 0), x.XMQ_OK);
     eq(kind + " xmqParseBufferWithType bytes content", x.xmqGetString(d2, "/a/b"), "2");
     const d3 = x.xmqNewDoc().doc;
-    eq(kind + " xmqParseBuffer xmq bytes", x.xmqParseBuffer(d3, new TextEncoder().encode("x = 'ö'"), null, 0), true);
-    eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) && x.xmqGetString(d3, "/top/y"), "1");
+    eq(kind + " xmqParseBuffer xmq bytes", x.xmqParseBuffer(d3, new TextEncoder().encode("x = 'ö'"), null, 0), x.XMQ_OK);
+    eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) === x.XMQ_OK && x.xmqGetString(d3, "/top/y"), "1");
     x.xmqFreeDoc(d3);
     eq(kind + " xmqPrint xmq", print(x, d2, x.XMQ_CONTENT_XMQ), "a {\n    'ö'\n    b = 2\n}\n");
     eq(kind + " xmqPrint json", print(x, d2, x.XMQ_CONTENT_JSON), "{\n    \"_\": \"a\",\n    \"|\":\"ö\",\n    \"b\": 2\n}\n");
@@ -157,7 +156,9 @@ async function test(kind, x)
     eq(kind + " node type", x.xmqGetNodeType(a), x.XMQ_NODE_ELEMENT);
 
     // Selections and out values.
-    const sel = x.xmqSelect(p, "/r/*");
+    const rsel = x.xmqSelect(p, "/r/*");
+    eq(kind + " xmqSelect status", rsel.status, x.XMQ_OK);
+    const sel = rsel.selection;
     eq(kind + " xmqSelectionCount", x.xmqSelectionCount(sel), 3);
     eq(kind + " xmqSelectionAt", x.xmqGetName(x.xmqSelectionAt(sel, 2)), "c");
     const out = { value: null };
@@ -167,7 +168,9 @@ async function test(kind, x)
     eq(kind + " xmqSelectionNext end", out.value, null);
     x.xmqFreeSelection(sel);
     x.xmqFreeSelection(sel);
-    const bad = x.xmqSelect(p, "/r/[");
+    const rbad = x.xmqSelect(p, "/r/[");
+    eq(kind + " xmqSelect bad status", rbad.status, x.XMQ_ERROR_XPATH);
+    const bad = rbad.selection;
     eq(kind + " xmqSelectionStatus", x.xmqSelectionStatus(bad), x.XMQ_ERROR_XPATH);
     eq(kind + " xmqSelectionError", typeof x.xmqSelectionError(bad), "string");
     x.xmqFreeSelection(bad);
@@ -226,7 +229,7 @@ async function test(kind, x)
         eq(kind + " xmqIXMLFromDoc of a non grammar", x.xmqIXMLFromDoc(p, notGrammar), null);
         eq(kind + " xmqIXMLFromDoc error", typeof notGrammar.value, "string");
         const id = x.xmqNewDoc().doc;
-        eq(kind + " xmqParseBufferWithIXML", x.xmqParseBufferWithIXML(id, "aaa", grammar, 0), true);
+        eq(kind + " xmqParseBufferWithIXML", x.xmqParseBufferWithIXML(id, "aaa", grammar, 0), x.XMQ_OK);
         eq(kind + " ixml result", print(x, id, x.XMQ_CONTENT_XMQ), "S = aaa\n");
         const cd = x.xmqNewDoc().doc;
         x.xmqParseBufferWithIXML(cd, "aa", grammar, x.XMQ_FLAG_IXML_COMPLETE);

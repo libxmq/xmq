@@ -321,7 +321,7 @@ const char *xml_ns_split_puri(const char *puri, char **out_prefix);
 /** Apply an xmq.h XMQNS action to a new element (already linked into its parent). */
 XMQStatus xml_node_apply_xmqns(XMQNode *element, XMQNS ns);
 /** Set an attribute using an xmq.h XMQNS action (NS_HERE is not allowed for attributes). */
-XMQReturnAttr xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns);
+XMQStatus xml_node_set_attr_xmqns(XMQNode *element, const char *name, const char *value, XMQNS ns, XMQAttr **attr);
 
 #define XML_DOM_MODULE
 

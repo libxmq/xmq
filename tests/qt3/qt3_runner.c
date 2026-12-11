@@ -127,8 +127,9 @@ static char *file_uri(const char *path)
 
 static XMQDoc *load_xml(const char *file)
 {
-    XMQDoc *doc = xmqNewDoc().doc;
-    if (!xmqParseFileWithType(doc, file, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE))
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return NULL;
+    if (xmqParseFileWithType(doc, file, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
     {
         xmqFreeDoc(doc);
         return NULL;
@@ -536,9 +537,10 @@ static bool check_xml(XMQNode *a, Outcome *o, Verdict *v)
     size_t n = strlen(want) + 32;
     char *wrapped = (char*)malloc(n);
     snprintf(wrapped, n, "<qt3-wrap>%s</qt3-wrap>", want);
-    XMQDoc *doc = xmqNewDoc().doc;
+    XMQDoc *doc = NULL;
     bool ok = false;
-    if (!xmqParseBufferWithType(doc, wrapped, NULL, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE))
+    if (xmqNewDoc(&doc) != XMQ_OK ||
+        xmqParseBufferWithType(doc, wrapped, NULL, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
     {
         set_verdict(v, "FAIL", "the expected xml does not parse: %s%s", want, NULL);
     }

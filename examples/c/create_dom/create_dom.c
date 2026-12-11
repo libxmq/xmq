@@ -8,16 +8,13 @@
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "greeting", NS_NONE);
-    if (rn.status != XMQ_OK) return 1;
-    XMQNode *greeting = rn.node;
+    XMQNode *greeting = NULL;
+    if (xmqAddRootElement(doc, "greeting", NS_NONE, &greeting) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT);
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT, NULL) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetCompact(os, true);

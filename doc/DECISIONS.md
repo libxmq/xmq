@@ -517,3 +517,9 @@ examples/libxmq/browser shows the package in a browser page.
 
 The yaml output writes every attribute (id and ref of D43 too) as the key `_name: "value"`, the
 reader reads such keys back, and a top level mapping with one key becomes the root element.
+
+## D105 2026-12-11 The C api returns an XMQStatus and gives objects through out-parameters
+
+Like sqlite (doc/C_API.md): no XMQReturn* structs, xmqOf(s, &doc), xmqSelect(doc, xpath, &sel),
+the xmqParse* functions return the status too; the allocating ones are XMQ_NODISCARD, the old api
+is removed at once. Java keeps exceptions, wasm returns { status, value } for an out-parameter.

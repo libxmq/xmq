@@ -10,28 +10,23 @@
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "request", NS_NONE);
-    if (rn.status != XMQ_OK) return 1;
-    XMQNode *request = rn.node;
+    XMQNode *request = NULL;
+    if (xmqAddRootElement(doc, "request", NS_NONE, &request) != XMQ_OK) return 1;
 
     // Without S the value 123 would be printed as a json number.
-    rn = xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
-                                 XMQ_ATTRS( { "S", "" } ));
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
+                                XMQ_ATTRS( { "S", "" } ), NULL) != XMQ_OK) return 1;
 
-    XMQReturnNode names = xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
-                                                 XMQ_ATTRS( { "A", "" } ));
-    if (names.status != XMQ_OK) return 1;
+    XMQNode *names = NULL;
+    if (xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
+                               XMQ_ATTRS( { "A", "" } ), &names) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, names.node, "_", "samuel", NS_NONE);
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE, NULL) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, names.node, "_", "isildur", NS_NONE);
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE, NULL) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetCompact(os, true);

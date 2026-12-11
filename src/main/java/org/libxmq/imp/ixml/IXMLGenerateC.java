@@ -279,13 +279,25 @@ public final class IXMLGenerateC
 // file to build something else than a libxmq document. ctx is the void *ctx
 // given to the parse function, a node is a void*.
 #ifndef XMQ_ADD_ROOT_ELEMENT
-#define XMQ_ADD_ROOT_ELEMENT(ctx, name) ((void*)xmqAddRootElement((XMQDoc*)(ctx), (name), NS_NONE).node)
+static void *PFX_add_root_element(void *ctx, const char *name)
+{
+    XMQNode *node = NULL;
+    if (xmqAddRootElement((XMQDoc*)ctx, name, NS_NONE, &node) != XMQ_OK) return NULL;
+    return node;
+}
+#define XMQ_ADD_ROOT_ELEMENT(ctx, name) PFX_add_root_element((ctx), (name))
 #endif
 #ifndef XMQ_ADD_ELEMENT
-#define XMQ_ADD_ELEMENT(ctx, parent, name) ((void*)xmqAddElement((XMQDoc*)(ctx), (XMQNode*)(parent), (name), NS_NONE).node)
+static void *PFX_add_element(void *ctx, void *parent, const char *name)
+{
+    XMQNode *node = NULL;
+    if (xmqAddElement((XMQDoc*)ctx, (XMQNode*)parent, name, NS_NONE, &node) != XMQ_OK) return NULL;
+    return node;
+}
+#define XMQ_ADD_ELEMENT(ctx, parent, name) PFX_add_element((ctx), (parent), (name))
 #endif
 #ifndef XMQ_SET_ATTRIBUTE
-#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE)
+#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE, NULL)
 #endif
 #ifndef XMQ_ADD_TEXT
 #define XMQ_ADD_TEXT(ctx, node, text, len) xmqAddText((XMQDoc*)(ctx), (XMQNode*)(node), (text), (len))
@@ -300,10 +312,10 @@ public final class IXMLGenerateC
 #ifndef XMQ_CONTENT_MARK
 #define XMQ_MARK_TYPE XMQContentMark
 #define XMQ_CONTENT_MARK(ctx, node) xmqContentMark((XMQNode*)(node))
-#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name))
+#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name), NULL)
 #endif
 
-""".replace("    ", "    "));
+""".replace("PFX", P));
         out.append(String.format("""
 #define %1$s_EOF 0x110000
 
@@ -929,8 +941,13 @@ int main(int argc, char **argv)
     char *buf = %1$s_read_all(f, &len);
     if (file) fclose(f);
 
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQDoc *doq = rd.doc;
+    XMQDoc *doq = NULL;
+    if (xmqNewDoc(&doq) != XMQ_OK)
+    {
+        fprintf(stderr, "%1$s: out of memory\\n");
+        free(buf);
+        return 1;
+    }
     %1$s_Error err;
     if (!%1$s_parse(doq, buf, buf + len, &err))
     {

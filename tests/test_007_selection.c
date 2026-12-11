@@ -13,15 +13,14 @@ bool all_ok = true;
 
 static XMQDoc *parse(const char *xmq)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    bool ok = xmqParseBufferWithType(rd.doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0);
-    if (!ok)
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK ||
+        xmqParseBufferWithType(doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0) != XMQ_OK)
     {
         printf("ERR: %s could not parse %s\n", test, xmq);
         exit(1);
     }
-    return rd.doc;
+    return doc;
 }
 
 static void check(bool ok, const char *what)
@@ -38,7 +37,8 @@ static const char *BOOKS = "library { book(id=1) { title = Dune } book(id=2) { t
 void test_next_in_document_order()
 {
     XMQDoc *doc = parse(BOOKS);
-    XMQSelection *sel = xmqSelect(doc, "//title");
+    XMQSelection *sel = NULL;
+    check(xmqSelect(doc, "//title", &sel) == XMQ_OK, "xmqSelect '//title'");
     check(sel != NULL, "xmqSelect returned NULL");
     check(xmqSelectionStatus(sel) == XMQ_OK, "status is not ok");
     check(xmqSelectionError(sel) == NULL, "error is not NULL");
@@ -65,11 +65,13 @@ void test_next_in_document_order()
 void test_at_and_reset()
 {
     XMQDoc *doc = parse(BOOKS);
-    XMQSelection *ids = xmqSelect(doc, "/library/book/@id");
+    XMQSelection *ids = NULL;
+    check(xmqSelect(doc, "/library/book/@id", &ids) == XMQ_OK, "xmqSelect '/library/book/@id'");
     check(xmqSelectionCount(ids) == 3, "three id attributes");
     xmqFreeSelection(ids);
 
-    XMQSelection *sel = xmqSelect(doc, "/library/book/title");
+    XMQSelection *sel = NULL;
+    check(xmqSelect(doc, "/library/book/title", &sel) == XMQ_OK, "xmqSelect '/library/book/title'");
     all_ok &= expectString(test, xmqGetContent(xmqSelectionAt(sel, 2)), "Ulysses");
     check(xmqSelectionAt(sel, 3) == NULL, "at beyond the end is not NULL");
 
@@ -86,13 +88,15 @@ void test_at_and_reset()
 void test_relative()
 {
     XMQDoc *doc = parse(BOOKS);
-    XMQSelection *books = xmqSelect(doc, "/library/book");
+    XMQSelection *books = NULL;
+    check(xmqSelect(doc, "/library/book", &books) == XMQ_OK, "xmqSelect '/library/book'");
     XMQNode *book;
     int n = 0;
     while (xmqSelectionNext(books, &book))
     {
         // A selection inside the loop of another selection.
-        XMQSelection *titles = xmqSelectRel(doc, "title", book);
+        XMQSelection *titles = NULL;
+        check(xmqSelectRel(doc, "title", book, &titles) == XMQ_OK, "xmqSelectRel 'title'");
         check(xmqSelectionCount(titles) == 1, "one title per book");
         n += (int)xmqSelectionCount(titles);
         xmqFreeSelection(titles);
@@ -100,7 +104,8 @@ void test_relative()
     check(n == 3, "three titles relative to the books");
 
     // Without a context node a relative path selects nothing, like xmqForeach.
-    XMQSelection *none = xmqSelect(doc, "title");
+    XMQSelection *none = NULL;
+    check(xmqSelect(doc, "title", &none) == XMQ_OK, "xmqSelect 'title'");
     check(xmqSelectionStatus(none) == XMQ_OK && xmqSelectionCount(none) == 0, "relative path without context node");
     xmqFreeSelection(none);
 
@@ -112,7 +117,8 @@ void test_namespace_nodes()
 {
     // Namespace nodes are created by the xpath result, the selection keeps them alive.
     XMQDoc *doc = parse("r(xmlns:a=urn:a xmlns:b=urn:b) { x = 1 }");
-    XMQSelection *sel = xmqSelect(doc, "/r/namespace::*");
+    XMQSelection *sel = NULL;
+    check(xmqSelect(doc, "/r/namespace::*", &sel) == XMQ_OK, "xmqSelect '/r/namespace::*'");
     check(xmqSelectionCount(sel) == 3, "three namespace nodes (a, b and xml)");
     XMQNode *node;
     int n = 0;
@@ -126,7 +132,8 @@ void test_errors()
 {
     XMQDoc *doc = parse(BOOKS);
 
-    XMQSelection *bad = xmqSelect(doc, "//book[");
+    XMQSelection *bad = NULL;
+    check(xmqSelect(doc, "//book[", &bad) == XMQ_ERROR_XPATH, "xmqSelect '//book['");
     check(bad != NULL, "a bad xpath gives a selection");
     check(xmqSelectionStatus(bad) == XMQ_ERROR_XPATH, "a bad xpath gives XMQ_ERROR_XPATH");
     check(xmqSelectionCount(bad) == 0, "a bad xpath selects nothing");
@@ -136,17 +143,22 @@ void test_errors()
     check(e != NULL && strstr(e, "XPath error : ") == e && strstr(e, "//book[") != NULL, "error message");
     xmqFreeSelection(bad);
 
-    XMQSelection *fun = xmqSelect(doc, "nosuchfunction(1)");
+    XMQSelection *fun = NULL;
+    check(xmqSelect(doc, "nosuchfunction(1)", &fun) == XMQ_ERROR_XPATH, "xmqSelect 'nosuchfunction(1)'");
     check(xmqSelectionStatus(fun) == XMQ_ERROR_XPATH, "an unknown function gives XMQ_ERROR_XPATH");
     xmqFreeSelection(fun);
 
     // A result that is not a node set selects nothing, and is not an error.
-    XMQSelection *num = xmqSelect(doc, "count(//book)");
+    XMQSelection *num = NULL;
+    check(xmqSelect(doc, "count(//book)", &num) == XMQ_OK, "xmqSelect 'count(//book)'");
     check(xmqSelectionStatus(num) == XMQ_OK && xmqSelectionCount(num) == 0, "count() selects nothing");
     xmqFreeSelection(num);
 
-    check(xmqSelect(NULL, "//book") == NULL, "no document gives NULL");
-    check(xmqSelect(doc, NULL) == NULL, "no xpath gives NULL");
+    XMQSelection *none = (XMQSelection*)1;
+    check(xmqSelect(NULL, "//book", &none) == XMQ_ERROR_BAD_VALUE && none == NULL, "no document gives XMQ_ERROR_BAD_VALUE");
+    none = (XMQSelection*)1;
+    check(xmqSelect(doc, NULL, &none) == XMQ_ERROR_BAD_VALUE && none == NULL, "no xpath gives XMQ_ERROR_BAD_VALUE");
+    check(xmqSelect(doc, "//book", NULL) == XMQ_ERROR_BAD_VALUE, "no out-parameter gives XMQ_ERROR_BAD_VALUE");
 
     // NULL is accepted everywhere.
     check(!xmqSelectionNext(NULL, &node) && node == NULL, "next of NULL");
@@ -158,11 +170,13 @@ void test_errors()
     xmqFreeSelection(NULL);
 
     // A new empty document selects nothing.
-    XMQReturnDoc rd = xmqNewDoc();
-    XMQSelection *empty = xmqSelect(rd.doc, "//a");
+    XMQDoc *new_doc = NULL;
+    check(xmqNewDoc(&new_doc) == XMQ_OK, "a new document");
+    XMQSelection *empty = NULL;
+    check(xmqSelect(new_doc, "//a", &empty) == XMQ_OK, "select in an empty document");
     check(xmqSelectionStatus(empty) == XMQ_OK && xmqSelectionCount(empty) == 0, "empty document");
     xmqFreeSelection(empty);
-    xmqFreeDoc(rd.doc);
+    xmqFreeDoc(new_doc);
 
     xmqFreeDoc(doc);
 }

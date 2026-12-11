@@ -26,7 +26,7 @@ function convert(): void
     if (rd.status !== XMQ_OK || rd.doc === null) return;
     const doc = rd.doc;
     xmqSetDocSourceName(doc, "input");
-    if (!xmqParseBufferWithType(doc, input.value, null, XMQ_CONTENT_DETECT, 0))
+    if (xmqParseBufferWithType(doc, input.value, null, XMQ_CONTENT_DETECT, 0) !== XMQ_OK)
     {
         output.textContent = xmqDocError(doc) ?? "cannot parse the input";
         xmqFreeDoc(doc);

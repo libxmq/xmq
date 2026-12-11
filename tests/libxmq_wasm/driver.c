@@ -86,21 +86,29 @@ static char *read_file(const char *path, size_t *len)
 // and no settings, that is the default loaders.
 static bool use_files = false;
 
+/** A new empty document, the driver gives up when memory is exhausted. */
+static XMQDoc *new_doc()
+{
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) exit(1);
+    return doc;
+}
+
 /** Parse a file into a new document with content detection, NULL if it cannot be read. */
 static XMQDoc *load(const char *path, XMQContentType ct, int flags, bool *ok)
 {
     if (use_files)
     {
-        XMQDoc *doc = xmqNewDoc().doc;
-        *ok = xmqParseFileWithType(doc, path, NULL, ct, flags);
+        XMQDoc *doc = new_doc();
+        *ok = xmqParseFileWithType(doc, path, NULL, ct, flags) == XMQ_OK;
         return doc;
     }
     size_t len;
     char *buf = read_file(path, &len);
     if (!buf) return NULL;
-    XMQDoc *doc = xmqNewDoc().doc;
+    XMQDoc *doc = new_doc();
     xmqSetDocSourceName(doc, path);
-    *ok = xmqParseBufferWithType(doc, buf, buf + len, NULL, ct, flags);
+    *ok = xmqParseBufferWithType(doc, buf, buf + len, NULL, ct, flags) == XMQ_OK;
     free(buf);
     return doc;
 }
@@ -210,25 +218,27 @@ static void xsd_message(void *user_data, const char *message, bool is_warning)
 static void transform(XMQDoc *stylesheet, XMQDoc *doc)
 {
     XMQXsltSettings settings = { loader, NULL, xslt_message, NULL };
-    XMQReturnXslt rx = xmqCompileXslt(stylesheet, use_files ? NULL : &settings);
-    put_status("compile", rx.status);
-    if (rx.status != XMQ_OK)
+    XMQXslt *xslt = NULL;
+    XMQStatus status = xmqCompileXslt(stylesheet, use_files ? NULL : &settings, &xslt);
+    put_status("compile", status);
+    if (status != XMQ_OK)
     {
         put_error(stylesheet);
         return;
     }
-    xmqSetXsltParam(rx.xslt, "test", "passed_value", false);
-    xmqSetXsltParam(rx.xslt, "test2", "passed_value2", false);
-    XMQReturnDoc rd = xmqTransform(rx.xslt, doc);
-    put_status("transform", rd.status);
-    if (rd.status != XMQ_OK)
+    xmqSetXsltParam(xslt, "test", "passed_value", false);
+    xmqSetXsltParam(xslt, "test2", "passed_value2", false);
+    XMQDoc *result = NULL;
+    status = xmqTransform(xslt, doc, &result);
+    put_status("transform", status);
+    if (status != XMQ_OK)
     {
         put_error(doc);
     }
     else
     {
         size_t len = 0;
-        char *s = xmqSaveXsltResult(rx.xslt, rd.doc, &len);
+        char *s = xmqSaveXsltResult(xslt, result, &len);
         put("== result ");
         put_int((int)len);
         put("\n");
@@ -239,8 +249,8 @@ static void transform(XMQDoc *stylesheet, XMQDoc *doc)
         }
         put("\n");
     }
-    if (rd.doc) xmqFreeDoc(rd.doc);
-    xmqFreeXslt(rx.xslt);
+    xmqFreeDoc(result);
+    xmqFreeXslt(xslt);
 }
 
 static void case_ixml(char **f, int n)
@@ -259,9 +269,9 @@ static void case_ixml(char **f, int n)
     size_t len;
     char *buf = read_file(f[2], &len);
     if (!buf) { put("cannot read\n"); xmqFreeDoc(grammar); return; }
-    XMQDoc *doc = xmqNewDoc().doc;
+    XMQDoc *doc = new_doc();
     xmqSetDocSourceName(doc, f[2]);
-    ok = xmqParseBufferWithIXML(doc, buf, buf + len, grammar, 0);
+    ok = xmqParseBufferWithIXML(doc, buf, buf + len, grammar, 0) == XMQ_OK;
     free(buf);
     put_status("parse", ok);
     put_status("errno", xmqDocErrno(doc));
@@ -320,13 +330,14 @@ static void case_xsd(char **f, int n)
         else
         {
             XMQXsdSettings settings = { loader, NULL, xsd_message, NULL };
-            XMQReturnXsd rs = xmqCompileXsd(xsd, use_files ? NULL : &settings);
-            put_status("compile", rs.status);
-            if (rs.status != XMQ_OK) put_error(xsd);
+            XMQXsd *schema = NULL;
+            XMQStatus status = xmqCompileXsd(xsd, use_files ? NULL : &settings, &schema);
+            put_status("compile", status);
+            if (status != XMQ_OK) put_error(xsd);
             else
             {
-                put_status("validate", xmqValidate(rs.xsd, xml));
-                xmqFreeXsd(rs.xsd);
+                put_status("validate", xmqValidate(schema, xml));
+                xmqFreeXsd(schema);
             }
         }
     }

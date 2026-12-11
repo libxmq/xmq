@@ -21,10 +21,17 @@ static void check(const char *what, int ok)
     }
 }
 
+static XMQDoc *new_doc()
+{
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) exit(1);
+    return doc;
+}
+
 static XMQDoc *parse(const char *content, XMQContentType ct, bool *ok)
 {
-    XMQDoc *doc = xmqNewDoc().doc;
-    *ok = xmqParseBufferWithType(doc, content, content+strlen(content), NULL, ct, 0);
+    XMQDoc *doc = new_doc();
+    *ok = xmqParseBufferWithType(doc, content, content+strlen(content), NULL, ct, 0) == XMQ_OK;
     return doc;
 }
 
@@ -124,23 +131,25 @@ int main()
         "<xsl:output method='text'/><xsl:template match='/'><xsl:value-of select='/a/b'/></xsl:template>"
         "</xsl:stylesheet>";
     XMQDoc *style = parse(xsl, XMQ_CONTENT_XML, &ok);
-    XMQReturnXslt rx = xmqCompileXslt(style, NULL);
+    XMQXslt *xslt = NULL;
+    XMQStatus status = xmqCompileXslt(style, NULL, &xslt);
+    XMQDoc *result = NULL;
 #ifdef XMQ_NO_LIBXSLT
-    check("xmqCompileXslt excluded", rx.status == XMQ_ERROR_EXCLUDED_FROM_BUILD && rx.xslt == NULL);
+    check("xmqCompileXslt excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && xslt == NULL);
     check_excluded("xmqCompileXslt", style);
-    XMQReturnDoc rt = xmqTransform(NULL, doc);
-    check("xmqTransform excluded", rt.status == XMQ_ERROR_EXCLUDED_FROM_BUILD && rt.doc == NULL);
+    status = xmqTransform(NULL, doc, &result);
+    check("xmqTransform excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && result == NULL);
 #else
-    check("xmqCompileXslt", rx.status == XMQ_OK && rx.xslt != NULL);
-    XMQReturnDoc rt = xmqTransform(rx.xslt, doc);
-    check("xmqTransform", rt.status == XMQ_OK);
+    check("xmqCompileXslt", status == XMQ_OK && xslt != NULL);
+    status = xmqTransform(xslt, doc, &result);
+    check("xmqTransform", status == XMQ_OK);
     size_t len = 0;
-    char *out = xmqSaveXsltResult(rx.xslt, rt.doc, &len);
+    char *out = xmqSaveXsltResult(xslt, result, &len);
     check("xmqSaveXsltResult", out && !strcmp(out, "1"));
     free(out);
-    xmqFreeDoc(rt.doc);
+    xmqFreeDoc(result);
 #endif
-    xmqFreeXslt(rx.xslt);
+    xmqFreeXslt(xslt);
     xmqFreeDoc(style);
 
 #if !defined(XMQ_NO_LIBXSLT)
@@ -149,12 +158,12 @@ int main()
         "<xsl:output method='html'/><xsl:template match='/'><p><xsl:value-of select='/a/b'/></p></xsl:template>"
         "</xsl:stylesheet>";
     XMQDoc *styleh = parse(xslh, XMQ_CONTENT_XML, &ok);
-    XMQReturnXslt rh = xmqCompileXslt(styleh, NULL);
-    check("xmqCompileXslt html method", rh.status == XMQ_OK);
-    XMQReturnDoc th = xmqTransform(rh.xslt, doc);
-    check("xmqTransform html method", th.status == XMQ_OK);
+    XMQXslt *xslth = NULL;
+    check("xmqCompileXslt html method", xmqCompileXslt(styleh, NULL, &xslth) == XMQ_OK);
+    XMQDoc *resulth = NULL;
+    check("xmqTransform html method", xmqTransform(xslth, doc, &resulth) == XMQ_OK);
     size_t hlen = 0;
-    char *hout = xmqSaveXsltResult(rh.xslt, th.doc, &hlen);
+    char *hout = xmqSaveXsltResult(xslth, resulth, &hlen);
 #ifdef XMQ_NO_HTML
     // Like an unknown output method: the message is reported and the result is empty.
     check("xslt html output excluded", !hout || !*hout);
@@ -162,8 +171,8 @@ int main()
     check("xslt html output", hout && strstr(hout, "<p>1</p>"));
 #endif
     free(hout);
-    xmqFreeDoc(th.doc);
-    xmqFreeXslt(rh.xslt);
+    xmqFreeDoc(resulth);
+    xmqFreeXslt(xslth);
     xmqFreeDoc(styleh);
 #endif
 
@@ -171,16 +180,17 @@ int main()
         "<xs:element name='a'><xs:complexType><xs:sequence><xs:element name='b' type='xs:int'/>"
         "</xs:sequence></xs:complexType></xs:element></xs:schema>";
     XMQDoc *schema = parse(xsd, XMQ_CONTENT_XML, &ok);
-    XMQReturnXsd rs = xmqCompileXsd(schema, NULL);
+    XMQXsd *xsdc = NULL;
+    status = xmqCompileXsd(schema, NULL, &xsdc);
 #ifdef XMQ_NO_XSD
-    check("xmqCompileXsd excluded", rs.status == XMQ_ERROR_EXCLUDED_FROM_BUILD && rs.xsd == NULL);
+    check("xmqCompileXsd excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && xsdc == NULL);
     check_excluded("xmqCompileXsd", schema);
     check("xmqValidate excluded", xmqValidate(NULL, doc) == XMQ_ERROR_EXCLUDED_FROM_BUILD);
 #else
-    check("xmqCompileXsd", rs.status == XMQ_OK && rs.xsd != NULL);
-    check("xmqValidate", xmqValidate(rs.xsd, doc) == XMQ_OK);
+    check("xmqCompileXsd", status == XMQ_OK && xsdc != NULL);
+    check("xmqValidate", xmqValidate(xsdc, doc) == XMQ_OK);
 #endif
-    xmqFreeXsd(rs.xsd);
+    xmqFreeXsd(xsdc);
     xmqFreeDoc(schema);
     xmqFreeDoc(doc);
 
@@ -189,14 +199,14 @@ int main()
 #ifdef XMQ_NO_IXML
     check("parse ixml grammar excluded", !ok);
     check_excluded("parse ixml grammar", grammar);
-    doc = xmqNewDoc().doc;
-    check("xmqParseBufferWithIXML excluded", !xmqParseBufferWithIXML(doc, "ab", NULL, grammar, 0));
+    doc = new_doc();
+    check("xmqParseBufferWithIXML excluded", xmqParseBufferWithIXML(doc, "ab", NULL, grammar, 0) != XMQ_OK);
     check_excluded("xmqParseBufferWithIXML", doc);
 #else
     check("parse ixml grammar", ok);
-    doc = xmqNewDoc().doc;
+    doc = new_doc();
     const char *in = "ab";
-    check("xmqParseBufferWithIXML", xmqParseBufferWithIXML(doc, in, in+2, grammar, 0));
+    check("xmqParseBufferWithIXML", xmqParseBufferWithIXML(doc, in, in+2, grammar, 0) == XMQ_OK);
     char *ix = print(doc, XMQ_CONTENT_XML);
     check("print ixml result", ix && strstr(ix, "<s>a<b>b</b></s>"));
     free(ix);

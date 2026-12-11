@@ -28,6 +28,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<stdbool.h>
 #include<stdlib.h>
 
+// The status and a string, that the caller frees, returned by the quoting functions.
+// Defined here and in xmq_internals.h, whichever is included first.
+#ifndef XMQ_RETURN_STRING_DEFINED
+#define XMQ_RETURN_STRING_DEFINED
+struct XMQReturnString
+{
+    XMQStatus status;
+    char *string;
+};
+typedef struct XMQReturnString XMQReturnString;
+#endif
+
 /**
     UTF8Char: storage for 1 to 4 utf8 bytes
 

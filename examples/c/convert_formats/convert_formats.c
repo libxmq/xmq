@@ -26,12 +26,11 @@ int main()
     const char *json = "{ \"id\": 17, \"customer\": \"Anna\", \"items\": "
         "[ { \"name\": \"pen\", \"count\": 2 }, { \"name\": \"ink\", \"count\": 1 } ] }";
 
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
     xmqSetDocSourceName(doc, "order.json");
 
-    if (!xmqParseBufferWithType(doc, json, json + strlen(json), NULL, XMQ_CONTENT_JSON, 0))
+    if (xmqParseBufferWithType(doc, json, json + strlen(json), NULL, XMQ_CONTENT_JSON, 0) != XMQ_OK)
     {
         printf("%s", xmqDocError(doc));
         xmqFreeDoc(doc);

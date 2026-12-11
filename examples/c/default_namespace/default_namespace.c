@@ -9,21 +9,17 @@
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
     // NS_HERE declares the namespace on this element.
-    XMQReturnNode rn = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"));
-    if (rn.status != XMQ_OK) return 1;
-    XMQNode *car = rn.node;
+    XMQNode *car = NULL;
+    if (xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car) != XMQ_OK) return 1;
 
     // NS_PARENT uses the same namespace as the parent element.
-    rn = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetCompact(os, true);

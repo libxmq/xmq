@@ -661,10 +661,9 @@ void test_ixml_case(const char *ixml, const char *input, const char *expected)
 {
     bool ok = false;
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *grammar = rd.doc;
-    ok = xmqParseBufferWithType(grammar, ixml, NULL, NULL, XMQ_CONTENT_IXML, 0);
+    XMQDoc *grammar = NULL;
+    if (xmqNewDoc(&grammar) != XMQ_OK) assert(false);
+    ok = xmqParseBufferWithType(grammar, ixml, NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse ixml!\n");
@@ -672,10 +671,9 @@ void test_ixml_case(const char *ixml, const char *input, const char *expected)
         return;
     }
 
-    rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *dom = rd.doc;
-    ok = xmqParseBufferWithIXML(dom, input, NULL, grammar, 0);
+    XMQDoc *dom = NULL;
+    if (xmqNewDoc(&dom) != XMQ_OK) assert(false);
+    ok = xmqParseBufferWithIXML(dom, input, NULL, grammar, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse content with ixml grammar!\n");
@@ -713,10 +711,9 @@ void test_ixml_grammar(XMQDoc *grammar, const char *ixml, const char *input, con
 {
     bool ok = false;
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *dom = rd.doc;
-    ok = xmqParseBufferWithIXML(dom, input, NULL, grammar, 0);
+    XMQDoc *dom = NULL;
+    if (xmqNewDoc(&dom) != XMQ_OK) assert(false);
+    ok = xmqParseBufferWithIXML(dom, input, NULL, grammar, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse content with ixml grammar!\n");
@@ -745,11 +742,10 @@ void test_yaep_reuse_grammar()
 {
     bool ok = false;
 
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *grammar = rd.doc;
+    XMQDoc *grammar = NULL;
+    if (xmqNewDoc(&grammar) != XMQ_OK) assert(false);
     const char *ixml = "words = ~[]*.";
-    ok = xmqParseBufferWithType(grammar, ixml, NULL, NULL, XMQ_CONTENT_IXML, 0);
+    ok = xmqParseBufferWithType(grammar, ixml, NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse ixml!\n");
@@ -765,10 +761,9 @@ void test_yaep_reuse_grammar()
 
 void test_annotate_offsets()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
-    bool ok = xmqParseBufferWithType(doc, "<root>ABC<a>xyz</a>DEFG<b>112233</b></root>", NULL, NULL, XMQ_CONTENT_XML, 0);
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
+    bool ok = xmqParseBufferWithType(doc, "<root>ABC<a>xyz</a>DEFG<b>112233</b></root>", NULL, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse xml!\n");
@@ -796,10 +791,9 @@ void test_annotate_offsets()
 
 void test_move_elements()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
-    bool ok = xmqParseBufferWithType(doc, "<root><first>123</first>ABC<a>xyz</a>DEFG<b>112233</b></root>", NULL, NULL, XMQ_CONTENT_XML, 0);
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
+    bool ok = xmqParseBufferWithType(doc, "<root><first>123</first>ABC<a>xyz</a>DEFG<b>112233</b></root>", NULL, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse xml!\n");
@@ -835,12 +829,11 @@ void test_move_elements()
 
 void test_navigation()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     const char *xml =
         "<!--c--><r xmlns='urn:a' xmlns:b='urn:b' x='1' b:y='2'>T<b:e/><![CDATA[C]]><?p d?></r>";
-    bool ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0);
+    bool ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse xml!\n");
@@ -891,12 +884,11 @@ void test_navigation()
 
 void test_expand_entities()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     const char *xml =
         "<!DOCTYPE r [<!ENTITY foo 'xyz'><!ENTITY el '<b>&foo;</b>'>]><r a='1&foo;2'>A&foo;B&el;</r>";
-    bool ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0);
+    bool ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK;
     if (!ok)
     {
         printf("Could not parse xml!\n");
@@ -915,10 +907,9 @@ void test_expand_entities()
     NAV_CHECK(xmqNextSibling(b) == NULL);
     xmqFreeDoc(doc);
 
-    rd = xmqNewDoc();
-    doc = rd.doc;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     xml = "<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&a;'>]><r>&a;</r>";
-    ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0);
+    ok = xmqParseBufferWithType(doc, xml, NULL, NULL, XMQ_CONTENT_XML, 0) == XMQ_OK;
     NAV_CHECK(ok);
     NAV_CHECK(xmqExpandEntities(doc) == XMQ_ERROR_ENTITY_EXPANSION);
     NAV_CHECK(xmqDocError(doc) && strstr(xmqDocError(doc), "loop"));
@@ -931,7 +922,8 @@ void test_expand_entities()
 void test_xpath31_parser()
 {
 #ifndef XMQ_NO_XPATH31
-    XMQDoc *doc = xmqNewDoc().doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     Xp3SyntaxError err;
     NAV_CHECK(xp3_parse_expression(doc, "1 + 2", NULL, &err));
     XMQNode *root = xmqGetRootNode(doc);
@@ -941,12 +933,12 @@ void test_xpath31_parser()
 
     // Only the part from start to stop is parsed.
     const char *expr = "for $x in 1 to 3 return $x, garbage(";
-    doc = xmqNewDoc().doc;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     NAV_CHECK(xp3_parse_expression(doc, expr, expr + 26, &err));
     xmqFreeDoc(doc);
 
     // A syntax error tells where it is.
-    doc = xmqNewDoc().doc;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
     NAV_CHECK(!xp3_parse_expression(doc, "1 +\n  * ]", NULL, &err));
     NAV_CHECK(err.line == 2 && err.col == 5 && err.offset == 8 && err.message[0] != 0);
     xmqFreeDoc(doc);

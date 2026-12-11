@@ -9,23 +9,21 @@
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
     XMQStatus status = xmqSetDocType(doc, "html");
     if (status != XMQ_OK) return 1;
 
-    XMQReturnNode html = xmqAddRootElement(doc, "html", NS_NONE);
-    if (html.status != XMQ_OK) return 1;
+    XMQNode *html = NULL;
+    if (xmqAddRootElement(doc, "html", NS_NONE, &html) != XMQ_OK) return 1;
 
-    XMQReturnNode body = xmqAddElement(doc, html.node, "body", NS_PARENT);
-    if (body.status != XMQ_OK) return 1;
+    XMQNode *body = NULL;
+    if (xmqAddElement(doc, html, "body", NS_PARENT, &body) != XMQ_OK) return 1;
 
     // XMQ_ATTRS builds a list of attribute name/value pairs.
-    XMQReturnNode a = xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
-                                             XMQ_ATTRS( { "href", "https://libxmq.org" } ));
-    if (a.status != XMQ_OK) return 1;
+    if (xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
+                               XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetCompact(os, true);

@@ -192,12 +192,13 @@ html(lang = en)
                                 div(class = label) { b = main.c }
                                 pre(class = 'xmq xmq_light')
                                 {
-                                    'XMQDoc *doc = '
+                                    'XMQDoc *doc = NULL;
+                                     rc = '
                                     xmqQ = xmqNewDoc
-                                    '();
-                                     ok = '
+                                    '(&doc); assert(rc == XMQ_OK);
+                                     rc = '
                                     xmqQ = xmqParseFile
-                                    '(doc, "config.xmq, "myconf"); assert(ok);
+                                    '(doc, "config.xmq", "myconf", 0); assert(rc == XMQ_OK);
                                      server = '
                                     xmqQ = xmqGetString
                                     '(doc, "/myconf/server");

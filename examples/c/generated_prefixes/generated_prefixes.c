@@ -10,23 +10,18 @@
 
 int main()
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    if (rd.status != XMQ_OK) return 1;
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
 
-    XMQReturnNode rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
-    if (rn.status != XMQ_OK) return 1;
-    XMQNode *box = rn.node;
+    XMQNode *box = NULL;
+    if (xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL) != XMQ_OK) return 1;
 
     // The second use of urn:soft finds the ns1 prefix declared above.
-    rn = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"));
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL) != XMQ_OK) return 1;
 
-    rn = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
-    if (rn.status != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = xmqNewOutputSettings();
     xmqSetCompact(os, true);

@@ -18,15 +18,14 @@ bool all_ok = true;
 
 static XMQDoc *parse(const char *xmq)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    bool ok = xmqParseBufferWithType(rd.doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0);
-    if (!ok)
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK ||
+        xmqParseBufferWithType(doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0) != XMQ_OK)
     {
-        printf("ERR: %s could not parse %s\n%s", test, xmq, xmqDocError(rd.doc));
+        printf("ERR: %s could not parse %s\n%s", test, xmq, xmqDocError(doc));
         exit(1);
     }
-    return rd.doc;
+    return doc;
 }
 
 static void check(bool ok, const char *what)
@@ -105,14 +104,15 @@ void test_replace_entity_with_node()
 /** Change a prefix and return the chosen prefix, or the status as a string. */
 static char *change(XMQDoc *doc, XMQNode *node, const char *uri, const char *old_prefix, const char *new_prefix)
 {
-    XMQReturnString rs = xmqChangePrefix(doc, node, uri, old_prefix, new_prefix);
-    if (rs.status != XMQ_OK)
+    char *prefix = NULL;
+    XMQStatus status = xmqChangePrefix(doc, node, uri, old_prefix, new_prefix, &prefix);
+    if (status != XMQ_OK)
     {
         char *s = (char*)malloc(32);
-        snprintf(s, 32, "status %d", rs.status);
+        snprintf(s, 32, "status %d", status);
         return s;
     }
-    return rs.string;
+    return prefix;
 }
 
 static void expect_change(XMQDoc *doc, XMQNode *node, const char *uri, const char *old_prefix,
@@ -130,10 +130,12 @@ static void expect_change(XMQDoc *doc, XMQNode *node, const char *uri, const cha
 void test_change_prefix()
 {
     // ns1 and ns2 are generated, as in examples/c/generated_prefixes.
-    XMQDoc *doc = xmqNewDoc().doc;
-    XMQNode *box = xmqAddRootElement(doc, "box", NS_HERE("urn:blue")).node;
-    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
-    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
+    XMQDoc *doc = NULL;
+    check(xmqNewDoc(&doc) == XMQ_OK, "xmqNewDoc failed");
+    XMQNode *box = NULL;
+    xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL);
+    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL);
     expect_doc(doc, "box(xmlns=urn:blue xmlns:ns1=urn:soft xmlns:ns2=urn:bar){ns1:flower=many ns2:soft=petal}", "generated");
 
     expect_change(doc, box, "urn:soft", "ns1", "soft", "soft", "a free prefix");
@@ -201,23 +203,24 @@ void test_parse_reader()
 {
     struct StringReader sr = { "car { model = 'Volvo 240' wheels = 4 }", 0 };
     XMQReader reader = { &sr, read_string };
-    XMQDoc *doc = xmqNewDoc().doc;
-    check(xmqParseReader(doc, &reader, NULL, 0), "xmqParseReader failed");
+    XMQDoc *doc = NULL;
+    check(xmqNewDoc(&doc) == XMQ_OK, "xmqNewDoc failed");
+    check(xmqParseReader(doc, &reader, NULL, 0) == XMQ_OK, "xmqParseReader failed");
     expect_doc(doc, "car{model='Volvo 240'wheels=4}", "xmqParseReader");
     xmqFreeDoc(doc);
 
     struct StringReader bad = { "car {", 0 };
     reader.reader_state = &bad;
-    doc = xmqNewDoc().doc;
-    check(!xmqParseReader(doc, &reader, NULL, 0), "xmqParseReader of a broken text succeeded");
+    check(xmqNewDoc(&doc) == XMQ_OK, "xmqNewDoc failed");
+    check(xmqParseReader(doc, &reader, NULL, 0) == XMQ_ERROR_BODY_NOT_CLOSED, "xmqParseReader of a broken text succeeded");
     check(xmqDocError(doc) != NULL, "xmqParseReader of a broken text has no error");
     xmqFreeDoc(doc);
 
     // An implicit root.
     struct StringReader two = { "a = 1 b = 2", 0 };
     reader.reader_state = &two;
-    doc = xmqNewDoc().doc;
-    check(xmqParseReader(doc, &reader, "r", 0), "xmqParseReader with an implicit root failed");
+    check(xmqNewDoc(&doc) == XMQ_OK, "xmqNewDoc failed");
+    check(xmqParseReader(doc, &reader, "r", 0) == XMQ_OK, "xmqParseReader with an implicit root failed");
     expect_doc(doc, "r{a=1 b=2}", "xmqParseReader implicit root");
     xmqFreeDoc(doc);
 }
