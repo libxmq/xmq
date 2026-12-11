@@ -58,6 +58,88 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
   internals reach the dom through `xmq_get_dom` in
   `parts/xmq_internals.h`; there are no implementation accessors in xmq.h.
 
+## Cross compilation
+
+`./configure --host=<triplet>` adds a build for that host in
+`build/<canonical triplet>/` next to the existing ones, and points
+`build/default` to it. From then on:
+
+- `make` (and `make xmq`, `make libxmq`) builds every configured host. Pick
+  one with a host word: `make release linux64`, `make release arm32` or
+  `make release winapi64` (there is none for aarch64).
+- `make test` runs the tests for every configured host except the windows
+  builds. The arm binaries run on an x86_64 machine through qemu (below).
+  The libxml2, libxslt and fuzz regression suites are native ASan builds
+  of the sources, so they do not exercise the cross built binaries.
+- `make install` installs `build/default`, ie the host configured last, eg
+  into a staging directory with `make install DESTDIR=/tmp/pi`. Run
+  `./configure` again without `--host` to point it back to the native build.
+
+The cross compilers and qemu on Debian or Ubuntu (x86_64):
+
+```sh
+sudo apt install pkg-config gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf qemu-user qemu-user-binfmt
+```
+
+### Raspberry Pi OS 64 bit (aarch64)
+
+Pi 3, 4, 5, Zero 2 W and later, with the 64 bit OS.
+
+```sh
+./configure --host=aarch64-linux-gnu
+make release
+```
+
+The binaries are in `build/aarch64-unknown-linux-gnu/release/`. Test them on
+this machine with qemu, which needs to find the C library of the target:
+
+```sh
+export QEMU_LD_PREFIX=/usr/aarch64-linux-gnu
+build/aarch64-unknown-linux-gnu/release/xmq --version
+make test
+```
+
+### Raspberry Pi OS 32 bit (armhf)
+
+Pi 2 and later with the 32 bit OS. Debian's `arm-linux-gnueabihf-gcc` makes
+ARMv7 code, which does not run on a Pi 1 or Pi Zero (ARMv6).
+
+```sh
+./configure --host=arm-linux-gnueabihf
+make release arm32
+```
+
+Use the triplet `arm-linux-gnueabihf`, the prefix of the compiler. With
+`--host=armv7l-unknown-linux-gnueabihf` configure finds no
+`armv7l-unknown-linux-gnueabihf-gcc`, silently falls back to the native
+`gcc`, and builds x86_64 binaries. The binaries are in
+`build/arm-unknown-linux-gnueabihf/release/`:
+
+```sh
+export QEMU_LD_PREFIX=/usr/arm-linux-gnueabihf
+build/arm-unknown-linux-gnueabihf/release/xmq --version
+make test arm32
+```
+
+`QEMU_LD_PREFIX` names the C library of one target. With both arm hosts
+configured, `make test arm32` tests only the 32 bit build, while a plain
+`make test` also runs the other arm build and fails there.
+
+### On the Pi
+
+Copy `xmq` (and `libxmq.so`, `libxmq.a`, `src/main/c/xmq.h` for the C api)
+to the Pi. `xmq` links only with the C library, `-lpthread` and `-lm`, so it
+needs nothing else installed. Building natively on the Pi works too: a plain
+`./configure && make && sudo make install`.
+
+A binary needs the glibc version of the machine that built it, or a newer
+one. Built on Debian 13 (glibc 2.41) it needs glibc 2.38 (`fmod` got a new
+symbol version there), so it runs on Raspberry Pi OS trixie but not on
+bookworm (glibc 2.36). For bookworm, cross compile on Debian 12, eg in a
+`debian:bookworm` container (there the binaries need glibc 2.34), or build
+on the Pi. Check with
+`aarch64-linux-gnu-objdump -T xmq | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1`.
+
 ## What to run after what
 
 - After C engine changes (yaep, xmq.c): `make test` and

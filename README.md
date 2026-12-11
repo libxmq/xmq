@@ -389,7 +389,7 @@ When a finding is fixed, add it as a line to `tests/fuzz/regressions.txt` (the t
 eg `\007` for select3, then the input as a printf format). `make test` replays them with
 gcc and the sanitizers (`tests/test_fuzz_regressions.sh`).
 
-## Cross complation
+## Cross compilation
 
 To Windows msi installer from GNU/Linux AMD64:
 ```
@@ -408,19 +408,23 @@ To a static binary for GNU/Linux AMD64:
 make
 ```
 
-To GNU/Linux on aarch64-linux-gnu cross complation from GNU/Linux AMD64:
+To GNU/Linux on aarch64 (eg Raspberry Pi OS 64 bit) cross compilation from GNU/Linux AMD64:
 ```
-sudo apt install gcc make g++-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+sudo apt install gcc make pkg-config gcc-aarch64-linux-gnu
 ./configure --host=aarch64-linux-gnu
 make
 ```
 
-To GNU/Linux on armv7l-unknown-linux-gnueabihf cross complation from GNU/Linux AMD64:
+To GNU/Linux on armhf (eg Raspberry Pi OS 32 bit) cross compilation from GNU/Linux AMD64:
 ```
-sudo apt install gcc make g++-arm-linux-gnueabi gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
-./configure --host=armv7l-unknown-linux-gnueabihf
+sudo apt install gcc make pkg-config gcc-arm-linux-gnueabihf
+./configure --host=arm-linux-gnueabihf
 make
 ```
+
+The binaries are in `build/aarch64-unknown-linux-gnu/release/` and
+`build/arm-unknown-linux-gnueabihf/release/`. See [doc/BUILDING.md](doc/BUILDING.md)
+for testing them with qemu and for the glibc version they need.
 
 To wasm from GNU/Linux AMD64:
 ```
