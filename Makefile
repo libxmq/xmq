@@ -72,7 +72,29 @@ $(info Building $(VERSION) (dist version $(DIST_VERSION)))
 
 $(shell echo "$(VERSION)" > build/VERSION)
 
-all: release
+# A plain make builds the release, make all builds everything.
+.DEFAULT_GOAL:=release
+
+# Everything that can be built, one after the other since they share build/ (with -j the
+# prerequisites would run at the same time): the C release (xmq, libxmq.a, libxmq.so,
+# testinternals), the amalgamation dist/ (libxmq_wasm compiles dist/xmq.c), the Java xmqj
+# with its maven package, xmqjs with its node package, the wasm libxmq package and the
+# libxmq-lite package. The documentation is built with make all_doc.
+all:
+	@$(MAKE) --no-print-directory release
+	@$(MAKE) --no-print-directory dist
+	@$(MAKE) --no-print-directory xmqj
+	@$(MAKE) --no-print-directory xmq_node_package
+	@$(MAKE) --no-print-directory libxmq_wasm
+	@$(MAKE) --no-print-directory libxmq_lite_package
+
+# All the documentation, also one after the other. The doxygen and web targets run the
+# release xmq (WEBXMQ).
+all_doc:
+	@$(MAKE) --no-print-directory release
+	@$(MAKE) --no-print-directory javadoc
+	@$(MAKE) --no-print-directory doxygen
+	@$(MAKE) --no-print-directory web
 
 # Keep this list in sync when a target is added or removed. A target name is a line
 # that starts with two spaces and a lower case letter, it is printed in bold green
@@ -84,7 +106,12 @@ Usage: make [target] [linux64|winapi64|arm32] [VAR=value...]
                       Without a host, all configured builds (build/*/spec.mk) are used.
 
 Build:
-  all, release        Build the release xmq, libxmq and testinternals (the default).
+  release             Build the release xmq, libxmq.a, libxmq.so and testinternals (the default).
+  all                 Build everything, one after the other: release, dist, xmqj (and the maven
+                      package), xmqjs and xmq_node_package, libxmq_wasm and libxmq_lite_package
+                      (needs emcc, npm and maven). Not the documentation.
+  all_doc             Build all the documentation, one after the other: javadoc, doxygen and web
+                      (needs maven and doxygen).
   debug               Build the debug version.
   asan                Build with AddressSanitizer.
   dist                Regenerate the amalgamation dist/xmq.c and dist/xmq.h, build the dist examples.
@@ -695,7 +722,8 @@ build/doxygen: build/Doxygenlayout.xml
 	doxygen doc/Doxyfile
 
 build/Doxygenlayout.xml: doc/Doxygenlayout.xmq
-	xmq doc/Doxygenlayout.xmq :to-xml > build/Doxygenlayout.xml
+	$(WEBXMQ) doc/Doxygenlayout.xmq :to-xml > $@.tmp
+	mv $@.tmp $@
 
 .PHONY: build/doxygen run_fuzz_yaml
 
@@ -704,7 +732,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
+.PHONY: all all_doc release debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi
