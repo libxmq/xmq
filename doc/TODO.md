@@ -16,6 +16,16 @@ A document without a source name should get a name for the messages, eg `-` like
 libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
 checks only the text after the name.
 
+## XMQ_NO_JSON and XMQ_NO_HTML builds do not link
+
+The XPath 3.1 part calls functions of excluded parts: `json_is_number` and
+`json_is_keyword` (json.c) in `xml_xpath31.c`, and `xml_html_element` and
+`xml_html_is_boolean_attr` (html) in its serializer `xp3_ser_attributes`.
+
+```sh
+make test_excluded   # ERR: excluded build no_html (c) ... no_json (c) does not build
+```
+
 ## xmqLineDoc ends with a newline
 
 The doc of `xmqLineDoc` says "a compact single line xmq string, without any newlines",
