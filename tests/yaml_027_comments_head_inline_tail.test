@@ -7,12 +7,10 @@ app:
   mode: "fast" # default
 # closing note
 OUTPUT
-_ {
-    // document
-    app {
-        mode = fast
-        // default
-    }
-    // closing note
+// document
+app {
+    mode = fast
+    // default
 }
+// closing note
 END

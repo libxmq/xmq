@@ -22,26 +22,24 @@ jobs:
         images: wmbusmeters/wmbusmeters
         tags: type=ref,event=tag
 OUTPUT
-_ {
-    jobs {
-        steps(A)
-        {
-            _ {
-                name = Checkout
-                uses = actions/checkout@v7
-            }
-            _ {
-                name = 'Set up QEMU'
-                uses = docker/setup-qemu-action@v4
-            }
-            _ {
-                name = 'Docker meta'
-                id   = meta
-                uses = docker/metadata-action@v6
-                with {
-                    images = wmbusmeters/wmbusmeters
-                    tags   = type=ref,event=tag
-                }
+jobs {
+    steps(A)
+    {
+        _ {
+            name = Checkout
+            uses = actions/checkout@v7
+        }
+        _ {
+            name = 'Set up QEMU'
+            uses = docker/setup-qemu-action@v4
+        }
+        _ {
+            name = 'Docker meta'
+            id   = meta
+            uses = docker/metadata-action@v6
+            with {
+                images = wmbusmeters/wmbusmeters
+                tags   = type=ref,event=tag
             }
         }
     }

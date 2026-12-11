@@ -7,10 +7,8 @@ message: >
 
   A new paragraph.
 OUTPUT
-_ {
-    message = 'These lines become one line.
-               A new paragraph.
+message = 'These lines become one line.
+           A new paragraph.
 
-              '
-}
+          '
 END

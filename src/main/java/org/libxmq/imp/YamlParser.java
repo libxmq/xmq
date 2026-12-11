@@ -7,6 +7,10 @@ import java.util.List;
 
 import org.libxmq.ParseErrorCode;
 import org.libxmq.ParseException;
+import org.libxmq.XMQNodeType;
+import org.libxmq.imp.xml.XmlDocument;
+import org.libxmq.imp.xml.XmlElement;
+import org.libxmq.imp.xml.XmlNode;
 
 /**
  * Parse (a subset of) yaml into the xmq DOM, a port of the parser in yaml.c.
@@ -59,18 +63,23 @@ public class YamlParser extends XMQParseIntoDOM
     }
 
     // Invoke a callback with the string s, like DO_CALLBACK_SIM in C.
-    void sim(Callback cb, String s)
+    void sim(Callback cb, String s, int start, int stop, int stop_suffix)
     {
         String saved = buffer_;
         buffer_ = s;
         try
         {
-            cb.call(line_, col_, 0, s.length(), s.length());
+            cb.call(line_, col_, start, stop, stop_suffix);
         }
         finally
         {
             buffer_ = saved;
         }
+    }
+
+    void sim(Callback cb, String s)
+    {
+        sim(cb, s, 0, s.length(), s.length());
     }
 
     /**
@@ -98,12 +107,47 @@ public class YamlParser extends XMQParseIntoDOM
         {
             setup();
             yparse_document();
+            yunwrap_root();
         }
         catch (XMQRuntimeException e)
         {
             throw e.getParseException();
         }
         return true;
+    }
+
+    // The top level of yaml is a mapping, read into the root _. When it has a single key
+    // (and comments), that element becomes the root, so the printed car: ... reads back as
+    // car. The comments inside the _ are moved before and after it.
+    void yunwrap_root()
+    {
+        XmlDocument d = doc();
+        XmlNode root = null;
+        for (XmlNode i = d.firstChild(); i != null; i = i.next())
+        {
+            if (i.type() != XMQNodeType.ELEMENT) continue;
+            if (root != null) return;
+            root = i;
+        }
+        if (!(root instanceof XmlElement r) || !r.name().equals("_") ||
+            !r.attributes().isEmpty() || !r.nsDefs().isEmpty()) return;
+
+        XmlNode only = null;
+        for (XmlNode i = r.firstChild(); i != null; i = i.next())
+        {
+            if (i.type() == XMQNodeType.COMMENT) continue;
+            if (i.type() != XMQNodeType.ELEMENT || only != null) return;
+            only = i;
+        }
+        if (only == null || only.name().equals("_")) return;
+
+        XmlNode i;
+        while ((i = r.firstChild()) != null)
+        {
+            i.unlink();
+            r.addPrevSibling(i);
+        }
+        r.unlink();
     }
 
     // ------------------------------------------------------------ helpers
@@ -395,6 +439,9 @@ public class YamlParser extends XMQParseIntoDOM
     {
         String us = null;
         int colon = -1;
+        // A repeated name gets an index suffix from the printer, name[0] name[1]..., drop it
+        // like the json parser does.
+        if (k != null) k = JsonParser.trim_index_suffix(k);
         if (k == null || k.isEmpty())
         {
             k = "_";
@@ -915,8 +962,48 @@ public class YamlParser extends XMQParseIntoDOM
         return ll;
     }
 
+    // The printer writes an attribute as the key _name and a text as the key "|" (or "|[0]"
+    // "|[1]"... when there are several), like json. Parse such an entry with a scalar value
+    // on the same line into the attribute (a namespace declaration for _xmlns and
+    // _xmlns:prefix) or the text of the current element, and return true.
+    boolean yspecial_entry(String k, int v)
+    {
+        if (k == null || k.isEmpty()) return false;
+        // The printer quotes the key "|", these keys have no escapes.
+        if (k.length() >= 2 && (k.charAt(0) == '"' || k.charAt(0) == '\'') && k.charAt(k.length() - 1) == k.charAt(0))
+        {
+            k = k.substring(1, k.length() - 1);
+        }
+        k = JsonParser.trim_index_suffix(k);
+        boolean text = k.equals("|");
+        boolean attr = k.length() > 1 && k.charAt(0) == '_';
+        if (!text && !attr) return false;
+        if (buf[v] == 0 || "#|>[{&*!".indexOf(buf[v]) >= 0) return false;
+
+        String s = yscalar(v);
+        if (text)
+        {
+            sim(this::do_quote, s);
+        }
+        else if (k.startsWith("_xmlns") && (k.length() == 6 || k.charAt(6) == ':'))
+        {
+            String decl = k.substring(1);
+            sim(this::do_ns_declaration, decl, 0, k.length() > 6 ? 5 : decl.length(), decl.length());
+            sim(this::do_attr_value_quote, s);
+        }
+        else
+        {
+            sim(this::do_attr_key, k.substring(1));
+            sim(this::do_attr_value_quote, s);
+        }
+        yinline();
+        ynext();
+        return true;
+    }
+
     void yentry(String k, int v, int key_indent)
     {
+        if (yspecial_entry(k, v)) return;
         ykey(k);
         v = ytag(v);
         if (buf[v] == '&' && at(v + 1) != 0 && !yspace(at(v + 1)))

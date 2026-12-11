@@ -1,10 +1,11 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
-# Roundtrip of anchors (&name), aliases (*name) in yaml output:
-# anchors map to id= attributes, aliases to ref= attributes, and
-# xmq -> yaml -> xmq -> yaml must preserve them (based on foo.yml).
+# Roundtrip of the id and ref attributes that yaml anchors (&name) and aliases (*name)
+# become: the yaml output writes them, like all attributes, as the keys _id and _ref,
+# and xmq -> yaml -> xmq -> yaml must preserve them (based on foo.yml). A sequence
+# has no keys, so an id on replicated(A) would be lost, with a warning.
 INPUT
 _ {
-    replicated(id = lerepp A)
+    replicated(A)
     {
         _(id = prutt)
         {
@@ -23,28 +24,32 @@ _ {
 }
 FIRST
 # we should stop using yaml
-replicated: &lerepp
-  - &prutt
+replicated:
+  - _id: "prutt"
     name: Replica 1
     details: This structure is replicated with aliases.
-  - *prutt
-  - *prutt
+  - _ref: "prutt"
+  - _ref: "prutt"
 scalars:
-  - &x 5
-  - *x
-replitwoo: *lerepp
+  - _id: "x"
+    "|": 5
+  - _ref: "x"
+replitwoo:
+  _ref: "lerepp"
 SECOND
 # we should stop using yaml
-replicated: &lerepp
-  - &prutt
+replicated:
+  - _id: "prutt"
     name: Replica 1
     details: This structure is replicated with aliases.
-  - *prutt
-  - *prutt
+  - _ref: "prutt"
+  - _ref: "prutt"
 scalars:
-  - &x 5
-  - *x
-replitwoo: *lerepp
+  - _id: "x"
+    "|": 5
+  - _ref: "x"
+replitwoo:
+  _ref: "lerepp"
 END
 CMDS_FIRST :to-yaml
 CMDS_SECOND :to-yaml

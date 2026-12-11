@@ -7,13 +7,11 @@ items:
   # middle comment
   - second
 OUTPUT
-_ {
-    items(A)
-    {
-        _ = first
-        // i1
-        _ = second
-        // middle comment
-    }
+items(A)
+{
+    _ = first
+    // i1
+    _ = second
+    // middle comment
 }
 END

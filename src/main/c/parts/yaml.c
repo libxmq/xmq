@@ -100,6 +100,7 @@ Not supported (reported as errors):
 #ifndef BUILDING_DIST_XMQ
 
 #include"always.h"
+#include"json.h"
 #include"stack.h"
 #include"text.h"
 #include"xmq_internals.h"
@@ -609,6 +610,10 @@ static void ykey(XMQParseState *state, const char *k, const char *stop)
     const char *colon = NULL;
     const char *us    = NULL;
     const char *us_end = NULL;
+
+    // A repeated name gets an index suffix from the printer, name[0] name[1]..., drop it
+    // like the json parser does.
+    if (k && k != stop) trim_index_suffix(k, &stop);
 
     if (!k || k == stop)
     {
@@ -1458,10 +1463,62 @@ static int ynode(y_parser *p, XMQParseState *state,
     return rc;
 }
 
+/*
+  The printer writes an attribute as the key _name and a text as the key "|" (or "|[0]"
+  "|[1]"... when there are several), like json. Parse such an entry with a scalar value
+  on the same line into the attribute (a namespace declaration for _xmlns and
+  _xmlns:prefix) or the text of the current element, and return true with the result in rc.
+*/
+static bool yspecial_entry(y_parser *p, XMQParseState *state,
+                           const char *k, const char *ks, const char *v, int *rc)
+{
+    if (!k || k == ks) return false;
+    // The printer quotes the key "|", these keys have no escapes.
+    if (ks-k >= 2 && (*k == '"' || *k == '\'') && *(ks-1) == *k)
+    {
+        k++;
+        ks--;
+    }
+    trim_index_suffix(k, &ks);
+    bool text = (ks == k+1 && *k == '|');
+    bool attr = (*k == '_' && ks > k+1);
+    if (!text && !attr) return false;
+    if (*v == 0 || strchr("#|>[{&*!", *v)) return false;
+
+    const char *s;
+    size_t len;
+    if (yscalar(p, state, v, &s, &len))
+    {
+        *rc = 1;
+        return true;
+    }
+    if (text)
+    {
+        DO_CALLBACK_SIM(quote, state, state->line, state->col, s, s+len, s+len);
+    }
+    else if (ks-k >= 6 && !strncmp(k, "_xmlns", 6) && (ks-k == 6 || k[6] == ':'))
+    {
+        const char *colon = (ks-k > 6) ? k+6 : NULL;
+        DO_CALLBACK_SIM(ns_declaration, state, state->line, state->col, k+1, colon ? colon : ks, ks);
+        DO_CALLBACK_SIM(attr_value_quote, state, state->line, state->col, s, s+len, s+len);
+    }
+    else
+    {
+        DO_CALLBACK_SIM(attr_key, state, state->line, state->col, k+1, ks, ks);
+        DO_CALLBACK_SIM(attr_value_quote, state, state->line, state->col, s, s+len, s+len);
+    }
+    yinline(p, state);
+    *rc = ynext(p, state);
+    return true;
+}
+
 static int yentry(y_parser *p, XMQParseState *state,
                   const char *k, const char *ks, const char *v,
                   size_t key_indent)
 {
+    int rc = 0;
+    if (yspecial_entry(p, state, k, ks, v, &rc)) return rc;
+
     ykey(state, k, ks);
 
     v = ytag(state, v);
@@ -1979,6 +2036,43 @@ bool xmq_tokenize_buffer_yaml(XMQParseState *state, const char *start, const cha
     return ok && state->error_nr == XMQ_OK;
 }
 
+/*
+  The top level of yaml is a mapping, read into the root _. When it has a single key (and
+  comments), that element becomes the root, so the printed car: ... reads back as car.
+  The comments inside the _ are moved before and after it.
+*/
+static void yunwrap_root(XMQDoc *doq)
+{
+    XMQNode *document = xml_dom_document(doq->dom_);
+    XMQNode *root = NULL;
+    for (XMQNode *i = xml_node_first_child(document); i; i = xml_next_sibling(i))
+    {
+        if (xml_node_kind(i) != XML_DOM_ELEMENT) continue;
+        if (root) return;
+        root = i;
+    }
+    if (!root || strcmp(xml_node_name(root), "_") ||
+        xml_first_attribute(root) || xml_first_namespace_def(root)) return;
+
+    XMQNode *only = NULL;
+    for (XMQNode *i = xml_node_first_child(root); i; i = xml_next_sibling(i))
+    {
+        if (xml_node_kind(i) == XML_DOM_COMMENT) continue;
+        if (xml_node_kind(i) != XML_DOM_ELEMENT || only) return;
+        only = i;
+    }
+    if (!only || !strcmp(xml_node_name(only), "_")) return;
+
+    XMQNode *i;
+    while ((i = xml_node_first_child(root)) != NULL)
+    {
+        xml_node_unlink(i);
+        xml_node_add_prev_sibling(root, i);
+    }
+    xml_node_unlink(root);
+    xml_node_free(root);
+}
+
 bool xmq_parse_buffer_yaml(XMQDoc *doq,
                            const char *start,
                            const char *stop,
@@ -2011,6 +2105,10 @@ bool xmq_parse_buffer_yaml(XMQDoc *doq,
         rc     = false;
         doq->errno_ = xmqStateErrno(state);
         doq->error_ = build_error_message("%s\n", xmqStateErrorMsg(state));
+    }
+    else if (!implicit_root)
+    {
+        yunwrap_root(doq);
     }
 
     xmqFreeParseState(state);
@@ -2234,47 +2332,70 @@ static void yaml_print_key(XMQPrintState *ps, const char *name, size_t total, si
     }
 }
 
-/*
-  Print one node affix ("\u0026anchor", "!!tag" or "!ltag", each preceded
-  by a single space when need_space is true) and return true if one was
-  written.
-*/
-static bool yaml_print_one_affix(XMQPrintState *ps, const XMQNode *node,
-                                 const char *mark, const char *attrname, bool need_space)
+/** Is the attribute written as a key _name? Not the yaml markers A and S, nor _ (the name). */
+static bool yaml_attr_is_key(XMQAttr *a)
 {
-    XMQAttr *a = xml_get_attribute((XMQNode*)node, attrname);
-    if (a && xml_attr_simple_value(a) && *xml_attr_simple_value(a))
+    const char *n = xml_attr_name(a);
+    return strcmp(n, "A") && strcmp(n, "S") && strcmp(n, "_");
+}
+
+/** Does the node have attributes or namespace declarations that are written as keys? */
+static bool yaml_has_attr_keys(XMQNode *node)
+{
+    for (XMQAttr *a = xml_first_attribute(node); a; a = xml_next_attribute(a))
     {
-        if (need_space) { yw(ps, " "); }
-        yw(ps, mark);
-        yw(ps, xml_attr_simple_value(a));
-        return true;
+        if (yaml_attr_is_key(a)) return true;
     }
-    return false;
+    return xml_first_namespace_def(node) != NULL;
 }
 
 /*
-  Print the yaml node affixes of an element (anchor and/or tag):
-  " &anchor" followed by " !!tag" (global) or " !ltag" (local), matching
-  the parser's mapping of id=/tag=/ltag= attributes. Each affix is
-  preceded by a single space unless a space is already at the cursor
-  position (first_space=true when no space is present). Returns true if
-  anything was written.
+  Write the attributes and namespace declarations of the node as the keys _name: "value",
+  like json, one per line at col, the first at the cursor when inline_first.
 */
-static bool yaml_print_affixes(XMQPrintState *ps, const XMQNode *node, bool need_space)
+static void yaml_print_attr_keys(XMQPrintState *ps, size_t col, XMQNode *node, bool inline_first)
 {
-    if (yaml_print_one_affix(ps, node, "&", "id", need_space))
+    bool inline_here = inline_first;
+    for (XMQAttr *a = xml_first_attribute(node); a; a = xml_next_attribute(a))
     {
-        (void)yaml_print_one_affix(ps, node, "!!", "tag", true);
-        (void)yaml_print_one_affix(ps, node, "!", "ltag", true);
-        return true;
+        if (!yaml_attr_is_key(a)) continue;
+        if (!inline_here) { yw(ps, "\n"); yws(ps, col); }
+        inline_here = false;
+        const char *name;
+        const char *prefix;
+        size_t total_u_len;
+        attr_strlen_name_prefix(a, &name, &prefix, &total_u_len);
+        yw(ps, "_");
+        if (prefix) { yw(ps, prefix); yw(ps, ":"); }
+        yw(ps, name);
+        yw(ps, ": ");
+        XMQNode *first = xml_node_first_child(xml_attr_node(a));
+        if (first) yaml_print_value(ps, first, xml_node_last_child(xml_attr_node(a)), true);
+        else yw(ps, "\"\"");
     }
-    if (yaml_print_one_affix(ps, node, "!!", "tag", need_space))
+    for (XmlNs *ns = xml_first_namespace_def(node); ns; ns = xml_next_namespace_def(ns))
     {
-        (void)yaml_print_one_affix(ps, node, "!", "ltag", true);
-        return true;
+        if (!inline_here) { yw(ps, "\n"); yws(ps, col); }
+        inline_here = false;
+        const char *prefix;
+        size_t total_u_len;
+        namespace_strlen_prefix(ns, &prefix, &total_u_len);
+        yw(ps, "_xmlns");
+        if (prefix) { yw(ps, ":"); yw(ps, prefix); }
+        yw(ps, ": \"");
+        yw(ps, xml_namespace_href(ns) ? xml_namespace_href(ns) : "");
+        yw(ps, "\"");
     }
-    return yaml_print_one_affix(ps, node, "!", "ltag", need_space);
+}
+
+/** A sequence has no keys, its attributes are lost, like for a json array. */
+static void yaml_warn_sequence_attributes(XMQNode *node)
+{
+    if (yaml_has_attr_keys(node))
+    {
+        PRINT_WARNING("xmq: Warning! The element \"%s\" loses its attributes when converted to a yaml sequence!\n",
+                      xml_node_name(node));
+    }
 }
 
 static void yaml_children(XMQPrintState *ps, size_t col,
@@ -2343,78 +2464,62 @@ static void yaml_child(XMQPrintState *ps, size_t col, XMQNode *node)
 
     const char *name = xml_node_name(node);
     bool under = (name[0] == '_' && name[1] == 0);
-    XMQAttr *ref_attr = xml_get_attribute(node, "ref");
-    const char *ref = (ref_attr && xml_attr_simple_value(ref_attr) && *xml_attr_simple_value(ref_attr)) ? xml_attr_simple_value(ref_attr) : NULL;
+    bool attrs = yaml_has_attr_keys(node);
 
     if (is_key_value_node(node))
     {
         bool force_string = xml_get_attribute(node, "S") != NULL;
-        if (under)
+        if (attrs)
         {
-            // Bare scalar item; "- " is already at the cursor (or ref follows it).
-            if (ref)
+            // With attributes the value is a mapping of the attributes and the text "|", like json.
+            size_t c = col;
+            if (!under)
             {
-                // An alias item: *name. A reference carries no content.
-                yw(ps, "*"); yw(ps, ref);
-                return;
+                yaml_print_key(ps, name, yaml_dup_total(node), yaml_dup_used(node));
+                yw(ps, ":");
+                c = col + yaml_indent(ps);
             }
-            if (yaml_print_affixes(ps, node, false)) { yw(ps, " "); }
+            yaml_print_attr_keys(ps, c, node, under);
+            yw(ps, "\n");
+            yws(ps, c);
+            yw(ps, "\"|\": ");
             yaml_print_value(ps, xml_first_child(node), xml_last_child(node), force_string);
+            return;
         }
-        else
+        if (!under)
         {
             yaml_print_key(ps, name, yaml_dup_total(node), yaml_dup_used(node));
             yw(ps, ": ");
-            if (ref)
-            {
-                // An alias value: *name. A reference carries no content.
-                yw(ps, "*"); yw(ps, ref);
-                return;
-            }
-            if (yaml_print_affixes(ps, node, false)) { yw(ps, " "); }
-            yaml_print_value(ps, xml_first_child(node), xml_last_child(node), force_string);
         }
+        // A bare scalar item has the "- " already at the cursor.
+        yaml_print_value(ps, xml_first_child(node), xml_last_child(node), force_string);
         return;
     }
 
-    // Container node.
-    if (ref)
-    {
-        // An alias: *-name. A reference carries no content.
-        if (under)
-        {
-            yw(ps, "*"); yw(ps, ref);
-        }
-        else
-        {
-            yaml_print_key(ps, name, yaml_dup_total(node), yaml_dup_used(node));
-            yw(ps, ": ");
-            yw(ps, "*"); yw(ps, ref);
-        }
-        return;
-    }
+    bool a = xml_get_attribute(node, "A") != NULL;
+    if (a) yaml_warn_sequence_attributes(node);
+    XMQNode *first = xml_first_child(node);
 
     if (under)
     {
         // Anonymous container = a (possibly nested) sequence item.
         // Its children align with the item content column.
-        bool a = xml_get_attribute(node, "A") != NULL;
-        XMQNode *first = xml_first_child(node);
-        bool affixed = yaml_print_affixes(ps, node, false);
+        if (attrs && !a)
+        {
+            yaml_print_attr_keys(ps, col, node, true);
+            if (first) yaml_children(ps, col, first, xml_last_child(node), false, false);
+            return;
+        }
         if (!first) { yw(ps, "\"\""); return; }
-        // With an anchor/tag, the first child starts on its own line;
-        // otherwise inline it (a "- key: value" item).
-        yaml_children(ps, col, first, xml_last_child(node), a, !affixed);
+        yaml_children(ps, col, first, xml_last_child(node), a, true);
         return;
     }
 
-    // Named container: "name:" followed by its children indented one level.
+    // Named container: "name:" followed by its attributes and children indented one level.
     yaml_print_key(ps, name, yaml_dup_total(node), yaml_dup_used(node));
     yw(ps, ":");
-    yaml_print_affixes(ps, node, true);
-    XMQNode *first = xml_first_child(node);
+    if (attrs && !a) yaml_print_attr_keys(ps, col + yaml_indent(ps), node, false);
     if (!first) return; // A lone "name:" line is valid yaml (a null value).
-    bool a = xml_get_attribute(node, "A") != NULL;
     yaml_children(ps, col + yaml_indent(ps), first, xml_last_child(node), a, false);
 }
 
@@ -2437,8 +2542,15 @@ void xmq_print_yaml(XMQDoc *doq, XMQOutputSettings *output_settings)
             xml_node_name(r) && xml_node_name(r)[0] == '_' && xml_node_name(r)[1] == 0 &&
             !is_key_value_node(r))
         {
-            // Standard root element: write its children as the top level.
+            // Standard root element: write its attributes and children as the top level.
             bool a = xml_get_attribute(r, "A") != NULL;
+            if (a) yaml_warn_sequence_attributes(r);
+            else if (yaml_has_attr_keys(r))
+            {
+                if (started) yw(&ps, "\n");
+                yaml_print_attr_keys(&ps, 0, r, true);
+                started = true;
+            }
             XMQNode *first = xml_first_child(r);
             if (first)
             {

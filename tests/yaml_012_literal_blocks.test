@@ -5,12 +5,10 @@ message: |
 
   Fourth line.
 OUTPUT
-_ {
-    message = 'First line.
-               Second line.
+message = 'First line.
+           Second line.
 
-               Fourth line.
+           Fourth line.
 
-              '
-}
+          '
 END

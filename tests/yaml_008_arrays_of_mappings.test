@@ -5,17 +5,15 @@ users:
   - name: Bob
     active: false
 OUTPUT
-_ {
-    users(A)
-    {
-        _ {
-            name   = Alice
-            active = true
-        }
-        _ {
-            name   = Bob
-            active = false
-        }
+users(A)
+{
+    _ {
+        name   = Alice
+        active = true
+    }
+    _ {
+        name   = Bob
+        active = false
     }
 }
 END

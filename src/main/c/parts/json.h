@@ -41,6 +41,9 @@ bool xmq_tokenize_buffer_json(XMQParseState *state, const char *start, const cha
 /** Whether the whole text is a json number, or true, false or null (D19). */
 bool json_is_number(const char *start);
 bool json_is_keyword(const char *start);
+/** Drop an index suffix "[32]" from the key [key_start, *stop) by moving *stop, eg name[1] gives
+    name. The json and yaml printers add it to repeated names, kept with XMQ_NO_JSON for yaml. */
+void trim_index_suffix(const char *key_start, const char **stop);
 
 #define JSON_MODULE
 

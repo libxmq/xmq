@@ -12,17 +12,15 @@ togged: !!map
         - !leprutt "Woot?"
 
 OUTPUT
-_ {
-    togged(tag = map)
+togged(tag = map)
+{
+    alfa(A)
     {
-        alfa(A)
-        {
-            _(tag = int) = 1
-            _(tag = str) = 'String with special'
-            _(tag = float) = 3.14
-            _(tag = null) = Eh?
-            _(ltag = leprutt) = Woot?
-        }
+        _(tag = int) = 1
+        _(tag = str) = 'String with special'
+        _(tag = float) = 3.14
+        _(tag = null) = Eh?
+        _(ltag = leprutt) = Woot?
     }
 }
 END

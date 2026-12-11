@@ -13,19 +13,17 @@ custom_tags: !!map {
   ]
 }
 OUTPUT
-_ {
-    custom_tags(tag = map)
+custom_tags(tag = map)
+{
+    _(_   = 'key with special chars: @#$%'
+      tag = str
+      tag = seq
+      A)
     {
-        _(_   = 'key with special chars: @#$%'
-          tag = str
-          tag = seq
-          A)
-        {
-            _(tag = int) = 1
-            _(tag = str) = 'String with special tag'
-            _(tag = float) = 3.14
-            _(tag = null) = 'Explicitly null'
-        }
+        _(tag = int) = 1
+        _(tag = str) = 'String with special tag'
+        _(tag = float) = 3.14
+        _(tag = null) = 'Explicitly null'
     }
 }
 END

@@ -8,17 +8,15 @@ people:
     role: admin
   - name: ben
 OUTPUT
-_ {
-    people(A)
-    {
-        _ {
-            name = ann
-            // role
-            role = admin
-        }
-        _ {
-            name = ben
-        }
+people(A)
+{
+    _ {
+        name = ann
+        // role
+        role = admin
+    }
+    _ {
+        name = ben
     }
 }
 END

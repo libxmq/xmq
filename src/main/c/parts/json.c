@@ -24,7 +24,8 @@
 #ifdef JSON_MODULE
 
 // The json part is excluded with XMQ_NO_JSON, except eat_json_quote that the xmq
-// parser also uses for its json style "quotes".
+// parser also uses for its json style "quotes", and trim_index_suffix that the yaml
+// parser also uses.
 #ifndef XMQ_NO_JSON
 
 void eat_json_boolean(XMQParseState *state);
@@ -76,7 +77,6 @@ void json_check_comma(XMQPrintState *ps);
 void json_print_comma(XMQPrintState *ps);
 void json_print_leaf_node(XMQPrintState *ps, XMQNode *container, XMQNode *node, size_t total, size_t used);
 
-void trim_index_suffix(const char *key_start, const char **stop);
 
 char equals[] = "=";
 char underline[] = "_";
@@ -188,8 +188,6 @@ void eat_json_quote(XMQParseState *state, char **content_start, char **content_s
     *content_start = quote;
     *content_stop = quote+len-1; // Drop the zero byte.
 }
-#ifndef XMQ_NO_JSON
-
 void trim_index_suffix(const char *key_start, const char **stop)
 {
     const char *key_stop = *stop;
@@ -211,6 +209,8 @@ void trim_index_suffix(const char *key_start, const char **stop)
         }
     }
 }
+
+#ifndef XMQ_NO_JSON
 
 void set_node_namespace(XMQParseState *state, XMQNode* node, const char *node_name)
 {

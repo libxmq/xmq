@@ -11,16 +11,14 @@ a:
     # outside
     e: 3
 OUTPUT
-_ {
-    a {
-        b {
-            // one
-            c = 1
-            // two
-            d = 2
-        }
-        // outside
-        e = 3
+a {
+    b {
+        // one
+        c = 1
+        // two
+        d = 2
     }
+    // outside
+    e = 3
 }
 END

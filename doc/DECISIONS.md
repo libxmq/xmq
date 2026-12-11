@@ -512,3 +512,8 @@ libxmq is downloaded when a page opens (no button), the browser cache keeps it b
 examples/libxmq/<name>/Class.ts, compiled with tsc --strict against the package types, print
 the same as the C examples of the same name, are listed on the TS api page, and
 examples/libxmq/browser shows the package in a browser page.
+
+## D104 2026-12-11 Attributes in yaml are keys like in json
+
+The yaml output writes every attribute (id and ref of D43 too) as the key `_name: "value"`, the
+reader reads such keys back, and a top level mapping with one key becomes the root element.

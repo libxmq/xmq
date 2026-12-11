@@ -11,12 +11,10 @@ root:
 # between
   k2: 2
 OUTPUT
-_ {
-    root {
-        // lead
-        k1 = 1
-        k2 = 2
-    }
-    // between
+root {
+    // lead
+    k1 = 1
+    k2 = 2
 }
+// between
 END

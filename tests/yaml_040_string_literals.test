@@ -5,12 +5,10 @@ all:
   num: "-123.0"
   noll: "null"
 OUTPUT
-_ {
-    all {
-        bajs(S) = true
-        boo(S) = false
-        num(S) = -123.0
-        noll(S) = null
-    }
+all {
+    bajs(S) = true
+    boo(S) = false
+    num(S) = -123.0
+    noll(S) = null
 }
 END

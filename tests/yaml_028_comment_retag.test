@@ -8,11 +8,9 @@ server:
     host: localhost
     port: 8080
 OUTPUT
-_ {
-    server {
-        // the host line
-        host = localhost
-        port = 8080
-    }
+server {
+    // the host line
+    host = localhost
+    port = 8080
 }
 END
