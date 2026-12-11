@@ -31,11 +31,13 @@ Module['preRun'].push(function()
     Object.assign(ENV, process.env);
 
     // An xmqjs installed from the node package finds the grammar library next to itself,
-    // like the share/xmq/library of make install. XMQ_INSTALLED_LIBRARY can still override it.
-    var library = require('path').join(__dirname, 'library');
-    if (ENV['XMQ_INSTALLED_LIBRARY'] === undefined && require('fs').existsSync(library))
+    // one installed by make install (share/xmq/xmqjs/xmqjs) in share/xmq/library.
+    // XMQ_INSTALLED_LIBRARY can still override it.
+    var path = require('path');
+    var libraries = [path.join(__dirname, 'library'), path.join(__dirname, '..', 'library')];
+    for (var i = 0; i < libraries.length && ENV['XMQ_INSTALLED_LIBRARY'] === undefined; i++)
     {
-        ENV['XMQ_INSTALLED_LIBRARY'] = library;
+        if (require('fs').existsSync(libraries[i])) ENV['XMQ_INSTALLED_LIBRARY'] = libraries[i];
     }
 
     // NODERAWFS marks stdin, stdout and stderr as terminals unconditionally (emscripten

@@ -65,5 +65,29 @@ do
     install -m 644 "library/$f" "${LIBRARY_DEST}/$f"
 done
 
+# xmqj (the Java command line) and xmqjs (the wasm command line for node), if they are
+# built: install does not build them, since sudo make install would then run maven and
+# emcc as root. xmqj is one executable file (a script with the jar appended). xmqjs needs
+# xmqjs.wasm next to it, so both go into share/xmq/xmqjs and bin/xmqjs is a symlink (node
+# follows it). xmqjs finds the library in share/xmq/library next to that directory.
+INSTALLED="xmq and libxmq"
+if [ -f build/xmqj ]
+then
+    install -m 755 build/xmqj "${DESTDIR}/bin/xmqj"
+    INSTALLED="$INSTALLED, xmqj"
+else
+    echo "Not installing xmqj, it is not built (make xmqj)."
+fi
+if [ -f build/xmqjs ] && [ -f build/xmqjs.wasm/xmqjs.wasm ]
+then
+    mkdir -p "${DESTDIR}/share/xmq/xmqjs"
+    install -m 755 build/xmqjs "${DESTDIR}/share/xmq/xmqjs/xmqjs"
+    install -m 644 build/xmqjs.wasm/xmqjs.wasm "${DESTDIR}/share/xmq/xmqjs/xmqjs.wasm"
+    ln -sf ../share/xmq/xmqjs/xmqjs "${DESTDIR}/bin/xmqjs"
+    INSTALLED="$INSTALLED, xmqjs"
+else
+    echo "Not installing xmqjs, it is not built (make xmqjs)."
+fi
+
 echo
-echo "Installed xmq and libxmq into: $DESTDIR"
+echo "Installed $INSTALLED into: $DESTDIR"

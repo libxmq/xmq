@@ -19,6 +19,9 @@ then
 fi
 
 rm -f "${DESTDIR}/bin/xmq"
+rm -f "${DESTDIR}/bin/xmqj"
+rm -f "${DESTDIR}/bin/xmqjs"
+rm -rf "${DESTDIR}/share/xmq/xmqjs"
 rm -f "${DESTDIR}/lib/libxmq.a"
 rm -f "${DESTDIR}/lib/libxmq.so"
 rm -f "${DESTDIR}/include/xmq.h"
@@ -34,4 +37,4 @@ then
 fi
 
 echo
-echo "xmq and libxmq sucessfully uninstalled."
+echo "xmq, libxmq, xmqj and xmqjs sucessfully uninstalled."
