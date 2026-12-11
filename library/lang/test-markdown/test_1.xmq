@@ -1,0 +1,121 @@
+div(class = markdown)
+{
+    h1 = One
+    h2 = Two
+    h6 = Six
+    p  = '#nospace is text'
+    h1 = Title
+    h2 = 'Sub title
+          on two lines'
+    p  = 'line one
+          line two
+          indented three'
+    p  = 'next paragraph'
+    pre {
+        code = '
+                plain
+                  kept indent
+
+
+                '
+    }
+    pre {
+        code(class = language-python) = 'print("x")
+
+                                        '
+    }
+    p = para
+    pre {
+        code = 'code line
+                  more
+
+                after blank
+
+               '
+    }
+    ul {
+        li = a
+        li = b
+    }
+    ul {
+        li = c
+    }
+    ol {
+        li = one
+        li = two
+        li = ten
+    }
+    ul {
+        li = 'item
+              continued'
+    }
+    p  = a
+    hr = ---
+    hr
+    hr
+    p = b
+    p {
+        'a '
+        code = code
+        ' b '
+        em = em
+        ' c '
+        strong = strong
+        ' d
+
+        '
+        em {
+            'em with '
+            code = code
+        }
+        ' and '
+        strong {
+            'strong '
+            em = nested
+            ' x'
+        }
+        '
+
+         a * b and 2 '
+        em = 3
+        ' 4 and lone ` tick'
+    }
+    p {
+        'see '
+        a(href = https://x.y/z) = 'the site'
+        ' and '
+        a(href = a.html)
+        {
+            strong = bold
+        }
+        '
+
+         auto '
+        a(class = autolink) = https://libxmq.org
+        ' and '
+        a(class = autolink) = mailto:a@b.c
+        '
+
+         not a link [x] and '
+        img(alt = logo
+            src = l.png)
+        ' and a lone ! here'
+    }
+    p = 'a *not em* and `not code` and \ and [x](y)
+         back\slash'
+    p = Intro:
+    ul {
+        li = 'item
+              para after list?'
+    }
+    h1 = Head
+    p  = 'text right after'
+    pre {
+        code = 'code after text
+
+               '
+    }
+    blockquote {
+        p = 'quote after text'
+    }
+}

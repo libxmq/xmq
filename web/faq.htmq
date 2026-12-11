@@ -1,0 +1,42 @@
+// The FAQ page, the markdown FAQ_XMQ_SYNTAX.md rendered with ixml:lang/markdown and
+// lang/markdown-to-html. build_web.sh replaces FAQ with it and NAV with the top menu.
+!DOCTYPE = html
+html(lang = en)
+{
+    head {
+        meta(charset = UTF-8)
+        title = 'xmq · FAQ: the xmq syntax'
+        meta(name    = viewport
+             content = 'width=device-width, initial-scale=1')
+        meta(name    = description
+             content = 'Frequently asked questions about the xmq syntax: quoting, whitespace, comments, json and more.')
+        meta(name    = color-scheme
+             content = 'light dark')
+        // Apply a forced light/dark theme before the first paint.
+        script = '''try { var t = localStorage.getItem("xmq-theme"); if (t === "light" || t === "dark") document.documentElement.classList.add(t); } catch (e) {}'''
+        link(rel  = stylesheet
+             href = resources/xmq.css)
+        link(rel  = stylesheet
+             href = resources/site.css)
+        script(src = resources/code.js) = ''
+    }
+    body(onload = 'siteInit();')
+    {
+        a(class = skip
+          href  = '#main') = 'Skip to content'
+        header(class = top)
+        {
+            &NAV;
+        }
+        main(id = main)
+        {
+            section(class = band)
+            {
+                div(class = wrap)
+                {
+                    &FAQ;
+                }
+            }
+        }
+    }
+}

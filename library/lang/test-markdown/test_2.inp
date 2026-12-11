@@ -1,0 +1,25 @@
+Not supported or different from CommonMark, see the header of markdown.ixml.
+
+> > a nested quote is text
+lazy continuation of the quote
+
+* a list item
+  - not a nested list
+
+a `code span
+over two lines` is text
+
+***both*** keeps a * on each side of the strong, and a*b*c has no emphasis inside a word.
+
+---x is a paragraph
+***bold*** and ```text` too
+
+-
+after an empty item
+
+    indented code at the start of a block
+	and a tab
+
+Trailing ``` fence without its end
+```
+runs to the end

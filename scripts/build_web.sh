@@ -184,6 +184,16 @@ $XMQ web/learn.htmq \
      :replace-entity XSD_EXAMPLE_XSD --with-text-file=web/resources/xsd_example.xsd \
      :to-html > build/web/learn.html
 
+# The FAQ page, FAQ_XMQ_SYNTAX.md parsed with ixml:lang/markdown and rendered with
+# lang/markdown-to-html, with a table of contents of its sections and questions.
+$XMQ library/lang/markdown.ixml FAQ_XMQ_SYNTAX.md \
+     :transform --stringparam=fragment=yes --stringparam=toc=yes library/lang/markdown-to-html.xslq \
+     :select /div :to-xmq > build/faq_body.xmq
+$XMQ web/faq.htmq \
+     :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :replace-entity FAQ --with-file=build/faq_body.xmq \
+     :to-html > build/web/faq.html
+
 # The page of the namespace https://libxmq.org/ns, as ns/index.html so that the uri works.
 mkdir -p build/web/ns
 $XMQ web/ns.htmq \

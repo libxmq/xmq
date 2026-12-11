@@ -1,0 +1,154 @@
+// v1a Render markdown, parsed with lang/markdown, as a web page.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+//   xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
+//
+// The headings get an id made from their text (lower case letters, digits and -), so a
+// heading can be linked to, and an autolink (a with class autolink) gets its url as href.
+// The parameters, with a transform file eg --stringparam=toc=yes:
+//   title     the title of the page, default the first h1
+//   toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
+//   fragment=yes  only the div(class=markdown), to put the markdown into another page,
+//                 :select /div drops the doctype that the html output adds
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method         = html
+               doctype-system = about:legacy-compat
+               encoding       = utf-8
+               indent         = no)
+    xsl:param(name = title)
+    xsl:param(name = fragment) = no
+    xsl:param(name = toc) = no
+    xsl:variable(name = upper) = ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ
+    xsl:variable(name = lower) = abcdefghijklmnopqrstuvwxyzåäö
+    xsl:variable(name = keep) = 'abcdefghijklmnopqrstuvwxyz0123456789 -'
+    xsl:template(match = /)
+    {
+        xsl:choose {
+            xsl:when(test = "$fragment = 'yes'")
+            {
+                xsl:apply-templates(select = div)
+            }
+            xsl:otherwise {
+                html {
+                    head {
+                        meta(charset = utf-8)
+                        meta(name    = viewport
+                             content = 'width=device-width, initial-scale=1')
+                        meta(name    = color-scheme
+                             content = 'light dark')
+                        title {
+                            xsl:choose {
+                                xsl:when(test = "$title != ''")
+                                {
+                                    xsl:value-of(select = $title)
+                                }
+                                xsl:when(test = div/h1)
+                                {
+                                    xsl:value-of(select = div/h1[1])
+                                }
+                                xsl:otherwise = Markdown
+                            }
+                        }
+                        style = 'body { max-width: 50em; margin: 0 auto; padding: 1em; font-family: sans-serif; line-height: 1.5; }
+                                 pre { overflow-x: auto; padding: 0.5em; background-color: rgba(128, 128, 128, 0.12); }
+                                 code { font-size: 0.95em; }
+                                 blockquote { margin-left: 0; padding-left: 1em; border-left: 3px solid rgba(128, 128, 128, 0.5); }'
+                    }
+                    body {
+                        xsl:apply-templates(select = div)
+                    }
+                }
+            }
+        }
+    }
+    xsl:template(match = div)
+    {
+        div(class = markdown)
+        {
+            xsl:if(test = "$toc = 'yes' and h2")
+            {
+                nav(class = toc)
+                {
+                    ul {
+                        xsl:for-each(select = h2)
+                        {
+                            li {
+                                a {
+                                    xsl:attribute(name = href)
+                                    {
+                                        '#'
+                                        xsl:apply-templates(select = .
+                                                            mode   = id)
+                                    }
+                                    xsl:value-of(select = .)
+                                }
+                                xsl:variable(name   = h2
+                                             select = 'generate-id()')
+                                xsl:variable(name   = h3s
+                                             select = 'following-sibling::h3[generate-id(preceding-sibling::h2[1]) = $h2]')
+                                xsl:if(test = $h3s)
+                                {
+                                    ul {
+                                        xsl:for-each(select = $h3s)
+                                        {
+                                            li {
+                                                a {
+                                                    xsl:attribute(name = href)
+                                                    {
+                                                        '#'
+                                                        xsl:apply-templates(select = .
+                                                                            mode   = id)
+                                                    }
+                                                    xsl:value-of(select = .)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            xsl:apply-templates
+        }
+    }
+    xsl:template(match = h1|h2|h3|h4|h5|h6)
+    {
+        xsl:element(name = '{local-name()}')
+        {
+            xsl:attribute(name = id)
+            {
+                xsl:apply-templates(select = .
+                                    mode   = id)
+            }
+            xsl:apply-templates
+        }
+    }
+    xsl:template(match = *
+                 mode  = id)
+    {
+        xsl:variable(name   = low
+                     select = 'translate(normalize-space(.), $upper, $lower)')
+        xsl:variable(name   = clean
+                     select = "translate($low, translate($low, $keep, ''), '')")
+        xsl:value-of(select = "translate(normalize-space($clean), ' ', '-')")
+    }
+    xsl:template(match = "a[@class = 'autolink']")
+    {
+        a(href = '{.}')
+        {
+            xsl:value-of(select = .)
+        }
+    }
+    xsl:template(match = *)
+    {
+        xsl:element(name = '{local-name()}')
+        {
+            xsl:copy-of(select = @*)
+            xsl:apply-templates
+        }
+    }
+}

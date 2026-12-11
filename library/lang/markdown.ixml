@@ -1,0 +1,195 @@
+{ v1a Parse markdown, a subset of CommonMark, into html elements.
+  by Fredrik Öhrström spdx: MIT
+
+  xmq ixml:lang/markdown README.md :to-html                                the html, a div
+  xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+
+  The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
+  p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and
+  inline code, em, strong, a(href) for links, img(src alt) and escapes with a backslash. An
+  autolink <https://x.y> is a(class=autolink) with the url as text, since a grammar cannot
+  copy it into the href too, lang/markdown-to-html adds the href.
+
+  Any input is accepted, and no ambiguous parse was found in 6000 generated inputs. Where
+  CommonMark decides by the order of its algorithm, the grammar uses structure where it can
+  (eg the line after a paragraph continues it unless it starts a block) and costs where it
+  cannot. The cheapest tree wins:
+    1   a list, a block quote, a --- rule, a markup character kept as text (a * that starts
+        no emphasis, a backtick that starts no code span), an emphasis that starts with
+        punctuation, a heading without closing #s
+    2   a paragraph, a setext heading, an empty list item
+    6   a line that starts like a rule but is none (eg ---x), it is a paragraph anyway
+    10  a paragraph or indented code directly after a list or quote it cannot continue
+  So lines are joined into as few paragraphs and lists as possible and markup is used when
+  it can be. A fence without its closing fence runs to the end, like in CommonMark.
+
+  Not supported: nested lists and blocks in list items and block quotes (a block quote holds
+  paragraphs), loose lists (a blank line ends the list), the start number of an ordered list,
+  emphasis with _, emphasis inside a word (a*b*c), ***x*** (a * on each side of a strong),
+  emphasis and code spans over several lines (the marks are text), double backtick code
+  spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
+  references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
+  may lack it. }
+
+{ The blocks. The line after a paragraph, a list or a block quote continues it, unless it
+  starts a block like a heading, fence, rule, list or quote (-blocks, -led). So a paragraph, a
+  setext heading and indented code start the input or follow an empty line or a closed
+  block (-free). }
+div          = @class, -blank*, free?, item*, blocks?.
+@class       = +'markdown'.
+-item        = blocks, -blank+, free?
+             | blocks, led, -blank*, free?
+             | closed, -blank*, free?.
+-blocks      = (p | open), (open | latep>p | lateipre>pre)*.
+-open        = ul | ol | blockquote.
+-led         = heading | pre | hr.
+-closed      = led | setext.
+-free        = ipre>pre, -blank*.
+
+{ The ends of the lines, -eol is also the end of the input. It is only used after a line
+  that is not empty, so an empty line at the end cannot repeat. }
+-nl          = -#d?, -#a.
+-eol         = -#d?, -#a | -#d?, !~[].
+-blank       = -[' '; #9]*, -nl | -[' '; #9]+, !~[].
+-sp          = -[' '; #9]*.
+-upto3       = (-' ')? | -' ', -' ' | -' ', -' ', -' '.
+
+{ The start of a line that interrupts a paragraph. }
+-starter     = '#', hashend | '##', hashend | '###', hashend | '####', hashend | '#####', hashend
+             | '######', hashend
+             | '```' | '* ' | '- ' | '+ ' | '*', eolchar | '-', eolchar | '+', eolchar
+             | '*', #9 | '-', #9 | '+', #9
+             | '>' | '---' | '***' | '___'
+             | ['0'-'9'], '.', hashend | ['0'-'9'], ['0'-'9'], '.', hashend
+             | ['0'-'9'], ['0'-'9'], ['0'-'9'], '.', hashend.
+-eolchar     = [#a; #d].
+-hashend     = [' '; #9; #a; #d].
+
+{ Atx headings, the closing #s are dropped. }
+-heading     = h1 | h2 | h3 | h4 | h5 | h6.
+h1           = -upto3, -'#', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+h2           = -upto3, -'##', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+h3           = -upto3, -'###', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+h4           = -upto3, -'####', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+h5           = -upto3, -'#####', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+h6           = -upto3, -'######', (-[' '; #9]+, htext | -sp, -nl | -[' '; #9]+, -#d?, !~[]).
+-htext       = inlines, (-' '+, -'#'+ | noclose), -sp, -eol.
+-noclose     =< .
+
+{ Setext headings, the text lines underlined with = (h1) or - (h2). }
+-setext      =<< ^setext1>h1 | ^setext2>h2.
+-setext1     = plines, -nl, -upto3, -'='+, -sp, -eol.
+-setext2     = plines, -nl, -upto3, -'-'+, -sp, -eol.
+
+{ A paragraph, its lines are joined with a newline. }
+p            =<< plines, -eol.
+-plines      = pfirst, (-#d?, #a, pnext)*.
+-pfirst      = -upto3, (!starter, inlines | oddline), -sp.
+-oddline     =<<<<<< !blockstart, inlines | btline.
+-blockstart  = '#', hashend | '##', hashend | '###', hashend | '####', hashend | '#####', hashend
+             | '######', hashend | '```' | ['*-+'], [' '; #9; #a; #d] | '>'
+             | ['0'-'9'], '.', hashend | ['0'-'9'], ['0'-'9'], '.', hashend
+             | ['0'-'9'], ['0'-'9'], ['0'-'9'], '.', hashend.
+{ A ``` line with a backtick after its info string is no fence, it is text. }
+-btline      = '```', '`'*, ~['`'; #a; #d]+, '`', (~[#a; #d]*, ~[' '; #9; #a; #d])?.
+{ A line indented 4 or more continues the paragraph even if it starts like a block. A ===
+  only underlines a paragraph, it continues a list item or a block quote (-lazy). }
+-pnext       = (-upto3, !starter, !'===' | (-'    ' | -upto3, -#9), -sp), inlines, -sp | oddnext.
+-lazy        = (-upto3, !starter | (-'    ' | -upto3, -#9), -sp), inlines, -sp | oddnext.
+-oddnext     = -upto3, oddline, -sp.
+
+{ A paragraph or indented code can follow a list or quote directly when it cannot continue
+  it, eg after an empty item. It costs 10, so a line continues the list or quote when it can. }
+latep        =<<<<<<<<<< plines, -eol.
+lateipre     =<<<<<<<<<< ^indented>code.
+
+{ Code, fenced with ``` and an optional language, or indented 4 spaces (or a tab). }
+pre          = ^fenced>code.
+ipre         = ^indented>code.
+-fenced      = -upto3, -'```', -'`'*, -sp, (language, (-[' '; #9]+, (-~[' '; #9; #a; #d; '`'], -~[#a; #d; '`']*)?)?)?,
+               (-nl, codeline*, (-upto3, -'```', -'`'*, -sp, -eol | lastline?, -#d?, !~[]) | -#d?, !~[]).
+@language>class = +'language-', ~[' '; #9; #a; #d; '`']+.
+-codeline    = (!'```', !' ```', !'  ```', !'   ```', ~[#a; #d]* | fencetext), -#d?, #a.
+-lastline    = !'```', !' ```', !'  ```', !'   ```', ~[#a; #d]+ | fencetext.
+{ A line in the code that starts like a fence but has more after it, it does not close. }
+-fencetext   = ('   ' | '  ' | ' ')?, '```', '`'*, (~[' '; #9; #a; #d; '`'] | [' '; #9]+, ~[' '; #9; #a; #d]),
+               ~[#a; #d]*.
+-indented    = icodeline, (iblank*, icodeline)*.
+-icodeline   = (-'    ' | -upto3, -#9), [' '; #9]*, ~[' '; #9; #a; #d], ~[#a; #d]*,
+               (-#d?, #a | -#d?, !~[]).
+-iblank      = -[' '; #9]*, -#d?, #a.
+
+{ A --- after a paragraph underlines it: a paragraph and a setext heading cost 2 and a ---
+  costs 1, so a paragraph and a --- (3) lose to the heading, while a list followed by a
+  continuation line and a --- (1) wins over a list followed by a setext heading (2). }
+hr           = -upto3, (-hrdash | -'***', -'*'* | -'___', -'_'*), -sp, -eol.
+-hrdash      =< '---', '-'*.
+
+{ Lists, one level. A new bullet character starts a new list. The lines after the first
+  continue the item, unless they start a block. }
+ul           =< ^bstar>li+ | ^bminus>li+ | ^bplus>li+.
+ol           =< ^onum>li+.
+-bstar       = -upto3, -'*', (-[' '; #9]+, itemtext | emptyitem).
+-bminus      = -upto3, -'-', (-[' '; #9]+, itemtext | emptyitem).
+-bplus       = -upto3, -'+', (-[' '; #9]+, itemtext | emptyitem).
+-onum        = -upto3, -['0'-'9']+, -'.', (-[' '; #9]+, itemtext | emptyitem).
+-itemtext    = inlines, -sp, (-#d?, #a, lazy)*, -eol.
+{ An item that starts with an empty line, an indented line after it is its text. It costs 2,
+  since an empty item cannot interrupt a paragraph: a - after a paragraph underlines it. }
+-emptyitem   =<< -sp, -nl, ((-' ' | -' ', -' ' | -' ', -' ', -' '), !starter, itemtext
+                            | (-'    ' | -upto3, -#9), -sp, itemtext)?
+             | -[' '; #9]+, -#d?, !~[].
+
+{ A block quote holds paragraphs, the > of every line is dropped. A line without > continues
+  the paragraph. }
+blockquote   =< qblank*, ^qpara>p, (qblank+, ^qpara>p)*, qblank* | qblank+.
+-qpara       = qline, (-#d?, #a, (qline | lazy))*, -eol.
+-qline       = -upto3, -'>', -sp, inlines, -sp.
+-qblank      = -upto3, -'>', -sp, -eol.
+
+{ The inline content of a line, it starts and ends with a character that is not a space. }
+-inlines     = ![' '; #9], (inline*, last | inline*, tick).
+-inline      = text | last.
+-last        = word | code | em | strong | a | autolink>a | img | escaped | literal | starlit | run.
+-text        = [' '; #9].
+-word        = ~['`*[<\!'; ' '; #9; #a; #d] | '!', !'['.
+
+{ A markup character that starts no markup is text, at cost 1. Inside emphasis a * that is
+  text must be followed by a space. }
+-literal     =< ['[<!'] | '\', !escapable.
+-starlit     =< '*'.
+-run         =< '``', '`'*, !'`'.
+
+{ A backtick that starts no code span is text, when no other backtick follows on the line,
+  so the backticks are paired from the left like in CommonMark. A run of two or more
+  backticks is text, and it can be inside a code span. }
+-tick        =< '`', !'`', (tickin*, ticklast)?.
+-tickin      = text | ticklast.
+-ticklast    = word | escaped | autolink>a | img | literal | starlit | run.
+-escaped     = -'\', escapable.
+-escapable   = ['!'-'/'; ':'-'@'; '['-'`'; '{'-'~'].
+code         = -'`', !'`', (~['`'; #a; #d] | crun)*, ~['`'; #a; #d], -'`', !'`'.
+-crun        = '``', '`'*, !'`'.
+
+{ Emphasis does not start or end with a space or a *, and it does not end inside a word. A *
+  inside it is text when it has spaces on both sides. }
+em           = -'*', ![' '; #9; '*'], punctstart, einline*, elast, -'*', ![L; Nd].
+-einline     = text | elast | estar.
+-estar       =< [' '; #9], '*', [' '; #9].
+-elast       = word | code | strong | a | autolink>a | img | escaped | literal | run.
+strong       = -'**', ![' '; #9; '*'], punctstart, sinline*, slast, -'**', ![L; Nd].
+{ Emphasis that starts with punctuation costs 1, so **a(*):** pairs the * from the left. }
+-punctstart  = !['!'-'/'; ':'-'@'; '['-'`'; '{'-'~'] | punctcost.
+-punctcost   =< !~['!'-'/'; ':'-'@'; '['-'`'; '{'-'~'].
+-sinline     = text | slast | sstar.
+-sstar       =< [' '; #9], '*', [' '; #9].
+-slast       = word | code | em | a | autolink>a | img | escaped | literal | run.
+a            = -'[', ainline+, -']', -'(', @href, -')'.
+-ainline     = text | word | code | em | strong | img | escaped | aliteral | starlit | run.
+-aliteral    =< ['<!'] | '\', !escapable.
+@href        = ~[' '; ')'; #a; #d]+.
+autolink     = -'<', autoclass>class, ('http://' | 'https://' | 'mailto:'), ~[' '; '>'; #a; #d]+, -'>'.
+@autoclass   = +'autolink'.
+img          = -'![', @alt, -']', -'(', @src, -')'.
+@alt         = ~[']'; #a; #d]*.
+@src         = ~[' '; ')'; #a; #d]+.

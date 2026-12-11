@@ -1,0 +1,76 @@
+# One
+## Two ##
+###### Six
+#nospace is text
+
+Title
+=====
+
+Sub title
+on two lines
+---
+
+line one
+line two
+   indented three
+
+next paragraph
+
+```
+plain
+  kept indent
+
+```
+
+```python
+print("x")
+```
+
+para
+
+    code line
+      more
+
+    after blank
+
+* a
+* b
+- c
+
+1. one
+2. two
+10. ten
+
++ item
+  continued
+
+a
+
+---
+
+***
+___
+b
+
+a `code` b *em* c **strong** d
+*em with `code`* and **strong *nested* x**
+a * b and 2 *3* 4 and lone ` tick
+
+see [the site](https://x.y/z) and [**bold**](a.html)
+auto <https://libxmq.org> and <mailto:a@b.c>
+not a link [x] and ![logo](l.png) and a lone ! here
+
+a \*not em\* and \`not code\` and \\ and \[x\](y)
+back\slash
+
+Intro:
+* item
+para after list?
+
+# Head
+text right after
+```
+code after text
+```
+> quote after text
+

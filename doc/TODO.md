@@ -416,6 +416,21 @@ C handles the older form in `xmq-cli.c` ("The old forms --with-file=FILE and
 `scripts/generate_java_api_doc.sh` and `scripts/generate_typescript_api_doc.sh` use the
 older form, with the C xmq. `make testcj` has no case for it; add one.
 
+## :replace-entity --with-file inserts only the first node of the file
+
+The entity is replaced with the first top level node of the file and the rest is lost.
+A transform with `xsl:output(method=html doctype-system=...)` writes a doctype first, so
+only the doctype is inserted:
+
+```sh
+printf 'r { &E; }\n' > page.xmq
+printf '!DOCTYPE = html\ndiv = x\n' > frag.xmq
+xmq page.xmq :replace-entity E --with-file=frag.xmq    # r { !DOCTYPE = html }, no div
+```
+
+Insert all the nodes (or all but a doctype). `scripts/build_web.sh` works around it for
+the FAQ page with `:select /div`.
+
 ## Two doctypes: C keeps the last one, Java and javascript keep both
 
 ```sh
@@ -484,6 +499,27 @@ without ambiguity. Not done yet:
   (`xmq ixml:lang/c-hilit` on any `gcc -E` output fails at 1:3); c++-hilit accepts them.
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
+
+## The markdown grammar: limitations
+
+`library/lang/markdown.ixml` parses a subset of CommonMark into html elements, any input
+is accepted (the FAQ page of the web site is made with it). What CommonMark decides by the
+order of its algorithm, the grammar decides with structure and costs, see its header. Not
+supported, mostly because a grammar cannot match delimiters of any length or measure
+indentation from a list marker:
+
+- **Code spans of two or more backticks** (CommonMark closes a run of n backticks only at
+  a run of exactly n): ``` `` a ` b `` ``` gives the literal backticks. Spans over two
+  lines give literal backticks too.
+- **Fences closed by a longer fence only:** in a ```` fenced block an inner ``` line
+  closes the block.
+- **Emphasis by delimiter runs:** `***x***` gives `*<strong>x</strong>*` (CommonMark
+  `<em><strong>x</strong></em>`), `a*b*c` has no emphasis, `_x_` is text.
+- **Nested lists and blocks in items and quotes:** `- a` followed by `  - b` gives two
+  lists, `> > x` gives a quote with the text `> x`.
+- **Also not:** loose lists (a blank line ends a list), the start number of an ordered
+  list, `~~~` fences, link titles, reference links, tables, html, entity references and
+  hard line breaks.
 
 ## Windows: what make test_wine_32 and test_wine_64 skip
 

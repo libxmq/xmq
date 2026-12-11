@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-11T19:41:49Z)
+library(created = 2026-12-11T21:56:42Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -241,7 +241,7 @@ library(created = 2026-12-11T19:41:49Z)
     file(path        = core/ixmlnotcost.ixml
          size        = 3143
          sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
-         mtime       = 2026-12-11T19:41:49Z
+         mtime       = 2026-12-11T19:41:53Z
          version     = 1d
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -254,7 +254,7 @@ library(created = 2026-12-11T19:41:49Z)
     file(path        = core/ixmlnotcost_v1.ixml
          size        = 3143
          sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
-         mtime       = 2026-12-11T19:41:49Z
+         mtime       = 2026-12-11T19:41:53Z
          version     = 1d
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -1496,7 +1496,7 @@ library(created = 2026-12-11T19:41:49Z)
     file(path        = lang/c.ixml
          size        = 20912
          sha256      = 4a9a9e693455be50a71f2feb00c29970074d26cc88b69adb4e3eb59dce259f89
-         mtime       = 2026-12-11T19:33:19Z
+         mtime       = 2026-12-11T19:41:53Z
          version     = 1d
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1566,7 +1566,7 @@ library(created = 2026-12-11T19:41:49Z)
     file(path        = lang/c_v1.ixml
          size        = 20912
          sha256      = 4a9a9e693455be50a71f2feb00c29970074d26cc88b69adb4e3eb59dce259f89
-         mtime       = 2026-12-11T19:38:24Z
+         mtime       = 2026-12-11T19:41:53Z
          version     = 1d
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -3015,6 +3015,174 @@ library(created = 2026-12-11T19:41:49Z)
 
                           xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
                           xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq')
+    file(path        = lang/markdown-to-html.xslq
+         size        = 6362
+         sha256      = 5645e3a43cb278fc6f249b5006ff358ab86af1e338d0301356d128d9fc012f7e
+         mtime       = 2026-12-11T21:53:25Z
+         version     = 1a
+         summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
+         description = 'Render markdown, parsed with lang/markdown, as a web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
+
+                        The headings get an id made from their text (lower case letters, digits and -), so a
+                        heading can be linked to, and an autolink (a with class autolink) gets its url as href.
+                        The parameters, with a transform file eg --stringparam=toc=yes:
+                          title     the title of the page, default the first h1
+                          toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
+                          fragment=yes  only the div(class=markdown), to put the markdown into another page,
+                                        :select /div drops the doctype that the html output adds')
+    file(path        = lang/markdown-to-html_v1.xslq
+         size        = 6362
+         sha256      = 5645e3a43cb278fc6f249b5006ff358ab86af1e338d0301356d128d9fc012f7e
+         mtime       = 2026-12-11T21:53:25Z
+         version     = 1a
+         summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
+         description = 'Render markdown, parsed with lang/markdown, as a web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
+
+                        The headings get an id made from their text (lower case letters, digits and -), so a
+                        heading can be linked to, and an autolink (a with class autolink) gets its url as href.
+                        The parameters, with a transform file eg --stringparam=toc=yes:
+                          title     the title of the page, default the first h1
+                          toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
+                          fragment=yes  only the div(class=markdown), to put the markdown into another page,
+                                        :select /div drops the doctype that the html output adds')
+    file(path        = lang/markdown-to-html_v1a.xslq
+         size        = 6362
+         sha256      = 5645e3a43cb278fc6f249b5006ff358ab86af1e338d0301356d128d9fc012f7e
+         mtime       = 2026-12-11T21:53:25Z
+         version     = 1a
+         summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
+         description = 'Render markdown, parsed with lang/markdown, as a web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
+
+                        The headings get an id made from their text (lower case letters, digits and -), so a
+                        heading can be linked to, and an autolink (a with class autolink) gets its url as href.
+                        The parameters, with a transform file eg --stringparam=toc=yes:
+                          title     the title of the page, default the first h1
+                          toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
+                          fragment=yes  only the div(class=markdown), to put the markdown into another page,
+                                        :select /div drops the doctype that the html output adds')
+    file(path        = lang/markdown.ixml
+         size        = 11335
+         sha256      = 41e20da2d1f19297207287af9fd64890b23e631d516e9906f6a922ddcc83ef8f
+         mtime       = 2026-12-11T21:56:42Z
+         version     = 1a
+         summary     = 'Parse markdown, a subset of CommonMark, into html elements.'
+         description = 'Parse markdown, a subset of CommonMark, into html elements.
+                        by Fredrik Öhrström spdx: MIT
+
+                        xmq ixml:lang/markdown README.md :to-html                                the html, a div
+                        xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+
+                        The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
+                        p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and
+                        inline code, em, strong, a(href) for links, img(src alt) and escapes with a backslash. An
+                        autolink <https://x.y> is a(class=autolink) with the url as text, since a grammar cannot
+                        copy it into the href too, lang/markdown-to-html adds the href.
+
+                        Any input is accepted, and no ambiguous parse was found in 6000 generated inputs. Where
+                        CommonMark decides by the order of its algorithm, the grammar uses structure where it can
+                        (eg the line after a paragraph continues it unless it starts a block) and costs where it
+                        cannot. The cheapest tree wins:
+                          1   a list, a block quote, a --- rule, a markup character kept as text (a * that starts
+                              no emphasis, a backtick that starts no code span), an emphasis that starts with
+                              punctuation, a heading without closing #s
+                          2   a paragraph, a setext heading, an empty list item
+                          6   a line that starts like a rule but is none (eg ---x), it is a paragraph anyway
+                          10  a paragraph or indented code directly after a list or quote it cannot continue
+                        So lines are joined into as few paragraphs and lists as possible and markup is used when
+                        it can be. A fence without its closing fence runs to the end, like in CommonMark.
+
+                        Not supported: nested lists and blocks in list items and block quotes (a block quote holds
+                        paragraphs), loose lists (a blank line ends the list), the start number of an ordered list,
+                        emphasis with _, emphasis inside a word (a*b*c), ***x*** (a * on each side of a strong),
+                        emphasis and code spans over several lines (the marks are text), double backtick code
+                        spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
+                        references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
+                        may lack it.')
+    file(path        = lang/markdown_v1.ixml
+         size        = 11335
+         sha256      = 41e20da2d1f19297207287af9fd64890b23e631d516e9906f6a922ddcc83ef8f
+         mtime       = 2026-12-11T21:56:42Z
+         version     = 1a
+         summary     = 'Parse markdown, a subset of CommonMark, into html elements.'
+         description = 'Parse markdown, a subset of CommonMark, into html elements.
+                        by Fredrik Öhrström spdx: MIT
+
+                        xmq ixml:lang/markdown README.md :to-html                                the html, a div
+                        xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+
+                        The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
+                        p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and
+                        inline code, em, strong, a(href) for links, img(src alt) and escapes with a backslash. An
+                        autolink <https://x.y> is a(class=autolink) with the url as text, since a grammar cannot
+                        copy it into the href too, lang/markdown-to-html adds the href.
+
+                        Any input is accepted, and no ambiguous parse was found in 6000 generated inputs. Where
+                        CommonMark decides by the order of its algorithm, the grammar uses structure where it can
+                        (eg the line after a paragraph continues it unless it starts a block) and costs where it
+                        cannot. The cheapest tree wins:
+                          1   a list, a block quote, a --- rule, a markup character kept as text (a * that starts
+                              no emphasis, a backtick that starts no code span), an emphasis that starts with
+                              punctuation, a heading without closing #s
+                          2   a paragraph, a setext heading, an empty list item
+                          6   a line that starts like a rule but is none (eg ---x), it is a paragraph anyway
+                          10  a paragraph or indented code directly after a list or quote it cannot continue
+                        So lines are joined into as few paragraphs and lists as possible and markup is used when
+                        it can be. A fence without its closing fence runs to the end, like in CommonMark.
+
+                        Not supported: nested lists and blocks in list items and block quotes (a block quote holds
+                        paragraphs), loose lists (a blank line ends the list), the start number of an ordered list,
+                        emphasis with _, emphasis inside a word (a*b*c), ***x*** (a * on each side of a strong),
+                        emphasis and code spans over several lines (the marks are text), double backtick code
+                        spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
+                        references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
+                        may lack it.')
+    file(path        = lang/markdown_v1a.ixml
+         size        = 11335
+         sha256      = 41e20da2d1f19297207287af9fd64890b23e631d516e9906f6a922ddcc83ef8f
+         mtime       = 2026-12-11T21:56:42Z
+         version     = 1a
+         summary     = 'Parse markdown, a subset of CommonMark, into html elements.'
+         description = 'Parse markdown, a subset of CommonMark, into html elements.
+                        by Fredrik Öhrström spdx: MIT
+
+                        xmq ixml:lang/markdown README.md :to-html                                the html, a div
+                        xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+
+                        The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
+                        p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and
+                        inline code, em, strong, a(href) for links, img(src alt) and escapes with a backslash. An
+                        autolink <https://x.y> is a(class=autolink) with the url as text, since a grammar cannot
+                        copy it into the href too, lang/markdown-to-html adds the href.
+
+                        Any input is accepted, and no ambiguous parse was found in 6000 generated inputs. Where
+                        CommonMark decides by the order of its algorithm, the grammar uses structure where it can
+                        (eg the line after a paragraph continues it unless it starts a block) and costs where it
+                        cannot. The cheapest tree wins:
+                          1   a list, a block quote, a --- rule, a markup character kept as text (a * that starts
+                              no emphasis, a backtick that starts no code span), an emphasis that starts with
+                              punctuation, a heading without closing #s
+                          2   a paragraph, a setext heading, an empty list item
+                          6   a line that starts like a rule but is none (eg ---x), it is a paragraph anyway
+                          10  a paragraph or indented code directly after a list or quote it cannot continue
+                        So lines are joined into as few paragraphs and lists as possible and markup is used when
+                        it can be. A fence without its closing fence runs to the end, like in CommonMark.
+
+                        Not supported: nested lists and blocks in list items and block quotes (a block quote holds
+                        paragraphs), loose lists (a blank line ends the list), the start number of an ordered list,
+                        emphasis with _, emphasis inside a word (a*b*c), ***x*** (a * on each side of a strong),
+                        emphasis and code spans over several lines (the marks are text), double backtick code
+                        spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
+                        references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
+                        may lack it.')
     file(path        = lang/typescript-hilit-to-html.xslq
          size        = 3315
          sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
@@ -4772,5 +4940,5 @@ library(created = 2026-12-11T19:41:49Z)
     file(path        = xmq-utils/xmqcommands.xmq
          size        = 29983
          sha256      = 62fc2b9369dedba08b783dca9ccecfc9ad5def1c7f7f4e6c5fa866beefa4c094
-         mtime       = 2026-12-11T19:40:14Z)
+         mtime       = 2026-12-11T19:41:53Z)
 }

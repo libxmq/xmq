@@ -376,3 +376,8 @@ recovery of it made the wasm build hang when it parsed xmq.h.
 ## 2026-12-11: ixml error recovery only when asked for
 
 %error recovers from a failed parse only with --ixml-recover, or XMQ_FLAG_IXML_TRY_TO_RECOVER (D106).
+
+## 2026-12-11: a markdown grammar and the FAQ page
+
+lang/markdown parses a CommonMark subset into html, with costs for its ambiguities, and
+lang/markdown-to-html makes a page; make web renders FAQ_XMQ_SYNTAX.md as faq.html (menu FAQ).
