@@ -7,8 +7,8 @@ xslt/xslq transforms, and validates with xsd.
 ```
 npm install -g xmqjs
 xmqjs pom.xml
-xmqjs data.json to-xml
-xmqjs ixml:data/csv people.csv to-json
+xmqjs data.json :to-xml
+xmqjs ixml:data/csv people.csv :to-json
 ```
 
 The grammar library (`ixml:...`, `xsl:...`) is included in the package. The commands
