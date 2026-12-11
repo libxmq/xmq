@@ -24,7 +24,7 @@ if (rc !== XMQ_OK) process.exit(1);
 rn = xmqAddKeyValue(doc, flower, "petals", "many", NS_ANCESTOR("urn:soft"));
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);
 xmqSetCompact(os, true);
 xmqSetEscapeNewlines(os, true);

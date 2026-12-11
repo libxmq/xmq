@@ -71,7 +71,7 @@ if (rt.status !== XMQ_OK || rt.doc === null)
 const result = rt.doc;
 process.stdout.write("== messages\n" + messages);
 
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);
 xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
 xmqSetupDefaultColors(os);

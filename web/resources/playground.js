@@ -111,7 +111,7 @@ function print(x, doc, format, output)
 {
     const compact = format.endsWith("_COMPACT");
     const to = format.replace("_COMPACT", "");
-    const os = x.xmqNewOutputSettings();
+    const os = x.xmqNewOutputSettings().settings;
     try
     {
         x.xmqSetOutputFormat(os, x["XMQ_CONTENT_" + to]);

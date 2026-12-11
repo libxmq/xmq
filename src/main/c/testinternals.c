@@ -267,7 +267,8 @@ void test_trimming_comments()
 
 void test_quote(int indent, bool compact, char *in, char *expected)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     if (compact)
     {
         os->compact = true;
@@ -681,7 +682,8 @@ void test_ixml_case(const char *ixml, const char *input, const char *expected)
         return;
     }
 
-    XMQLineConfig *lc = xmqNewLineConfig();
+    XMQLineConfig *lc = NULL;
+    if (xmqNewLineConfig(&lc) != XMQ_OK) assert(false);
     char *line = xmqLineDoc(lc, dom);
 
     if (strcmp(line, expected))
@@ -721,7 +723,8 @@ void test_ixml_grammar(XMQDoc *grammar, const char *ixml, const char *input, con
         return;
     }
 
-    XMQLineConfig *lc = xmqNewLineConfig();
+    XMQLineConfig *lc = NULL;
+    if (xmqNewLineConfig(&lc) != XMQ_OK) assert(false);
     char *line = xmqLineDoc(lc, dom);
 
     if (strcmp(line, expected))
@@ -773,7 +776,8 @@ void test_annotate_offsets()
 
     xmqAnnotateOffsets(doc, "o", NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetCompact(os, true);
     char *start;
     char *stop;
@@ -809,7 +813,8 @@ void test_move_elements()
     xmqMoveElement(doc, root, a, doc, root, XMQ_MOVE_AFTER, b);
     xmqMoveElement(doc, root, first, doc, root, XMQ_MOVE_LAST, NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetCompact(os, true);
     char *start;
     char *stop;

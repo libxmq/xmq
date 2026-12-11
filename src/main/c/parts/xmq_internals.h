@@ -103,6 +103,9 @@ typedef struct XMQReturnString XMQReturnString;
 
 // Create an empty document, NULL when out of memory.
 XMQDoc *xmq_new_doc();
+XMQOutputSettings *xmq_new_output_settings();
+XMQParseCallbacks *xmq_new_parse_callbacks();
+XMQParseState *xmq_new_parse_state(XMQParseCallbacks *callbacks, XMQOutputSettings *output_settings);
 
 // DECLARATIONS /////////////////////////////////////////////////
 

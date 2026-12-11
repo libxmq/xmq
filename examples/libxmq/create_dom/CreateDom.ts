@@ -19,7 +19,7 @@ const greeting = rn.node;
 rn = xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT);
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);
 xmqSetCompact(os, true);
 xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);

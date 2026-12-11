@@ -84,7 +84,8 @@ int main()
     }
     printf("== messages\n%s", messages.text ? messages.text : "");
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetupDefaultColors(os);
     char *start, *stop;

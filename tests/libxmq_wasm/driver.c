@@ -115,7 +115,8 @@ static XMQDoc *load(const char *path, XMQContentType ct, int flags, bool *ok)
 
 static void print_as(XMQDoc *doc, const char *name, XMQContentType format, bool compact)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) exit(1);
     xmqSetOutputFormat(os, format);
     xmqSetCompact(os, compact);
     xmqSetupDefaultColors(os);
@@ -355,14 +356,17 @@ static void case_tokenize(char **f, int n)
         buf = read_file(f[1], &len);
         if (!buf) { put("cannot read\n"); return; }
     }
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) exit(1);
     xmqSetRenderFormat(os, XMQ_RENDER_HTML);
     xmqSetupDefaultColors(os);
     char *start = NULL, *stop = NULL;
     xmqSetupPrintMemory(os, &start, &stop);
-    XMQParseCallbacks *cb = xmqNewParseCallbacks();
+    XMQParseCallbacks *cb = NULL;
+    if (xmqNewParseCallbacks(&cb) != XMQ_OK) exit(1);
     xmqSetupParseCallbacksColorizeTokens(cb, XMQ_RENDER_HTML);
-    XMQParseState *state = xmqNewParseState(cb, os);
+    XMQParseState *state = NULL;
+    if (xmqNewParseState(cb, os, &state) != XMQ_OK) exit(1);
     xmqSetStateSourceName(state, f[1]);
     bool ok = use_files ? xmqTokenizeFile(state, f[1]) : xmqTokenizeBuffer(state, buf, buf + len);
     free(buf);

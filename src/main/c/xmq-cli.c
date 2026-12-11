@@ -78,6 +78,28 @@ static XMQDoc *cli_new_doc()
     return doc;
 }
 
+static XMQOutputSettings *cli_new_output_settings()
+{
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: out of memory\n");
+        exit(1);
+    }
+    return os;
+}
+
+static XMQParseCallbacks *cli_new_parse_callbacks()
+{
+    XMQParseCallbacks *callbacks = NULL;
+    if (xmqNewParseCallbacks(&callbacks) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: out of memory\n");
+        exit(1);
+    }
+    return callbacks;
+}
+
 
 typedef enum
 {
@@ -2524,10 +2546,10 @@ void print_license_and_exit()
 bool cmd_tokenize(XMQCliCommand *command)
 {
     verbose_("xmq=", "cmd-tokenize %s", tokenize_type_to_string(command->tok_type));
-    XMQOutputSettings *output_settings = xmqNewOutputSettings();
+    XMQOutputSettings *output_settings = cli_new_output_settings();
     xmqSetupPrintMemory(output_settings, &command->env->out_start, &command->env->out_stop);
 
-    XMQParseCallbacks *callbacks = xmqNewParseCallbacks();
+    XMQParseCallbacks *callbacks = cli_new_parse_callbacks();
 
     switch (command->tok_type) {
     case XMQ_CLI_TOKENIZE_NONE:
@@ -2562,7 +2584,12 @@ bool cmd_tokenize(XMQCliCommand *command)
         fprintf(stderr, "Internal error.\n");
     }
 
-    XMQParseState *state = xmqNewParseState(callbacks, output_settings);
+    XMQParseState *state = NULL;
+    if (xmqNewParseState(callbacks, output_settings, &state) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: cannot create the parse state\n");
+        exit(1);
+    }
     if (command->in_is_content)
     {
         // Name the source in error messages like cmd_load does.
@@ -2751,7 +2778,7 @@ void save_ixml_trace(XMQCliCommand *command)
         file = terminal_file;
     }
     size_t len = strlen(file);
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = cli_new_output_settings();
     xmqSetOutputFormat(os, len > 4 && !strcmp(file+len-4, ".xml") ? XMQ_CONTENT_XML :
                            len > 5 && !strcmp(file+len-5, ".json") ? XMQ_CONTENT_JSON : XMQ_CONTENT_XMQ);
     char *start = NULL, *stop = NULL;
@@ -3165,7 +3192,7 @@ bool cmd_heu(XMQCliCommand *command)
 
 bool cmd_to(XMQCliCommand *command)
 {
-    XMQOutputSettings *settings = xmqNewOutputSettings();
+    XMQOutputSettings *settings = cli_new_output_settings();
     xmqSetCompact(settings, command->compact);
     xmqSetPreferDoubleQuotes(settings, command->prefer_double_quotes);
     xmqSetEscapeNewlines(settings, command->escape_newlines);

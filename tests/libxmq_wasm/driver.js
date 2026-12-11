@@ -71,7 +71,7 @@ function load(x, io, path, ct, flags)
 
 function printAs(x, o, doc, name, format, compact)
 {
-    const os = x.xmqNewOutputSettings();
+    const os = x.xmqNewOutputSettings().settings;
     x.xmqSetOutputFormat(os, format);
     x.xmqSetCompact(os, compact);
     x.xmqSetupDefaultColors(os);
@@ -259,14 +259,14 @@ function caseTokenize(x, io, o, f)
     if (f.length < 2) { o.put("bad case\n"); return; }
     const buf = useFiles ? null : io.readFile(f[1]);
     if (!useFiles && buf === null) { o.put("cannot read\n"); return; }
-    const os = x.xmqNewOutputSettings();
+    const os = x.xmqNewOutputSettings().settings;
     x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
     x.xmqSetupDefaultColors(os);
     const out = { value: null };
     x.xmqSetupPrintMemory(os, out);
-    const cb = x.xmqNewParseCallbacks();
+    const cb = x.xmqNewParseCallbacks().callbacks;
     x.xmqSetupParseCallbacksColorizeTokens(cb, x.XMQ_RENDER_HTML);
-    const state = x.xmqNewParseState(cb, os);
+    const state = x.xmqNewParseState(cb, os).state;
     x.xmqSetStateSourceName(state, f[1]);
     const ok = useFiles ? x.xmqTokenizeFile(state, f[1]) : x.xmqTokenizeBuffer(state, buf);
     putStatus(o, "tokenize", ok);

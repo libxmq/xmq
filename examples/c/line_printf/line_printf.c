@@ -11,7 +11,8 @@ int main()
 {
     int num_wheels = 36;
 
-    XMQLineConfig *lc = xmqNewLineConfig();
+    XMQLineConfig *lc = NULL;
+    if (xmqNewLineConfig(&lc) != XMQ_OK) return 1;
 
     char *line = xmqLinePrintf(lc,
                                "car{",

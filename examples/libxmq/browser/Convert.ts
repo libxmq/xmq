@@ -32,7 +32,7 @@ function convert(): void
         xmqFreeDoc(doc);
         return;
     }
-    const os = xmqNewOutputSettings();
+    const os = xmqNewOutputSettings().settings;
     if (os === null) return;
     xmqSetOutputFormat(os, FORMATS[format.value]);
     xmqSetupDefaultColors(os);

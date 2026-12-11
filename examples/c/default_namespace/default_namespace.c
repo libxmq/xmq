@@ -21,7 +21,8 @@ int main()
 
     if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL) != XMQ_OK) return 1;
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
     xmqSetCompact(os, true);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);

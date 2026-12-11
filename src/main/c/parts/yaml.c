@@ -2082,11 +2082,19 @@ bool xmq_parse_buffer_yaml(XMQDoc *doq,
 
     if (!stop) stop = start+strlen(start);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
-    XMQParseCallbacks *parse = xmqNewParseCallbacks();
+    XMQOutputSettings *os = xmq_new_output_settings();
+    XMQParseCallbacks *parse = xmq_new_parse_callbacks();
     xmq_setup_parse_callbacks(parse);
 
-    XMQParseState *state = xmqNewParseState(parse, os);
+    XMQParseState *state = xmq_new_parse_state(parse, os);
+    if (!os || !parse || !state)
+    {
+        xmqFreeParseState(state);
+        xmqFreeParseCallbacks(parse);
+        xmqFreeOutputSettings(os);
+        doq->errno_ = XMQ_ERROR_OOM;
+        return false;
+    }
     state->magic_cookie   = MAGIC_COOKIE;
     state->no_trim_quotes = true;
     state->doq            = doq;

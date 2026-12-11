@@ -64,7 +64,7 @@ import { xmqInit, xmqOf, xmqNewOutputSettings, xmqSetOutputFormat, xmqSetupPrint
 
 await xmqInit();
 const { doc } = xmqOf("car { model = Volvo }");
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 xmqSetOutputFormat(os, XMQ_CONTENT_XML);
 const out = { value: null };
 xmqSetupPrintMemory(os, out);
@@ -93,7 +93,7 @@ types of C become:
 | `int64_t` | bigint |
 | an enum | its constants with the C names, eg `XMQ_CONTENT_XML` |
 | `XMQDoc *`, `XMQNode *`... | a handle object, `null` for NULL |
-| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `string`) |
+| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `settings`, `callbacks`, `state`, `lc`, `string`) |
 | `XMQNS` | `NS_NONE`, `NS_PARENT`, `NS_HERE(uri)`, `NS_ANCESTOR(uri)` |
 | `XMQAttrList` | `{ array: [{ name, value }, ...] }` |
 | other `char **`, `size_t *`, `XMQNode **` out parameters | an object `{ value }` that receives the value |
@@ -162,7 +162,7 @@ if (xmqParseBufferWithType(doc, "<car><model>Volvo</model></car>", null, XMQ_CON
 {
     throw new Error(xmqDocError(doc));
 }
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 xmqSetOutputFormat(os, XMQ_CONTENT_JSON);
 const json = { value: null };
 xmqSetupPrintMemory(os, json);

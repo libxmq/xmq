@@ -15,7 +15,8 @@
 //   XMQDoc * etc          a handle, see runtime.ts
 //   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { status, doc } (D105): a trailing
 //                         out-parameter of a handle or a char ** becomes a field of the result,
-//                         named after its type (doc, node, attr, selection, xslt, xsd, string)
+//                         named after its type (doc, node, attr, selection, xslt, xsd, settings,
+//                         callbacks, state, lc, string)
 //   char **, size_t *, XMQNode **  an XMQOut { value } that receives the value
 //   callback, user_data   a javascript function and any javascript value
 //   int64_t               bigint
@@ -111,6 +112,10 @@ const OUT_RETURNS = {
     "XMQSelection * *": { name: "XMQReturnSelection", field: "selection", type: "XMQSelection" },
     "XMQXslt * *": { name: "XMQReturnXslt", field: "xslt", type: "XMQXslt" },
     "XMQXsd * *": { name: "XMQReturnXsd", field: "xsd", type: "XMQXsd" },
+    "XMQOutputSettings * *": { name: "XMQReturnOutputSettings", field: "settings", type: "XMQOutputSettings" },
+    "XMQParseCallbacks * *": { name: "XMQReturnParseCallbacks", field: "callbacks", type: "XMQParseCallbacks" },
+    "XMQParseState * *": { name: "XMQReturnParseState", field: "state", type: "XMQParseState" },
+    "XMQLineConfig * *": { name: "XMQReturnLineConfig", field: "lc", type: "XMQLineConfig" },
     // A string that the caller frees: it is copied into javascript and freed.
     "char * *": { name: "XMQReturnString", field: "string", type: "string" },
 };

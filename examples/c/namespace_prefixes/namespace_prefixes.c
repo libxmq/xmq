@@ -31,7 +31,8 @@ int main()
 
     if (xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT, NULL) != XMQ_OK) return 1;
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
     xmqSetColorMode(os, XMQ_MONO);

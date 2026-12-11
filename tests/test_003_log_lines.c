@@ -14,7 +14,8 @@ int main(int argc, char **argv)
     char *initials = "K.";
     char *surname = "Mantra";
 
-    XMQLineConfig *lc = xmqNewLineConfig();
+    XMQLineConfig *lc = NULL;
+    if (xmqNewLineConfig(&lc) != XMQ_OK) return 1;
     char *l1 = xmqLinePrintf(lc,
                              "login{",
                              "user=", "%s", user,

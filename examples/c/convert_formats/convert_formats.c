@@ -10,7 +10,8 @@
 /* Print the document in a format into a new string that the caller frees. */
 static char *print(XMQDoc *doc, XMQContentType format, bool compact)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return NULL;
     xmqSetOutputFormat(os, format);
     xmqSetCompact(os, compact);
     xmqSetupDefaultColors(os);

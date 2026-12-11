@@ -25,7 +25,8 @@ int main()
     if (xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
                                XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL) != XMQ_OK) return 1;
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
     xmqSetColorMode(os, XMQ_MONO);

@@ -21,7 +21,8 @@ void test_building_doc_0()
     xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
     xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -60,7 +61,8 @@ void test_building_doc_1()
     xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
     xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -98,7 +100,8 @@ void test_building_doc_2()
     xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
     xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -136,7 +139,8 @@ void test_building_doc_3()
     assert(rc == XMQ_OK);
     xmqAddKeyValue(doc, coffee, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetColorMode(os, XMQ_MONO);
@@ -179,7 +183,8 @@ void test_building_doc_4()
     xmqAddKeyValue(doc, bar, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
     xmqAddKeyValue(doc, bar, "woot", "money", NS_PARENT, NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetColorMode(os, XMQ_MONO);
@@ -223,7 +228,8 @@ void test_building_doc_5()
 
     xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("{c}urn:coffee"), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetColorMode(os, XMQ_MONO);
@@ -267,7 +273,8 @@ void test_building_doc_6()
 
     xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("urn:coffee"), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetColorMode(os, XMQ_MONO);
@@ -308,7 +315,8 @@ void test_building_doc_7()
     xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL); // gets the same prefix.
     xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL); // gets a new prefix ns2.
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -351,7 +359,8 @@ void test_building_doc_8()
 
     xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -392,7 +401,8 @@ void test_building_doc_9()
                             XMQ_ATTRS( { "id", "123" },
                                        { "S", "" } ), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -437,7 +447,8 @@ void test_building_doc_10()
     xmqAddKeyValueWithAttrs(doc, array, "_", "Wolfbane", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
     xmqAddKeyValueWithAttrs(doc, array, "_", "Isildur", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -479,7 +490,8 @@ void test_building_doc_11()
     xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
                            XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);

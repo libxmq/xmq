@@ -1794,7 +1794,14 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK)
+    {
+        fprintf(stderr, "xmqcli: out of memory\n");
+        free(buf);
+        xmqFreeDoc(doq);
+        return 1;
+    }
     xmqSetAddIndent(os, 4);
     xmqSetFinalNewline(os, true);
     xmqSetColorMode(os, XMQ_MONO);

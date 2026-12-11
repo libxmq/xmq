@@ -586,14 +586,15 @@ const char *xmqParseErrorToString(XMQStatus e);
 /**
    Allocate an empty parse callbacks structure. All callbacks are NULL and none will be called.
 
-   @return The new callbacks, free them with xmqFreeParseCallbacks.
+   @param callbacks Receives the new callbacks, free them with xmqFreeParseCallbacks. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if callbacks is NULL.
 */
-XMQParseCallbacks *xmqNewParseCallbacks();
+XMQ_NODISCARD XMQStatus xmqNewParseCallbacks(XMQParseCallbacks **callbacks);
 
 /**
    Free the parse callbacks structure.
 
-   @param cb The callbacks to free.
+   @param cb The callbacks to free, or NULL.
 */
 void xmqFreeParseCallbacks(XMQParseCallbacks *cb);
 
@@ -652,11 +653,14 @@ bool xmqTokenizeFileDescriptor(XMQParseState *state, int fd);
    Create a parse state, used to tokenize xmq with your own callbacks.
    The output settings can be referenced from the callbacks, for example when colorizing.
 
-   @param callbacks The callbacks invoked for each token.
+   @param callbacks The callbacks invoked for each token, set up first, eg with
+                    xmqSetupParseCallbacksColorizeTokens.
    @param settings The settings available to the callbacks.
-   @return The new parse state, free it with xmqFreeParseState.
+   @param state Receives the new parse state, free it with xmqFreeParseState. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or the
+           callbacks are not set up.
 */
-XMQParseState *xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *settings);
+XMQ_NODISCARD XMQStatus xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *settings, XMQParseState **state);
 
 /**
    Free the parse state.
@@ -1147,16 +1151,17 @@ bool xmqInferMissingElementNames(XMQDoc *doq, const char *root_name);
 
 
 /**
-   Allocate output settings with everything set to zero.
+   Allocate output settings with the defaults: xmq, mono, an indentation of 4 and a final newline.
 
-   @return The new settings, free them with xmqFreeOutputSettings.
+   @param settings Receives the new settings, free them with xmqFreeOutputSettings. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if settings is NULL.
 */
-XMQOutputSettings *xmqNewOutputSettings();
+XMQ_NODISCARD XMQStatus xmqNewOutputSettings(XMQOutputSettings **settings);
 
 /**
    Free the output settings.
 
-   @param os The settings to free.
+   @param os The settings to free, or NULL.
 */
 void xmqFreeOutputSettings(XMQOutputSettings *os);
 
@@ -2133,14 +2138,15 @@ void xmqOverrideColor(XMQOutputSettings *settings,
 /**
    Allocate a line configuration with the defaults, used to generate single line xmq for logging.
 
-   @return The new line configuration, free it with xmqFreeLineConfig.
+   @param lc Receives the new line configuration, free it with xmqFreeLineConfig. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if lc is NULL.
 */
-XMQLineConfig *xmqNewLineConfig();
+XMQ_NODISCARD XMQStatus xmqNewLineConfig(XMQLineConfig **lc);
 
 /**
    Free the line configuration.
 
-   @param lc The line configuration to free.
+   @param lc The line configuration to free, or NULL.
 */
 void xmqFreeLineConfig(XMQLineConfig *lc);
 

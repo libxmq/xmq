@@ -37,7 +37,8 @@ static XMQDoc *parse(const char *content, XMQContentType ct, bool *ok)
 
 static char *print(XMQDoc *doc, XMQContentType ct)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) exit(1);
     char *start = NULL;
     char *stop = NULL;
     xmqSetOutputFormat(os, ct);

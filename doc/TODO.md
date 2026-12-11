@@ -50,7 +50,9 @@ but the result ends with the final newline of the printer:
 
 ```c
 XMQDoc *doc = NULL;
-if (xmqOf("a { b = 1 }", &doc) == XMQ_OK) s = xmqLineDoc(xmqNewLineConfig(), doc);   // "a{b=1}\n"
+XMQLineConfig *lc = NULL;
+if (xmqOf("a { b = 1 }", &doc) == XMQ_OK && xmqNewLineConfig(&lc) == XMQ_OK)
+    s = xmqLineDoc(lc, doc);   // "a{b=1}\n"
 ```
 
 Either drop the final newline (`xmqSetFinalNewline(settings, false)` in xmqLineDoc) or

@@ -44,8 +44,8 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
   also in `xmqDocError(stylesheet)`, of a failed transform in `xmqDocError(doc)`.
 - Every free function accepts NULL, so one cleanup block works whatever was created.
 - `XMQ_NODISCARD` (`[[nodiscard]]` for C23 and C++17, else `warn_unused_result` for gcc
-  and clang) marks the functions that allocate or parse: `xmqNewDoc`, `xmqOf`, the
-  `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqChangePrefix`, `xmqCompileXslt`,
+  and clang) marks the functions that allocate or parse: the `xmqNew*` functions, `xmqOf`,
+  the `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqChangePrefix`, `xmqCompileXslt`,
   `xmqTransform`, `xmqCompileXsd` and `xmqValidate`. The node builders (`xmqAddElement`
   etc) are not marked, since gcc does not let a `(void)` cast silence the warning.
 - An out-parameter for a node or an attribute that the caller does not need may be NULL,
@@ -60,6 +60,10 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 |---|---|
 | `XMQReturnDoc xmqNewDoc()` | `XMQStatus xmqNewDoc(XMQDoc **doc)` |
 | `XMQReturnDoc xmqOf(s)` | `XMQStatus xmqOf(const char *s, XMQDoc **doc)` |
+| `XMQOutputSettings *xmqNewOutputSettings()` | `XMQStatus xmqNewOutputSettings(XMQOutputSettings **settings)` |
+| `XMQParseCallbacks *xmqNewParseCallbacks()` | `XMQStatus xmqNewParseCallbacks(XMQParseCallbacks **callbacks)` |
+| `XMQParseState *xmqNewParseState(callbacks, settings)` | `XMQStatus xmqNewParseState(callbacks, settings, XMQParseState **state)`, `XMQ_ERROR_BAD_VALUE` instead of `exit(1)` for callbacks that are not set up |
+| `XMQLineConfig *xmqNewLineConfig()` | `XMQStatus xmqNewLineConfig(XMQLineConfig **lc)` |
 | `XMQReturnNode xmqAddRootElement(...)` | `XMQStatus xmqAddRootElement(..., XMQNode **node)` |
 | `XMQReturnNode xmqAddElement(...)`, `xmqAddElementWithAttrs`, `xmqAddKeyValue`, `xmqAddKeyValueWithAttrs`, `xmqWrapContent` | the same with `XMQNode **node` last |
 | `XMQReturnAttr xmqSetAttribute(...)` | `XMQStatus xmqSetAttribute(..., XMQAttr **attr)` |

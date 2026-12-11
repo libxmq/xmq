@@ -95,7 +95,8 @@ static int parse_select3(const uint8_t *data, size_t size)
 
 static void print_as(XMQDoc *doc, XMQContentType format)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) return;
     char *start = NULL;
     char *stop = NULL;
     xmqSetOutputFormat(os, format);

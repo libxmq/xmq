@@ -67,7 +67,7 @@ function testCoverage(x)
 
 function print(x, doc, format, setup)
 {
-    const os = x.xmqNewOutputSettings();
+    const os = x.xmqNewOutputSettings().settings;
     x.xmqSetOutputFormat(os, format);
     if (setup) setup(os);
     // The colors depend on the render format and the theme, so they come after them.
@@ -189,7 +189,7 @@ async function test(kind, x)
     // Writers: the text comes in chunks. Only the xmq printer uses the writer, the xml, html
     // and json printers write only to memory (doc/TODO.md).
     {
-        const os = x.xmqNewOutputSettings();
+        const os = x.xmqNewOutputSettings().settings;
         x.xmqSetupDefaultColors(os);
         x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XMQ);
         const state = { chunks: [] };
@@ -242,14 +242,14 @@ async function test(kind, x)
 
     // Tokenizing with a parse state that uses the output settings.
     {
-        const os = x.xmqNewOutputSettings();
+        const os = x.xmqNewOutputSettings().settings;
         x.xmqSetRenderFormat(os, x.XMQ_RENDER_HTML);
         x.xmqSetupDefaultColors(os);
         const out = { value: null };
         x.xmqSetupPrintMemory(os, out);
-        const cb = x.xmqNewParseCallbacks();
+        const cb = x.xmqNewParseCallbacks().callbacks;
         x.xmqSetupParseCallbacksColorizeTokens(cb, x.XMQ_RENDER_HTML);
-        const state = x.xmqNewParseState(cb, os);
+        const state = x.xmqNewParseState(cb, os).state;
         eq(kind + " xmqTokenizeBuffer", x.xmqTokenizeBuffer(state, "a = 'b'"), true);
         check(kind + " tokenized html", typeof out.value === "string" && out.value.includes("xmqEK"), out.value);
         x.xmqFreeParseState(state);
@@ -318,7 +318,7 @@ async function test(kind, x)
 
     // A line for logging.
     {
-        const lc = x.xmqNewLineConfig();
+        const lc = x.xmqNewLineConfig().lc;
         // The final newline is there in C too, although the doc says no newlines (doc/TODO.md).
         eq(kind + " xmqLineDoc", x.xmqLineDoc(lc, x.xmqOf("a { b = 1 }").doc), "a{b=1}\n");
         x.xmqFreeLineConfig(lc);
@@ -342,7 +342,7 @@ async function test(kind, x)
         eq(kind + " xmqChangePrefix not found", r2.status + " " + r2.string, x.XMQ_ERROR_NAMESPACE_NOT_FOUND + " null");
         eq(kind + " xmqChangePrefix", print(x, ns, x.XMQ_CONTENT_XMQ, compact), "a(xmlns:q1=urn:p xmlns:q=urn:q){q1:b=1 q:c=2}");
         const file = path.join(dir, "test_002_print_" + kind + ".xml");
-        const os = x.xmqNewOutputSettings();
+        const os = x.xmqNewOutputSettings().settings;
         x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XML);
         compact(os);
         x.xmqSetupPrintFile(os, file);

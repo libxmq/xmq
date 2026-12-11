@@ -51,7 +51,8 @@ void demonstrate_building_dom_0()
     rc = xmqAddKeyValue(doc, car, "hello", "world", NS_PARENT, NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
@@ -96,7 +97,8 @@ void demonstrate_building_html()
                                 XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -143,7 +145,8 @@ void demonstrate_building_json()
     rc = xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE, NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -182,7 +185,8 @@ void demonstrate_building_dom_1()
     rc = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
@@ -232,7 +236,8 @@ void demonstrate_building_dom_2()
     rc = xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT, NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -271,7 +276,8 @@ void demonstrate_building_dom_3()
     rc = xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -313,7 +319,8 @@ void demonstrate_building_dom_4()
     rc = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL);
     assert(rc == XMQ_OK);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
 
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
@@ -382,7 +389,8 @@ void demonstrate_xmq_line_printf()
 {
     int num_wheels = 36;
 
-    XMQLineConfig *lc = xmqNewLineConfig();
+    XMQLineConfig *lc = NULL;
+    if (xmqNewLineConfig(&lc) != XMQ_OK) assert(false);
     char *line = xmqLinePrintf(lc,
                                "car{",
                                "nw=", "%d", num_wheels,

@@ -28,7 +28,7 @@ const a = xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
                                  { array: [ { name: "href", value: "https://libxmq.org" } ] });
 if (a.status !== XMQ_OK || a.node === null) process.exit(1);
 
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);
 xmqSetCompact(os, true);
 xmqSetEscapeNewlines(os, true);

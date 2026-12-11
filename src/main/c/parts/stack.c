@@ -33,9 +33,7 @@ StackElement *find_element_above(Stack *s, StackElement *b);
 
 Stack *stack_create()
 {
-    Stack *s = (Stack*)malloc(sizeof(Stack));
-    memset(s, 0, sizeof(Stack));
-    return s;
+    return (Stack*)calloc(1, sizeof(Stack));
 }
 
 void stack_free(Stack *stack)

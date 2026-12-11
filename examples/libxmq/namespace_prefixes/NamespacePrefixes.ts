@@ -38,7 +38,7 @@ if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 rn = xmqAddKeyValue(doc, rn.node, "color", "blue", NS_PARENT);
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 
-const os = xmqNewOutputSettings();
+const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);
 xmqSetCompact(os, true);
 xmqSetEscapeNewlines(os, true);

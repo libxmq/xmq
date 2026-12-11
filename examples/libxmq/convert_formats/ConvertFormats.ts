@@ -26,7 +26,7 @@ if (xmqParseBufferWithType(doc, json, null, XMQ_CONTENT_JSON, 0) !== XMQ_OK)
 /** Print the document in a format into a string. */
 function print(doc: XMQDoc, format: XMQContentType, compact: boolean): string
 {
-    const os = xmqNewOutputSettings();
+    const os = xmqNewOutputSettings().settings;
     if (os === null) process.exit(1);
     xmqSetOutputFormat(os, format);
     xmqSetCompact(os, compact);

@@ -40,7 +40,8 @@ static void check(bool ok, const char *what)
 /** The document as compact xmq, the caller frees it. */
 static char *compact(XMQDoc *doc, XMQContentType format)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetCompact(os, true);
     xmqSetFinalNewline(os, false);
     xmqSetOutputFormat(os, format);
@@ -228,7 +229,8 @@ void test_parse_reader()
 void test_print_file()
 {
     XMQDoc *doc = parse("car { model = Volvo }");
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetCompact(os, true);
     xmqSetFinalNewline(os, false);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
@@ -266,7 +268,7 @@ void test_print_file()
 
     // A file descriptor, which is not closed.
     int fd = open("test_009_fd.out", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    os = xmqNewOutputSettings();
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetCompact(os, true);
     xmqSetFinalNewline(os, false);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
@@ -285,15 +287,18 @@ void test_print_file()
 /** Tokenize with colors as plain text to memory, from a file or a file descriptor. */
 static char *tokenize(const char *file, bool use_fd, bool *ok)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
     xmqSetRenderFormat(os, XMQ_RENDER_TERMINAL);
     xmqSetColorMode(os, XMQ_BG_DARK);
     xmqSetupDefaultColors(os);
     char *start = NULL, *stop = NULL;
     xmqSetupPrintMemory(os, &start, &stop);
-    XMQParseCallbacks *cb = xmqNewParseCallbacks();
+    XMQParseCallbacks *cb = NULL;
+    if (xmqNewParseCallbacks(&cb) != XMQ_OK) assert(false);
     xmqSetupParseCallbacksColorizeTokens(cb, XMQ_RENDER_TERMINAL);
-    XMQParseState *state = xmqNewParseState(cb, os);
+    XMQParseState *state = NULL;
+    if (xmqNewParseState(cb, os, &state) != XMQ_OK) assert(false);
     if (use_fd)
     {
         int fd = open(file, O_RDONLY);

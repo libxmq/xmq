@@ -840,12 +840,16 @@ void add_nl(XMQParseState *state)
     state->output_settings->content.write(state->output_settings->content.writer_state, "\n", NULL);
 }
 
-XMQOutputSettings *xmqNewOutputSettings()
+XMQOutputSettings *xmq_new_output_settings()
 {
-    XMQOutputSettings *os = (XMQOutputSettings*)malloc(sizeof(XMQOutputSettings));
-    memset(os, 0, sizeof(XMQOutputSettings));
-    XMQTheme *theme = (XMQTheme*)malloc(sizeof(XMQTheme));
-    memset(theme, 0, sizeof(XMQTheme));
+    XMQOutputSettings *os = (XMQOutputSettings*)calloc(1, sizeof(XMQOutputSettings));
+    if (!os) return NULL;
+    XMQTheme *theme = (XMQTheme*)calloc(1, sizeof(XMQTheme));
+    if (!theme)
+    {
+        free(os);
+        return NULL;
+    }
     os->theme = theme;
 
     os->indentation_space = theme->indentation_space = " ";
@@ -861,6 +865,13 @@ XMQOutputSettings *xmqNewOutputSettings()
     return os;
 }
 
+XMQStatus xmqNewOutputSettings(XMQOutputSettings **settings)
+{
+    if (!settings) return XMQ_ERROR_BAD_VALUE;
+    *settings = xmq_new_output_settings();
+    return *settings ? XMQ_OK : XMQ_ERROR_OOM;
+}
+
 void xmq_output_settings_own(XMQOutputSettings *os, void *buffer)
 {
     assert(os->num_owned < (int)(sizeof(os->owned) / sizeof(os->owned[0])));
@@ -869,6 +880,7 @@ void xmq_output_settings_own(XMQOutputSettings *os, void *buffer)
 
 void xmqFreeOutputSettings(XMQOutputSettings *os)
 {
+    if (!os) return;
     if (os->theme)
     {
         free(os->theme);
@@ -1116,41 +1128,43 @@ void xmqSetupPrintMemory(XMQOutputSettings *os, char **start, char **stop)
     os->error.write = write_print_memory;
 }
 
-XMQParseCallbacks *xmqNewParseCallbacks()
+XMQParseCallbacks *xmq_new_parse_callbacks()
 {
-    XMQParseCallbacks *callbacks = (XMQParseCallbacks*)malloc(sizeof(XMQParseCallbacks));
-    memset(callbacks, 0, sizeof(XMQParseCallbacks));
-    return callbacks;
+    return (XMQParseCallbacks*)calloc(1, sizeof(XMQParseCallbacks));
 }
 
-XMQParseState *xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *output_settings)
+XMQStatus xmqNewParseCallbacks(XMQParseCallbacks **callbacks)
 {
-    if (!callbacks)
+    if (!callbacks) return XMQ_ERROR_BAD_VALUE;
+    *callbacks = xmq_new_parse_callbacks();
+    return *callbacks ? XMQ_OK : XMQ_ERROR_OOM;
+}
+
+XMQParseState *xmq_new_parse_state(XMQParseCallbacks *callbacks, XMQOutputSettings *output_settings)
+{
+    XMQParseState *state = (XMQParseState*)calloc(1, sizeof(XMQParseState));
+    if (!state) return NULL;
+    state->element_stack = stack_create();
+    if (!state->element_stack)
     {
-        PRINT_ERROR("xmqNewParseState is given a NULL callback structure!\n");
-        assert(0);
-        exit(1);
+        free(state);
+        return NULL;
     }
-    if (!output_settings)
-    {
-        PRINT_ERROR("xmqNewParseState is given a NULL print output_settings structure!\n");
-        assert(0);
-        exit(1);
-    }
-    if (callbacks->magic_cookie != MAGIC_COOKIE)
-    {
-        PRINT_ERROR("xmqNewParseState is given a callback structure which is not initialized!\n");
-        assert(0);
-        exit(1);
-    }
-    XMQParseState *state = (XMQParseState*)malloc(sizeof(XMQParseState));
-    memset(state, 0, sizeof(XMQParseState));
     state->parse = callbacks;
     state->output_settings = output_settings;
     state->magic_cookie = MAGIC_COOKIE;
-    state->element_stack = stack_create();
 
     return state;
+}
+
+XMQStatus xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *settings, XMQParseState **state)
+{
+    if (!state) return XMQ_ERROR_BAD_VALUE;
+    *state = NULL;
+    // The callbacks must be set up first, eg with xmqSetupParseCallbacksColorizeTokens.
+    if (!callbacks || !settings || callbacks->magic_cookie != MAGIC_COOKIE) return XMQ_ERROR_BAD_VALUE;
+    *state = xmq_new_parse_state(callbacks, settings);
+    return *state ? XMQ_OK : XMQ_ERROR_OOM;
 }
 
 bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stopp)
@@ -2547,12 +2561,20 @@ const char *skip_any_potential_bom(const char *start, const char *stop)
 bool xmq_parse_buffer(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root, int flags)
 {
     bool rc = true;
-    XMQOutputSettings *output_settings = xmqNewOutputSettings();
-    XMQParseCallbacks *parse = xmqNewParseCallbacks();
+    XMQOutputSettings *output_settings = xmq_new_output_settings();
+    XMQParseCallbacks *parse = xmq_new_parse_callbacks();
 
     xmq_setup_parse_callbacks(parse);
 
-    XMQParseState *state = xmqNewParseState(parse, output_settings);
+    XMQParseState *state = xmq_new_parse_state(parse, output_settings);
+    if (!output_settings || !parse || !state)
+    {
+        xmqFreeParseState(state);
+        xmqFreeParseCallbacks(parse);
+        xmqFreeOutputSettings(output_settings);
+        doq->errno_ = XMQ_ERROR_OOM;
+        return false;
+    }
     state->merge_text = !(flags & XMQ_FLAG_NOMERGE);
     state->doq = doq;
     xmqSetStateSourceName(state, doq->source_name_);
@@ -3598,6 +3620,7 @@ XMQStatus do_cpar_right(XMQParseState *state,
 
 void xmq_setup_parse_callbacks(XMQParseCallbacks *callbacks)
 {
+    if (!callbacks) return;
     memset(callbacks, 0, sizeof(*callbacks));
 
 #define X(TYPE) callbacks->handle_##TYPE = do_##TYPE;
@@ -6205,12 +6228,20 @@ bool xmq_parse_buffer_json(XMQDoc *doq,
                            const char *implicit_root)
 {
     bool rc = true;
-    XMQOutputSettings *os = xmqNewOutputSettings();
-    XMQParseCallbacks *parse = xmqNewParseCallbacks();
+    XMQOutputSettings *os = xmq_new_output_settings();
+    XMQParseCallbacks *parse = xmq_new_parse_callbacks();
 
     xmq_setup_parse_callbacks(parse);
 
-    XMQParseState *state = xmqNewParseState(parse, os);
+    XMQParseState *state = xmq_new_parse_state(parse, os);
+    if (!os || !parse || !state)
+    {
+        xmqFreeParseState(state);
+        xmqFreeParseCallbacks(parse);
+        xmqFreeOutputSettings(os);
+        doq->errno_ = XMQ_ERROR_OOM;
+        return false;
+    }
     state->no_trim_quotes = true;
     state->doq = doq;
     xmqSetStateSourceName(state, doq->source_name_);
@@ -6254,11 +6285,19 @@ bool xmq_parse_buffer_ixml(XMQDoc *ixml_grammar,
     bool rc = true;
     if (!stop) stop = start+strlen(start);
 
-    XMQOutputSettings *os = xmqNewOutputSettings();
-    XMQParseCallbacks *parse = xmqNewParseCallbacks();
-    parse->magic_cookie = MAGIC_COOKIE;
+    XMQOutputSettings *os = xmq_new_output_settings();
+    XMQParseCallbacks *parse = xmq_new_parse_callbacks();
+    if (parse) parse->magic_cookie = MAGIC_COOKIE;
 
-    XMQParseState *state = xmqNewParseState(parse, os);
+    XMQParseState *state = xmq_new_parse_state(parse, os);
+    if (!os || !parse || !state)
+    {
+        xmqFreeParseState(state);
+        xmqFreeParseCallbacks(parse);
+        xmqFreeOutputSettings(os);
+        ixml_grammar->errno_ = XMQ_ERROR_OOM;
+        return false;
+    }
     xmqSetStateSourceName(state, xmqGetDocSourceName(ixml_grammar));
 
     state->doq = ixml_grammar;
@@ -7716,11 +7755,11 @@ char *xmqCompactQuote(const char *content)
 }
 
 
-XMQLineConfig *xmqNewLineConfig()
+XMQStatus xmqNewLineConfig(XMQLineConfig **lc)
 {
-    XMQLineConfig *lc = (XMQLineConfig*)malloc(sizeof(XMQLineConfig));
-    memset(lc, 0, sizeof(XMQLineConfig));
-    return lc;
+    if (!lc) return XMQ_ERROR_BAD_VALUE;
+    *lc = (XMQLineConfig*)calloc(1, sizeof(XMQLineConfig));
+    return *lc ? XMQ_OK : XMQ_ERROR_OOM;
 }
 
 void xmqFreeLineConfig(XMQLineConfig *lc)
@@ -7735,7 +7774,8 @@ void xmqSetLineHumanReadable(XMQLineConfig *lc, bool enabled)
 
 char *xmqLineDoc(XMQLineConfig *lc, XMQDoc *doc)
 {
-    XMQOutputSettings *settings = xmqNewOutputSettings();
+    XMQOutputSettings *settings = xmq_new_output_settings();
+    if (!settings) return NULL;
     xmqSetCompact(settings, true);
     xmqSetEscapeNewlines(settings, true);
     xmqSetColorMode(settings, XMQ_MONO);
