@@ -16,6 +16,23 @@ A document without a source name should get a name for the messages, eg `-` like
 libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
 checks only the text after the name.
 
+## The offsets of an ixml xmq:error element
+
+An `xmq:error` from `%error` recovery (D97) does not say where in the source it is, and
+with a grammar that drops text, eg `library/lang/c.ixml` (whitespace), the offset cannot
+be computed from the output. Only the trace has it (`from`/`to` of the chosen `|%error`
+nodes), and the trace is about 10 MB for a 6 line file.
+
+```sh
+printf 'int y = 2 +;\n' > e.c
+xmq library/lang/c.ixml e.c        # five xmq:error: int y = 2 +, without positions
+```
+
+Add the range as attributes of `xmq:error`, eg `start` and `end` (0 based, end exclusive), in
+C and Java. To decide (a DECISIONS entry next to D97): characters (what the engine counts) or
+bytes or UTF-16 units, line and column too, and whether errors separated only by text that
+the grammar skips (eg `ws`) should merge. Every expected output with `xmq:error` changes.
+
 ## XMQ_NO_JSON and XMQ_NO_HTML builds do not link
 
 The XPath 3.1 part calls functions of excluded parts: `json_is_number` and
