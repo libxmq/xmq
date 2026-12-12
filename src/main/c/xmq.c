@@ -6826,6 +6826,12 @@ typedef struct
     IXMLDomWork *items;
     size_t size;
     size_t capacity;
+    // The text of adjacent terminals and insertions of the same parent is collected here
+    // and becomes one text node when a node is added or the parent changes. Adding the
+    // characters one by one to a text node would copy the text for every character.
+    MemBuffer *text;
+    XMQNode *text_parent; // The parent of the collected text, NULL is the top level.
+    bool has_text;
 } IXMLDomWorkStack;
 
 static void dom_work_push(IXMLDomWorkStack *s, YaepTreeNode *n, YaepTreeNode *parent, XMQNode *node, int depth, int index, bool end_element)
@@ -6849,6 +6855,7 @@ static void collect_text_one(IXMLDomWorkStack *work, YaepTreeNode *n, MemBuffer 
 static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index);
 
 /** Reverse the work pushed from position from, so that it is popped in the order it was pushed. */
+static void ixml_flush_text(XmlDom *doc, IXMLDomWorkStack *work);
 static void dom_work_reverse_from(IXMLDomWorkStack *s, size_t from)
 {
     for (size_t a = from, b = s->size; a + 1 < b; ++a, --b)
@@ -6902,7 +6909,7 @@ static void ixml_check_name(const char *name)
 void collect_text(YaepTreeNode *n, MemBuffer *mb)
 {
     if (n == NULL) return;
-    IXMLDomWorkStack work = { NULL, 0, 0 };
+    IXMLDomWorkStack work = { NULL, 0, 0, NULL, NULL, false };
     dom_work_push(&work, n, NULL, NULL, 0, 0, false);
     while (work.size > 0)
     {
@@ -6991,7 +6998,7 @@ static void ixml_add_top(XmlDom *doc, XMQNode *n)
 
 void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index)
 {
-    IXMLDomWorkStack work = { NULL, 0, 0 };
+    IXMLDomWorkStack work = { NULL, 0, 0, NULL, NULL, false };
     dom_work_push(&work, n, parent, node, depth, index, false);
     while (work.size > 0)
     {
@@ -7003,7 +7010,38 @@ void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, Ya
         }
         generate_dom_from_yaep_one(doc, &work, w.node, w.n, w.parent, w.depth, w.index);
     }
+    ixml_flush_text(doc, &work);
+    if (work.text) free_membuffer_and_free_content(work.text);
     free(work.items);
+}
+
+/** Add the collected text as one text node to its parent. */
+static void ixml_flush_text(XmlDom *doc, IXMLDomWorkStack *work)
+{
+    if (!work->has_text) return;
+    XMQNode *t = xml_node_new_text_len(doc, work->text->buffer_, work->text->used_);
+    if (work->text_parent == NULL) ixml_add_top(doc, t);
+    else xml_node_add_child(work->text_parent, t);
+    work->text->used_ = 0;
+    work->has_text = false;
+}
+
+/** Collect the text of a terminal or an insertion for the parent node. */
+static void ixml_add_text(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, const char *text, size_t len)
+{
+    if (work->has_text && work->text_parent != node) ixml_flush_text(doc, work);
+    if (!work->text) work->text = new_membuffer();
+    membuffer_append_region(work->text, text, text + len);
+    work->text_parent = node;
+    work->has_text = true;
+}
+
+/** Add an element to the parent node (NULL is the top level), after the collected text. */
+static void ixml_add_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, XMQNode *new_node)
+{
+    ixml_flush_text(doc, work);
+    if (node == NULL) ixml_add_top(doc, new_node);
+    else xml_node_add_child(node, new_node);
 }
 
 /** The skipped text of a recovered parse, %error without a rename: the element (or with @
@@ -7039,8 +7077,7 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
     }
     ixml_element_depth_++;
     XMQNode *new_node = xml_node_new_element(doc, "error", NULL);
-    if (node == NULL) ixml_add_top(doc, new_node);
-    else xml_node_add_child(node, new_node);
+    ixml_add_node(doc, work, node, new_node);
     XmlNs *ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
     if (!ns) ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
     xml_node_set_ns(new_node, ns);
@@ -7073,8 +7110,6 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
             {
                 // The content to be inserted has been encoded in the rule name.
                 // A hack yes. Does it work? Yes!
-                XMQNode* new_node = NULL;
-
                 // Note: a |+// name used to create a comment node that was then
                 // overwritten (and leaked) by the text node below, the text is kept.
                 if(an->name[2] == '#')
@@ -7083,20 +7118,12 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
                     ixml_check_output_char(value);
                     UTF8Char c;
                     size_t len = encode_utf8(value, &c);
-                    new_node = xml_node_new_text_len(doc, c.bytes, len);
+                    ixml_add_text(doc, work, node, c.bytes, len);
                 }
                 else
                 {
                     ixml_check_output_text(an->name+2);
-                    new_node = xml_node_new_text(doc, an->name+2);
-                }
-                if (node == NULL)
-                {
-                    ixml_add_top(doc, new_node);
-                }
-                else
-                {
-                    xml_node_add_child(node, new_node);
+                    ixml_add_text(doc, work, node, an->name+2, strlen(an->name+2));
                 }
             }
             else if (an->mark != '-' && !strcmp(an->name, IXML_ERROR_RULE_NAME))
@@ -7144,15 +7171,7 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
                     }
                     ixml_element_depth_++;
                     XMQNode* new_node = xml_node_new_element(doc, an->name, NULL);
-
-                    if (node == NULL)
-                    {
-                        ixml_add_top(doc, new_node);
-                    }
-                    else
-                    {
-                        xml_node_add_child(node, new_node);
-                    }
+                    ixml_add_node(doc, work, node, new_node);
 
                     // The element depth is decremented when the children are done.
                     dom_work_push(work, NULL, NULL, NULL, 0, 0, true);
@@ -7181,6 +7200,7 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
         // The alternatives of an ambiguous parse are the children of xmq:ambiguous
         // (in https://libxmq.org/ns, like xmq:error).
         XMQNode* new_node = xml_node_new_element(doc, "ambiguous", NULL);
+        ixml_flush_text(doc, work);
         if (node == NULL)
         {
             assert(xml_dom_root_element(doc) == NULL);
@@ -7218,17 +7238,7 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
             UTF8Char utf8;
             size_t len = encode_utf8(at->code, &utf8);
             utf8.bytes[len] = 0;
-
-            XMQNode* new_node = xml_node_new_text_len(doc, utf8.bytes, len);
-
-            if (node == NULL)
-            {
-                ixml_add_top(doc, new_node);
-            }
-            else
-            {
-                xml_node_add_child(node, new_node);
-            }
+            ixml_add_text(doc, work, node, utf8.bytes, len);
         }
     }
     else
