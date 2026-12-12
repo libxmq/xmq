@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-12T13:04:22Z)
+library(created = 2026-12-12T14:05:26Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -2066,6 +2066,102 @@ library(created = 2026-12-12T13:04:22Z)
                         \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/ixml-hilit.ixml
+         size        = 3817
+         sha256      = 1755d031852f009fb5a75b44f2aaea460d4544cf22d62d6d1624fc895237326c
+         mtime       = 2026-12-12T13:51:08Z
+         version     = 1a
+         summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
+         description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Every character of the grammar is kept, so the text of the parse is the grammar. The
+                          whitespace is plain text, the rest is marked up with the shared names of the
+                          highlighting grammars:
+
+                            function   the name of a rule where it is defined, and its alias name>alias
+                            name       a reference to a rule, and its alias
+                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
+                                       and ixml version
+                            string     a string "abc" or 'abc'
+                            char       a character set [...] or ~[...], and an encoded character #a
+                            constant   a unicode class inside a character set, eg L or Nd
+                            escape     an insertion +"text" or +#a
+                            comment    a comment { ... }, comments nest
+                            punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
+                            xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                       --ixml-recover)
+
+                          It covers the ixml specification and the xmq extensions: renames name>alias (also of a
+                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
+                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/ixml-hilit_v1.ixml
+         size        = 3817
+         sha256      = 1755d031852f009fb5a75b44f2aaea460d4544cf22d62d6d1624fc895237326c
+         mtime       = 2026-12-12T13:51:08Z
+         version     = 1a
+         summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
+         description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Every character of the grammar is kept, so the text of the parse is the grammar. The
+                          whitespace is plain text, the rest is marked up with the shared names of the
+                          highlighting grammars:
+
+                            function   the name of a rule where it is defined, and its alias name>alias
+                            name       a reference to a rule, and its alias
+                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
+                                       and ixml version
+                            string     a string "abc" or 'abc'
+                            char       a character set [...] or ~[...], and an encoded character #a
+                            constant   a unicode class inside a character set, eg L or Nd
+                            escape     an insertion +"text" or +#a
+                            comment    a comment { ... }, comments nest
+                            punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
+                            xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                       --ixml-recover)
+
+                          It covers the ixml specification and the xmq extensions: renames name>alias (also of a
+                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
+                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/ixml-hilit_v1a.ixml
+         size        = 3817
+         sha256      = 1755d031852f009fb5a75b44f2aaea460d4544cf22d62d6d1624fc895237326c
+         mtime       = 2026-12-12T13:51:08Z
+         version     = 1a
+         summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
+         description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Every character of the grammar is kept, so the text of the parse is the grammar. The
+                          whitespace is plain text, the rest is marked up with the shared names of the
+                          highlighting grammars:
+
+                            function   the name of a rule where it is defined, and its alias name>alias
+                            name       a reference to a rule, and its alias
+                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
+                                       and ixml version
+                            string     a string "abc" or 'abc'
+                            char       a character set [...] or ~[...], and an encoded character #a
+                            constant   a unicode class inside a character set, eg L or Nd
+                            escape     an insertion +"text" or +#a
+                            comment    a comment { ... }, comments nest
+                            punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
+                            xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                       --ixml-recover)
+
+                          It covers the ixml specification and the xmq extensions: renames name>alias (also of a
+                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
+                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit.ixml
          size        = 5450
          sha256      = 9c8df4dcbceccd65048940425e0522e4522c5451ff21bbe2eba60baf2f455471
@@ -3901,6 +3997,108 @@ library(created = 2026-12-12T13:04:22Z)
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
                           xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
+    file(path        = lang/xml-hilit.ixml
+         size        = 3935
+         sha256      = 16dc16961386e2c3bb600314260708feeba68e47a5d50a75b719a0579e484472
+         mtime       = 2026-12-12T14:05:26Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xml, for syntax highlighting.'
+         description = 'Find the syntax elements of xml, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Every character of the source is kept, so the text of the parse is the source. The
+                        text between the tags and the whitespace inside them are plain text, the rest is marked
+                        up with the shared names of the highlighting grammars:
+
+                          tag        an element name, in the start and the end tag
+                          attr       an attribute name
+                          attrvalue  an attribute value with its quotes
+                          entity     an entity &amp; or a character reference &#10; &#x41;
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          comment    <!-- ... -->
+                          string     a CDATA section <![CDATA[ ... ]]>
+                          preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
+                                     <?target or <!DOCTYPE as directive
+                          punct      < > </ /> and the = of an attribute
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg a < that does not start a tag
+
+                        The tags are not matched with each other, so a fragment or a document with an unclosed
+                        element is fine too. Large files are slow with the C ixml engine, the time grows faster
+                        than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
+                        doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
+    file(path        = lang/xml-hilit_v1.ixml
+         size        = 3935
+         sha256      = 16dc16961386e2c3bb600314260708feeba68e47a5d50a75b719a0579e484472
+         mtime       = 2026-12-12T14:05:26Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xml, for syntax highlighting.'
+         description = 'Find the syntax elements of xml, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Every character of the source is kept, so the text of the parse is the source. The
+                        text between the tags and the whitespace inside them are plain text, the rest is marked
+                        up with the shared names of the highlighting grammars:
+
+                          tag        an element name, in the start and the end tag
+                          attr       an attribute name
+                          attrvalue  an attribute value with its quotes
+                          entity     an entity &amp; or a character reference &#10; &#x41;
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          comment    <!-- ... -->
+                          string     a CDATA section <![CDATA[ ... ]]>
+                          preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
+                                     <?target or <!DOCTYPE as directive
+                          punct      < > </ /> and the = of an attribute
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg a < that does not start a tag
+
+                        The tags are not matched with each other, so a fragment or a document with an unclosed
+                        element is fine too. Large files are slow with the C ixml engine, the time grows faster
+                        than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
+                        doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
+    file(path        = lang/xml-hilit_v1a.ixml
+         size        = 3935
+         sha256      = 16dc16961386e2c3bb600314260708feeba68e47a5d50a75b719a0579e484472
+         mtime       = 2026-12-12T14:05:26Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xml, for syntax highlighting.'
+         description = 'Find the syntax elements of xml, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Every character of the source is kept, so the text of the parse is the source. The
+                        text between the tags and the whitespace inside them are plain text, the rest is marked
+                        up with the shared names of the highlighting grammars:
+
+                          tag        an element name, in the start and the end tag
+                          attr       an attribute name
+                          attrvalue  an attribute value with its quotes
+                          entity     an entity &amp; or a character reference &#10; &#x41;
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          comment    <!-- ... -->
+                          string     a CDATA section <![CDATA[ ... ]]>
+                          preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
+                                     <?target or <!DOCTYPE as directive
+                          punct      < > </ /> and the = of an attribute
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg a < that does not start a tag
+
+                        The tags are not matched with each other, so a fragment or a document with an unclosed
+                        element is fine too. Large files are slow with the C ixml engine, the time grows faster
+                        than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
+                        doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xmq-hilit.ixml
          size        = 8504
          sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6

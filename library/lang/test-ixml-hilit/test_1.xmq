@@ -1,0 +1,104 @@
+ixml {
+    keyword = ixml
+    ' '
+    keyword = version
+    ' '
+    string = '"1.0"'
+    punct  = .
+    &#10;
+    comment = '{ a {nested} comment }'
+    &#10;
+    keyword  = -
+    function = prog
+    ' '
+    punct   = '='
+    keyword = '<'
+    ' '
+    name   = stmt
+    punct  = ++
+    punct  = '('
+    string = '";"'
+    punct  = ,
+    ' '
+    name  = s
+    punct = ')'
+    punct = ,
+    ' '
+    keyword = -
+    char    = #a
+    punct   = ?
+    punct   = ,
+    ' '
+    escape = '+"x"'
+    punct  = .
+    &#10;
+    keyword  = @
+    function = stmt
+    punct    = >
+    function = s
+    punct    = :
+    ' '
+    name  = name
+    punct = ,
+    ' '
+    keyword = -
+    string  = '"="'
+    punct   = ,
+    ' '
+    keyword = ^
+    name    = num
+    ' '
+    punct = |
+    ' '
+    keyword = %error
+    punct   = ,
+    ' '
+    keyword = -
+    string  = '";"'
+    ' '
+    punct = |
+    ' '
+    keyword = -
+    keyword = %error
+    punct   = >
+    name    = bad
+    ' '
+    punct = |
+    ' '
+    keyword = !
+    string  = '"#"'
+    punct   = ,
+    ' '
+    char {
+        '~['
+        constant = L
+        '; '
+        constant = Nd
+        '; "a"-"z"; #20]'
+    }
+    punct = ,
+    ' '
+    string = "'it''s'"
+    punct  = *
+    punct  = .
+    &#10;
+    function = name
+    ' '
+    punct = '='
+    ' '
+    char  = '["a"-"z"]'
+    punct = +
+    punct = ,
+    ' '
+    punct = '('
+    name  = x
+    ' '
+    punct = |
+    ' '
+    name   = y
+    punct  = ')'
+    punct  = **
+    string = '","'
+    punct  = .
+    &#10;
+}

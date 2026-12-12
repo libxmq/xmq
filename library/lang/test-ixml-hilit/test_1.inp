@@ -1,0 +1,5 @@
+ixml version "1.0".
+{ a {nested} comment }
+-prog =< stmt++(";", s), -#a?, +"x".
+@stmt>s: name, -"=", ^num | %error, -";" | -%error>bad | !"#", ~[L; Nd; "a"-"z"; #20], 'it''s'*.
+name = ["a"-"z"]+, (x | y)**",".

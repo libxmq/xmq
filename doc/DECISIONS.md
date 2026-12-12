@@ -545,3 +545,9 @@ with one set of colors (site.css: code .keyword); the per-language transforms st
 Changes D108: c-hilit-to-html/-terminal/-tex, java-hilit-to-html/-terminal and typescript-hilit-to-html
 are removed with their versioned copies; c-hilit v2, c++-hilit v1, java-hilit v2 and typescript-hilit
 v1 output the D107 names.
+
+## D110 2026-12-12 The token names of xml-hilit and ixml-hilit
+
+xml: tag attr attrvalue entity ns nsdecl comment punct, CDATA string, pi and doctype preproc with
+directive, text plain. ixml: rule function, reference name, marks costs ! %error keyword, string,
+charset and #hex char (classes constant), insertion escape, comment, the rest punct.

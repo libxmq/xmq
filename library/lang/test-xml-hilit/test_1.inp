@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE note [ <!ENTITY a "b"> ]>
+<!-- a comment -->
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns='http://x'>
+  <note id='n1' xml:lang="en">Text &amp; more &#10;&#x41;<br/><![CDATA[ <raw> ]]></note>
+</xsl:stylesheet>
+<!DOCTYPE r [
+<!ENTITY e "<p:x xmlns:p='urn:p' p:a='1'><y>t</y><!--c--><?pi d?><![CDATA[<cd>]]></p:x>after">
+<!ENTITY empty "">
+]>
+<r xmlns="urn:d">before&e;&empty;&e;end</r>

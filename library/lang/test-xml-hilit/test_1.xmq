@@ -1,0 +1,91 @@
+xml {
+    preproc {
+        directive = '<?xml'
+        ' version="1.0" encoding="UTF-8"?>'
+    }
+    &#10;
+    preproc {
+        directive = '<!DOCTYPE'
+        ' note [ <!ENTITY a "b"> ]>'
+    }
+    &#10;
+    comment = '<!-- a comment -->'
+    &#10;
+    punct = '<'
+    ns    = xsl
+    ':'
+    tag = stylesheet
+    ' '
+    attr      = version
+    punct     = '='
+    attrvalue = '"1.0"'
+    ' '
+    nsdecl = xmlns
+    ':'
+    ns        = xsl
+    punct     = '='
+    attrvalue = '"http://www.w3.org/1999/XSL/Transform"'
+    ' '
+    nsdecl    = xmlns
+    punct     = '='
+    attrvalue = "'http://x'"
+    punct     = >
+    &#10;
+    '  '
+    punct = '<'
+    tag   = note
+    ' '
+    attr      = id
+    punct     = '='
+    attrvalue = "'n1'"
+    ' '
+    ns = xml
+    ':'
+    attr      = lang
+    punct     = '='
+    attrvalue = '"en"'
+    punct     = >
+    'Text '
+    entity = '&amp;'
+    ' more '
+    entity = '&#10;'
+    entity = '&#x41;'
+    punct  = '<'
+    tag    = br
+    punct  = />
+    string = '<![CDATA[ <raw> ]]>'
+    punct  = '</'
+    tag    = note
+    punct  = >
+    &#10;
+    punct = '</'
+    ns    = xsl
+    ':'
+    tag   = stylesheet
+    punct = >
+    &#10;
+    preproc {
+        directive = '<!DOCTYPE'
+        ''' r [
+           <!ENTITY e "<p:x xmlns:p='urn:p' p:a='1'><y>t</y><!--c--><?pi d?><![CDATA[<cd>]]></p:x>after">
+           <!ENTITY empty "">
+           ]>'''
+    }
+    &#10;
+    punct = '<'
+    tag   = r
+    ' '
+    nsdecl    = xmlns
+    punct     = '='
+    attrvalue = '"urn:d"'
+    punct     = >
+    'before'
+    entity = '&e;'
+    entity = '&empty;'
+    entity = '&e;'
+    'end'
+    punct = '</'
+    tag   = r
+    punct = >
+    &#10;
+}

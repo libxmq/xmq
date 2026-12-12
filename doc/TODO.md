@@ -630,6 +630,23 @@ root, and `--unwrap` refuses a root with attributes, so the block is kept as pla
 Decide whether --unwrap drops the ixml: attributes of the root (C and Java). Until then the
 FAQ build (scripts/build_web.sh) does not use --ixml-recover.
 
+## The ixml engine does not reuse state set cores of rules with a not operator
+
+yaep reuses the core of an earlier state set when a new set starts the same dotted rules. A
+core with a dotted rule of a rule that contains `!` is never reused (`core_has_not_rules` in
+`src/main/c/parts/yaep.c`), since a not may forbid a different item at the new position. So
+every grammar that uses `!` (the greedy tokens of all the library grammars) builds a new core
+for every position. Reuse the core when the nots of its dotted rules give the same result at
+the new position, eg by adding the characters that the nots check to the core key.
+
+```sh
+printf "s = word++' '.\nword = ['a'-'z']+.\n" > nn.ixml
+printf "s = word++' '.\nword = ['a'-'z']+, !['a'-'z'].\n" > wn.ixml
+python3 -c "import random; random.seed(1); print(' '.join(''.join(random.choice('abcdefghij') for _ in range(random.randint(1,8))) for _ in range(40000)), end='')" > words.txt
+time xmq nn.ixml words.txt > /dev/null   # 0.47 s, 100 MB
+time xmq wn.ixml words.txt > /dev/null   # 1.26 s, 190 MB, the same parse with one !
+```
+
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the

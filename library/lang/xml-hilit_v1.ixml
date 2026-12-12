@@ -1,0 +1,75 @@
+{ v1a Find the syntax elements of xml, for syntax highlighting.
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  Every character of the source is kept, so the text of the parse is the source. The
+  text between the tags and the whitespace inside them are plain text, the rest is marked
+  up with the shared names of the highlighting grammars:
+
+    tag        an element name, in the start and the end tag
+    attr       an attribute name
+    attrvalue  an attribute value with its quotes
+    entity     an entity &amp; or a character reference &#10; &#x41;
+    ns         the namespace prefix of a name, eg xsl in xsl:template
+    nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+    comment    <!-- ... -->
+    string     a CDATA section <![CDATA[ ... ]]>
+    preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
+               <?target or <!DOCTYPE as directive
+    punct      < > </ /> and the = of an attribute
+    xmq:error  text that could not be parsed, skipped by %error recovery (with
+               --ixml-recover), eg a < that does not start a tag
+
+  The tags are not matched with each other, so a fragment or a document with an unclosed
+  element is fine too. Large files are slow with the C ixml engine, the time grows faster
+  than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
+  doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
+
+xml = item*.
+
+-item = text | entity | starttag | endtag | comment | cdata>string | pi>preproc
+      | doctype>preproc | %error.
+
+{ The text between the tags, all of it, so that it is not split ambiguously. }
+-text = ~['<'; '&']+, !~['<'; '&'].
+
+entity = '&', ['a'-'z'; 'A'-'Z'; '_'; ':'], -namechar*, ';'
+       | '&#', ['0'-'9']+, ';'
+       | '&#x', ['0'-'9'; 'a'-'f'; 'A'-'F']+, ';'.
+
+-starttag = open>punct, -ename, (ws, -attribute)*, ws?, (close>punct | emptyclose>punct).
+-endtag = endopen>punct, -ename, ws?, close>punct.
+open = '<'.
+close = '>'.
+emptyclose = '/>'.
+endopen = '</'.
+
+{ A name is a namespace prefix and a local name, or a plain name without a colon. }
+-ename = ns, ':', local>tag | plain>tag.
+-attribute = -aname, ws?, eq>punct, ws?, attrvalue.
+-aname = nsdecl, ':', plain>ns
+       | nsdecl, !namechar
+       | !'xmlns:', ns, ':', local>attr
+       | !xmlnsname, plain>attr.
+eq = '='.
+nsdecl = 'xmlns'.
+-xmlnsname = 'xmlns', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; #b7].
+ns = -namestart, -nschar*, !nschar.
+local = -namestart, -namechar*, !namechar.
+plain = -namestart, -nschar*, !namechar.
+-namestart = ['a'-'z'; 'A'-'Z'; '_'; #c0-#d6; #d8-#f6; #f8-#2ff; #370-#37d; #37f-#1fff; #200c-#200d; #2070-#218f; #2c00-#2fef; #3001-#d7ff; #f900-#fdcf; #fdf0-#fffd; #10000-#efffd].
+-nschar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; #b7; #c0-#d6; #d8-#f6; #f8-#2ff; #370-#37d; #37f-#1fff; #200c-#200d; #203f-#2040; #2070-#218f; #2c00-#2fef; #3001-#d7ff; #f900-#fdcf; #fdf0-#fffd; #10000-#efffd].
+-namechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; #b7; #c0-#d6; #d8-#f6; #f8-#2ff; #370-#37d; #37f-#1fff; #200c-#200d; #203f-#2040; #2070-#218f; #2c00-#2fef; #3001-#d7ff; #f900-#fdcf; #fdf0-#fffd; #10000-#efffd].
+attrvalue = '"', ~['"'; '<']*, '"' | "'", ~["'"; '<']*, "'".
+
+comment = '<!--', (~['-'] | '-', ~['-'])*, '-->'.
+cdata = '<![CDATA[', (~[']'] | ']', ~[']'] | ']]', ~['>'])*, ']]>'.
+pi = pistart>directive, (~['?'] | '?', ~['>'])*, '?>'.
+pistart = '<?', ['a'-'z'; 'A'-'Z'; '_'; ':'], -namechar*, !namechar.
+{ The internal subset [ ... ] of a doctype may contain ] and > inside quoted values. }
+doctype = dtstart>directive, ~['>'; '[']*, ('[', (~[']'; '"'; "'"] | '"', ~['"']*, '"' | "'", ~["'"]*, "'")*, ']', ~['>']*)?, '>'.
+dtstart = '<!DOCTYPE'.
+
+-ws = [' '; #9; #a; #d]+, ![' '; #9; #a; #d].
