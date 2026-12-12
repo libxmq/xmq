@@ -19,17 +19,17 @@ java {
 
 
     '
-    javadoc {
+    doc {
         '
          /**
           * A test class, see {'
-        tag = @code
+        doctag = @code
         '
           Foo}.
           *
          '
         ' '
-        tag = @param
+        doctag = @param
         '
           <T> the type
           */
@@ -135,7 +135,7 @@ java {
     ' ('
     name = name
     ' != '
-    keyword = null
+    constant = null
     ' && '
     name = list
     '.'

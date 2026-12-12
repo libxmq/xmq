@@ -2,19 +2,19 @@ cpp {
     comment = '/* A test of C++. */'
     &#10;
     preproc {
-        pp = #include
+        directive = #include
         ' '
-        header = '<vector>'
+        string = '<vector>'
     }
     &#10;
     preproc {
-        pp = #include
+        directive = #include
         ' '
         string = '"xmq.h"'
     }
     &#10;
     preproc {
-        pp = #define
+        directive = #define
         ' '
         macro = SQUARE
         '('
@@ -27,7 +27,7 @@ cpp {
     }
     &#10;
     preproc {
-        pp = #pragma
+        directive = #pragma
         ' '
         name = once
     }
@@ -284,7 +284,7 @@ cpp {
     ' *'
     name = q
     ' = '
-    keyword = nullptr
+    constant = nullptr
     ';'
     &#10;
     '    '

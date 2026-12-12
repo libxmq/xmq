@@ -2,19 +2,19 @@ c {
     comment = '/* A test. */'
     &#10;
     preproc {
-        pp = #include
+        directive = #include
         ' '
-        header = '<stdio.h>'
+        string = '<stdio.h>'
     }
     &#10;
     preproc {
-        pp = #include
+        directive = #include
         ' '
         string = '"xmq.h"'
     }
     &#10;
     preproc {
-        pp = #define
+        directive = #define
         ' '
         macro = MAX
         '('
@@ -33,7 +33,7 @@ c {
     }
     &#10;
     preproc {
-        pp = #define
+        directive = #define
         ' '
         macro = LONG_MACRO
         '('
@@ -52,13 +52,13 @@ c {
     }
     &#10;
     preproc {
-        pp = #ifdef
+        directive = #ifdef
         ' '
         name = __cplusplus
     }
     &#10;
     preproc {
-        pp = #endif
+        directive = #endif
     }
     '
 
@@ -148,7 +148,7 @@ c {
     ' '
     name = ok
     ' = '
-    keyword = true
+    constant = true
     ';'
     &#10;
     '    '

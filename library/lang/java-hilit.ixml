@@ -1,4 +1,4 @@
-{ v1a Find the syntax elements of Java source code, for syntax highlighting.
+{ v2a Find the syntax elements of Java source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike java.ixml this grammar does not parse the structure, every character of the
@@ -6,27 +6,29 @@
   are plain text, the rest is marked up:
 
     comment     /* ... */ and // ...
-    javadoc     /** ... */ with the block and inline tags as tag, eg @param
+    doc         /** ... */ with the block and inline tags as doctag, eg @param
     annotation  @Override, @java.lang.Deprecated
     string      "..." and text blocks """..."""
     char        'x'
     number      12, 0x1f, 1_000L, 1.5e3f
-    keyword     if, return, class, public, new, var, record, true, null...
+    keyword     if, return, class, public, new, var, record...
     primitive   boolean, byte, char, short, int, long, float, double, void
     type        a name starting with an upper case letter that has a lower case
                 letter, or a single upper case letter, eg String or T
-    constant    a name with only upper case letters, digits and _, eg MAX_VALUE
+    constant    true, false, null, and a name with only upper case letters, digits
+                and _, eg MAX_VALUE
     function    a lower case name followed by (, eg a method call or declaration
     name        the other names, eg variables, fields and packages
 
-  Render it with lang/java-hilit-to-html or lang/java-hilit-to-terminal:
+  The element names are the shared ones of the highlighting grammars, so
+  render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
-    xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text }
+    xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-html :to-html > Foo.html
+    xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text }
 
 java = item*.
 
--item = space | comment | javadoc | annotation | string | textblock | char | number | word | other.
+-item = space | comment | doc | annotation | string | textblock | char | number | word | other.
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
@@ -40,8 +42,8 @@ comment = '/*', !'*', (~['*'] | '*', !'/')*, '*/'
         | '/**/'
         | '//', ~[#a]*, !~[#a].
 
-javadoc = '/**', !'/', (~['*'; '@'] | '*', !'/' | tag | '@', !['a'-'z'])*, '*/'.
-tag = '@', ['a'-'z'], ['a'-'z'; 'A'-'Z']*, !['a'-'z'; 'A'-'Z'].
+doc = '/**', !'/', (~['*'; '@'] | '*', !'/' | doctag | '@', !['a'-'z'])*, '*/'.
+doctag = '@', ['a'-'z'], ['a'-'z'; 'A'-'Z']*, !['a'-'z'; 'A'-'Z'].
 
 annotation = '@', idstart, idchar*, ('.', idstart, idchar*)*, !idchar, !dotid.
 -dotid = '.', ['A'-'Z'; 'a'-'z'; '_'; '$'].
@@ -54,7 +56,7 @@ number = ['0'-'9'], (['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'] | ['eEpP'], ['+-'])*,
 -idnum = ['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'].
 
 { Names. }
--word = keyword | primitive | upper | lowerword.
+-word = keyword | literal>constant | primitive | upper | lowerword.
 
 keyword = ('abstract' | 'assert' | 'break' | 'case' | 'catch' | 'class' | 'const'
           | 'continue' | 'default' | 'do' | 'else' | 'enum' | 'extends' | 'final'
@@ -62,8 +64,10 @@ keyword = ('abstract' | 'assert' | 'break' | 'case' | 'catch' | 'class' | 'const
           | 'interface' | 'native' | 'new' | 'package' | 'private' | 'protected' | 'public'
           | 'return' | 'static' | 'strictfp' | 'super' | 'switch' | 'synchronized' | 'this'
           | 'throw' | 'throws' | 'transient' | 'try' | 'volatile' | 'while'
-          | 'var' | 'record' | 'yield' | 'sealed' | 'permits'
-          | 'true' | 'false' | 'null'), !idchar.
+          | 'var' | 'record' | 'yield' | 'sealed' | 'permits'), !idchar.
+
+{ The values true, false and null, they are constants. }
+literal = ('true' | 'false' | 'null'), !idchar.
 
 primitive = ('boolean' | 'byte' | 'char' | 'short' | 'int' | 'long' | 'float' | 'double'
             | 'void'), !idchar.

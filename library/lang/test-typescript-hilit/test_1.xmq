@@ -1,9 +1,9 @@
 typescript {
-    jsdoc {
+    doc {
         '/** Doc of {'
-        tag = @link
+        doctag = @link
         ' Shape}. '
-        tag = @param
+        doctag = @param
         ' x The x. */'
     }
     &#10;

@@ -1,4 +1,4 @@
-{ v0a Find the syntax elements of C++ source code, for syntax highlighting.
+{ v1a Find the syntax elements of C++ source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
@@ -6,12 +6,13 @@
   is the source. Whitespace and punctuation are plain text, the rest is marked up:
 
     comment    /* ... */ and // ...
-    preproc    a preprocessor line, with the directive as pp, eg #include,
-               the included file as header and a defined name as macro
+    preproc    a preprocessor line, with the directive as directive, eg #include,
+               the included file <stdio.h> as string and a defined name as macro
     string     "...", u8"...", R"(...)" and "..."sv
     char       'x', u'x'
     number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
-    keyword    if, return, class, template, namespace, constexpr, nullptr...
+    keyword    if, return, class, template, namespace, constexpr...
+    constant   true, false and nullptr
     primitive  int, char, bool, char8_t, size_t, uint32_t...
     type       a name starting with an upper case letter that has a lower case
                letter, eg XMQDoc, or a single upper case letter, eg the template
@@ -23,10 +24,11 @@
   Since it is the source before the preprocessor, the markup is a guess, eg a type
   name in lower case (std::string) is a name. A raw string with a delimiter, eg
   R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
-  are those of c-hilit, so render it with lang/c-hilit-to-html or lang/c-hilit-to-terminal:
+  are those of c-hilit, the shared ones of the highlighting grammars, so
+  render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-html :to-html > foo.html
-    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-terminal :to-text }
+    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text }
 
 cpp = item*.
 
@@ -62,10 +64,10 @@ number = ['0'-'9'], (['0'-'9'; 'a'-'d'; 'f'-'o'; 'q'-'z'; 'A'-'D'; 'F'-'O'; 'Q'-
            | "'a" | "'b" | "'c" | "'d" | "'e" | "'f" | "'A" | "'B" | "'C" | "'D" | "'E" | "'F".
 
 { Preprocessor lines, to the end of the line (a \ at the end of a line continues it). }
-preproc = include | define | directive.
--include = ip>pp, hspace*, (header | string), rest.
--define = dp>pp, hspace+, dname>macro, rest.
--directive = op>pp, rest.
+preproc = include | define | otherdirective.
+-include = ip>directive, hspace*, (header>string | string), rest.
+-define = dp>directive, hspace+, dname>macro, rest.
+-otherdirective = op>directive, rest.
 ip = '#', hspace*, 'include', !idchar.
 dp = '#', hspace*, 'define', !idchar.
 { Another directive, eg #ifdef, #endif or #pragma, or a line marker of the preprocessor
@@ -86,20 +88,23 @@ dname = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar.
   lower case letter), a macro (upper case), a function (lower case, followed by a
   parenthesis) or another name. The contextual keywords override and final are
   keywords, import and module are not. }
--word = keyword | primitive | upper | lowerword.
+-word = keyword | literal>constant | primitive | upper | lowerword.
 
 keyword = ('alignas' | 'alignof' | 'and' | 'and_eq' | 'asm' | 'auto' | 'bitand'
          | 'bitor' | 'break' | 'case' | 'catch' | 'class' | 'compl' | 'concept'
          | 'const' | 'consteval' | 'constexpr' | 'constinit' | 'const_cast' | 'continue' | 'co_await'
          | 'co_return' | 'co_yield' | 'decltype' | 'default' | 'delete' | 'do' | 'dynamic_cast'
-         | 'else' | 'enum' | 'explicit' | 'export' | 'extern' | 'false' | 'final'
+         | 'else' | 'enum' | 'explicit' | 'export' | 'extern' | 'final'
          | 'for' | 'friend' | 'goto' | 'if' | 'inline' | 'mutable' | 'namespace'
-         | 'new' | 'noexcept' | 'not' | 'not_eq' | 'nullptr' | 'operator' | 'or'
+         | 'new' | 'noexcept' | 'not' | 'not_eq' | 'operator' | 'or'
          | 'or_eq' | 'override' | 'private' | 'protected' | 'public' | 'register' | 'reinterpret_cast'
          | 'requires' | 'return' | 'sizeof' | 'static' | 'static_assert' | 'static_cast' | 'struct'
-         | 'switch' | 'template' | 'this' | 'thread_local' | 'throw' | 'true' | 'try'
+         | 'switch' | 'template' | 'this' | 'thread_local' | 'throw' | 'try'
          | 'typedef' | 'typeid' | 'typename' | 'union' | 'using' | 'virtual' | 'volatile'
          | 'while' | 'xor' | 'xor_eq'), !idchar.
+
+{ The values true, false and nullptr, they are constants. }
+literal = ('true' | 'false' | 'nullptr'), !idchar.
 
 primitive = ('void' | 'bool' | 'char' | 'char8_t' | 'char16_t' | 'char32_t' | 'wchar_t'
            | 'short' | 'int' | 'long' | 'float' | 'double' | 'signed' | 'unsigned'

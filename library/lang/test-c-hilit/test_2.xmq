@@ -1,6 +1,6 @@
 c {
     preproc {
-        pp = #define
+        directive = #define
         ' '
         macro = XP_UPPER_DOUBLE
         ' '
@@ -8,7 +8,7 @@ c {
     }
     &#10;
     preproc {
-        pp = #define
+        directive = #define
         ' '
         macro = XP_LOWER_DOUBLE
         ' '

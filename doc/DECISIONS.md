@@ -539,3 +539,9 @@ elements around the tokens, all characters kept, rendered as span(class=name).
 
 lang/hilit-to-html, hilit-to-terminal and hilit-to-tex render the D107 tokens of every language
 with one set of colors (site.css: code .keyword); the per-language transforms stay as published.
+
+## D109 2026-12-12 The per-language hilit transforms are removed
+
+Changes D108: c-hilit-to-html/-terminal/-tex, java-hilit-to-html/-terminal and typescript-hilit-to-html
+are removed with their versioned copies; c-hilit v2, c++-hilit v1, java-hilit v2 and typescript-hilit
+v1 output the D107 names.
