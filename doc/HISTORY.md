@@ -401,3 +401,8 @@ the grammar agrees with :render-html on 261 of 266 files of the repository (make
 
 yaep reuses a state set core of rules with a not operator when the nots it tested give the
 same results; a json grammar with a not parses 10 MB in 20 s instead of 124 s.
+
+## 2026-12-12: highlighting of sources that are being edited
+
+To color an ixml grammar per keystroke in the playground, the seven lang/*-hilit grammars accept any
+text without %error. Fixed a yaep tree builder assertion with costs and an empty not rule at the end.

@@ -1,0 +1,34 @@
+java {
+    keyword = class
+    ' '
+    type = A
+    '
+
+     {'
+    &#10;
+    '    '
+    type = String
+    ' '
+    name = s
+    ' = '
+    error = '"unterminated;'
+    &#10;
+    '    '
+    primitive = char
+    ' '
+    name = c
+    ' = '
+    error = "''"
+    ';'
+    &#10;
+    '    '
+    type = String
+    ' '
+    name = t
+    ' = '
+    error = '
+             """
+                     not closed
+
+             '
+}

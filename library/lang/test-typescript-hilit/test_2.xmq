@@ -1,0 +1,17 @@
+typescript {
+    keyword = const
+    ' '
+    name = a
+    ' = '
+    error = '"unterminated;'
+    &#10;
+    keyword = let
+    ' '
+    name = b
+    ' = '
+    error = '
+             `template
+               not closed ${x}
+
+             '
+}

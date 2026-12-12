@@ -551,3 +551,9 @@ v1 output the D107 names.
 xml: tag attr attrvalue entity ns nsdecl comment punct, CDATA string, pi and doctype preproc with
 directive, text plain. ixml: rule function, reference name, marks costs ! %error keyword, string,
 charset and #hex char (classes constant), insertion escape, comment, the rest punct.
+
+## D111 2026-12-12 The highlighting grammars accept any text without %error
+
+The %error recovery is too slow to run per keystroke, so lang/*-hilit mark broken text with error
+tokens of their own (unterminated tokens to the end of the line or input, stray characters, an
+ixml part that is not a rule to its dot). Valid sources parse as before (minor versions).

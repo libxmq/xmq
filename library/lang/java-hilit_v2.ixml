@@ -1,4 +1,4 @@
-{ v2a Find the syntax elements of Java source code, for syntax highlighting.
+{ v2b Find the syntax elements of Java source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike java.ixml this grammar does not parse the structure, every character of the
@@ -19,6 +19,11 @@
                 and _, eg MAX_VALUE
     function    a lower case name followed by (, eg a method call or declaration
     name        the other names, eg variables, fields and packages
+    error       an unterminated comment, doc or text block (to the end), string or
+                char (to the end of the line), or an empty char ''
+
+  Any text is accepted, without %error recovery, so that it can also color a source
+  while it is edited.
 
   The element names are the shared ones of the highlighting grammars, so
   render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
@@ -28,7 +33,16 @@
 
 java = item*.
 
--item = space | comment | doc | annotation | string | textblock | char | number | word | other.
+-item = space | comment | doc | annotation | string | textblock | char | number | word | other
+      | ^bad>error.
+
+{ Unterminated, a string or char to the end of the line, a comment or text block to the
+  end. }
+-bad = '/*', (~['*'] | '*', !'/')*, !~[]
+     | '"', !'""', (~['"'; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+     | '"""', (~['"'; '\'] | '\', ~[] | '"', !'""')*, ('\', !~[])?, !~[]
+     | "'", (~["'"; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+     | "''".
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].

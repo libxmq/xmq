@@ -1,0 +1,18 @@
+cpp {
+    preproc {
+        directive = #include
+        ' '
+        error = '<vector'
+    }
+    &#10;
+    keyword = auto
+    ' '
+    name = s
+    ' = '
+    error = '''R"(raw
+                   "unterminated);
+                   char c = u'x;
+               /* not closed
+
+              '''
+}

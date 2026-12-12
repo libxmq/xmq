@@ -1,0 +1,3 @@
+const a = "unterminated;
+let b = `template
+  not closed ${x}

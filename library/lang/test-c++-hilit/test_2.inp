@@ -1,0 +1,5 @@
+#include <vector
+auto s = R"(raw
+    "unterminated);
+    char c = u'x;
+/* not closed

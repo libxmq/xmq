@@ -496,17 +496,44 @@ The lang/*-hilit grammars find tokens, they are not exact parsers of their langu
 - **Large inputs are slow** with the C ixml engine: xml-hilit takes 2.6 s and 280 MB for the
   first 160 KB of `tests/libxslt/tests/general/bug-166.xml`, which has 2183 distinct
   characters. See the entry on the distinct characters.
-- **%error recovery can use all memory:** a 40 KB prefix of bug-166.xml that ends inside a
-  tag used 18 GB in 300 s before it was stopped. With the memory limited to 4 GB, as
-  below, xmq crashes with a segmentation fault after 58 s instead of reporting the failed
-  allocation:
+- **Broken text:** the grammars accept any text, an unterminated string, char, comment or
+  quote is an error token to the end of its line or of the input, and ixml-hilit makes a
+  part that is not a rule an error up to the next dot, so `a = 'b` swallows the next rule:
 
 ```sh
-head -c 40000 tests/libxslt/tests/general/bug-166.xml > p.xml
-(ulimit -v 4000000; time xmq library/lang/xml-hilit.ixml p.xml --ixml-recover > /dev/null)
+printf "foo = 'ab\nc = d.\n" > g.ixml; xmq ixml:lang/ixml-hilit g.ixml
 ```
 
+- **A reserved word at the very end of the input** is ambiguous in c-, c++-, java- and
+  typescript-hilit, eg `int` without a newline after it: `!reserved` needs a character after
+  the word, so at the end it is both a primitive and a name.
 - **ixml-hilit** has two dynamic decisions (`xmqj analyze`), from the nested comments.
+
+## Speed up %error recovery
+
+The recovery pass (`--ixml-recover`, `XMQ_FLAG_IXML_TRY_TO_RECOVER`) parses again with
+`%error` matching any run of characters, each skipped character at a cost. Its time and
+memory grow about with the cube of the input, so one error in a small input is already too
+slow, eg to highlight a grammar on every keystroke in the playground. Each doubling below
+takes about 8 times longer (0.01 s, 0.09 s, 0.63 s, 5.6 s and 610 MB):
+
+```sh
+cat > r.ixml <<'X'
+s = rule*.
+rule = name, -' '*, '=', -' '*, (string | name)++(',', -' '*), '.', -#a* | %error, '.', -#a*.
+-name = ['a'-'z']+.
+string = "'", ~["'"]*, "'", -' '*.
+X
+for n in 10 20 40 80; do
+  python3 -c "n=$n; print(\"a = 'b'.\n\"*n + \"c = 'd.\n\" + \"a = 'b'.\n\"*n, end='')" > r.txt
+  /usr/bin/time -f "%es %MKB" xmq --ixml-recover r.ixml r.txt > /dev/null
+done
+```
+
+Ideas: let %error start only where the normal parse failed (the furthest position it
+reached) and bound how far it may skip, or recover in the Earley sets as error-correcting
+parsers do, instead of a second full parse with an any-length %error everywhere. Until then
+the lang/*-hilit grammars do not use %error.
 
 ## The markdown grammar: limitations
 

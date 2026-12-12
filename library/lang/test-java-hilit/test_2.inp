@@ -1,0 +1,6 @@
+class A
+{
+    String s = "unterminated;
+    char c = '';
+    String t = """
+        not closed

@@ -1,0 +1,19 @@
+ixml {
+    function = a
+    ' '
+    punct = '='
+    ' '
+    string = "'b'"
+    punct  = .
+    &#10;
+    error = "foo = 'ab
+             c = d"
+    punct = .
+    &#10;
+    punct = .
+    ' '
+    error = 'e = [L;
+             { not closed
+
+            '
+}

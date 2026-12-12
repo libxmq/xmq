@@ -1,0 +1,39 @@
+xmq {
+    tag = c
+    ' '
+    error = '}'
+    ' '
+    error = 1
+    error = 2
+    ' '
+    error = '='
+    &#10;
+    tag   = d
+    punct = '('
+    attr  = x
+    ' '
+    punct = '='
+    ' '
+    error = '&y'
+    ' '
+    attr = z
+    ' '
+    punct = '='
+    ' '
+    attrvalue = 1
+    &#10;
+    '    '
+    attr = e
+    ' '
+    error = '{'
+    ' '
+    attr = f
+    ' '
+    punct = '='
+    ' '
+    entity = '('
+    error  = 1
+    ' '
+    attrvalue = "'q'"
+    &#10;
+}

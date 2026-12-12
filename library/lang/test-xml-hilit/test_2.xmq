@@ -1,0 +1,21 @@
+xml {
+    error = '<'
+    'a href="x" '
+    punct = '<'
+    tag   = b
+    punct = >
+    't '
+    error = '&'
+    'amp '
+    entity = '&x;'
+    ' '
+    error = '<'
+    ' c'
+    punct = '</'
+    tag   = b
+    punct = >
+    &#10;
+    error = '<!-- not closed
+
+            '
+}

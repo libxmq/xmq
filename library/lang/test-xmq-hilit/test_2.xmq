@@ -1,0 +1,15 @@
+xmq {
+    tag = a
+    ' '
+    punct = '{'
+    &#10;
+    '    '
+    key = b
+    ' '
+    punct = '='
+    ' '
+    error = "'unterminated
+             }
+
+            "
+}

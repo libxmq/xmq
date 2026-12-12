@@ -1,4 +1,4 @@
-{ v2a Find the syntax elements of C source code, for syntax highlighting.
+{ v2b Find the syntax elements of C source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike c.ixml this grammar parses the raw source, before the preprocessor, and
@@ -18,8 +18,11 @@
     macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
     function   a lower case name followed by (, eg a call or a declaration
     name       the other names, eg variables
-    xmq:error  text that could not be parsed, eg an unterminated string or comment,
-               it is skipped by %error recovery (as little as possible)
+    error      an unterminated comment (to the end), string or char (to the end of
+               the line), an empty char '' or an unterminated <header>
+
+  Any text is accepted, without %error recovery, so that it can also color a source
+  while it is edited.
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type
   name in lower case is a name. The element names are the shared ones of the highlighting
@@ -30,8 +33,7 @@
 
 c = item*.
 
-{ The last resort, skip text that can not be parsed. }
--item = space | comment | preproc | string | char | number | word | other | %error.
+-item = space | anycomment | preproc | anystring | anychar | number | word | other.
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
@@ -40,34 +42,45 @@ c = item*.
 -other = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/']
        | '/', !['/*'].
 
+-anycomment = comment | badcomment>error.
 comment = '/*', (~['*'] | '*', !'/')*, '*/'
         | '//', ~[#a]*, !~[#a].
+badcomment = '/*', (~['*'] | '*', !'/')*, !~[].
 
+{ A string or char that does not end on its line is an error up to the end of the line. }
+-anystring = string | badstring>error.
 string = '"', (~['"'; '\'; #a] | '\', ~[])*, '"'.
+badstring = '"', (~['"'; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a].
+-anychar = char | badchar>error.
 char = "'", (~["'"; '\'; #a] | '\', ~[])+, "'".
+badchar = "'", (~["'"; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+        | "''".
 
 number = ['0'-'9'], (['0'-'9'; 'a'-'d'; 'f'-'o'; 'q'-'z'; 'A'-'D'; 'F'-'O'; 'Q'-'Z'; '_'; '.'] | ['eEpP'], !['+-'] | ['eEpP'], ['+-'])*, !idnum.
 -idnum = ['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'].
 
 { Preprocessor lines, to the end of the line (a \ at the end of a line continues it). }
 preproc = include | define | otherdirective.
--include = ip>directive, hspace*, (header>string | string), rest.
--define = dp>directive, hspace+, dname>macro, rest.
+{ A quoted file name is a string of the rest. }
+-include = ip>directive, hspaces?, (header>string | badheader>error | ![' '; #9; '<']), rest.
+-define = dp>directive, (hspaces, dname>macro | hspaces?, ![' '; #9; 'A'-'Z'; 'a'-'z'; '_']), rest.
 -otherdirective = op>directive, rest.
 ip = '#', hspace*, 'include', !idchar.
 dp = '#', hspace*, 'define', !idchar.
 { Another directive, eg #ifdef, #endif or #pragma. }
-op = '#', hspace*, !hspace, !'include', !'define', (lower, idchar*)?, !idchar.
+op = '#', hspace*, !hspace, (!'include', !'define', idchar* | ('include' | 'define'), idchar+), !idchar.
 -hspace = [' '; #9].
 -hspaces = [' '; #9]+, ![' '; #9].
 header = '<', ~['>'; #a]*, '>'.
+badheader = '<', ~['>'; #a]*, !~[#a].
 { The rest of a preprocessor line, it must reach the end of the line. }
 -rest = pitem*, !~[#a].
--pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a
-        | %error.
+-pitem = pspaces | anycomment | anystring | anychar | number | word | pother | '#' | '\', #a | '\', crlf.
+-pspaces = [Zs; #9; #d; #c]+, ![Zs; #9; #d; #c].
 -pother = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/'; '\']
         | '/', !['/*']
-        | '\', !#a, !#d.
+        | '\', !#a, !crlf.
+-crlf = #d, #a.
 dname = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar.
 
 { Names. A name is a keyword, a primitive type, a type (upper case start, with a

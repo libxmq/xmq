@@ -1,0 +1,7 @@
+#include <stdio
+#define
+int main(void)
+{
+    char c = '';
+    puts("unterminated);
+    /* not closed

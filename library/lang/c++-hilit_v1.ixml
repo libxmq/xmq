@@ -1,4 +1,4 @@
-{ v1a Find the syntax elements of C++ source code, for syntax highlighting.
+{ v1b Find the syntax elements of C++ source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
@@ -20,6 +20,11 @@
     macro      another name with only upper case letters, digits and _, eg NULL
     function   a lower case name followed by (, eg a call or a declaration
     name       the other names, eg variables, std and vector in std::vector
+    error      an unterminated comment or raw string (to the end), string or char
+               (to the end of the line), an empty char '' or an unterminated <header>
+
+  Any text is accepted, without %error recovery, so that it can also color a source
+  while it is edited.
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type
   name in lower case (std::string) is a name. A raw string with a delimiter, eg
@@ -32,7 +37,7 @@
 
 cpp = item*.
 
--item = space | comment | preproc | string | char | number | word | other.
+-item = space | anycomment | preproc | anystring | anychar | number | word | other.
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
@@ -41,14 +46,24 @@ cpp = item*.
 -other = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/']
        | '/', !['/*'].
 
+-anycomment = comment | badcomment>error.
 comment = '/*', (~['*'] | '*', !'/')*, '*/'
         | '//', ~[#a]*, !~[#a].
+badcomment = '/*', (~['*'] | '*', !'/')*, !~[].
 
 { A string or char literal, with its encoding prefix and its user defined suffix,
   eg u8"abc" or "abc"sv. A raw string R"(...)" can span lines and contain quotes. }
+-anystring = string | badstring>error.
 string = prefix?, '"', (~['"'; '\'; #a] | '\', ~[])*, '"', suffix
        | prefix?, 'R"(', (~[')'] | ')', !'"')*, ')"', suffix.
+{ A string or char that does not end on its line is an error up to the end of the line,
+  a raw string that does not end is an error up to the end. }
+badstring = prefix?, '"', (~['"'; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+          | prefix?, 'R"(', (~[')'] | ')', !'"')*, !~[].
+-anychar = char | badchar>error.
 char = prefix?, "'", (~["'"; '\'; #a] | '\', ~[])+, "'", suffix.
+badchar = prefix?, "'", (~["'"; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+        | prefix?, "''".
 -prefix = 'u8' | 'u' | 'U' | 'L'.
 -suffix = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar | !['A'-'Z'; 'a'-'z'; '_'].
 { The start of a string or char with a prefix, a word must not take the prefix. }
@@ -65,23 +80,27 @@ number = ['0'-'9'], (['0'-'9'; 'a'-'d'; 'f'-'o'; 'q'-'z'; 'A'-'D'; 'F'-'O'; 'Q'-
 
 { Preprocessor lines, to the end of the line (a \ at the end of a line continues it). }
 preproc = include | define | otherdirective.
--include = ip>directive, hspace*, (header>string | string), rest.
--define = dp>directive, hspace+, dname>macro, rest.
+{ A quoted file name is a string of the rest. }
+-include = ip>directive, hspaces?, (header>string | badheader>error | ![' '; #9; '<']), rest.
+-define = dp>directive, (hspaces, dname>macro | hspaces?, ![' '; #9; 'A'-'Z'; 'a'-'z'; '_']), rest.
 -otherdirective = op>directive, rest.
 ip = '#', hspace*, 'include', !idchar.
 dp = '#', hspace*, 'define', !idchar.
 { Another directive, eg #ifdef, #endif or #pragma, or a line marker of the preprocessor
   output, eg # 12 "foo.cc". }
-op = '#', hspace*, !hspace, !'include', !'define', (lower, idchar* | ['0'-'9']+)?, !idchar.
+op = '#', hspace*, !hspace, (!'include', !'define', idchar* | ('include' | 'define'), idchar+), !idchar.
 -hspace = [' '; #9].
 -hspaces = [' '; #9]+, ![' '; #9].
 header = '<', ~['>'; #a]*, '>'.
+badheader = '<', ~['>'; #a]*, !~[#a].
 { The rest of a preprocessor line, it must reach the end of the line. }
 -rest = pitem*, !~[#a].
--pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a.
+-pitem = pspaces | anycomment | anystring | anychar | number | word | pother | '#' | '\', #a | '\', crlf.
+-pspaces = [Zs; #9; #d; #c]+, ![Zs; #9; #d; #c].
 -pother = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/'; '\']
         | '/', !['/*']
-        | '\', !#a, !#d.
+        | '\', !#a, !crlf.
+-crlf = #d, #a.
 dname = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar.
 
 { Names. A name is a keyword, a primitive type, a type (upper case start, with a

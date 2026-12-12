@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-12T14:05:26Z)
+library(created = 2026-12-12T21:33:40Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -652,10 +652,10 @@ library(created = 2026-12-12T14:05:26Z)
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
     file(path        = lang/c++-hilit.ixml
-         size        = 9479
-         sha256      = 656678f9802c2be69a462ec7768b0459521406e6faa6aacc1c5c97e33a5eb282
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 1a
+         size        = 10560
+         sha256      = 1e27a8b40d71ccf614b75b6bdbc81501296171e44a54885b80b17b567ea7f895
+         mtime       = 2026-12-12T21:04:15Z
+         version     = 1b
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -679,6 +679,11 @@ library(created = 2026-12-12T14:05:26Z)
                             macro      another name with only upper case letters, digits and _, eg NULL
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables, std and vector in std::vector
+                            error      an unterminated comment or raw string (to the end), string or char
+                                       (to the end of the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case (std::string) is a name. A raw string with a delimiter, eg
@@ -759,10 +764,10 @@ library(created = 2026-12-12T14:05:26Z)
                             xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-html :to-html > foo.html
                             xmq ixml:lang/c++-hilit foo.cc :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit_v1.ixml
-         size        = 9479
-         sha256      = 656678f9802c2be69a462ec7768b0459521406e6faa6aacc1c5c97e33a5eb282
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 1a
+         size        = 10560
+         sha256      = 1e27a8b40d71ccf614b75b6bdbc81501296171e44a54885b80b17b567ea7f895
+         mtime       = 2026-12-12T21:04:15Z
+         version     = 1b
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -786,6 +791,11 @@ library(created = 2026-12-12T14:05:26Z)
                             macro      another name with only upper case letters, digits and _, eg NULL
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables, std and vector in std::vector
+                            error      an unterminated comment or raw string (to the end), string or char
+                                       (to the end of the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case (std::string) is a name. A raw string with a delimiter, eg
@@ -823,6 +833,48 @@ library(created = 2026-12-12T14:05:26Z)
                             macro      another name with only upper case letters, digits and _, eg NULL
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables, std and vector in std::vector
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case (std::string) is a name. A raw string with a delimiter, eg
+                          R"x(...)x", is not recognized: it becomes the macro R and a string. The elements
+                          are those of c-hilit, the shared ones of the highlighting grammars, so
+                          render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/c++-hilit_v1b.ixml
+         size        = 10560
+         sha256      = 1e27a8b40d71ccf614b75b6bdbc81501296171e44a54885b80b17b567ea7f895
+         mtime       = 2026-12-12T21:04:15Z
+         version     = 1b
+         summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C++ source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Like c-hilit.ixml, and unlike c++.ixml, this grammar parses the raw source, before
+                          the preprocessor, and every character of the source is kept, so the text of the parse
+                          is the source. Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as directive, eg #include,
+                                       the included file <stdio.h> as string and a defined name as macro
+                            string     "...", u8"...", R"(...)" and "..."sv
+                            char       'x', u'x'
+                            number     12, 0x1f, 1.5e3f, 1'000'000, 10ms
+                            keyword    if, return, class, template, namespace, constexpr...
+                            constant   true, false and nullptr
+                            primitive  int, char, bool, char8_t, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc, or a single upper case letter, eg the template
+                                       parameter T
+                            macro      another name with only upper case letters, digits and _, eg NULL
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables, std and vector in std::vector
+                            error      an unterminated comment or raw string (to the end), string or char
+                                       (to the end of the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case (std::string) is a name. A raw string with a delimiter, eg
@@ -1232,11 +1284,195 @@ library(created = 2026-12-12T14:05:26Z)
 
                           xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
                           xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
+    file(path        = lang/c-hilit-to-html.xslq
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
+    file(path        = lang/c-hilit-to-html_v1.xslq
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
+    file(path        = lang/c-hilit-to-html_v1a.xslq
+         size        = 3274
+         sha256      = 9161d55a9b17f18133910e1d7cb7586326b2816af881726fc196f30ebe2597bb
+         mtime       = 2026-11-22T15:18:11Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/c-hilit-to-html_v1b.xslq
+         size        = 3474
+         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
+                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
+    file(path        = lang/c-hilit-to-terminal.xslq
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1c
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
+    file(path        = lang/c-hilit-to-terminal_v1.xslq
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1c
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
+    file(path        = lang/c-hilit-to-terminal_v1a.xslq
+         size        = 2021
+         sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
+         mtime       = 2026-11-22T15:18:11Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds.')
+    file(path        = lang/c-hilit-to-terminal_v1b.xslq
+         size        = 2180
+         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
+         mtime       = 2026-12-09T16:28:31Z
+         version     = 1b
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
+                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined.')
+    file(path        = lang/c-hilit-to-terminal_v1c.xslq
+         size        = 2540
+         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1c
+         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
+         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
+                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
+    file(path        = lang/c-hilit-to-tex.xslq
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/c-hilit-to-tex_v1.xslq
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/c-hilit-to-tex_v1a.xslq
+         size        = 5503
+         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
+         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
+                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
+                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
+                        parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit.ixml
-         size        = 6550
-         sha256      = bfc8936b445b3009e9ce36e3565903e81af5dfb44a790bd3f127e6edf34bb398
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 2a
+         size        = 7250
+         sha256      = 1de8de09b51ae18c04981ed2686ee31788be841881ce8b945381929dca93ebe2
+         mtime       = 2026-12-12T21:03:43Z
+         version     = 2b
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -1258,8 +1494,11 @@ library(created = 2026-12-12T14:05:26Z)
                             macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables
-                            xmq:error  text that could not be parsed, eg an unterminated string or comment,
-                                       it is skipped by %error recovery (as little as possible)
+                            error      an unterminated comment (to the end), string or char (to the end of
+                                       the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. The element names are the shared ones of the highlighting
@@ -1400,10 +1639,10 @@ library(created = 2026-12-12T14:05:26Z)
                             xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
                             xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text''')
     file(path        = lang/c-hilit_v2.ixml
-         size        = 6550
-         sha256      = bfc8936b445b3009e9ce36e3565903e81af5dfb44a790bd3f127e6edf34bb398
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 2a
+         size        = 7250
+         sha256      = 1de8de09b51ae18c04981ed2686ee31788be841881ce8b945381929dca93ebe2
+         mtime       = 2026-12-12T21:03:43Z
+         version     = 2b
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -1425,8 +1664,11 @@ library(created = 2026-12-12T14:05:26Z)
                             macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
                             function   a lower case name followed by (, eg a call or a declaration
                             name       the other names, eg variables
-                            xmq:error  text that could not be parsed, eg an unterminated string or comment,
-                                       it is skipped by %error recovery (as little as possible)
+                            error      an unterminated comment (to the end), string or char (to the end of
+                                       the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. The element names are the shared ones of the highlighting
@@ -1462,6 +1704,44 @@ library(created = 2026-12-12T14:05:26Z)
                             name       the other names, eg variables
                             xmq:error  text that could not be parsed, eg an unterminated string or comment,
                                        it is skipped by %error recovery (as little as possible)
+
+                          Since it is the source before the preprocessor, the markup is a guess, eg a type
+                          name in lower case is a name. The element names are the shared ones of the highlighting
+                          grammars, so render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/c-hilit_v2b.ixml
+         size        = 7250
+         sha256      = 1de8de09b51ae18c04981ed2686ee31788be841881ce8b945381929dca93ebe2
+         mtime       = 2026-12-12T21:03:43Z
+         version     = 2b
+         summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
+         description = '''Find the syntax elements of C source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike c.ixml this grammar parses the raw source, before the preprocessor, and
+                          every character of the source is kept, so the text of the parse is the source.
+                          Whitespace and punctuation are plain text, the rest is marked up:
+
+                            comment    /* ... */ and // ...
+                            preproc    a preprocessor line, with the directive as directive, eg #include,
+                                       the included file <stdio.h> as string and a defined name as macro
+                            string     "..."            char       '...'
+                            number     12, 0x1f, 1.5e3f
+                            keyword    if, return, struct, typedef...
+                            constant   true and false
+                            primitive  int, char, bool, size_t, uint32_t...
+                            type       a name starting with an upper case letter that has a lower case
+                                       letter, eg XMQDoc
+                            macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
+                            function   a lower case name followed by (, eg a call or a declaration
+                            name       the other names, eg variables
+                            error      an unterminated comment (to the end), string or char (to the end of
+                                       the line), an empty char '' or an unterminated <header>
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
                           name in lower case is a name. The element names are the shared ones of the highlighting
@@ -2067,10 +2347,10 @@ library(created = 2026-12-12T14:05:26Z)
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/ixml-hilit.ixml
-         size        = 3817
-         sha256      = 1755d031852f009fb5a75b44f2aaea460d4544cf22d62d6d1624fc895237326c
-         mtime       = 2026-12-12T13:51:08Z
-         version     = 1a
+         size        = 4458
+         sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
+         mtime       = 2026-12-12T21:33:10Z
+         version     = 1b
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2089,8 +2369,12 @@ library(created = 2026-12-12T14:05:26Z)
                             escape     an insertion +"text" or +#a
                             comment    a comment { ... }, comments nest
                             punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
-                            xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                       --ixml-recover)
+                            error      text that is not a rule, up to the next dot (or the end), eg a rule
+                                       that is still being written, and a comment that is not closed
+
+                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          while it is edited. A part that is not a rule costs more than a rule, the parts are
+                          separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
                           rule), costs =< and =<<, the not operator !factor and %error. Render it with
@@ -2099,10 +2383,10 @@ library(created = 2026-12-12T14:05:26Z)
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/ixml-hilit_v1.ixml
-         size        = 3817
-         sha256      = 1755d031852f009fb5a75b44f2aaea460d4544cf22d62d6d1624fc895237326c
-         mtime       = 2026-12-12T13:51:08Z
-         version     = 1a
+         size        = 4458
+         sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
+         mtime       = 2026-12-12T21:33:10Z
+         version     = 1b
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2121,8 +2405,12 @@ library(created = 2026-12-12T14:05:26Z)
                             escape     an insertion +"text" or +#a
                             comment    a comment { ... }, comments nest
                             punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
-                            xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                       --ixml-recover)
+                            error      text that is not a rule, up to the next dot (or the end), eg a rule
+                                       that is still being written, and a comment that is not closed
+
+                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          while it is edited. A part that is not a rule costs more than a rule, the parts are
+                          separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
                           rule), costs =< and =<<, the not operator !factor and %error. Render it with
@@ -2162,11 +2450,131 @@ library(created = 2026-12-12T14:05:26Z)
 
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/ixml-hilit_v1b.ixml
+         size        = 4458
+         sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
+         mtime       = 2026-12-12T21:33:10Z
+         version     = 1b
+         summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
+         description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Every character of the grammar is kept, so the text of the parse is the grammar. The
+                          whitespace is plain text, the rest is marked up with the shared names of the
+                          highlighting grammars:
+
+                            function   the name of a rule where it is defined, and its alias name>alias
+                            name       a reference to a rule, and its alias
+                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
+                                       and ixml version
+                            string     a string "abc" or 'abc'
+                            char       a character set [...] or ~[...], and an encoded character #a
+                            constant   a unicode class inside a character set, eg L or Nd
+                            escape     an insertion +"text" or +#a
+                            comment    a comment { ... }, comments nest
+                            punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
+                            error      text that is not a rule, up to the next dot (or the end), eg a rule
+                                       that is still being written, and a comment that is not closed
+
+                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          while it is edited. A part that is not a rule costs more than a rule, the parts are
+                          separated by their dots.
+
+                          It covers the ixml specification and the xmq extensions: renames name>alias (also of a
+                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
+                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/java-hilit-to-html.xslq
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
+         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/java-hilit-to-html_v1.xslq
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
+         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/java-hilit-to-html_v1a.xslq
+         size        = 3298
+         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
+         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/java-hilit-to-terminal.xslq
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
+         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds.')
+    file(path        = lang/java-hilit-to-terminal_v1.xslq
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
+         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds.')
+    file(path        = lang/java-hilit-to-terminal_v1a.xslq
+         size        = 2509
+         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 1a
+         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
+         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
+                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
+
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds.')
     file(path        = lang/java-hilit.ixml
-         size        = 5450
-         sha256      = 9c8df4dcbceccd65048940425e0522e4522c5451ff21bbe2eba60baf2f455471
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 2a
+         size        = 6086
+         sha256      = d45c2208c2eee99592d3dd118e6bfb40eeb5cf8e7fa0242c3893aa1dbe4c8d2f
+         mtime       = 2026-12-12T21:04:49Z
+         version     = 2b
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2189,6 +2597,11 @@ library(created = 2026-12-12T14:05:26Z)
                                         and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a method call or declaration
                             name        the other names, eg variables, fields and packages
+                            error       an unterminated comment, doc or text block (to the end), string or
+                                        char (to the end of the line), or an empty char ''
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
                           render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
@@ -2258,10 +2671,10 @@ library(created = 2026-12-12T14:05:26Z)
                             xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
                             xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit_v2.ixml
-         size        = 5450
-         sha256      = 9c8df4dcbceccd65048940425e0522e4522c5451ff21bbe2eba60baf2f455471
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 2a
+         size        = 6086
+         sha256      = d45c2208c2eee99592d3dd118e6bfb40eeb5cf8e7fa0242c3893aa1dbe4c8d2f
+         mtime       = 2026-12-12T21:04:49Z
+         version     = 2b
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2284,6 +2697,11 @@ library(created = 2026-12-12T14:05:26Z)
                                         and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a method call or declaration
                             name        the other names, eg variables, fields and packages
+                            error       an unterminated comment, doc or text block (to the end), string or
+                                        char (to the end of the line), or an empty char ''
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
                           render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
@@ -2317,6 +2735,44 @@ library(created = 2026-12-12T14:05:26Z)
                                         and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a method call or declaration
                             name        the other names, eg variables, fields and packages
+
+                          The element names are the shared ones of the highlighting grammars, so
+                          render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-html :to-html > Foo.html
+                            xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/java-hilit_v2b.ixml
+         size        = 6086
+         sha256      = d45c2208c2eee99592d3dd118e6bfb40eeb5cf8e7fa0242c3893aa1dbe4c8d2f
+         mtime       = 2026-12-12T21:04:49Z
+         version     = 2b
+         summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
+         description = '''Find the syntax elements of Java source code, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike java.ixml this grammar does not parse the structure, every character of the
+                          source is kept, so the text of the parse is the source. Whitespace and punctuation
+                          are plain text, the rest is marked up:
+
+                            comment     /* ... */ and // ...
+                            doc         /** ... */ with the block and inline tags as doctag, eg @param
+                            annotation  @Override, @java.lang.Deprecated
+                            string      "..." and text blocks """..."""
+                            char        'x'
+                            number      12, 0x1f, 1_000L, 1.5e3f
+                            keyword     if, return, class, public, new, var, record...
+                            primitive   boolean, byte, char, short, int, long, float, double, void
+                            type        a name starting with an upper case letter that has a lower case
+                                        letter, or a single upper case letter, eg String or T
+                            constant    true, false, null, and a name with only upper case letters, digits
+                                        and _, eg MAX_VALUE
+                            function    a lower case name followed by (, eg a method call or declaration
+                            name        the other names, eg variables, fields and packages
+                            error       an unterminated comment, doc or text block (to the end), string or
+                                        char (to the end of the line), or an empty char ''
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
                           render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
@@ -3440,11 +3896,53 @@ library(created = 2026-12-12T14:05:26Z)
                         spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
                         references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
                         may lack it.')
+    file(path        = lang/typescript-hilit-to-html.xslq
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/typescript-hilit-to-html_v0.xslq
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
+    file(path        = lang/typescript-hilit-to-html_v0a.xslq
+         size        = 3315
+         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
+         mtime       = 2026-12-10T10:01:23Z
+         version     = 0a
+         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
+         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
+
+                        The page follows the light/dark preference of the browser, like ixml2html. The title
+                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
+                        are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/typescript-hilit.ixml
-         size        = 6272
-         sha256      = 1f4031998c1b9448897d9bb1f12a3cea8faadbcc6b966339aa9cef13d1ebb65d
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 1a
+         size        = 6842
+         sha256      = 8524d1ef2d6bde6016129c4b127bff3febde23c2fb03c85e9812469e042a7312
+         mtime       = 2026-12-12T21:05:00Z
+         version     = 1b
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
 
@@ -3468,6 +3966,11 @@ library(created = 2026-12-12T14:05:26Z)
                                         digits and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a call or a declaration
                             name        the other names, eg variables, properties and #private names
+                            error       an unterminated comment, doc or template string (to the end), or
+                                        string (to the end of the line)
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
                           cannot be told from a division without the structure.
@@ -3546,10 +4049,10 @@ library(created = 2026-12-12T14:05:26Z)
 
                             xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html''')
     file(path        = lang/typescript-hilit_v1.ixml
-         size        = 6272
-         sha256      = 1f4031998c1b9448897d9bb1f12a3cea8faadbcc6b966339aa9cef13d1ebb65d
-         mtime       = 2026-12-12T12:09:22Z
-         version     = 1a
+         size        = 6842
+         sha256      = 8524d1ef2d6bde6016129c4b127bff3febde23c2fb03c85e9812469e042a7312
+         mtime       = 2026-12-12T21:05:00Z
+         version     = 1b
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
 
@@ -3573,6 +4076,11 @@ library(created = 2026-12-12T14:05:26Z)
                                         digits and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a call or a declaration
                             name        the other names, eg variables, properties and #private names
+                            error       an unterminated comment, doc or template string (to the end), or
+                                        string (to the end of the line)
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
                           cannot be told from a division without the structure.
@@ -3610,6 +4118,48 @@ library(created = 2026-12-12T14:05:26Z)
                                         digits and _, eg MAX_VALUE
                             function    a lower case name followed by (, eg a call or a declaration
                             name        the other names, eg variables, properties and #private names
+
+                          A regular expression literal is not marked, its parts are text and names, since it
+                          cannot be told from a division without the structure.
+
+                          The element names are the shared ones of the highlighting grammars, so
+                          render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/typescript-hilit_v1b.ixml
+         size        = 6842
+         sha256      = 8524d1ef2d6bde6016129c4b127bff3febde23c2fb03c85e9812469e042a7312
+         mtime       = 2026-12-12T21:05:00Z
+         version     = 1b
+         summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
+         description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
+
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Unlike typescript.ixml this grammar does not parse the structure, every character of
+                          the source is kept, so the text of the parse is the source. Whitespace and
+                          punctuation are plain text, the rest is marked up, like lang/java-hilit:
+
+                            comment     /* ... */ and // ...
+                            doc         /** ... */ with the block and inline tags as doctag, eg @param
+                            annotation  a decorator, eg @Component
+                            string      "...", '...' and template literals `...` (with their ${...} parts)
+                            number      12, 0x1f, 1_000, 1.5e3, 10n
+                            keyword     if, return, class, export, const, async, as, type, interface...
+                            primitive   the predefined types any, unknown, never, void, number, string,
+                                        boolean, bigint, symbol, object
+                            type        a name starting with an upper case letter that has a lower case
+                                        letter, or a single upper case letter, eg Document or T
+                            constant    true, false, null, undefined, and a name with only upper case letters,
+                                        digits and _, eg MAX_VALUE
+                            function    a lower case name followed by (, eg a call or a declaration
+                            name        the other names, eg variables, properties and #private names
+                            error       an unterminated comment, doc or template string (to the end), or
+                                        string (to the end of the line)
+
+                          Any text is accepted, without %error recovery, so that it can also color a source
+                          while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
                           cannot be told from a division without the structure.
@@ -3998,10 +4548,10 @@ library(created = 2026-12-12T14:05:26Z)
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
                           xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
     file(path        = lang/xml-hilit.ixml
-         size        = 3935
-         sha256      = 16dc16961386e2c3bb600314260708feeba68e47a5d50a75b719a0579e484472
-         mtime       = 2026-12-12T14:05:26Z
-         version     = 1a
+         size        = 4426
+         sha256      = ea9bca0e0408b718eb0927ac42e40e6c5e1687d95d6d644b4af1796fa9b34fd3
+         mtime       = 2026-12-12T21:05:44Z
+         version     = 1b
          summary     = 'Find the syntax elements of xml, for syntax highlighting.'
          description = 'Find the syntax elements of xml, for syntax highlighting.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4021,8 +4571,11 @@ library(created = 2026-12-12T14:05:26Z)
                           preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
                                      <?target or <!DOCTYPE as directive
                           punct      < > </ /> and the = of an attribute
-                          xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                     --ixml-recover), eg a < that does not start a tag
+                          error      an unterminated comment, CDATA section or processing instruction (to
+                                     the end), or a < or & that does not start a tag or an entity
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited.
 
                         The tags are not matched with each other, so a fragment or a document with an unclosed
                         element is fine too. Large files are slow with the C ixml engine, the time grows faster
@@ -4032,10 +4585,10 @@ library(created = 2026-12-12T14:05:26Z)
                           xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
                           xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xml-hilit_v1.ixml
-         size        = 3935
-         sha256      = 16dc16961386e2c3bb600314260708feeba68e47a5d50a75b719a0579e484472
-         mtime       = 2026-12-12T14:05:26Z
-         version     = 1a
+         size        = 4426
+         sha256      = ea9bca0e0408b718eb0927ac42e40e6c5e1687d95d6d644b4af1796fa9b34fd3
+         mtime       = 2026-12-12T21:05:44Z
+         version     = 1b
          summary     = 'Find the syntax elements of xml, for syntax highlighting.'
          description = 'Find the syntax elements of xml, for syntax highlighting.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4055,8 +4608,11 @@ library(created = 2026-12-12T14:05:26Z)
                           preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
                                      <?target or <!DOCTYPE as directive
                           punct      < > </ /> and the = of an attribute
-                          xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                     --ixml-recover), eg a < that does not start a tag
+                          error      an unterminated comment, CDATA section or processing instruction (to
+                                     the end), or a < or & that does not start a tag or an entity
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited.
 
                         The tags are not matched with each other, so a fragment or a document with an unclosed
                         element is fine too. Large files are slow with the C ixml engine, the time grows faster
@@ -4099,11 +4655,48 @@ library(created = 2026-12-12T14:05:26Z)
 
                           xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
                           xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
+    file(path        = lang/xml-hilit_v1b.ixml
+         size        = 4426
+         sha256      = ea9bca0e0408b718eb0927ac42e40e6c5e1687d95d6d644b4af1796fa9b34fd3
+         mtime       = 2026-12-12T21:05:44Z
+         version     = 1b
+         summary     = 'Find the syntax elements of xml, for syntax highlighting.'
+         description = 'Find the syntax elements of xml, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Every character of the source is kept, so the text of the parse is the source. The
+                        text between the tags and the whitespace inside them are plain text, the rest is marked
+                        up with the shared names of the highlighting grammars:
+
+                          tag        an element name, in the start and the end tag
+                          attr       an attribute name
+                          attrvalue  an attribute value with its quotes
+                          entity     an entity &amp; or a character reference &#10; &#x41;
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          comment    <!-- ... -->
+                          string     a CDATA section <![CDATA[ ... ]]>
+                          preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
+                                     <?target or <!DOCTYPE as directive
+                          punct      < > </ /> and the = of an attribute
+                          error      an unterminated comment, CDATA section or processing instruction (to
+                                     the end), or a < or & that does not start a tag or an entity
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited.
+
+                        The tags are not matched with each other, so a fragment or a document with an unclosed
+                        element is fine too. Large files are slow with the C ixml engine, the time grows faster
+                        than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
+                        doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xmq-hilit.ixml
-         size        = 8504
-         sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
-         mtime       = 2026-12-12T12:23:24Z
-         version     = 1a
+         size        = 14831
+         sha256      = 82b85d05c3262c877b60567fa1c78d092939f16707728afd48b6eafc463b39ae
+         mtime       = 2026-12-12T21:31:39Z
+         version     = 1b
          summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
          description = "Find the syntax elements of xmq, for syntax highlighting.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4125,8 +4718,14 @@ library(created = 2026-12-12T14:05:26Z)
                           nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
                           comment    // to the end of the line, and /* */, //* *// etc with their parts
                           punct      the = { } of the structure and the ( ) of the attributes
-                          xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                     --ixml-recover), eg an unterminated quote
+                          error      a character that cannot start a node, eg a closing brace too many, a
+                                     digit or a tab, an unterminated quote or comment (to the end), an & that
+                                     is not an entity, or a < that does not start an xml fragment
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited. A brace or parenthesis that is not closed at the end is fine, as
+                        is an = without a value. Only one parse is possible, except after a < that does not
+                        start an xml fragment, so a document without one is parsed without costs.
 
                         Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
                         The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
@@ -4134,12 +4733,12 @@ library(created = 2026-12-12T14:05:26Z)
                         lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                           xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
-                          xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xmq-hilit_v1.ixml
-         size        = 8504
-         sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
-         mtime       = 2026-12-12T12:23:24Z
-         version     = 1a
+         size        = 14831
+         sha256      = 82b85d05c3262c877b60567fa1c78d092939f16707728afd48b6eafc463b39ae
+         mtime       = 2026-12-12T21:31:39Z
+         version     = 1b
          summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
          description = "Find the syntax elements of xmq, for syntax highlighting.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -4161,8 +4760,14 @@ library(created = 2026-12-12T14:05:26Z)
                           nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
                           comment    // to the end of the line, and /* */, //* *// etc with their parts
                           punct      the = { } of the structure and the ( ) of the attributes
-                          xmq:error  text that could not be parsed, skipped by %error recovery (with
-                                     --ixml-recover), eg an unterminated quote
+                          error      a character that cannot start a node, eg a closing brace too many, a
+                                     digit or a tab, an unterminated quote or comment (to the end), an & that
+                                     is not an entity, or a < that does not start an xml fragment
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited. A brace or parenthesis that is not closed at the end is fine, as
+                        is an = without a value. Only one parse is possible, except after a < that does not
+                        start an xml fragment, so a document without one is parsed without costs.
 
                         Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
                         The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
@@ -4170,7 +4775,7 @@ library(created = 2026-12-12T14:05:26Z)
                         lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                           xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
-                          xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xmq-hilit_v1a.ixml
          size        = 8504
          sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
@@ -4207,6 +4812,48 @@ library(created = 2026-12-12T14:05:26Z)
 
                           xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
                           xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
+    file(path        = lang/xmq-hilit_v1b.ixml
+         size        = 14831
+         sha256      = 82b85d05c3262c877b60567fa1c78d092939f16707728afd48b6eafc463b39ae
+         mtime       = 2026-12-12T21:31:39Z
+         version     = 1b
+         summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
+         description = "Find the syntax elements of xmq, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Like core/xmq.ixml, but every character of the source is kept, so the text of the
+                        parse is the source. Whitespace and the = ( ) { } of the structure are plain text,
+                        the rest is marked up with the names of the colors of xmq :render-html:
+
+                          tag        an element name, eg html in html { }, br and a in a(href=x) = t
+                          key        an element name with a value and no attributes, eg title in title = Hi,
+                                     also !DOCTYPE and ?pi
+                          value      the value of a key, a quote with its quote chars and a text
+                          attr       an attribute name
+                          attrvalue  an attribute value
+                          entity     an entity &amp; or &#10;, and the parentheses of a compound value
+                                     ( 'a' &#10; 'b' )
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
+                          comment    // to the end of the line, and /* */, //* *// etc with their parts
+                          punct      the = { } of the structure and the ( ) of the attributes
+                          error      a character that cannot start a node, eg a closing brace too many, a
+                                     digit or a tab, an unterminated quote or comment (to the end), an & that
+                                     is not an entity, or a < that does not start an xml fragment
+
+                        Any text is accepted, without %error recovery, so that it can also color a document
+                        while it is edited. A brace or parenthesis that is not closed at the end is fine, as
+                        is an = without a value. Only one parse is possible, except after a < that does not
+                        start an xml fragment, so a document without one is parsed without costs.
+
+                        Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
+                        The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
+                        that the prefix is bound to. An embedded xml fragment is a value. Render it with
+                        lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xpath31.ixml
          size        = 15487
          sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700

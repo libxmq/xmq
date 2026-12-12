@@ -1,0 +1,37 @@
+c {
+    preproc {
+        directive = #include
+        ' '
+        error = '<stdio'
+    }
+    &#10;
+    preproc {
+        directive = #define
+    }
+    &#10;
+    primitive = int
+    ' '
+    function = main
+    '('
+    primitive = void
+    ')
+     {'
+    &#10;
+    '    '
+    primitive = char
+    ' '
+    name = c
+    ' = '
+    error = "''"
+    ';'
+    &#10;
+    '    '
+    function = puts
+    '('
+    error = '"unterminated);'
+    &#10;
+    '    '
+    error = '/* not closed
+
+            '
+}
