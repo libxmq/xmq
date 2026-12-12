@@ -528,3 +528,9 @@ is removed at once. Java keeps exceptions, wasm returns { status, value } for an
 
 Changes D97: a grammar with %error recovers from a failed parse only with --ixml-recover (also on
 :parse), XMQ_FLAG_IXML_TRY_TO_RECOVER in C and wasm; without it %error matches nothing.
+
+## D107 2026-12-12 One set of token names for all highlighting grammars
+
+comment doc doctag string char number constant escape keyword primitive type function name macro
+annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error: flat
+elements around the tokens, all characters kept, rendered as span(class=name).
