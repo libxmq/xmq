@@ -32,7 +32,6 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
-                    h2 = 'The playground'
                     div(class = features)
                     {
                         div(class = feature) {

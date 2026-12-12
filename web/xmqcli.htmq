@@ -34,7 +34,6 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
-                    h2 = 'The xmq cookbook'
                     div(class = foldtools)
                     {
                         button(type    = button
