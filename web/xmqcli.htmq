@@ -155,7 +155,22 @@ html(lang = en)
                             div(class = demo) { div {
                             pre(class = cook) = '''# Parse any input with a suitable ixml grammar. Output xmq/xml/json etc.
                                                    # Check https://invisiblexml.org
-                                                   xmq --ixml=grammars/core/tsv.ixml input.txt'''
+                                                   xmq --ixml=grammars/core/tsv.ixml input.txt
+
+                                                   # Parse the text inside selected elements, each on its own, and put the tree there.
+                                                   # --on-error=keep leaves an element whose text does not parse as it is.
+                                                   xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content --on-error=keep
+
+                                                   # Highlight source code (c, c++, java, typescript, xmq, xml or ixml) as a web page
+                                                   # or with colors in the terminal.
+                                                   xmq ixml:lang/c-hilit foo.c :transform --stringparam=page=yes xsl:lang/hilit-to-html :to-html > foo.html
+                                                   xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text | less -R
+
+                                                   # Highlight the ```xmq code blocks of a markdown file.
+                                                   xmq ixml:lang/markdown faq.md \
+                                                       :parse --ixml=ixml:lang/xmq-hilit --select="//code[@class='language-xmq']" \
+                                                              --replace-content --unwrap --on-error=keep \
+                                                       :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html'''
                             } }
                         }
                     }

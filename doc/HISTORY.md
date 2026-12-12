@@ -381,3 +381,18 @@ recovery of it made the wasm build hang when it parsed xmq.h.
 
 lang/markdown parses a CommonMark subset into html, with costs for its ambiguities, and
 lang/markdown-to-html makes a page; make web renders FAQ_XMQ_SYNTAX.md as faq.html (menu FAQ).
+
+## 2026-12-12: parse the text of selected elements
+
+`:parse --select=XPATH` parses the text of each selected element with any parser and puts
+the tree in its place (--replace-content, --unwrap, --on-error=fail|keep|remove), C and Java.
+
+## 2026-12-12: one set of highlighting tokens and shared transforms
+
+The hilit grammars use one set of token names (D107), rendered by lang/hilit-to-html,
+-terminal and -tex (D108, D109); new xmq-hilit, xml-hilit and ixml-hilit grammars (D110).
+
+## 2026-12-12: highlighted xmq on the FAQ page
+
+The ```xmq code blocks of the FAQ are parsed with lang/xmq-hilit and colored by site.css;
+the grammar agrees with :render-html on 261 of 266 files of the repository (make test_xmq_hilit).

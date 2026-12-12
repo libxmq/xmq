@@ -500,6 +500,30 @@ without ambiguity. Not done yet:
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
 
+## The highlighting grammars: limitations
+
+The lang/*-hilit grammars find tokens, they are not exact parsers of their language.
+
+- **xmq-hilit** takes the prefix `xsl` to be the xslt namespace (:render-html looks at the
+  namespace the prefix is bound to) and knows quotes of at most 9 quote chars.
+- **xml-hilit** does not match the start and end tags, so it accepts xml that is not well
+  formed. In an html document xmlns is still marked nsdecl.
+- **Large inputs are slow** with the C ixml engine, the time grows faster than the size:
+  xml-hilit takes 13 s for 230 KB of ascii xml and 53 s and 3.7 GB for 160 KB with 2183
+  distinct characters (`tests/libxslt/tests/general/bug-166.xml`). See the entries on the
+  distinct characters and on the cores of rules with a not operator.
+- **%error recovery can use all memory:** a 40 KB prefix of bug-166.xml that ends inside a
+  tag used 18 GB in 300 s before it was stopped. With the memory limited to 4 GB, as
+  below, xmq crashes with a segmentation fault after 58 s instead of reporting the failed
+  allocation:
+
+```sh
+head -c 40000 tests/libxslt/tests/general/bug-166.xml > p.xml
+(ulimit -v 4000000; time xmq library/lang/xml-hilit.ixml p.xml --ixml-recover > /dev/null)
+```
+
+- **ixml-hilit** has two dynamic decisions (`xmqj analyze`), from the nested comments.
+
 ## The markdown grammar: limitations
 
 `library/lang/markdown.ixml` parses a subset of CommonMark into html elements, any input
