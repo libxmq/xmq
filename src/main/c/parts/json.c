@@ -141,7 +141,7 @@ void eat_json_quote(XMQParseState *state, char **content_start, char **content_s
             else if (c == 'u')
             {
                 increment(c, 1, &i, &line, &col);
-                if (i+3 < stop)
+                if (stop - i > 3)
                 {
                     // Woot? Json can only escape unicode up to 0xffff ? What about 10000 up to 10ffff?
                     if (is_hex(*(i+0)) && is_hex(*(i+1)) && is_hex(*(i+2)) && is_hex(*(i+3)))
@@ -364,7 +364,7 @@ void parse_json_quote(XMQParseState *state, const char *key_start, const char *k
     if (*key_start == '_' && key_stop > key_start+1)
     {
         // Check if this is an xmlns ns declaration.
-        if (key_start+6 <= key_stop && !strncmp(key_start, "_xmlns", 6))
+        if (key_stop - key_start >= 6 && !strncmp(key_start, "_xmlns", 6))
         {
             // Declaring the use of a namespace.
             if (colon)
@@ -430,7 +430,7 @@ bool is_json_null(XMQParseState *state)
     const char *i = state->i;
     const char *stop = state->buffer_stop;
 
-    if (i+4 <= stop && !strncmp("null", i, 4)) return true;
+    if (stop - i >= 4 && !strncmp("null", i, 4)) return true;
     return false;
 }
 
@@ -589,8 +589,8 @@ bool is_json_boolean(XMQParseState *state)
     const char *i = state->i;
     const char *stop = state->buffer_stop;
 
-    if (i+4 <= stop && !strncmp("true", i, 4)) return true;
-    if (i+5 <= stop && !strncmp("false", i, 5)) return true;
+    if (stop - i >= 4 && !strncmp("true", i, 4)) return true;
+    if (stop - i >= 5 && !strncmp("false", i, 5)) return true;
     return false;
 }
 

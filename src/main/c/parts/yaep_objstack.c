@@ -135,7 +135,7 @@ _OS_add_string_function (os_t * os, const char *str)
         OS_TOP_SHORTEN (*os, 1);
     }
     string_length = strlen (str) + 1;
-    if (os->os_top_object_stop + string_length > os->os_segment_stop)
+    if (string_length > (size_t) (os->os_segment_stop - os->os_top_object_stop))
     {
         _OS_expand_memory (os, string_length);
     }

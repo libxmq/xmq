@@ -1671,7 +1671,7 @@ static size_t xmqcli_decode(const char *start, const char *stop, int *out, size_
     {
         int c = *i;
         int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
-        if (len == 0 || i + len > end) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
+        if (len == 0 || end - i < len) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
         if (len > 1)
         {
             c &= 0x3f >> (len - 1);

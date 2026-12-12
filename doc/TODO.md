@@ -120,21 +120,6 @@ open bodies (`close_body` in `src/main/libxmq_lite/src/parser.ts`), and `print_n
 `tests/test_max_depth_parsers.sh` and `tests/libxmq_lite/test_004_depth.mjs` test the depth
 limit.
 
-## C aligns the = of names with non-ascii characters wrongly
-
-```sh
-printf '<r><PSČ>1</PSČ><abcde>2</abcde></r>\n' > a.xml
-xmq a.xml :to-xmq     # PSČ  = 1 and abcde = 2, the = signs are not aligned
-xmqj a.xml :to-xmq    # PSČ   = 1, aligned
-```
-
-`print_utf8_internal` in `src/main/c/parts/utf8.c` finds the end of a utf8 character with
-`while (j < stop && (*j & 0xc0) == 0x80) j++;`. A name is printed with `stop` NULL (a NUL
-terminated string), then `j < stop` is false, every byte counts as a character and
-`current_indent` grows by the number of bytes. `find_element_key_max_width` counts the
-characters, so the padding is too small by the number of extra utf8 bytes. Java and
-libxmq-lite count characters. `tests/libxml2/test/valid/objednavka.xml` shows it.
-
 ## A default namespace is also used by the following siblings
 
 `xmlns=uri` on an element puts the element and its children in the namespace, but the

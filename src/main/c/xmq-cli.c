@@ -66,6 +66,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<termios.h>
 #endif
 
+#include"xmq-sanitizer-options.h"
+
 /** Create an empty document, the command line gives up when memory is exhausted. */
 static XMQDoc *cli_new_doc()
 {
@@ -3082,7 +3084,8 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
             size_t len = 0;
             verbose_("xmq=", "cmd-load from %s", from);
             bool ok = load_file(tmp, command->in, &len, &command->input_content_start);
-            command->input_content_stop = command->input_content_start+len;
+            // A failed load leaves the start NULL, and NULL+0 is not defined in C.
+            command->input_content_stop = command->input_content_start ? command->input_content_start+len : NULL;
 
             if (!ok)
             {
@@ -3189,7 +3192,9 @@ bool cmd_unload(XMQCliCommand *command)
         xmqFreeDoc(command->env->doc);
         command->env->doc = NULL;
 
-        if (command->input_current_line_start >= command->input_content_stop)
+        // A NULL input_content_stop means that the input was not read line by line.
+        if (command->input_content_stop == NULL ||
+            command->input_current_line_start >= command->input_content_stop)
         {
             // Handled all input.
             if (command->ixml_grammar)

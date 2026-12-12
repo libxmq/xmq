@@ -80,7 +80,8 @@ size_t print_utf8_internal(XMQPrintState *ps, const char *start, const char *sto
     {
         // Find next utf8 char....
         const char *j = i+1;
-        while (j < stop && (*j & 0xc0) == 0x80) j++;
+        // A NULL stop means a NUL terminated string, the NUL is not a continuation byte.
+        while ((!stop || j < stop) && (*j & 0xc0) == 0x80) j++;
 
         // Is the utf8 char a unicode whitespace and not space,tab,cr,nl?
         bool uw = is_unicode_whitespace(i, j);

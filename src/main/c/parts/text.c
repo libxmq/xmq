@@ -21,7 +21,7 @@ size_t count_whitespace(const char *i, const char *stop)
         return 1;
     }
 
-    if (i+1 >= stop) return 0;
+    if (stop - i <= 1) return 0;
 
     // If not a unbreakable space U+00A0 (utf8 0xc2a0)
     // or the other unicode whitespaces (utf8 starts with 0xe2)
@@ -37,7 +37,7 @@ size_t count_whitespace(const char *i, const char *stop)
     }
     if (c == 0xE2 && cc == 0x80)
     {
-        if (i+2 >= stop) return 0;
+        if (stop - i <= 2) return 0;
 
         unsigned char ccc = *(i+2);
 
@@ -112,6 +112,7 @@ const char *has_leading_space_nl(const char *start, const char *stop, size_t *on
 
 const char *has_ending_nl_space(const char *start, const char *stop, size_t *only_newlines)
 {
+    // i points after the character examined, i-1, so that it never points before start.
     const char *i = stop;
     bool found_nl = false;
     size_t only_nls = 0;
@@ -119,8 +120,7 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
     if (only_newlines != NULL) *only_newlines = 0;
 
     // Look for ending newlines.
-    i--;
-    while (i >= start && *i == '\n')
+    while (i > start && *(i-1) == '\n')
     {
         i--;
         only_nls++;
@@ -128,10 +128,10 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
     }
     const char *middle = i;
 
-    while (i >= start)
+    while (i > start)
     {
-        if (*i == '\n') found_nl = true;
-        if (!is_xml_whitespace(*i)) break;
+        if (*(i-1) == '\n') found_nl = true;
+        if (!is_xml_whitespace(*(i-1))) break;
         i--;
     }
     // No newline found after content, so ending spaces/tabs will not be trimmed.
@@ -146,7 +146,6 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
         if (only_newlines != NULL) *only_newlines = only_nls;
     }
 
-    i++;
     return i;
 }
 
@@ -258,7 +257,7 @@ size_t peek_utf8_char(const char *start, const char *stop, UTF8Char *uc)
 
     for (size_t j = 0; j < n; j++)
     {
-        if (stop ? start+j >= stop : (j > 0 && start[j] == 0))
+        if (stop ? (size_t)(stop - start) <= j : (j > 0 && start[j] == 0))
         {
             memset(uc->bytes, 0, sizeof(uc->bytes));
             return 0;
@@ -384,7 +383,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
 
     if ((c & 0xe0) == 0xc0)
     {
-        if (start+1 < stop)
+        if (stop - start > 1)
         {
             unsigned char cc = *(start+1);
             if ((cc & 0xc0) == 0x80)
@@ -397,7 +396,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
     }
     else if ((c & 0xf0) == 0xe0)
     {
-        if (start+2 < stop)
+        if (stop - start > 2)
         {
             unsigned char cc = *(start+1);
             unsigned char ccc = *(start+2);
@@ -411,7 +410,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
     }
     else if ((c & 0xf8) == 0xf0)
     {
-        if (start+3 < stop)
+        if (stop - start > 3)
         {
             unsigned char cc = *(start+1);
             unsigned char ccc = *(start+2);

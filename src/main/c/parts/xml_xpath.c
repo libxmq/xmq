@@ -692,6 +692,15 @@ static size_t xp_depth(XMQNode *n)
     return d;
 }
 
+/** The address of p as an integer, to order unrelated nodes. Read with memcpy, since clang's
+    -fsanitize=pointer-compare also reports a comparison of (uintptr_t) casts. */
+static uintptr_t xp_address(const void *p)
+{
+    uintptr_t v;
+    memcpy(&v, &p, sizeof(v));
+    return v;
+}
+
 /** Port of the java XPathContext.compareTurtle: compare by walking ancestors. */
 static int xp_compare_turtle(XMQNode *a, XMQNode *b)
 {
@@ -706,7 +715,9 @@ static int xp_compare_turtle(XMQNode *a, XMQNode *b)
         ia = xml_node_parent(ia);
         ib = xml_node_parent(ib);
     }
-    if (!xml_node_parent(ia)) return ia < ib ? -1 : 1; // Different trees.
+    // Different trees, ordered by address, compared as integers since pointers into
+    // different objects can not be compared in C.
+    if (!xml_node_parent(ia)) return xp_address(ia) < xp_address(ib) ? -1 : 1;
     int ka = xp_kind_rank(ia), kb = xp_kind_rank(ib);
     if (ka != kb) return ka < kb ? -1 : 1;
     if (ka == 0) return xml_node_line(ia) < xml_node_line(ib) ? -1 : 1;

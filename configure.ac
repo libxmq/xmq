@@ -144,13 +144,21 @@ AC_ARG_ENABLE([asan],
       [ENABLE_ASAN=${enable_asan}], [ENABLE_ASAN=${ASAN_DEFAULT}])
 
 if test "x$ENABLE_ASAN" = xyes; then
-    if test "$CC" = "clang"; then
-        ASAN_CFLAGS="-O0 -ggdb -fsanitize=address,undefined -fno-omit-frame-pointer"
-        ASAN_LDFLAGS="-fsanitize=address,undefined -static-libsan"
+    # Besides address and undefined: comparing or subtracting pointers into different
+    # objects, float to int conversions out of range (not part of undefined in gcc) and
+    # gcc's strict bounds of trailing arrays. Every report stops the program
+    # (-fno-sanitize-recover), the runtime options are set by
+    # src/main/c/xmq-sanitizer-options.h. float-divide-by-zero is left out: a float
+    # division by zero is defined (IEEE 754) and xpath needs it, 1 div 0 is Infinity.
+    if test "$CC" = "clang" || $CC --version 2>/dev/null | grep -q clang; then
+        ASAN_SANITIZE="-fsanitize=address,undefined,pointer-compare,pointer-subtract,local-bounds"
+        ASAN_CFLAGS="-O0 -ggdb ${ASAN_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer"
+        ASAN_LDFLAGS="${ASAN_SANITIZE} -static-libsan"
         ASAN_LIBS=""
     else
-        ASAN_CFLAGS="-O0 -ggdb -fsanitize=address,undefined -fno-omit-frame-pointer"
-        ASAN_LDFLAGS="-fsanitize=address,undefined -static-libasan"
+        ASAN_SANITIZE="-fsanitize=address,undefined,pointer-compare,pointer-subtract,float-cast-overflow,bounds-strict"
+        ASAN_CFLAGS="-O0 -ggdb ${ASAN_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer"
+        ASAN_LDFLAGS="${ASAN_SANITIZE} -static-libasan"
         ASAN_LIBS="-lgcov --coverage"
     fi
     AC_MSG_RESULT([using ${with_asan}])

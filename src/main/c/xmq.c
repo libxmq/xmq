@@ -1324,7 +1324,7 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
         {
             if (c == '<')
             {
-                if (i+4 < stop &&
+                if (stop - i > 4 &&
                     *(i+1) == '?' &&
                     *(i+2) == 'x' &&
                     *(i+3) == 'm' &&
@@ -1334,13 +1334,13 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
                     return XMQ_CONTENT_XML;
                 }
 
-                if (i+3 < stop &&
+                if (stop - i > 3 &&
                     *(i+1) == '!' &&
                     *(i+2) == '-' &&
                     *(i+3) == '-')
                 {
                     // This is a comment, zip past it.
-                    while (i+2 < stop &&
+                    while (stop - i > 2 &&
                            !(*(i+0) == '-' &&
                              *(i+1) == '-' &&
                              *(i+2) == '>'))
@@ -2421,16 +2421,16 @@ void xmqFreeParseState(XMQParseState *state)
     state->yaep_tmp_aliases_ = NULL;
 
 #ifndef XMQ_NO_IXML
-    if (state->ixml_rules) vector_free_and_values(state->ixml_rules, (FreeFuncPtr)free_ixml_rule);
+    if (state->ixml_rules) vector_free_and_values(state->ixml_rules, free_ixml_rule_ptr);
     state->ixml_rules = NULL;
 
-    if (state->ixml_terminals_map) hashmap_free_and_values(state->ixml_terminals_map, (FreeFuncPtr)free_ixml_terminal);
+    if (state->ixml_terminals_map) hashmap_free_and_values(state->ixml_terminals_map, free_ixml_terminal_ptr);
     state->ixml_terminals_map = NULL;
 
     if (state->ixml_non_terminals_map) hashmap_free(state->ixml_non_terminals_map);
     state->ixml_non_terminals_map = NULL;
 
-    if (state->ixml_non_terminals) vector_free_and_values(state->ixml_non_terminals, (FreeFuncPtr)free_ixml_nonterminal);
+    if (state->ixml_non_terminals) vector_free_and_values(state->ixml_non_terminals, free_ixml_nonterminal_ptr);
     state->ixml_non_terminals = NULL;
 
     if (state->ixml_rule_stack) stack_free(state->ixml_rule_stack);
@@ -2530,7 +2530,7 @@ void xmqFreeDoc(XMQDoc *doq)
 
 const char *skip_any_potential_bom(const char *start, const char *stop)
 {
-    if (start + 3 < stop)
+    if (stop - start > 3)
     {
         int a = (unsigned char)*(start+0);
         int b = (unsigned char)*(start+1);
@@ -2542,7 +2542,7 @@ const char *skip_any_potential_bom(const char *start, const char *stop)
         }
     }
 
-    if (start+2 < stop)
+    if (stop - start > 2)
     {
         unsigned char a = *(start+0);
         unsigned char b = *(start+1);

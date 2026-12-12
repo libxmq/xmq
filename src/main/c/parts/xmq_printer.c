@@ -52,7 +52,7 @@ int count_necessary_quotes(const char *start, const char *stop, bool *add_nls, b
 
     assert(stop > start);
 
-    if (unsafe_value_start(*start, start+1 < stop ? *(start+1):0))
+    if (unsafe_value_start(*start, stop - start > 1 ? *(start+1):0))
     {
         // Content starts with = & // /* or < so it must be quoted.
         all_safe = false;
@@ -1238,7 +1238,7 @@ void print_quote_lines_and_color_uwhitespace(XMQPrintState *ps,
     {
         if (*i == '\n')
         {
-            if (i+1 < stop && *(i+1) != '\n')
+            if (stop - i > 1 && *(i+1) != '\n')
             {
                 print_nl_and_indent(ps, pre, post);
             }
@@ -1450,7 +1450,7 @@ const char *find_next_char_that_needs_escape(XMQPrintState *ps, const char *star
             {
                 // Only if the newline is inside the quote, ie the next line continues the quote.
                 const char *k = j;
-                if (*k == '\r' && k+1 < stop && *(k+1) == '\n') k++;
+                if (*k == '\r' && stop - k > 1 && *(k+1) == '\n') k++;
                 k++;
                 if (k < stop)
                 {
@@ -1587,7 +1587,7 @@ void print_value_internal_text(XMQPrintState *ps,
         {
             check_space_before_entity_node(ps);
             to += print_char_entity(ps, level_to_entity_color(level), from, stop);
-            while (from+1 < stop && *(from+1) == '\n')
+            while (stop - from > 1 && *(from+1) == '\n')
             {
                 // Special case, we have escaped something right before newline(s).
                 // Escape the newline(s) as well. This is important for CR LF.

@@ -195,8 +195,11 @@ typedef struct
   {\
     os_t *_temp_os = &(os);\
     assert (_temp_os->os_top_object_start != NULL);\
-    _temp_os->os_top_object_start\
-        = (char *) _OS_ALIGNED_ADDRESS (_temp_os->os_top_object_stop);    \
+    /* The aligned address can be beyond the segment, then the segment is full. */\
+    size_t _temp_pad = (0 - (size_t) _temp_os->os_top_object_stop) & (_OS_ALIGNMENT - 1);\
+    if (_temp_pad > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
+        _temp_pad = (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop);\
+    _temp_os->os_top_object_start = _temp_os->os_top_object_stop + _temp_pad;\
     _temp_os->os_top_object_stop = _temp_os->os_top_object_start;\
   }\
   while (0)
@@ -279,7 +282,7 @@ typedef struct
     os_t *_temp_os = &(os);\
     size_t _temp_length = (length);\
     assert (_temp_os->os_top_object_start != NULL);\
-    if (_temp_os->os_top_object_stop + _temp_length > _temp_os->os_segment_stop)\
+    if (_temp_length > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
       _OS_expand_memory (_temp_os, _temp_length);\
     _temp_os->os_top_object_stop += _temp_length;\
   }\
@@ -308,7 +311,7 @@ typedef struct
     os_t *_temp_os = &(os);\
     size_t _temp_length = (length);\
     assert (_temp_os->os_top_object_start != NULL);\
-    if (_temp_os->os_top_object_stop + _temp_length > _temp_os->os_segment_stop)\
+    if (_temp_length > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
       _OS_expand_memory (_temp_os, _temp_length);\
     memcpy( _temp_os->os_top_object_stop, ( str ), _temp_length ); \
     _temp_os->os_top_object_stop += _temp_length;\

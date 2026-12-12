@@ -532,6 +532,11 @@ IXMLNonTerminal *new_ixml_nonterminal();
 void free_ixml_rule(IXMLRule *r);
 void free_ixml_terminal(IXMLTerminal *t);
 void free_ixml_nonterminal(IXMLNonTerminal *nt);
+// The free functions above for vector_free_and_values and hashmap_free_and_values, that
+// call a FreeFuncPtr, a function called through a pointer must have the pointer's type.
+void free_ixml_rule_ptr(void *r);
+void free_ixml_terminal_ptr(void *t);
+void free_ixml_nonterminal_ptr(void *nt);
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
                                        int *code);
@@ -6740,8 +6745,11 @@ typedef struct
   {\
     os_t *_temp_os = &(os);\
     assert (_temp_os->os_top_object_start != NULL);\
-    _temp_os->os_top_object_start\
-        = (char *) _OS_ALIGNED_ADDRESS (_temp_os->os_top_object_stop);    \
+    /* The aligned address can be beyond the segment, then the segment is full. */\
+    size_t _temp_pad = (0 - (size_t) _temp_os->os_top_object_stop) & (_OS_ALIGNMENT - 1);\
+    if (_temp_pad > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
+        _temp_pad = (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop);\
+    _temp_os->os_top_object_start = _temp_os->os_top_object_stop + _temp_pad;\
     _temp_os->os_top_object_stop = _temp_os->os_top_object_start;\
   }\
   while (0)
@@ -6824,7 +6832,7 @@ typedef struct
     os_t *_temp_os = &(os);\
     size_t _temp_length = (length);\
     assert (_temp_os->os_top_object_start != NULL);\
-    if (_temp_os->os_top_object_stop + _temp_length > _temp_os->os_segment_stop)\
+    if (_temp_length > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
       _OS_expand_memory (_temp_os, _temp_length);\
     _temp_os->os_top_object_stop += _temp_length;\
   }\
@@ -6853,7 +6861,7 @@ typedef struct
     os_t *_temp_os = &(os);\
     size_t _temp_length = (length);\
     assert (_temp_os->os_top_object_start != NULL);\
-    if (_temp_os->os_top_object_stop + _temp_length > _temp_os->os_segment_stop)\
+    if (_temp_length > (size_t) (_temp_os->os_segment_stop - _temp_os->os_top_object_stop))\
       _OS_expand_memory (_temp_os, _temp_length);\
     memcpy( _temp_os->os_top_object_stop, ( str ), _temp_length ); \
     _temp_os->os_top_object_stop += _temp_length;\
@@ -7066,7 +7074,7 @@ typedef struct
     vlo_t *_temp_vlo = &(vlo);\
     size_t _temp_length = (length);\
     assert (_temp_vlo->vlo_start != NULL);\
-    if (_temp_vlo->vlo_stop + _temp_length > _temp_vlo->vlo_segment_stop)\
+    if (_temp_length > (size_t) (_temp_vlo->vlo_segment_stop - _temp_vlo->vlo_stop))\
       _VLO_expand_memory (_temp_vlo, _temp_length);\
     _temp_vlo->vlo_stop += _temp_length;\
   }\
@@ -7097,7 +7105,7 @@ typedef struct
     vlo_t *_temp_vlo = &(vlo);\
     size_t _temp_length = (length);\
     assert (_temp_vlo->vlo_start != NULL);\
-    if (_temp_vlo->vlo_stop + _temp_length > _temp_vlo->vlo_segment_stop)\
+    if (_temp_length > (size_t) (_temp_vlo->vlo_segment_stop - _temp_vlo->vlo_stop))\
       _VLO_expand_memory (_temp_vlo, _temp_length);\
     memcpy( _temp_vlo->vlo_stop, ( str ), _temp_length ); \
     _temp_vlo->vlo_stop += _temp_length;\
@@ -9385,6 +9393,11 @@ IXMLNonTerminal *new_ixml_nonterminal();
 void free_ixml_rule(IXMLRule *r);
 void free_ixml_terminal(IXMLTerminal *t);
 void free_ixml_nonterminal(IXMLNonTerminal *nt);
+// The free functions above for vector_free_and_values and hashmap_free_and_values, that
+// call a FreeFuncPtr, a function called through a pointer must have the pointer's type.
+void free_ixml_rule_ptr(void *r);
+void free_ixml_terminal_ptr(void *t);
+void free_ixml_nonterminal_ptr(void *nt);
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
                                        int *code);
@@ -10615,7 +10628,7 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
         {
             if (c == '<')
             {
-                if (i+4 < stop &&
+                if (stop - i > 4 &&
                     *(i+1) == '?' &&
                     *(i+2) == 'x' &&
                     *(i+3) == 'm' &&
@@ -10625,13 +10638,13 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
                     return XMQ_CONTENT_XML;
                 }
 
-                if (i+3 < stop &&
+                if (stop - i > 3 &&
                     *(i+1) == '!' &&
                     *(i+2) == '-' &&
                     *(i+3) == '-')
                 {
                     // This is a comment, zip past it.
-                    while (i+2 < stop &&
+                    while (stop - i > 2 &&
                            !(*(i+0) == '-' &&
                              *(i+1) == '-' &&
                              *(i+2) == '>'))
@@ -11712,16 +11725,16 @@ void xmqFreeParseState(XMQParseState *state)
     state->yaep_tmp_aliases_ = NULL;
 
 #ifndef XMQ_NO_IXML
-    if (state->ixml_rules) vector_free_and_values(state->ixml_rules, (FreeFuncPtr)free_ixml_rule);
+    if (state->ixml_rules) vector_free_and_values(state->ixml_rules, free_ixml_rule_ptr);
     state->ixml_rules = NULL;
 
-    if (state->ixml_terminals_map) hashmap_free_and_values(state->ixml_terminals_map, (FreeFuncPtr)free_ixml_terminal);
+    if (state->ixml_terminals_map) hashmap_free_and_values(state->ixml_terminals_map, free_ixml_terminal_ptr);
     state->ixml_terminals_map = NULL;
 
     if (state->ixml_non_terminals_map) hashmap_free(state->ixml_non_terminals_map);
     state->ixml_non_terminals_map = NULL;
 
-    if (state->ixml_non_terminals) vector_free_and_values(state->ixml_non_terminals, (FreeFuncPtr)free_ixml_nonterminal);
+    if (state->ixml_non_terminals) vector_free_and_values(state->ixml_non_terminals, free_ixml_nonterminal_ptr);
     state->ixml_non_terminals = NULL;
 
     if (state->ixml_rule_stack) stack_free(state->ixml_rule_stack);
@@ -11821,7 +11834,7 @@ void xmqFreeDoc(XMQDoc *doq)
 
 const char *skip_any_potential_bom(const char *start, const char *stop)
 {
-    if (start + 3 < stop)
+    if (stop - start > 3)
     {
         int a = (unsigned char)*(start+0);
         int b = (unsigned char)*(start+1);
@@ -11833,7 +11846,7 @@ const char *skip_any_potential_bom(const char *start, const char *stop)
         }
     }
 
-    if (start+2 < stop)
+    if (stop - start > 2)
     {
         unsigned char a = *(start+0);
         unsigned char b = *(start+1);
@@ -19637,6 +19650,7 @@ void new_ixml_charset_part(IXMLCharset *cs, int from, int to, const char *catego
 void free_ixml_charset(IXMLCharset *cs);
 IXMLNonTerminal *copy_ixml_nonterminal(IXMLNonTerminal *nt);
 void free_ixml_term(IXMLTerm *t);
+static void free_ixml_term_ptr(void *t);
 
 char *generate_rule_name(XMQParseState *state);
 char *generate_charset_rule_name(IXMLCharset *cs, char mark);
@@ -22290,7 +22304,7 @@ void free_yaep_tmp_terminals(XMQParseState *state)
 void free_yaep_tmp_terminals_and_content(XMQParseState *state)
 {
     // Free the tmp terminals themselves.
-    vector_free_and_values(state->ixml_tmp_terminals, (FreeFuncPtr)free_ixml_terminal);
+    vector_free_and_values(state->ixml_tmp_terminals, free_ixml_terminal_ptr);
     state->ixml_tmp_terminals = NULL;
 }
 
@@ -22320,7 +22334,7 @@ void free_ixml_rule(IXMLRule *r)
 {
     if (r->rule_name) free_ixml_nonterminal(r->rule_name);
     r->rule_name = NULL;
-    vector_free_and_values(r->rhs_terms, (FreeFuncPtr)free_ixml_term);
+    vector_free_and_values(r->rhs_terms, free_ixml_term_ptr);
     r->rhs_terms = NULL;
     free(r);
 }
@@ -22360,6 +22374,26 @@ void free_ixml_nonterminal(IXMLNonTerminal *nt)
     if (nt->charset) free_ixml_charset(nt->charset);
     nt->charset = NULL;
     free(nt);
+}
+
+void free_ixml_rule_ptr(void *r)
+{
+    free_ixml_rule((IXMLRule*)r);
+}
+
+void free_ixml_terminal_ptr(void *t)
+{
+    free_ixml_terminal((IXMLTerminal*)t);
+}
+
+void free_ixml_nonterminal_ptr(void *nt)
+{
+    free_ixml_nonterminal((IXMLNonTerminal*)nt);
+}
+
+static void free_ixml_term_ptr(void *t)
+{
+    free_ixml_term((IXMLTerm*)t);
 }
 
 void free_ixml_term(IXMLTerm *t)
@@ -22820,7 +22854,7 @@ void eat_json_quote(XMQParseState *state, char **content_start, char **content_s
             else if (c == 'u')
             {
                 increment(c, 1, &i, &line, &col);
-                if (i+3 < stop)
+                if (stop - i > 3)
                 {
                     // Woot? Json can only escape unicode up to 0xffff ? What about 10000 up to 10ffff?
                     if (is_hex(*(i+0)) && is_hex(*(i+1)) && is_hex(*(i+2)) && is_hex(*(i+3)))
@@ -23043,7 +23077,7 @@ void parse_json_quote(XMQParseState *state, const char *key_start, const char *k
     if (*key_start == '_' && key_stop > key_start+1)
     {
         // Check if this is an xmlns ns declaration.
-        if (key_start+6 <= key_stop && !strncmp(key_start, "_xmlns", 6))
+        if (key_stop - key_start >= 6 && !strncmp(key_start, "_xmlns", 6))
         {
             // Declaring the use of a namespace.
             if (colon)
@@ -23109,7 +23143,7 @@ bool is_json_null(XMQParseState *state)
     const char *i = state->i;
     const char *stop = state->buffer_stop;
 
-    if (i+4 <= stop && !strncmp("null", i, 4)) return true;
+    if (stop - i >= 4 && !strncmp("null", i, 4)) return true;
     return false;
 }
 
@@ -23268,8 +23302,8 @@ bool is_json_boolean(XMQParseState *state)
     const char *i = state->i;
     const char *stop = state->buffer_stop;
 
-    if (i+4 <= stop && !strncmp("true", i, 4)) return true;
-    if (i+5 <= stop && !strncmp("false", i, 5)) return true;
+    if (stop - i >= 4 && !strncmp("true", i, 4)) return true;
+    if (stop - i >= 5 && !strncmp("false", i, 5)) return true;
     return false;
 }
 
@@ -26966,7 +27000,7 @@ size_t count_whitespace(const char *i, const char *stop)
         return 1;
     }
 
-    if (i+1 >= stop) return 0;
+    if (stop - i <= 1) return 0;
 
     // If not a unbreakable space U+00A0 (utf8 0xc2a0)
     // or the other unicode whitespaces (utf8 starts with 0xe2)
@@ -26982,7 +27016,7 @@ size_t count_whitespace(const char *i, const char *stop)
     }
     if (c == 0xE2 && cc == 0x80)
     {
-        if (i+2 >= stop) return 0;
+        if (stop - i <= 2) return 0;
 
         unsigned char ccc = *(i+2);
 
@@ -27057,6 +27091,7 @@ const char *has_leading_space_nl(const char *start, const char *stop, size_t *on
 
 const char *has_ending_nl_space(const char *start, const char *stop, size_t *only_newlines)
 {
+    // i points after the character examined, i-1, so that it never points before start.
     const char *i = stop;
     bool found_nl = false;
     size_t only_nls = 0;
@@ -27064,8 +27099,7 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
     if (only_newlines != NULL) *only_newlines = 0;
 
     // Look for ending newlines.
-    i--;
-    while (i >= start && *i == '\n')
+    while (i > start && *(i-1) == '\n')
     {
         i--;
         only_nls++;
@@ -27073,10 +27107,10 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
     }
     const char *middle = i;
 
-    while (i >= start)
+    while (i > start)
     {
-        if (*i == '\n') found_nl = true;
-        if (!is_xml_whitespace(*i)) break;
+        if (*(i-1) == '\n') found_nl = true;
+        if (!is_xml_whitespace(*(i-1))) break;
         i--;
     }
     // No newline found after content, so ending spaces/tabs will not be trimmed.
@@ -27091,7 +27125,6 @@ const char *has_ending_nl_space(const char *start, const char *stop, size_t *onl
         if (only_newlines != NULL) *only_newlines = only_nls;
     }
 
-    i++;
     return i;
 }
 
@@ -27203,7 +27236,7 @@ size_t peek_utf8_char(const char *start, const char *stop, UTF8Char *uc)
 
     for (size_t j = 0; j < n; j++)
     {
-        if (stop ? start+j >= stop : (j > 0 && start[j] == 0))
+        if (stop ? (size_t)(stop - start) <= j : (j > 0 && start[j] == 0))
         {
             memset(uc->bytes, 0, sizeof(uc->bytes));
             return 0;
@@ -27329,7 +27362,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
 
     if ((c & 0xe0) == 0xc0)
     {
-        if (start+1 < stop)
+        if (stop - start > 1)
         {
             unsigned char cc = *(start+1);
             if ((cc & 0xc0) == 0x80)
@@ -27342,7 +27375,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
     }
     else if ((c & 0xf0) == 0xe0)
     {
-        if (start+2 < stop)
+        if (stop - start > 2)
         {
             unsigned char cc = *(start+1);
             unsigned char ccc = *(start+2);
@@ -27356,7 +27389,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
     }
     else if ((c & 0xf8) == 0xf0)
     {
-        if (start+3 < stop)
+        if (stop - start > 3)
         {
             unsigned char cc = *(start+1);
             unsigned char ccc = *(start+2);
@@ -28698,7 +28731,8 @@ size_t print_utf8_internal(XMQPrintState *ps, const char *start, const char *sto
     {
         // Find next utf8 char....
         const char *j = i+1;
-        while (j < stop && (*j & 0xc0) == 0x80) j++;
+        // A NULL stop means a NUL terminated string, the NUL is not a continuation byte.
+        while ((!stop || j < stop) && (*j & 0xc0) == 0x80) j++;
 
         // Is the utf8 char a unicode whitespace and not space,tab,cr,nl?
         bool uw = is_unicode_whitespace(i, j);
@@ -40251,6 +40285,15 @@ static size_t xp_depth(XMQNode *n)
     return d;
 }
 
+/** The address of p as an integer, to order unrelated nodes. Read with memcpy, since clang's
+    -fsanitize=pointer-compare also reports a comparison of (uintptr_t) casts. */
+static uintptr_t xp_address(const void *p)
+{
+    uintptr_t v;
+    memcpy(&v, &p, sizeof(v));
+    return v;
+}
+
 /** Port of the java XPathContext.compareTurtle: compare by walking ancestors. */
 static int xp_compare_turtle(XMQNode *a, XMQNode *b)
 {
@@ -40265,7 +40308,9 @@ static int xp_compare_turtle(XMQNode *a, XMQNode *b)
         ia = xml_node_parent(ia);
         ib = xml_node_parent(ib);
     }
-    if (!xml_node_parent(ia)) return ia < ib ? -1 : 1; // Different trees.
+    // Different trees, ordered by address, compared as integers since pointers into
+    // different objects can not be compared in C.
+    if (!xml_node_parent(ia)) return xp_address(ia) < xp_address(ib) ? -1 : 1;
     int ka = xp_kind_rank(ia), kb = xp_kind_rank(ib);
     if (ka != kb) return ka < kb ? -1 : 1;
     if (ka == 0) return xml_node_line(ia) < xml_node_line(ib) ? -1 : 1;
@@ -44206,8 +44251,11 @@ struct xp3_Stack
     int rule, alt, idx;
     xp3_Stack *next;
     xp3_Stack *chain;
+    // Sorts the configurations, pointers into different objects can not be compared.
+    // 0 is NULL, 1 is xp3_UNKNOWN, then in the order of creation.
+    size_t id;
 };
-static xp3_Stack xp3_unknown_ = { -3, 0, 0, NULL, NULL };
+static xp3_Stack xp3_unknown_ = { -3, 0, 0, NULL, NULL, 1 };
 #define xp3_UNKNOWN (&xp3_unknown_)
 
 typedef struct xp3_Neg xp3_Neg;
@@ -44217,8 +44265,9 @@ struct xp3_Neg
     int *pairs;
     unsigned hash;
     xp3_Neg *chain;
+    size_t id;  // 0 is NULL, 1 is xp3_DEAD, then in the order of creation.
 };
-static xp3_Neg xp3_dead_ = { -1, NULL, 0, NULL };
+static xp3_Neg xp3_dead_ = { -1, NULL, 0, NULL, 1 };
 #define xp3_DEAD (&xp3_dead_)
 
 typedef struct
@@ -44307,6 +44356,7 @@ static xp3_Stack *xp3_push(int r, int a, int i, xp3_Stack *next)
     s->chain = xp3_stacks[b];
     xp3_stacks[b] = s;
     xp3_stacks_n++;
+    s->id = xp3_stacks_n + 1;
     return s;
 }
 
@@ -44394,6 +44444,7 @@ static xp3_Neg *xp3_neg_make(int *pairs, int n)
     g->chain = xp3_negs[b];
     xp3_negs[b] = g;
     xp3_negs_n++;
+    g->id = xp3_negs_n + 1;
     return g;
 }
 
@@ -44826,8 +44877,16 @@ static int xp3_key_cmp(const xp3_Config *a, const xp3_Config *b)
     if (a->rule != b->rule) return a->rule < b->rule ? -1 : 1;
     if (a->alt != b->alt) return a->alt < b->alt ? -1 : 1;
     if (a->idx != b->idx) return a->idx < b->idx ? -1 : 1;
-    if (a->stack != b->stack) return (uintptr_t)a->stack < (uintptr_t)b->stack ? -1 : 1;
-    if (a->neg != b->neg) return (uintptr_t)a->neg < (uintptr_t)b->neg ? -1 : 1;
+    if (a->stack != b->stack)
+    {
+        size_t x = a->stack ? a->stack->id : 0, y = b->stack ? b->stack->id : 0;
+        return x < y ? -1 : 1;
+    }
+    if (a->neg != b->neg)
+    {
+        size_t x = a->neg ? a->neg->id : 0, y = b->neg ? b->neg->id : 0;
+        return x < y ? -1 : 1;
+    }
     return 0;
 }
 
@@ -54586,7 +54645,7 @@ static size_t xp3_decode(const char *start, const char *stop, int *out, size_t *
     {
         int c = *i;
         int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
-        if (len == 0 || i + len > end) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
+        if (len == 0 || end - i < len) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
         if (len > 1)
         {
             c &= 0x3f >> (len - 1);
@@ -160183,7 +160242,7 @@ bool is_xmq_pi_start(const char *start, const char *stop)
 {
     if (*start != '?') return false;
     // We need at least one character, eg. ?x
-    if (start+2 > stop) return false;
+    if (stop - start < 2) return false;
     return true;
 }
 
@@ -160191,7 +160250,7 @@ bool is_xmq_doctype_start(const char *start, const char *stop)
 {
     if (*start != '!') return false;
     // !DOCTYPE
-    if (start+8 > stop) return false;
+    if (stop - start < 8) return false;
     if (strncmp(start, "!DOCTYPE", 8)) return false;
     // Ooups, !DOCTYPE must have some value.
     if (start+8 == stop) return false;
@@ -160293,15 +160352,15 @@ const char *find_xmq_embedded_xml_stop(const char *start, const char *buffer_sto
             continue;
         }
         if (c != '<') { i++; continue; }
-        if (i+1 >= end) return NULL;
+        if (end - i <= 1) return NULL;
         char nc = *(i+1);
         if (nc == '!')
         {
-            if (i+4 < end && !strncmp(i, "<!--", 4))
+            if (end - i > 4 && !strncmp(i, "<!--", 4))
             {
                 // Xml comment, skip to -->
-                while (i+3 < end && strncmp(i, "-->", 3) != 0) i++;
-                if (i+3 >= end) return NULL;
+                while (end - i > 3 && strncmp(i, "-->", 3) != 0) i++;
+                if (end - i <= 3) return NULL;
                 i += 3;
                 continue;
             }
@@ -160454,7 +160513,7 @@ void parse_xmq(XMQParseState *state)
     {
         char c = xmq_parser_peek(state, 0);
         char cc = 0;
-        if ((c == '/' || c == '(') && state->i+1 < end) cc = xmq_parser_peek(state, 1);
+        if ((c == '/' || c == '(') && end - state->i > 1) cc = xmq_parser_peek(state, 1);
 
         if (is_xmq_token_whitespace(c)) parse_xmq_whitespace(state);
         else if (is_xmq_quote_start(c)) parse_xmq_quote(state, LEVEL_XMQ);
@@ -161151,7 +161210,7 @@ int count_necessary_quotes(const char *start, const char *stop, bool *add_nls, b
 
     assert(stop > start);
 
-    if (unsafe_value_start(*start, start+1 < stop ? *(start+1):0))
+    if (unsafe_value_start(*start, stop - start > 1 ? *(start+1):0))
     {
         // Content starts with = & // /* or < so it must be quoted.
         all_safe = false;
@@ -162337,7 +162396,7 @@ void print_quote_lines_and_color_uwhitespace(XMQPrintState *ps,
     {
         if (*i == '\n')
         {
-            if (i+1 < stop && *(i+1) != '\n')
+            if (stop - i > 1 && *(i+1) != '\n')
             {
                 print_nl_and_indent(ps, pre, post);
             }
@@ -162549,7 +162608,7 @@ const char *find_next_char_that_needs_escape(XMQPrintState *ps, const char *star
             {
                 // Only if the newline is inside the quote, ie the next line continues the quote.
                 const char *k = j;
-                if (*k == '\r' && k+1 < stop && *(k+1) == '\n') k++;
+                if (*k == '\r' && stop - k > 1 && *(k+1) == '\n') k++;
                 k++;
                 if (k < stop)
                 {
@@ -162686,7 +162745,7 @@ void print_value_internal_text(XMQPrintState *ps,
         {
             check_space_before_entity_node(ps);
             to += print_char_entity(ps, level_to_entity_color(level), from, stop);
-            while (from+1 < stop && *(from+1) == '\n')
+            while (stop - from > 1 && *(from+1) == '\n')
             {
                 // Special case, we have escaped something right before newline(s).
                 // Escape the newline(s) as well. This is important for CR LF.
@@ -163392,15 +163451,18 @@ static void free_vlo_array(YaepParseState *ps)
 
 #ifdef USE_CORE_SYMB_HASH_TABLE
 /* Hash of core_symb_to_predcomps.*/
-static unsigned core_symb_to_predcomps_hash(YaepCoreSymbToPredComps *core_symb_to_predcomps)
+static unsigned core_symb_to_predcomps_hash(hash_table_entry_t core_symb_to_predcomps_entry)
 {
+    YaepCoreSymbToPredComps *core_symb_to_predcomps = (YaepCoreSymbToPredComps*)core_symb_to_predcomps_entry;
     return (jauquet_prime_mod32* hash_shift+(size_t)/* was unsigned */core_symb_to_predcomps->core) * hash_shift
         +(size_t)/* was unsigned */core_symb_to_predcomps->symb;
 }
 
 /* Equality of core_symb_to_predcomps.*/
-static bool core_symb_to_predcomps_eq(YaepCoreSymbToPredComps *core_symb_to_predcomps1, YaepCoreSymbToPredComps *core_symb_to_predcomps2)
+static bool core_symb_to_predcomps_eq(hash_table_entry_t core_symb_to_predcomps1_entry, hash_table_entry_t core_symb_to_predcomps2_entry)
 {
+    YaepCoreSymbToPredComps *core_symb_to_predcomps1 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps1_entry;
+    YaepCoreSymbToPredComps *core_symb_to_predcomps2 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps2_entry;
     return core_symb_to_predcomps1->core == core_symb_to_predcomps2->core && core_symb_to_predcomps1->symb == core_symb_to_predcomps2->symb;
 }
 #endif
@@ -163459,8 +163521,8 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
     vlo_array_init(ps);
 #ifdef USE_CORE_SYMB_HASH_TABLE
     ps->map_core_symb_to_predcomps = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                       (hash_table_hash_function)core_symb_to_predcomps_hash,
-                                                       (hash_table_eq_function)core_symb_to_predcomps_eq);
+                                                       core_symb_to_predcomps_hash,
+                                                       core_symb_to_predcomps_eq);
 #else
     VLO_CREATE(ps->core_symb_table_vlo, ps->run.grammar->alloc, 4096);
     ps->core_symb_table = (YaepCoreSymbToPredComps***)VLO_BEGIN(ps->core_symb_table_vlo);
@@ -163468,12 +163530,12 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
 #endif
 
     ps->map_transition_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                           (hash_table_hash_function)prediction_ids_hash,
-                                                           (hash_table_eq_function)prediction_ids_eq);
+                                                           prediction_ids_hash,
+                                                           prediction_ids_eq);
 
     ps->map_reduce_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                       (hash_table_hash_function)completion_ids_hash,
-                                                       (hash_table_eq_function)completion_ids_eq);
+                                                       completion_ids_hash,
+                                                       completion_ids_eq);
 
     ps->n_core_symb_pairs = ps->n_core_symb_to_predcomps_len = 0;
     ps->n_transition_vects = ps->n_transition_vect_len = 0;
@@ -164046,7 +164108,7 @@ _OS_add_string_function (os_t * os, const char *str)
         OS_TOP_SHORTEN (*os, 1);
     }
     string_length = strlen (str) + 1;
-    if (os->os_top_object_stop + string_length > os->os_segment_stop)
+    if (string_length > (size_t) (os->os_segment_stop - os->os_top_object_stop))
     {
         _OS_expand_memory (os, string_length);
     }
@@ -164164,7 +164226,7 @@ _VLO_add_string_function (vlo_t * vlo, const char *str)
   if (vlo->vlo_stop != vlo->vlo_start)
     VLO_SHORTEN (*vlo, 1);
   length = strlen (str) + 1;
-  if (vlo->vlo_stop + length > vlo->vlo_segment_stop)
+  if (length > (size_t) (vlo->vlo_segment_stop - vlo->vlo_stop))
     _VLO_expand_memory (vlo, length);
   memcpy( vlo->vlo_stop, str, length );
   vlo->vlo_stop = vlo->vlo_stop + length;
@@ -167052,13 +167114,16 @@ static void free_dotted_rules(YaepParseState *ps)
     OS_DELETE(ps->dotted_rules_os);
 }
 
-static unsigned stateset_core_hash(YaepStateSet* s)
+static unsigned stateset_core_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return s->core->hash;
 }
 
-static bool stateset_core_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool stateset_core_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     YaepDottedRule **dotted_rule_ptr1, **dotted_rule_ptr2, **dotted_rule_bound1;
     YaepStateSetCore*set_core1 = s1->core;
     YaepStateSetCore*set_core2 = s2->core;
@@ -167080,14 +167145,17 @@ static bool stateset_core_eq(YaepStateSet *s1, YaepStateSet *s2)
     return true;
 }
 
-static unsigned matched_lengths_hash(YaepStateSet *s)
+static unsigned matched_lengths_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return s->matched_lengths_hash;
 }
 
 /* Compare all the matched_lengths stored in the two state sets. */
-static bool matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool matched_lengths_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     int *i = s1->matched_lengths;
     int *j = s2->matched_lengths;
     int num_matched_lengths = s1->core->num_started_dotted_rules;
@@ -167108,13 +167176,16 @@ static bool matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
     return true;
 }
 
-static unsigned stateset_core_matched_lengths_hash(YaepStateSet *s)
+static unsigned stateset_core_matched_lengths_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return stateset_core_hash(s) * hash_shift + matched_lengths_hash(s);
 }
 
-static bool stateset_core_matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool stateset_core_matched_lengths_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     YaepStateSetCore *set_core1 = s1->core;
     YaepStateSetCore *set_core2 = s2->core;
     int*matched_lengths1 = s1->matched_lengths;
@@ -167123,8 +167194,9 @@ static bool stateset_core_matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
     return set_core1 == set_core2 && matched_lengths1 == matched_lengths2;
 }
 
-static unsigned stateset_term_lookahead_hash(YaepStateSetTermLookAhead *s)
+static unsigned stateset_term_lookahead_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSetTermLookAhead *s = (YaepStateSetTermLookAhead*)s_entry;
     YaepStateSet *set = s->set;
     YaepSymbol *term = s->term;
     int lookahead_term = s->lookahead_term;
@@ -167132,8 +167204,10 @@ static unsigned stateset_term_lookahead_hash(YaepStateSetTermLookAhead *s)
     return ((stateset_core_matched_lengths_hash(set)* hash_shift + term->u.terminal.term_id)* hash_shift + lookahead_term);
 }
 
-static bool stateset_term_lookahead_eq(YaepStateSetTermLookAhead *s1, YaepStateSetTermLookAhead *s2)
+static bool stateset_term_lookahead_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSetTermLookAhead *s1 = (YaepStateSetTermLookAhead*)s1_entry;
+    YaepStateSetTermLookAhead *s2 = (YaepStateSetTermLookAhead*)s2_entry;
     YaepStateSet *set1 = s1->set;
     YaepStateSet *set2 = s2->set;
     YaepSymbol *term1 = s1->term;
@@ -167239,20 +167313,20 @@ static void set_init(YaepParseState *ps, int n_input)
     ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
 
     ps->cache_stateset_cores = create_hash_table(ps->run.grammar->alloc, 2000,
-                                                 (hash_table_hash_function)stateset_core_hash,
-                                                 (hash_table_eq_function)stateset_core_eq);
+                                                 stateset_core_hash,
+                                                 stateset_core_eq);
 
     ps->cache_stateset_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
-                                                           (hash_table_hash_function)matched_lengths_hash,
-                                                           (hash_table_eq_function)matched_lengths_eq);
+                                                           matched_lengths_hash,
+                                                           matched_lengths_eq);
 
     ps->cache_stateset_core_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
-                                                                (hash_table_hash_function)stateset_core_matched_lengths_hash,
-                                                                (hash_table_eq_function)stateset_core_matched_lengths_eq);
+                                                                stateset_core_matched_lengths_hash,
+                                                                stateset_core_matched_lengths_eq);
 
     ps->cache_stateset_term_lookahead = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
-                                                          (hash_table_hash_function)stateset_term_lookahead_hash,
-                                                          (hash_table_eq_function)stateset_term_lookahead_eq);
+                                                          stateset_term_lookahead_hash,
+                                                          stateset_term_lookahead_eq);
 
     ps->num_set_cores = ps->num_set_core_start_dotted_rules= 0;
     ps->num_set_matched_lengths = ps->num_set_matched_lengths_len = ps->num_parent_dotted_rule_ids = 0;

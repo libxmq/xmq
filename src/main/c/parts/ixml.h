@@ -72,6 +72,11 @@ IXMLNonTerminal *new_ixml_nonterminal();
 void free_ixml_rule(IXMLRule *r);
 void free_ixml_terminal(IXMLTerminal *t);
 void free_ixml_nonterminal(IXMLNonTerminal *nt);
+// The free functions above for vector_free_and_values and hashmap_free_and_values, that
+// call a FreeFuncPtr, a function called through a pointer must have the pointer's type.
+void free_ixml_rule_ptr(void *r);
+void free_ixml_terminal_ptr(void *t);
+void free_ixml_nonterminal_ptr(void *nt);
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
                                        int *code);

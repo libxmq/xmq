@@ -202,6 +202,7 @@ void new_ixml_charset_part(IXMLCharset *cs, int from, int to, const char *catego
 void free_ixml_charset(IXMLCharset *cs);
 IXMLNonTerminal *copy_ixml_nonterminal(IXMLNonTerminal *nt);
 void free_ixml_term(IXMLTerm *t);
+static void free_ixml_term_ptr(void *t);
 
 char *generate_rule_name(XMQParseState *state);
 char *generate_charset_rule_name(IXMLCharset *cs, char mark);
@@ -2855,7 +2856,7 @@ void free_yaep_tmp_terminals(XMQParseState *state)
 void free_yaep_tmp_terminals_and_content(XMQParseState *state)
 {
     // Free the tmp terminals themselves.
-    vector_free_and_values(state->ixml_tmp_terminals, (FreeFuncPtr)free_ixml_terminal);
+    vector_free_and_values(state->ixml_tmp_terminals, free_ixml_terminal_ptr);
     state->ixml_tmp_terminals = NULL;
 }
 
@@ -2885,7 +2886,7 @@ void free_ixml_rule(IXMLRule *r)
 {
     if (r->rule_name) free_ixml_nonterminal(r->rule_name);
     r->rule_name = NULL;
-    vector_free_and_values(r->rhs_terms, (FreeFuncPtr)free_ixml_term);
+    vector_free_and_values(r->rhs_terms, free_ixml_term_ptr);
     r->rhs_terms = NULL;
     free(r);
 }
@@ -2925,6 +2926,26 @@ void free_ixml_nonterminal(IXMLNonTerminal *nt)
     if (nt->charset) free_ixml_charset(nt->charset);
     nt->charset = NULL;
     free(nt);
+}
+
+void free_ixml_rule_ptr(void *r)
+{
+    free_ixml_rule((IXMLRule*)r);
+}
+
+void free_ixml_terminal_ptr(void *t)
+{
+    free_ixml_terminal((IXMLTerminal*)t);
+}
+
+void free_ixml_nonterminal_ptr(void *nt)
+{
+    free_ixml_nonterminal((IXMLNonTerminal*)nt);
+}
+
+static void free_ixml_term_ptr(void *t)
+{
+    free_ixml_term((IXMLTerm*)t);
 }
 
 void free_ixml_term(IXMLTerm *t)

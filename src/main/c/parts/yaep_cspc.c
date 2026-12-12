@@ -87,15 +87,18 @@ static void free_vlo_array(YaepParseState *ps)
 
 #ifdef USE_CORE_SYMB_HASH_TABLE
 /* Hash of core_symb_to_predcomps.*/
-static unsigned core_symb_to_predcomps_hash(YaepCoreSymbToPredComps *core_symb_to_predcomps)
+static unsigned core_symb_to_predcomps_hash(hash_table_entry_t core_symb_to_predcomps_entry)
 {
+    YaepCoreSymbToPredComps *core_symb_to_predcomps = (YaepCoreSymbToPredComps*)core_symb_to_predcomps_entry;
     return (jauquet_prime_mod32* hash_shift+(size_t)/* was unsigned */core_symb_to_predcomps->core) * hash_shift
         +(size_t)/* was unsigned */core_symb_to_predcomps->symb;
 }
 
 /* Equality of core_symb_to_predcomps.*/
-static bool core_symb_to_predcomps_eq(YaepCoreSymbToPredComps *core_symb_to_predcomps1, YaepCoreSymbToPredComps *core_symb_to_predcomps2)
+static bool core_symb_to_predcomps_eq(hash_table_entry_t core_symb_to_predcomps1_entry, hash_table_entry_t core_symb_to_predcomps2_entry)
 {
+    YaepCoreSymbToPredComps *core_symb_to_predcomps1 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps1_entry;
+    YaepCoreSymbToPredComps *core_symb_to_predcomps2 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps2_entry;
     return core_symb_to_predcomps1->core == core_symb_to_predcomps2->core && core_symb_to_predcomps1->symb == core_symb_to_predcomps2->symb;
 }
 #endif
@@ -154,8 +157,8 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
     vlo_array_init(ps);
 #ifdef USE_CORE_SYMB_HASH_TABLE
     ps->map_core_symb_to_predcomps = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                       (hash_table_hash_function)core_symb_to_predcomps_hash,
-                                                       (hash_table_eq_function)core_symb_to_predcomps_eq);
+                                                       core_symb_to_predcomps_hash,
+                                                       core_symb_to_predcomps_eq);
 #else
     VLO_CREATE(ps->core_symb_table_vlo, ps->run.grammar->alloc, 4096);
     ps->core_symb_table = (YaepCoreSymbToPredComps***)VLO_BEGIN(ps->core_symb_table_vlo);
@@ -163,12 +166,12 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
 #endif
 
     ps->map_transition_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                           (hash_table_hash_function)prediction_ids_hash,
-                                                           (hash_table_eq_function)prediction_ids_eq);
+                                                           prediction_ids_hash,
+                                                           prediction_ids_eq);
 
     ps->map_reduce_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                       (hash_table_hash_function)completion_ids_hash,
-                                                       (hash_table_eq_function)completion_ids_eq);
+                                                       completion_ids_hash,
+                                                       completion_ids_eq);
 
     ps->n_core_symb_pairs = ps->n_core_symb_to_predcomps_len = 0;
     ps->n_transition_vects = ps->n_transition_vect_len = 0;

@@ -454,13 +454,16 @@ static void free_dotted_rules(YaepParseState *ps)
     OS_DELETE(ps->dotted_rules_os);
 }
 
-static unsigned stateset_core_hash(YaepStateSet* s)
+static unsigned stateset_core_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return s->core->hash;
 }
 
-static bool stateset_core_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool stateset_core_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     YaepDottedRule **dotted_rule_ptr1, **dotted_rule_ptr2, **dotted_rule_bound1;
     YaepStateSetCore*set_core1 = s1->core;
     YaepStateSetCore*set_core2 = s2->core;
@@ -482,14 +485,17 @@ static bool stateset_core_eq(YaepStateSet *s1, YaepStateSet *s2)
     return true;
 }
 
-static unsigned matched_lengths_hash(YaepStateSet *s)
+static unsigned matched_lengths_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return s->matched_lengths_hash;
 }
 
 /* Compare all the matched_lengths stored in the two state sets. */
-static bool matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool matched_lengths_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     int *i = s1->matched_lengths;
     int *j = s2->matched_lengths;
     int num_matched_lengths = s1->core->num_started_dotted_rules;
@@ -510,13 +516,16 @@ static bool matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
     return true;
 }
 
-static unsigned stateset_core_matched_lengths_hash(YaepStateSet *s)
+static unsigned stateset_core_matched_lengths_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSet *s = (YaepStateSet*)s_entry;
     return stateset_core_hash(s) * hash_shift + matched_lengths_hash(s);
 }
 
-static bool stateset_core_matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
+static bool stateset_core_matched_lengths_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSet *s1 = (YaepStateSet*)s1_entry;
+    YaepStateSet *s2 = (YaepStateSet*)s2_entry;
     YaepStateSetCore *set_core1 = s1->core;
     YaepStateSetCore *set_core2 = s2->core;
     int*matched_lengths1 = s1->matched_lengths;
@@ -525,8 +534,9 @@ static bool stateset_core_matched_lengths_eq(YaepStateSet *s1, YaepStateSet *s2)
     return set_core1 == set_core2 && matched_lengths1 == matched_lengths2;
 }
 
-static unsigned stateset_term_lookahead_hash(YaepStateSetTermLookAhead *s)
+static unsigned stateset_term_lookahead_hash(hash_table_entry_t s_entry)
 {
+    YaepStateSetTermLookAhead *s = (YaepStateSetTermLookAhead*)s_entry;
     YaepStateSet *set = s->set;
     YaepSymbol *term = s->term;
     int lookahead_term = s->lookahead_term;
@@ -534,8 +544,10 @@ static unsigned stateset_term_lookahead_hash(YaepStateSetTermLookAhead *s)
     return ((stateset_core_matched_lengths_hash(set)* hash_shift + term->u.terminal.term_id)* hash_shift + lookahead_term);
 }
 
-static bool stateset_term_lookahead_eq(YaepStateSetTermLookAhead *s1, YaepStateSetTermLookAhead *s2)
+static bool stateset_term_lookahead_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
+    YaepStateSetTermLookAhead *s1 = (YaepStateSetTermLookAhead*)s1_entry;
+    YaepStateSetTermLookAhead *s2 = (YaepStateSetTermLookAhead*)s2_entry;
     YaepStateSet *set1 = s1->set;
     YaepStateSet *set2 = s2->set;
     YaepSymbol *term1 = s1->term;
@@ -641,20 +653,20 @@ static void set_init(YaepParseState *ps, int n_input)
     ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
 
     ps->cache_stateset_cores = create_hash_table(ps->run.grammar->alloc, 2000,
-                                                 (hash_table_hash_function)stateset_core_hash,
-                                                 (hash_table_eq_function)stateset_core_eq);
+                                                 stateset_core_hash,
+                                                 stateset_core_eq);
 
     ps->cache_stateset_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
-                                                           (hash_table_hash_function)matched_lengths_hash,
-                                                           (hash_table_eq_function)matched_lengths_eq);
+                                                           matched_lengths_hash,
+                                                           matched_lengths_eq);
 
     ps->cache_stateset_core_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
-                                                                (hash_table_hash_function)stateset_core_matched_lengths_hash,
-                                                                (hash_table_eq_function)stateset_core_matched_lengths_eq);
+                                                                stateset_core_matched_lengths_hash,
+                                                                stateset_core_matched_lengths_eq);
 
     ps->cache_stateset_term_lookahead = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
-                                                          (hash_table_hash_function)stateset_term_lookahead_hash,
-                                                          (hash_table_eq_function)stateset_term_lookahead_eq);
+                                                          stateset_term_lookahead_hash,
+                                                          stateset_term_lookahead_eq);
 
     ps->num_set_cores = ps->num_set_core_start_dotted_rules= 0;
     ps->num_set_matched_lengths = ps->num_set_matched_lengths_len = ps->num_parent_dotted_rule_ids = 0;

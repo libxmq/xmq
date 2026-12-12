@@ -45,8 +45,11 @@ struct PFX_Stack
     int rule, alt, idx;
     PFX_Stack *next;
     PFX_Stack *chain;
+    // Sorts the configurations, pointers into different objects can not be compared.
+    // 0 is NULL, 1 is PFX_UNKNOWN, then in the order of creation.
+    size_t id;
 };
-static PFX_Stack PFX_unknown_ = { -3, 0, 0, NULL, NULL };
+static PFX_Stack PFX_unknown_ = { -3, 0, 0, NULL, NULL, 1 };
 #define PFX_UNKNOWN (&PFX_unknown_)
 
 typedef struct PFX_Neg PFX_Neg;
@@ -56,8 +59,9 @@ struct PFX_Neg
     int *pairs;
     unsigned hash;
     PFX_Neg *chain;
+    size_t id;  // 0 is NULL, 1 is PFX_DEAD, then in the order of creation.
 };
-static PFX_Neg PFX_dead_ = { -1, NULL, 0, NULL };
+static PFX_Neg PFX_dead_ = { -1, NULL, 0, NULL, 1 };
 #define PFX_DEAD (&PFX_dead_)
 
 typedef struct
@@ -146,6 +150,7 @@ static PFX_Stack *PFX_push(int r, int a, int i, PFX_Stack *next)
     s->chain = PFX_stacks[b];
     PFX_stacks[b] = s;
     PFX_stacks_n++;
+    s->id = PFX_stacks_n + 1;
     return s;
 }
 
@@ -233,6 +238,7 @@ static PFX_Neg *PFX_neg_make(int *pairs, int n)
     g->chain = PFX_negs[b];
     PFX_negs[b] = g;
     PFX_negs_n++;
+    g->id = PFX_negs_n + 1;
     return g;
 }
 
@@ -665,8 +671,16 @@ static int PFX_key_cmp(const PFX_Config *a, const PFX_Config *b)
     if (a->rule != b->rule) return a->rule < b->rule ? -1 : 1;
     if (a->alt != b->alt) return a->alt < b->alt ? -1 : 1;
     if (a->idx != b->idx) return a->idx < b->idx ? -1 : 1;
-    if (a->stack != b->stack) return (uintptr_t)a->stack < (uintptr_t)b->stack ? -1 : 1;
-    if (a->neg != b->neg) return (uintptr_t)a->neg < (uintptr_t)b->neg ? -1 : 1;
+    if (a->stack != b->stack)
+    {
+        size_t x = a->stack ? a->stack->id : 0, y = b->stack ? b->stack->id : 0;
+        return x < y ? -1 : 1;
+    }
+    if (a->neg != b->neg)
+    {
+        size_t x = a->neg ? a->neg->id : 0, y = b->neg ? b->neg->id : 0;
+        return x < y ? -1 : 1;
+    }
     return 0;
 }
 

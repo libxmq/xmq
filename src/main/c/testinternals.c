@@ -41,6 +41,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/xmq_printer.h"
 #include"parts/xml_xpath31_parser.h"
 #include"parts/xml_xpath31_decimal.h"
+#include"xmq-sanitizer-options.h"
 
 // DEFINITIONS ///////////////////////////////////
 

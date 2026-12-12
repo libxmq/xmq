@@ -93,7 +93,7 @@ _VLO_add_string_function (vlo_t * vlo, const char *str)
   if (vlo->vlo_stop != vlo->vlo_start)
     VLO_SHORTEN (*vlo, 1);
   length = strlen (str) + 1;
-  if (vlo->vlo_stop + length > vlo->vlo_segment_stop)
+  if (length > (size_t) (vlo->vlo_segment_stop - vlo->vlo_stop))
     _VLO_expand_memory (vlo, length);
   memcpy( vlo->vlo_stop, str, length );
   vlo->vlo_stop = vlo->vlo_stop + length;

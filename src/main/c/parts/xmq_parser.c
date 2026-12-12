@@ -512,7 +512,7 @@ bool is_xmq_pi_start(const char *start, const char *stop)
 {
     if (*start != '?') return false;
     // We need at least one character, eg. ?x
-    if (start+2 > stop) return false;
+    if (stop - start < 2) return false;
     return true;
 }
 
@@ -520,7 +520,7 @@ bool is_xmq_doctype_start(const char *start, const char *stop)
 {
     if (*start != '!') return false;
     // !DOCTYPE
-    if (start+8 > stop) return false;
+    if (stop - start < 8) return false;
     if (strncmp(start, "!DOCTYPE", 8)) return false;
     // Ooups, !DOCTYPE must have some value.
     if (start+8 == stop) return false;
@@ -622,15 +622,15 @@ const char *find_xmq_embedded_xml_stop(const char *start, const char *buffer_sto
             continue;
         }
         if (c != '<') { i++; continue; }
-        if (i+1 >= end) return NULL;
+        if (end - i <= 1) return NULL;
         char nc = *(i+1);
         if (nc == '!')
         {
-            if (i+4 < end && !strncmp(i, "<!--", 4))
+            if (end - i > 4 && !strncmp(i, "<!--", 4))
             {
                 // Xml comment, skip to -->
-                while (i+3 < end && strncmp(i, "-->", 3) != 0) i++;
-                if (i+3 >= end) return NULL;
+                while (end - i > 3 && strncmp(i, "-->", 3) != 0) i++;
+                if (end - i <= 3) return NULL;
                 i += 3;
                 continue;
             }
@@ -783,7 +783,7 @@ void parse_xmq(XMQParseState *state)
     {
         char c = xmq_parser_peek(state, 0);
         char cc = 0;
-        if ((c == '/' || c == '(') && state->i+1 < end) cc = xmq_parser_peek(state, 1);
+        if ((c == '/' || c == '(') && end - state->i > 1) cc = xmq_parser_peek(state, 1);
 
         if (is_xmq_token_whitespace(c)) parse_xmq_whitespace(state);
         else if (is_xmq_quote_start(c)) parse_xmq_quote(state, LEVEL_XMQ);

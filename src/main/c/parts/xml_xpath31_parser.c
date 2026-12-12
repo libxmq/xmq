@@ -900,8 +900,11 @@ struct xp3_Stack
     int rule, alt, idx;
     xp3_Stack *next;
     xp3_Stack *chain;
+    // Sorts the configurations, pointers into different objects can not be compared.
+    // 0 is NULL, 1 is xp3_UNKNOWN, then in the order of creation.
+    size_t id;
 };
-static xp3_Stack xp3_unknown_ = { -3, 0, 0, NULL, NULL };
+static xp3_Stack xp3_unknown_ = { -3, 0, 0, NULL, NULL, 1 };
 #define xp3_UNKNOWN (&xp3_unknown_)
 
 typedef struct xp3_Neg xp3_Neg;
@@ -911,8 +914,9 @@ struct xp3_Neg
     int *pairs;
     unsigned hash;
     xp3_Neg *chain;
+    size_t id;  // 0 is NULL, 1 is xp3_DEAD, then in the order of creation.
 };
-static xp3_Neg xp3_dead_ = { -1, NULL, 0, NULL };
+static xp3_Neg xp3_dead_ = { -1, NULL, 0, NULL, 1 };
 #define xp3_DEAD (&xp3_dead_)
 
 typedef struct
@@ -1001,6 +1005,7 @@ static xp3_Stack *xp3_push(int r, int a, int i, xp3_Stack *next)
     s->chain = xp3_stacks[b];
     xp3_stacks[b] = s;
     xp3_stacks_n++;
+    s->id = xp3_stacks_n + 1;
     return s;
 }
 
@@ -1088,6 +1093,7 @@ static xp3_Neg *xp3_neg_make(int *pairs, int n)
     g->chain = xp3_negs[b];
     xp3_negs[b] = g;
     xp3_negs_n++;
+    g->id = xp3_negs_n + 1;
     return g;
 }
 
@@ -1520,8 +1526,16 @@ static int xp3_key_cmp(const xp3_Config *a, const xp3_Config *b)
     if (a->rule != b->rule) return a->rule < b->rule ? -1 : 1;
     if (a->alt != b->alt) return a->alt < b->alt ? -1 : 1;
     if (a->idx != b->idx) return a->idx < b->idx ? -1 : 1;
-    if (a->stack != b->stack) return (uintptr_t)a->stack < (uintptr_t)b->stack ? -1 : 1;
-    if (a->neg != b->neg) return (uintptr_t)a->neg < (uintptr_t)b->neg ? -1 : 1;
+    if (a->stack != b->stack)
+    {
+        size_t x = a->stack ? a->stack->id : 0, y = b->stack ? b->stack->id : 0;
+        return x < y ? -1 : 1;
+    }
+    if (a->neg != b->neg)
+    {
+        size_t x = a->neg ? a->neg->id : 0, y = b->neg ? b->neg->id : 0;
+        return x < y ? -1 : 1;
+    }
     return 0;
 }
 
@@ -11280,7 +11294,7 @@ static size_t xp3_decode(const char *start, const char *stop, int *out, size_t *
     {
         int c = *i;
         int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
-        if (len == 0 || i + len > end) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
+        if (len == 0 || end - i < len) { *bad_offset = (size_t)(i - (const unsigned char*)start); return (size_t)-1; }
         if (len > 1)
         {
             c &= 0x3f >> (len - 1);

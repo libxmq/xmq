@@ -233,7 +233,7 @@ typedef struct
     vlo_t *_temp_vlo = &(vlo);\
     size_t _temp_length = (length);\
     assert (_temp_vlo->vlo_start != NULL);\
-    if (_temp_vlo->vlo_stop + _temp_length > _temp_vlo->vlo_segment_stop)\
+    if (_temp_length > (size_t) (_temp_vlo->vlo_segment_stop - _temp_vlo->vlo_stop))\
       _VLO_expand_memory (_temp_vlo, _temp_length);\
     _temp_vlo->vlo_stop += _temp_length;\
   }\
@@ -264,7 +264,7 @@ typedef struct
     vlo_t *_temp_vlo = &(vlo);\
     size_t _temp_length = (length);\
     assert (_temp_vlo->vlo_start != NULL);\
-    if (_temp_vlo->vlo_stop + _temp_length > _temp_vlo->vlo_segment_stop)\
+    if (_temp_length > (size_t) (_temp_vlo->vlo_segment_stop - _temp_vlo->vlo_stop))\
       _VLO_expand_memory (_temp_vlo, _temp_length);\
     memcpy( _temp_vlo->vlo_stop, ( str ), _temp_length ); \
     _temp_vlo->vlo_stop += _temp_length;\

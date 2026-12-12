@@ -21,6 +21,8 @@
 #include<math.h>
 #include<string.h>
 
+#include"../xmq-sanitizer-options.h"
+
 #define TESTS \
     X(test_core) \
     X(test_hashmap) \
