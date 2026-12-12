@@ -840,7 +840,17 @@ static void loop_stack(YaepTreeNode **result,
             /* if (parent_anode != NULL && rhs_offset >= 0)*/                // Continue with next completion.
             n_candidates++;
         }
-        /* For all completions of the nonterminal.*//* We should have a parse.*/
+        /* For all completions of the nonterminal.*/
+        if (n_candidates == 0 && symb->not_empty_p)
+        {
+            // The symbol derives the empty string here through not operators that did not
+            // block, eg ws = [' ']*, ![' ']. The parser then moves the dot over it without a
+            // completion of the symbol at this position (complete not empty), so only its
+            // completions that started earlier are found, and none of them fit. Take it as
+            // empty, like a symbol without any completions in this set.
+            continue;
+        }
+        /* We should have a parse.*/
         assert(n_candidates != 0 && (!ps->run.grammar->one_parse_p || n_candidates == 1));
     }
     /* For all parser states.*/

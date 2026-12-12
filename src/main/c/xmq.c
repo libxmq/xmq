@@ -7094,7 +7094,8 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
 /** Generate the dom for the tree node n, the work for its children is pushed in order. */
 static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index)
 {
-    if (n == NULL) return;
+    // An empty translation, eg of a symbol that derives the empty string, gives nothing.
+    if (n == NULL || n->type == YAEP_NIL) return;
     if (n->type == YAEP_TERM && n->val.terminal.code == -1) return;
     if (n->type == YAEP_ANODE)
     {

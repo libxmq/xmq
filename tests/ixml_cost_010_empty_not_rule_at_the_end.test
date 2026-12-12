@@ -1,0 +1,15 @@
+START
+s = (node, ws)*.
+-node = a | bad.
+a = 'a', ('(', ws)?.
+bad =< '('.
+-ws = -[#a]*, ![#a].
+INPUT
+a(
+a(
+OUTPUT
+s {
+    a = 'a('
+    a = 'a('
+}
+END
