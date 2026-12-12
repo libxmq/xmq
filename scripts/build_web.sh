@@ -185,8 +185,13 @@ $XMQ web/learn.htmq \
      :to-html > build/web/learn.html
 
 # The FAQ page, FAQ_XMQ_SYNTAX.md parsed with ixml:lang/markdown and rendered with
-# lang/markdown-to-html, with a table of contents of its sections and questions.
+# lang/markdown-to-html, with a table of contents of its sections and questions. The ```xmq
+# code blocks are highlighted: their text is parsed with lang/xmq-hilit and the tokens become
+# spans (lang/hilit-to-html) that site.css colors. A block that does not parse stays plain.
 $XMQ library/lang/markdown.ixml FAQ_XMQ_SYNTAX.md \
+     :parse --ixml=library/lang/xmq-hilit.ixml --select="//code[@class='language-xmq']" \
+            --replace-content --unwrap --on-error=keep \
+     :transform library/lang/hilit-to-html.xslq \
      :transform --stringparam=fragment=yes --stringparam=toc=yes library/lang/markdown-to-html.xslq \
      :select /div :to-xmq > build/faq_body.xmq
 $XMQ web/faq.htmq \
@@ -253,7 +258,7 @@ do
     find "$d" -maxdepth 1 -type f ! -perm -u+x -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
     $XMQ --ixml-recover library/lang/c-hilit.ixml "$d$name.c" \
-         :transform --stringparam=title="$name.c" library/lang/c-hilit-to-html.xslq \
+         :transform --stringparam=page=yes --stringparam=title="$name.c" library/lang/hilit-to-html.xslq \
          :to-html > "$out/$name.c.html"
 done
 
@@ -267,7 +272,7 @@ do
     find "$d" -maxdepth 1 -type f ! -name '*.class' -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
     $XMQ library/lang/java-hilit.ixml "$d$class.java" \
-         :transform --stringparam=title="$class.java" library/lang/java-hilit-to-html.xslq \
+         :transform --stringparam=page=yes --stringparam=title="$class.java" library/lang/hilit-to-html.xslq \
          :to-html > "$out/$class.java.html"
 done
 
@@ -285,7 +290,7 @@ do
     # The page of the browser example only works where it is built, show its source.
     if [ -f "$out/index.html" ]; then mv "$out/index.html" "$out/index.html.txt"; fi
     $XMQ library/lang/typescript-hilit.ixml "$d$class.ts" \
-         :transform --stringparam=title="$class.ts" library/lang/typescript-hilit-to-html.xslq \
+         :transform --stringparam=page=yes --stringparam=title="$class.ts" library/lang/hilit-to-html.xslq \
          :to-html > "$out/$class.ts.html"
 done
 

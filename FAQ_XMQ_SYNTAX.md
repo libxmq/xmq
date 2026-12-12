@@ -9,7 +9,7 @@ in `web/index.htmq` and the exact behaviour in the tests (`tests/*.test`).
 
 ## The syntax in short
 
-```
+```xmq
 !DOCTYPE = html                      // a doctype, before the first element
 ?xml-stylesheet = 'type="text/css" href="s.css"'   // a processing instruction ?target = data
 // an element with attributes, hidden has no value, then its body
@@ -48,25 +48,25 @@ config(id = 7 hidden)
 
 A value can be written without quotes if it is safe: it contains no whitespace (also no
 non-breaking space or other unicode space), none of `' " ( ) { }`, and it does not start with
-`=`, `&`, `//` or `/*`. So these need no quotes:
+`=`, `<`, `&`, `//` or `/*`. So these need no quotes:
 
-```
+```xmq
 id    = 889923
 url   = https://a.b.c/api?x=2
 path  = /drivers/r.sh
-tag   = <car>          // becomes &lt;car&gt; in xml
+tag   = a<car>         // becomes a&lt;car&gt; in xml, < is fine inside
 corp  = R&D            // & is fine inside, only not first
 regex = x/*y*/         // /* and // are only special first
 ```
 
-These must be quoted: `'hello world'`, `'f(x)'`, `'=x'`, `'/*not a comment*/'`, `'&amp;'` (if you
-mean the five characters and not the entity).
+These must be quoted: `'hello world'`, `'f(x)'`, `'=x'`, `'<car>'`, `'/*not a comment*/'`,
+`'&amp;'` (if you mean the five characters and not the entity).
 
 ### What happens if I forget the quotes around text with a space?
 
 The value ends at the space and the next word becomes a new element:
 
-```
+```xmq
 a = hello world        // is <a>hello</a><world/>
 a = 'hello world'      // is <a>hello world</a>
 ```
@@ -84,7 +84,7 @@ error: `'it''s'` fails with "quote closed with too many quotes".
 
 ### How do I write a value that starts or ends with spaces, quotes or newlines?
 
-```
+```xmq
 spaces = '  alfa  '                    // leading and ending spaces are kept on one line
 spaces = ( &#32;&#32; 'alfa' &#32;&#32; )
 apos   = "'alfa'"                      // or ( &#39; 'alfa' &#39; )
@@ -119,7 +119,7 @@ The incidental indentation is removed, as in Java text blocks: the smallest inde
 lines (the first line and empty lines are not counted, the line with the closing quote is) is
 removed from every line, and the first line is assumed to have exactly that indentation.
 
-```
+```xmq
 address = 'The Vasa Museum
            Galärvarvsvägen 14
            Sweden'
@@ -127,7 +127,7 @@ address = 'The Vasa Museum
 
 is `The Vasa Museum\nGalärvarvsvägen 14\nSweden`. Relative indentation is kept:
 
-```
+```xmq
 a = '
     line one
       indented
@@ -142,7 +142,7 @@ is `line one\n  indented\nline three`.
 The line with the closing quote counts for the indentation. If the closing quote is indented
 less than the text, the difference stays in the content:
 
-```
+```xmq
 a = '
     alfa
    '            // the content is ' alfa', align the quote with the text to get 'alfa'
@@ -178,7 +178,7 @@ syntax highlighting call it a key when `=` follows the name directly and a name 
 
 Text in a body must be quoted, a word that is not quoted is an element:
 
-```
+```xmq
 p { 'Hello ' b = World '!' }     // <p>Hello <b>World</b>!</p>
 p { Hello }                      // <p><Hello/></p>
 ```
@@ -224,7 +224,7 @@ Yes, an xml fragment can stand where a node can: `r { a = 1 <b>x</b> }`.
 
 ### How are DOCTYPE, processing instructions, CDATA and entities written?
 
-```
+```xmq
 !DOCTYPE = html                          // the inline DTD is the value of !DOCTYPE
 ?xml-stylesheet = 'type="text/css" href="s.css"'
 p = &nbsp;                               // an entity reference stays an entity
@@ -259,7 +259,7 @@ character ␐ between the dashes, and removes it again when the xml is read.
 
 ### How does XMQ map to JSON?
 
-```
+```xmq
 r(id = 3) {
     n = 5
     s(S) = 5
