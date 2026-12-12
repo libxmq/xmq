@@ -630,15 +630,6 @@ root, and `--unwrap` refuses a root with attributes, so the block is kept as pla
 Decide whether --unwrap drops the ixml: attributes of the root (C and Java). Until then the
 FAQ build (scripts/build_web.sh) does not use --ixml-recover.
 
-## core/ixml2html does not accept %error
-
-`ixml2html.ixml` (v1c) knows the costs, renames and `!` of the xmq ixml extensions but not
-`%error` (`-%error`, `@%error`, `%error>bad`), so it rejects every grammar that uses it, eg
-library/lang/c-hilit.ixml and c.ixml. `core/ixmlnotcost.ixml` parses them.
-
-    printf 'p = a | %%error, ";".\na = "x".\n' > e.ixml
-    xmq ixml:core/ixml2html e.ixml :to-text   # ixml:1:9: syntax error
-
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the

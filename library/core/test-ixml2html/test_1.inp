@@ -1,0 +1,4 @@
+prog = stmt*.
+stmt = name, -"=", num, -";" | %error, -";" | -%error | @%error | %error>bad.
+name = ["a"-"z"]+.
+num = ["0"-"9"]+.

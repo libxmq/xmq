@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-12T12:23:25Z)
+library(created = 2026-12-12T13:04:22Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -178,24 +178,26 @@ library(created = 2026-12-12T12:23:25Z)
          sha256      = 31e7c9fd5fad0585fcf2d4ac50fe7830c252ab0a9fb2a64ac95c118e5a5046da
          mtime       = 2026-11-22T15:18:11Z)
     file(path        = core/ixml2html.ixml
-         size        = 4263
-         sha256      = b0fa4def725415938d416836fc955529c158ba9e7dd01ed36d5524d5d7d81963
-         mtime       = 2026-11-23T12:28:19Z
-         version     = 1c
+         size        = 4582
+         sha256      = 5c7cddafb6bc19c14628eedd38004762034d0b79fad5fde444b66ac05a13def4
+         mtime       = 2026-12-12T13:03:57Z
+         version     = 1d
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<< and negative lookahead !factor.
+                        =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1.ixml
-         size        = 4263
-         sha256      = b0fa4def725415938d416836fc955529c158ba9e7dd01ed36d5524d5d7d81963
-         mtime       = 2026-11-23T12:28:19Z
-         version     = 1c
+         size        = 4582
+         sha256      = 5c7cddafb6bc19c14628eedd38004762034d0b79fad5fde444b66ac05a13def4
+         mtime       = 2026-12-12T13:03:57Z
+         version     = 1d
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<< and negative lookahead !factor.
+                        =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1a.ixml
          size        = 3596
@@ -223,6 +225,17 @@ library(created = 2026-12-12T12:23:25Z)
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
                         =<< and negative lookahead !factor.
+                        The characters < and & are escaped.')
+    file(path        = core/ixml2html_v1d.ixml
+         size        = 4582
+         sha256      = 5c7cddafb6bc19c14628eedd38004762034d0b79fad5fde444b66ac05a13def4
+         mtime       = 2026-12-12T13:03:57Z
+         version     = 1d
+         summary     = 'Render an ixml grammar as html, from the ixml specification.'
+         description = 'Render an ixml grammar as html, from the ixml specification.
+                        Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
+                        =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
     file(path        = core/ixml_v1.ixml
          size        = 2345
