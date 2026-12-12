@@ -165,6 +165,9 @@ section.band {
     background: var(--bg);
 }
 section.band.alt { background: var(--bg-alt); }
+/* The first band of a page starts closer to the header, at a third of the spacing. */
+main > section.band:first-child { padding-top: calc(var(--band) / 3); }
+main > section.band.hero:first-child { padding-top: calc(var(--band) * 0.8 / 3); }
 
 .cols { display: grid; gap: 1.5rem 3rem; }
 .features { display: grid; gap: 2rem 3rem; }
