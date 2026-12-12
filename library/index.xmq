@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-11T21:56:42Z)
+library(created = 2026-12-12T11:39:03Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -1889,6 +1889,207 @@ library(created = 2026-12-11T21:56:42Z)
                         If the source does not parse, %error recovery skips as few characters as possible,
                         between external declarations and between the items of a block. The skipped text
                         is the element xmq:error, eg x = (1; in a block.')
+    file(path        = lang/hilit-to-html.xslq
+         size        = 8178
+         sha256      = ed678874db58d773d97b411cc3f5b7f85d10533b52f44e802d746c4535f81263
+         mtime       = 2026-12-12T11:37:16Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
+         description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+                                --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+                                :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
+
+                          A highlighting grammar keeps every character of the source and puts the tokens in
+                          elements with the shared names: comment doc doctag string char number constant escape
+                          keyword primitive type function name macro annotation preproc directive tag key value
+                          attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
+                          name as class, eg <span class="keyword">return</span>. Text that could not be parsed
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
+                          (xmq:ambiguous) the first alternative is shown.
+
+                          A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
+                          code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
+                          other document the code elements are highlighted (eg the code blocks of markdown, with
+                          the tokens put there by :parse --select) and the rest is copied. The style of the
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
+                          transform file eg --stringparam=page=yes:
+                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                            title     the title of the page, default Source
+                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+    file(path        = lang/hilit-to-html_v1.xslq
+         size        = 8178
+         sha256      = ed678874db58d773d97b411cc3f5b7f85d10533b52f44e802d746c4535f81263
+         mtime       = 2026-12-12T11:37:16Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
+         description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+                                --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+                                :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
+
+                          A highlighting grammar keeps every character of the source and puts the tokens in
+                          elements with the shared names: comment doc doctag string char number constant escape
+                          keyword primitive type function name macro annotation preproc directive tag key value
+                          attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
+                          name as class, eg <span class="keyword">return</span>. Text that could not be parsed
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
+                          (xmq:ambiguous) the first alternative is shown.
+
+                          A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
+                          code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
+                          other document the code elements are highlighted (eg the code blocks of markdown, with
+                          the tokens put there by :parse --select) and the rest is copied. The style of the
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
+                          transform file eg --stringparam=page=yes:
+                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                            title     the title of the page, default Source
+                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+    file(path        = lang/hilit-to-html_v1a.xslq
+         size        = 8178
+         sha256      = ed678874db58d773d97b411cc3f5b7f85d10533b52f44e802d746c4535f81263
+         mtime       = 2026-12-12T11:37:16Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
+         description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+                                --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+                                :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
+
+                          A highlighting grammar keeps every character of the source and puts the tokens in
+                          elements with the shared names: comment doc doctag string char number constant escape
+                          keyword primitive type function name macro annotation preproc directive tag key value
+                          attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
+                          name as class, eg <span class="keyword">return</span>. Text that could not be parsed
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
+                          (xmq:ambiguous) the first alternative is shown.
+
+                          A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
+                          code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
+                          other document the code elements are highlighted (eg the code blocks of markdown, with
+                          the tokens put there by :parse --select) and the rest is copied. The style of the
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
+                          transform file eg --stringparam=page=yes:
+                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                            title     the title of the page, default Source
+                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+    file(path        = lang/hilit-to-terminal.xslq
+         size        = 3745
+         sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
+         mtime       = 2026-12-12T11:38:59Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text | less -R
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. After a token the color of the
+                        token around it is restored, eg the rest of a doc comment after a doctag. Text that
+                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
+                        foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-terminal_v1.xslq
+         size        = 3745
+         sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
+         mtime       = 2026-12-12T11:38:59Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text | less -R
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. After a token the color of the
+                        token around it is restored, eg the rest of a doc comment after a doctag. Text that
+                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
+                        foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-terminal_v1a.xslq
+         size        = 3745
+         sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
+         mtime       = 2026-12-12T11:38:59Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text | less -R
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. After a token the color of the
+                        token around it is restored, eg the rest of a doc comment after a doctag. Text that
+                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
+                        foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-tex.xslq
+         size        = 6672
+         sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
+         mtime       = 2026-12-12T11:37:54Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
+                        \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-tex_v1.xslq
+         size        = 6672
+         sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
+         mtime       = 2026-12-12T11:37:54Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
+                        \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-tex_v1a.xslq
+         size        = 6672
+         sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
+         mtime       = 2026-12-12T11:37:54Z
+         version     = 1a
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
+                        \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/java-hilit-to-html.xslq
          size        = 3298
          sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
@@ -4938,7 +5139,7 @@ library(created = 2026-12-11T21:56:42Z)
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcommands.xmq
-         size        = 29983
-         sha256      = 62fc2b9369dedba08b783dca9ccecfc9ad5def1c7f7f4e6c5fa866beefa4c094
-         mtime       = 2026-12-11T19:41:53Z)
+         size        = 31168
+         sha256      = 6d1fe5d820d67015f8337a9a5abbb8ae91d1efa156fc3e587b4062697a867f7a
+         mtime       = 2026-12-12T08:00:28Z)
 }

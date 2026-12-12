@@ -32,6 +32,7 @@
     --t-c:   #596a6e; /* comment */
     --t-e:   #a8215f; /* entity, compound, xsl, magenta */
     --t-uw:  #b81d1b; /* unicode whitespace, red */
+    --t-fn:  #7d5100; /* function name in source code, brown */
 
     --margin: 1.25rem;
     --band: 3.5rem;
@@ -64,6 +65,7 @@
         --t-c:   #93a8aa;
         --t-e:   #ee72ad;
         --t-uw:  #ff7a75;
+        --t-fn:  #e3b341;
     }
 }
 
@@ -91,6 +93,7 @@
     --t-c:   #93a8aa;
     --t-e:   #ee72ad;
     --t-uw:  #ff7a75;
+    --t-fn:  #e3b341;
 }
 
 @media (min-width: 640px) {
@@ -636,3 +639,25 @@ table.apitable code { white-space: nowrap; border: none; background: none; paddi
 .markdown nav.toc { border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.8rem 1.2rem 0.2rem; margin: 0 0 2rem; }
 .markdown nav.toc ul ul { margin: 0.3rem 0 0.4rem; }
 .markdown nav.toc li { margin-bottom: 0.15rem; }
+
+/* The tokens of the highlighting grammars (lang/*-hilit) as spans from lang/hilit-to-html,
+   eg in the code blocks of a markdown page. The markup tokens have the colors of xmq. */
+code .comment, code .doc { color: var(--t-c); font-style: italic; }
+code .doctag     { color: var(--t-c); font-style: italic; font-weight: 700; }
+code .string, code .char { color: var(--t-ekv); }
+code .escape     { color: var(--t-e); }
+code .number     { color: var(--t-uw); }
+code .constant, code .macro { color: var(--t-ak); }
+code .keyword    { color: var(--t-en); font-weight: 700; }
+code .primitive  { color: var(--t-ek); }
+code .type       { color: var(--t-akv); }
+code .function   { color: var(--t-fn); }
+code .annotation { color: var(--t-e); }
+code .directive  { color: var(--t-e); font-weight: 700; }
+code .tag        { color: var(--t-en); }
+code .key        { color: var(--t-ek); }
+code .value      { color: var(--t-ekv); font-weight: 600; }
+code .attr, code .ns { color: var(--t-ak); }
+code .attrvalue, code .nsdecl { color: var(--t-akv); }
+code .entity, code .nsxsl { color: var(--t-e); }
+code .error      { text-decoration: underline wavy var(--t-uw); text-decoration-skip-ink: none; }

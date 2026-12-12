@@ -121,6 +121,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "hilit" =~ $FILTER ]]
+then
+    tests/test_cmd_017_hilit_transforms.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "help" =~ $FILTER ]]
 then
     tests/test_cmd_011_help.sh "$PROG" "$OUTPUT"

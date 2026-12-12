@@ -534,3 +534,8 @@ Changes D97: a grammar with %error recovers from a failed parse only with --ixml
 comment doc doctag string char number constant escape keyword primitive type function name macro
 annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error: flat
 elements around the tokens, all characters kept, rendered as span(class=name).
+
+## D108 2026-12-12 Shared html, terminal and tex transforms for the highlighting grammars
+
+lang/hilit-to-html, hilit-to-terminal and hilit-to-tex render the D107 tokens of every language
+with one set of colors (site.css: code .keyword); the per-language transforms stay as published.
