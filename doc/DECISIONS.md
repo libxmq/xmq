@@ -557,3 +557,9 @@ charset and #hex char (classes constant), insertion escape, comment, the rest pu
 The %error recovery is too slow to run per keystroke, so lang/*-hilit mark broken text with error
 tokens of their own (unterminated tokens to the end of the line or input, stray characters, an
 ixml part that is not a rule to its dot). Valid sources parse as before (minor versions).
+
+## D112 2026-12-12 The colored grammar editor of the ixml playground
+
+web/resources/editor.js: a transparent contenteditable="plaintext-only" over a pre colored by
+ixml-hilit (wasm, main thread), with a block caret; a typed change shows at once as plain text and
+the whole text is colored again at the next frame, or after a pause when coloring is slow.

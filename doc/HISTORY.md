@@ -406,3 +406,9 @@ same results; a json grammar with a not parses 10 MB in 20 s instead of 124 s.
 
 To color an ixml grammar per keystroke in the playground, the seven lang/*-hilit grammars accept any
 text without %error. Fixed a yaep tree builder assertion with costs and an empty not rule at the end.
+
+## 2026-12-12: a colored grammar editor in the ixml playground
+
+grammar.ixml in the ixml playground is colored by ixml-hilit as you type and has a block caret
+(web/resources/editor.js, from the owner's BlockCaret prototype); a browser without plaintext-only
+contenteditable keeps the textarea.

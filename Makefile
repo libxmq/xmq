@@ -159,6 +159,8 @@ Test:
   testdiff            Native xml parts against the real libxml2/libxslt (>10 min).
   test_xmq_grammar    The xmq examples through library/core/xmq.ixml.
   test_xmq_hilit      library/lang/xmq-hilit.ixml against the colors of :render-html.
+  test_interactive_web  The web site in a headless Firefox, eg the colored editor of the
+                      ixml playground (needs make libxmq_wasm, firefox and node).
   test_examples       Build, run and compare the C and Java examples.
   test_library        The library tests with xmq, markup-blitz and kaffepot.
   test_generate_parser  Generated C and Java parsers vs the ixml engine (>2 min).
@@ -533,6 +535,10 @@ test_xmq_grammar: release
 test_xmq_hilit: release
 	@./tests/test_xmq_hilit.sh build/default/release/xmq build/default/release/test_output/xmq_hilit
 
+# The web site in a headless Firefox driven over WebDriver BiDi, tests/web/test_*.mjs.
+test_interactive_web: web
+	@./tests/test_interactive_web.sh build/web build/default/release/test_output/interactive_web
+
 # Build and run the C and Java examples in examples and compare their output,
 # the Java examples are skipped unless make xmqj has been run.
 test_examples: release
@@ -748,7 +754,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all all_doc release xmq libxmq debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
+.PHONY: all all_doc release xmq libxmq debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

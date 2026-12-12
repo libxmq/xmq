@@ -222,7 +222,8 @@ export async function playground(run, watch)
     for (const id of [...watch, "to"])
     {
         const el = $(id);
-        el.addEventListener(el.tagName === "TEXTAREA" ? "input" : "change", update);
+        // A textarea, or the editor of editor.js that replaces one, is updated as you type.
+        el.addEventListener(el.tagName === "TEXTAREA" || el.isContentEditable ? "input" : "change", update);
     }
     update();
     showText(output, "Loading libxmq...");
@@ -236,6 +237,94 @@ export async function playground(run, watch)
         return;
     }
     update();
+}
+
+/** The token elements of the highlighting grammars and their nested tokens as spans. */
+function tokensToSpans(el, into)
+{
+    for (const n of el.childNodes)
+    {
+        if (n.nodeType === Node.TEXT_NODE)
+        {
+            into.appendChild(document.createTextNode(n.data));
+        }
+        else if (n.nodeType === Node.ELEMENT_NODE)
+        {
+            const span = document.createElement("span");
+            span.className = n.localName;
+            tokensToSpans(n, span);
+            into.appendChild(span);
+        }
+    }
+}
+
+/**
+ * A highlighter for the editor of editor.js: it parses the text with the highlighting
+ * grammar at the url (eg resources/ixml-hilit.ixml, a copy of library/lang/ixml-hilit.ixml)
+ * and returns the tokens as spans with their names as classes, eg span(class=keyword),
+ * colored by the code .keyword rules of site.css. Until libxmq and the grammar are loaded,
+ * or when the parse fails, color returns null and the text is shown without colors.
+ */
+export function hilit(url)
+{
+    let x = null;
+    let grammar = null;
+    const ready = Promise.all([loadLibxmq(), fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(url)))])
+        .then(([lx, text]) =>
+        {
+            const g = lx.xmqNewDoc().doc;
+            if (lx.xmqParseBufferWithType(g, text, null, lx.XMQ_CONTENT_IXML, 0) !== lx.XMQ_OK)
+            {
+                const e = lx.xmqDocError(g);
+                lx.xmqFreeDoc(g);
+                throw new Error(e ?? "cannot load " + url);
+            }
+            x = lx;
+            grammar = g;
+        });
+
+    function color(text)
+    {
+        if (grammar === null) return null;
+        const doc = x.xmqNewDoc().doc;
+        let xml = null;
+        try
+        {
+            if (x.xmqParseBufferWithIXML(doc, text, grammar, 0) !== x.XMQ_OK) return null;
+            const os = x.xmqNewOutputSettings().settings;
+            try
+            {
+                x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XML);
+                x.xmqSetCompact(os, true);
+                x.xmqSetupDefaultColors(os);
+                const out = { value: null };
+                x.xmqSetupPrintMemory(os, out);
+                x.xmqPrint(doc, os);
+                xml = out.value;
+            }
+            finally
+            {
+                x.xmqFreeOutputSettings(os);
+            }
+        }
+        finally
+        {
+            x.xmqFreeDoc(doc);
+        }
+        if (!xml) return null;
+        const root = new DOMParser().parseFromString(xml, "application/xml").documentElement;
+        if (root.localName === "parsererror" || root.getAttributeNS("http://invisiblexml.org/NS", "state") === "failed")
+        {
+            return null;
+        }
+        const fragment = document.createDocumentFragment();
+        tokensToSpans(root, fragment);
+        // The colored text must be the text exactly, eg an ambiguous parse has its text
+        // more than once (xmq:ambiguous), then it is not colored.
+        return fragment.textContent === text ? fragment : null;
+    }
+
+    return { ready, color };
 }
 
 /**

@@ -83,9 +83,12 @@ html(lang = en)
                             div(id = output) = ''
                         }
                     }
-                    script(type = module) = '''import { playground } from "./resources/playground.js";
+                    script(type = module) = '''import { playground, hilit } from "./resources/playground.js";
+                                               import { colorEditor } from "./resources/editor.js";
                                                
                                                const $ = (id) => document.getElementById(id);
+                                               // The grammar is colored by lang/ixml-hilit as you type, with a block caret.
+                                               colorEditor($("grammar"), hilit("resources/ixml-hilit.ixml"));
                                                playground((r) => r.parseIXML($("input").value, $("grammar").value), ["input", "grammar"]);'''
                 }
             }
