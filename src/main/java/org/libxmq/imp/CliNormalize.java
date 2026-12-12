@@ -87,6 +87,35 @@ final class CliNormalize
     }
 
     /** Find an option by its long name (or alias) or, when name is null, by its short name. */
+    // The options of :parse --select, they can only be given to a later :parse.
+    static boolean isSelectOption(String name)
+    {
+        return name.equals("select") || name.equals("replace") || name.equals("replace-content") ||
+               name.equals("unwrap") || name.equals("on-error");
+    }
+
+    // Which select options a :parse got, to check that they fit together.
+    static class SelectOptions
+    {
+        boolean select, replace, replace_content, unwrap, on_error;
+        String other; // An option that cannot be used with --select, eg lines.
+    }
+
+    static void checkSelectOptions(SelectOptions sel, int num_inputs) throws Bad
+    {
+        if (!sel.select)
+        {
+            String o = sel.replace ? "--replace" : sel.replace_content ? "--replace-content" :
+                       sel.unwrap ? "--unwrap" : sel.on_error ? "--on-error" : null;
+            if (o != null) throw new Bad("xmq: " + o + " needs --select");
+            return;
+        }
+        if (num_inputs > 0) throw new Bad("xmq: :parse --select parses the selected elements, it takes no file or --content");
+        if (sel.replace && sel.replace_content) throw new Bad("xmq: give either --replace or --replace-content");
+        if (sel.unwrap && !sel.replace_content) throw new Bad("xmq: --unwrap needs --replace-content");
+        if (sel.other != null) throw new Bad("xmq: --" + sel.other + " cannot be used with --select");
+    }
+
     static Option findOption(Option[] opts, String name, String shortName)
     {
         for (Option o : opts)
@@ -171,6 +200,7 @@ final class CliNormalize
                 if (has_content) throw new Bad("xmq: the content to parse is already given");
                 has_content = true;
             }
+            if (isSelectOption(o.name())) throw new Bad("xmq: " + shown + " can only be given to a later :parse");
             if (first_parse_option == null) first_parse_option = shown;
             parse.parts.add(new Part(false, o.name(), value));
         }
@@ -242,6 +272,7 @@ final class CliNormalize
             cmds.add(c);
             int nargs = 0;
             int num_content = 0;
+            SelectOptions sel = new SelectOptions();
             for (XMQElement p : n.elements())
             {
                 if (p.name().equals("arg"))
@@ -269,9 +300,33 @@ final class CliNormalize
                 }
                 checkValue(o, shown, value);
                 if (is_parse && o.name().equals("content")) num_content++;
+                if (is_parse && isSelectOption(o.name()))
+                {
+                    if (!later_parse) throw new Bad("xmq: " + shown + " can only be given to a later :parse");
+                    switch (o.name())
+                    {
+                    case "select" -> sel.select = true;
+                    case "replace" -> sel.replace = true;
+                    case "replace-content" -> sel.replace_content = true;
+                    case "unwrap" -> sel.unwrap = true;
+                    default -> {
+                        if (!value.equals("fail") && !value.equals("keep") && !value.equals("remove"))
+                        {
+                            throw new Bad("xmq: --on-error takes fail, keep or remove, got " + value);
+                        }
+                        sel.on_error = true;
+                    }
+                    }
+                }
+                if (is_parse && (o.name().equals("lines") || o.name().equals("ixml-engine") ||
+                                 o.name().equals("complete") || o.name().equals("traceixml")))
+                {
+                    sel.other = o.name();
+                }
                 if (later_parse && o.name().equals("lines")) throw new Bad("xmq: --lines can only be given to the first parse");
                 c.parts.add(new Part(false, o.name(), value));
             }
+            if (is_parse) checkSelectOptions(sel, num_content + nargs);
             if (is_parse && num_content + nargs > 1) throw new Bad("xmq: :parse takes one input, a file, - or --content");
             if (later_parse) later_parse_seen = true;
             for (int a = nargs; a < def.arguments().length; a++)

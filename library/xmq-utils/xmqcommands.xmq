@@ -1,4 +1,4 @@
-/* v1c The commands of the xmq command line.
+/* v1d The commands of the xmq command line.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    The grammar xmqcli.ixml knows no command names, this registry does. xmqj
@@ -50,6 +50,11 @@ commands {
         option(name=root value=NAME help='Put the content inside this root element.')
         option(name=lines help='Parse every line of the input as a separate document.')
         option(name=no-merge alias=nomerge help='Do not merge consecutive text and entity nodes.')
+        option(name=select value=XPATH help='Parse the text of the selected elements, not a file (only :parse).')
+        option(name=replace help='The result replaces the selected element, the default.')
+        option(name=replace-content help='The result replaces the content of the selected element.')
+        option(name=unwrap help='With --replace-content: use the children of the generated root.')
+        option(name=on-error value=MODE help='When the text of an element cannot be parsed: fail, keep or remove.')
         option(name=xmq alias=htmq help='The input is xmq.')
         option(name=xml help='The input is xml.')
         option(name=html help='The input is html.')
@@ -103,7 +108,15 @@ commands {
                   file or content stdin is parsed. The options are those before the first command, eg
                   --trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only
                   be given to the first parse.
-                  Example: xmq :parse --trim=none --xml page.xml :select //a'''
+                  Example: xmq :parse --trim=none --xml page.xml :select //a
+
+                  With --select=XPATH the text of every selected element is parsed instead, each on its
+                  own, and the result replaces the element (--replace, the default) or its content
+                  (--replace-content, with --unwrap the children of the generated root). The elements
+                  are selected once and must not contain each other. --on-error says what happens
+                  when the text of an element cannot be parsed: fail (the default, nothing changes),
+                  keep the element as it is, or remove it.
+                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content'''
         argument(name=file type=file optional=true)
     }
     command(name=commands category=parse help='Parse this registry of the commands, it replaces the document.') {

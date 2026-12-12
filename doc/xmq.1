@@ -500,6 +500,34 @@ then parsed again for every line.  \fB:tokenize\fP cannot come after a
 later parse.
 
 .TP
+.BR ":parse" " \-\-select=XPATH [options]"
+Parse the text of every element selected by XPATH on its own, with the
+parser of the options (eg \fB\-\-ixml=house.ixml\fP or \fB\-\-xml\fP),
+and put the result into the document.  Only a later \fB:parse\fP can
+select, it takes no file or content.  The elements are selected once and
+must not contain each other.  All texts are parsed before the document is
+changed.
+.TP
+.BR \-\-replace
+The result replaces the selected element, the default.
+.TP
+.BR \-\-replace-content
+The result replaces the content of the selected element, its name and
+attributes are kept.
+.TP
+.BR \-\-unwrap
+With \fB\-\-replace-content\fP: the children of the generated root
+replace the content.  The result must have exactly one root element,
+without attributes.
+.TP
+.BR \-\-on-error=MODE
+When the text of an element cannot be parsed: \fBfail\fP (the default)
+changes nothing and exits with 1, \fBkeep\fP leaves the element as it
+is and \fBremove\fP removes it.  The failures are printed on stderr.
+For example
+\fBxmq city.xml :parse \-\-ixml=house.ixml \-\-select=//house \-\-replace-content \-\-unwrap\fP.
+
+.TP
 .BR ":commands"
 Parse the registry of the commands, arguments and options of xmq
 (library/xmq-utils/xmqcommands.xmq, built into xmq), it replaces the

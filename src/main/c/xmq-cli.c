@@ -221,6 +221,10 @@ struct XMQCliCommand
     bool ixml_trace_browser; // --traceixml=br shows the trace in the browser, saved in trace_grammar.xmq and .html.
     bool ixml_all_parses; // Print all possible parses when parse is ambiguous.
     bool ixml_recover; // --ixml-recover recovers from a failed parse with the %error rules of the grammar.
+    const char *select_xpath; // :parse --select=XPATH parses the text of these elements.
+    bool select_replace_content; // --replace-content, else the result replaces the whole element.
+    bool select_unwrap; // --unwrap, the children of the generated root replace the content.
+    int select_on_error; // --on-error=fail (0), keep (1) or remove (2).
     bool build_xml_of_ixml; // Generate xml directly from ixml.
     // xmq --ixml=grammar.ixml --xml-of-ixml # This will print the grammar as xmq.
     // xmq --ixml=ixml.ixml grammar.ixml # This will print the same grammar as xmq,
@@ -402,6 +406,7 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from);
 void load_using_external_ixml_engine(XMQCliCommand *command, const char *engine, const char *from);
 void save_ixml_trace(XMQCliCommand *command);
 bool cmd_load(XMQCliCommand *command, bool *no_more_data);
+bool cmd_parse_select(XMQCliCommand *command);
 const char *cmd_name(XMQCliCmd cmd);
 bool cmd_output(XMQCliCommand *command);
 bool cmd_quote_unquote(XMQCliCommand *command);
@@ -2147,6 +2152,32 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         command->lines = true;
         return true;
     }
+    if (!strncmp(arg, "--select=", 9))
+    {
+        command->select_xpath = arg+9;
+        return true;
+    }
+    if (!strcmp(arg, "--replace"))
+    {
+        command->select_replace_content = false;
+        return true;
+    }
+    if (!strcmp(arg, "--replace-content"))
+    {
+        command->select_replace_content = true;
+        return true;
+    }
+    if (!strcmp(arg, "--unwrap"))
+    {
+        command->select_unwrap = true;
+        return true;
+    }
+    if (!strncmp(arg, "--on-error=", 11))
+    {
+        const char *m = arg+11;
+        command->select_on_error = !strcmp(m, "keep") ? 1 : !strcmp(m, "remove") ? 2 : 0;
+        return true;
+    }
     if (!strcmp(arg, "--we-should-stop-using-yaml"))
     {
         we_should_stop_using_yaml__ = true;
@@ -2255,6 +2286,56 @@ static const XMQCliCommandDef *cli_command_def(const char *name)
         if (!strcmp(d->name, name) || (d->alias && !strcmp(d->alias, name))) return d;
     }
     return NULL;
+}
+
+// The options of :parse --select, they can only be given to a later :parse.
+static bool cli_is_select_option(const char *name)
+{
+    return !strcmp(name, "select") || !strcmp(name, "replace") || !strcmp(name, "replace-content") ||
+           !strcmp(name, "unwrap") || !strcmp(name, "on-error");
+}
+
+// Which select options a :parse got, to check that they fit together.
+typedef struct
+{
+    bool select, replace, replace_content, unwrap, on_error;
+    const char *other; // An option that cannot be used with --select, eg lines.
+} CliSelectOptions;
+
+static bool cli_check_select_options(const CliSelectOptions *sel, size_t num_inputs)
+{
+    if (!sel->select)
+    {
+        const char *o = sel->replace ? "--replace" : sel->replace_content ? "--replace-content" :
+                        sel->unwrap ? "--unwrap" : sel->on_error ? "--on-error" : NULL;
+        if (o)
+        {
+            fprintf(stderr, "xmq: %s needs --select\n", o);
+            return false;
+        }
+        return true;
+    }
+    if (num_inputs > 0)
+    {
+        fprintf(stderr, "xmq: :parse --select parses the selected elements, it takes no file or --content\n");
+        return false;
+    }
+    if (sel->replace && sel->replace_content)
+    {
+        fprintf(stderr, "xmq: give either --replace or --replace-content\n");
+        return false;
+    }
+    if (sel->unwrap && !sel->replace_content)
+    {
+        fprintf(stderr, "xmq: --unwrap needs --replace-content\n");
+        return false;
+    }
+    if (sel->other)
+    {
+        fprintf(stderr, "xmq: --%s cannot be used with --select\n", sel->other);
+        return false;
+    }
+    return true;
 }
 
 // The options of a command, the parse options for :parse.
@@ -2621,7 +2702,8 @@ bool cmd_tokenize(XMQCliCommand *command)
     return err == 0;
 }
 
-void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
+/** Prepare the ixml grammar of the command once, it is reused for every parse. */
+static void prepare_ixml_grammar(XMQCliCommand *command)
 {
     if (command->ixml_grammar == NULL)
     {
@@ -2663,6 +2745,21 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
             exit(1);
         }
     }
+}
+
+/** The flags of an ixml parse from the options of the command. */
+static int ixml_parse_flags(XMQCliCommand *command)
+{
+    int flags = 0;
+    if (command->ixml_all_parses) flags |= XMQ_FLAG_IXML_ALL_PARSES;
+    if (command->ixml_fail_silent) flags |= XMQ_FLAG_IXML_FAIL_SILENT;
+    if (command->ixml_recover) flags |= XMQ_FLAG_IXML_TRY_TO_RECOVER;
+    return flags;
+}
+
+void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
+{
+    prepare_ixml_grammar(command);
 
     int flags = 0;
     if (command->ixml_all_parses) flags |= XMQ_FLAG_IXML_ALL_PARSES;
@@ -2944,6 +3041,9 @@ void load_using_external_ixml_engine(XMQCliCommand *command, const char *engine,
 bool cmd_load(XMQCliCommand *command, bool *no_more_data)
 {
     if (!command) return false;
+
+    // A :parse --select parses the text of elements in the current document.
+    if (command->select_xpath) return cmd_parse_select(command);
 
     // A :parse (or :load) replaces the current document.
     if (command->env->doc) xmqFreeDoc(command->env->doc);
@@ -4385,6 +4485,232 @@ bool delete_xpath(XMQCliCommand *command)
     xml_xpath_result_free(objects);
 
     return true;
+}
+
+/** The parse of the text of one element selected by :parse --select. */
+typedef struct
+{
+    XMQNode *node; // The selected element.
+    XMQDoc *result; // The parsed text, NULL if the parse failed.
+    char *error; // Why the parse failed, or why the result cannot replace the element.
+} CliSelectParse;
+
+/** The nodes of a parse result that are put into the document: the children of the document
+    node, without a doctype. */
+static size_t cli_result_nodes(XMQDoc *result, XMQNode **first_element, size_t *num_elements)
+{
+    size_t n = 0;
+    *first_element = NULL;
+    *num_elements = 0;
+    for (XMQNode *c = xml_node_first_child(xml_dom_document(xmq_get_dom(result))); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_DTD) continue;
+        if (xml_node_kind(c) == XML_DOM_ELEMENT)
+        {
+            if (!*first_element) *first_element = c;
+            (*num_elements)++;
+        }
+        n++;
+    }
+    return n;
+}
+
+/** Why the parse result cannot replace the element (or its content), NULL if it can. */
+static const char *cli_check_select_result(XMQCliCommand *command, XMQNode *node, XMQDoc *result)
+{
+    XMQNode *root = NULL;
+    size_t num_elements = 0;
+    size_t num = cli_result_nodes(result, &root, &num_elements);
+    if (command->select_unwrap)
+    {
+        if (num_elements != 1 || num != 1) return "--unwrap needs exactly one generated root element";
+        if (xml_first_attribute(root)) return "--unwrap would lose the attributes of the generated root";
+        return NULL;
+    }
+    if (!command->select_replace_content && xml_node_kind(xml_node_parent(node)) == XML_DOM_DOCUMENT)
+    {
+        if (num_elements != 1) return "the root element can only be replaced by one element";
+        for (XMQNode *c = xml_node_first_child(xml_dom_document(xmq_get_dom(result))); c; c = xml_node_next(c))
+        {
+            if (xml_node_kind(c) == XML_DOM_TEXT || xml_node_kind(c) == XML_DOM_CDATA ||
+                xml_node_kind(c) == XML_DOM_ENTITY_REF) return "the root element cannot be replaced by text";
+        }
+    }
+    return NULL;
+}
+
+/** Put copies of the result into the document: in place of the element, in place of its
+    content, or with --unwrap the children of the generated root in place of its content. */
+static void cli_apply_select_result(XMQCliCommand *command, XmlDom *dom, XMQNode *node, XMQDoc *result)
+{
+    XMQNode *from = xml_dom_document(xmq_get_dom(result));
+    if (command->select_unwrap)
+    {
+        XMQNode *root = NULL;
+        size_t num_elements = 0;
+        cli_result_nodes(result, &root, &num_elements);
+        from = root;
+    }
+    if (command->select_replace_content)
+    {
+        while (xml_node_first_child(node)) xml_node_free(xml_node_first_child(node));
+    }
+    for (XMQNode *c = xml_node_first_child(from); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_DTD) continue;
+        XMQNode *copy = xml_node_copy(dom, c, true);
+        if (command->select_replace_content) xml_node_add_child(node, copy);
+        else xml_node_add_prev_sibling(node, copy);
+        if (xml_node_kind(copy) == XML_DOM_ELEMENT) xml_node_reconcile_ns(copy);
+    }
+    if (!command->select_replace_content) xml_node_free(node);
+}
+
+/** The text of a failed parse: the error of the document, or the info of an ixml failure. */
+static char *cli_parse_failure(XMQDoc *doq)
+{
+    const char *e = xmqDocError(doq);
+    if (e && *e)
+    {
+        char *m = strdup(e);
+        size_t len = strlen(m);
+        while (len > 0 && m[len-1] == '\n') m[--len] = 0;
+        return m;
+    }
+    XMQNode *info = xmqGetNode(doq, "/*/info");
+    if (info) return xml_node_string_value(info);
+    return strdup("the text could not be parsed");
+}
+
+/** The name of a selected element for a message, with its line when it is known, eg house (line 3). */
+static const char *cli_node_where(XMQNode *node, char *buf, size_t size)
+{
+    int line = xml_node_line(node);
+    if (line > 0) snprintf(buf, size, "%s (line %d)", xml_node_name(node), line);
+    else snprintf(buf, size, "%s", xml_node_name(node));
+    return buf;
+}
+
+/** :parse --select=XPATH parses the text of every selected element on its own, with the
+    parser of the command. All texts are parsed before the document is changed, so with
+    --on-error=fail (the default) a failure leaves the document as it was. */
+bool cmd_parse_select(XMQCliCommand *command)
+{
+    XMQDoc *doq = command->env->doc;
+    if (!doq)
+    {
+        fprintf(stderr, "xmq: :parse --select needs a document\n");
+        return false;
+    }
+    XmlDom *dom = xmq_get_dom(doq);
+    // The document still comes from its load, env->load is not changed.
+    verbose_("xmq=", "parse the text of %s", command->select_xpath);
+
+    XmlXPathResult *objects = cli_xpath(command, doq, command->select_xpath);
+    if (!objects) return false;
+    if (xml_xpath_result_type(objects) != XML_XPATH_NODESET)
+    {
+        fprintf(stderr, "xmq: :parse --select=%s does not select elements\n", command->select_xpath);
+        xml_xpath_result_free(objects);
+        return false;
+    }
+
+    size_t size = xml_xpath_result_size(objects);
+    CliSelectParse *parses = (CliSelectParse*)calloc(size ? size : 1, sizeof(CliSelectParse));
+    static int selected_marker;
+
+    // Only elements, and no element inside another selected element.
+    bool ok = true;
+    for (size_t i = 0; i < size && ok; i++)
+    {
+        XMQNode *n = xml_xpath_result_node(objects, i);
+        if (xml_node_kind(n) != XML_DOM_ELEMENT)
+        {
+            fprintf(stderr, "xmq: :parse --select=%s selects a node that is not an element\n", command->select_xpath);
+            ok = false;
+        }
+        parses[i].node = n;
+        xml_node_set_user_data(n, &selected_marker);
+    }
+    for (size_t i = 0; i < size && ok; i++)
+    {
+        for (XMQNode *p = xml_node_parent(parses[i].node); p; p = xml_node_parent(p))
+        {
+            if (xml_node_user_data(p) == &selected_marker)
+            {
+                char where[256];
+                fprintf(stderr, "xmq: :parse --select=%s selects %s inside another selected element\n",
+                        command->select_xpath, cli_node_where(parses[i].node, where, sizeof(where)));
+                ok = false;
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < size; i++) if (parses[i].node) xml_node_set_user_data(parses[i].node, NULL);
+    xml_xpath_result_free(objects);
+
+    // Parse every text before anything is changed.
+    if (ok && command->ixml_source) prepare_ixml_grammar(command);
+    size_t num_failed = 0;
+    for (size_t i = 0; i < size && ok; i++)
+    {
+        char *text = xml_node_string_value(parses[i].node);
+        XMQDoc *result = cli_new_doc();
+        xmqSetDocSourceName(result, xml_node_name(parses[i].node));
+        bool parsed;
+        if (command->ixml_source)
+        {
+            parsed = xmqParseBufferWithIXML(result, text, text+strlen(text), command->ixml_grammar,
+                                            ixml_parse_flags(command)) == XMQ_OK;
+        }
+        else
+        {
+            parsed = xmqParseBufferWithType(result, text, text+strlen(text), command->implicit_root,
+                                            command->in_format, command->flags) == XMQ_OK;
+        }
+        free(text);
+        if (!parsed)
+        {
+            parses[i].error = cli_parse_failure(result);
+            xmqFreeDoc(result);
+            num_failed++;
+            continue;
+        }
+        const char *why = cli_check_select_result(command, parses[i].node, result);
+        if (why)
+        {
+            parses[i].error = strdup(why);
+            xmqFreeDoc(result);
+            num_failed++;
+            continue;
+        }
+        parses[i].result = result;
+    }
+
+    // Report the failures, with fail nothing is changed.
+    for (size_t i = 0; i < size && ok; i++)
+    {
+        if (!parses[i].error) continue;
+        const char *what = command->select_on_error == 1 ? "kept" : command->select_on_error == 2 ? "removed" : "failed";
+        char where[256];
+        fprintf(stderr, "xmq: :parse --select %s %s: %s\n", what,
+                cli_node_where(parses[i].node, where, sizeof(where)), parses[i].error);
+    }
+    if (num_failed > 0 && command->select_on_error == 0) ok = false;
+
+    for (size_t i = 0; i < size; i++)
+    {
+        if (ok)
+        {
+            if (parses[i].result) cli_apply_select_result(command, dom, parses[i].node, parses[i].result);
+            else if (command->select_on_error == 2) xml_node_free(parses[i].node);
+        }
+        if (parses[i].result) xmqFreeDoc(parses[i].result);
+        free(parses[i].error);
+    }
+    free(parses);
+    verbose_("xmq=", "parsed the text of %zu elements, %zu failed", size, num_failed);
+    return ok;
 }
 
 int replace_xpath_content(XMQCliCommand *command, XMQDoc *doq, const char *xpath, const char *content)
@@ -6442,6 +6768,11 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             }
             has_content = true;
         }
+        if (cli_is_select_option(o->name))
+        {
+            fprintf(stderr, "xmq: %s can only be given to a later :parse\n", shown);
+            goto fail;
+        }
         if (!first_parse_option) first_parse_option = shown;
         cli_add_part(&parse.parts, &parse.num_parts, &parse.parts_cap, false, o->name, value);
     }
@@ -6540,6 +6871,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         c->resource = resource;
         size_t nargs = 0;
         size_t num_content = 0;
+        CliSelectOptions sel = {};
         parts = cli_children(doq, n);
         for (size_t j = 0; j < parts.n; j++)
         {
@@ -6576,6 +6908,32 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             }
             if (!cli_check_value(o, shown, value)) goto fail;
             if (is_parse && !strcmp(o->name, "content")) num_content++;
+            if (is_parse && cli_is_select_option(o->name))
+            {
+                if (!later_parse)
+                {
+                    fprintf(stderr, "xmq: %s can only be given to a later :parse\n", shown);
+                    goto fail;
+                }
+                if (!strcmp(o->name, "select")) sel.select = true;
+                else if (!strcmp(o->name, "replace")) sel.replace = true;
+                else if (!strcmp(o->name, "replace-content")) sel.replace_content = true;
+                else if (!strcmp(o->name, "unwrap")) sel.unwrap = true;
+                else if (!strcmp(o->name, "on-error"))
+                {
+                    if (strcmp(value, "fail") && strcmp(value, "keep") && strcmp(value, "remove"))
+                    {
+                        fprintf(stderr, "xmq: --on-error takes fail, keep or remove, got %s\n", value);
+                        goto fail;
+                    }
+                    sel.on_error = true;
+                }
+            }
+            if (is_parse && (!strcmp(o->name, "lines") || !strcmp(o->name, "ixml-engine") ||
+                             !strcmp(o->name, "complete") || !strcmp(o->name, "traceixml")))
+            {
+                sel.other = o->name;
+            }
             if (later_parse && !strcmp(o->name, "lines"))
             {
                 fprintf(stderr, "xmq: --lines can only be given to the first parse\n");
@@ -6585,6 +6943,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         }
         free(parts.nodes);
         parts.nodes = NULL;
+        if (is_parse && !cli_check_select_options(&sel, num_content + nargs)) goto fail;
         if (is_parse && num_content + nargs > 1)
         {
             fprintf(stderr, "xmq: :parse takes one input, a file, - or --content\n");

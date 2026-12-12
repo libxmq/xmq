@@ -31,6 +31,7 @@ import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlSave;
 import org.libxmq.imp.xml.XmlText;
 import org.libxmq.imp.xml.XmlTrim;
+import static org.libxmq.imp.xml.XmlDomApi.*;
 
 /**
  * The xmqj command line, parsed with the grammar library/xmq-utils/xmqcli.ixml
@@ -96,6 +97,10 @@ final class Cli
     boolean ixml_fail_silent;
     // --ixml-recover: recover from a failed parse with the %error rules of the grammar.
     boolean ixml_recover;
+    String select_xpath;              // :parse --select=XPATH parses the text of these elements.
+    boolean select_replace_content;   // --replace-content, else the result replaces the whole element.
+    boolean select_unwrap;            // --unwrap, the children of the generated root replace the content.
+    int select_on_error;              // --on-error=fail (0), keep (1) or remove (2).
     boolean check_cli;       // --check-cli, stop after the command line is checked and prepared.
     /** --default-element-namespace=URI, null when not given (D95, D96). */
     String default_element_namespace;
@@ -328,6 +333,11 @@ final class Cli
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "ixml-recover" -> ixml_recover = true;
+        case "select" -> select_xpath = value;
+        case "replace" -> select_replace_content = false;
+        case "replace-content" -> select_replace_content = true;
+        case "unwrap" -> select_unwrap = true;
+        case "on-error" -> select_on_error = value.equals("keep") ? 1 : value.equals("remove") ? 2 : 0;
         case "traceixml" -> {
             if (value == null) throw fail("xmq: --traceixml needs a file name, eg --traceixml=trace.xmq");
             ixml_trace_file = value;
@@ -798,6 +808,11 @@ final class Cli
             switch (c.name)
             {
             case "parse" -> {
+                if (c.parse.select_xpath != null)
+                {
+                    if (!parseSelect(doc, c.parse)) throw new Exit(1);
+                    continue;
+                }
                 doc = c.parse.parseNow();
                 if (c.parse.ixml_failed) ixml_failed = true;
                 if (doc == null) throw new Exit(1);
@@ -969,6 +984,241 @@ final class Cli
             System.err.print(XMQ.printException(e));
             return null;
         }
+    }
+
+    // ------------------------------------------------------------ parse --select
+
+    /** The parse of the text of one element selected by :parse --select. */
+    static class SelectParse
+    {
+        XmlNode node;        // The selected element.
+        XmlDocument result;  // The parsed text, null if the parse failed.
+        String error;        // Why the parse failed, or why the result cannot replace the element.
+    }
+
+    /** The nodes of a parse result that are put into the document: the children of the
+     *  document node, without a doctype. Returns {the number of nodes, the number of elements}. */
+    static int[] resultNodes(XmlDocument result, XmlNode[] first_element)
+    {
+        int n = 0, num_elements = 0;
+        first_element[0] = null;
+        for (XmlNode c = nodeFirstChild(result); c != null; c = nodeNext(c))
+        {
+            if (nodeKind(c) == DTD) continue;
+            if (nodeKind(c) == ELEMENT)
+            {
+                if (first_element[0] == null) first_element[0] = c;
+                num_elements++;
+            }
+            n++;
+        }
+        return new int[] { n, num_elements };
+    }
+
+    /** Why the parse result cannot replace the element (or its content), null if it can. */
+    static String checkSelectResult(Cli p, XmlNode node, XmlDocument result)
+    {
+        XmlNode[] root = new XmlNode[1];
+        int[] num = resultNodes(result, root);
+        if (p.select_unwrap)
+        {
+            if (num[1] != 1 || num[0] != 1) return "--unwrap needs exactly one generated root element";
+            if (nodeFirstAttr(root[0]) != null) return "--unwrap would lose the attributes of the generated root";
+            return null;
+        }
+        if (!p.select_replace_content && nodeKind(nodeParent(node)) == DOCUMENT)
+        {
+            if (num[1] != 1) return "the root element can only be replaced by one element";
+            for (XmlNode c = nodeFirstChild(result); c != null; c = nodeNext(c))
+            {
+                int k = nodeKind(c);
+                if (k == TEXT || k == CDATA || k == ENTITY_REF)
+                {
+                    return "the root element cannot be replaced by text";
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Put copies of the result into the document: in place of the element, in place of its
+     *  content, or with --unwrap the children of the generated root in place of its content. */
+    static void applySelectResult(Cli p, XmlDocument doc, XmlNode node, XmlDocument result)
+    {
+        XmlNode from = result;
+        if (p.select_unwrap)
+        {
+            XmlNode[] root = new XmlNode[1];
+            resultNodes(result, root);
+            from = root[0];
+        }
+        if (p.select_replace_content)
+        {
+            while (nodeFirstChild(node) != null) nodeFree(nodeFirstChild(node));
+        }
+        for (XmlNode c = nodeFirstChild(from); c != null; c = nodeNext(c))
+        {
+            if (nodeKind(c) == DTD) continue;
+            XmlNode copy = nodeCopy(doc, c, true);
+            if (p.select_replace_content) nodeAddChild(node, copy);
+            else nodeAddPrevSibling(node, copy);
+            if (nodeKind(copy) == ELEMENT) nodeReconcileNs(copy);
+        }
+        if (!p.select_replace_content) nodeFree(node);
+    }
+
+    /** The name of a selected element for a message, with its line when it is known. */
+    static String nodeWhere(XmlNode node)
+    {
+        int line = nodeLine(node);
+        return line > 0 ? nodeName(node) + " (line " + line + ")" : nodeName(node);
+    }
+
+    static String stripNewlines(String s)
+    {
+        int len = s.length();
+        while (len > 0 && s.charAt(len - 1) == '\n') len--;
+        return s.substring(0, len);
+    }
+
+    /** Parse the text of one selected element with the parser of p, the error is set on failure. */
+    static void parseSelected(Cli p, IXMLAnalyzer ixml, SelectParse sp)
+    {
+        String text = nodeStringValue(sp.node);
+        String source = nodeName(sp.node);
+        if (ixml != null)
+        {
+            XmlDocument d = ixml.parseInputOrFailure(text, false);
+            if (IXMLAnalyzer.isFailure(d))
+            {
+                XmlNode info = null;
+                for (XmlNode c = nodeFirstChild(d.rootElement()); c != null; c = nodeNext(c))
+                {
+                    if (nodeKind(c) == ELEMENT && nodeName(c).equals("info")) { info = c; break; }
+                }
+                sp.error = info != null ? nodeStringValue(info) : "the text could not be parsed";
+                return;
+            }
+            sp.result = d;
+            return;
+        }
+        if ("text".equals(p.in_format))
+        {
+            XmlDocument d = new XmlDocument();
+            d.appendRaw(new XmlText(text));
+            sp.result = d;
+            return;
+        }
+        try
+        {
+            sp.result = Main.load(text, null, source, p.trim_none, p.no_merge, p.in_format);
+            if (sp.result != null && p.trim_heuristic) XmlTrim.trimWhitespace(sp.result);
+            if (sp.result == null) sp.error = "the text could not be parsed";
+        }
+        catch (ParseException e)
+        {
+            sp.error = stripNewlines(XMQ.printException(e));
+        }
+    }
+
+    /** :parse --select=XPATH parses the text of every selected element on its own, like
+     *  cmd_parse_select in xmq-cli.c. All texts are parsed before the document is changed, so
+     *  with --on-error=fail (the default) a failure leaves the document as it was. */
+    boolean parseSelect(XmlDocument doc, Cli p) throws Exit
+    {
+        Object r;
+        try
+        {
+            r = compileXPath(doc, p.select_xpath).evaluate(doc, null);
+        }
+        catch (XPathException e)
+        {
+            throw fail("xmq: bad xpath " + p.select_xpath + ": " + e.getMessage());
+        }
+        if (!(r instanceof List<?> list))
+        {
+            System.err.print("xmq: :parse --select=" + p.select_xpath + " does not select elements\n");
+            return false;
+        }
+        List<SelectParse> parses = new ArrayList<>();
+        Object selected_marker = new Object();
+        boolean ok = true;
+        for (Object o : list)
+        {
+            SelectParse sp = new SelectParse();
+            sp.node = (XmlNode)o;
+            parses.add(sp);
+            if (!ok) continue;
+            if (nodeKind(sp.node) != ELEMENT)
+            {
+                System.err.print("xmq: :parse --select=" + p.select_xpath + " selects a node that is not an element\n");
+                ok = false;
+            }
+            nodeSetUserData(sp.node, selected_marker);
+        }
+        for (int i = 0; i < parses.size() && ok; i++)
+        {
+            for (XmlNode q = nodeParent(parses.get(i).node); q != null; q = nodeParent(q))
+            {
+                if (nodeUserData(q) == selected_marker)
+                {
+                    System.err.print("xmq: :parse --select=" + p.select_xpath + " selects " + nodeWhere(parses.get(i).node)
+                                     + " inside another selected element\n");
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        for (SelectParse sp : parses) if (nodeUserData(sp.node) == selected_marker) nodeSetUserData(sp.node, null);
+
+        // Parse every text before anything is changed.
+        IXMLAnalyzer ixml = null;
+        if (ok && p.ixml_source != null)
+        {
+            try
+            {
+                ixml = IXMLAnalyzer.compileParser(p.ixml_source);
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
+            }
+        }
+        int num_failed = 0;
+        for (int i = 0; i < parses.size() && ok; i++)
+        {
+            SelectParse sp = parses.get(i);
+            parseSelected(p, ixml, sp);
+            if (sp.error == null)
+            {
+                String why = checkSelectResult(p, sp.node, sp.result);
+                if (why != null)
+                {
+                    sp.error = why;
+                    sp.result = null;
+                }
+            }
+            if (sp.error != null) num_failed++;
+        }
+
+        // Report the failures, with fail nothing is changed.
+        for (int i = 0; i < parses.size() && ok; i++)
+        {
+            SelectParse sp = parses.get(i);
+            if (sp.error == null) continue;
+            String what = p.select_on_error == 1 ? "kept" : p.select_on_error == 2 ? "removed" : "failed";
+            System.err.print("xmq: :parse --select " + what + " " + nodeWhere(sp.node) + ": " + sp.error + "\n");
+        }
+        if (num_failed > 0 && p.select_on_error == 0) ok = false;
+        if (ok)
+        {
+            for (SelectParse sp : parses)
+            {
+                if (sp.result != null) applySelectResult(p, doc, sp.node, sp.result);
+                else if (p.select_on_error == 2) nodeFree(sp.node);
+            }
+        }
+        return ok;
     }
 
     // ------------------------------------------------------------ validate

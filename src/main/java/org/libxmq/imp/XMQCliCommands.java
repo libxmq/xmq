@@ -42,6 +42,11 @@ final class XMQCliCommands
         new Option("root", null, null, "NAME", false, "Put the content inside this root element."),
         new Option("lines", null, null, null, false, "Parse every line of the input as a separate document."),
         new Option("no-merge", "nomerge", null, null, false, "Do not merge consecutive text and entity nodes."),
+        new Option("select", null, null, "XPATH", false, "Parse the text of the selected elements, not a file (only :parse)."),
+        new Option("replace", null, null, null, false, "The result replaces the selected element, the default."),
+        new Option("replace-content", null, null, null, false, "The result replaces the content of the selected element."),
+        new Option("unwrap", null, null, null, false, "With --replace-content: use the children of the generated root."),
+        new Option("on-error", null, null, "MODE", false, "When the text of an element cannot be parsed: fail, keep or remove."),
         new Option("xmq", "htmq", null, null, false, "The input is xmq."),
         new Option("xml", null, null, null, false, "The input is xml."),
         new Option("html", null, null, null, false, "The input is html."),
@@ -85,7 +90,7 @@ final class XMQCliCommands
             new Option[] {
             }),
         new Command("parse", null, "parse", false, false, false, "Parse a file, stdin (-) or --content, the result replaces the document.",
-            "Parse the file, stdin (-) or the content, the result replaces the document. Without a\nfile or content stdin is parsed. The options are those before the first command, eg\n--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\nbe given to the first parse.\nExample: xmq :parse --trim=none --xml page.xml :select //a",
+            "Parse the file, stdin (-) or the content, the result replaces the document. Without a\nfile or content stdin is parsed. The options are those before the first command, eg\n--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\nbe given to the first parse.\nExample: xmq :parse --trim=none --xml page.xml :select //a\n\nWith --select=XPATH the text of every selected element is parsed instead, each on its\nown, and the result replaces the element (--replace, the default) or its content\n(--replace-content, with --unwrap the children of the generated root). The elements\nare selected once and must not contain each other. --on-error says what happens\nwhen the text of an element cannot be parsed: fail (the default, nothing changes),\nkeep the element as it is, or remove it.\nExample: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content",
             new Argument[] { new Argument("file", "file", true), },
             new Option[] {
             }),
@@ -420,7 +425,7 @@ final class XMQCliCommands
 
     /** The registry as written, the document of :commands. */
     static final String REGISTRY =
-        "/* v1c The commands of the xmq command line.\n"
+        "/* v1d The commands of the xmq command line.\n"
         + "   Fredrik Öhrström (c) 2026 spdx: MIT\n"
         + "\n"
         + "   The grammar xmqcli.ixml knows no command names, this registry does. xmqj\n"
@@ -472,6 +477,11 @@ final class XMQCliCommands
         + "        option(name=root value=NAME help='Put the content inside this root element.')\n"
         + "        option(name=lines help='Parse every line of the input as a separate document.')\n"
         + "        option(name=no-merge alias=nomerge help='Do not merge consecutive text and entity nodes.')\n"
+        + "        option(name=select value=XPATH help='Parse the text of the selected elements, not a file (only :parse).')\n"
+        + "        option(name=replace help='The result replaces the selected element, the default.')\n"
+        + "        option(name=replace-content help='The result replaces the content of the selected element.')\n"
+        + "        option(name=unwrap help='With --replace-content: use the children of the generated root.')\n"
+        + "        option(name=on-error value=MODE help='When the text of an element cannot be parsed: fail, keep or remove.')\n"
         + "        option(name=xmq alias=htmq help='The input is xmq.')\n"
         + "        option(name=xml help='The input is xml.')\n"
         + "        option(name=html help='The input is html.')\n"
@@ -525,7 +535,15 @@ final class XMQCliCommands
         + "                  file or content stdin is parsed. The options are those before the first command, eg\n"
         + "                  --trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\n"
         + "                  be given to the first parse.\n"
-        + "                  Example: xmq :parse --trim=none --xml page.xml :select //a'''\n"
+        + "                  Example: xmq :parse --trim=none --xml page.xml :select //a\n"
+        + "\n"
+        + "                  With --select=XPATH the text of every selected element is parsed instead, each on its\n"
+        + "                  own, and the result replaces the element (--replace, the default) or its content\n"
+        + "                  (--replace-content, with --unwrap the children of the generated root). The elements\n"
+        + "                  are selected once and must not contain each other. --on-error says what happens\n"
+        + "                  when the text of an element cannot be parsed: fail (the default, nothing changes),\n"
+        + "                  keep the element as it is, or remove it.\n"
+        + "                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content'''\n"
         + "        argument(name=file type=file optional=true)\n"
         + "    }\n"
         + "    command(name=commands category=parse help='Parse this registry of the commands, it replaces the document.') {\n"
