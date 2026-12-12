@@ -1,0 +1,28 @@
+// A line comment
+/* A comment */
+/** A comment with */* two parts **/
+//* A comment with a /* inside *//
+!DOCTYPE = html
+?xml-stylesheet = 'href="s.xsl"'
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns     = http://x
+               xmlns:p   = http://p)
+{
+    xsl:template(match = /)
+    {
+        html {
+            a(href = 'https://libxmq.org'
+              p:x  = ('a' &#10; 'b')) = 'Click'
+            br
+            title = Hello
+            p:q = 3
+            text = ( 'a' &amp; "it's" )
+            ''' A quote with 'quotes' and '' '''
+            &nbsp;
+            &#10;
+            empty = ''
+            <b>embedded <i>xml</i></b>
+        }
+    }
+}

@@ -1,0 +1,157 @@
+{ v1a Find the syntax elements of xmq, for syntax highlighting.
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  Like core/xmq.ixml, but every character of the source is kept, so the text of the
+  parse is the source. Whitespace and the = ( ) { } of the structure are plain text,
+  the rest is marked up with the names of the colors of xmq :render-html:
+
+    tag        an element name, eg html in html { }, br and a in a(href=x) = t
+    key        an element name with a value and no attributes, eg title in title = Hi,
+               also !DOCTYPE and ?pi
+    value      the value of a key, a quote with its quote chars and a text
+    attr       an attribute name
+    attrvalue  an attribute value
+    entity     an entity &amp; or &#10;, and the parentheses of a compound value
+               ( 'a' &#10; 'b' )
+    ns         the namespace prefix of a name, eg xsl in xsl:template
+    nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+    nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
+    comment    // to the end of the line, and /* */, //* *// etc with their parts
+    punct      the = { } of the structure and the ( ) of the attributes
+    xmq:error  text that could not be parsed, skipped by %error recovery (with
+               --ixml-recover), eg an unterminated quote
+
+  Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
+  The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
+  that the prefix is bound to. An embedded xml fragment is a value. Render it with
+  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+    xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text }
+
+xmq = ws, (-node, ws)*.
+
+-node = element | quote>value | entity | comment | doctype | pi | xml>value | %error.
+
+{ An element without a value, with optional attributes and an optional body, or an
+  element with a value: a key, or a tag when it has attributes. }
+-element = kname, ws, eq, ws, -value
+         | tname, ws, attributes, (ws, eq, ws, -value | ws, children)?
+         | tname, (ws, children)?.
+-children = open>punct, ws, (-node, ws)*, close>punct.
+open = '{'.
+close = '}'.
+eq>punct = '='.
+
+-tname = xslns>ns, ':', local>nsxsl | ns, ':', local>tag | plain>tag.
+-kname = xslns>ns, ':', local>nsxsl | ns, ':', local>key | plain>key.
+
+{ A name is a namespace prefix and a local name after a colon, which may contain more
+  colons, or a plain name without a colon. }
+ns = !'xsl:', ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !nschar.
+xslns = 'xsl'.
+local = ['a'-'z'; 'A'-'Z'; '_'], -namechar*, !namechar.
+plain = ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !namechar.
+-nschar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; '#'].
+-namechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
+
+-attributes = aopen>punct, ws, (-attr, ws)*, aclose>punct.
+aopen = '('.
+aclose = ')'.
+-attr = aname, (ws, eq, ws, -avalue)?.
+-aname = nsdecl, ':', xslns>nsxsl, !namechar
+       | nsdecl, ':', !xslname, plain>ns
+       | nsdecl, !namechar
+       | xslns>ns, ':', local>attr
+       | !'xmlns:', ns, ':', local>attr
+       | !xmlnsname, plain>attr.
+nsdecl = 'xmlns'.
+{ The names xsl and xmlns, followed by a char that ends a name. }
+-xslname = 'xsl', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
+-xmlnsname = 'xmlns', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; '#'].
+
+-value = text>value | quote>value | entity | compound.
+-avalue = text>attrvalue | quote>attrvalue | entity | acompound.
+-compound = copen>entity, ws, ((quote>value | entity), ws)*, cclose>entity.
+-acompound = copen>entity, ws, ((quote>attrvalue | entity), ws)*, cclose>entity.
+copen = '('.
+cclose = ')'.
+
+{ A text value runs to whitespace or one of ( ) { } ' ". It cannot start with
+  & = < // or /*. }
+text = !'//', !'/*', ~['&'; '='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
+       safe*, !safe.
+-safe = ~[' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'].
+
+{ An entity &name; or &#10; The ; can be left out if the name is only lower case hex digits. }
+entity = '&', -namechar*, ';'
+       | '&', ['0'-'9'; 'a'-'f']+, !namechar, !';'.
+
+{ A quote starts and ends with the same number of quote chars ' or " (two is
+  the empty quote). Inside, runs of fewer quote chars are content. }
+quote = sq | dq.
+-sq = "''", !"'"
+    | sq1 | sq3 | sq4 | sq5 | sq6 | sq7 | sq8 | sq9.
+-sq1 = "'", !"'", (~["'"])*, "'", !"'".
+-sq3 = "'''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"])*, "'''", !"'".
+-sq4 = "''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"])*, "''''", !"'".
+-sq5 = "'''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"])*, "'''''", !"'".
+-sq6 = "''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"])*, "''''''", !"'".
+-sq7 = "'''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"])*, "'''''''", !"'".
+-sq8 = "''''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"] | "'''''''", ~["'"])*, "''''''''", !"'".
+-sq9 = "'''''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"] | "'''''''", ~["'"] | "''''''''", ~["'"])*, "'''''''''", !"'".
+-dq = '""', !'"'
+    | dq1 | dq3 | dq4 | dq5 | dq6 | dq7 | dq8 | dq9.
+-dq1 = '"', !'"', (~['"'])*, '"', !'"'.
+-dq3 = '"""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'])*, '"""', !'"'.
+-dq4 = '""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'])*, '""""', !'"'.
+-dq5 = '"""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'])*, '"""""', !'"'.
+-dq6 = '""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'])*, '""""""', !'"'.
+-dq7 = '"""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'])*, '"""""""', !'"'.
+-dq8 = '""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'])*, '""""""""', !'"'.
+-dq9 = '"""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'] | '""""""""', ~['"'])*, '"""""""""', !'"'.
+
+{ A comment // to the end of the line (the newline is not part of it), or /* */ with
+  any number of slashes, //* *// etc, where */* continues the comment with a new part. }
+comment = '//', lcrest, !~[#a]
+        | c1 | c2 | c3 | c4 | c5 | c6.
+-lcrest = '/', lcrest | !['/*'], ~[#a]*.
+-c1 = '/*', p1, '*/', ('*', p1, '*/')*, !'/'.
+-p1 = (~['*'] | '*', !'/')*.
+-c2 = '//*', p2, '*//', ('*', p2, '*//')*, !'/'.
+-p2 = (~['*'] | '*', !'//')*.
+-c3 = '///*', p3, '*///', ('*', p3, '*///')*, !'/'.
+-p3 = (~['*'] | '*', !'///')*.
+-c4 = '////*', p4, '*////', ('*', p4, '*////')*, !'/'.
+-p4 = (~['*'] | '*', !'////')*.
+-c5 = '/////*', p5, '*/////', ('*', p5, '*/////')*, !'/'.
+-p5 = (~['*'] | '*', !'/////')*.
+-c6 = '//////*', p6, '*//////', ('*', p6, '*//////')*, !'/'.
+-p6 = (~['*'] | '*', !'//////')*.
+
+{ The !DOCTYPE and processing instructions ?name = value }
+-doctype = doctypename>key, ws, eq, ws, -value.
+doctypename = '!DOCTYPE'.
+-pi = piname>key, ws, eq, ws, -value.
+piname = '?', -namechar+, !namechar.
+
+{ An embedded xml fragment. Comments, processing instructions (the xml declaration too)
+  and a doctype may come before its element. }
+xml = (xprolog, xs)*, xelement.
+-xprolog = xcomment | xpi | xdoctype.
+-xdoctype = '<!DOCTYPE', ~['>'; '[']*, ('[', ~[']']*, ']', xs)?, '>'.
+-xelement = '<', xname, xattr*, xs, ('/>' | '>', xcontent*, '</', xname, xs, '>').
+-xattr = xs, xname, xs, '=', xs, ('"', ~['"']*, '"' | "'", ~["'"]*, "'").
+-xcontent = ~['<']+, !~['<'] | xelement | xcomment | xcdata | xpi.
+-xcomment = '<!--', (~['-'] | '-', ~['-'])*, '-->'.
+-xcdata = '<![CDATA[', (~[']'] | ']', ~[']'] | ']]', ~['>'])*, ']]>'.
+-xpi = '<?', (~['?'] | '?', ~['>'])*, '?>'.
+-xname = ['a'-'z'; 'A'-'Z'; '_'; ':'], xnamechar*, !xnamechar.
+-xnamechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'].
+-xs = xschar*, !xschar.
+-xschar = [' '; #9; #a; #d].
+
+{ Whitespace between tokens is greedy. A tab is not xmq whitespace. }
+-ws = (wsstart, wschar*)?, !wsstart.
+-wsstart = [' '; #a; #d].
+-wschar = [' '; #a; #d; #a0; #2000-#2003].

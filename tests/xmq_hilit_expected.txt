@@ -1,0 +1,16 @@
+# The files where lang/xmq-hilit differs from xmq :render-html, see tests/test_xmq_hilit.sh.
+# One file per line, after a comment with the reason. The test fails when a listed file is SAME.
+
+# :render-html prints an unclosed <xmqQ> or <xmqEKV> for a multi-line quote whose last line
+# is only indentation, so the classes after it are wrong (see doc/TODO.md).
+library/lang/test-c++-hilit/test_1.xmq
+library/lang/test-c-hilit/test_1.xmq
+
+# :render-html prints the entity &_; as a quote (xmqQ), xmq parses it as an entity.
+fuzz_testcases/xmq/013_entities.xmq
+
+# :render-html colors some quotes of a compound attribute value as xmqQ, others as xmqAKV.
+fuzz_testcases/xmq/015_attr_value_quotes.xmq
+
+# An html document: :render-html shows xmlns as a plain attribute, the grammar cannot know.
+fuzz_testcases/xmq/seed.xmq

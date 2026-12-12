@@ -1,0 +1,170 @@
+xmq {
+    comment = '// A line comment'
+    &#10;
+    comment = '/* A comment */'
+    &#10;
+    comment = '/** A comment with */* two parts **/'
+    &#10;
+    comment = '//* A comment with a /* inside *//'
+    &#10;
+    key = !DOCTYPE
+    ' '
+    punct = '='
+    ' '
+    value = html
+    &#10;
+    key = ?xml-stylesheet
+    ' '
+    punct = '='
+    ' '
+    value = """'href="s.xsl"'"""
+    &#10;
+    ns = xsl
+    ':'
+    nsxsl = stylesheet
+    punct = '('
+    attr  = version
+    '   '
+    punct = '='
+    ' '
+    attrvalue = 1.0
+    &#10;
+    '               '
+    nsdecl = xmlns
+    ':'
+    nsxsl = xsl
+    ' '
+    punct = '='
+    ' '
+    attrvalue = http://www.w3.org/1999/XSL/Transform
+    &#10;
+    '               '
+    nsdecl = xmlns
+    '     '
+    punct = '='
+    ' '
+    attrvalue = http://x
+    &#10;
+    '               '
+    nsdecl = xmlns
+    ':'
+    ns = p
+    '   '
+    punct = '='
+    ' '
+    attrvalue = http://p
+    punct     = ')'
+    &#10;
+    punct = '{'
+    &#10;
+    '    '
+    ns = xsl
+    ':'
+    nsxsl = template
+    punct = '('
+    attr  = match
+    ' '
+    punct = '='
+    ' '
+    attrvalue = /
+    punct     = ')'
+    &#10;
+    '    '
+    punct = '{'
+    &#10;
+    '        '
+    tag = html
+    ' '
+    punct = '{'
+    &#10;
+    '            '
+    tag   = a
+    punct = '('
+    attr  = href
+    ' '
+    punct = '='
+    ' '
+    attrvalue = "'https://libxmq.org'"
+    &#10;
+    '              '
+    ns = p
+    ':'
+    attr = x
+    '  '
+    punct = '='
+    ' '
+    entity    = '('
+    attrvalue = "'a'"
+    ' '
+    entity = '&#10;'
+    ' '
+    attrvalue = "'b'"
+    entity    = ')'
+    punct     = ')'
+    ' '
+    punct = '='
+    ' '
+    value = "'Click'"
+    &#10;
+    '            '
+    tag = br
+    &#10;
+    '            '
+    key = title
+    ' '
+    punct = '='
+    ' '
+    value = Hello
+    &#10;
+    '            '
+    ns = p
+    ':'
+    key = q
+    ' '
+    punct = '='
+    ' '
+    value = 3
+    &#10;
+    '            '
+    key = text
+    ' '
+    punct = '='
+    ' '
+    entity = '('
+    ' '
+    value = "'a'"
+    ' '
+    entity = '&amp;'
+    ' '
+    value = '''"it's"'''
+    ' '
+    entity = ')'
+    &#10;
+    '            '
+    value = "''' A quote with 'quotes' and '' '''"
+    &#10;
+    '            '
+    entity = '&nbsp;'
+    &#10;
+    '            '
+    entity = '&#10;'
+    &#10;
+    '            '
+    key = empty
+    ' '
+    punct = '='
+    ' '
+    value = "''"
+    &#10;
+    '            '
+    value = '<b>embedded <i>xml</i></b>'
+    &#10;
+    '        '
+    punct = '}'
+    &#10;
+    '    '
+    punct = '}'
+    &#10;
+    punct = '}'
+    &#10;
+}

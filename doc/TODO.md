@@ -605,6 +605,40 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
 
+## :render-html: an unclosed tag and inconsistent classes
+
+A multi-line quote whose last line is only indentation gets an unclosed tag, so every class
+after it is wrong in a browser (C and Java):
+
+    printf "r {\n    '\n\n\n    '\n}\n" > q.xmq
+    xmq q.xmq :render-html --nostyle   # ...<xmqEKV>    <xmqEKV>'</xmqEKV></pre>
+
+Also the entity `&_;` is printed as a quote (xmqQ), and the quotes of a compound attribute
+value are xmqQ or xmqAKV, see `fuzz_testcases/xmq/015_attr_value_quotes.xmq`.
+`tests/xmq_hilit_expected.txt` lists the files where this shows.
+
+## :parse --select --unwrap refuses a recovered parse
+
+With `--ixml-recover` a parse that recovered with `%error` gets `ixml:state=recovered` on its
+root, and `--unwrap` refuses a root with attributes, so the block is kept as plain text:
+
+    printf '```xmq\na { b = 1\n```\n' > u.md
+    xmq ixml:lang/markdown u.md :parse --ixml=ixml:lang/xmq-hilit --ixml-recover \
+        --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+    # xmq: :parse --select kept code: --unwrap would lose the attributes of the generated root
+
+Decide whether --unwrap drops the ixml: attributes of the root (C and Java). Until then the
+FAQ build (scripts/build_web.sh) does not use --ixml-recover.
+
+## core/ixml2html does not accept %error
+
+`ixml2html.ixml` (v1c) knows the costs, renames and `!` of the xmq ixml extensions but not
+`%error` (`-%error`, `@%error`, `%error>bad`), so it rejects every grammar that uses it, eg
+library/lang/c-hilit.ixml and c.ixml. `core/ixmlnotcost.ixml` parses them.
+
+    printf 'p = a | %%error, ";".\na = "x".\n' > e.ixml
+    xmq ixml:core/ixml2html e.ixml :to-text   # ixml:1:9: syntax error
+
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the

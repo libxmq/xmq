@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-12T12:09:28Z)
+library(created = 2026-12-12T12:23:25Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -3888,6 +3888,114 @@ library(created = 2026-12-12T12:09:28Z)
 
                           xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
                           xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
+    file(path        = lang/xmq-hilit.ixml
+         size        = 8504
+         sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
+         mtime       = 2026-12-12T12:23:24Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
+         description = "Find the syntax elements of xmq, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Like core/xmq.ixml, but every character of the source is kept, so the text of the
+                        parse is the source. Whitespace and the = ( ) { } of the structure are plain text,
+                        the rest is marked up with the names of the colors of xmq :render-html:
+
+                          tag        an element name, eg html in html { }, br and a in a(href=x) = t
+                          key        an element name with a value and no attributes, eg title in title = Hi,
+                                     also !DOCTYPE and ?pi
+                          value      the value of a key, a quote with its quote chars and a text
+                          attr       an attribute name
+                          attrvalue  an attribute value
+                          entity     an entity &amp; or &#10;, and the parentheses of a compound value
+                                     ( 'a' &#10; 'b' )
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
+                          comment    // to the end of the line, and /* */, //* *// etc with their parts
+                          punct      the = { } of the structure and the ( ) of the attributes
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg an unterminated quote
+
+                        Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
+                        The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
+                        that the prefix is bound to. An embedded xml fragment is a value. Render it with
+                        lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
+    file(path        = lang/xmq-hilit_v1.ixml
+         size        = 8504
+         sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
+         mtime       = 2026-12-12T12:23:24Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
+         description = "Find the syntax elements of xmq, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Like core/xmq.ixml, but every character of the source is kept, so the text of the
+                        parse is the source. Whitespace and the = ( ) { } of the structure are plain text,
+                        the rest is marked up with the names of the colors of xmq :render-html:
+
+                          tag        an element name, eg html in html { }, br and a in a(href=x) = t
+                          key        an element name with a value and no attributes, eg title in title = Hi,
+                                     also !DOCTYPE and ?pi
+                          value      the value of a key, a quote with its quote chars and a text
+                          attr       an attribute name
+                          attrvalue  an attribute value
+                          entity     an entity &amp; or &#10;, and the parentheses of a compound value
+                                     ( 'a' &#10; 'b' )
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
+                          comment    // to the end of the line, and /* */, //* *// etc with their parts
+                          punct      the = { } of the structure and the ( ) of the attributes
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg an unterminated quote
+
+                        Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
+                        The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
+                        that the prefix is bound to. An embedded xml fragment is a value. Render it with
+                        lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
+    file(path        = lang/xmq-hilit_v1a.ixml
+         size        = 8504
+         sha256      = f225c284e5510645c0599a1d6bef8db6522d203d4adac3754eceeb7a742dbfc6
+         mtime       = 2026-12-12T12:23:24Z
+         version     = 1a
+         summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
+         description = "Find the syntax elements of xmq, for syntax highlighting.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        Like core/xmq.ixml, but every character of the source is kept, so the text of the
+                        parse is the source. Whitespace and the = ( ) { } of the structure are plain text,
+                        the rest is marked up with the names of the colors of xmq :render-html:
+
+                          tag        an element name, eg html in html { }, br and a in a(href=x) = t
+                          key        an element name with a value and no attributes, eg title in title = Hi,
+                                     also !DOCTYPE and ?pi
+                          value      the value of a key, a quote with its quote chars and a text
+                          attr       an attribute name
+                          attrvalue  an attribute value
+                          entity     an entity &amp; or &#10;, and the parentheses of a compound value
+                                     ( 'a' &#10; 'b' )
+                          ns         the namespace prefix of a name, eg xsl in xsl:template
+                          nsdecl     xmlns in xmlns=uri and xmlns:p=uri
+                          nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
+                          comment    // to the end of the line, and /* */, //* *// etc with their parts
+                          punct      the = { } of the structure and the ( ) of the attributes
+                          xmq:error  text that could not be parsed, skipped by %error recovery (with
+                                     --ixml-recover), eg an unterminated quote
+
+                        Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
+                        The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
+                        that the prefix is bound to. An embedded xml fragment is a value. Render it with
+                        lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                          xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+                          xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xpath31.ixml
          size        = 15487
          sha256      = a5086044886b8024e6cfd77611b91b2fec16a15d113a355da4bb4d9db0113700
