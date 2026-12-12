@@ -159,8 +159,8 @@ Test:
   testdiff            Native xml parts against the real libxml2/libxslt (>10 min).
   test_xmq_grammar    The xmq examples through library/core/xmq.ixml.
   test_xmq_hilit      library/lang/xmq-hilit.ixml against the colors of :render-html.
-  test_interactive_web  The web site in a headless Firefox, eg the colored editor of the
-                      ixml playground (needs make libxmq_wasm, firefox and node).
+  test_interactive_web  The web site in a headless Firefox, eg the colored editors of the
+                      text fields (needs make libxmq_wasm, firefox and node).
   test_examples       Build, run and compare the C and Java examples.
   test_library        The library tests with xmq, markup-blitz and kaffepot.
   test_generate_parser  Generated C and Java parsers vs the ixml engine (>2 min).

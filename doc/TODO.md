@@ -509,14 +509,20 @@ printf "foo = 'ab\nc = d.\n" > g.ixml; xmq ixml:lang/ixml-hilit g.ixml
   the word, so at the end it is both a primitive and a name.
 - **ixml-hilit** has two dynamic decisions (`xmqj analyze`), from the nested comments.
 
-## The colored editor of the playground: open points
+## The colored editor of the site: open points
 
-`web/resources/editor.js` colors grammar.ixml of the ixml playground. `make test_interactive_web`
-checks it in headless Firefox (typing, deleting, clicking, moving the selection, light and dark,
-tests/web/test_editor.mjs); Chrome and Safari are not checked, nor the arrow keys and the
-focus outline, which headless Firefox does not apply to a contenteditable. The other playgrounds and the live examples of the ixml tutorial
-(ixmlExamples in playground.js) still use plain textareas. A grammar of 9 KB takes about 140 ms
-to color in Firefox, so it is colored after a pause in the typing.
+Every text field of the site is an editor of `web/resources/editor.js`. `make
+test_interactive_web` checks them in headless Firefox (tests/web/test_editor.mjs and
+test_fields.mjs). Not checked:
+- Chrome and Safari.
+- The arrow keys, the focus outline, and the caret placed at the end on focus, since headless
+  Firefox fires no focus events.
+
+Other open points:
+- Detection: xmqDetectContentType takes yaml for xmq, so yaml with the select on detect is colored
+  as xmq.
+- Speed: a grammar of 9 KB takes about 140 ms to color in Firefox, so it is colored after a pause
+  in the typing.
 
 ## Speed up %error recovery
 

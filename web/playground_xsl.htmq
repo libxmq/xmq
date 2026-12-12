@@ -35,7 +35,6 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
-                    h2 = 'Transform with xslt'
                     div(class = demo)
                     {
                         div {
@@ -118,9 +117,14 @@ html(lang = en)
                             div(id = output) = ''
                         }
                     }
-                    script(type = module) = '''import { playground } from "./resources/playground.js";
-                                               
+                    script(type = module) = '''import { playground, hilitByType } from "./resources/playground.js";
+                                               import { colorEditor } from "./resources/editor.js";
+
                                                const $ = (id) => document.getElementById(id);
+                                               // The stylesheet is colored as the detected format (xslq or xslt),
+                                               // the input as the format of from, or the detected one.
+                                               colorEditor($("stylesheet"), hilitByType(null));
+                                               colorEditor($("input"), hilitByType($("from")));
                                                playground((r) => r.transform(r.parse($("input").value, $("from").value, "input"), $("stylesheet").value),
                                                           ["input", "from", "stylesheet"]);'''
                 }

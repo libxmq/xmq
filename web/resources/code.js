@@ -167,6 +167,14 @@ function siteInit()
     window.addEventListener("hashchange", siteOpenHash);
 }
 
+// Every search field becomes an editor of editor.js, with the block caret of the other
+// fields of the site. The import is relative to this script.
+document.addEventListener("DOMContentLoaded", () => {
+    const fields = document.querySelectorAll('input[type="search"]');
+    if (fields.length === 0) return;
+    import("./editor.js").then(m => fields.forEach(f => m.colorEditor(f, null)), () => {});
+});
+
 // Show only the elements matching selector that contain the text q, and print
 // "N of M noun" in the element with id countId.
 function siteFilter(selector, countId, noun, q)

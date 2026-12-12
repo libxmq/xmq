@@ -210,9 +210,12 @@ $XMQ web/ns.htmq \
 # from libxmq/ by resources/playground.js. Without the package the pages are still built
 # but cannot load, so warn.
 cp web/resources/playground.js build/web/resources
-# The ixml playground colors the grammar with ixml-hilit as you type (editor.js).
+# Every text field is an editor of editor.js, ixml grammars are colored with ixml-hilit,
+# xmq and htmq with xmq-hilit, xml and html with xml-hilit (hilitByType in playground.js).
 cp web/resources/editor.js build/web/resources
 cp library/lang/ixml-hilit.ixml build/web/resources/ixml-hilit.ixml
+cp library/lang/xmq-hilit.ixml build/web/resources/xmq-hilit.ixml
+cp library/lang/xml-hilit.ixml build/web/resources/xml-hilit.ixml
 for page in playground playground_convert playground_ixml playground_xsl
 do
     $XMQ web/$page.htmq \

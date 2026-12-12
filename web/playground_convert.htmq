@@ -35,7 +35,6 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
-                    h2 = 'Convert xml, html, json, yaml and xmq'
                     div(class = 'demo split')
                     {
                         button(id         = swap
@@ -93,9 +92,12 @@ html(lang = en)
                             div(id = output) = ''
                         }
                     }
-                    script(type = module) = '''import { playground } from "./resources/playground.js";
-                                               
+                    script(type = module) = '''import { playground, hilitByType } from "./resources/playground.js";
+                                               import { colorEditor } from "./resources/editor.js";
+
                                                const $ = (id) => document.getElementById(id);
+                                               // The input is colored as the format of from, or the detected one.
+                                               colorEditor($("input"), hilitByType($("from")));
                                                playground((r) => r.parse($("input").value, $("from").value, "input"), ["input", "from"]);'''
                 }
             }

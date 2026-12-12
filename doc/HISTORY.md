@@ -412,3 +412,8 @@ text without %error. Fixed a yaep tree builder assertion with costs and an empty
 grammar.ixml in the ixml playground is colored by ixml-hilit as you type and has a block caret
 (web/resources/editor.js, from the owner's BlockCaret prototype); a browser without plaintext-only
 contenteditable keeps the textarea.
+
+## 2026-12-12: every text field of the site is a colored editor
+
+The playgrounds, the ixml tutorial and the search fields use editor.js with its block caret;
+grammars and xmq, htmq, xml and html inputs are colored as you type (hilitByType in playground.js).

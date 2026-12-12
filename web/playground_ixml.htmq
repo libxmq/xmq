@@ -35,7 +35,6 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
-                    h2 = 'Parse any text with Invisible XML'
                     div(class = demo)
                     {
                         div {
@@ -85,10 +84,12 @@ html(lang = en)
                     }
                     script(type = module) = '''import { playground, hilit } from "./resources/playground.js";
                                                import { colorEditor } from "./resources/editor.js";
-                                               
+
                                                const $ = (id) => document.getElementById(id);
                                                // The grammar is colored by lang/ixml-hilit as you type, with a block caret.
                                                colorEditor($("grammar"), hilit("resources/ixml-hilit.ixml"));
+                                               // The input has no known format, it is not colored.
+                                               colorEditor($("input"), null);
                                                playground((r) => r.parseIXML($("input").value, $("grammar").value), ["input", "grammar"]);'''
                 }
             }

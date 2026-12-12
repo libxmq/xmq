@@ -1,14 +1,17 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 //
-// A source editor with syntax colors and a block caret, used by the ixml playground for
-// grammar.ixml. The text is typed into a contenteditable element whose own text and caret
-// are transparent. Under it a pre shows the same text with colors, and over it a box is
-// the caret. The colors come from a highlighter, eg one that parses the text with a
-// highlighting grammar (lang/ixml-hilit) of libxmq, see hilit in playground.js.
+// A source editor with syntax colors and a block caret, used for every text field of the
+// site: the textareas of the playgrounds and of the ixml tutorial, and the search fields
+// (an input element, edited as a single line). The text is typed into a contenteditable
+// element whose own text and caret are transparent. Under it a pre shows the same text
+// with colors, and over it a box is the caret. The colors come from a highlighter, eg one
+// that parses the text with a highlighting grammar of libxmq (lang/ixml-hilit), see hilit
+// and hilitByType in playground.js. Without a highlighter the text is not colored.
 //
-// The editor element takes over the id of the textarea and has a value property and input
-// events like it, so a page can use it like the textarea. A browser that does not support
-// contenteditable="plaintext-only" keeps the textarea.
+// The editor element takes over the id, the classes, the oninput handler and the
+// placeholder of the field and has a value property and input events like it, so a page
+// can use it like the field. A browser that does not support
+// contenteditable="plaintext-only" keeps the field.
 
 /** True when the browser supports contenteditable="plaintext-only". */
 function supportsPlaintextOnly()
@@ -102,37 +105,46 @@ function positionAt(code, off, atEnd)
 }
 
 /**
- * Replace the textarea with an editor that colors its text with the highlighter, an
- * object { color(text), ready }: color returns a node with the colored text (spans with
- * classes) or null when the text cannot be colored now, ready is a promise after which
- * color can color. Returns the editor element (or the textarea when it is kept).
+ * Replace the field, a textarea or an input (a single line), with an editor that colors
+ * its text with the highlighter, an object { color(text), ready, listen(fn) }: color
+ * returns a node with the colored text (spans with classes) or null when the text cannot
+ * be colored now, ready is a promise after which color can color, and the optional listen
+ * registers a function to call when the colors may have changed, eg when the format of
+ * the text was changed in a select. A highlighter of null leaves the text without colors.
+ * Returns the editor element (or the field when it is kept).
  */
-export function colorEditor(textarea, highlighter)
+export function colorEditor(field, highlighter)
 {
-    if (!supportsPlaintextOnly()) return textarea;
+    if (!supportsPlaintextOnly()) return field;
+    const single = field.tagName === "INPUT";
 
     const wrap = document.createElement("div");
-    wrap.className = "editor";
+    wrap.className = single ? "editor editor-single" : "editor";
     const pre = document.createElement("pre");
     pre.className = "editor-colors";
     pre.setAttribute("aria-hidden", "true");
     const code = document.createElement("code");
     pre.appendChild(code);
     const edit = document.createElement("div");
-    edit.className = "editor-text";
+    edit.className = ("editor-text " + field.className).trim();
     edit.contentEditable = "plaintext-only";
     edit.spellcheck = false;
     edit.setAttribute("role", "textbox");
-    edit.setAttribute("aria-multiline", "true");
-    if (textarea.getAttribute("aria-label")) edit.setAttribute("aria-label", textarea.getAttribute("aria-label"));
-    edit.id = textarea.id;
-    textarea.removeAttribute("id");
-    edit.textContent = textarea.value;
+    edit.setAttribute("aria-multiline", single ? "false" : "true");
+    if (field.getAttribute("aria-label")) edit.setAttribute("aria-label", field.getAttribute("aria-label"));
+    // The placeholder is shown by css while the editor is empty.
+    if (field.placeholder) edit.dataset.placeholder = field.placeholder;
+    if (field.title) edit.title = field.title;
+    // An inline oninput handler, eg oninput="siteFilterLangs(this.value);", gets the editor as this.
+    if (field.oninput) edit.oninput = field.oninput;
+    edit.id = field.id;
+    field.removeAttribute("id");
+    edit.textContent = field.value;
     const caret = document.createElement("div");
     caret.className = "editor-caret";
     caret.setAttribute("aria-hidden", "true");
     wrap.append(pre, edit, caret);
-    textarea.replaceWith(wrap);
+    field.replaceWith(wrap);
 
     Object.defineProperty(edit, "value",
     {
@@ -201,7 +213,7 @@ export function colorEditor(textarea, highlighter)
         const t0 = performance.now();
         try
         {
-            colored = highlighter.color(text);
+            colored = highlighter ? highlighter.color(text) : null;
         }
         catch (e)
         {
@@ -245,6 +257,8 @@ export function colorEditor(textarea, highlighter)
             range.setStart(pos.node, pos.offset);
             range.setEnd(pos.node, pos.offset + 1);
             rect = range.getClientRects()[0];
+            // As wide as the character, a proportional font has narrow and wide ones.
+            if (rect) caret.style.width = rect.width + "px";
         }
         else
         {
@@ -255,6 +269,7 @@ export function colorEditor(textarea, highlighter)
             marker.textContent = "\u200b";
             range.insertNode(marker);
             rect = marker.getClientRects()[0];
+            caret.style.width = "";
             const parent = marker.parentNode;
             parent.removeChild(marker);
             parent.normalize();
@@ -265,7 +280,8 @@ export function colorEditor(textarea, highlighter)
         caret.style.left = (rect.left - box.left) + "px";
         caret.style.top = (rect.top - box.top) + "px";
         caret.style.height = rect.height + "px";
-        // Restart the blinking, so that the caret is visible while it moves.
+        // Restart the blinking, so that the caret is visible while it moves. The blinking
+        // is turned off in site.css (.editor-caret.blink), where a comment says how to turn it on.
         caret.classList.remove("blink");
         void caret.offsetWidth;
         caret.classList.add("blink");
@@ -273,22 +289,68 @@ export function colorEditor(textarea, highlighter)
 
     edit.addEventListener("input", changed);
     edit.addEventListener("scroll", () => { syncScroll(); moveCaret(); });
-    edit.addEventListener("focus", moveCaret);
+    edit.addEventListener("focus", () =>
+    {
+        // Focused from script or by the keyboard, the caret goes to the end, like in a textarea.
+        const sel = window.getSelection();
+        if (sel.rangeCount === 0 || !edit.contains(sel.focusNode))
+        {
+            const range = document.createRange();
+            range.selectNodeContents(edit);
+            range.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+        moveCaret();
+    });
     edit.addEventListener("blur", () => { caret.hidden = true; });
     document.addEventListener("selectionchange", moveCaret);
     window.addEventListener("resize", moveCaret);
     edit.addEventListener("keydown", (e) =>
     {
+        const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+        if (single)
+        {
+            // Escape empties a search field, like the input it replaces.
+            if (e.key === "Escape" && field.type === "search" && edit.value !== "")
+            {
+                e.preventDefault();
+                edit.value = "";
+                edit.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            // Tab moves to the next field.
+            return;
+        }
         // Tab inserts spaces, shift tab still leaves the editor.
-        if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey)
+        if (e.key === "Tab" && plain)
         {
             e.preventDefault();
             document.execCommand("insertText", false, "    ");
         }
     });
+    if (single)
+    {
+        // A single line: enter inserts nothing, and a pasted or dropped newline becomes a space.
+        edit.addEventListener("beforeinput", (e) =>
+        {
+            if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak")
+            {
+                e.preventDefault();
+            }
+            else if (e.dataTransfer && /[\r\n]/.test(e.dataTransfer.getData("text/plain")))
+            {
+                e.preventDefault();
+                document.execCommand("insertText", false, e.dataTransfer.getData("text/plain").replace(/\r?\n|\r/g, " "));
+            }
+        });
+    }
 
     caret.hidden = true;
     recolor();
-    Promise.resolve(highlighter.ready).then(recolor, () => {});
+    if (highlighter)
+    {
+        Promise.resolve(highlighter.ready).then(recolor, () => {});
+        if (highlighter.listen) highlighter.listen(recolor);
+    }
     return edit;
 }

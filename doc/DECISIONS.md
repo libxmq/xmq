@@ -563,3 +563,9 @@ ixml part that is not a rule to its dot). Valid sources parse as before (minor v
 web/resources/editor.js: a transparent contenteditable="plaintext-only" over a pre colored by
 ixml-hilit (wasm, main thread), with a block caret; a typed change shows at once as plain text and
 the whole text is colored again at the next frame, or after a pause when coloring is slow.
+
+## D113 2026-12-12 Every text field of the site is the editor of editor.js
+
+ixml grammars are colored with ixml-hilit; a field with a format select is colored as its
+format, or as xmqDetectContentType finds when it says detect (xmq/htmq: xmq-hilit, xml/html:
+xml-hilit, json/yaml: none); texts parsed by ixml and the search fields get only the block caret.

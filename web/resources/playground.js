@@ -6,6 +6,8 @@
 // opens; it is the same url on every page, so the browser downloads it once and then
 // revalidates its cached copy.
 
+import { colorEditor } from "./editor.js";
+
 const $ = (id) => document.getElementById(id);
 
 let loading = null;
@@ -212,8 +214,9 @@ export async function playground(run, watch)
         if ($("swap").disabled) return;
         const to = $("to").value.replace("_COMPACT", "");
         const from = $("from").value === "DETECT" ? readAs : $("from").value;
-        $("input").value = output.textContent;
+        // The format first, so that the input is colored as that format.
         $("from").value = to;
+        $("input").value = output.textContent;
         if ([...$("to").options].some((o) => o.value === from)) $("to").value = from;
         update();
     }
@@ -258,6 +261,73 @@ function tokensToSpans(el, into)
     }
 }
 
+const grammars = new Map();
+
+/** Load the highlighting grammar at the url once, every caller gets the same promise. */
+function loadGrammar(url)
+{
+    if (!grammars.has(url))
+    {
+        grammars.set(url, Promise.all([loadLibxmq(), fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(url)))])
+            .then(([x, text]) =>
+            {
+                const g = x.xmqNewDoc().doc;
+                if (x.xmqParseBufferWithType(g, text, null, x.XMQ_CONTENT_IXML, 0) !== x.XMQ_OK)
+                {
+                    const e = x.xmqDocError(g);
+                    x.xmqFreeDoc(g);
+                    throw new Error(e ?? "cannot load " + url);
+                }
+                return g;
+            }));
+    }
+    return grammars.get(url);
+}
+
+/**
+ * The text parsed with the highlighting grammar, as spans with the names of the tokens as
+ * classes, or null when the parse fails.
+ */
+function colorWith(x, grammar, text)
+{
+    const doc = x.xmqNewDoc().doc;
+    let xml = null;
+    try
+    {
+        if (x.xmqParseBufferWithIXML(doc, text, grammar, 0) !== x.XMQ_OK) return null;
+        const os = x.xmqNewOutputSettings().settings;
+        try
+        {
+            x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XML);
+            x.xmqSetCompact(os, true);
+            x.xmqSetupDefaultColors(os);
+            const out = { value: null };
+            x.xmqSetupPrintMemory(os, out);
+            x.xmqPrint(doc, os);
+            xml = out.value;
+        }
+        finally
+        {
+            x.xmqFreeOutputSettings(os);
+        }
+    }
+    finally
+    {
+        x.xmqFreeDoc(doc);
+    }
+    if (!xml) return null;
+    const root = new DOMParser().parseFromString(xml, "application/xml").documentElement;
+    if (root.localName === "parsererror" || root.getAttributeNS("http://invisiblexml.org/NS", "state") === "failed")
+    {
+        return null;
+    }
+    const fragment = document.createDocumentFragment();
+    tokensToSpans(root, fragment);
+    // The colored text must be the text exactly, eg an ambiguous parse has its text
+    // more than once (xmq:ambiguous), then it is not colored.
+    return fragment.textContent === text ? fragment : null;
+}
+
 /**
  * A highlighter for the editor of editor.js: it parses the text with the highlighting
  * grammar at the url (eg resources/ixml-hilit.ixml, a copy of library/lang/ixml-hilit.ixml)
@@ -269,67 +339,62 @@ export function hilit(url)
 {
     let x = null;
     let grammar = null;
-    const ready = Promise.all([loadLibxmq(), fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(url)))])
-        .then(([lx, text]) =>
-        {
-            const g = lx.xmqNewDoc().doc;
-            if (lx.xmqParseBufferWithType(g, text, null, lx.XMQ_CONTENT_IXML, 0) !== lx.XMQ_OK)
-            {
-                const e = lx.xmqDocError(g);
-                lx.xmqFreeDoc(g);
-                throw new Error(e ?? "cannot load " + url);
-            }
-            x = lx;
-            grammar = g;
-        });
+    const ready = Promise.all([loadLibxmq(), loadGrammar(url)]).then(([lx, g]) => { x = lx; grammar = g; });
+    return { ready, color: (text) => grammar === null ? null : colorWith(x, grammar, text) };
+}
+
+/** The highlighting grammars of the content types, the others are not colored. */
+const HILIT_GRAMMARS =
+{
+    XMQ: "resources/xmq-hilit.ixml",
+    HTMQ: "resources/xmq-hilit.ixml",
+    XML: "resources/xml-hilit.ixml",
+    HTML: "resources/xml-hilit.ixml",
+};
+
+/**
+ * A highlighter for the editor of editor.js that colors the text by its content type: the
+ * value of the select (eg XML, or DETECT), or with no select (null) always DETECT, where
+ * xmqDetectContentType picks the type from the text. xmq and htmq are colored with
+ * lang/xmq-hilit, xml and html with lang/xml-hilit, json and yaml are not colored. A
+ * grammar is loaded when it is needed first.
+ */
+export function hilitByType(select)
+{
+    let x = null;
+    const loaded = new Map();
+    const listeners = [];
+    const changed = () => { for (const fn of listeners) fn(); };
+    const ready = loadLibxmq().then((lx) => { x = lx; });
+    if (select) select.addEventListener("change", changed);
 
     function color(text)
     {
-        if (grammar === null) return null;
-        const doc = x.xmqNewDoc().doc;
-        let xml = null;
-        try
+        if (x === null) return null;
+        let type = select ? select.value : "DETECT";
+        if (type === "DETECT")
         {
-            if (x.xmqParseBufferWithIXML(doc, text, grammar, 0) !== x.XMQ_OK) return null;
-            const os = x.xmqNewOutputSettings().settings;
-            try
-            {
-                x.xmqSetOutputFormat(os, x.XMQ_CONTENT_XML);
-                x.xmqSetCompact(os, true);
-                x.xmqSetupDefaultColors(os);
-                const out = { value: null };
-                x.xmqSetupPrintMemory(os, out);
-                x.xmqPrint(doc, os);
-                xml = out.value;
-            }
-            finally
-            {
-                x.xmqFreeOutputSettings(os);
-            }
+            const ct = x.xmqDetectContentType(text);
+            type = Object.keys(HILIT_GRAMMARS).find((k) => x["XMQ_CONTENT_" + k] === ct);
         }
-        finally
+        const url = HILIT_GRAMMARS[type];
+        if (!url) return null;
+        if (!loaded.has(url))
         {
-            x.xmqFreeDoc(doc);
+            loaded.set(url, null);
+            loadGrammar(url).then((g) => { loaded.set(url, g); changed(); }, () => {});
         }
-        if (!xml) return null;
-        const root = new DOMParser().parseFromString(xml, "application/xml").documentElement;
-        if (root.localName === "parsererror" || root.getAttributeNS("http://invisiblexml.org/NS", "state") === "failed")
-        {
-            return null;
-        }
-        const fragment = document.createDocumentFragment();
-        tokensToSpans(root, fragment);
-        // The colored text must be the text exactly, eg an ambiguous parse has its text
-        // more than once (xmq:ambiguous), then it is not colored.
-        return fragment.textContent === text ? fragment : null;
+        const grammar = loaded.get(url);
+        return grammar === null ? null : colorWith(x, grammar, text);
     }
 
-    return { ready, color };
+    return { ready, color, listen: (fn) => listeners.push(fn) };
 }
 
 /**
  * Make every element with the class ixmlex a live example: its textarea.grammar and
- * textarea.input are parsed as you type and the tree is printed into its div.output, in
+ * textarea.input become editors of editor.js, the grammar colored by lang/ixml-hilit, and
+ * are parsed as you type and the tree is printed into its div.output, in
  * the format of its select.to, with the name of the output in its .outname. A select
  * with the id all, if the page has one, sets the format of every example.
  */
@@ -337,6 +402,13 @@ export async function ixmlExamples()
 {
     const examples = [...document.querySelectorAll(".ixmlex")];
     let x = null;
+    // The grammars are colored with lang/ixml-hilit, the inputs have no known format.
+    const ixml = hilit("resources/ixml-hilit.ixml");
+    for (const ex of examples)
+    {
+        colorEditor(ex.querySelector("textarea.grammar"), ixml);
+        colorEditor(ex.querySelector("textarea.input"), null);
+    }
 
     function update(ex)
     {
@@ -347,7 +419,7 @@ export async function ixmlExamples()
         const r = new Run(x);
         try
         {
-            const doc = r.parseIXML(ex.querySelector("textarea.input").value, ex.querySelector("textarea.grammar").value);
+            const doc = r.parseIXML(ex.querySelector(".input").value, ex.querySelector(".grammar").value);
             print(x, doc, to, output);
         }
         catch (e)
@@ -362,7 +434,7 @@ export async function ixmlExamples()
 
     for (const ex of examples)
     {
-        for (const t of ex.querySelectorAll("textarea")) t.addEventListener("input", () => update(ex));
+        for (const t of ex.querySelectorAll(".grammar, .input")) t.addEventListener("input", () => update(ex));
         ex.querySelector("select.to").addEventListener("change", () => update(ex));
         update(ex);
         showText(ex.querySelector(".output"), "Loading libxmq...");

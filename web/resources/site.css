@@ -476,38 +476,30 @@ details.fold[open]::details-content { block-size: auto; }
 }
 .play textarea:focus-visible { outline: 3px solid var(--link); outline-offset: -3px; border-radius: 0; }
 
-/* The colored editor of editor.js: the text is typed into .editor-text, whose text and
-   caret are transparent, the colored copy .editor-colors is under it and the block caret
-   .editor-caret over it. Both texts must have the same font, size, padding and wrapping. */
-.play .editor {
-    position: relative;
-    flex: 1;
-    min-height: 9rem;
-    background: var(--panel);
-}
-.play .editor .editor-text, .play .editor pre.editor-colors {
-    font-family: var(--mono);
-    font-size: 0.85rem;
-    line-height: 1.5;
+/* The editor of editor.js, for every text field: the text is typed into .editor-text,
+   whose text and caret are transparent, the colored copy .editor-colors is under it and
+   the block caret .editor-caret over it. Both texts get the font of .editor and must have
+   the same padding and wrapping, set below for the playgrounds and the search fields. */
+.editor { position: relative; }
+.editor .editor-text, .editor pre.editor-colors, .editor .editor-caret { font: inherit; }
+.editor .editor-text, .editor pre.editor-colors {
     tab-size: 4;
     white-space: pre;
-    padding: 0.9rem 1rem;
     margin: 0;
     border: none;
     border-radius: 0;
     box-sizing: border-box;
 }
-.play .editor .editor-text {
+.editor .editor-text {
     position: relative;
-    min-height: 9rem;
-    max-height: 32rem;
     overflow: auto;
     color: transparent;
     caret-color: transparent;
 }
-.play .editor .editor-text:focus-visible { outline: 3px solid var(--link); outline-offset: -3px; }
-.play .editor .editor-text::selection { color: transparent; background: color-mix(in srgb, var(--link) 30%, transparent); }
-.play .editor pre.editor-colors {
+.editor .editor-text:focus-visible { outline: 3px solid var(--link); outline-offset: -3px; }
+.editor .editor-text::selection { color: transparent; background: color-mix(in srgb, var(--link) 30%, transparent); }
+.editor .editor-text:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.editor pre.editor-colors {
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -516,17 +508,27 @@ details.fold[open]::details-content { block-size: auto; }
     background: transparent;
     box-shadow: none;
 }
-.play .editor pre.editor-colors code { font: inherit; color: inherit; background: none; border: none; padding: 0; white-space: inherit; }
-.play .editor .editor-caret {
+.editor pre.editor-colors code { font: inherit; color: inherit; background: none; border: none; padding: 0; white-space: inherit; }
+.editor .editor-caret {
     position: absolute;
     width: 1ch;
-    font-family: var(--mono);
-    font-size: 0.85rem;
     background: var(--link);
     opacity: 0.5;
     pointer-events: none;
 }
-.play .editor .editor-caret.blink { animation: editor-blink 1.1s step-end infinite; }
+/* The block caret does not blink. editor.js puts the class blink on the caret whenever it
+   moves, so to make it blink, give that class the animation:
+   .editor .editor-caret.blink { animation: editor-blink 1.1s step-end infinite; } */
+.play .editor {
+    flex: 1;
+    min-height: 9rem;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    background: var(--panel);
+}
+.play .editor .editor-text, .play .editor pre.editor-colors { padding: 0.9rem 1rem; }
+.play .editor .editor-text { min-height: 9rem; max-height: 32rem; }
 @keyframes editor-blink { 50% { opacity: 0; } }
 .play form { margin: 0; }
 .play .demo { margin-bottom: 1rem; }
@@ -573,7 +575,9 @@ article.lang p.by { margin: 0.1rem 0 0; color: var(--muted); font-style: italic;
 .filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; margin-top: 1.6rem; }
 .filter label { font-weight: 600; }
 .filter input {
-    font: inherit;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.5;
     color: var(--text);
     background: var(--panel);
     border: 1px solid var(--border);
@@ -582,6 +586,20 @@ article.lang p.by { margin: 0.1rem 0 0; color: var(--muted); font-style: italic;
     width: min(26rem, 100%);
 }
 .filter span { color: var(--muted); font-size: 0.92rem; }
+/* A search field as an editor of editor.js, a single line that scrolls sideways. */
+.filter .editor {
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    width: min(26rem, 100%);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+.filter .editor .editor-text, .filter .editor pre.editor-colors { padding: 0.45rem 0.8rem; }
+.filter .editor .editor-text { overflow: hidden; border-radius: 0.4rem; }
+.filter .editor .editor-text:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 
 /* Themed scrollbars, so wide code does not get a bright bar in dark mode. */
 pre, textarea, .demo { scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
