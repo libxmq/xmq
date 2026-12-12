@@ -114,10 +114,11 @@
 
 static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
 
-static bool core_has_not_rules(YaepStateSetCore *core);
+static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core);
 static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions, int lookahead_term_id, int local_lookahead_level);
 static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int lookahead_term_id, int local_lookahead_level);
 static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
 static int default_read_token(YaepParseRun *ps, void **attr);
 static bool error_recovery(YaepParseState *ps, int *start, int *stop);
@@ -633,6 +634,11 @@ static void set_init(YaepParseState *ps, int n_input)
     OS_CREATE(ps->set_matched_lengths_os, ps->run.grammar->alloc, 2048);
     OS_CREATE(ps->sets_os, ps->run.grammar->alloc, 0);
     OS_CREATE(ps->set_term_lookahead_os, ps->run.grammar->alloc, 0);
+    OS_CREATE(ps->set_not_checks_os, ps->run.grammar->alloc, 0);
+    ps->recording_not_checks = false;
+    ps->not_check_made = false;
+    ps->recorded_not_checks = NULL;
+    ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
 
     ps->cache_stateset_cores = create_hash_table(ps->run.grammar->alloc, 2000,
                                                  (hash_table_hash_function)stateset_core_hash,
@@ -899,6 +905,9 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
     ps->new_set->core = ps->new_core = (YaepStateSetCore*) OS_TOP_BEGIN(ps->set_cores_os);
     ps->new_core->num_started_dotted_rules = ps->new_num_leading_dotted_rules;
     ps->new_core->dotted_rules = ps->new_dotted_rules;
+    ps->new_core->not_checks = NULL;
+    ps->new_core->num_not_checks = 0;
+    ps->new_core->next_variant = NULL;
 
 #ifdef USE_SET_HASH_TABLE
     // Lookup matched_lengths from cache table.
@@ -946,20 +955,28 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
     setup_stateset_core_hash(ps->new_set);
     /* We look for a core with an identical list of started dotted rules (pointer equivalence). */
     YaepStateSet **sc = (YaepStateSet**)find_hash_table_entry(ps->cache_stateset_cores, ps->new_set, true);
-    bool reuse_core = *sc != NULL;
-    if (reuse_core)
+    // A core with these started dotted rules can be reused if the not operator checks
+    // made when it was expanded give the same results here. The variants of the core,
+    // with other results of the checks, are tried in turn.
+    YaepStateSetCore *reuse = NULL;
+    if (*sc != NULL)
     {
-        // We can potentially re-use this core, but lets check if there are not-operators in any of the dotted rules.
-        // If so, then we cannot re-use the core. Later on we can improve this by checking if the not rules
-        // apply to this position as well.
-        if (core_has_not_rules((*sc)->core)) reuse_core = false;
+        for (YaepStateSetCore *c = (*sc)->core; c != NULL; c = c->next_variant)
+        {
+            if (not_checks_match(ps, c))
+            {
+                reuse = c;
+                break;
+            }
+        }
     }
+    bool reuse_core = reuse != NULL;
     if (reuse_core)
     {
         // The core already existed, drop the core allocation.
         // Point to the old core instead.
         OS_TOP_NULLIFY(ps->set_cores_os);
-        ps->new_set->core = ps->new_core = (*sc)->core;
+        ps->new_set->core = ps->new_core = reuse;
         ps->new_dotted_rules = ps->new_core->dotted_rules;
 
         OS_TOP_NULLIFY(ps->set_dotted_rules_os);
@@ -981,7 +998,16 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
         ps->new_core->num_dotted_rules = ps->new_num_leading_dotted_rules;
         ps->new_core->num_all_matched_lengths = ps->new_num_leading_dotted_rules;
         ps->new_core->to_parent_rule_index = NULL;
-        *sc = ps->new_set;
+        if (*sc == NULL)
+        {
+            *sc = ps->new_set;
+        }
+        else
+        {
+            // Another variant, its not operator checks are recorded when it is expanded.
+            ps->new_core->next_variant = (*sc)->core->next_variant;
+            (*sc)->core->next_variant = ps->new_core;
+        }
         ps->num_set_core_start_dotted_rules += ps->new_num_leading_dotted_rules;
         added = true;
 
@@ -1035,6 +1061,10 @@ static void free_sets(YaepParseState *ps)
     delete_hash_table(ps->cache_stateset_matched_lengths);
     delete_hash_table(ps->cache_stateset_cores);
     OS_DELETE(ps->set_term_lookahead_os);
+    OS_DELETE(ps->set_not_checks_os);
+    free(ps->recorded_not_checks);
+    ps->recorded_not_checks = NULL;
+    ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
     OS_DELETE(ps->sets_os);
     OS_DELETE(ps->set_parent_dotted_rule_ids_os);
     OS_DELETE(ps->set_dotted_rules_os);
@@ -1921,6 +1951,7 @@ static size_t memusage(YaepParseState *ps)
     sum += objstack_memusage(&ps->set_matched_lengths_os);
     sum += objstack_memusage(&ps->sets_os);
     sum += objstack_memusage(&ps->set_term_lookahead_os);
+    sum += objstack_memusage(&ps->set_not_checks_os);
 
     sum += hash_table_memusage(ps->cache_stateset_cores);
     sum += hash_table_memusage(ps->cache_stateset_matched_lengths);
@@ -2096,8 +2127,45 @@ static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
     return -1;
 }
 
+/* Does the not operator symb match the input n tokens after the current token?
+   While a new core is expanded the checks are recorded, see YaepNotCheck. */
 static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n)
 {
+    bool matched = has_lookahead_in_input(ps, symb, n);
+    if (!ps->recording_not_checks) return matched;
+    for (int i = 0; i < ps->num_recorded_not_checks; i++)
+    {
+        YaepNotCheck *c = &ps->recorded_not_checks[i];
+        if (c->symb == symb && c->n == n) return matched;
+    }
+    if (ps->num_recorded_not_checks == ps->recorded_not_checks_size)
+    {
+        ps->recorded_not_checks_size = ps->recorded_not_checks_size ? 2*ps->recorded_not_checks_size : 16;
+        ps->recorded_not_checks = (YaepNotCheck*)realloc(ps->recorded_not_checks,
+                                                         ps->recorded_not_checks_size*sizeof(YaepNotCheck));
+        assert(ps->recorded_not_checks);
+    }
+    YaepNotCheck *c = &ps->recorded_not_checks[ps->num_recorded_not_checks++];
+    c->symb = symb;
+    c->n = n;
+    c->matched = matched;
+    return matched;
+}
+
+/* Do the not operator checks of the core give the same results at the current position? */
+static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core)
+{
+    for (int i = 0; i < core->num_not_checks; i++)
+    {
+        YaepNotCheck *c = &core->not_checks[i];
+        if (has_lookahead_in_input(ps, c->symb, c->n) != c->matched) return false;
+    }
+    return true;
+}
+
+static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
+{
+    ps->not_check_made = true;
     assert(symb->repr[0]== '|');
     assert(symb->repr[1]== '!');
     // A string |!S..., a charset |![...], an exclusion charset |!~[...] or
@@ -2179,16 +2247,6 @@ static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n)
     return ok;
 }
 
-static bool core_has_not_rules(YaepStateSetCore *c)
-{
-    for (int i = 0; i < c->num_dotted_rules; ++i)
-    {
-        YaepDottedRule *dotted_rule = c->dotted_rules[i];
-        if (dotted_rule->rule->contains_not_operator) return true;
-    }
-    return false;
-}
-
 /* The following function adds the rest(predicted not-yet-started) dotted_rules to the
    new set and and forms triples(set_core, symbol, indexes) for
    further fast search of start dotted_rules from given core by
@@ -2197,6 +2255,10 @@ static void expand_new_set(YaepParseState *ps)
 {
     YaepSymbol *symb;
     YaepCoreSymbToPredComps *core_symb_to_predcomps;
+
+    // Record the not operator checks, the expansion depends on the input only through them.
+    ps->recording_not_checks = true;
+    ps->num_recorded_not_checks = 0;
 
     /* Look for dotted rules that can be progressed because the next non-terminal
        can be empty. I.e. we can complete the E immediately.
@@ -2377,6 +2439,16 @@ static void expand_new_set(YaepParseState *ps)
             }
         }
         while(changed_p);
+    }
+
+    ps->recording_not_checks = false;
+    if (ps->num_recorded_not_checks > 0)
+    {
+        OS_TOP_ADD_MEMORY(ps->set_not_checks_os, ps->recorded_not_checks,
+                          ps->num_recorded_not_checks*sizeof(YaepNotCheck));
+        ps->new_core->not_checks = (YaepNotCheck*)OS_TOP_BEGIN(ps->set_not_checks_os);
+        ps->new_core->num_not_checks = ps->num_recorded_not_checks;
+        OS_TOP_FINISH(ps->set_not_checks_os);
     }
 
     set_new_core_stop(ps);
@@ -3030,10 +3102,14 @@ static void perform_parse(YaepParseState *ps)
                 }*/
 
             // Do the actual predict/complete cycle.
+            ps->not_check_made = false;
             complete_and_predict_new_state_set(ps, set, core_symb_to_predcomps, THE_TERMINAL, NEXT_TERMINAL);
 
 #ifdef USE_SET_HASH_TABLE
-            save_cached_set(ps, entry, NEXT_TERMINAL);
+            // A set that depended on a not operator can not be reused for the same
+            // (set, term, lookahead) at another position, the not operator can look
+            // further than the lookahead.
+            if (!ps->not_check_made) save_cached_set(ps, entry, NEXT_TERMINAL);
 #endif
         }
 

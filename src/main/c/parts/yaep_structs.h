@@ -115,6 +115,7 @@ typedef struct YaepCoreSymbToPredComps YaepCoreSymbToPredComps;
 
 struct YaepStateSetCore;
 typedef struct YaepStateSetCore YaepStateSetCore;
+typedef struct YaepNotCheck YaepNotCheck;
 
 struct YaepStateSet;
 typedef struct YaepStateSet YaepStateSet;
@@ -398,6 +399,24 @@ struct YaepStateSetCore
     /* The following is an array containing the parent rule index from
        which matched_length of dotted_rule with given index (between n_start_dotted_rules -> num_all_matched_lengths) is taken. */
     int *to_parent_rule_index;
+
+    /* The not operator checks made when the core was expanded, and their results.
+       The expansion depends on the input only through these checks, so the core
+       can be reused at another position where every check gives the same result. */
+    YaepNotCheck *not_checks;
+    int num_not_checks;
+
+    /* The next core with the same started dotted rules but other results of the
+       not operator checks. The first core is the one in cache_stateset_cores. */
+    YaepStateSetCore *next_variant;
+};
+
+/* A not operator symb tested n tokens after the current token, and whether it matched. */
+struct YaepNotCheck
+{
+    YaepSymbol *symb;
+    int n;
+    bool matched;
 };
 
 /* A YaepStateSet (aka parse list) stores chart entries (aka items) [from, to, S →  VP 🞄 NP ]
@@ -710,6 +729,19 @@ struct YaepParseState
 
     /* Container for lookaheads (set, core, term, lookahead. */
     os_t set_term_lookahead_os;
+
+    /* The not operator checks of the cores are placed in the following os. */
+    os_t set_not_checks_os;
+
+    /* The not operator checks made while the new core is expanded, see YaepNotCheck. */
+    bool recording_not_checks;
+    /* Set when a not operator is tested. A new set that depended on a not operator
+       is not cached as the goto result of (set, term, lookahead), since the not
+       operator can look further than the lookahead token. */
+    bool not_check_made;
+    YaepNotCheck *recorded_not_checks;
+    int num_recorded_not_checks;
+    int recorded_not_checks_size;
 
     hash_table_t cache_stateset_cores;                /* key is the started dotted rules from a stateset. */
     hash_table_t cache_stateset_matched_lengths;      /* key is matched_lengths from a stateset. */

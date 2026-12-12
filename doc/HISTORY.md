@@ -396,3 +396,8 @@ The hilit grammars use one set of token names (D107), rendered by lang/hilit-to-
 
 The ```xmq code blocks of the FAQ are parsed with lang/xmq-hilit and colored by site.css;
 the grammar agrees with :render-html on 261 of 266 files of the repository (make test_xmq_hilit).
+
+## 2026-12-12: faster ixml parses of grammars with not operators
+
+yaep reuses a state set core of rules with a not operator when the nots it tested give the
+same results; a json grammar with a not parses 10 MB in 20 s instead of 124 s.
