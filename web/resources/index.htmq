@@ -54,6 +54,8 @@ html(lang = en)
                         p = 'IXML is a grammar language supported by libxmq with which you can parse
                              any document and generate xmq/xml/json from it. You can also generate C/Java
                              parsers using xmqj from an ixml grammar.'
+                    }
+                    div {
                         div(class = actions)
                         {
                             a(class = 'btn primary'
@@ -61,8 +63,6 @@ html(lang = en)
                             a(class = btn
                               href  = playground.html) = 'Try it in the browser'
                         }
-                    }
-                    div {
                         div(class = demo)
                         {
                             div {
