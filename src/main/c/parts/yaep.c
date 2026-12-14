@@ -668,9 +668,14 @@ static void set_init(YaepParseState *ps, int n_input)
                                                                 stateset_core_matched_lengths_hash,
                                                                 stateset_core_matched_lengths_eq);
 
-    ps->cache_stateset_term_lookahead = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
-                                                          stateset_term_lookahead_hash,
-                                                          stateset_term_lookahead_eq);
+    // The goto cache, not created with -goto in XMQ_EARLEY_SETTINGS.
+    ps->cache_stateset_term_lookahead = NULL;
+    if (ps->use_goto)
+    {
+        ps->cache_stateset_term_lookahead = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
+                                                              stateset_term_lookahead_hash,
+                                                              stateset_term_lookahead_eq);
+    }
 
     ps->num_set_cores = ps->num_set_core_start_dotted_rules= 0;
     ps->num_set_matched_lengths = ps->num_set_matched_lengths_len = ps->num_parent_dotted_rule_ids = 0;
@@ -1095,7 +1100,11 @@ static void set_new_core_stop(YaepParseState *ps)
 static void free_sets(YaepParseState *ps)
 {
     free_dotted_rule_matched_length_sets(ps);
-    delete_hash_table(ps->cache_stateset_term_lookahead);
+    if (ps->cache_stateset_term_lookahead != NULL)
+    {
+        delete_hash_table(ps->cache_stateset_term_lookahead);
+        ps->cache_stateset_term_lookahead = NULL;
+    }
     delete_hash_table(ps->cache_stateset_core_matched_lengths);
     delete_hash_table(ps->cache_stateset_matched_lengths);
     delete_hash_table(ps->cache_stateset_cores);
