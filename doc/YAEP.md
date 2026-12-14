@@ -79,7 +79,7 @@ grammar is narrowed down to those characters.
 ### 1. Scan the input
 
 `xmqParseBufferWithIXML` (`src/main/c/xmq.c`) first checks that the input is valid
-UTF-8, then calls `scan_content_fixup_charsets` (`src/main/c/parts/ixml.c`), which
+UTF-8, then calls `scan_content_add_terminals` (`src/main/c/parts/ixml.c`), which
 decodes the input once:
 
 - every code point seen for the first time gets a terminal named `#hex`, eg `#61`
@@ -90,24 +90,40 @@ decodes the input once:
   same grammar. With `--lines` every line is a parse, and only the characters that
   are new on a line are added.
 
-### 2. Expand the charsets to the used characters
+### 2. Charsets are class terminals
 
-Every charset in the grammar is a nonterminal. After the scan it gets one rule
-alternative per used character it contains (`add_single_char_rule`):
+Every charset of the grammar is one terminal of yaep, a class terminal
+(`is_class`), named after the charset, eg `[L]` or `~[-#78]` (the mark is part of
+the name, see `generate_charset_rule_name`). `ixml_to_yaep_read_terminal` gives yaep
+the character terminals first and then the charsets, with codes from 0x110000 up, so
+they never collide with a code point. A class is never an input token, so it is left
+out of `symb_code_trans_vect`.
 
-- an included range, `["a"-"z"]`, gets the used characters within the range.
-- an included category, `[L]`, gets the used characters of the category.
-- an excluded charset, `~["a"; L]`, gets the used characters that are in none of its
-  parts.
+After all terminals are read, `set_terminal_classes` (`yaep.c`) asks
+`ixml_class_has_code` (a range test or `category_has_code` per part, negated for
+`~[...]`) which classes each character terminal is a member of, and stores:
 
-So for the input `Hej aab!` the charset `[L]` becomes the choice of `H e j a b`.
+- `classes`/`num_classes`: the class symbols of the terminal;
+- `match`: a terminal bitset with the terminal itself and its classes;
+- `grammar->max_terminal_classes`: the most classes of one terminal.
+
+A rule refers to a charset like any terminal, with its tmark in `rule->marks`. A
+mark on a class is a terminal mark: `-` deletes the character. (The `%error` rules
+refer to `~[]` with no mark for that reason.) A scanned class becomes a terminal node
+with the code of the input character (`yaep_tree.c`), the not operators `|![..]` and
+`|!N` test membership with `match` (`match_not_rule`), and the expected lists report a
+class as `YAEP_EXPECTED_CLASS`, printed as the charset.
+
+Until D115 (2026-12) a charset was instead a nonterminal with one rule per input
+character it contained (`[L] = 'a' | 'b' | ...`). That split the state set cores per
+character, see "Class terminals: fewer cores" below.
 
 ### 3. Dense terminal numbers and small bitsets
 
 The grammar is then read into yaep (`yaep_read_grammar` with
 `ixml_to_yaep_read_terminal`). yaep numbers the terminals densely, `term_id`
-0..N-1, where N is the number of literal characters in the grammar plus the
-characters of the input. The lookahead bitsets have N bits. For a normal text
+0..N-1, where N is the number of literal characters in the grammar, the
+characters of the input and the charsets. The lookahead bitsets have N bits. For a normal text
 input N is a few hundred, not a million.
 
 ### 4. From input bytes to tokens
@@ -126,21 +142,15 @@ its terminal with `symb_find_by_code` (`src/main/c/parts/yaep_symbols.c`):
 
 ## Only the new characters are scanned
 
-`scan_content_fixup_charsets` used to cost about a million steps on every parse, also
-on every line with `--lines`: a 1 MB `used` array was allocated and cleared, every
-excluded charset `~[...]` looped over all 0x110000 code points and every category
-charset, eg `[L]`, over all members of the category (about 130 000).
+The scan once cost about a million steps on every parse, also on every line with
+`--lines` (a 1 MB array cleared, every `~[...]` looping over all 0x110000 code points).
+Now only the code points that are new in this parse get a terminal; with `--lines`
+most lines add nothing. The benchmark `ixml_lines` went from 1.365 s to 0.912 s.
 
-Now it collects the code points that are new in this parse into a small sorted
-vector, and tests each one against the parts of each charset (a range test, or a
-binary search in the sorted category table with `category_has_code`). If no code point
-is new, which is the common case with `--lines` after the first lines, the charsets are
-not touched at all, the rules added by the earlier parses are already complete. The
-rules are still added in the same order as before, so the grammar and the traces
-(`--traceixml`) are unchanged.
-
-The benchmark `ixml_lines` (`make run_benchmarks`, 3000 lines parsed with `--lines`)
-went from 1.365 s to 0.912 s, the scan went from 23% of the run time to 0.1%.
+The class memberships are computed on every grammar read, about (characters x
+charsets) tests, a few thousand for a C grammar on a C file. That is not measurable:
+crontab.ixml with `--lines` over 20 000 lines went from 7.8 s (charset rules) to
+3.6 s (class terminals).
 
 ## The Java Earley parser does the same
 
@@ -157,8 +167,8 @@ int[] of code points (four bytes per code point).
 - `Chart` is built by one scan of the bytes. It does the UTF-8 check and the token
   lookup in the same pass, and each Earley set stores the token at its position. The
   code points that the grammar has not seen before are sorted and added to the token
-  sets of the charsets that contain them (`Grammar.addUsed`), like
-  `scan_content_fixup_charsets`.
+  sets of the charsets that contain them (`Grammar.addUsed`), like the C engine once
+  added charset rules.
 - Every terminal (`Grammar.Chars`) has a `BitSet` of the tokens it matches, one bit
   per token. The scan step of the parser tests the token, not the code point.
 - The grammar keeps its tokens between parses, like `used_unicodes`. `IXML` keeps one
@@ -169,16 +179,116 @@ The token sets are not used yet to prune the predictions. Since they are small, 
 next step is a first set of tokens per rule, so that a rule is only predicted if the
 next token can start it.
 
+## The state sets and their caches
+
+A state set (`YaepStateSet`) is a core plus matched lengths:
+
+- the **core** (`YaepStateSetCore`) holds the dotted rules: the started ones (leading,
+  with a matched length each) and the predicted ones (matched length 0). Cores are shared
+  between positions through `cache_stateset_cores`. A core whose expansion made not
+  operator checks has variants (`next_variant`); a variant is reused only if
+  `not_checks_match` gives the same results at the new position.
+- the **matched lengths** are shared through `cache_stateset_matched_lengths`, and core
+  plus matched lengths (a whole set) through `cache_stateset_core_matched_lengths`.
+- **cspc** (`core_symb_to_predcomps`, `yaep_cspc.c`), keyed by (core, symbol), holds the
+  dotted rules of the core waiting for the symbol (used by the scan and by completions)
+  and the completed rules with that lhs. It is the largest part of the memory: 72-84% of
+  yaep's memory on C and Java sources was cspc vectors, their table and the core dotted
+  rules, all proportional to the number of cores.
+- the **goto cache** (`cache_stateset_term_lookahead`) maps (set, token, next token) to
+  up to 3 resulting sets (`MAX_CACHED_GOTO_RESULTS`), checked by
+  `can_transition_to_set`. A set whose computation made a not check is not stored.
+
+A scan at position i (`perform_parse`, `find_scan_cspcs`) looks up the cspc of the
+current core for the input terminal and for each of its classes, scans the dotted rules
+of those vectors (they have none in common, a dotted rule waits for one symbol), then
+completes (`check_leading_dotted_rules`), builds or finds the new core
+(`convert_leading_dotted_rules_into_new_set`) and predicts (`expand_new_set`).
+
+## XMQ_EARLEY_SETTINGS
+
+Turns the optimizations of the C engine on and off to measure them, eg
+`XMQ_EARLEY_SETTINGS="+goto +stats"` (`read_earley_settings`, doc/xmq.1). Java parses
+the variable and reports the same errors, but the settings do nothing there.
+
+- `+cores` (default) shares the cores. `-cores` makes a new core at every position:
+  languages.xmq takes 7.7 s and 795 MB instead of 0.14 s and 46 MB.
+  `tests/test_cmd_018_not_core_reuse.sh` checks that cores are reused.
+- `+goto` (default off, D114) uses the goto cache. It hits 19-23% on c.ixml and
+  ixml.ixml but 0-2% on long tokens like strings and words: the next token is part of
+  the key, and the set it would reuse has other matched lengths. The time it saves is
+  about what its lookups cost, and its table took a third of yaep's memory (strings.ixml
+  with 100 000 letters: 19.8 MB with, 11.9 MB without). With `-goto` the table is not
+  created.
+- `+lookahead` (default off) drops a scanned or completed dotted rule whose lookahead
+  bitset has nothing in common with the `match` bitset of the next token
+  (`try_eat_token`). See "Lookahead" below.
+- `+stats` prints, for every parse, lines starting with `earley ` on stderr: the
+  settings, input, grammar, time (input, parse, tree), sets, cores (lookups, reused, new,
+  variants), matched lengths, goto, dotted rules (added, duplicates), steps (scans,
+  completions, lookahead drops, not checks), classes (lookups, hits), cspc, tree nodes,
+  and the memory of every part and hash table (elements, size, searches, collisions).
+  Run it before and after any optimization of yaep; `scripts/yaep_speed_test.sh`
+  measures the speed.
+
+## Lookahead
+
+`lookahead_level` is 1; `yaep_set_lookahead_level` is never called, so the level 2 code
+(dynamic lookahead contexts in `expand_new_set`) is dead. The lookahead of a dotted rule
+is FIRST of the rest of the rule, plus FOLLOW of the lhs when the rest can be empty.
+
+- Symbols that can be empty only through not operators (`not_empty_p`) and the not
+  operators themselves must count as possibly empty in FIRST/FOLLOW and in the lookahead
+  (`may_be_empty_for_lookahead`), otherwise `+lookahead` rejects valid input, eg
+  `s = 'a', -c. -c = !'x'.` with `a`.
+- With `+lookahead` 8 tests still fail, all in the expected lists of syntax errors and
+  `--complete` (the dropped items are what the lists are made of), see TODO.md.
+- It saves little time on ixml: the next token is a character, and almost every rest of a
+  keyword, name, number or string can start with a letter or digit, so one character
+  rarely rules anything out. The decisions are at word boundaries, where the not
+  operators decide. A token based grammar (IF, IDENT, NUMBER) has much sharper FIRST sets.
+
+## Class terminals: fewer cores
+
+With a charset as a nonterminal with one rule per character, the item `[L] = 'c' ·`
+after a scan differs per character, so a word like `return` went through a different
+core at every letter. As class terminals the item is `X = ... [L] ·` whatever the letter,
+and the predicted items `[L] = · 'c'` (half of the charset steps) are gone. Measured
+against the charset rules (D115), output identical on all 68 C sources (c.ixml) and 219
+Java sources (java.ixml) of xmq:
+
+| input | cores | dotted rules | yaep memory | wall |
+|---|---|---|---|---|
+| always.o.source (c.ixml) | 1399 -> 883 | 8.0 M -> 2.9 M | 17.4 -> 10.0 MB | 0.33 -> 0.27 s |
+| xml.o.source (c.ixml) | 1542 -> 926 | 12.7 M -> 4.3 M | 20.9 -> 12.1 MB | 0.63 -> 0.45 s |
+| yaep_util.o.source (c.ixml) | 1637 -> 956 | 16.9 M -> 5.6 M | 23.7 -> 14.3 MB | 0.78 -> 0.65 s |
+| IXMLGrammar.java (java.ixml) | 1563 -> 869 | 2.2 M -> 0.96 M | 17.7 -> 9.0 MB | parse 0.142 -> 0.074 s |
+
+The cost is the class lookups of the scan: on IXMLGrammar.java 235 271 lookups, 8.5% hits
+(`earley classes` in `+stats`). It also fixed two old bugs: an overlapping charset
+(`['a'-'z'; L]` with `a`) made two identical rules and an ambiguous parse, and `^[L]` made
+an element named `[^L]` (D03).
+
 ## Future performance improvements
 
-Measured with `perf` on the benchmark `ixml_lines`, where C (0.91 s) is still slower
-than xmqj (0.50 s). Most of the time is now spent inside yaep.
+- **A merged scan vector per (core, input terminal)**, if the class lookups show up in a
+  profile: today each scan looks up the cspc of the terminal and of each of its classes
+  (up to 16 for java.ixml), and most of them miss.
+- **Run-length fast-forward**: a word, number or string terminated by a not operator
+  (`name = [L]+, ![L]`) still builds a set per character. With class terminals the core
+  stays the same along the run, so a mode that recognizes "same core, same class, matched
+  lengths +1" could skip ahead and synthesize the sets the tree builder needs. It must be
+  exact (decided per core, verified, falling back to the normal parse), and tested
+  differentially against the normal parse.
+
+Measured earlier with `perf` on the benchmark `ixml_lines`, where C (0.91 s) was slower
+than xmqj (0.50 s), before the class terminals:
 
 - **The per parse caches in yaep are created too big.** At the start of every parse
   (`src/main/c/parts/yaep.c`, where `cache_stateset_cores` etc are created) the hash
   tables `cache_stateset_matched_lengths`, `cache_stateset_core_matched_lengths` and
-  `cache_stateset_term_lookahead` get at least 20000, 20000 and 30000 entries, whatever
-  the length of the input. For a line of 55 characters that is about 70 000 slots
+  `cache_stateset_term_lookahead` (only created with `+goto` now) get at least 20000,
+  20000 and 30000 entries, whatever the length of the input. For a line of 55 characters that is about 70 000 slots
   calloced and freed per parse: `create_hash_table` is 10% of the run time. Sizing them
   from the input length (the tables grow when needed), or clearing and reusing them
   between parses, should remove most of it.
@@ -190,7 +300,7 @@ than xmqj (0.50 s). Most of the time is now spent inside yaep.
   `xmqParseBufferWithIXML`), with the yaep symbol tables, the terminal bitsets and the
   `map_core_symb_to_predcomps` caches (`yaep_cspc.c`) rebuilt from scratch. When no code
   point is new the grammar is unchanged and all of it could be kept. When a code point is
-  new only its terminal and the rules of the charsets that contain it are added.
+  new only its terminal and its class memberships are added.
 - **The translation from code point to terminal** (`symb_code_trans_vect`) is an array
   over the range of the code points, or a hash lookup when they are too far apart. A
   two level table (plane, then offset) mapping directly to the dense `term_id` would be
@@ -198,5 +308,5 @@ than xmqj (0.50 s). Most of the time is now spent inside yaep.
 - **`used_unicodes` is 1 MB per grammar**, a byte per code point. A bitset (136 KB), or a
   hash set of the used code points, is enough.
 - **The UTF-8 check and the scan read the input twice.** `ixml_reject_invalid_utf8` and
-  `scan_content_fixup_charsets` could be one pass, but both are below 0.1% of the run
+  `scan_content_add_terminals` could be one pass, but both are below 0.1% of the run
   time even for a single 166 KB parse, so this only matters as a cleanup.
