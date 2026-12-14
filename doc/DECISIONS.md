@@ -569,3 +569,9 @@ the whole text is colored again at the next frame, or after a pause when colorin
 ixml grammars are colored with ixml-hilit; a field with a format select is colored as its
 format, or as xmqDetectContentType finds when it says detect (xmq/htmq: xmq-hilit, xml/html:
 xml-hilit, json/yaml: none); texts parsed by ixml and the search fields get only the block caret.
+
+## D114 2026-12-14 The goto cache of yaep is off by default
+
+In ixml grammars the (set, token, next token) key almost never repeats: 0-2% hits measured,
+while the cache cost 40% of the parser memory on a long token. XMQ_EARLEY_SETTINGS=+goto turns
+it on.

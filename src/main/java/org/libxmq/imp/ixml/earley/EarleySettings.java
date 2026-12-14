@@ -9,7 +9,7 @@ package org.libxmq.imp.ixml.earley;
  *
  * The settings name optimizations of the C parser:
  * - cores:     share the state set cores between sets (default on).
- * - goto:      jump to the set built before for the same set, token and next token (default on).
+ * - goto:      jump to the set built before for the same set, token and next token (default off).
  * - lookahead: drop a dotted rule whose lookahead bitset does not contain the next token (default off).
  * - stats:     print the statistics of every parse on stderr (default off).
  * This parser is a plain Earley parser without any of them, so they are read and checked but change
@@ -49,7 +49,7 @@ public final class EarleySettings
     public static EarleySettings parse(String settings)
     {
         boolean cores = true;
-        boolean go_to = true;
+        boolean go_to = false;
         boolean lookahead = false;
         boolean stats = false;
         if (settings == null) return new EarleySettings(cores, go_to, lookahead, stats);

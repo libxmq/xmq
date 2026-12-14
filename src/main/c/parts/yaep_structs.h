@@ -936,7 +936,7 @@ struct YaepParseState
 
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,
-       use_goto (default on) jumps to a cached set for the same (set, token, next token),
+       use_goto (default off) jumps to a cached set for the same (set, token, next token),
        use_lookahead (default off) drops a dotted rule whose lookahead bitset does not
        contain the next token, use_stats (default off) prints the statistics. */
     bool use_cores;

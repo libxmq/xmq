@@ -1953,15 +1953,16 @@ int yaep_set_recovery_match(YaepGrammar *grammar, int n_input)
    a later setting overrides an earlier one. An unknown setting is an error.
    cores:     share the state set cores between sets with the same started dotted rules (default on).
    goto:      jump to the set built before from the same set with the same token and next token,
-              instead of building it again (default on). Without cores no set repeats, so -cores
-              also stops the goto.
+              instead of building it again (default off). In ixml grammars it almost never hits,
+              the started items of the enclosing rules have new distances back at every character,
+              and its cache cost memory and time. Without cores no set repeats either.
    lookahead: after a scan or a completion, drop the new dotted rule when the next token is not
               in its lookahead bitset, ie the rule cannot be completed here (default off).
    stats:     print the statistics of every parse on stderr, see print_earley_stats (default off). */
 static void read_earley_settings(YaepParseState *ps)
 {
     ps->use_cores = true;
-    ps->use_goto = true;
+    ps->use_goto = false;
     ps->use_lookahead = false;
     ps->use_stats = false;
     memset(&ps->stats, 0, sizeof(ps->stats));

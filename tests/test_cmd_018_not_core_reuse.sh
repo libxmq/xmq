@@ -7,6 +7,7 @@
 # which makes long inputs slow and big. A set that depended on a not operator must not be
 # reused as the cached goto result of (set, term, lookahead): a not operator can look
 # further than the lookahead, the second check failed with an ambiguous parse when it was.
+# The goto is off by default, so that check also runs with XMQ_EARLEY_SETTINGS=+goto.
 # C only, --trace is a feature of the C ixml engine.
 
 PROG=$1
@@ -53,6 +54,8 @@ check string-parse "2000" \
 printf '#define VLO_END(v\n#define VLO_END(void ' > $OUTPUT/define.c
 check lookahead-further "c{preproc{directive=#define' 'macro=VLO_END'('name=v}&#10;preproc{directive=#define' 'macro=VLO_END'('primitive=void' '}}" \
       "$($PROG library/lang/c-hilit.ixml $OUTPUT/define.c :to-xmq --compact 2>&1)"
+check lookahead-further-goto "c{preproc{directive=#define' 'macro=VLO_END'('name=v}&#10;preproc{directive=#define' 'macro=VLO_END'('primitive=void' '}}" \
+      "$(XMQ_EARLEY_SETTINGS=+goto $PROG library/lang/c-hilit.ixml $OUTPUT/define.c :to-xmq --compact 2>&1)"
 
 if [ "$FAILED" = "0" ]
 then

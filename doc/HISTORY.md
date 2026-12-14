@@ -426,5 +426,5 @@ run_fuzz_clang_ixml and ixmlparse); the crashes, hangs and leaks they found are 
 ## 2026-12-14: XMQ_EARLEY_SETTINGS
 
 XMQ_EARLEY_SETTINGS turns optimizations of the C Earley parser on or off to measure them:
-cores (shared state set cores, default on), goto (jump to a cached set, default on) and
+cores (shared state set cores, default on), goto (jump to a cached set, default off) and
 lookahead (the bitset filter, default off); +stats prints the statistics of every parse.
