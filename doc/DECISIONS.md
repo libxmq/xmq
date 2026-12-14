@@ -590,3 +590,8 @@ key are removed: they saved little on ixml and the Java Earley parser would have
 
 Its yacc style recovery (an `error` terminal and the start rule `$ : error ω`) is removed; ixml
 recovers only with %error (D97). The syntax_error callback gets the failing token only.
+
+## D118 2026-12-14 yaep finds the core_symb_to_predcomps in an array
+
+A row per set core indexed by symbol id replaces the hash table on (core, symbol): one
+implementation, 12-34% faster recognition, about a pointer per core and symbol more memory.

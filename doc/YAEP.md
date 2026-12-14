@@ -289,7 +289,7 @@ than xmqj (0.50 s), before the class terminals:
   not only `--lines`.
 - **The grammar is read into yaep again on every parse** (`yaep_read_grammar` in
   `xmqParseBufferWithIXML`), with the yaep symbol tables, the terminal bitsets and the
-  `map_core_symb_to_predcomps` caches (`yaep_cspc.c`) rebuilt from scratch. When no code
+  core_symb_to_predcomps tables (`yaep_cspc.c`) rebuilt from scratch. When no code
   point is new the grammar is unchanged and all of it could be kept. When a code point is
   new only its terminal and its class memberships are added.
 - **The translation from code point to terminal** (`symb_code_trans_vect`) is an array

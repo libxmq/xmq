@@ -1828,17 +1828,6 @@ static void yaep_parse_init(YaepParseState *ps, int n_input)
     init_dotted_rules(ps);
     set_init(ps, n_input);
     core_symb_to_predcomps_init(ps);
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    {
-        int i;
-        YaepSymbol*symb;
-
-        for(i = 0;(symb = symb_get(ps, i)) != NULL; i++)
-        {
-            symb->cached_core_symb_to_predcomps = NULL;
-        }
-    }
-#endif
     for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
     {
         rule->caller_anode = NULL;
@@ -1899,12 +1888,8 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->new_core_symb_to_predcomps_vlo);
     sum += objstack_memusage(&ps->vect_ids_os);
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    sum += hash_table_memusage(ps->map_core_symb_to_predcomps);
-#else
     sum += vlo_memusage(&ps->core_symb_table_vlo);
     sum += objstack_memusage(&ps->core_symb_tab_rows);
-#endif
 
     sum += hash_table_memusage(ps->map_transition_to_coresymbvect);
     sum += hash_table_memusage(ps->map_reduce_to_coresymbvect);
@@ -2791,9 +2776,7 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("core_symb_to_predcomps", objstack_memusage(&ps->core_symb_to_predcomps_os)
                + vlo_memusage(&ps->new_core_symb_to_predcomps_vlo));
     STATS_PART("vect_ids", objstack_memusage(&ps->vect_ids_os));
-#ifndef USE_CORE_SYMB_HASH_TABLE
     STATS_PART("core_symb_table", vlo_memusage(&ps->core_symb_table_vlo) + objstack_memusage(&ps->core_symb_tab_rows));
-#endif
     STATS_PART("state_sets", (size_t)(ps->input_len + 1) * sizeof(YaepStateSet*));
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
@@ -2802,9 +2785,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);
     STATS_TABLE("cache_stateset_term (goto)", ps->cache_stateset_term);
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    STATS_TABLE("map_core_symb_to_predcomps", ps->map_core_symb_to_predcomps);
-#endif
     STATS_TABLE("map_transition_to_coresymbvect", ps->map_transition_to_coresymbvect);
     STATS_TABLE("map_reduce_to_coresymbvect", ps->map_reduce_to_coresymbvect);
 

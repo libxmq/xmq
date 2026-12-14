@@ -74,9 +74,6 @@ typedef unsigned long int terminal_bitset_t;
    when the matches lengths are identical. This considerably speeds up the parser. */
 #define USE_SET_HASH_TABLE
 
-/* This does not seem to be enabled by default? */
-#define USE_CORE_SYMB_HASH_TABLE
-
 /* Maximal goto sets saved for a pair (set, terminal). */
 #define MAX_CACHED_GOTO_RESULTS 3
 
@@ -254,11 +251,6 @@ struct YaepSymbol
     bool not_empty_p;
     /* Cycle guard when testing not_empty_p symbols against the input. */
     bool not_empty_visiting;
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    /* The following is used as cache for subsequent search for
-       core_symb_to_predcomps with given symb. */
-    YaepCoreSymbToPredComps *cached_core_symb_to_predcomps;
-#endif
     /* Is it a not operator? E.g. !"CHAPTER" ![L] */
     bool is_not_operator;
 };
@@ -776,13 +768,10 @@ struct YaepParseState
     /* All elements of vectors (transitive_)predictions and completions, are placed in the following os. */
     os_t vect_ids_os;
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    hash_table_t map_core_symb_to_predcomps;        /* key is core and symb.*/
-#else
-    /* The following two variables contains table(set core,
-       symbol)->core_symb_to_predcomps implemented as two dimensional array.*/
-    /* The following object contains pointers to the table rows for each
-       set core.*/
+    /* The table (set core, symbol) -> core_symb_to_predcomps is a two dimensional
+       array, a row per set core indexed by the symbol id. A direct lookup is faster
+       than a hash table on (core, symbol), at a cost of a pointer per core and symbol.
+       The following object contains pointers to the table rows for each set core.*/
     vlo_t core_symb_table_vlo;
 
     /* The following is always start of the previous object.*/
@@ -791,7 +780,6 @@ struct YaepParseState
     /* The following contains rows of the table.  The element in the rows
        are indexed by symbol number.*/
     os_t core_symb_tab_rows;
-#endif
 
     /* The following tables contains references for core_symb_to_predcomps which
        (through(transitive) predictions and completions correspondingly)

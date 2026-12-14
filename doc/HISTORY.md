@@ -448,3 +448,8 @@ the positions on code but hold only 12-45% of the dotted rules, so skipping runs
 
 The unused recovery code, the `error` terminal and the start rule `$ → error ω` predicted in every
 parse are gone (D117), so traces start with `$ → · start ω`.
+
+## 2026-12-14: yaep looks up core_symb_to_predcomps in an array
+
+The `USE_CORE_SYMB_HASH_TABLE` switch is gone (D118). Recognising dist/xmq.c with c.ixml went
+from 12.5 s to 8.3 s, for 34 MB more on a 5.6 GB run; a better hash function had gained nothing.

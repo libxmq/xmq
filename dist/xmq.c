@@ -7582,9 +7582,6 @@ typedef unsigned long int terminal_bitset_t;
    when the matches lengths are identical. This considerably speeds up the parser. */
 #define USE_SET_HASH_TABLE
 
-/* This does not seem to be enabled by default? */
-#define USE_CORE_SYMB_HASH_TABLE
-
 /* Maximal goto sets saved for a pair (set, terminal). */
 #define MAX_CACHED_GOTO_RESULTS 3
 
@@ -7762,11 +7759,6 @@ struct YaepSymbol
     bool not_empty_p;
     /* Cycle guard when testing not_empty_p symbols against the input. */
     bool not_empty_visiting;
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    /* The following is used as cache for subsequent search for
-       core_symb_to_predcomps with given symb. */
-    YaepCoreSymbToPredComps *cached_core_symb_to_predcomps;
-#endif
     /* Is it a not operator? E.g. !"CHAPTER" ![L] */
     bool is_not_operator;
 };
@@ -8284,13 +8276,10 @@ struct YaepParseState
     /* All elements of vectors (transitive_)predictions and completions, are placed in the following os. */
     os_t vect_ids_os;
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    hash_table_t map_core_symb_to_predcomps;        /* key is core and symb.*/
-#else
-    /* The following two variables contains table(set core,
-       symbol)->core_symb_to_predcomps implemented as two dimensional array.*/
-    /* The following object contains pointers to the table rows for each
-       set core.*/
+    /* The table (set core, symbol) -> core_symb_to_predcomps is a two dimensional
+       array, a row per set core indexed by the symbol id. A direct lookup is faster
+       than a hash table on (core, symbol), at a cost of a pointer per core and symbol.
+       The following object contains pointers to the table rows for each set core.*/
     vlo_t core_symb_table_vlo;
 
     /* The following is always start of the previous object.*/
@@ -8299,7 +8288,6 @@ struct YaepParseState
     /* The following contains rows of the table.  The element in the rows
        are indexed by symbol number.*/
     os_t core_symb_tab_rows;
-#endif
 
     /* The following tables contains references for core_symb_to_predcomps which
        (through(transitive) predictions and completions correspondingly)
@@ -163338,25 +163326,6 @@ static void free_vlo_array(YaepParseState *ps)
     VLO_DELETE(ps->vlo_array);
 }
 
-
-#ifdef USE_CORE_SYMB_HASH_TABLE
-/* Hash of core_symb_to_predcomps.*/
-static unsigned core_symb_to_predcomps_hash(hash_table_entry_t core_symb_to_predcomps_entry)
-{
-    YaepCoreSymbToPredComps *core_symb_to_predcomps = (YaepCoreSymbToPredComps*)core_symb_to_predcomps_entry;
-    return (jauquet_prime_mod32* hash_shift+(size_t)/* was unsigned */core_symb_to_predcomps->core) * hash_shift
-        +(size_t)/* was unsigned */core_symb_to_predcomps->symb;
-}
-
-/* Equality of core_symb_to_predcomps.*/
-static bool core_symb_to_predcomps_eq(hash_table_entry_t core_symb_to_predcomps1_entry, hash_table_entry_t core_symb_to_predcomps2_entry)
-{
-    YaepCoreSymbToPredComps *core_symb_to_predcomps1 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps1_entry;
-    YaepCoreSymbToPredComps *core_symb_to_predcomps2 = (YaepCoreSymbToPredComps*)core_symb_to_predcomps2_entry;
-    return core_symb_to_predcomps1->core == core_symb_to_predcomps2->core && core_symb_to_predcomps1->symb == core_symb_to_predcomps2->symb;
-}
-#endif
-
 static unsigned vect_ids_hash(YaepVect*v)
 {
     unsigned result = jauquet_prime_mod32;
@@ -163409,15 +163378,9 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
     OS_CREATE(ps->vect_ids_os, ps->run.grammar->alloc, 0);
 
     vlo_array_init(ps);
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    ps->map_core_symb_to_predcomps = create_hash_table(ps->run.grammar->alloc, 3000,
-                                                       core_symb_to_predcomps_hash,
-                                                       core_symb_to_predcomps_eq);
-#else
     VLO_CREATE(ps->core_symb_table_vlo, ps->run.grammar->alloc, 4096);
     ps->core_symb_table = (YaepCoreSymbToPredComps***)VLO_BEGIN(ps->core_symb_table_vlo);
     OS_CREATE(ps->core_symb_tab_rows, ps->run.grammar->alloc, 8192);
-#endif
 
     ps->map_transition_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
                                                            prediction_ids_hash,
@@ -163433,29 +163396,6 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
 }
 
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-
-/* The following function returns entry in the table where pointer to
-   corresponding triple with the same keys as TRIPLE ones is
-   placed.*/
-static YaepCoreSymbToPredComps **core_symb_to_pred_comps_addr_get(YaepParseState *ps, YaepCoreSymbToPredComps *triple, int reserv_p)
-{
-    YaepCoreSymbToPredComps **result;
-
-    if (triple->symb->cached_core_symb_to_predcomps != NULL
-        && triple->symb->cached_core_symb_to_predcomps->core == triple->core)
-    {
-        return &triple->symb->cached_core_symb_to_predcomps;
-    }
-
-    result = ((YaepCoreSymbToPredComps**)find_hash_table_entry(ps->map_core_symb_to_predcomps, triple, reserv_p));
-
-    triple->symb->cached_core_symb_to_predcomps = *result;
-
-    return result;
-}
-
-#else
 
 /* The following function returns entry in the table where pointer to
    corresponding triple with SET_CORE and SYMB is placed. */
@@ -163496,22 +163436,13 @@ static YaepCoreSymbToPredComps **core_symb_to_predcomps_addr_get(YaepParseState 
     }
     return &(*core_symb_to_predcomps_ptr)[symb->id];
 }
-#endif
 
 /* The following function returns the triple(if any) for given SET_CORE and SYMB. */
 YaepCoreSymbToPredComps *core_symb_to_predcomps_find(YaepParseState *ps, YaepStateSetCore *core, YaepSymbol *symb)
 {
     YaepCoreSymbToPredComps *r;
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    YaepCoreSymbToPredComps core_symb_to_predcomps;
-
-    core_symb_to_predcomps.core = core;
-    core_symb_to_predcomps.symb = symb;
-    r = *core_symb_to_pred_comps_addr_get(ps, &core_symb_to_predcomps, false);
-#else
     r = *core_symb_to_predcomps_addr_get(ps, core, symb);
-#endif
 
     ps->stats.cspc_lookups++;
     if (r != NULL) ps->stats.cspc_hits++;
@@ -163532,11 +163463,7 @@ YaepCoreSymbToPredComps *core_symb_to_predcomps_new(YaepParseState *ps, YaepStat
     core_symb_to->symb = symb;
     OS_TOP_FINISH(ps->core_symb_to_predcomps_os);
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    addr = core_symb_to_pred_comps_addr_get(ps, core_symb_to, true);
-#else
-    addr = core_symb_to_pred_comps_addr_get(ps, core, symb);
-#endif
+    addr = core_symb_to_predcomps_addr_get(ps, core, symb);
     assert(*addr == NULL);
    *addr = core_symb_to;
 
@@ -163657,12 +163584,8 @@ void free_core_symb_to_vect_lookup(YaepParseState *ps)
     delete_hash_table(ps->map_transition_to_coresymbvect);
     delete_hash_table(ps->map_reduce_to_coresymbvect);
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    delete_hash_table(ps->map_core_symb_to_predcomps);
-#else
     OS_DELETE(ps->core_symb_tab_rows);
     VLO_DELETE(ps->core_symb_table_vlo);
-#endif
     free_vlo_array(ps);
     OS_DELETE(ps->vect_ids_os);
     VLO_DELETE(ps->new_core_symb_to_predcomps_vlo);
@@ -168172,17 +168095,6 @@ static void yaep_parse_init(YaepParseState *ps, int n_input)
     init_dotted_rules(ps);
     set_init(ps, n_input);
     core_symb_to_predcomps_init(ps);
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    {
-        int i;
-        YaepSymbol*symb;
-
-        for(i = 0;(symb = symb_get(ps, i)) != NULL; i++)
-        {
-            symb->cached_core_symb_to_predcomps = NULL;
-        }
-    }
-#endif
     for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
     {
         rule->caller_anode = NULL;
@@ -168243,12 +168155,8 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->new_core_symb_to_predcomps_vlo);
     sum += objstack_memusage(&ps->vect_ids_os);
 
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    sum += hash_table_memusage(ps->map_core_symb_to_predcomps);
-#else
     sum += vlo_memusage(&ps->core_symb_table_vlo);
     sum += objstack_memusage(&ps->core_symb_tab_rows);
-#endif
 
     sum += hash_table_memusage(ps->map_transition_to_coresymbvect);
     sum += hash_table_memusage(ps->map_reduce_to_coresymbvect);
@@ -169135,9 +169043,7 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("core_symb_to_predcomps", objstack_memusage(&ps->core_symb_to_predcomps_os)
                + vlo_memusage(&ps->new_core_symb_to_predcomps_vlo));
     STATS_PART("vect_ids", objstack_memusage(&ps->vect_ids_os));
-#ifndef USE_CORE_SYMB_HASH_TABLE
     STATS_PART("core_symb_table", vlo_memusage(&ps->core_symb_table_vlo) + objstack_memusage(&ps->core_symb_tab_rows));
-#endif
     STATS_PART("state_sets", (size_t)(ps->input_len + 1) * sizeof(YaepStateSet*));
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
@@ -169146,9 +169052,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);
     STATS_TABLE("cache_stateset_term (goto)", ps->cache_stateset_term);
-#ifdef USE_CORE_SYMB_HASH_TABLE
-    STATS_TABLE("map_core_symb_to_predcomps", ps->map_core_symb_to_predcomps);
-#endif
     STATS_TABLE("map_transition_to_coresymbvect", ps->map_transition_to_coresymbvect);
     STATS_TABLE("map_reduce_to_coresymbvect", ps->map_reduce_to_coresymbvect);
 
