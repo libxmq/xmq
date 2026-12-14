@@ -359,6 +359,11 @@ final class Cli
         {
             ixml_source = Files.readString(Path.of(g), StandardCharsets.UTF_8);
         }
+        catch (java.nio.charset.CharacterCodingException e)
+        {
+            // The file is there, but it is not utf8.
+            throw fail("xmq: " + g + ": broken utf8");
+        }
         catch (IOException e)
         {
             throw fail("xmq: " + g + ": No such file or directory");

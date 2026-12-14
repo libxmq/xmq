@@ -37,6 +37,24 @@ json_unsafe_key_with_colon_freed_root|\003{"//":"","s:?":{"_c":"","e":"x"}}
 ixml_grammar_at_stop|\005s = ['a'-'z']+ .
 ixml_grammar_name_at_stop|\005s: a
 ixml_grammar_hex_at_stop|\005s: #4
+ixml_grammar_plusplus_without_separator|\005s = ['0'-'9']++.
+ixml_grammar_starstar_at_stop|\005s = 'a'**
+ixml_grammar_leak_empty_string|\005a: "", ""\n
+ixml_grammar_leak_bad_class_range|\005a: [L-N].\n
+ixml_grammar_leak_mark_before_group|\005c: -(a).\n
+ixml_grammar_broken_utf8_in_string|\005s: 'a\257b'.\n
+ixml_grammar_leak_string_not_terminated|\005s: "a
+ixml_grammar_tilde_before_string|\005s: "a", ~"+".\n
+ixml_grammar_alias_without_name|\005s: a, b.\na>
+ixml_grammar_rule_alias_without_name|\005s>.\n
+ixml_grammar_nul_in_comment_hang|\005ixml {\000} version "1.0".
+ixml_grammar_mark_in_charset|\005s: [#a | -#d].\n
+ixml_grammar_not_rule_cycle_hang|\005s: 'a', !S, 'b'.\n-S: [' '], T.\nT: S.\n
+ixml_grammar_long_charset_name|\005s: ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"].\n
+ixml_grammar_string_beyond_10ffff|\005s: +'\367\237\230\276'.\n
+ixml_grammar_bracket_in_comment|\005s = ~{[} 'a'.\n
+ixml_grammar_bracket_in_comment_after_mark|\005s = -{[}#61.\n
+ixml_grammar_overlong_nul_in_string|\005s: "\300\200"+.\n
 ixml_content_beyond_10ffff|\006s = ['a'-'z']+ .\000\364\220\200\200
 ixml_content_broken_utf8|\006s = ['a'-'z']+ .\000a\377
 select3_empty_expression|\007

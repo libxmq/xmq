@@ -19731,7 +19731,8 @@ bool is_ixml_charset_start(XMQParseState *state)
     skip_tmark(&i);
 
     if (*i == '~') i++;
-    while (is_ixml_whitespace_char(*i)) i++;
+    // Whole comments, a [ inside a comment does not start a charset, eg ~{[}.
+    skip_whitespace(&i);
 
     if (*i == '[') return true;
 
@@ -19986,8 +19987,9 @@ bool is_ixml_range_start(XMQParseState *state)
         if (*j == '-') return true;
         return false;
     }
-    else if (is_ixml_encoded_start(state))
+    else if (*j == '#')
     {
+        // Only #hex, a range has no mark: the - of -#d is a mark, not the dash of a range.
         skip_encoded(&j);
         skip_whitespace(&j);
         if (*j == '-') return true;
@@ -20114,6 +20116,12 @@ void parse_ixml_alias(XMQParseState *state, const char **alias_start, const char
 
     parse_ixml_whitespace(state);
 
+    if (!is_ixml_name_start(state))
+    {
+        state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
+        state->error_info = "expected a name after >";
+        longjmp(state->error_handler, 1);
+    }
     parse_ixml_name(state, alias_start, alias_stop);
 
     parse_ixml_whitespace(state);
@@ -20128,7 +20136,9 @@ void parse_ixml_alt(XMQParseState *state)
 
     for (;;)
     {
-        if (!is_ixml_alt_start(state))
+        // The first character is not enough, eg ~ must be followed by a charset, ~"+" is
+        // a syntax error.
+        if (!is_ixml_alt_start(state) || !is_ixml_term_start(state))
         {
             state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR; // TODO
             state->error_info = "expected term here";
@@ -20266,6 +20276,13 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *out_tmark)
         }
         else if (is_ixml_encoded_start(state))
         {
+            if (*(state->i) != '#')
+            {
+                // A member of a charset has no mark, eg [-#d] is a syntax error.
+                state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
+                state->error_info = "a mark is not allowed in a charset";
+                longjmp(state->error_handler, 1);
+            }
             parse_ixml_encoded(state, false);
             new_ixml_charset_part(state->ixml_charset,
                                   state->ixml_encoded,
@@ -20334,6 +20351,8 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *out_tmark)
         nt = new_ixml_nonterminal();
         nt->name = cs_name;
         nt->charset = state->ixml_charset;
+        // The nonterminal owns the charset now.
+        state->ixml_charset = NULL;
         add_yaep_nonterminal(state, nt);
     }
     else
@@ -20471,6 +20490,8 @@ void parse_ixml_factor(XMQParseState *state)
 
         add_yaep_nonterminal(state, state->ixml_nonterminal);
         add_yaep_term_to_rule(state, state->ixml_mark, NULL, state->ixml_nonterminal);
+        // The grammar owns the nonterminal now.
+        state->ixml_nonterminal = NULL;
     }
     else  if (is_ixml_insertion_start(state))
     {
@@ -21121,6 +21142,7 @@ void parse_ixml_string(XMQParseState *state, int **content)
     {
         if (is_ixml_eob(state))
         {
+            free_membuffer_and_free_content(buf);
             state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
             state->error_info = "string not terminated";
             longjmp(state->error_handler, 1);
@@ -21143,10 +21165,15 @@ void parse_ixml_string(XMQParseState *state, int **content)
         int uc = 0;
         size_t len = 0;
         bool ok = decode_utf8(state->i, state->buffer_stop, &uc, &len);
-        if (!ok)
+        if (!ok || uc > 0x10ffff || uc == 0)
         {
-            fprintf(stderr, "xmq: broken utf8\n");
-            exit(1);
+            // A library must not exit, a string with broken utf8 is a syntax error, also
+            // a four byte sequence beyond U+10FFFF, eg F7 BF BF BF, and the overlong C0 80,
+            // whose 0 would end the zero terminated content.
+            free_membuffer_and_free_content(buf);
+            state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
+            state->error_info = "broken utf8 in string";
+            longjmp(state->error_handler, 1);
         }
         if (uc == '\n' || uc == '\r')
         {
@@ -21186,7 +21213,7 @@ void parse_ixml_term(XMQParseState *state)
         longjmp(state->error_handler, 1);
     }
 
-    char c = *(state->i);
+    char c = is_ixml_eob(state) ? 0 : *(state->i);
     if (c == '?')
     {
         EAT(option, 1);
@@ -21206,7 +21233,7 @@ void parse_ixml_term(XMQParseState *state)
             EAT(plus, 1);
         }
 
-        char cc = *(state->i);
+        char cc = is_ixml_eob(state) ? 0 : *(state->i);
         if (c == cc)
         {
             // We have value++infix
@@ -21220,7 +21247,13 @@ void parse_ixml_term(XMQParseState *state)
             }
             parse_ixml_whitespace(state);
 
-            // infix separator
+            // infix separator, eg the missing separator of ['0'-'9']++. is a syntax error.
+            if (!is_ixml_factor_start(state))
+            {
+                state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
+                state->error_info = c == '+' ? "expected separator after ++" : "expected separator after **";
+                longjmp(state->error_handler, 1);
+            }
             parse_ixml_factor(state);
 
             // We have value++infix value**infix
@@ -21427,6 +21460,22 @@ bool ixml_build_yaep_grammar(YaepParseRun *pr,
     }
     else
     {
+        // A syntax error inside a terminal jumps here past the free of the terminals
+        // collected so far, eg the empty string of a: "", "". Those not yet stored on a rule
+        // belong to the vector.
+        if (state->ixml_tmp_terminals) free_yaep_tmp_terminals_and_content(state);
+        // Also the nonterminal being parsed, eg the misplaced mark of -(a).
+        if (state->ixml_nonterminal)
+        {
+            free_ixml_nonterminal(state->ixml_nonterminal);
+            state->ixml_nonterminal = NULL;
+        }
+        // Also the charset being parsed, eg the invalid range of [L-N].
+        if (state->ixml_charset)
+        {
+            free_ixml_charset(state->ixml_charset);
+            state->ixml_charset = NULL;
+        }
         XMQStatus error_nr = state->error_nr;
         generate_state_error_message(state, error_nr, grammar_start, grammar_stop);
         return false;
@@ -21446,7 +21495,13 @@ void skip_comment(const char **i)
     for (;;)
     {
         j++;
-        if (*j == 0) return;
+        if (*j == 0)
+        {
+            // An unclosed comment stops at the NUL, which is not whitespace, so a caller
+            // that loops over whitespace stops too. Returning without moving looped forever.
+            *i = j;
+            return;
+        }
         if (*j == '{') depth++;
         else if (*j == '}' && --depth == 0) break;
     }
@@ -21470,7 +21525,7 @@ void skip_mark(const char **i)
     if (c == '^' || c == '-' || c == '@') // mark
     {
         j++;
-        while (is_ixml_whitespace_char(*j)) j++;
+        skip_whitespace(&j);
     }
     *i = j;
 }
@@ -21512,7 +21567,7 @@ void skip_tmark(const char **i)
     if (c == '^' || c == '-') // tmark
     {
         j++;
-        while (is_ixml_whitespace_char(*j)) j++;
+        skip_whitespace(&j);
     }
     *i = j;
 }
@@ -21699,7 +21754,7 @@ void add_not_rule_nonterminal(XMQParseState *state, const char *rule_name)
     hashmap_put(state->ixml_non_terminals_map, name, nt);
 }
 
-static int not_rule_kind(XMQParseState *state, const char *name, int depth);
+static int not_rule_kind(XMQParseState *state, const char *name, HashMap *memo);
 
 /** A grammar rule or a generated rule |12 (eg a string or a group), but not
     a not |!... or insertion |+... rule. */
@@ -21710,11 +21765,11 @@ static bool is_callable_rule_name(const char *name)
 
 /** Is the term a single character: a character, a charset or a call of a
     rule that matches one character? */
-static bool is_single_char_term(XMQParseState *state, IXMLTerm *t, int depth)
+static bool is_single_char_term(XMQParseState *state, IXMLTerm *t, HashMap *memo)
 {
     if (t->type == IXML_TERMINAL || t->type == IXML_CHARSET) return true;
     if (t->nt && t->nt->charset) return true;
-    return t->nt && is_callable_rule_name(t->nt->name) && not_rule_kind(state, t->nt->name, depth+1) == 1;
+    return t->nt && is_callable_rule_name(t->nt->name) && not_rule_kind(state, t->nt->name, memo) == 1;
 }
 
 /** What a rule after not ! matches: 1 if exactly one character (every
@@ -21723,10 +21778,25 @@ static bool is_single_char_term(XMQParseState *state, IXMLTerm *t, int depth)
     characters, strings, charsets or calls of rules of kind 1 or 2), 3 if
     several alternatives that are such sequences, 0 otherwise. Kind 3 is only
     allowed directly after the !, since the engine does not backtrack into the
-    alternatives of a call inside a sequence. */
-static int not_rule_kind(XMQParseState *state, const char *name, int depth)
+    alternatives of a call inside a sequence. The memo holds the kind+1 of the rules
+    already checked, and NOT_RULE_IN_PROGRESS for the rules being checked: a rule that calls
+    itself is a cycle, kind 0. Without the memo a cycle was expanded twice at every level,
+    which never ended. */
+#define NOT_RULE_IN_PROGRESS ((void*)(intptr_t)-1)
+static int not_rule_kind_uncached(XMQParseState *state, const char *name, HashMap *memo);
+static int not_rule_kind(XMQParseState *state, const char *name, HashMap *memo)
 {
-    if (depth > 64) return 0; // A cycle.
+    void *known = hashmap_get(memo, name);
+    if (known == NOT_RULE_IN_PROGRESS) return 0;
+    if (known) return (int)(intptr_t)known - 1;
+    hashmap_put(memo, name, NOT_RULE_IN_PROGRESS);
+    int kind = not_rule_kind_uncached(state, name, memo);
+    hashmap_put(memo, name, (void*)(intptr_t)(kind + 1));
+    return kind;
+}
+
+static int not_rule_kind_uncached(XMQParseState *state, const char *name, HashMap *memo)
+{
     int alts = 0;
     bool all_single = true;
     for (size_t i = 0; i < state->ixml_rules->size; ++i)
@@ -21739,10 +21809,10 @@ static int not_rule_kind(XMQParseState *state, const char *name, int depth)
         for (size_t t = 0; t < n; ++t)
         {
             IXMLTerm *term = (IXMLTerm*)vector_element_at(r->rhs_terms, t);
-            if (is_single_char_term(state, term, depth)) continue;
+            if (is_single_char_term(state, term, memo)) continue;
             if (term->nt && is_callable_rule_name(term->nt->name))
             {
-                int k = not_rule_kind(state, term->nt->name, depth+1);
+                int k = not_rule_kind(state, term->nt->name, memo);
                 if (k == 1 || k == 2) { all_single = false; continue; }
             }
             return 0;
@@ -21753,6 +21823,7 @@ static int not_rule_kind(XMQParseState *state, const char *name, int depth)
     if (all_single) return 1;
     return alts == 1 ? 2 : 3;
 }
+#undef NOT_RULE_IN_PROGRESS
 
 /** Check that every !name refers to a rule that matches one character or
     alternatives of fixed sequences of characters. The engine tests the input against the
@@ -21770,7 +21841,10 @@ void check_not_rule_nonterminals(XMQParseState *state)
             IXMLRule *d = (IXMLRule*)vector_element_at(state->ixml_rules, j);
             defined = !strcmp(d->rule_name->name, n+3);
         }
-        if (!defined || not_rule_kind(state, n+3, 0) == 0)
+        HashMap *memo = hashmap_create(64);
+        int kind = defined ? not_rule_kind(state, n+3, memo) : 0;
+        hashmap_free(memo);
+        if (!defined || kind == 0)
         {
             static char buf[1024];
             if (!defined) snprintf(buf, sizeof(buf), "the rule %s after not ! is not defined", n+3);
@@ -22456,43 +22530,37 @@ char *generate_rule_name(XMQParseState *state)
 
 char *generate_charset_rule_name(IXMLCharset *cs, char mark)
 {
-    char *buf = (char*)malloc(1024);
-    buf[0] = 0;
+    // A growing buffer, a charset can have any number of parts, eg the characters of a
+    // long string in ["..."]. A fixed buffer of 1024 bytes overflowed.
+    MemBuffer *buf = new_membuffer();
 
-    if (cs->exclude) strcat(buf, "~");
-    strcat(buf, "[");
+    if (cs->exclude) membuffer_append(buf, "~");
+    membuffer_append(buf, "[");
     char m[2];
     m[0] = mark;
     m[1] = 0;
-    if (mark != 0 && mark != ' ') strcat(buf, m);
+    if (mark != 0 && mark != ' ') membuffer_append(buf, m);
 
     IXMLCharsetPart *i = cs->first;
     bool first = true;
 
     while (i)
     {
-        if (!first) { strcat(buf, ";"); } else { first = false; }
-        if (i->category[0]) strcat(buf, i->category);
+        if (!first) { membuffer_append(buf, ";"); } else { first = false; }
+        if (i->category[0]) membuffer_append(buf, i->category);
         else
         {
-            if (i->from != i->to)
-            {
-                char s[16];
-                snprintf(s, 16, "#%x-#%x", i->from, i->to);
-                strcat(buf, s);
-            }
-            else
-            {
-                char s[16];
-                snprintf(s, 16, "#%x", i->from);
-                strcat(buf, s);
-            }
+            char s[32];
+            if (i->from != i->to) snprintf(s, sizeof(s), "#%x-#%x", i->from, i->to);
+            else snprintf(s, sizeof(s), "#%x", i->from);
+            membuffer_append(buf, s);
         }
         i = i->next;
     }
 
-    strcat(buf, "]");
-    return buf;
+    membuffer_append(buf, "]");
+    membuffer_append_null(buf);
+    return free_membuffer_but_return_trimmed_content(buf);
 }
 
 void make_last_term_optional(XMQParseState *state)
