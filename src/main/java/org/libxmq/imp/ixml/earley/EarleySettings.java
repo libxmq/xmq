@@ -9,20 +9,28 @@ package org.libxmq.imp.ixml.earley;
  *
  * The settings name optimizations of the C parser:
  * - cores:     share the state set cores between sets (default on).
+ * - goto:      jump to the set built before for the same set, token and next token (default on).
  * - lookahead: drop a dotted rule whose lookahead bitset does not contain the next token (default off).
- * This parser is a plain Earley parser without either, so they are read and checked but change
+ * - stats:     print the statistics of every parse on stderr (default off).
+ * This parser is a plain Earley parser without any of them, so they are read and checked but change
  * nothing here.
  */
 public final class EarleySettings
 {
     /** Share the state set cores (C only). */
     public final boolean cores;
+    /** Jump to a cached set (C only). */
+    public final boolean go_to;
     /** Filter dotted rules with the lookahead bitsets (C only). */
     public final boolean lookahead;
+    /** Print the statistics of every parse (C only). */
+    public final boolean stats;
 
-    private EarleySettings(boolean cores, boolean lookahead)
+    private EarleySettings(boolean cores, boolean go_to, boolean lookahead, boolean stats)
     {
+        this.stats = stats;
         this.cores = cores;
+        this.go_to = go_to;
         this.lookahead = lookahead;
     }
 
@@ -41,8 +49,10 @@ public final class EarleySettings
     public static EarleySettings parse(String settings)
     {
         boolean cores = true;
+        boolean go_to = true;
         boolean lookahead = false;
-        if (settings == null) return new EarleySettings(cores, lookahead);
+        boolean stats = false;
+        if (settings == null) return new EarleySettings(cores, go_to, lookahead, stats);
 
         int i = 0;
         int n = settings.length();
@@ -65,16 +75,24 @@ public final class EarleySettings
             {
                 cores = on;
             }
+            else if (sign && name.equals("goto"))
+            {
+                go_to = on;
+            }
             else if (sign && name.equals("lookahead"))
             {
                 lookahead = on;
             }
+            else if (sign && name.equals("stats"))
+            {
+                stats = on;
+            }
             else
             {
                 throw new IllegalArgumentException("XMQ_EARLEY_SETTINGS: unknown setting \"" + setting
-                                                   + "\", expected +cores, -cores, +lookahead or -lookahead");
+                                                   + "\", expected +cores, -cores, +goto, -goto, +lookahead, -lookahead, +stats or -stats");
             }
         }
-        return new EarleySettings(cores, lookahead);
+        return new EarleySettings(cores, go_to, lookahead, stats);
     }
 }

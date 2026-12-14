@@ -259,6 +259,8 @@ YaepCoreSymbToPredComps *core_symb_to_predcomps_find(YaepParseState *ps, YaepSta
     r = *core_symb_to_predcomps_addr_get(ps, core, symb);
 #endif
 
+    ps->stats.cspc_lookups++;
+    if (r != NULL) ps->stats.cspc_hits++;
     return r;
 }
 

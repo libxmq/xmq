@@ -36,6 +36,7 @@
 
 #include <stdbool.h>
 #include <setjmp.h>
+#include <time.h>
 
 #include "yaep.h"
 #include "yaep_allocate.h"
@@ -657,6 +658,47 @@ struct YaepRecoveryState
     int backward_move_cost;
 };
 
+/* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,
+   see print_earley_stats. Every reuse, cache and work step of the parser is counted here. */
+#define YAEP_STATS_MAX_PARTS 48
+typedef struct
+{
+    // Cores: lookups of the started dotted rules, reused, new and new variants (an existing
+    // core whose not operator checks gave other results), and the variants compared.
+    long long core_lookups, cores_reused, cores_new, core_variants_new, core_variants_compared;
+    // Sets (core + matched lengths) and matched length vectors reused from the tables.
+    long long sets_reused, matched_lengths_reused;
+    // The goto: lookups of (set, token, next token), entries found, hits, entries found
+    // whose cached sets did not fit here (stale), results stored and results not stored
+    // because the set depended on a not operator.
+    long long goto_lookups, goto_entries_found, goto_hits, goto_stale, goto_stored, goto_not_stored;
+    // Dotted rules: started (leading) ones added and duplicates of (rule, matched length),
+    // not yet started ones added and duplicates, ones added with a parent and duplicates,
+    // the entries compared by the linear duplicate scans, and the dotted rules the
+    // lookahead filter dropped.
+    long long leading_added, leading_duplicates, predicted_added, predicted_duplicates;
+    long long parent_added, parent_duplicates, duplicate_scan_steps, lookahead_dropped;
+    // Scans and completions tried (try_eat_token).
+    long long scans, completions;
+    // Not operator checks against the input.
+    long long not_checks;
+    // Lookups of the core+symbol vectors of predictions and completions, and hits.
+    long long cspc_lookups, cspc_hits;
+    // All dotted rules of the sets over all positions, the largest set and where it is.
+    long long all_dotted_rules, all_started_dotted_rules;
+    int max_set_dotted_rules, max_set_position;
+    // CPU time: start, after reading the input, after the parse, after the tree.
+    clock_t t_start, t_input, t_parse, t_tree;
+    // Memory of the parts of the parser and the hash tables, at the end of the parse.
+    int num_parts;
+    const char *part_name[YAEP_STATS_MAX_PARTS];
+    size_t part_bytes[YAEP_STATS_MAX_PARTS];
+    int num_tables;
+    const char *table_name[YAEP_STATS_MAX_PARTS];
+    size_t table_elements[YAEP_STATS_MAX_PARTS], table_size[YAEP_STATS_MAX_PARTS], table_bytes[YAEP_STATS_MAX_PARTS];
+    long long table_searches[YAEP_STATS_MAX_PARTS], table_collisions[YAEP_STATS_MAX_PARTS];
+} YaepEarleyStats;
+
 struct YaepParseState
 {
     YaepParseRun run;
@@ -894,10 +936,15 @@ struct YaepParseState
 
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,
+       use_goto (default on) jumps to a cached set for the same (set, token, next token),
        use_lookahead (default off) drops a dotted rule whose lookahead bitset does not
-       contain the next token. */
+       contain the next token, use_stats (default off) prints the statistics. */
     bool use_cores;
+    bool use_goto;
     bool use_lookahead;
+    /* +stats prints the statistics of every parse on stderr. */
+    bool use_stats;
+    YaepEarleyStats stats;
 
     /* The following vlo is error recovery states stack.  The stack
        contains error recovery state which should be investigated to find
