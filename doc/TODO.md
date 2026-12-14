@@ -537,15 +537,6 @@ The grammar parser rejects only the overlong NUL `C0 80` and code points beyond 
 `make run_fuzz_clang_ixmlparse` (grammar and content) for 9 minutes (100 000 runs, the content parse
 is slow). Longer runs, and the combined `make run_fuzz_clang`, are still to do.
 
-## XMQ_EARLEY_SETTINGS=+lookahead loses the expected lists of a syntax error
-
-With the lookahead filter on, the dotted rules that cannot go on with the next character are
-dropped, and the "expected ..." lines of a syntax error and `xmq --complete` are built from them.
-Repro: `printf "p = ' '*, ID.\nID = !'i', ['a'-'z'].\n" > g.ixml;
-XMQ_EARLEY_SETTINGS=+lookahead xmq g.ixml -i '  i'` has no `expected p: #20` line. 8 tests
-differ (ixml_not_024, ixml_not_029, ixml_parse_063/064/065/072/077, complete). The parse results
-are the same.
-
 ## Speed up %error recovery
 
 The recovery pass (`--ixml-recover`, `XMQ_FLAG_IXML_TRY_TO_RECOVER`) parses again with

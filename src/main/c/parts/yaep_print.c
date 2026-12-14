@@ -188,8 +188,7 @@ void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule)
     }
 }
 
-/* The following function prints the dotted_rule.
-   Print the lookahead set if lookahead_p is true. */
+/* The following function prints the dotted_rule. */
 void print_dotted_rule(MemBuffer *mb,
                        YaepParseState *ps,
                        int set_k, // The state set of the item, the position where it ends.
@@ -235,8 +234,7 @@ void print_dotted_rule(MemBuffer *mb,
     print_rule_with_dot(mb, ps, dotted_rule->rule, dotted_rule->dot_j);
 }
 
-/* The following function prints the dotted_rule.
-   Print the lookahead set if lookahead_p is true. */
+/* The following function prints the dotted_rule blocked by a not operator. */
 void print_dotted_rule_blocked(MemBuffer *mb,
                                YaepParseState *ps,
                                int set_k, // The state set of the item, the position where it ends.
@@ -417,10 +415,8 @@ void print_parse(YaepParseState *ps, FILE* f, YaepTreeNode*root)
     delete_hash_table(ps->map_node_to_visit);
 }
 
-/* The following function prints SET to file F.  If NOT_YET_STARTED_P is true
-   then print all dotted_rules.  The dotted_rules are printed with the
-   lookahead set if LOOKAHEAD_P.  SET_DIST is used to print absolute
-   matched_lengths of not-yet-started dotted_rules. */
+/* The following function prints the state set with all its dotted_rules and their
+   matched_lengths into MB. FROM_I is the position of the set. */
 void print_state_set(MemBuffer *mb,
                      YaepParseState *ps,
                      YaepStateSet *state_set,
@@ -556,40 +552,6 @@ void trace_tree_chosen(YaepParseState *ps, int step, int parent)
     e.step = step;
     e.parent = parent;
     ps->run.trace_event(&ps->run, &e);
-}
-
-void print_terminal_bitset(MemBuffer *mb, YaepParseState *ps, terminal_bitset_t *set)
-{
-    bool first = true;
-    int num_set = 0;
-    int num_terminals = ps->run.grammar->symbs_ptr->num_terminals;
-    for (int i = 0; i < num_terminals; i++) num_set += terminal_bitset_test(ps, set, i);
-
-    if (num_set > num_terminals/2)
-    {
-        // Print the negation
-        membuffer_append(mb, "~[");
-        for (int i = 0; i < num_terminals; i++)
-        {
-            if (!terminal_bitset_test(ps, set, i))
-            {
-                if (!first) membuffer_append(mb, " "); else first = false;
-                print_symbol(mb, term_get(ps, i), false);
-            }
-        }
-        membuffer_append_char(mb, ']');
-    }
-
-    membuffer_append_char(mb, '[');
-    for (int i = 0; i < num_terminals; i++)
-    {
-        if (terminal_bitset_test(ps, set, i))
-        {
-            if (!first) membuffer_append(mb, " "); else first = false;
-            print_symbol(mb, term_get(ps, i), false);
-        }
-    }
-    membuffer_append_char(mb, ']');
 }
 
 #endif

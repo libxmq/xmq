@@ -79,7 +79,7 @@ typedef unsigned long int terminal_bitset_t;
 /* This does not seem to be enabled by default? */
 #define USE_CORE_SYMB_HASH_TABLE
 
-/* Maximal goto sets saved for triple(set, terminal, lookahead). */
+/* Maximal goto sets saved for a pair (set, terminal). */
 #define MAX_CACHED_GOTO_RESULTS 3
 
 #ifndef XMQ_NO_IXML
@@ -96,8 +96,6 @@ typedef struct YaepSymbol YaepSymbol;
 struct YaepSymbolStorage;
 typedef struct YaepSymbolStorage YaepSymbolStorage;
 
-struct YaepTerminalSet;
-typedef struct YaepTerminalSet YaepTerminalSet;
 
 struct YaepTerminalSetStorage;
 typedef struct YaepTerminalSetStorage YaepTerminalSetStorage;
@@ -127,8 +125,8 @@ typedef struct YaepDottedRule YaepDottedRule;
 struct YaepInputToken;
 typedef struct YaepInputToken YaepInputToken;
 
-struct YaepStateSetTermLookAhead;
-typedef struct YaepStateSetTermLookAhead YaepStateSetTermLookAhead;
+struct YaepStateSetTerm;
+typedef struct YaepStateSetTerm YaepStateSetTerm;
 
 struct YaepParseTreeBuildState;
 typedef struct YaepParseTreeBuildState YaepParseTreeBuildState;
@@ -166,12 +164,6 @@ struct YaepGrammar
 
     /* And its internal id. */
     int term_error_id;
-
-    /* The level of usage of lookaheads:
-       0    - no usage
-       1    - statik lookaheads
-       >= 2 - dynamic lookaheads*/
-    int lookahead_level;
 
     /* How many subsequent tokens should be successfuly shifted to finish error recovery. */
     int recovery_token_matches;
@@ -245,7 +237,7 @@ struct YaepSymbol
             YaepSymbol **classes;
             int num_classes;
             /* The terminal itself and its classes, as a bitset of term_ids, for testing
-               the terminal against a lookahead or FIRST set that can contain classes. */
+               whether the terminal is a member of a class. */
             terminal_bitset_t *match;
         } terminal;
         struct
@@ -262,8 +254,6 @@ struct YaepSymbol
             /* The fewest derivation steps to derive the empty string, INT_MAX if it
                can not, set when loops are allowed (see set_empty_heights). */
             int empty_height;
-            /* The following members are FIRST and FOLLOW sets of the nonterminal. */
-            terminal_bitset_t *first, *follow;
         } nonterminal;
     } u;
     /* If true, the use terminal in union. */
@@ -315,19 +305,6 @@ struct YaepSymbolStorage
     int symb_code_trans_vect_end;
 };
 
-/* A set of terminals represented as a bit array. */
-struct YaepTerminalSet
-{
-    // Set identity.
-    int id;
-
-    // Number of long ints (terminal_bitset_t) used to store the bit array.
-    int num_elements;
-
-    // The bit array itself.
-    terminal_bitset_t *set;
-};
-
 /* The following container for the abstract data.*/
 struct YaepTerminalSetStorage
 {
@@ -336,12 +313,6 @@ struct YaepTerminalSetStorage
 
     /* Their values are number of terminal sets and their overall size. */
     int n_term_sets, n_term_sets_size;
-
-    /* The YaepTerminalSet objects are stored in this vlo. */
-    vlo_t terminal_bitset_vlo;
-
-    /* Hashmap from key set (a bit array) to the YaepTerminalSet object from which we use the id. */
-    hash_table_t map_terminal_bitset_to_id;
 };
 
 /* This page contains table for fast search for vector of indexes of
@@ -461,11 +432,10 @@ struct YaepStateSet
 
 /* A dotted_rule stores:
        reference to a rule,
-       current dot position in the rule,
-       lookup bitset for a quick terminal lookahead check, to see if this dotted_rule should be applied.
+       current dot position in the rule.
 
    This is stored separately and this means that we can reuse dotted_rule objects to save memory,
-   since rule,dot,lookup is recurring often. */
+   since rule,dot is recurring often. */
 struct YaepDottedRule
 {
     /* Unique dotted_rule identifier. Starts at 0 and increments for each new dotted_rule. */
@@ -480,16 +450,6 @@ struct YaepDottedRule
 
     /* The following member is true if the tail can derive empty string. */
     bool empty_tail_p;
-
-    /* The following is number of dotted_rule dyn_lookahead_context which is number of
-       the corresponding terminal set in the table.  It is really used
-       only for dynamic lookahead. */
-    int dyn_lookahead_context;
-
-    /* The following member is the dotted_rule lookahead it is equal to
-       FIRST(the dotted_rule tail || FOLLOW(lhs)) for statik lookaheads
-       and FIRST(the dotted_rule tail || dyn_lookahead_context) for dynamic ones. */
-    terminal_bitset_t *lookahead;
 };
 
 struct YaepInputToken
@@ -502,21 +462,19 @@ struct YaepInputToken
     void *attr;
 };
 
-/* The set-term-lookahead maps to goto sets. */
-struct YaepStateSetTermLookAhead
+/* A pair (set, terminal) maps to goto sets. */
+struct YaepStateSetTerm
 {
     /* Keys */
     YaepStateSet *set;
     YaepSymbol *term;
-    int lookahead_term; // The next terminal to be scanned.
 
     /* Saved goto sets form a queue.  The last goto is saved at the
        following array elements whose index is given by curr.
        When curr reaches MAX_CACHED_GOTO_RESULTS it loops back to 0. */
     int curr;
 
-    /* Saved goto sets to which we can go from SET by the terminal with
-       subsequent terminal LOOKAHEAD given by its code. */
+    /* Saved goto sets to which we can go from SET by the terminal TERM. */
     YaepStateSet *result[MAX_CACHED_GOTO_RESULTS];
 
     /* Corresponding places of the goto sets in the parsing list. */
@@ -682,16 +640,15 @@ typedef struct
     long long core_lookups, cores_reused, cores_new, core_variants_new, core_variants_compared;
     // Sets (core + matched lengths) and matched length vectors reused from the tables.
     long long sets_reused, matched_lengths_reused;
-    // The goto: lookups of (set, token, next token), entries found, hits, entries found
+    // The goto: lookups of (set, token), entries found, hits, entries found
     // whose cached sets did not fit here (stale), results stored and results not stored
     // because the set depended on a not operator.
     long long goto_lookups, goto_entries_found, goto_hits, goto_stale, goto_stored, goto_not_stored;
     // Dotted rules: started (leading) ones added and duplicates of (rule, matched length),
     // not yet started ones added and duplicates, ones added with a parent and duplicates,
-    // the entries compared by the linear duplicate scans, and the dotted rules the
-    // lookahead filter dropped.
+    // and the entries compared by the linear duplicate scans.
     long long leading_added, leading_duplicates, predicted_added, predicted_duplicates;
-    long long parent_added, parent_duplicates, duplicate_scan_steps, lookahead_dropped;
+    long long parent_added, parent_duplicates, duplicate_scan_steps;
     // Scans and completions tried (try_eat_token).
     long long scans, completions;
     // Not operator checks against the input.
@@ -779,8 +736,8 @@ struct YaepParseState
     /* Number of state sets and their number of dotted_rules. */
     int num_sets_total, num_dotted_rules_total;
 
-    /* Number of lookaheads (set, term, lookahead). */
-    int num_set_term_lookahead;
+    /* Number of goto entries (set, term). */
+    int num_set_term;
 
     /* The set cores of formed sets are placed in the following os.*/
     os_t set_cores_os;
@@ -799,8 +756,8 @@ struct YaepParseState
     /* The sets themself are placed in the following os.*/
     os_t sets_os;
 
-    /* Container for lookaheads (set, core, term, lookahead. */
-    os_t set_term_lookahead_os;
+    /* Container for the goto entries (set, term). */
+    os_t set_term_os;
 
     /* The not operator checks of the cores are placed in the following os. */
     os_t set_not_checks_os;
@@ -808,8 +765,8 @@ struct YaepParseState
     /* The not operator checks made while the new core is expanded, see YaepNotCheck. */
     bool recording_not_checks;
     /* Set when a not operator is tested. A new set that depended on a not operator
-       is not cached as the goto result of (set, term, lookahead), since the not
-       operator can look further than the lookahead token. */
+       is not cached as the goto result of (set, term), since the not
+       operator looks at the input after the terminal. */
     bool not_check_made;
     YaepNotCheck *recorded_not_checks;
     int num_recorded_not_checks;
@@ -818,20 +775,16 @@ struct YaepParseState
     hash_table_t cache_stateset_cores;                /* key is the started dotted rules from a stateset. */
     hash_table_t cache_stateset_matched_lengths;      /* key is matched_lengths from a stateset. */
     hash_table_t cache_stateset_core_matched_lengths; /* key is (core, matched_lengths). */
-    hash_table_t cache_stateset_term_lookahead;       /* key is (set, term, lookeahed). */
+    hash_table_t cache_stateset_term;                 /* key is (set, term). */
 
     /* The following contains current number of unique dotted_rules. */
     int num_all_dotted_rules;
 
-    /* The following two dimensional array(the first dimension is dyn_lookahead_context
-       number, the second one is dotted_rule number) contains references to
-       all possible dotted_rules.*/
-    YaepDottedRule ***dotted_rules_table;
-
-    /* The following vlo is indexed by dotted_rule dyn_lookahead_context number and gives
-       array which is indexed by dotted_rule number
-      (dotted_rule->rule->rule_start_offset + dotted_rule->dot_j).*/
-    vlo_t dotted_rules_table_vlo;
+    /* The following array is indexed by dotted_rule number
+       (dotted_rule->rule->rule_start_offset + dotted_rule->dot_j) and contains
+       references to all dotted_rules created so far, NULL for the others.
+       It is allocated at the first create_dotted_rule. */
+    YaepDottedRule **dotted_rules_table;
 
     /* All dotted_rules are placed in the following object.*/
     os_t dotted_rules_os;
@@ -966,12 +919,10 @@ struct YaepParseState
 
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,
-       use_goto (default off) jumps to a cached set for the same (set, token, next token),
-       use_lookahead (default off) drops a dotted rule whose lookahead bitset does not
-       contain the next token, use_stats (default off) prints the statistics. */
+       use_goto (default off) jumps to a cached set for the same (set, token),
+       use_stats (default off) prints the statistics. */
     bool use_cores;
     bool use_goto;
-    bool use_lookahead;
     /* +stats prints the statistics of every parse on stderr. */
     bool use_stats;
     YaepEarleyStats stats;

@@ -123,7 +123,7 @@ character, see "Class terminals: fewer cores" below.
 The grammar is then read into yaep (`yaep_read_grammar` with
 `ixml_to_yaep_read_terminal`). yaep numbers the terminals densely, `term_id`
 0..N-1, where N is the number of literal characters in the grammar, the
-characters of the input and the charsets. The lookahead bitsets have N bits. For a normal text
+characters of the input and the charsets. The `match` bitsets have N bits. For a normal text
 input N is a few hundred, not a million.
 
 ### 4. From input bytes to tokens
@@ -175,9 +175,8 @@ int[] of code points (four bytes per code point).
   Earley grammar per compiled grammar, and `xmqj --lines --traceixml` uses one grammar
   for all lines.
 
-The token sets are not used yet to prune the predictions. Since they are small, the
-next step is a first set of tokens per rule, so that a rule is only predicted if the
-next token can start it.
+The token sets are not used to prune the predictions: yaep has no static lookahead
+either (D116).
 
 ## The state sets and their caches
 
@@ -195,7 +194,7 @@ A state set (`YaepStateSet`) is a core plus matched lengths:
   and the completed rules with that lhs. It is the largest part of the memory: 72-84% of
   yaep's memory on C and Java sources was cspc vectors, their table and the core dotted
   rules, all proportional to the number of cores.
-- the **goto cache** (`cache_stateset_term_lookahead`) maps (set, token, next token) to
+- the **goto cache** (`cache_stateset_term`) maps (set, token) to
   up to 3 resulting sets (`MAX_CACHED_GOTO_RESULTS`), checked by
   `can_transition_to_set`. A set whose computation made a not check is not stored.
 
@@ -214,39 +213,31 @@ the variable and reports the same errors, but the settings do nothing there.
 - `+cores` (default) shares the cores. `-cores` makes a new core at every position:
   languages.xmq takes 7.7 s and 795 MB instead of 0.14 s and 46 MB.
   `tests/test_cmd_018_not_core_reuse.sh` checks that cores are reused.
-- `+goto` (default off, D114) uses the goto cache. It hits 19-23% on c.ixml and
-  ixml.ixml but 0-2% on long tokens like strings and words: the next token is part of
-  the key, and the set it would reuse has other matched lengths. The time it saves is
+- `+goto` (default off, D114) uses the goto cache. It hits 16% on c.ixml, 7% on
+  java.ixml and 0% on long tokens like strings and words: the set it would reuse has
+  other matched lengths. (With the next token in the key, before D116: 16%, 5%.) The time it saves is
   about what its lookups cost, and its table took a third of yaep's memory (strings.ixml
   with 100 000 letters: 19.8 MB with, 11.9 MB without). With `-goto` the table is not
   created.
-- `+lookahead` (default off) drops a scanned or completed dotted rule whose lookahead
-  bitset has nothing in common with the `match` bitset of the next token
-  (`try_eat_token`). See "Lookahead" below.
 - `+stats` prints, for every parse, lines starting with `earley ` on stderr: the
   settings, input, grammar, time (input, parse, tree), sets, cores (lookups, reused, new,
   variants), matched lengths, goto, dotted rules (added, duplicates), steps (scans,
-  completions, lookahead drops, not checks), classes (lookups, hits), cspc, tree nodes,
+  completions, not checks), classes (lookups, hits), cspc, tree nodes,
   and the memory of every part and hash table (elements, size, searches, collisions).
   Run it before and after any optimization of yaep; `scripts/yaep_speed_test.sh`
   measures the speed.
 
-## Lookahead
+## No static lookahead
 
-`lookahead_level` is 1; `yaep_set_lookahead_level` is never called, so the level 2 code
-(dynamic lookahead contexts in `expand_new_set`) is dead. The lookahead of a dotted rule
-is FIRST of the rest of the rule, plus FOLLOW of the lhs when the rest can be empty.
-
-- Symbols that can be empty only through not operators (`not_empty_p`) and the not
-  operators themselves must count as possibly empty in FIRST/FOLLOW and in the lookahead
-  (`may_be_empty_for_lookahead`), otherwise `+lookahead` rejects valid input, eg
-  `s = 'a', -c. -c = !'x'.` with `a`.
-- With `+lookahead` 8 tests still fail, all in the expected lists of syntax errors and
-  `--complete` (the dropped items are what the lists are made of), see TODO.md.
-- It saves little time on ixml: the next token is a character, and almost every rest of a
-  keyword, name, number or string can start with a letter or digit, so one character
-  rarely rules anything out. The decisions are at word boundaries, where the not
-  operators decide. A token based grammar (IF, IDENT, NUMBER) has much sharper FIRST sets.
+yaep had a static lookahead (FIRST of the rest of a dotted rule, plus FOLLOW of the lhs)
+and a dynamic one (level 2, never used), and the goto cache was keyed also by the next
+token. It was removed (D116): with `+lookahead` it saved little time on ixml, since one
+character rarely rules anything out (almost every rest of a keyword, name, number or
+string can start with a letter or digit, and the decisions at word boundaries are made by
+the not operators), it lost the expected lists of syntax errors, and it was code the
+Java parser would have to mirror. A token based grammar (IF, IDENT, NUMBER) has much
+sharper FIRST sets, which is where yaep's lookahead came from. "Lookahead" in yaep now
+means only the not operators.
 
 ## Class terminals: fewer cores
 
@@ -287,13 +278,13 @@ than xmqj (0.50 s), before the class terminals:
 - **The per parse caches in yaep are created too big.** At the start of every parse
   (`src/main/c/parts/yaep.c`, where `cache_stateset_cores` etc are created) the hash
   tables `cache_stateset_matched_lengths`, `cache_stateset_core_matched_lengths` and
-  `cache_stateset_term_lookahead` (only created with `+goto` now) get at least 20000,
+  `cache_stateset_term` (only created with `+goto` now) get at least 20000,
   20000 and 30000 entries, whatever the length of the input. For a line of 55 characters that is about 70 000 slots
   calloced and freed per parse: `create_hash_table` is 10% of the run time. Sizing them
   from the input length (the tables grow when needed), or clearing and reusing them
   between parses, should remove most of it.
 - **The hash table lookups.** `find_hash_table_entry` is 20% of the run time, used for
-  the state sets, the cores and the lookahead caches of the Earley parser. Cheaper hash
+  the state sets, the cores and the goto cache of the Earley parser. Cheaper hash
   functions, or fewer lookups (eg caching the last lookup), would help every ixml parse,
   not only `--lines`.
 - **The grammar is read into yaep again on every parse** (`yaep_read_grammar` in

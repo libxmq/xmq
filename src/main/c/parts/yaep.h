@@ -356,12 +356,6 @@ extern int yaep_read_grammar(YaepParseRun *ps,
 /* The following functions set up different parameters which affect
    parser work.  The functions return the previous parameter value.
 
-   o lookahead_level means usage of static (if 1) or dynamic (2)
-     lookahead to decrease size of sets.  Static lookaheads gives the
-     best results with the point of space and speed, dynamic ones does
-     slightly worse, and no usage of lookaheads does the worst.  The
-     default value is 1.
-
    o one_parse_flag means building only one parse tree.  For
      unambiguous grammar the flag does not affect the result.  The
      default value is 1.
@@ -377,7 +371,6 @@ extern int yaep_read_grammar(YaepParseRun *ps,
 
    o recovery_match means how much subsequent tokens should be
      successfully shifted to finish error recovery.  The default value is 3. */
-extern int yaep_set_lookahead_level(YaepGrammar *grammar, int level);
 extern bool yaep_set_one_parse_flag(YaepGrammar *grammar, bool flag);
 extern bool yaep_set_cost_flag(YaepGrammar *grammar, bool flag);
 extern bool yaep_set_error_recovery_flag(YaepGrammar *grammar, bool flag);

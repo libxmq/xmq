@@ -36,22 +36,10 @@
     distinct characters used are less than 128, typically ~100. This means 100 bits
     are used, and this requires two terminal_bitset_t (aka 128 bits aka 16 bytes).
 
-    A rule lookahead scans all possible child rules and their leading characters.
-    These characters are translated into a bits and or:ed togeter into a lookahead bitset.
-
-    E.g. for the ABC file, if a rule only allows a single possible parse starting with A
-    then the lookahead bitset is 0x1 since A was assigned bit 0x1.
-    But if a rule allows for A and C as possible parses, then the lookahead bitset will
-    be 0x5 which is the or of 0x1 (A) and 0x4 (C).
-
-    The test whether the rule should be predicted or not can now be done with a simple bit test.
-    The next char is B (0x2) is the bit 0x2 set in 0x5? No, it isn't then we avoid adding the
-    rule to the predictions.
-
-    An ixml charset such as ~['A'] is a class terminal with its own bit, so a lookahead
-    bitset can contain classes. Each input terminal has a match bitset with its own bit and
-    the bits of its classes (B and C are members of ~['A']), and the test becomes: does the
-    lookahead bitset have a bit in common with the match bitset of the next terminal?
+    An ixml charset such as ~['A'] is a class terminal with its own bit. Each input
+    terminal has a match bitset with its own bit and the bits of its classes (B and C
+    are members of ~['A']), so testing whether a terminal is a member of a class is a
+    single bit test.
 */
 
 #ifndef YAEP_TERMINAL_BITSET_H
@@ -66,31 +54,13 @@
 
 #endif
 
-unsigned terminal_bitset_hash(hash_table_entry_t s);
-bool terminal_bitset_eq(hash_table_entry_t s1, hash_table_entry_t s2);
 YaepTerminalSetStorage *termsetstorage_create(YaepGrammar *grammar);
 terminal_bitset_t *terminal_bitset_create(YaepParseState *ps);
 void terminal_bitset_clear(YaepParseState *ps, terminal_bitset_t* set);
-void terminal_bitset_fill(YaepParseState *ps, terminal_bitset_t* set);
-void terminal_bitset_copy(YaepParseState *ps, terminal_bitset_t *dest, terminal_bitset_t *src);
-/* Add all terminals from set OP with to SET.  Return true if SET has been changed.*/
-bool terminal_bitset_or(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op);
 /* Add terminal with number NUM to SET.  Return true if SET has been changed.*/
 bool terminal_bitset_up(YaepParseState *ps, terminal_bitset_t *set, int num);
-/* Remove terminal with number NUM from SET.  Return true if SET has been changed.*/
-bool terminal_bitset_down(YaepParseState *ps, terminal_bitset_t *set, int num);
 /* Return true if terminal with number NUM is in SET. */
 int terminal_bitset_test(YaepParseState *ps, terminal_bitset_t *set, int num);
-bool terminal_bitset_intersects(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op);
-/* The following function inserts terminal SET into the table and
-   returns its number.  If the set is already in table it returns -its
-   number - 1(which is always negative).  Don't set after
-   insertion!!! */
-int terminal_bitset_insert(YaepParseState *ps, terminal_bitset_t *set);
-/* The following function returns set which is in the table with number NUM. */
-terminal_bitset_t *terminal_bitset_from_table(YaepParseState *ps, int num);
-/* Print terminal SET into file F. */
-void terminal_bitset_print(MemBuffer *mb, YaepParseState *ps, terminal_bitset_t *set);
 /* Free memory for terminal sets. */
 void terminal_bitset_empty(YaepTerminalSetStorage *term_sets);
 void termsetstorage_free(YaepGrammar *grammar, YaepTerminalSetStorage *term_sets);

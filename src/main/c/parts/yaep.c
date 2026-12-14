@@ -115,8 +115,8 @@
 static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
 
 static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core);
-static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions, int lookahead_term_id, int local_lookahead_level);
-static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int lookahead_term_id, int local_lookahead_level);
+static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions);
+static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set);
 static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
@@ -304,29 +304,17 @@ static void init_dotted_rules(YaepParseState *ps)
 {
     ps->num_all_dotted_rules = 0;
     OS_CREATE(ps->dotted_rules_os, ps->run.grammar->alloc, 0);
-    VLO_CREATE(ps->dotted_rules_table_vlo, ps->run.grammar->alloc, 4096);
-    ps->dotted_rules_table = (YaepDottedRule***)VLO_BEGIN(ps->dotted_rules_table_vlo);
+    ps->dotted_rules_table = NULL;
 }
 
-/* The following function sets up lookahead of dotted_rule SIT.  The
-   function returns true if the dotted_rule tail may derive empty
-   string.*/
-static bool may_be_empty_for_lookahead(YaepSymbol *symb);
+/* The following function returns true if the tail of DOTTED_RULE, the symbols
+   after the dot, may derive the empty string. */
+static bool may_be_empty_for_tail(YaepSymbol *symb);
 
-static bool dotted_rule_calculate_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule)
+static bool dotted_rule_tail_is_empty(YaepDottedRule *dotted_rule)
 {
     YaepSymbol *symb, **symb_ptr;
     bool found_not = false;
-
-    if (ps->run.grammar->lookahead_level == 0)
-    {
-        dotted_rule->lookahead = NULL;
-    }
-    else
-    {
-        dotted_rule->lookahead = terminal_bitset_create(ps);
-        terminal_bitset_clear(ps, dotted_rule->lookahead);
-    }
 
     if (dotted_rule->rule->lhs->is_not_operator) return false;
 
@@ -334,89 +322,36 @@ static bool dotted_rule_calculate_lookahead(YaepParseState *ps, YaepDottedRule *
     symb_ptr = &dotted_rule->rule->rhs[dotted_rule->dot_j];
     while ((symb = *symb_ptr) != NULL)
     {
-        if (ps->run.grammar->lookahead_level != 0)
-        {
-            if (symb->is_terminal)
-            {
-                terminal_bitset_up(ps, dotted_rule->lookahead, symb->u.terminal.term_id);
-            }
-            else
-            {
-                terminal_bitset_or(ps, dotted_rule->lookahead, symb->u.nonterminal.first);
-            }
-        }
-        // Stop collecting lookahead at a symbol that cannot be empty. A not operator, or a
-        // symbol that is empty only through not operators, may be empty, but the tail is
-        // then not known to be empty.
-        if (!may_be_empty_for_lookahead(symb)) break;
+        // Stop at a symbol that cannot be empty. A not operator, or a symbol that is
+        // empty only through not operators, may be empty, but the tail is then not
+        // known to be empty.
+        if (!may_be_empty_for_tail(symb)) break;
         if (!symb->empty_p) found_not = true;
         symb_ptr++;
     }
 
-    if (symb == NULL)
-    {
-        // We reached the end of the tail and all were potentially empty.
-        if (ps->run.grammar->lookahead_level == 1)
-        {
-            terminal_bitset_or(ps, dotted_rule->lookahead, dotted_rule->rule->lhs->u.nonterminal.follow);
-        }
-        else if (ps->run.grammar->lookahead_level != 0)
-        {
-            terminal_bitset_or(ps, dotted_rule->lookahead, terminal_bitset_from_table(ps, dotted_rule->dyn_lookahead_context));
-        }
-        if (found_not) return false;
-        return true;
-    }
-    return false;
+    // The tail is empty if we reached its end, all symbols were potentially empty,
+    // and none of them was empty only through a not operator.
+    return symb == NULL && !found_not;
 }
 
 /* The following function returns dotted_rules with given
    characteristics.  Remember that dotted_rules are stored in one
    exemplar. */
-static YaepDottedRule *create_dotted_rule(YaepParseState *ps, YaepRule *rule, int dot_j, int dyn_lookahead_context)
+static YaepDottedRule *create_dotted_rule(YaepParseState *ps, YaepRule *rule, int dot_j)
 {
     YaepDottedRule *dotted_rule;
-    YaepDottedRule ***dyn_lookahead_context_dotted_rules_table_ptr;
 
-    assert(dyn_lookahead_context >= 0);
-    dyn_lookahead_context_dotted_rules_table_ptr = ps->dotted_rules_table + dyn_lookahead_context;
-
-    if ((char*) dyn_lookahead_context_dotted_rules_table_ptr >= (char*) VLO_BOUND(ps->dotted_rules_table_vlo))
+    if (ps->dotted_rules_table == NULL)
     {
-        YaepDottedRule***bound,***ptr;
-        int i, diff;
-
-        assert((ps->run.grammar->lookahead_level <= 1 && dyn_lookahead_context == 0) || (ps->run.grammar->lookahead_level > 1 && dyn_lookahead_context >= 0));
-        diff = (char*) dyn_lookahead_context_dotted_rules_table_ptr -(char*) VLO_BOUND(ps->dotted_rules_table_vlo);
-        diff += sizeof(YaepDottedRule**);
-        if (ps->run.grammar->lookahead_level > 1 && diff == sizeof(YaepDottedRule**))
-        {
-            diff *= 10;
-        }
-        VLO_EXPAND(ps->dotted_rules_table_vlo, diff);
-        ps->dotted_rules_table =(YaepDottedRule***) VLO_BEGIN(ps->dotted_rules_table_vlo);
-        bound =(YaepDottedRule***) VLO_BOUND(ps->dotted_rules_table_vlo);
-        dyn_lookahead_context_dotted_rules_table_ptr = ps->dotted_rules_table + dyn_lookahead_context;
-        ptr = bound - diff / sizeof(YaepDottedRule**);
-
-        while (ptr < bound)
-        {
-            OS_TOP_EXPAND(ps->dotted_rules_os,
-                          (ps->run.grammar->rulestorage_ptr->n_rhs_lens + ps->run.grammar->rulestorage_ptr->num_rules)
-                          *sizeof(YaepDottedRule*));
-
-            *ptr = (YaepDottedRule**)OS_TOP_BEGIN(ps->dotted_rules_os);
-            OS_TOP_FINISH(ps->dotted_rules_os);
-
-            for(i = 0; i < ps->run.grammar->rulestorage_ptr->n_rhs_lens + ps->run.grammar->rulestorage_ptr->num_rules; i++)
-            {
-                (*ptr)[i] = NULL;
-            }
-            ptr++;
-        }
+        int n = ps->run.grammar->rulestorage_ptr->n_rhs_lens + ps->run.grammar->rulestorage_ptr->num_rules;
+        OS_TOP_EXPAND(ps->dotted_rules_os, n * sizeof(YaepDottedRule*));
+        ps->dotted_rules_table = (YaepDottedRule**)OS_TOP_BEGIN(ps->dotted_rules_os);
+        OS_TOP_FINISH(ps->dotted_rules_os);
+        memset(ps->dotted_rules_table, 0, n * sizeof(YaepDottedRule*));
     }
 
-    if ((dotted_rule = (*dyn_lookahead_context_dotted_rules_table_ptr)[rule->rule_start_offset + dot_j]) != NULL)
+    if ((dotted_rule = ps->dotted_rules_table[rule->rule_start_offset + dot_j]) != NULL)
     {
         return dotted_rule;
     }
@@ -427,12 +362,10 @@ static YaepDottedRule *create_dotted_rule(YaepParseState *ps, YaepRule *rule, in
     dotted_rule->rule = rule;
     dotted_rule->dot_j = dot_j;
     dotted_rule->id = ps->num_all_dotted_rules;
-    dotted_rule->dyn_lookahead_context = dyn_lookahead_context;
-    dotted_rule->empty_tail_p = dotted_rule_calculate_lookahead(ps, dotted_rule);
+    dotted_rule->empty_tail_p = dotted_rule_tail_is_empty(dotted_rule);
 
-    (*dyn_lookahead_context_dotted_rules_table_ptr)[rule->rule_start_offset + dot_j] = dotted_rule;
+    ps->dotted_rules_table[rule->rule_start_offset + dot_j] = dotted_rule;
 
-    assert(dotted_rule->lookahead);
     return dotted_rule;
 }
 
@@ -454,8 +387,8 @@ static unsigned dotted_rules_hash(int num_dotted_rules, YaepDottedRule **dotted_
 
 static void free_dotted_rules(YaepParseState *ps)
 {
-    VLO_DELETE(ps->dotted_rules_table_vlo);
     OS_DELETE(ps->dotted_rules_os);
+    ps->dotted_rules_table = NULL;
 }
 
 static unsigned stateset_core_hash(hash_table_entry_t s_entry)
@@ -538,28 +471,25 @@ static bool stateset_core_matched_lengths_eq(hash_table_entry_t s1_entry, hash_t
     return set_core1 == set_core2 && matched_lengths1 == matched_lengths2;
 }
 
-static unsigned stateset_term_lookahead_hash(hash_table_entry_t s_entry)
+static unsigned stateset_term_hash(hash_table_entry_t s_entry)
 {
-    YaepStateSetTermLookAhead *s = (YaepStateSetTermLookAhead*)s_entry;
+    YaepStateSetTerm *s = (YaepStateSetTerm*)s_entry;
     YaepStateSet *set = s->set;
     YaepSymbol *term = s->term;
-    int lookahead_term = s->lookahead_term;
 
-    return ((stateset_core_matched_lengths_hash(set)* hash_shift + term->u.terminal.term_id)* hash_shift + lookahead_term);
+    return stateset_core_matched_lengths_hash(set)* hash_shift + term->u.terminal.term_id;
 }
 
-static bool stateset_term_lookahead_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
+static bool stateset_term_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
 {
-    YaepStateSetTermLookAhead *s1 = (YaepStateSetTermLookAhead*)s1_entry;
-    YaepStateSetTermLookAhead *s2 = (YaepStateSetTermLookAhead*)s2_entry;
+    YaepStateSetTerm *s1 = (YaepStateSetTerm*)s1_entry;
+    YaepStateSetTerm *s2 = (YaepStateSetTerm*)s2_entry;
     YaepStateSet *set1 = s1->set;
     YaepStateSet *set2 = s2->set;
     YaepSymbol *term1 = s1->term;
     YaepSymbol *term2 = s2->term;
-    int lookahead1 = s1->lookahead_term;
-    int lookahead2 = s2->lookahead_term;
 
-    return set1 == set2 && term1 == term2 && lookahead1 == lookahead2;
+    return set1 == set2 && term1 == term2;
 }
 
 /* Initiate the set of pairs(sit, dist). */
@@ -649,7 +579,7 @@ static void set_init(YaepParseState *ps, int n_input)
     OS_CREATE(ps->set_parent_dotted_rule_ids_os, ps->run.grammar->alloc, 2048);
     OS_CREATE(ps->set_matched_lengths_os, ps->run.grammar->alloc, 2048);
     OS_CREATE(ps->sets_os, ps->run.grammar->alloc, 0);
-    OS_CREATE(ps->set_term_lookahead_os, ps->run.grammar->alloc, 0);
+    OS_CREATE(ps->set_term_os, ps->run.grammar->alloc, 0);
     OS_CREATE(ps->set_not_checks_os, ps->run.grammar->alloc, 0);
     ps->recording_not_checks = false;
     ps->not_check_made = false;
@@ -669,18 +599,18 @@ static void set_init(YaepParseState *ps, int n_input)
                                                                 stateset_core_matched_lengths_eq);
 
     // The goto cache, not created with -goto in XMQ_EARLEY_SETTINGS.
-    ps->cache_stateset_term_lookahead = NULL;
+    ps->cache_stateset_term = NULL;
     if (ps->use_goto)
     {
-        ps->cache_stateset_term_lookahead = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
-                                                              stateset_term_lookahead_hash,
-                                                              stateset_term_lookahead_eq);
+        ps->cache_stateset_term = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
+                                                              stateset_term_hash,
+                                                              stateset_term_eq);
     }
 
     ps->num_set_cores = ps->num_set_core_start_dotted_rules= 0;
     ps->num_set_matched_lengths = ps->num_set_matched_lengths_len = ps->num_parent_dotted_rule_ids = 0;
     ps->num_sets_total = ps->num_dotted_rules_total= 0;
-    ps->num_set_term_lookahead = 0;
+    ps->num_set_term = 0;
     dotted_rule_matched_length_set_init(ps);
 }
 
@@ -1100,15 +1030,15 @@ static void set_new_core_stop(YaepParseState *ps)
 static void free_sets(YaepParseState *ps)
 {
     free_dotted_rule_matched_length_sets(ps);
-    if (ps->cache_stateset_term_lookahead != NULL)
+    if (ps->cache_stateset_term != NULL)
     {
-        delete_hash_table(ps->cache_stateset_term_lookahead);
-        ps->cache_stateset_term_lookahead = NULL;
+        delete_hash_table(ps->cache_stateset_term);
+        ps->cache_stateset_term = NULL;
     }
     delete_hash_table(ps->cache_stateset_core_matched_lengths);
     delete_hash_table(ps->cache_stateset_matched_lengths);
     delete_hash_table(ps->cache_stateset_cores);
-    OS_DELETE(ps->set_term_lookahead_os);
+    OS_DELETE(ps->set_term_os);
     OS_DELETE(ps->set_not_checks_os);
     free(ps->recorded_not_checks);
     ps->recorded_not_checks = NULL;
@@ -1234,7 +1164,6 @@ YaepGrammar *yaepNewGrammar()
     grammar->undefined_p = true;
     grammar->error_code = 0;
    *grammar->error_message = '\0';
-    grammar->lookahead_level = 1;
     grammar->one_parse_p = true;
     grammar->cost_p = false;
     grammar->loops_p = false;
@@ -1326,99 +1255,12 @@ yaep_error_message(YaepGrammar*g)
     return g->error_message;
 }
 
-/* Can the symbol match the empty string, for the FIRST, FOLLOW and lookahead sets?
+/* Can the symbol match the empty string, for the tail of a dotted rule?
    Also true for a not operator and for a symbol that is empty only when its not
-   operators do not block (not_empty_p, eg c = !'x'), the sets must include what
-   follows them. */
-static bool may_be_empty_for_lookahead(YaepSymbol *symb)
+   operators do not block (not_empty_p, eg c = !'x'). */
+static bool may_be_empty_for_tail(YaepSymbol *symb)
 {
     return symb->empty_p || symb->is_not_operator || (!symb->is_terminal && symb->not_empty_p);
-}
-
-/* The following function creates sets FIRST and FOLLOW for all
-   grammar nonterminals.*/
-static void create_first_follow_sets(YaepParseState *ps)
-{
-    YaepSymbol *symb, **rhs, *rhs_symb, *next_rhs_symb;
-    YaepRule *rule;
-    int i, j, k, rhs_len;
-    bool changed_p, first_continue_p;
-
-    for (i = 0; (symb = nonterm_get(ps, i)) != NULL; i++)
-    {
-        symb->u.nonterminal.first = terminal_bitset_create(ps);
-        terminal_bitset_clear(ps, symb->u.nonterminal.first);
-
-        symb->u.nonterminal.follow = terminal_bitset_create(ps);
-        terminal_bitset_clear(ps, symb->u.nonterminal.follow);
-    }
-
-    do
-    {
-        changed_p = false;
-        for(i = 0;(symb = nonterm_get(ps, i)) != NULL; i++)
-        {
-            for (rule = symb->u.nonterminal.rules;
-                 rule != NULL;
-                 rule = rule->lhs_next)
-            {
-                first_continue_p = true;
-                rhs = rule->rhs;
-                rhs_len = rule->rhs_len;
-                for(j = 0; j < rhs_len; j++)
-                {
-                    rhs_symb = rhs[j];
-                    if (rhs_symb->is_terminal)
-                    {
-                        if (first_continue_p)
-                        {
-                            changed_p |= terminal_bitset_up(ps, symb->u.nonterminal.first,
-                                                            rhs_symb->u.terminal.term_id);
-                        }
-                    }
-                    else
-                    {
-                        if (first_continue_p)
-                        {
-                            changed_p |= terminal_bitset_or(ps,
-                                                            symb->u.nonterminal.first,
-                                                            rhs_symb->u.nonterminal.first);
-                        }
-                        for(k = j + 1; k < rhs_len; k++)
-                        {
-                            next_rhs_symb = rhs[k];
-                            if (next_rhs_symb->is_terminal)
-                            {
-                                changed_p
-                                    |= terminal_bitset_up(ps, rhs_symb->u.nonterminal.follow,
-                                                   next_rhs_symb->u.terminal.term_id);
-                            }
-                            else
-                            {
-                                changed_p
-                                    |= terminal_bitset_or(ps, rhs_symb->u.nonterminal.follow,
-                                                   next_rhs_symb->u.nonterminal.first);
-                            }
-                            if (!may_be_empty_for_lookahead(next_rhs_symb))
-                            {
-                                break;
-                            }
-                        }
-                        if (k == rhs_len)
-                        {
-                            changed_p |= terminal_bitset_or(ps, rhs_symb->u.nonterminal.follow,
-                                                     symb->u.nonterminal.follow);
-                        }
-                    }
-                    if (!may_be_empty_for_lookahead(rhs_symb))
-                    {
-                        first_continue_p = false;
-                    }
-                }
-            }
-        }
-    }
-    while (changed_p);
 }
 
 /* The following function sets up flags empty_p, access_p and
@@ -1631,8 +1473,6 @@ static void check_grammar(YaepParseState *ps, int strict_p)
                  symb->repr);
         }
     }
-    /* We should have correct flags empty_p here.*/
-    create_first_follow_sets(ps);
 }
 
 /* The following are names of additional symbols.  Don't use them in
@@ -1909,22 +1749,18 @@ int yaep_read_grammar(YaepParseRun *pr,
                 free_membuffer_and_free_content(mb);
             }
         }
-        /* Print symbol sets with lookahead.*/
+        /* Print the flags of the nonterminals. */
         if (ps->run.debug)
         {
             for(i = 0;(symb = nonterm_get(ps, i)) != NULL; i++)
             {
                 MemBuffer *mb = new_membuffer();
-                membuffer_printf(mb, "%s%s%s%s%s\n",
+                membuffer_printf(mb, "%s%s%s%s%s",
                                  symb->repr,
                                  (symb->empty_p ? " CAN_BECOME_EMPTY" : ""),
                                  (symb->is_not_operator ? " NOT_OP" : ""),
                                  (symb->access_p ? "" : " OUPS_NOT_REACHABLE"),
                                  (symb->derivation_p ? "" : " OUPS_NO_TEXT"));
-                membuffer_append(mb, "  1st: ");
-                print_terminal_bitset(mb, ps, symb->u.nonterminal.first);
-                membuffer_append(mb, "\n  2nd: ");
-                print_terminal_bitset(mb, ps, symb->u.nonterminal.follow);
                 debug_mb("ixml.nt=", mb);
                 free_membuffer_and_free_content(mb);
             }
@@ -1937,16 +1773,6 @@ int yaep_read_grammar(YaepParseRun *pr,
 
 /* The following functions set up parameter which affect parser work
    and return the previous parameter value.*/
-int yaep_set_lookahead_level(YaepGrammar *grammar, int level)
-{
-    int old;
-
-    assert(grammar != NULL);
-    old = grammar->lookahead_level;
-    grammar->lookahead_level =(level < 0 ? 0 : level > 2 ? 2 : level);
-    return old;
-}
-
 bool yaep_set_one_parse_flag(YaepGrammar *grammar, bool flag)
 {
     assert(grammar != NULL);
@@ -1991,22 +1817,19 @@ int yaep_set_recovery_match(YaepGrammar *grammar, int n_input)
 
 /* Read the environment variable XMQ_EARLEY_SETTINGS, which turns optimizations of the
    parser on (+name) or off (-name), to measure what they bring, eg
-   XMQ_EARLEY_SETTINGS="-goto +lookahead". The settings are separated by spaces or commas,
+   XMQ_EARLEY_SETTINGS="-cores +stats". The settings are separated by spaces or commas,
    a later setting overrides an earlier one. An unknown setting is an error.
    cores:     share the state set cores between sets with the same started dotted rules (default on).
-   goto:      jump to the set built before from the same set with the same token and next token,
+   goto:      jump to the set built before from the same set with the same token,
               instead of building it again (default off). In ixml grammars a set repeats only where
               short constructions repeat at the same distances back (19-23% hits on c.ixml and
               ixml.ixml, 0-2% on long tokens), the time it saves is about what its lookups cost,
               and its cache takes a third of the parser memory. Without cores no set repeats.
-   lookahead: after a scan or a completion, drop the new dotted rule when the next token is not
-              in its lookahead bitset, ie the rule cannot be completed here (default off).
    stats:     print the statistics of every parse on stderr, see print_earley_stats (default off). */
 static void read_earley_settings(YaepParseState *ps)
 {
     ps->use_cores = true;
     ps->use_goto = false;
-    ps->use_lookahead = false;
     ps->use_stats = false;
     memset(&ps->stats, 0, sizeof(ps->stats));
     ps->stats.t_start = clock();
@@ -2038,10 +1861,6 @@ static void read_earley_settings(YaepParseState *ps)
         {
             ps->use_goto = on;
         }
-        else if (sign && name_len == 9 && !strncmp(name, "lookahead", 9))
-        {
-            ps->use_lookahead = on;
-        }
         else if (sign && name_len == 5 && !strncmp(name, "stats", 5))
         {
             ps->use_stats = on;
@@ -2049,7 +1868,7 @@ static void read_earley_settings(YaepParseState *ps)
         else
         {
             yaep_error(ps, YAEP_INVALID_EARLEY_SETTING,
-                       "XMQ_EARLEY_SETTINGS: unknown setting \"%.*s\", expected +cores, -cores, +goto, -goto, +lookahead, -lookahead, +stats or -stats",
+                       "XMQ_EARLEY_SETTINGS: unknown setting \"%.*s\", expected +cores, -cores, +goto, -goto, +stats or -stats",
                        (int)len, start);
         }
     }
@@ -2111,8 +1930,6 @@ static size_t memusage(YaepParseState *ps)
 
     // Terminal bitsets static.
     sum += objstack_memusage(&ps->run.grammar->term_sets_ptr->terminal_bitset_os);
-    sum += vlo_memusage(&ps->run.grammar->term_sets_ptr->terminal_bitset_vlo);
-    sum += hash_table_memusage(ps->run.grammar->term_sets_ptr->map_terminal_bitset_to_id);
 
     // Parse state, increasing during parse.
 
@@ -2121,15 +1938,14 @@ static size_t memusage(YaepParseState *ps)
     sum += objstack_memusage(&ps->set_parent_dotted_rule_ids_os);
     sum += objstack_memusage(&ps->set_matched_lengths_os);
     sum += objstack_memusage(&ps->sets_os);
-    sum += objstack_memusage(&ps->set_term_lookahead_os);
+    sum += objstack_memusage(&ps->set_term_os);
     sum += objstack_memusage(&ps->set_not_checks_os);
 
     sum += hash_table_memusage(ps->cache_stateset_cores);
     sum += hash_table_memusage(ps->cache_stateset_matched_lengths);
     sum += hash_table_memusage(ps->cache_stateset_core_matched_lengths);
-    sum += hash_table_memusage(ps->cache_stateset_term_lookahead);
+    sum += hash_table_memusage(ps->cache_stateset_term);
 
-    sum += vlo_memusage(&ps->dotted_rules_table_vlo);
     sum += objstack_memusage(&ps->dotted_rules_os);
     sum += vlo_memusage(&ps->dotted_rule_matched_length_vec_vlo);
     sum += objstack_memusage(&ps->core_symb_to_predcomps_os);
@@ -2183,7 +1999,6 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
                                                 bool only_nots)
 {
     YaepRule *rule = dotted_rule->rule;
-    int dyn_lookahead_context = dotted_rule->dyn_lookahead_context;
 
     for(int j = dotted_rule->dot_j; ; ++j)
     {
@@ -2192,7 +2007,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
         {
             if (!only_nots)
             {
-                YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1, dyn_lookahead_context);
+                YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1);
                 set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id, "complete empty");
             }
         }
@@ -2204,7 +2019,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
             }
             else
             {
-                YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1, dyn_lookahead_context);
+                YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1);
                 set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id, "complete lookahead ok pre");
             }
         }
@@ -2212,7 +2027,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
         {
             // A nonterminal that derives the empty string through not operators
             // that do not block here, e.g. G = 'a' | !'x'.
-            YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1, dyn_lookahead_context);
+            YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1);
             set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id, "complete not empty");
         }
         else
@@ -2467,7 +2282,7 @@ static void expand_new_set(YaepParseState *ps)
                 {
                     for (YaepRule *r = symb->u.nonterminal.rules; r != NULL; r = r->lhs_next)
                     {
-                        YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, r, 0, 0);
+                        YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, r, 0);
                         char buf[128];
                         snprintf(buf, 128, "d%d@%d predicts %s", dotted_rule->id, dotted_rule->dot_j, r->lhs->hr);
                         set_add_dotted_rule_no_match_yet(ps, new_dotted_rule, buf);
@@ -2486,10 +2301,7 @@ static void expand_new_set(YaepParseState *ps)
                 int first = 1; //ps->new_set->id == 0 ? 0 : 1;
                 if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2a"))
                 {
-                    YaepDottedRule *nnnew_dotted_rule = create_dotted_rule(ps,
-                                                                           dotted_rule->rule,
-                                                                           dotted_rule->dot_j+1,
-                                                                           0);
+                    YaepDottedRule *nnnew_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     //  "complete_empty_rule_gurka");
                     // Add new rule to be handled in next loop iteration.
                     yaep_trace(ps, "complete empty rule %s", dotted_rule->rule->lhs->hr);
@@ -2501,10 +2313,7 @@ static void expand_new_set(YaepParseState *ps)
                 int first = ps->new_set->id == 0 ? 0 : 1;
                 if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2b"))
                 {
-                    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps,
-                                                                         dotted_rule->rule,
-                                                                         dotted_rule->dot_j+1,
-                                                                         0);
+                    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     //"complete_lookahead_ok");
                     yaep_trace(ps, "complete lookahead ok");
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule, "complete lookahead ok");
@@ -2515,10 +2324,7 @@ static void expand_new_set(YaepParseState *ps)
                 int first = ps->new_set->id == 0 ? 0 : 1;
                 if (nullable_here(ps, symb, first))
                 {
-                    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps,
-                                                                         dotted_rule->rule,
-                                                                         dotted_rule->dot_j+1,
-                                                                         0);
+                    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     yaep_trace(ps, "complete not empty");
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule, "complete not empty");
                 }
@@ -2547,63 +2353,6 @@ static void expand_new_set(YaepParseState *ps)
         core_symb_to_predcomps_add_complete(ps, core_symb_to_predcomps, rule_index_in_core);
     }
 
-    if (ps->run.grammar->lookahead_level > 1)
-    {
-        YaepDottedRule *new_dotted_rule, *shifted_dotted_rule;
-        terminal_bitset_t *dyn_lookahead_context_set;
-        int dyn_lookahead_context, j;
-        bool changed_p;
-
-        /* Now we have incorrect initial dotted_rules because their dyn_lookahead_context is not correct. */
-        dyn_lookahead_context_set = terminal_bitset_create(ps);
-        do
-        {
-            changed_p = false;
-            for(int new_rule_index_in_core = ps->new_core->num_all_matched_lengths;
-                new_rule_index_in_core < ps->new_core->num_dotted_rules;
-                new_rule_index_in_core++)
-            {
-                terminal_bitset_clear(ps, dyn_lookahead_context_set);
-                new_dotted_rule = ps->new_dotted_rules[new_rule_index_in_core];
-
-                core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, new_dotted_rule->rule->lhs);
-
-                for (j = 0; j < core_symb_to_predcomps->predictions.len; j++)
-                {
-                    int rule_index_in_core = core_symb_to_predcomps->predictions.ids[j];
-                    YaepDottedRule *dotted_rule = ps->new_dotted_rules[rule_index_in_core];
-                    shifted_dotted_rule = create_dotted_rule(ps,
-                                                             dotted_rule->rule,
-                                                             dotted_rule->dot_j+1,
-                                                             dotted_rule->dyn_lookahead_context);
-                    //                                                             "expand_enss3");
-                    terminal_bitset_or(ps, dyn_lookahead_context_set, shifted_dotted_rule->lookahead);
-                }
-                dyn_lookahead_context = terminal_bitset_insert(ps, dyn_lookahead_context_set);
-                if (dyn_lookahead_context >= 0)
-                {
-                    dyn_lookahead_context_set = terminal_bitset_create(ps);
-                }
-                else
-                {
-                    dyn_lookahead_context = -dyn_lookahead_context - 1;
-                }
-                YaepDottedRule *dotted_rule = create_dotted_rule(ps,
-                                                                 new_dotted_rule->rule,
-                                                                 new_dotted_rule->dot_j,
-                                                                 dyn_lookahead_context);
-                // "expand_enss4");
-
-                if (dotted_rule != new_dotted_rule)
-                {
-                    ps->new_dotted_rules[new_rule_index_in_core] = dotted_rule;
-                    changed_p = true;
-                }
-            }
-        }
-        while(changed_p);
-    }
-
     ps->recording_not_checks = false;
     if (ps->num_recorded_not_checks > 0)
     {
@@ -2620,23 +2369,11 @@ static void expand_new_set(YaepParseState *ps)
 
 static void build_start_set(YaepParseState *ps)
 {
-    int dyn_lookahead_context = 0;
-
     prepare_for_leading_dotted_rules(ps);
-
-    if (ps->run.grammar->lookahead_level > 1)
-    {
-        terminal_bitset_t *empty_dyn_lookahead_context_set = terminal_bitset_create(ps);
-        terminal_bitset_clear(ps, empty_dyn_lookahead_context_set);
-        dyn_lookahead_context = terminal_bitset_insert(ps, empty_dyn_lookahead_context_set);
-
-        /* Empty dyn_lookahead_context in the table has always number zero. */
-        assert(dyn_lookahead_context == 0);
-    }
 
     for (YaepRule *rule = ps->run.grammar->axiom->u.nonterminal.rules; rule != NULL; rule = rule->lhs_next)
     {
-        YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, 0, dyn_lookahead_context);
+        YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, 0);
         set_add_dotted_rule_with_matched_length(ps, new_dotted_rule, 0, "axiom");
     }
 
@@ -2660,39 +2397,17 @@ static int lookup_matched_length(YaepParseState *ps, YaepStateSet *set, int rule
     return set->matched_lengths[set->core->to_parent_rule_index[rule_index_in_core]];
 }
 
-static void trace_lookahead_predicts_no_match(YaepParseState *ps, int lookahead_term_id, YaepDottedRule *new_dotted_rule, const  char *info)
-{
-    MemBuffer *mb = new_membuffer();
-    YaepSymbol *symb = symb_find_by_term_id(ps, lookahead_term_id);
-    const char *hr = symb ? symb->hr : "?";
-    membuffer_printf(mb, "look bitset %s (%d) %s blocked by ", info, lookahead_term_id, hr);
-    print_dotted_rule(mb, ps, ps->state_set_k+1, new_dotted_rule, 0, 0);
-    membuffer_append(mb, "\n");
-}
-
 void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
                    YaepDottedRule *dotted_rule, int rule_index_in_core,
-                   int lookahead_term_id, int local_lookahead_level,
                    int add_matched_length);
 
 void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
                    YaepDottedRule *dotted_rule, int rule_index_in_core,
-                   int lookahead_term_id, int local_lookahead_level,
                    int add_matched_length)
 {
-    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps,
-                                                         dotted_rule->rule, dotted_rule->dot_j + 1,
-                                                         dotted_rule->dyn_lookahead_context);
+    YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j + 1);
     if (add_matched_length == 1) ps->stats.scans++;
     else ps->stats.completions++;
-    if (ps->use_lookahead && local_lookahead_level != 0 &&
-        !terminal_bitset_intersects(ps, new_dotted_rule->lookahead, term_get(ps, lookahead_term_id)->u.terminal.match) &&
-        !terminal_bitset_test(ps, new_dotted_rule->lookahead, ps->run.grammar->term_error_id))
-    {
-        // Lookahead predicted no-match. Stop here.
-        ps->stats.lookahead_dropped++;
-        return;
-    }
 
     int matched_length = lookup_matched_length(ps, set, rule_index_in_core);
     matched_length += add_matched_length;
@@ -2714,19 +2429,17 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
 
 void check_predicted_dotted_rules(YaepParseState *ps,
                                   YaepStateSet *set,
-                                  YaepVect *predictions,
-                                  int lookahead_term_id,
-                                  int local_lookahead_level)
+                                  YaepVect *predictions)
 {
     for (int i = 0; i < predictions->len; i++)
     {
         int rule_index_in_core = predictions->ids[i];
         YaepDottedRule *dotted_rule = set->core->dotted_rules[rule_index_in_core];
-        try_eat_token("scan", ps, set, dotted_rule, rule_index_in_core, lookahead_term_id, local_lookahead_level, 1);
+        try_eat_token("scan", ps, set, dotted_rule, rule_index_in_core, 1);
     }
 }
 
-void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int lookahead_term_id, int local_lookahead_level)
+void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
 {
     for (int i = 0; i < ps->new_num_leading_dotted_rules; i++)
     {
@@ -2781,25 +2494,20 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int looka
             {
                 int rule_index_in_core = prev_core_symb_to_predcomps->predictions.ids[j];
                 YaepDottedRule *dotted_rule = prev_set->core->dotted_rules[rule_index_in_core];
-                try_eat_token("complete", ps, prev_set, dotted_rule, rule_index_in_core, lookahead_term_id, local_lookahead_level, new_matched_length);
+                try_eat_token("complete", ps, prev_set, dotted_rule, rule_index_in_core, new_matched_length);
             }
         }
     }
 }
 
-/* The following function predicts a new state set by shifting dotted_rules
-   of SET given in CORE_SYMB_TO_PREDCOMPS with given lookahead terminal number.
-   If the number is negative, we ignore lookahead at all. */
+/* The following function predicts a new state set by shifting the dotted_rules
+   of SET given in the SCAN_CSPCS over THE_TERMINAL. */
 static void complete_and_predict_new_state_set(YaepParseState *ps,
                                                YaepStateSet *set,
                                                YaepCoreSymbToPredComps **scan_cspcs,
                                                int num_scan_cspcs,
-                                               YaepSymbol *THE_TERMINAL,
-                                               YaepSymbol *NEXT_TERMINAL)
+                                               YaepSymbol *THE_TERMINAL)
 {
-    int lookahead_term_id = NEXT_TERMINAL?NEXT_TERMINAL->u.terminal.term_id:-1;
-    int local_lookahead_level = (lookahead_term_id < 0 ? 0 : ps->run.grammar->lookahead_level);
-
     prepare_for_leading_dotted_rules(ps);
 
     clear_dotted_rule_matched_length_set(ps);
@@ -2808,9 +2516,9 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
     // A dotted rule waits for one symbol, so the vectors have no dotted rule in common.
     for (int i = 0; i < num_scan_cspcs; i++)
     {
-        check_predicted_dotted_rules(ps, set, &scan_cspcs[i]->predictions, lookahead_term_id, local_lookahead_level);
+        check_predicted_dotted_rules(ps, set, &scan_cspcs[i]->predictions);
     }
-    check_leading_dotted_rules(ps, set, lookahead_term_id, local_lookahead_level);
+    check_leading_dotted_rules(ps, set);
 
     bool core_added = convert_leading_dotted_rules_into_new_set(ps);
 
@@ -3096,24 +2804,22 @@ static int try_to_recover(YaepParseState *ps)
     return 2;
 }
 
-static YaepStateSetTermLookAhead *lookup_cached_set_term_lookahead(YaepParseState *ps,
-                                                                   YaepSymbol *THE_TERMINAL,
-                                                                   YaepSymbol *NEXT_TERMINAL,
-                                                                   YaepStateSet *set)
+static YaepStateSetTerm *lookup_cached_set_term(YaepParseState *ps,
+                                                YaepSymbol *THE_TERMINAL,
+                                                YaepStateSet *set)
 {
-    OS_TOP_EXPAND(ps->set_term_lookahead_os, sizeof(YaepStateSetTermLookAhead));
+    OS_TOP_EXPAND(ps->set_term_os, sizeof(YaepStateSetTerm));
 
-    YaepStateSetTermLookAhead *new_set_term_lookahead = (YaepStateSetTermLookAhead*)OS_TOP_BEGIN(ps->set_term_lookahead_os);
-    new_set_term_lookahead->set = set;
-    new_set_term_lookahead->term = THE_TERMINAL;
-    new_set_term_lookahead->lookahead_term = NEXT_TERMINAL?NEXT_TERMINAL->u.terminal.term_id:-1;
+    YaepStateSetTerm *new_set_term = (YaepStateSetTerm*)OS_TOP_BEGIN(ps->set_term_os);
+    new_set_term->set = set;
+    new_set_term->term = THE_TERMINAL;
 
-    memset(new_set_term_lookahead->result, 0, MAX_CACHED_GOTO_RESULTS*sizeof(new_set_term_lookahead->result[0]));
+    memset(new_set_term->result, 0, MAX_CACHED_GOTO_RESULTS*sizeof(new_set_term->result[0]));
 
-    new_set_term_lookahead->curr = 0;
+    new_set_term->curr = 0;
     // We write into the hashtable using the entry point! Yay!
     // I.e. there is no write hash table entry function.....
-    YaepStateSetTermLookAhead **stlg = (YaepStateSetTermLookAhead**)find_hash_table_entry(ps->cache_stateset_term_lookahead, new_set_term_lookahead, true);
+    YaepStateSetTerm **stlg = (YaepStateSetTerm**)find_hash_table_entry(ps->cache_stateset_term, new_set_term, true);
     ps->stats.goto_lookups++;
 
     if (*stlg != NULL)
@@ -3123,7 +2829,7 @@ static YaepStateSetTermLookAhead *lookup_cached_set_term_lookahead(YaepParseStat
         // Stale unless one of the cached sets fits here, see the hit below.
         ps->stats.goto_stale++;
 
-        OS_TOP_NULLIFY(ps->set_term_lookahead_os);
+        OS_TOP_NULLIFY(ps->set_term_os);
         for(int i = 0; i < MAX_CACHED_GOTO_RESULTS; i++)
         {
             s = (*stlg)->result[i];
@@ -3136,14 +2842,9 @@ static YaepStateSetTermLookAhead *lookup_cached_set_term_lookahead(YaepParseStat
                 ps->stats.goto_stale--;
                 if (xmq_trace_enabled_)
                 {
-                    YaepSymbol *lookahead_symb = symb_find_by_term_id(ps, new_set_term_lookahead->lookahead_term);
-                    const char *losymb = "";
-                    if (lookahead_symb) losymb = lookahead_symb->hr;
-
-                    yaep_trace(ps, "found stlg [s%d %s %s] -> s%d",
-                               new_set_term_lookahead->set->id,
-                               new_set_term_lookahead->term->hr,
-                               losymb,
+                    yaep_trace(ps, "found stlg [s%d %s] -> s%d",
+                               new_set_term->set->id,
+                               new_set_term->term->hr,
                                ps->new_set->id);
                 }
                 break;
@@ -3152,45 +2853,28 @@ static YaepStateSetTermLookAhead *lookup_cached_set_term_lookahead(YaepParseStat
     }
     else
     {
-        OS_TOP_FINISH(ps->set_term_lookahead_os);
-        // Write the new_set_term_lookahead triplet into the hash table.
-        *stlg = new_set_term_lookahead;
-        ps->num_set_term_lookahead++;
-
-        /*
-        if (xmq_trace_enabled_)
-        {
-            YaepSymbol *lookahead_symb = symb_find_by_term_id(ps, new_set_term_lookahead->lookahead_term);
-            const char *losymb = "";
-            if (lookahead_symb && lookahead_symb->hr) losymb = lookahead_symb->hr;
-            yaep_trace(ps, "create stlg [s%d %s %s]",
-                       new_set_term_lookahead->set->id,
-                       new_set_term_lookahead->term->hr,
-                       losymb);
-                       }*/
+        OS_TOP_FINISH(ps->set_term_os);
+        // Write the new_set_term pair into the hash table.
+        *stlg = new_set_term;
+        ps->num_set_term++;
     }
 
     return *stlg;
 }
 
-/* Save(set, term, lookahead) -> new_set in the table. */
-static void save_cached_set(YaepParseState *ps, YaepStateSetTermLookAhead *entry, YaepSymbol *NEXT_TERMINAL)
+/* Save (set, term) -> new_set in the table. */
+static void save_cached_set(YaepParseState *ps, YaepStateSetTerm *entry)
 {
     int i = entry->curr;
     entry->result[i] = ps->new_set;
     entry->place[i] = ps->state_set_k;
-    entry->lookahead_term = NEXT_TERMINAL ? NEXT_TERMINAL->u.terminal.term_id : -1;
     entry->curr = (i + 1) % MAX_CACHED_GOTO_RESULTS;
 
     if (xmq_trace_enabled_)
     {
-        YaepSymbol *lookahead_symb = symb_find_by_term_id(ps, entry->lookahead_term);
-        const char *losymb = "";
-        if (lookahead_symb) losymb = lookahead_symb->hr;
-        yaep_trace(ps, "store stlg [s%d %s %s] -> s%d",
+        yaep_trace(ps, "store stlg [s%d %s] -> s%d",
                    entry->set->id,
                    entry->term->hr,
-                   losymb,
                    ps->new_set->id);
     }
 }
@@ -3223,12 +2907,6 @@ static void perform_parse(YaepParseState *ps)
         assert(ps->tok_i == ps->state_set_k);
 
         YaepSymbol *THE_TERMINAL = ps->input[ps->tok_i].symb;
-        YaepSymbol *NEXT_TERMINAL = NULL;
-
-        if (ps->run.grammar->lookahead_level != 0 && ps->tok_i < ps->input_len-1)
-        {
-            NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
-        }
 
         assert(ps->tok_i == ps->state_set_k);
 
@@ -3250,9 +2928,9 @@ static void perform_parse(YaepParseState *ps)
             e.token = THE_TERMINAL->hr;
             ps->run.trace_event(&ps->run, &e);
         }
-        if (NEXT_TERMINAL && xmq_trace_enabled_)
+        if (ps->tok_i < ps->input_len-1 && xmq_trace_enabled_)
         {
-            yaep_view(ps, "READ %s next %s", THE_TERMINAL->hr, NEXT_TERMINAL->hr);
+            yaep_view(ps, "READ %s next %s", THE_TERMINAL->hr, ps->input[ps->tok_i + 1].symb->hr);
         }
         else
         {
@@ -3271,10 +2949,10 @@ static void perform_parse(YaepParseState *ps)
 #ifdef USE_SET_HASH_TABLE
         // This command also adds the set to the hashtable if it does not already exist.
         // As a side effect it writes into ps->new_set. Not with -goto in XMQ_EARLEY_SETTINGS.
-        YaepStateSetTermLookAhead *entry = NULL;
+        YaepStateSetTerm *entry = NULL;
         if (ps->use_goto)
         {
-            entry = lookup_cached_set_term_lookahead(ps, THE_TERMINAL, NEXT_TERMINAL, set);
+            entry = lookup_cached_set_term(ps, THE_TERMINAL, set);
         }
 #endif
 
@@ -3308,15 +2986,15 @@ static void perform_parse(YaepParseState *ps)
 
             // Do the actual predict/complete cycle.
             ps->not_check_made = false;
-            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs, THE_TERMINAL, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs, THE_TERMINAL);
 
 #ifdef USE_SET_HASH_TABLE
             // A set that depended on a not operator can not be reused for the same
-            // (set, term, lookahead) at another position, the not operator can look
-            // further than the lookahead.
+            // (set, term) at another position, the not operator looks at the input
+            // after the terminal.
             if (entry != NULL && !ps->not_check_made)
             {
-                save_cached_set(ps, entry, NEXT_TERMINAL);
+                save_cached_set(ps, entry);
                 ps->stats.goto_stored++;
             }
             else if (entry != NULL)
@@ -3395,18 +3073,16 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("grammar.symbols", objstack_memusage(&g->symbs_ptr->symbs_os) + vlo_memusage(&g->symbs_ptr->symbs_vlo)
                + vlo_memusage(&g->symbs_ptr->terminals_vlo) + vlo_memusage(&g->symbs_ptr->nonterminals_vlo));
     STATS_PART("grammar.rules", objstack_memusage(&g->rulestorage_ptr->rules_os));
-    STATS_PART("grammar.terminal_bitsets", objstack_memusage(&g->term_sets_ptr->terminal_bitset_os)
-               + vlo_memusage(&g->term_sets_ptr->terminal_bitset_vlo));
+    STATS_PART("grammar.terminal_bitsets", objstack_memusage(&g->term_sets_ptr->terminal_bitset_os));
     STATS_PART("input", vlo_memusage(&ps->input_vlo));
     STATS_PART("set_cores", objstack_memusage(&ps->set_cores_os));
     STATS_PART("set_dotted_rules", objstack_memusage(&ps->set_dotted_rules_os));
     STATS_PART("set_parent_dotted_rule_ids", objstack_memusage(&ps->set_parent_dotted_rule_ids_os));
     STATS_PART("set_matched_lengths", objstack_memusage(&ps->set_matched_lengths_os));
     STATS_PART("sets", objstack_memusage(&ps->sets_os));
-    STATS_PART("set_term_lookahead (goto)", objstack_memusage(&ps->set_term_lookahead_os));
+    STATS_PART("set_term (goto)", objstack_memusage(&ps->set_term_os));
     STATS_PART("set_not_checks", objstack_memusage(&ps->set_not_checks_os));
     STATS_PART("dotted_rules", objstack_memusage(&ps->dotted_rules_os));
-    STATS_PART("dotted_rules_table", vlo_memusage(&ps->dotted_rules_table_vlo));
     STATS_PART("dotted_rule_matched_length_vec", vlo_memusage(&ps->dotted_rule_matched_length_vec_vlo));
     STATS_PART("core_symb_to_predcomps", objstack_memusage(&ps->core_symb_to_predcomps_os)
                + vlo_memusage(&ps->new_core_symb_to_predcomps_vlo));
@@ -3420,11 +3096,10 @@ static void snapshot_earley_stats(YaepParseState *ps)
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
     STATS_TABLE("grammar.map_code_to_symb", g->symbs_ptr->map_code_to_symb);
-    STATS_TABLE("grammar.map_terminal_bitset_to_id", g->term_sets_ptr->map_terminal_bitset_to_id);
     STATS_TABLE("cache_stateset_cores", ps->cache_stateset_cores);
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);
-    STATS_TABLE("cache_stateset_term_lookahead (goto)", ps->cache_stateset_term_lookahead);
+    STATS_TABLE("cache_stateset_term (goto)", ps->cache_stateset_term);
 #ifdef USE_CORE_SYMB_HASH_TABLE
     STATS_TABLE("map_core_symb_to_predcomps", ps->map_core_symb_to_predcomps);
 #endif
@@ -3492,14 +3167,14 @@ static void print_earley_stats(YaepParseState *ps)
     FILE *f = stderr;
     double cps = (double)CLOCKS_PER_SEC;
 
-    fprintf(f, "earley settings: %scores %sgoto %slookahead\n",
-            ps->use_cores ? "+" : "-", ps->use_goto ? "+" : "-", ps->use_lookahead ? "+" : "-");
+    fprintf(f, "earley settings: %scores %sgoto\n",
+            ps->use_cores ? "+" : "-", ps->use_goto ? "+" : "-");
     fprintf(f, "earley input: tokens=%d positions_parsed=%d result=%s ambiguous=%s\n",
             ps->input_len, ps->state_set_k, ps->run.failed_p ? "failed" : "ok", ps->run.ambiguous_p ? "yes" : "no");
-    fprintf(f, "earley grammar: terminals=%d nonterminals=%d rules=%d rhs_lengths=%d terminal_bitsets=%d bitset_bytes=%d lookahead_level=%d\n",
+    fprintf(f, "earley grammar: terminals=%d nonterminals=%d rules=%d rhs_lengths=%d terminal_bitsets=%d bitset_bytes=%d\n",
             g->symbs_ptr->num_terminals, g->symbs_ptr->num_nonterminals,
             g->rulestorage_ptr->num_rules, g->rulestorage_ptr->n_rhs_lens,
-            g->term_sets_ptr->n_term_sets, g->term_sets_ptr->n_term_sets_size, g->lookahead_level);
+            g->term_sets_ptr->n_term_sets, g->term_sets_ptr->n_term_sets_size);
     fprintf(f, "earley time: input=%.3fs parse=%.3fs tree=%.3fs total=%.3fs\n",
             (st->t_input - st->t_start) / cps, (st->t_parse - st->t_input) / cps,
             (st->t_tree - st->t_parse) / cps, (st->t_tree - st->t_start) / cps);
@@ -3518,8 +3193,8 @@ static void print_earley_stats(YaepParseState *ps)
     fprintf(f, "earley dotted_rules: unique=%d leading_added=%lld leading_duplicates=%lld predicted_added=%lld predicted_duplicates=%lld parent_added=%lld parent_duplicates=%lld duplicate_scan_steps=%lld\n",
             ps->num_all_dotted_rules, st->leading_added, st->leading_duplicates, st->predicted_added,
             st->predicted_duplicates, st->parent_added, st->parent_duplicates, st->duplicate_scan_steps);
-    fprintf(f, "earley steps: scans=%lld completions=%lld lookahead_dropped=%lld not_checks=%lld\n",
-            st->scans, st->completions, st->lookahead_dropped, st->not_checks);
+    fprintf(f, "earley steps: scans=%lld completions=%lld not_checks=%lld\n",
+            st->scans, st->completions, st->not_checks);
     for (int r = 0; r < YAEP_STATS_RUN_KINDS; r++)
     {
         const char *kinds[YAEP_STATS_RUN_KINDS] = { "same_core", "same_origin", "same_shape" };
@@ -3592,7 +3267,7 @@ static void print_statistics(YaepParseState *ps, bool *ambiguous_p, int table_se
         yaep_trace(ps, "#unique set dist. vects = %d, their length = %d",
                  ps->num_set_matched_lengths, ps->num_set_matched_lengths_len);
         yaep_trace(ps, "#stl=%d goto_successes=%d",
-                ps->num_set_term_lookahead, ps->n_goto_successes);
+                ps->num_set_term, ps->n_goto_successes);
         yaep_trace(ps, "#cspc=%d cspc_vector_lengths=%d",
                  ps->n_core_symb_pairs, ps->n_core_symb_to_predcomps_len);
         yaep_trace(ps, "#unique transition vectors = %d, their length = %d",
@@ -3613,11 +3288,7 @@ static void print_statistics(YaepParseState *ps, bool *ambiguous_p, int table_se
 }
 /* The following function parses input according read grammar.
    ONE_PARSE_FLAG means build only one parse tree.  For unambiguous
-   grammar the flag does not affect the result.  LA_LEVEL means usage
-   of statik(if 1) or dynamic(2) lookahead to decrease size of sets.
-   Static lookaheads gives the best results with the point of space
-   and speed, dynamic ones does sligthly worse, and no usage of
-   lookaheds does the worst.  D_LEVEL says what debugging information
+   grammar the flag does not affect the result.  D_LEVEL says what debugging information
    to output(it works only if we compiled without defined macro
    NO_YAEP_DEBUG_PRINT).  The function returns the error code(which
    will be also in error_code).  The function sets up
@@ -4085,7 +3756,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         if (ps->run.debug)
             fprintf(stderr, "++++Making error shift in set=%d\n", ps->state_set_k);
 
-        complete_and_predict_new_state_set(ps, set, &core_symb_to_predcomps, 1, NULL, NULL);
+        complete_and_predict_new_state_set(ps, set, &core_symb_to_predcomps, 1, NULL);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -4146,12 +3817,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         }
 
         /* Shift the found token.*/
-        YaepSymbol *NEXT_TERMINAL = NULL;
-        if (ps->tok_i + 1 < ps->input_len)
-        {
-            NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
-        }
-        complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
+        complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -4202,12 +3868,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
             {
                 break;
             }
-            YaepSymbol *NEXT_TERMINAL = NULL;
-            if (ps->tok_i + 1 < ps->input_len)
-            {
-                NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
-            }
-            complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb);
             ps->state_sets[++ps->state_set_k] = ps->new_set;
         }
         if (num_matched_input >= ps->run.grammar->recovery_token_matches || ps->tok_i >= ps->input_len)

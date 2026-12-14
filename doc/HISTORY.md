@@ -433,3 +433,8 @@ lookahead (the bitset filter, default off); +stats prints the statistics of ever
 
 A charset was rewritten into one rule per input character, which split the state set cores
 per character. As one terminal (D115), java.ixml parses with half the cores, sets and memory.
+
+## 2026-12-14: yaep without static lookahead
+
+The lookahead filter (`+lookahead`), FIRST/FOLLOW, the dynamic lookahead and the next token in
+the goto key are gone (D116), and with them the lost expected lists of `+lookahead`.

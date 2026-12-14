@@ -580,3 +580,8 @@ The goto hits 19-23% on c.ixml and ixml.ixml (0-2% with long tokens), but saves 
 
 It replaces the rewrite into one rule per input character, so cores no longer split per
 character. A scan moves the items waiting for the character and for each class it belongs to.
+
+## D116 2026-12-14 yaep has no static lookahead
+
+The FIRST/FOLLOW lookahead filter, the unused dynamic lookahead and the next token in the goto
+key are removed: they saved little on ixml and the Java Earley parser would have to mirror them.

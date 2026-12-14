@@ -899,12 +899,11 @@ Select the ixml engine to use (same as \fB\-\-ixml-engine=\fP).
 .BR XMQ_EARLEY_SETTINGS
 Turn optimizations of the built-in Earley parser on (\fB+name\fP) or off
 (\fB\-name\fP), to measure what they bring, eg
-\fBXMQ_EARLEY_SETTINGS="\-cores +lookahead"\fP. Settings are separated by
+\fBXMQ_EARLEY_SETTINGS="\-cores +stats"\fP. Settings are separated by
 spaces or commas. \fBcores\fP (default on) shares the state set cores
 between sets. \fBgoto\fP (default off) jumps to the set built before from
-the same set, character and next character (without cores no set repeats,
-so \fB\-cores\fP also stops the goto). \fBlookahead\fP (default off) drops a dotted rule when the
-next character is not in its lookahead bitset. \fBstats\fP (default off)
+the same set and character (without cores no set repeats,
+so \fB\-cores\fP also stops the goto). \fBstats\fP (default off)
 prints the statistics of every parse on stderr: time, sets, cores, goto,
 dotted rules, caches, hash tables and memory per part, as lines
 starting with \fBearley\fP. xmqj checks the settings but has none of
