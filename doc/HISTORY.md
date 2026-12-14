@@ -417,3 +417,8 @@ contenteditable keeps the textarea.
 
 The playgrounds, the ixml tutorial and the search fields use editor.js with its block caret;
 grammars and xmq, htmq, xml and html inputs are colored as you type (hilitByType in playground.js).
+
+## 2026-12-13: fuzzing of the ixml grammar parser
+
+The fuzz seeds include ixml grammars and contents (tests/fuzz/extract_ixml_seeds.py, make
+run_fuzz_clang_ixml and ixmlparse); the crashes, hangs and leaks they found are fixed.

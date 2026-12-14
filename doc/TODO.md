@@ -524,6 +524,19 @@ Other open points:
 - Speed: a grammar of 9 KB takes about 140 ms to color in Firefox, so it is colored after a pause
   in the typing.
 
+## An ixml grammar string accepts overlong utf8
+
+`decode_utf8` (text.c), which the ixml grammar parser uses for strings, accepts overlong sequences,
+so `s: "\301\201".` is read as `s: "A".`, while the xmq parser rejects `C1 81` as invalid UTF-8.
+The grammar parser rejects only the overlong NUL `C0 80` and code points beyond U+10FFFF. Repro:
+`printf 's: "\301\201".' > g.ixml; xmq g.ixml -i A` prints `s = A`.
+
+## Fuzz the ixml grammar parser longer
+
+`make run_fuzz_clang_ixml` (grammars) ran clean for 15 minutes (1.4 million runs) and
+`make run_fuzz_clang_ixmlparse` (grammar and content) for 9 minutes (100 000 runs, the content parse
+is slow). Longer runs, and the combined `make run_fuzz_clang`, are still to do.
+
 ## Speed up %error recovery
 
 The recovery pass (`--ixml-recover`, `XMQ_FLAG_IXML_TRY_TO_RECOVER`) parses again with

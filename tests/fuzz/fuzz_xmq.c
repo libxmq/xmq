@@ -148,6 +148,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     // Built for select3 (make run_fuzz_clang_select3): the whole input is the expression.
     return parse_select3(data, size);
 #endif
+#if defined(FUZZ_CONTENT_TYPE) && FUZZ_CONTENT_TYPE == 6
+    // Built for ixml (make run_fuzz_clang_ixmlparse): a grammar, a NUL and the content.
+    return parse_with_ixml(data, size);
+#endif
 #ifdef FUZZ_CONTENT_TYPE
     // Built for one content type (-DFUZZ_CONTENT_TYPE=0 for xmq, see make run_fuzz_clang_xmq),
     // the whole input is the content, so a finding is a plain file of that type.
