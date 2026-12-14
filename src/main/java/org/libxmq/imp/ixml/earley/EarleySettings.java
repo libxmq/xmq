@@ -9,7 +9,6 @@ package org.libxmq.imp.ixml.earley;
  *
  * The settings name optimizations of the C parser:
  * - cores:     share the state set cores between sets (default on).
- * - goto:      jump to the set built before for the same set and token (default off).
  * - stats:     print the statistics of every parse on stderr (default off).
  * This parser is a plain Earley parser without any of them, so they are read and checked but change
  * nothing here.
@@ -18,16 +17,13 @@ public final class EarleySettings
 {
     /** Share the state set cores (C only). */
     public final boolean cores;
-    /** Jump to a cached set (C only). */
-    public final boolean go_to;
     /** Print the statistics of every parse (C only). */
     public final boolean stats;
 
-    private EarleySettings(boolean cores, boolean go_to, boolean stats)
+    private EarleySettings(boolean cores, boolean stats)
     {
         this.stats = stats;
         this.cores = cores;
-        this.go_to = go_to;
     }
 
     /** Read the settings from the environment.
@@ -45,9 +41,8 @@ public final class EarleySettings
     public static EarleySettings parse(String settings)
     {
         boolean cores = true;
-        boolean go_to = false;
         boolean stats = false;
-        if (settings == null) return new EarleySettings(cores, go_to, stats);
+        if (settings == null) return new EarleySettings(cores, stats);
 
         int i = 0;
         int n = settings.length();
@@ -70,10 +65,6 @@ public final class EarleySettings
             {
                 cores = on;
             }
-            else if (sign && name.equals("goto"))
-            {
-                go_to = on;
-            }
             else if (sign && name.equals("stats"))
             {
                 stats = on;
@@ -81,9 +72,9 @@ public final class EarleySettings
             else
             {
                 throw new IllegalArgumentException("XMQ_EARLEY_SETTINGS: unknown setting \"" + setting
-                                                   + "\", expected +cores, -cores, +goto, -goto, +stats or -stats");
+                                                   + "\", expected +cores, -cores, +stats or -stats");
             }
         }
-        return new EarleySettings(cores, go_to, stats);
+        return new EarleySettings(cores, stats);
     }
 }

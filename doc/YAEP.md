@@ -194,9 +194,8 @@ A state set (`YaepStateSet`) is a core plus matched lengths:
   and the completed rules with that lhs. It is the largest part of the memory: 72-84% of
   yaep's memory on C and Java sources was cspc vectors, their table and the core dotted
   rules, all proportional to the number of cores.
-- the **goto cache** (`cache_stateset_term`) maps (set, token) to
-  up to 3 resulting sets (`MAX_CACHED_GOTO_RESULTS`), checked by
-  `can_transition_to_set`. A set whose computation made a not check is not stored.
+- there is no **goto cache** (D119). It mapped (set, token) to the next set, but on ixml
+  grammars it hit 0-20% and saved about what its lookups cost.
 
 A scan at position i (`perform_parse`, `find_scan_cspcs`) looks up the cspc of the
 current core for the input terminal and for each of its classes, scans the dotted rules
@@ -207,21 +206,15 @@ completes (`check_leading_dotted_rules`), builds or finds the new core
 ## XMQ_EARLEY_SETTINGS
 
 Turns the optimizations of the C engine on and off to measure them, eg
-`XMQ_EARLEY_SETTINGS="+goto +stats"` (`read_earley_settings`, doc/xmq.1). Java parses
+`XMQ_EARLEY_SETTINGS="-cores +stats"` (`read_earley_settings`, doc/xmq.1). Java parses
 the variable and reports the same errors, but the settings do nothing there.
 
 - `+cores` (default) shares the cores. `-cores` makes a new core at every position:
   languages.xmq takes 7.7 s and 795 MB instead of 0.14 s and 46 MB.
   `tests/test_cmd_018_not_core_reuse.sh` checks that cores are reused.
-- `+goto` (default off, D114) uses the goto cache. It hits 16% on c.ixml, 7% on
-  java.ixml and 0% on long tokens like strings and words: the set it would reuse has
-  other matched lengths. (With the next token in the key, before D116: 16%, 5%.) The time it saves is
-  about what its lookups cost, and its table took a third of yaep's memory (strings.ixml
-  with 100 000 letters: 19.8 MB with, 11.9 MB without). With `-goto` the table is not
-  created.
 - `+stats` prints, for every parse, lines starting with `earley ` on stderr: the
   settings, input, grammar, time (input, parse, tree), sets, cores (lookups, reused, new,
-  variants), matched lengths, goto, dotted rules (added, duplicates), steps (scans,
+  variants), matched lengths, dotted rules (added, duplicates), steps (scans,
   completions, not checks), classes (lookups, hits), cspc, tree nodes,
   and the memory of every part and hash table (elements, size, searches, collisions).
   Run it before and after any optimization of yaep; `scripts/yaep_speed_test.sh`
@@ -231,7 +224,7 @@ the variable and reports the same errors, but the settings do nothing there.
 
 yaep had a static lookahead (FIRST of the rest of a dotted rule, plus FOLLOW of the lhs)
 and a dynamic one (level 2, never used), and the goto cache was keyed also by the next
-token. It was removed (D116): with `+lookahead` it saved little time on ixml, since one
+token. The lookahead was removed (D116): with `+lookahead` it saved little time on ixml, since one
 character rarely rules anything out (almost every rest of a keyword, name, number or
 string can start with a letter or digit, and the decisions at word boundaries are made by
 the not operators), it lost the expected lists of syntax errors, and it was code the
@@ -277,14 +270,14 @@ than xmqj (0.50 s), before the class terminals:
 
 - **The per parse caches in yaep are created too big.** At the start of every parse
   (`src/main/c/parts/yaep.c`, where `cache_stateset_cores` etc are created) the hash
-  tables `cache_stateset_matched_lengths`, `cache_stateset_core_matched_lengths` and
-  `cache_stateset_term` (only created with `+goto` now) get at least 20000,
-  20000 and 30000 entries, whatever the length of the input. For a line of 55 characters that is about 70 000 slots
+  tables `cache_stateset_matched_lengths` and `cache_stateset_core_matched_lengths`
+  get at least 20000 entries each, whatever the length of the input. For a line of 55
+  characters that is about 40 000 slots
   calloced and freed per parse: `create_hash_table` is 10% of the run time. Sizing them
   from the input length (the tables grow when needed), or clearing and reusing them
   between parses, should remove most of it.
 - **The hash table lookups.** `find_hash_table_entry` is 20% of the run time, used for
-  the state sets, the cores and the goto cache of the Earley parser. Cheaper hash
+  the state sets and the cores of the Earley parser. Cheaper hash
   functions, or fewer lookups (eg caching the last lookup), would help every ixml parse,
   not only `--lines`.
 - **The grammar is read into yaep again on every parse** (`yaep_read_grammar` in

@@ -70,9 +70,6 @@ typedef unsigned long int terminal_bitset_t;
 #endif
 
 
-/* Maximal goto sets saved for a pair (set, terminal). */
-#define MAX_CACHED_GOTO_RESULTS 3
-
 #ifndef XMQ_NO_IXML
 /* Prime number(79087987342985798987987) mod 32 used for hash calculations. */
 static const unsigned jauquet_prime_mod32 = 2053222611;
@@ -115,9 +112,6 @@ typedef struct YaepDottedRule YaepDottedRule;
 
 struct YaepInputToken;
 typedef struct YaepInputToken YaepInputToken;
-
-struct YaepStateSetTerm;
-typedef struct YaepStateSetTerm YaepStateSetTerm;
 
 struct YaepParseTreeBuildState;
 typedef struct YaepParseTreeBuildState YaepParseTreeBuildState;
@@ -430,25 +424,6 @@ struct YaepInputToken
     void *attr;
 };
 
-/* A pair (set, terminal) maps to goto sets. */
-struct YaepStateSetTerm
-{
-    /* Keys */
-    YaepStateSet *set;
-    YaepSymbol *term;
-
-    /* Saved goto sets form a queue.  The last goto is saved at the
-       following array elements whose index is given by curr.
-       When curr reaches MAX_CACHED_GOTO_RESULTS it loops back to 0. */
-    int curr;
-
-    /* Saved goto sets to which we can go from SET by the terminal TERM. */
-    YaepStateSet *result[MAX_CACHED_GOTO_RESULTS];
-
-    /* Corresponding places of the goto sets in the parsing list. */
-    int place[MAX_CACHED_GOTO_RESULTS];
-};
-
 struct YaepRule
 {
     /* The following is order number of rule. */
@@ -587,10 +562,6 @@ typedef struct
     long long core_lookups, cores_reused, cores_new, core_variants_new, core_variants_compared;
     // Sets (core + matched lengths) and matched length vectors reused from the tables.
     long long sets_reused, matched_lengths_reused;
-    // The goto: lookups of (set, token), entries found, hits, entries found
-    // whose cached sets did not fit here (stale), results stored and results not stored
-    // because the set depended on a not operator.
-    long long goto_lookups, goto_entries_found, goto_hits, goto_stale, goto_stored, goto_not_stored;
     // Dotted rules: started (leading) ones added and duplicates of (rule, matched length),
     // not yet started ones added and duplicates, ones added with a parent and duplicates,
     // and the entries compared by the linear duplicate scans.
@@ -683,9 +654,6 @@ struct YaepParseState
     /* Number of state sets and their number of dotted_rules. */
     int num_sets_total, num_dotted_rules_total;
 
-    /* Number of goto entries (set, term). */
-    int num_set_term;
-
     /* The set cores of formed sets are placed in the following os.*/
     os_t set_cores_os;
 
@@ -703,18 +671,11 @@ struct YaepParseState
     /* The sets themself are placed in the following os.*/
     os_t sets_os;
 
-    /* Container for the goto entries (set, term). */
-    os_t set_term_os;
-
     /* The not operator checks of the cores are placed in the following os. */
     os_t set_not_checks_os;
 
     /* The not operator checks made while the new core is expanded, see YaepNotCheck. */
     bool recording_not_checks;
-    /* Set when a not operator is tested. A new set that depended on a not operator
-       is not cached as the goto result of (set, term), since the not
-       operator looks at the input after the terminal. */
-    bool not_check_made;
     YaepNotCheck *recorded_not_checks;
     int num_recorded_not_checks;
     int recorded_not_checks_size;
@@ -722,7 +683,6 @@ struct YaepParseState
     hash_table_t cache_stateset_cores;                /* key is the started dotted rules from a stateset. */
     hash_table_t cache_stateset_matched_lengths;      /* key is matched_lengths from a stateset. */
     hash_table_t cache_stateset_core_matched_lengths; /* key is (core, matched_lengths). */
-    hash_table_t cache_stateset_term;                 /* key is (set, term). */
 
     /* The following contains current number of unique dotted_rules. */
     int num_all_dotted_rules;
@@ -835,15 +795,10 @@ struct YaepParseState
     /* The following value is number of translation visit nodes. */
     int num_nodes_visits;
 
-    /* How many times we reuse Earley's sets without their recalculation. */
-    int n_goto_successes;
-
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,
-       use_goto (default off) jumps to a cached set for the same (set, token),
        use_stats (default off) prints the statistics. */
     bool use_cores;
-    bool use_goto;
     /* +stats prints the statistics of every parse on stderr. */
     bool use_stats;
     YaepEarleyStats stats;

@@ -901,10 +901,8 @@ Turn optimizations of the built-in Earley parser on (\fB+name\fP) or off
 (\fB\-name\fP), to measure what they bring, eg
 \fBXMQ_EARLEY_SETTINGS="\-cores +stats"\fP. Settings are separated by
 spaces or commas. \fBcores\fP (default on) shares the state set cores
-between sets. \fBgoto\fP (default off) jumps to the set built before from
-the same set and character (without cores no set repeats,
-so \fB\-cores\fP also stops the goto). \fBstats\fP (default off)
-prints the statistics of every parse on stderr: time, sets, cores, goto,
+between sets. \fBstats\fP (default off)
+prints the statistics of every parse on stderr: time, sets, cores,
 dotted rules, caches, hash tables and memory per part, as lines
 starting with \fBearley\fP. xmqj checks the settings but has none of
 these optimizations. An unknown setting is an error.

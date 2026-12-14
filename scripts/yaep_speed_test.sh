@@ -23,7 +23,7 @@
 # Set CASES to run only some cases, eg CASES=plain (default "c plain").
 # Set RUNS to the number of parses per case (default 3); the fastest and the
 # median wall clock times are reported. Set XMQ_EARLEY_SETTINGS to compare the
-# optimizations of the engine, eg XMQ_EARLEY_SETTINGS=+goto (see man xmq).
+# optimizations of the engine, eg XMQ_EARLEY_SETTINGS=-cores (see man xmq).
 #
 # Every parse must succeed and must not be ambiguous. The output of the last
 # parse of each case is kept in OUTPUT_DIR (default test_output/yaep_speed_test

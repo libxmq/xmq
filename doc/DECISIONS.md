@@ -570,7 +570,7 @@ ixml grammars are colored with ixml-hilit; a field with a format select is color
 format, or as xmqDetectContentType finds when it says detect (xmq/htmq: xmq-hilit, xml/html:
 xml-hilit, json/yaml: none); texts parsed by ixml and the search fields get only the block caret.
 
-## D114 2026-12-14 The goto cache of yaep is off by default
+## D114 2026-12-14 The goto cache of yaep is off by default (replaced by D119)
 
 The goto hits 19-23% on c.ixml and ixml.ixml (0-2% with long tokens), but saves no clear time
 (within 4%, scripts/yaep_speed_test.sh), while its cache takes a third of the parser memory
@@ -595,3 +595,8 @@ recovers only with %error (D97). The syntax_error callback gets the failing toke
 
 A row per set core indexed by symbol id replaces the hash table on (core, symbol): one
 implementation, 12-34% faster recognition, about a pointer per core and symbol more memory.
+
+## D119 2026-12-14 yaep has no goto cache
+
+The cache of (set, token) to the next set (off since D114) is removed with `+goto`: on ixml it
+hit 0-20%, saved about what its lookups cost, and took 16 MB with no hits on a CSV file.

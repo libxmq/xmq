@@ -458,3 +458,7 @@ from 12.5 s to 8.3 s, for 34 MB more on a 5.6 GB run; a better hash function had
 
 The `USE_SET_HASH_TABLE` switch is gone. Its `#else` branch never numbered the sets, so not
 operators saw every set as the start set and c.ixml crashed; it also cost 14% more memory.
+
+## 2026-12-14: yaep without the goto cache
+
+The goto cache and the `+goto` setting are gone (D119), in C and in the Java settings check.

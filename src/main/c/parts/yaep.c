@@ -468,27 +468,6 @@ static bool stateset_core_matched_lengths_eq(hash_table_entry_t s1_entry, hash_t
     return set_core1 == set_core2 && matched_lengths1 == matched_lengths2;
 }
 
-static unsigned stateset_term_hash(hash_table_entry_t s_entry)
-{
-    YaepStateSetTerm *s = (YaepStateSetTerm*)s_entry;
-    YaepStateSet *set = s->set;
-    YaepSymbol *term = s->term;
-
-    return stateset_core_matched_lengths_hash(set)* hash_shift + term->u.terminal.term_id;
-}
-
-static bool stateset_term_eq(hash_table_entry_t s1_entry, hash_table_entry_t s2_entry)
-{
-    YaepStateSetTerm *s1 = (YaepStateSetTerm*)s1_entry;
-    YaepStateSetTerm *s2 = (YaepStateSetTerm*)s2_entry;
-    YaepStateSet *set1 = s1->set;
-    YaepStateSet *set2 = s2->set;
-    YaepSymbol *term1 = s1->term;
-    YaepSymbol *term2 = s2->term;
-
-    return set1 == set2 && term1 == term2;
-}
-
 /* Initiate the set of pairs(sit, dist). */
 static void dotted_rule_matched_length_set_init(YaepParseState *ps)
 {
@@ -576,10 +555,8 @@ static void set_init(YaepParseState *ps, int n_input)
     OS_CREATE(ps->set_parent_dotted_rule_ids_os, ps->run.grammar->alloc, 2048);
     OS_CREATE(ps->set_matched_lengths_os, ps->run.grammar->alloc, 2048);
     OS_CREATE(ps->sets_os, ps->run.grammar->alloc, 0);
-    OS_CREATE(ps->set_term_os, ps->run.grammar->alloc, 0);
     OS_CREATE(ps->set_not_checks_os, ps->run.grammar->alloc, 0);
     ps->recording_not_checks = false;
-    ps->not_check_made = false;
     ps->recorded_not_checks = NULL;
     ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
 
@@ -595,19 +572,10 @@ static void set_init(YaepParseState *ps, int n_input)
                                                                 stateset_core_matched_lengths_hash,
                                                                 stateset_core_matched_lengths_eq);
 
-    // The goto cache, not created with -goto in XMQ_EARLEY_SETTINGS.
-    ps->cache_stateset_term = NULL;
-    if (ps->use_goto)
-    {
-        ps->cache_stateset_term = create_hash_table(ps->run.grammar->alloc, n < 30000 ? 30000 : n,
-                                                              stateset_term_hash,
-                                                              stateset_term_eq);
-    }
 
     ps->num_set_cores = ps->num_set_core_start_dotted_rules= 0;
     ps->num_set_matched_lengths = ps->num_set_matched_lengths_len = ps->num_parent_dotted_rule_ids = 0;
     ps->num_sets_total = ps->num_dotted_rules_total= 0;
-    ps->num_set_term = 0;
     dotted_rule_matched_length_set_init(ps);
 }
 
@@ -1017,15 +985,9 @@ static void set_new_core_stop(YaepParseState *ps)
 static void free_sets(YaepParseState *ps)
 {
     free_dotted_rule_matched_length_sets(ps);
-    if (ps->cache_stateset_term != NULL)
-    {
-        delete_hash_table(ps->cache_stateset_term);
-        ps->cache_stateset_term = NULL;
-    }
     delete_hash_table(ps->cache_stateset_core_matched_lengths);
     delete_hash_table(ps->cache_stateset_matched_lengths);
     delete_hash_table(ps->cache_stateset_cores);
-    OS_DELETE(ps->set_term_os);
     OS_DELETE(ps->set_not_checks_os);
     free(ps->recorded_not_checks);
     ps->recorded_not_checks = NULL;
@@ -1757,16 +1719,10 @@ bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag)
    XMQ_EARLEY_SETTINGS="-cores +stats". The settings are separated by spaces or commas,
    a later setting overrides an earlier one. An unknown setting is an error.
    cores:     share the state set cores between sets with the same started dotted rules (default on).
-   goto:      jump to the set built before from the same set with the same token,
-              instead of building it again (default off). In ixml grammars a set repeats only where
-              short constructions repeat at the same distances back (19-23% hits on c.ixml and
-              ixml.ixml, 0-2% on long tokens), the time it saves is about what its lookups cost,
-              and its cache takes a third of the parser memory. Without cores no set repeats.
    stats:     print the statistics of every parse on stderr, see print_earley_stats (default off). */
 static void read_earley_settings(YaepParseState *ps)
 {
     ps->use_cores = true;
-    ps->use_goto = false;
     ps->use_stats = false;
     memset(&ps->stats, 0, sizeof(ps->stats));
     ps->stats.t_start = clock();
@@ -1794,10 +1750,6 @@ static void read_earley_settings(YaepParseState *ps)
         {
             ps->use_cores = on;
         }
-        else if (sign && name_len == 4 && !strncmp(name, "goto", 4))
-        {
-            ps->use_goto = on;
-        }
         else if (sign && name_len == 5 && !strncmp(name, "stats", 5))
         {
             ps->use_stats = on;
@@ -1805,7 +1757,7 @@ static void read_earley_settings(YaepParseState *ps)
         else
         {
             yaep_error(ps, YAEP_INVALID_EARLEY_SETTING,
-                       "XMQ_EARLEY_SETTINGS: unknown setting \"%.*s\", expected +cores, -cores, +goto, -goto, +stats or -stats",
+                       "XMQ_EARLEY_SETTINGS: unknown setting \"%.*s\", expected +cores, -cores, +stats or -stats",
                        (int)len, start);
         }
     }
@@ -1864,13 +1816,11 @@ static size_t memusage(YaepParseState *ps)
     sum += objstack_memusage(&ps->set_parent_dotted_rule_ids_os);
     sum += objstack_memusage(&ps->set_matched_lengths_os);
     sum += objstack_memusage(&ps->sets_os);
-    sum += objstack_memusage(&ps->set_term_os);
     sum += objstack_memusage(&ps->set_not_checks_os);
 
     sum += hash_table_memusage(ps->cache_stateset_cores);
     sum += hash_table_memusage(ps->cache_stateset_matched_lengths);
     sum += hash_table_memusage(ps->cache_stateset_core_matched_lengths);
-    sum += hash_table_memusage(ps->cache_stateset_term);
 
     sum += objstack_memusage(&ps->dotted_rules_os);
     sum += vlo_memusage(&ps->dotted_rule_matched_length_vec_vlo);
@@ -2070,7 +2020,6 @@ static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core)
 
 static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
 {
-    ps->not_check_made = true;
     ps->stats.not_checks++;
     assert(symb->repr[0]== '|');
     assert(symb->repr[1]== '!');
@@ -2466,106 +2415,11 @@ static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbo
     return n;
 }
 
-/* Return true if goto set SET from parsing list PLACE can be used as
-   the next set.  The criterium is that all origin sets of start
-   dotted_rules are the same as from PLACE. */
-static bool can_transition_to_set(YaepParseState *ps, YaepStateSet*set, int place)
-{
-    int i, dist;
-    int*matched_lengths = set->matched_lengths;
-
-    for(i = set->core->num_started_dotted_rules - 1; i >= 0; i--)
-    {
-        if ((dist = matched_lengths[i]) <= 1)
-            continue;
-        /* Sets at origins of dotted_rules with matched_length one are supposed
-           to be the same. */
-        if (ps->state_sets[ps->state_set_k + 1 - dist] != ps->state_sets[place + 1 - dist])
-            return false;
-    }
-    return true;
-}
-
 /* Report the syntax error at the current token and mark the parse as failed. */
 static void report_syntax_error(YaepParseState *ps)
 {
     ps->run.failed_p = true;
     ps->run.syntax_error((YaepParseRun*)ps, ps->tok_i, ps->input[ps->tok_i].attr);
-}
-
-static YaepStateSetTerm *lookup_cached_set_term(YaepParseState *ps,
-                                                YaepSymbol *THE_TERMINAL,
-                                                YaepStateSet *set)
-{
-    OS_TOP_EXPAND(ps->set_term_os, sizeof(YaepStateSetTerm));
-
-    YaepStateSetTerm *new_set_term = (YaepStateSetTerm*)OS_TOP_BEGIN(ps->set_term_os);
-    new_set_term->set = set;
-    new_set_term->term = THE_TERMINAL;
-
-    memset(new_set_term->result, 0, MAX_CACHED_GOTO_RESULTS*sizeof(new_set_term->result[0]));
-
-    new_set_term->curr = 0;
-    // We write into the hashtable using the entry point! Yay!
-    // I.e. there is no write hash table entry function.....
-    YaepStateSetTerm **stlg = (YaepStateSetTerm**)find_hash_table_entry(ps->cache_stateset_term, new_set_term, true);
-    ps->stats.goto_lookups++;
-
-    if (*stlg != NULL)
-    {
-        YaepStateSet *s;
-        ps->stats.goto_entries_found++;
-        // Stale unless one of the cached sets fits here, see the hit below.
-        ps->stats.goto_stale++;
-
-        OS_TOP_NULLIFY(ps->set_term_os);
-        for(int i = 0; i < MAX_CACHED_GOTO_RESULTS; i++)
-        {
-            s = (*stlg)->result[i];
-            if (s == NULL) break;
-            if (can_transition_to_set(ps, s, (*stlg)->place[i]))
-            {
-                ps->new_set = s;
-                ps->n_goto_successes++;
-                ps->stats.goto_hits++;
-                ps->stats.goto_stale--;
-                if (xmq_trace_enabled_)
-                {
-                    yaep_trace(ps, "found stlg [s%d %s] -> s%d",
-                               new_set_term->set->id,
-                               new_set_term->term->hr,
-                               ps->new_set->id);
-                }
-                break;
-            }
-        }
-    }
-    else
-    {
-        OS_TOP_FINISH(ps->set_term_os);
-        // Write the new_set_term pair into the hash table.
-        *stlg = new_set_term;
-        ps->num_set_term++;
-    }
-
-    return *stlg;
-}
-
-/* Save (set, term) -> new_set in the table. */
-static void save_cached_set(YaepParseState *ps, YaepStateSetTerm *entry)
-{
-    int i = entry->curr;
-    entry->result[i] = ps->new_set;
-    entry->place[i] = ps->state_set_k;
-    entry->curr = (i + 1) % MAX_CACHED_GOTO_RESULTS;
-
-    if (xmq_trace_enabled_)
-    {
-        yaep_trace(ps, "store stlg [s%d %s] -> s%d",
-                   entry->set->id,
-                   entry->term->hr,
-                   ps->new_set->id);
-    }
 }
 
 static void perform_parse(YaepParseState *ps)
@@ -2634,52 +2488,16 @@ static void perform_parse(YaepParseState *ps)
         YaepStateSet *set = ps->state_sets[ps->state_set_k];
         ps->new_set = NULL;
 
-        // This command also adds the set to the hashtable if it does not already exist.
-        // As a side effect it writes into ps->new_set. Not with -goto in XMQ_EARLEY_SETTINGS.
-        YaepStateSetTerm *entry = NULL;
-        if (ps->use_goto)
+        int num_scan_cspcs = find_scan_cspcs(ps, set->core, THE_TERMINAL);
+
+        if (num_scan_cspcs == 0)
         {
-            entry = lookup_cached_set_term(ps, THE_TERMINAL, set);
+            report_syntax_error(ps);
+            break;
         }
 
-        if (ps->new_set == NULL)
-        {
-            int num_scan_cspcs = find_scan_cspcs(ps, set->core, THE_TERMINAL);
-
-            if (num_scan_cspcs == 0)
-            {
-                report_syntax_error(ps);
-                break;
-            }
-
-            /*
-            if (ps->run.debug)
-            {
-                MemBuffer *mb = new_membuffer();
-                membuffer_printf(mb, "input[%d]=", ps->tok_i);
-                print_symbol(mb, THE_TERMINAL, true);
-                membuffer_printf(mb, " s%d core%d -> csl%d", set->id, set->core->id, core_symb_to_predcomps->id);
-                debug_mb("ixml.pa.scan=", mb);
-                free_membuffer_and_free_content(mb);
-                }*/
-
-            // Do the actual predict/complete cycle.
-            ps->not_check_made = false;
-            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
-
-            // A set that depended on a not operator can not be reused for the same
-            // (set, term) at another position, the not operator looks at the input
-            // after the terminal.
-            if (entry != NULL && !ps->not_check_made)
-            {
-                save_cached_set(ps, entry);
-                ps->stats.goto_stored++;
-            }
-            else if (entry != NULL)
-            {
-                ps->stats.goto_not_stored++;
-            }
-        }
+        // Do the actual predict/complete cycle.
+        complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
 
         ps->state_set_k++;
         ps->state_sets[ps->state_set_k] = ps->new_set;
@@ -2755,7 +2573,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("set_parent_dotted_rule_ids", objstack_memusage(&ps->set_parent_dotted_rule_ids_os));
     STATS_PART("set_matched_lengths", objstack_memusage(&ps->set_matched_lengths_os));
     STATS_PART("sets", objstack_memusage(&ps->sets_os));
-    STATS_PART("set_term (goto)", objstack_memusage(&ps->set_term_os));
     STATS_PART("set_not_checks", objstack_memusage(&ps->set_not_checks_os));
     STATS_PART("dotted_rules", objstack_memusage(&ps->dotted_rules_os));
     STATS_PART("dotted_rule_matched_length_vec", vlo_memusage(&ps->dotted_rule_matched_length_vec_vlo));
@@ -2770,7 +2587,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_TABLE("cache_stateset_cores", ps->cache_stateset_cores);
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);
-    STATS_TABLE("cache_stateset_term (goto)", ps->cache_stateset_term);
     STATS_TABLE("map_transition_to_coresymbvect", ps->map_transition_to_coresymbvect);
     STATS_TABLE("map_reduce_to_coresymbvect", ps->map_reduce_to_coresymbvect);
 
@@ -2835,8 +2651,7 @@ static void print_earley_stats(YaepParseState *ps)
     FILE *f = stderr;
     double cps = (double)CLOCKS_PER_SEC;
 
-    fprintf(f, "earley settings: %scores %sgoto\n",
-            ps->use_cores ? "+" : "-", ps->use_goto ? "+" : "-");
+    fprintf(f, "earley settings: %scores\n", ps->use_cores ? "+" : "-");
     fprintf(f, "earley input: tokens=%d positions_parsed=%d result=%s ambiguous=%s\n",
             ps->input_len, ps->state_set_k, ps->run.failed_p ? "failed" : "ok", ps->run.ambiguous_p ? "yes" : "no");
     fprintf(f, "earley grammar: terminals=%d nonterminals=%d rules=%d rhs_lengths=%d terminal_bitsets=%d bitset_bytes=%d\n",
@@ -2855,9 +2670,6 @@ static void print_earley_stats(YaepParseState *ps)
             st->core_variants_new, st->core_variants_compared, ps->num_set_core_start_dotted_rules);
     fprintf(f, "earley matched_lengths: unique=%d total_length=%d reused=%lld\n",
             ps->num_set_matched_lengths, ps->num_set_matched_lengths_len, st->matched_lengths_reused);
-    fprintf(f, "earley goto: lookups=%lld entries_found=%lld hits=%lld (%.1f%%) stale=%lld stored=%lld not_stored_not_check=%lld\n",
-            st->goto_lookups, st->goto_entries_found, st->goto_hits, stats_pct(st->goto_hits, st->goto_lookups),
-            st->goto_stale, st->goto_stored, st->goto_not_stored);
     fprintf(f, "earley dotted_rules: unique=%d leading_added=%lld leading_duplicates=%lld predicted_added=%lld predicted_duplicates=%lld parent_added=%lld parent_duplicates=%lld duplicate_scan_steps=%lld\n",
             ps->num_all_dotted_rules, st->leading_added, st->leading_duplicates, st->predicted_added,
             st->predicted_duplicates, st->parent_added, st->parent_duplicates, st->duplicate_scan_steps);
@@ -2934,8 +2746,6 @@ static void print_statistics(YaepParseState *ps, bool *ambiguous_p, int table_se
                  ps->num_parent_dotted_rule_ids);
         yaep_trace(ps, "#unique set dist. vects = %d, their length = %d",
                  ps->num_set_matched_lengths, ps->num_set_matched_lengths_len);
-        yaep_trace(ps, "#stl=%d goto_successes=%d",
-                ps->num_set_term, ps->n_goto_successes);
         yaep_trace(ps, "#cspc=%d cspc_vector_lengths=%d",
                  ps->n_core_symb_pairs, ps->n_core_symb_to_predcomps_len);
         yaep_trace(ps, "#unique transition vectors = %d, their length = %d",
@@ -3058,7 +2868,6 @@ int yaepParse(YaepParseRun *pr, YaepGrammar *g)
     {
         yaep_error(ps, YAEP_UNDEFINED_OR_BAD_GRAMMAR, "undefined or bad grammar");
     }
-    ps->n_goto_successes = 0;
     read_earley_settings(ps);
     create_input(ps);
     tok_init_p = true;
