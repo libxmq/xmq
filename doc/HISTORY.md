@@ -422,3 +422,9 @@ grammars and xmq, htmq, xml and html inputs are colored as you type (hilitByType
 
 The fuzz seeds include ixml grammars and contents (tests/fuzz/extract_ixml_seeds.py, make
 run_fuzz_clang_ixml and ixmlparse); the crashes, hangs and leaks they found are fixed.
+
+## 2026-12-14: XMQ_EARLEY_SETTINGS
+
+XMQ_EARLEY_SETTINGS turns optimizations of the C Earley parser on or off to measure them:
+cores (shared state set cores, default on) and lookahead (the bitset filter, default off).
+xmqj checks the variable the same way, the settings change nothing there.

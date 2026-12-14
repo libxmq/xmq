@@ -89,6 +89,7 @@ typedef struct YaepTreeNode YaepTreeNode;
 #define YAEP_NONTERM_DERIVATION            15
 #define YAEP_LOOP_NONTERM                  16
 #define YAEP_INVALID_TOKEN_CODE            17
+#define YAEP_INVALID_EARLEY_SETTING        18
 
 /* What the parser did, reported to YaepParseRun.trace_event when it is set. */
 typedef enum

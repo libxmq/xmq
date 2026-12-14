@@ -2791,6 +2791,14 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
 
     if (!ok)
     {
+        const char *error = xmqDocError(command->env->doc);
+        if (error && !xmqGetRootNode(command->env->doc))
+        {
+            // The parser itself failed, eg an unknown setting in XMQ_EARLEY_SETTINGS,
+            // there is no failure document to print.
+            fprintf(stderr, "xmq: %s\n", error);
+            exit(1);
+        }
         verbose_("xmq=", "cmd-load-ixml parse failed", from);
     }
     else

@@ -896,6 +896,16 @@ mode.
 Select the ixml engine to use (same as \fB\-\-ixml-engine=\fP).
 
 .TP
+.BR XMQ_EARLEY_SETTINGS
+Turn optimizations of the built-in Earley parser on (\fB+name\fP) or off
+(\fB\-name\fP), to measure what they bring, eg
+\fBXMQ_EARLEY_SETTINGS="\-cores +lookahead"\fP. Settings are separated by
+spaces or commas. \fBcores\fP (default on) shares the state set cores
+between sets. \fBlookahead\fP (default off) drops a dotted rule when the
+next character is not in its lookahead bitset. An unknown setting is an
+error.
+
+.TP
 .BR XMQ_LIBRARY
 A directory with library files (ixml grammars and xsl transforms), used for
 \fBixml:\fP and \fBxsl:\fP names before any other, eg the library directory

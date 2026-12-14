@@ -892,6 +892,13 @@ struct YaepParseState
     /* How many times we reuse Earley's sets without their recalculation. */
     int n_goto_successes;
 
+    /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
+       see read_earley_settings. use_cores (default on) shares the state set cores,
+       use_lookahead (default off) drops a dotted rule whose lookahead bitset does not
+       contain the next token. */
+    bool use_cores;
+    bool use_lookahead;
+
     /* The following vlo is error recovery states stack.  The stack
        contains error recovery state which should be investigated to find
        the best error recovery. */

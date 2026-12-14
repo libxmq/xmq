@@ -16,6 +16,7 @@ import org.libxmq.XMQElement;
 import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLAnalyzer;
 import org.libxmq.imp.ixml.earley.Earley;
+import org.libxmq.imp.ixml.earley.EarleySettings;
 import org.libxmq.imp.ixml.earley.EarleyTrace;
 import org.libxmq.imp.xml.HtmlSave;
 import org.libxmq.imp.xml.XPath;
@@ -692,6 +693,19 @@ final class Cli
             }
         }
 
+        if (ixml_source != null)
+        {
+            // Like C, an unknown setting in XMQ_EARLEY_SETTINGS fails the parse. The settings
+            // name optimizations of the C parser, they change nothing here.
+            try
+            {
+                EarleySettings.read();
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw fail("xmq: " + e.getMessage());
+            }
+        }
         if (ixml_source != null && ixml_trace_file != null)
         {
             performOnBytes();

@@ -311,6 +311,8 @@ static void init_dotted_rules(YaepParseState *ps)
 /* The following function sets up lookahead of dotted_rule SIT.  The
    function returns true if the dotted_rule tail may derive empty
    string.*/
+static bool may_be_empty_for_lookahead(YaepSymbol *symb);
+
 static bool dotted_rule_calculate_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule)
 {
     YaepSymbol *symb, **symb_ptr;
@@ -343,9 +345,11 @@ static bool dotted_rule_calculate_lookahead(YaepParseState *ps, YaepDottedRule *
                 terminal_bitset_or(ps, dotted_rule->lookahead, symb->u.nonterminal.first);
             }
         }
-        // Stop collecting lookahead if non-empty rule and its not a not-rule.
-        if (!symb->empty_p && !symb->is_not_operator) break;
-        if (symb->is_not_operator) found_not = true;
+        // Stop collecting lookahead at a symbol that cannot be empty. A not operator, or a
+        // symbol that is empty only through not operators, may be empty, but the tail is
+        // then not known to be empty.
+        if (!may_be_empty_for_lookahead(symb)) break;
+        if (!symb->empty_p) found_not = true;
         symb_ptr++;
     }
 
@@ -965,13 +969,18 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
 
     /* Insert set core into table.*/
     setup_stateset_core_hash(ps->new_set);
-    /* We look for a core with an identical list of started dotted rules (pointer equivalence). */
-    YaepStateSet **sc = (YaepStateSet**)find_hash_table_entry(ps->cache_stateset_cores, ps->new_set, true);
+    /* We look for a core with an identical list of started dotted rules (pointer equivalence).
+       With -cores in XMQ_EARLEY_SETTINGS every set gets a core of its own. */
+    YaepStateSet **sc = NULL;
+    if (ps->use_cores)
+    {
+        sc = (YaepStateSet**)find_hash_table_entry(ps->cache_stateset_cores, ps->new_set, true);
+    }
     // A core with these started dotted rules can be reused if the not operator checks
     // made when it was expanded give the same results here. The variants of the core,
     // with other results of the checks, are tried in turn.
     YaepStateSetCore *reuse = NULL;
-    if (*sc != NULL)
+    if (sc != NULL && *sc != NULL)
     {
         for (YaepStateSetCore *c = (*sc)->core; c != NULL; c = c->next_variant)
         {
@@ -1010,7 +1019,11 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
         ps->new_core->num_dotted_rules = ps->new_num_leading_dotted_rules;
         ps->new_core->num_all_matched_lengths = ps->new_num_leading_dotted_rules;
         ps->new_core->to_parent_rule_index = NULL;
-        if (*sc == NULL)
+        if (sc == NULL)
+        {
+            // Cores are not shared, the core is not entered in the table.
+        }
+        else if (*sc == NULL)
         {
             *sc = ps->new_set;
         }
@@ -1290,6 +1303,15 @@ yaep_error_message(YaepGrammar*g)
     return g->error_message;
 }
 
+/* Can the symbol match the empty string, for the FIRST, FOLLOW and lookahead sets?
+   Also true for a not operator and for a symbol that is empty only when its not
+   operators do not block (not_empty_p, eg c = !'x'), the sets must include what
+   follows them. */
+static bool may_be_empty_for_lookahead(YaepSymbol *symb)
+{
+    return symb->empty_p || symb->is_not_operator || (!symb->is_terminal && symb->not_empty_p);
+}
+
 /* The following function creates sets FIRST and FOLLOW for all
    grammar nonterminals.*/
 static void create_first_follow_sets(YaepParseState *ps)
@@ -1354,7 +1376,7 @@ static void create_first_follow_sets(YaepParseState *ps)
                                     |= terminal_bitset_or(ps, rhs_symb->u.nonterminal.follow,
                                                    next_rhs_symb->u.nonterminal.first);
                             }
-                            if (!next_rhs_symb->empty_p && !next_rhs_symb->is_not_operator)
+                            if (!may_be_empty_for_lookahead(next_rhs_symb))
                             {
                                 break;
                             }
@@ -1365,7 +1387,7 @@ static void create_first_follow_sets(YaepParseState *ps)
                                                      symb->u.nonterminal.follow);
                         }
                     }
-                    if (!rhs_symb->empty_p && !rhs_symb->is_not_operator)
+                    if (!may_be_empty_for_lookahead(rhs_symb))
                     {
                         first_continue_p = false;
                     }
@@ -1900,6 +1922,54 @@ int yaep_set_recovery_match(YaepGrammar *grammar, int n_input)
     old = grammar->recovery_token_matches;
     grammar->recovery_token_matches = n_input;
     return old;
+}
+
+/* Read the environment variable XMQ_EARLEY_SETTINGS, which turns optimizations of the
+   parser on (+name) or off (-name), to measure what they bring, eg
+   XMQ_EARLEY_SETTINGS="-cores +lookahead". The settings are separated by spaces or commas,
+   a later setting overrides an earlier one. An unknown setting is an error.
+   cores:     share the state set cores between sets with the same started dotted rules (default on).
+   lookahead: after a scan or a completion, drop the new dotted rule when the next token is not
+              in its lookahead bitset, ie the rule cannot be completed here (default off). */
+static void read_earley_settings(YaepParseState *ps)
+{
+    ps->use_cores = true;
+    ps->use_lookahead = false;
+
+    const char *settings = getenv("XMQ_EARLEY_SETTINGS");
+    if (settings == NULL) return;
+
+    const char *i = settings;
+    while (*i)
+    {
+        if (*i == ' ' || *i == ',')
+        {
+            i++;
+            continue;
+        }
+        const char *start = i;
+        while (*i && *i != ' ' && *i != ',') i++;
+        size_t len = i - start;
+        bool on = *start == '+';
+        bool sign = *start == '+' || *start == '-';
+        const char *name = start + 1;
+        size_t name_len = len - 1;
+
+        if (sign && name_len == 5 && !strncmp(name, "cores", 5))
+        {
+            ps->use_cores = on;
+        }
+        else if (sign && name_len == 9 && !strncmp(name, "lookahead", 9))
+        {
+            ps->use_lookahead = on;
+        }
+        else
+        {
+            yaep_error(ps, YAEP_INVALID_EARLEY_SETTING,
+                       "XMQ_EARLEY_SETTINGS: unknown setting \"%.*s\", expected +cores, -cores, +lookahead or -lookahead",
+                       (int)len, start);
+        }
+    }
 }
 
 static void yaep_parse_init(YaepParseState *ps, int n_input)
@@ -2532,7 +2602,7 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
     YaepDottedRule *new_dotted_rule = create_dotted_rule(ps,
                                                          dotted_rule->rule, dotted_rule->dot_j + 1,
                                                          dotted_rule->dyn_lookahead_context);
-    if (false && local_lookahead_level != 0 &&
+    if (ps->use_lookahead && local_lookahead_level != 0 &&
         !terminal_bitset_test(ps, new_dotted_rule->lookahead, lookahead_term_id) &&
         !terminal_bitset_test(ps, new_dotted_rule->lookahead, ps->run.grammar->term_error_id))
     {
@@ -3328,6 +3398,7 @@ int yaepParse(YaepParseRun *pr, YaepGrammar *g)
         yaep_error(ps, YAEP_UNDEFINED_OR_BAD_GRAMMAR, "undefined or bad grammar");
     }
     ps->n_goto_successes = 0;
+    read_earley_settings(ps);
     create_input(ps);
     tok_init_p = true;
     read_input(ps);
