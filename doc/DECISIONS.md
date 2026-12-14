@@ -572,6 +572,6 @@ xml-hilit, json/yaml: none); texts parsed by ixml and the search fields get only
 
 ## D114 2026-12-14 The goto cache of yaep is off by default
 
-In ixml grammars the (set, token, next token) key almost never repeats: 0-2% hits measured,
-while the cache cost 40% of the parser memory on a long token. XMQ_EARLEY_SETTINGS=+goto turns
-it on.
+The goto hits 19-23% on c.ixml and ixml.ixml (0-2% with long tokens), but saves no clear time
+(within 4%, scripts/yaep_speed_test.sh), while its cache takes a third of the parser memory
+(40% on a long token). XMQ_EARLEY_SETTINGS=+goto turns it on.
