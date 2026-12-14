@@ -70,10 +70,6 @@ typedef unsigned long int terminal_bitset_t;
 #endif
 
 
-/* Define this if you want to reuse already calculated state sets
-   when the matches lengths are identical. This considerably speeds up the parser. */
-#define USE_SET_HASH_TABLE
-
 /* Maximal goto sets saved for a pair (set, terminal). */
 #define MAX_CACHED_GOTO_RESULTS 3
 

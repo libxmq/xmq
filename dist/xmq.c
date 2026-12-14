@@ -7578,10 +7578,6 @@ typedef unsigned long int terminal_bitset_t;
 #endif
 
 
-/* Define this if you want to reuse already calculated state sets
-   when the matches lengths are identical. This considerably speeds up the parser. */
-#define USE_SET_HASH_TABLE
-
 /* Maximal goto sets saved for a pair (set, terminal). */
 #define MAX_CACHED_GOTO_RESULTS 3
 
@@ -167131,7 +167127,6 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
     ps->new_core->num_not_checks = 0;
     ps->new_core->next_variant = NULL;
 
-#ifdef USE_SET_HASH_TABLE
     // Lookup matched_lengths from cache table.
     setup_set_matched_lengths_hash(ps->new_set);
     YaepStateSet **sm = (YaepStateSet**)find_hash_table_entry(ps->cache_stateset_matched_lengths, ps->new_set, true);
@@ -167168,11 +167163,6 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
             free_membuffer_and_free_content(mb);
         }
     }
-#else
-    OS_TOP_FINISH(ps->set_matched_lengths_os);
-    ps->num_set_matched_lengths++;
-    ps->num_set_matched_lengths_len += ps->new_num_leading_dotted_rules;
-#endif
 
     /* Insert set core into table.*/
     setup_stateset_core_hash(ps->new_set);
@@ -167258,7 +167248,6 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
         }
     }
 
-#ifdef USE_SET_HASH_TABLE
     /* Insert set into table.*/
     YaepStateSet **scm = (YaepStateSet**)find_hash_table_entry(ps->cache_stateset_core_matched_lengths, ps->new_set, true);
     if (*scm == NULL)
@@ -167276,9 +167265,6 @@ static bool convert_leading_dotted_rules_into_new_set(YaepParseState *ps)
         OS_TOP_NULLIFY(ps->sets_os);
         yaep_trace(ps, "re-using s%d", ps->new_set->id);
     }
-#else
-    OS_TOP_FINISH(ps->sets_os);
-#endif
 
     ps->new_set_ready_p = true;
     return added;
@@ -168911,7 +168897,6 @@ static void perform_parse(YaepParseState *ps)
         YaepStateSet *set = ps->state_sets[ps->state_set_k];
         ps->new_set = NULL;
 
-#ifdef USE_SET_HASH_TABLE
         // This command also adds the set to the hashtable if it does not already exist.
         // As a side effect it writes into ps->new_set. Not with -goto in XMQ_EARLEY_SETTINGS.
         YaepStateSetTerm *entry = NULL;
@@ -168919,7 +168904,6 @@ static void perform_parse(YaepParseState *ps)
         {
             entry = lookup_cached_set_term(ps, THE_TERMINAL, set);
         }
-#endif
 
         if (ps->new_set == NULL)
         {
@@ -168946,7 +168930,6 @@ static void perform_parse(YaepParseState *ps)
             ps->not_check_made = false;
             complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
 
-#ifdef USE_SET_HASH_TABLE
             // A set that depended on a not operator can not be reused for the same
             // (set, term) at another position, the not operator looks at the input
             // after the terminal.
@@ -168959,7 +168942,6 @@ static void perform_parse(YaepParseState *ps)
             {
                 ps->stats.goto_not_stored++;
             }
-#endif
         }
 
         ps->state_set_k++;

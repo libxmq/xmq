@@ -453,3 +453,8 @@ parse are gone (D117), so traces start with `$ → · start ω`.
 
 The `USE_CORE_SYMB_HASH_TABLE` switch is gone (D118). Recognising dist/xmq.c with c.ixml went
 from 12.5 s to 8.3 s, for 34 MB more on a 5.6 GB run; a better hash function had gained nothing.
+
+## 2026-12-14: yaep always shares equal state sets
+
+The `USE_SET_HASH_TABLE` switch is gone. Its `#else` branch never numbered the sets, so not
+operators saw every set as the start set and c.ixml crashed; it also cost 14% more memory.
