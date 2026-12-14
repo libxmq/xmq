@@ -25,7 +25,7 @@
 */
 
 /* This is interface file of general (working on any context free grammar)
-   syntax parser with minimal error recovery and syntax directed translation.
+   syntax parser with syntax directed translation.
    The algorithm is originated from Earley's algorithm. The algorithm
    is sufficiently fast to be used in serious language processors. */
 
@@ -69,8 +69,6 @@ typedef unsigned long int terminal_bitset_t;
 #define NUM_INITIAL_YAEP_TOKENS 10000
 #endif
 
-/* The default number of tokens sucessfully matched to stop error recovery alternative(state). */
-#define DEFAULT_RECOVERY_TOKEN_MATCHES 3
 
 /* Define this if you want to reuse already calculated state sets
    when the matches lengths are identical. This considerably speeds up the parser. */
@@ -134,8 +132,6 @@ typedef struct YaepParseTreeBuildState YaepParseTreeBuildState;
 struct YaepTreeNodeVisit;
 typedef struct YaepTreeNodeVisit YaepTreeNodeVisit;
 
-struct YaepRecoveryState;
-typedef struct YaepRecoveryState YaepRecoveryState;
 
 // Structure definitions ////////////////////////////////////////////////////
 
@@ -159,24 +155,12 @@ struct YaepGrammar
     /* The end marker denotes EOF in the input token sequence. */
     YaepSymbol *end_marker;
 
-    /* The term error is used for create error recovery nodes. */
-    YaepSymbol *term_error;
-
-    /* And its internal id. */
-    int term_error_id;
-
-    /* How many subsequent tokens should be successfuly shifted to finish error recovery. */
-    int recovery_token_matches;
-
     /* If true then stop at first successful parse.
        If false then follow all possible parses. */
     bool one_parse_p;
 
     /* If true then find parse with minimal cost. */
     bool cost_p;
-
-    /* If true them try to recover from errors. */
-    bool error_recovery_p;
 
     /* If true a nonterminal may derive itself without consuming input (a grammar with
        loops, eg A: A; 'a'.). The input then has infinitely many parse trees: the tree
@@ -357,10 +341,6 @@ struct YaepStateSetCore
 
     /* The state set core hash.  We save it as it is used several times. */
     unsigned int hash;
-
-    /* The following is term shifting which resulted into this core.  It
-       is defined only after forming all set. */
-    YaepSymbol *term;
 
     /* The variable num_dotted_rules are all dotted_rules in the set. Both starting and predicted. */
     int num_dotted_rules;
@@ -609,27 +589,6 @@ struct YaepTreeNodeVisit
     YaepTreeNode*node;
 };
 
-/* The following strucrture describes an error recovery state(an
-   error recovery alternative.*/
-struct YaepRecoveryState
-{
-    /* The following three members define start state set used to given error
-       recovery state(alternative). */
-    /* The following members define what part of original(at the error
-       recovery start) state set will be head of error recovery state.  The
-       head will be all states from original state set with indexes in range
-       [0, last_original_state_set_el]. */
-    int last_original_state_set_el;
-    /* The following two members define tail of state set for this error recovery state. */
-    int state_set_tail_length;
-    YaepStateSet **state_set_tail;
-    /* The following member is index of start token for given error recovery state. */
-    int start_tok;
-    /* The following member value is number of tokens already ignored in
-       order to achieved given error recovery state. */
-    int backward_move_cost;
-};
-
 /* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,
    see print_earley_stats. Every reuse, cache and work step of the parser is counted here. */
 #define YAEP_STATS_MAX_PARTS 48
@@ -859,28 +818,6 @@ struct YaepParseState
        there are then infinitely many trees. */
     bool loop_ambiguous_p;
 
-    /* All tail sets of error recovery are saved in the following os. */
-    os_t recovery_state_tail_sets;
-
-    /* The following variable values is state_set_k and tok_i at error
-       recovery start(when the original syntax error has been fixed). */
-    int recovery_start_set_k, recovery_start_tok_i;
-
-    /* The following variable value means that all error sets in pl with
-       indexes [back_state_set_frontier, recovery_start_set_k] are being processed or
-       have been processed. */
-    int back_state_set_frontier;
-
-    /* The following variable stores original state set tail in reversed order.
-       This object only grows.  The last object sets may be used to
-       restore original state set in order to try another error recovery state
-       (alternative). */
-    vlo_t original_state_set_tail_stack;
-
-    /* The following variable value is last state set element which is original
-       set(set before the error_recovery start). */
-    int original_last_state_set_el;
-
     /* This page contains code for work with array of vlos.  It is used
        only to implement abstract data `core_symb_to_predcomps'. */
 
@@ -931,11 +868,6 @@ struct YaepParseState
        classes, see perform_parse. Room for 1 + the most classes of a terminal. */
     YaepCoreSymbToPredComps **scan_cspcs;
     int scan_cspcs_size;
-
-    /* The following vlo is error recovery states stack.  The stack
-       contains error recovery state which should be investigated to find
-       the best error recovery. */
-    vlo_t recovery_state_stack;
 
     /* The following os contains all allocated parser states. */
     os_t parse_state_os;

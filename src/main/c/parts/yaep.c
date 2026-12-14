@@ -25,8 +25,8 @@
 */
 
 /* 1997-2018 Vladimir Makarov
-   This file implements parsing of any context free grammar with minimal
-   error recovery and syntax directed translation.  The parser is based
+   This file implements parsing of any context free grammar with
+   syntax directed translation.  The parser is based
    on Earley's algorithm from 1968. The implementation is sufficiently
    fast to be used in serious language processors.
 
@@ -121,9 +121,6 @@ static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
 static int default_read_token(YaepParseRun *ps, void **attr);
-static bool error_recovery(YaepParseState *ps, int *start, int *stop);
-static void error_recovery_init(YaepParseState *ps);
-static void free_error_recovery(YaepParseState *ps);
 static size_t memusage(YaepParseState *ps);
 static void read_input(YaepParseState *ps);
 static void set_add_dotted_rule_with_matched_length(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, const char *why);
@@ -1059,8 +1056,8 @@ static void pl_init(YaepParseState *ps)
 /* The following function creates Earley's parser list.*/
 static void allocate_state_sets(YaepParseState *ps)
 {
-    /* Because of error recovery we may have sets 2 times more than tokens.*/
-    void *mem = yaep_malloc(ps->run.grammar->alloc, sizeof(YaepStateSet*)*(ps->input_len + 1)* 2);
+    /* One state set per position, from before the first token to after the last. */
+    void *mem = yaep_malloc(ps->run.grammar->alloc, sizeof(YaepStateSet*)*(ps->input_len + 1));
     ps->state_sets = (YaepStateSet**)mem;
     ps->state_set_k = -1;
 }
@@ -1167,8 +1164,6 @@ YaepGrammar *yaepNewGrammar()
     grammar->one_parse_p = true;
     grammar->cost_p = false;
     grammar->loops_p = false;
-    grammar->error_recovery_p = false;
-    grammar->recovery_token_matches = DEFAULT_RECOVERY_TOKEN_MATCHES;
     grammar->symbs_ptr = symbolstorage_create(grammar);
     grammar->term_sets_ptr = termsetstorage_create(grammar);
     grammar->rulestorage_ptr = rulestorage_create(grammar);
@@ -1479,13 +1474,9 @@ static void check_grammar(YaepParseState *ps, int strict_p)
    grammars.*/
 #define AXIOM_NAME "$"
 #define END_MARKER_NAME "ω"
-// The pseudo terminal of the yacc style error recovery. It starts with %, so it can
-// not clash with an ixml rule name, eg a rule named error.
-#define TERM_ERROR_NAME "%error"
 
 /* It should be negative.*/
 #define END_MARKER_CODE -1
-#define TERM_ERROR_CODE -2
 
 /* Find the classes of every terminal that is not itself a class, and the match bitset of
    every terminal: the terminal and its classes. The classes of a terminal are those that
@@ -1579,16 +1570,6 @@ int yaep_read_grammar(YaepParseRun *pr,
         is_class = false;
     }
 
-    /* Adding error symbol.*/
-    if (symb_find_by_repr(ps, TERM_ERROR_NAME) != NULL)
-    {
-        yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", TERM_ERROR_NAME);
-    }
-
-    if (symb_find_by_code(ps, TERM_ERROR_CODE) != NULL) abort();
-
-    ps->run.grammar->term_error = symb_add_terminal(ps, TERM_ERROR_NAME, TERM_ERROR_CODE);
-    ps->run.grammar->term_error_id = ps->run.grammar->term_error->u.terminal.term_id;
     ps->run.grammar->axiom = ps->run.grammar->end_marker = NULL;
 
     for (;;)
@@ -1709,22 +1690,6 @@ int yaep_read_grammar(YaepParseRun *pr,
 
     assert(start != NULL);
 
-    /* Adding axiom : error $eof if it is neccessary.*/
-    for(rule = start->u.nonterminal.rules; rule != NULL; rule = rule->lhs_next)
-    {
-        if (rule->rhs[0] == ps->run.grammar->term_error) break;
-    }
-
-    if (rule == NULL)
-    {
-        rule = rule_new_start(ps, ps->run.grammar->axiom, NULL, 0);
-        rule_new_symb_add(ps, ps->run.grammar->term_error);
-        rule_new_symb_add(ps, ps->run.grammar->end_marker);
-        rule_new_stop(ps);
-        rule->trans_len = 0;
-        rule->mark = 0;
-    }
-
     check_grammar(ps, strict_p);
 
     symb_finish_adding_terms(ps);
@@ -1794,24 +1759,6 @@ bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag)
     assert(grammar != NULL);
     bool old = grammar->loops_p;
     grammar->loops_p = flag;
-    return old;
-}
-
-bool yaep_set_error_recovery_flag(YaepGrammar *grammar, bool flag)
-{
-    assert(grammar != NULL);
-    bool old = grammar->error_recovery_p;
-    grammar->error_recovery_p = flag;
-    return old;
-}
-
-int yaep_set_recovery_match(YaepGrammar *grammar, int n_input)
-{
-    int old;
-
-    assert(grammar != NULL);
-    old = grammar->recovery_token_matches;
-    grammar->recovery_token_matches = n_input;
     return old;
 }
 
@@ -1961,14 +1908,11 @@ static size_t memusage(YaepParseState *ps)
 
     sum += hash_table_memusage(ps->map_transition_to_coresymbvect);
     sum += hash_table_memusage(ps->map_reduce_to_coresymbvect);
-    sum += objstack_memusage(&ps->recovery_state_tail_sets);
-    sum += vlo_memusage(&ps->original_state_set_tail_stack);
     sum += vlo_memusage(&ps->vlo_array);
     sum += hash_table_memusage(ps->set_of_reserved_memory);
     sum += vlo_memusage(&ps->tnodes_vlo);
     sum += hash_table_memusage(ps->map_node_to_visit);
     sum += objstack_memusage(&ps->node_visits_os);
-    sum += vlo_memusage(&ps->recovery_state_stack);
     sum += objstack_memusage(&ps->parse_state_os);
     sum += hash_table_memusage(ps->map_rule_orig_statesetind_to_internalstate);
 
@@ -2501,12 +2445,11 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
 }
 
 /* The following function predicts a new state set by shifting the dotted_rules
-   of SET given in the SCAN_CSPCS over THE_TERMINAL. */
+   of SET given in the SCAN_CSPCS, the vectors of the input terminal and its classes. */
 static void complete_and_predict_new_state_set(YaepParseState *ps,
                                                YaepStateSet *set,
                                                YaepCoreSymbToPredComps **scan_cspcs,
-                                               int num_scan_cspcs,
-                                               YaepSymbol *THE_TERMINAL)
+                                               int num_scan_cspcs)
 {
     prepare_for_leading_dotted_rules(ps);
 
@@ -2525,8 +2468,6 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
     if (core_added)
     {
         expand_new_set(ps);
-        // The error token of the error recovery is scanned without an input terminal.
-        ps->new_core->term = THE_TERMINAL != NULL ? THE_TERMINAL : scan_cspcs[0]->symb;
     }
 }
 
@@ -2550,210 +2491,6 @@ static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbo
     return n;
 }
 
-/* This page contains error recovery code.  This code finds minimal
-   cost error recovery.  The cost of error recovery is number of
-   tokens ignored by error recovery.  The error recovery is successful
-   when we match at least RECOVERY_TOKEN_MATCHES tokens.*/
-
-/* The following function may be called if you know that state set has
-   original sets upto LAST element(including it).  Such call can
-   decrease number of restored sets.*/
-static void set_original_set_bound(YaepParseState *ps, int last)
-{
-    assert(last >= 0 && last <= ps->recovery_start_set_k
-            && ps->original_last_state_set_el <= ps->recovery_start_set_k);
-    ps->original_last_state_set_el = last;
-}
-
-/* The following function guarantees that original state set tail sets
-   starting with state_set_k(including the state) is saved.  The function
-   should be called after any decreasing state_set_k with subsequent
-   writing to state set [state_set_k]. */
-static void save_original_sets(YaepParseState *ps)
-{
-    int length, curr_pl;
-
-    assert(ps->state_set_k >= 0 && ps->original_last_state_set_el <= ps->recovery_start_set_k);
-    length = VLO_LENGTH(ps->original_state_set_tail_stack) / sizeof(YaepStateSet*);
-
-    for(curr_pl = ps->recovery_start_set_k - length; curr_pl >= ps->state_set_k; curr_pl--)
-    {
-        VLO_ADD_MEMORY(ps->original_state_set_tail_stack, &ps->state_sets[curr_pl],
-                        sizeof(YaepStateSet*));
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++Save original set=%d\n", curr_pl);
-            /*print_state_set(ps,
-                            stderr,
-                            ps->state_sets[curr_pl],
-                            curr_pl);*/
-            fprintf(stderr, "\n");
-        }
-
-    }
-    ps->original_last_state_set_el = ps->state_set_k - 1;
-}
-
-/* If it is necessary, the following function restores original pl
-   part with states in range [0, last_state_set_el]. */
-static void restore_original_sets(YaepParseState *ps, int last_state_set_el)
-{
-    assert(last_state_set_el <= ps->recovery_start_set_k
-            && ps->original_last_state_set_el <= ps->recovery_start_set_k);
-    if (ps->original_last_state_set_el >= last_state_set_el)
-    {
-        ps->original_last_state_set_el = last_state_set_el;
-        return;
-    }
-    for(;;)
-    {
-        ps->original_last_state_set_el++;
-        ps->state_sets[ps->original_last_state_set_el]
-            =((YaepStateSet**) VLO_BEGIN(ps->original_state_set_tail_stack))
-            [ps->recovery_start_set_k - ps->original_last_state_set_el];
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++++Restore original set=%d\n", ps->original_last_state_set_el);
-            /*print_state_set(ps, stderr, ps->state_sets[ps->original_last_state_set_el], ps->original_last_state_set_el);*/
-            fprintf(stderr, "\n");
-        }
-
-        if (ps->original_last_state_set_el >= last_state_set_el)
-            break;
-    }
-}
-
-/* The following function looking backward in state set starting with element
-   START_STATE_SET_EL and returns state set element which refers set with dotted_rule
-   containing `. error'.  START_STATE_SET_EL should be non negative.
-   Remember that zero state set set contains `.error' because we added such
-   rule if it is necessary.  The function returns number of terminals
-  (not taking error into account) on path(result, start_state_set_set].*/
-static int find_error_state_set_set(YaepParseState *ps, int start_state_set_set, int*cost)
-{
-    int curr_pl;
-
-    assert(start_state_set_set >= 0);
-   *cost = 0;
-    for(curr_pl = start_state_set_set; curr_pl >= 0; curr_pl--)
-        if (core_symb_to_predcomps_find(ps, ps->state_sets[curr_pl]->core, ps->run.grammar->term_error) != NULL)
-            break;
-        else if (ps->state_sets[curr_pl]->core->term != ps->run.grammar->term_error)
-           (*cost)++;
-    assert(curr_pl >= 0);
-    return curr_pl;
-}
-
-/* The following function creates and returns new error recovery state
-   with charcteristics(LAST_ORIGINAL_STATE_SET_EL, BACKWARD_MOVE_COST,
-   state_set_k, tok_i). */
-static YaepRecoveryState new_recovery_state(YaepParseState *ps, int last_original_state_set_el, int backward_move_cost)
-{
-    YaepRecoveryState state;
-    int i;
-
-    assert(backward_move_cost >= 0);
-
-    if (ps->run.debug)
-    {
-        fprintf(stderr, "++++Creating recovery state: original set=%d, tok=%d, ",
-                last_original_state_set_el, ps->tok_i);
-        // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-        fprintf(stderr, "\n");
-    }
-
-    state.last_original_state_set_el = last_original_state_set_el;
-    state.state_set_tail_length = ps->state_set_k - last_original_state_set_el;
-    assert(state.state_set_tail_length >= 0);
-    for(i = last_original_state_set_el + 1; i <= ps->state_set_k; i++)
-    {
-        OS_TOP_ADD_MEMORY(ps->recovery_state_tail_sets, &ps->state_sets[i], sizeof(ps->state_sets[i]));
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++++Saving set=%d\n", i);
-            /*print_state_set(ps, stderr, ps->state_sets[i], i);*/
-            fprintf(stderr, "\n");
-        }
-
-    }
-    state.state_set_tail =(YaepStateSet**) OS_TOP_BEGIN(ps->recovery_state_tail_sets);
-    OS_TOP_FINISH(ps->recovery_state_tail_sets);
-    state.start_tok = ps->tok_i;
-    state.backward_move_cost = backward_move_cost;
-    return state;
-}
-
-/* The following function creates new error recovery state and pushes
-   it on the states stack top. */
-static void push_recovery_state(YaepParseState *ps, int last_original_state_set_el, int backward_move_cost)
-{
-    YaepRecoveryState state;
-
-    state = new_recovery_state(ps, last_original_state_set_el, backward_move_cost);
-
-    if (ps->run.debug)
-    {
-        fprintf(stderr, "++++Push recovery state: original set=%d, tok=%d, ",
-                 last_original_state_set_el, ps->tok_i);
-        // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-        fprintf(stderr, "\n");
-    }
-
-    VLO_ADD_MEMORY(ps->recovery_state_stack, &state, sizeof(state));
-}
-
-/* The following function sets up parser state(pl, state_set_k, ps->tok_i)
-   according to error recovery STATE. */
-static void set_recovery_state(YaepParseState *ps, YaepRecoveryState*state)
-{
-    int i;
-
-    ps->tok_i = state->start_tok;
-    restore_original_sets(ps, state->last_original_state_set_el);
-    ps->state_set_k = state->last_original_state_set_el;
-
-    if (ps->run.debug)
-    {
-        fprintf(stderr, "++++Set recovery state: set=%d, tok=%d, ",
-                 ps->state_set_k, ps->tok_i);
-        // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-        fprintf(stderr, "\n");
-    }
-
-    for(i = 0; i < state->state_set_tail_length; i++)
-    {
-        ps->state_sets[++ps->state_set_k] = state->state_set_tail[i];
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++++Add saved set=%d\n", ps->state_set_k);
-            /*print_state_set(ps, stderr, ps->state_sets[ps->state_set_k], ps->state_set_k);*/
-            fprintf(stderr, "\n");
-        }
-
-    }
-}
-
-/* The following function pops the top error recovery state from
-   states stack.  The current parser state will be setup according to
-   the state. */
-static YaepRecoveryState pop_recovery_state(YaepParseState *ps)
-{
-    YaepRecoveryState *state;
-
-    state = &((YaepRecoveryState*) VLO_BOUND(ps->recovery_state_stack))[-1];
-    VLO_SHORTEN(ps->recovery_state_stack, sizeof(YaepRecoveryState));
-
-    if (ps->run.debug)
-        fprintf(stderr, "++++Pop error recovery state\n");
-
-    set_recovery_state(ps, state);
-    return*state;
-}
-
 /* Return true if goto set SET from parsing list PLACE can be used as
    the next set.  The criterium is that all origin sets of start
    dotted_rules are the same as from PLACE. */
@@ -2774,34 +2511,11 @@ static bool can_transition_to_set(YaepParseState *ps, YaepStateSet*set, int plac
     return true;
 }
 
-static int try_to_recover(YaepParseState *ps)
+/* Report the syntax error at the current token and mark the parse as failed. */
+static void report_syntax_error(YaepParseState *ps)
 {
-    int saved_tok_i, start, stop;
-
-    /* Error recovery.  We do not check transition vector
-       because for terminal transition vector is never NULL
-       and reduce is always NULL. */
-
-    saved_tok_i = ps->tok_i;
-    start = stop = -1;
-    if (ps->run.grammar->error_recovery_p)
-    {
-        fprintf(stderr, "Attempting error recovery...\n");
-        // The recovery finds the tokens to ignore. The parse can not continue from
-        // the recovered state, since the parse expects the state set index to be
-        // the token index, the parse stops here with a syntax error.
-        if (!error_recovery(ps, &start, &stop)) start = stop = -1;
-    }
     ps->run.failed_p = true;
-    ps->run.syntax_error(
-        (YaepParseRun*)ps,
-        saved_tok_i,
-        ps->input[saved_tok_i].attr,
-        start,
-        start >= 0 ? ps->input[start].attr : NULL,
-        stop,
-        stop >= 0 ? ps->input[stop].attr : NULL);
-    return 2;
+    ps->run.syntax_error((YaepParseRun*)ps, ps->tok_i, ps->input[ps->tok_i].attr);
 }
 
 static YaepStateSetTerm *lookup_cached_set_term(YaepParseState *ps,
@@ -2882,7 +2596,6 @@ static void save_cached_set(YaepParseState *ps, YaepStateSetTerm *entry)
 static void perform_parse(YaepParseState *ps)
 {
     yaep_debug(ps, "perform_parse()");
-    error_recovery_init(ps);
     // The not operators of the start set look at the input from tok_i, which must
     // be 0 also when the parse run is reused, eg for the %error recovery pass.
     ps->tok_i = 0;
@@ -2962,15 +2675,8 @@ static void perform_parse(YaepParseState *ps)
 
             if (num_scan_cspcs == 0)
             {
-                int c = try_to_recover(ps);
-                if (c == 1)
-                {
-                    continue;
-                }
-                else if (c == 2)
-                {
-                    break;
-                }
+                report_syntax_error(ps);
+                break;
             }
 
             /*
@@ -2986,7 +2692,7 @@ static void perform_parse(YaepParseState *ps)
 
             // Do the actual predict/complete cycle.
             ps->not_check_made = false;
-            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs, THE_TERMINAL);
+            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
 
 #ifdef USE_SET_HASH_TABLE
             // A set that depended on a not operator can not be reused for the same
@@ -3015,8 +2721,6 @@ static void perform_parse(YaepParseState *ps)
             free_membuffer_and_free_content(mb);
         }
     }
-    free_error_recovery(ps);
-
     verbose_stats(ps);
     if (xmq_progress_enabled_)
     {
@@ -3091,8 +2795,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("core_symb_table", vlo_memusage(&ps->core_symb_table_vlo) + objstack_memusage(&ps->core_symb_tab_rows));
 #endif
     STATS_PART("state_sets", (size_t)(ps->input_len + 1) * sizeof(YaepStateSet*));
-    STATS_PART("error_recovery", objstack_memusage(&ps->recovery_state_tail_sets)
-               + vlo_memusage(&ps->original_state_set_tail_stack) + vlo_memusage(&ps->recovery_state_stack));
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
     STATS_TABLE("grammar.map_code_to_symb", g->symbs_ptr->map_code_to_symb);
@@ -3311,8 +3013,6 @@ void yaepExpectedSymbols(YaepParseRun *pr,
         YaepRule *rule = dotted_rule->rule;
         if (dotted_rule->dot_j >= rule->rhs_len) continue;
         YaepSymbol *symbol = rule->rhs[dotted_rule->dot_j];
-        // The error recovery rule $ : error ω is not part of the grammar.
-        if (symbol == ps->run.grammar->term_error) continue;
         int rest_len = rule->rhs_len - dotted_rule->dot_j;
         int *rest = (int*)malloc(rest_len * sizeof(int));
         for (int j = 0; j < rest_len; j++)
@@ -3496,7 +3196,6 @@ static void free_tree_reduce(YaepTreeNode *root)
         switch(type)
         {
         case YAEP_NIL:
-        case YAEP_ERROR:
         case YAEP_TERM:
             break;
 
@@ -3589,7 +3288,6 @@ static void free_tree_sweep(YaepTreeNode *root,
         switch(type)
         {
         case YAEP_NIL:
-        case YAEP_ERROR:
             break;
 
         case YAEP_TERM:
@@ -3654,289 +3352,6 @@ static int default_read_token(YaepParseRun *ps, void **attr)
     ps->buffer_i += len;
 
     return uc;
-}
-
-/* The following function is major function of syntax error recovery.
-   It searches for minimal cost error recovery.  The function returns
-   in the parameter number of start token which is ignored and number
-   of the first token which is not ignored.  If the number of ignored
-   tokens is zero,*START will be equal to*STOP and number of token
-   on which the error occurred. The original state sets are restored
-   afterwards. If no recovery was found, false is returned.*/
-static bool error_recovery(YaepParseState *ps, int *start, int *stop)
-{
-    bool found = false;
-    YaepStateSet*set;
-    YaepCoreSymbToPredComps*core_symb_to_predcomps;
-    YaepRecoveryState state;
-    int best_cost, cost, num_matched_input;
-    int back_to_frontier_move_cost, backward_move_cost;
-
-
-    if (ps->run.verbose)
-        fprintf(stderr, "\n++Error recovery start\n");
-
-   *stop =*start = -1;
-    OS_CREATE(ps->recovery_state_tail_sets, ps->run.grammar->alloc, 0);
-    VLO_NULLIFY(ps->original_state_set_tail_stack);
-    VLO_NULLIFY(ps->recovery_state_stack);
-    ps->recovery_start_set_k = ps->state_set_k;
-    ps->recovery_start_tok_i = ps->tok_i;
-    /* Initialize error recovery state stack.*/
-    ps->state_set_k = ps->back_state_set_frontier = find_error_state_set_set(ps, ps->state_set_k, &backward_move_cost);
-    back_to_frontier_move_cost = backward_move_cost;
-    save_original_sets(ps);
-    push_recovery_state(ps, ps->back_state_set_frontier, backward_move_cost);
-    best_cost = 2* ps->input_len;
-    while(VLO_LENGTH(ps->recovery_state_stack) > 0)
-    {
-        state = pop_recovery_state(ps);
-        cost = state.backward_move_cost;
-        assert(cost >= 0);
-        /* Advance back frontier.*/
-        if (ps->back_state_set_frontier > 0)
-        {
-            int saved_state_set_k = ps->state_set_k;
-            int saved_tok_i = ps->tok_i;
-
-            /* Advance back frontier.*/
-            ps->state_set_k = find_error_state_set_set(ps, ps->back_state_set_frontier - 1,
-                                         &backward_move_cost);
-
-            if (ps->run.debug)
-                fprintf(stderr, "++++Advance back frontier: old=%d, new=%d\n",
-                         ps->back_state_set_frontier, ps->state_set_k);
-
-            if (best_cost >= back_to_frontier_move_cost + backward_move_cost)
-            {
-                ps->back_state_set_frontier = ps->state_set_k;
-                ps->tok_i = ps->recovery_start_tok_i;
-                save_original_sets(ps);
-                back_to_frontier_move_cost += backward_move_cost;
-                push_recovery_state(ps, ps->back_state_set_frontier,
-                                    back_to_frontier_move_cost);
-                set_original_set_bound(ps, state.last_original_state_set_el);
-                ps->tok_i = saved_tok_i;
-            }
-            ps->state_set_k = saved_state_set_k;
-        }
-        /* Advance head frontier.*/
-        if (best_cost >= cost + 1)
-        {
-            ps->tok_i++;
-            if (ps->tok_i < ps->input_len)
-            {
-
-                if (ps->run.debug)
-                {
-                    fprintf(stderr,
-                             "++++Advance head frontier(one pos): tok=%d, ",
-                             ps->tok_i);
-                    // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-                    fprintf(stderr, "\n");
-
-                }
-                push_recovery_state(ps, state.last_original_state_set_el, cost + 1);
-            }
-            ps->tok_i--;
-        }
-        set = ps->state_sets[ps->state_set_k];
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++Trying set=%d, tok=%d, ", ps->state_set_k, ps->tok_i);
-            // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-            fprintf(stderr, "\n");
-        }
-
-        /* Shift error:*/
-        core_symb_to_predcomps = core_symb_to_predcomps_find(ps, set->core, ps->run.grammar->term_error);
-        assert(core_symb_to_predcomps != NULL);
-
-        if (ps->run.debug)
-            fprintf(stderr, "++++Making error shift in set=%d\n", ps->state_set_k);
-
-        complete_and_predict_new_state_set(ps, set, &core_symb_to_predcomps, 1, NULL);
-        ps->state_sets[++ps->state_set_k] = ps->new_set;
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++Trying new set=%d\n", ps->state_set_k);
-            // print_state_set(ps, stderr, ps->new_set, ps->state_set_k, ps->run.debug, ps->run.debug);
-            fprintf(stderr, "\n");
-        }
-
-        /* Search the first right token.*/
-        int num_scan_cspcs = 0;
-        while(ps->tok_i < ps->input_len)
-        {
-            num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (num_scan_cspcs > 0)
-                break;
-
-            if (ps->run.debug)
-            {
-                fprintf(stderr, "++++++Skipping=%d ", ps->tok_i);
-                // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-                fprintf(stderr, "\n");
-            }
-
-            cost++;
-            ps->tok_i++;
-            if (cost >= best_cost)
-            {
-                /* This state is worse.  Reject it.*/
-                break;
-            }
-        }
-        if (cost >= best_cost)
-        {
-
-            if (ps->run.debug)
-            {
-                fprintf(stderr, "++++Too many ignored tokens %d(already worse recovery)\n", cost);
-            }
-
-            /* This state is worse.  Reject it.*/
-            continue;
-        }
-        if (ps->tok_i >= ps->input_len)
-        {
-
-            if (ps->run.debug)
-            {
-                fprintf(stderr, "++++We achieved EOF without matching -- reject this state\n");
-            }
-
-            /* Go to the next recovery state.  To guarantee that state set does
-               not grows to much we don't push secondary error recovery
-               states without matching in primary error recovery state.
-               So we can say that state set length at most twice length of
-               tokens array.*/
-            continue;
-        }
-
-        /* Shift the found token.*/
-        complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb);
-        ps->state_sets[++ps->state_set_k] = ps->new_set;
-
-        if (ps->run.debug)
-        {
-            fprintf(stderr, "++++++++Building new set=%d\n", ps->state_set_k);
-            if (ps->run.debug)
-            {
-                // print_state_set(ps, stderr, ps->new_set, ps->state_set_k, ps->run.debug, ps->run.debug);
-            }
-        }
-
-        num_matched_input = 0;
-        for(;;)
-        {
-
-            if (ps->run.debug)
-            {
-                fprintf(stderr, "++++++Matching=%d ", ps->tok_i);
-                // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-                fprintf(stderr, "\n");
-            }
-
-            num_matched_input++;
-            if (num_matched_input >= ps->run.grammar->recovery_token_matches)
-            {
-                break;
-            }
-            ps->tok_i++;
-            if (ps->tok_i >= ps->input_len)
-            {
-                break;
-            }
-            /* Push secondary recovery state(with error in set).*/
-            if (core_symb_to_predcomps_find(ps, ps->new_core, ps->run.grammar->term_error) != NULL)
-            {
-                if (ps->run.debug)
-                {
-                    fprintf(stderr, "++++Found secondary state: original set=%d, tok=%d, ",
-                            state.last_original_state_set_el, ps->tok_i);
-                    // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-                    fprintf(stderr, "\n");
-                }
-
-                push_recovery_state(ps, state.last_original_state_set_el, cost);
-            }
-            int num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (num_scan_cspcs == 0)
-            {
-                break;
-            }
-            complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb);
-            ps->state_sets[++ps->state_set_k] = ps->new_set;
-        }
-        if (num_matched_input >= ps->run.grammar->recovery_token_matches || ps->tok_i >= ps->input_len)
-        {
-            /* We found an error recovery.  Compare costs.*/
-            if (best_cost > cost)
-            {
-
-                if (ps->run.debug)
-                {
-                    fprintf(stderr, "++++Ignore %d tokens(the best recovery now): Save it:\n", cost);
-                }
-                best_cost = cost;
-                found = true;
-                if (ps->tok_i == ps->input_len)
-                {
-                    ps->tok_i--;
-                }
-               *start = ps->recovery_start_tok_i - state.backward_move_cost;
-               *stop = *start + cost;
-            }
-            else if (ps->run.debug)
-            {
-                fprintf(stderr, "++++Ignore %d tokens(worse recovery)\n", cost);
-            }
-        }
-        else if (cost < best_cost && ps->run.debug)
-            fprintf(stderr, "++++No %d matched tokens  -- reject this state\n",
-                     ps->run.grammar->recovery_token_matches);
-
-    }
-
-    if (ps->run.debug)
-        fprintf(stderr, "\n++Finishing error recovery: Restore original state\n");
-
-    // The best recovery found, if any, is only reported, restore the original state.
-    restore_original_sets(ps, ps->recovery_start_set_k);
-    ps->state_set_k = ps->recovery_start_set_k;
-    ps->tok_i = ps->recovery_start_tok_i;
-
-    if (ps->run.debug)
-    {
-        fprintf(stderr, "\n++Error recovery end: curr token %d=", ps->tok_i);
-        // TODO symbol_print(stderr, ps->input[ps->tok_i].symb, true);
-        fprintf(stderr, ", Current set=%d:\n", ps->state_set_k);
-        if (ps->run.debug)
-        {
-            /*print_state_set(ps, stderr, ps->state_sets[ps->state_set_k],
-              ps->state_set_k, ps->run.debug, ps->run.debug);*/
-        }
-    }
-
-    OS_DELETE(ps->recovery_state_tail_sets);
-    return found;
-}
-
-/* Initialize work with error recovery.*/
-static void error_recovery_init(YaepParseState *ps)
-{
-    VLO_CREATE(ps->original_state_set_tail_stack, ps->run.grammar->alloc, 4096);
-    VLO_CREATE(ps->recovery_state_stack, ps->run.grammar->alloc, 4096);
-}
-
-/* Finalize work with error recovery.*/
-static void free_error_recovery(YaepParseState *ps)
-{
-    VLO_DELETE(ps->recovery_state_stack);
-    VLO_DELETE(ps->original_state_set_tail_stack);
 }
 
 #endif // YAEP_MODULE

@@ -178,11 +178,7 @@ XmlNs *create_unique_ns(XMQNode *unique_prefix_check_node, XMQNode *declaration_
 void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index);
 void handle_yaep_syntax_error(YaepParseRun *pr,
                               int err_tok_num,
-                              void *err_tok_attr,
-                              int start_ignored_tok_num,
-                              void *start_ignored_tok_attr,
-                              int start_recovered_tok_num,
-                              void *start_recovered_tok_attr);
+                              void *err_tok_attr);
 
 size_t line_length(const char *start, const char *stop, int *numq, int *lq, int *eq);
 const char *node_yaep_type_to_string(YaepTreeNodeType t);
@@ -6704,11 +6700,7 @@ static void complete_at_end(YaepParseRun *pr)
 
 void handle_yaep_syntax_error(YaepParseRun *pr,
                               int err_tok_num,
-                              void *err_tok_attr,
-                              int start_ignored_tok_num,
-                              void *start_ignored_tok_attr,
-                              int start_recovered_tok_num,
-                              void *start_recovered_tok_attr)
+                              void *err_tok_attr)
 {
     int line = 0, col = 0;
     find_line_col(pr->buffer_start, pr->buffer_stop, err_tok_num, &line, &col);
@@ -6780,7 +6772,6 @@ const char *node_yaep_type_to_string(YaepTreeNodeType t)
     switch (t)
     {
     case YAEP_NIL: return "NIL";
-    case YAEP_ERROR: return "ERROR";
     case YAEP_TERM: return "TERM";
     case YAEP_ANODE: return "ANODE";
     case YAEP_ALT: return "ALT";
@@ -7476,8 +7467,6 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     }
 
     yaep_set_one_parse_flag(grammar, (flags & XMQ_FLAG_IXML_ALL_PARSES)?0:1);
-    // The yacc style error recovery of yaep is not used, ixml recovers with %error.
-    yaep_set_error_recovery_flag(grammar, false);
     yaep_set_cost_flag(grammar, false);
 
     if (state->ixml_costs_enabled || recovery)

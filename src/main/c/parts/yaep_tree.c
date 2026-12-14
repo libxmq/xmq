@@ -314,7 +314,6 @@ static void loop_stack(YaepTreeNode **result,
                        int n_candidates,
                        YaepParseState *ps,
                        YaepTreeNode *empty_node,
-                       YaepTreeNode *error_node,
                        YaepStateSet *set,
                        YaepDottedRule *dotted_rule,
                        bool *ambiguous_p)
@@ -448,17 +447,10 @@ static void loop_stack(YaepTreeNode **result,
         {
             /* Terminal before dot:*/
             state_set_k--; /* l*/
-            /* Because of error recovery input [state_set_k].symb may be not equal to symb.*/
-            //assert(ps->input[state_set_k].symb == symb);
+            // The input terminal is symb, or a member of symb when symb is a class.
             if (parent_anode != NULL && rhs_offset >= 0)
             {
                 /* We should generate and use the translation of the terminal.  Add reference to the current node.*/
-                if (symb == ps->run.grammar->term_error)
-                {
-                    // Oups error node.
-                    node = error_node;
-                    error_node->val.error.used = 1;
-                } else
                 if (!ps->run.grammar->one_parse_p && (node = term_node_array[state_set_k]) != NULL &&
                     node->val.terminal.mark == (rule->marks ? rule->marks[pos_j] : 0))
                 {
@@ -891,7 +883,6 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
     switch(node->type)
     {
     case YAEP_NIL:
-    case YAEP_ERROR:
     case YAEP_TERM:
         if (ps->run.parse_free != NULL)
         {
@@ -978,7 +969,6 @@ next:
     switch(node->type)
     {
     case YAEP_NIL:
-    case YAEP_ERROR:
     case YAEP_TERM:
         break;
     case YAEP_ANODE:
@@ -1111,10 +1101,7 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         || set->matched_lengths[0] != ps->state_set_k
         || dotted_rule->rule->lhs != ps->run.grammar->axiom || dotted_rule->dot_j != dotted_rule->rule->rhs_len)
     {
-        /* It is possible only if error recovery is switched off.
-           Because we always adds rule `axiom: error $eof'.
-           Or if the parse stopped at a syntax error after the recovery.*/
-        assert(!ps->run.grammar->error_recovery_p || ps->run.failed_p);
+        // The parse did not reach the end of the input with the start rule.
         return NULL;
     }
     bool saved_one_parse_p = ps->run.grammar->one_parse_p;
@@ -1129,18 +1116,14 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     // The result tree starts empty.
     result = NULL;
 
-    /* Create empty and error node:*/
+    /* Create the empty node:*/
     YaepTreeNode *empty_node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
     empty_node->type = YAEP_NIL;
     empty_node->val.nil.used = 0;
 
-    YaepTreeNode *error_node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
-    error_node->type = YAEP_ERROR;
-    error_node->val.error.used = 0;
-
     verbose("ixml=", "building tree");
 
-    loop_stack(&result, n_candidates, ps, empty_node, error_node, set, dotted_rule, ambiguous_p);
+    loop_stack(&result, n_candidates, ps, empty_node, set, dotted_rule, ambiguous_p);
 
     // The children of the originals are complete now, give each copy its own children.
     for (size_t c = 0; c < ps->anode_copies_n; ++c)
@@ -1199,16 +1182,12 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     }
 
 
-    /* Free empty and error node if they have not been used*/
+    /* Free the empty node if it has not been used*/
     if (ps->run.parse_free != NULL)
     {
         if (!empty_node->val.nil.used)
         {
             ps->run.parse_free(empty_node);
-        }
-        if (!error_node->val.error.used)
-        {
-            ps->run.parse_free(error_node);
         }
     }
 

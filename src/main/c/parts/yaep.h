@@ -25,7 +25,7 @@
 */
 
 /* This is interface file of general (working on any context free grammar)
-   syntax parser with minimal error recovery and syntax directed translation.
+   syntax parser with syntax directed translation.
    The algorithm is originated from Earley's algorithm. The algorithm
    is sufficiently fast to be used in serious language processors. */
 
@@ -52,8 +52,6 @@ typedef struct YaepParseRun YaepParseRun;
 struct YaepAltNode;
 typedef struct YaepAltNode YaepAltNode;
 
-struct YaepErrorNode;
-typedef struct YaepErrorNode YaepErrorNode;
 
 struct YaepAbstractNode;
 typedef struct YaepAbstractNode YaepAbstractNode;
@@ -128,14 +126,11 @@ struct YaepParseRun
     const char *buffer_i; // Points to the next token to read.
     // If read_token is NULL then use the built in read_token that uses buffer start,stop and i.
     int (*read_token)(YaepParseRun *pr, void **attr);
-    // If syntax_error is NULL then use the built in stderr error message printer.
+    // Called once when the parse fails, with the number and attribute of the token where
+    // it failed. It must be set.
     void (*syntax_error)(YaepParseRun *pr,
                          int err_tok_num,
-                         void *err_tok_attr,
-                         int start_ignored_tok_num,
-                         void *start_ignored_tok_attr,
-                         int start_recovered_tok_num,
-                         void *start_recovered_tok_attr);
+                         void *err_tok_attr);
     // If parse_alloc is NULL then use the built in allocator (malloc).
     void *(*parse_alloc)(int nmemb);
     // If parse_free is NULL then use the built in free (free).
@@ -174,7 +169,6 @@ struct YaepParseRun
 enum YaepTreeNodeType
 {
     YAEP_NIL,
-    YAEP_ERROR,
     YAEP_TERM,
     YAEP_ANODE,
     YAEP_ALT,
@@ -189,14 +183,6 @@ typedef enum YaepTreeNodeType YaepTreeNodeType;
 
 /* The following node exists in one example. See comment to read_rule. */
 struct YaepNilNode
-{
-    /* Whether this node has been used in the parse tree. */
-    int used;
-};
-
-/* The following node exists in one example.  It is used as
-   translation of pseudo terminal `error'. */
-struct YaepErrorNode
 {
     /* Whether this node has been used in the parse tree. */
     int used;
@@ -263,7 +249,6 @@ struct YaepTreeNode
   union
   {
     YaepNilNode nil;
-    YaepErrorNode error;
     YaepTerminalNode terminal;
     YaepAbstractNode anode;
     YaepAltNode alt;
@@ -363,27 +348,17 @@ extern int yaep_read_grammar(YaepParseRun *ps,
    o cost_flag means usage costs to build tree (trees if
      one_parse_flag is not set up) with minimal cost.  For unambiguous
      grammar the flag does not affect the result.  The default value
-     is 0.
-
-   o error_recovery_flag means making error recovery if syntax error
-     occurred.  Otherwise, syntax error results in finishing parsing
-     (although syntax_error is called once).  The default value is 1.
-
-   o recovery_match means how much subsequent tokens should be
-     successfully shifted to finish error recovery.  The default value is 3. */
+     is 0. */
 extern bool yaep_set_one_parse_flag(YaepGrammar *grammar, bool flag);
 extern bool yaep_set_cost_flag(YaepGrammar *grammar, bool flag);
-extern bool yaep_set_error_recovery_flag(YaepGrammar *grammar, bool flag);
 /* Allow a grammar with loops, a nonterminal that derives itself without consuming input.
    Set it before yaep_read_grammar. */
 extern bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag);
-extern int yaep_set_recovery_match(YaepGrammar *grammar, int n_toks);
 
 /* The following function parses input according read grammar.  The
    function returns the error code (which will be also in
    yaep_error_code).  If the code is zero, the function will also
-   The *root will be NULL only if syntax error was occurred and error
-   recovery was switched off).  The function sets up *AMBIGOUS_P if we
+   The *root will be NULL only if a syntax error occurred).  The function sets up *AMBIGOUS_P if we
    found that the grammar is ambiguous (it works even we asked only one
    parse tree without alternatives).
 
@@ -391,16 +366,9 @@ extern int yaep_set_recovery_match(YaepGrammar *grammar, int n_toks);
    next input token and its attribute.  If the function returns
    negative value we've read all tokens.
 
-   Function SYNTAX_ERROR prints error message about syntax error
-   which occurred on token with number ERR_TOK_NUM and attribute
-   ERR_TOK_ATTR.  The following four parameters describes made error
-   recovery which ignored tokens starting with token given by 3rd and
-   4th parameters.  The first token which was not ignored is described
-   by the last parameters.  If the number of ignored tokens is zero,
-   the all parameters describes the same token.  If the error recovery
-   is not made (see comments for function
-   `yaep_set_error_recovery_flag'), the third and fifth parameters
-   will be negative and forth and sixth parameters will be NULL.
+   Function SYNTAX_ERROR reports the syntax error which occurred on
+   token with number ERR_TOK_NUM and attribute ERR_TOK_ATTR, the
+   parse stops there.
 
    Function PARSE_ALLOC is used by YAEP to allocate memory
    for parse tree representation.  After calling yaep_fin we free

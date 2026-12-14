@@ -217,7 +217,7 @@ num = ["0"-"9"]+.
 
 In C (`ixml.c`) `%error` is the nonterminal `|%error` with the hidden helper rules
 `|%errors` and `|%errorchar`, which are marked `recovery` and given to yaep only in the
-recovery pass (`ixml_read_grammar_and_parse` in `xmq.c`). yaep's own yacc style error
-recovery is not used. In Java the grammar of the normal parse drops the alternatives
+recovery pass (`ixml_read_grammar_and_parse` in `xmq.c`). yaep has no error recovery of
+its own (its yacc style recovery was removed, D117). In Java the grammar of the normal parse drops the alternatives
 that use `%error`, so the LL(*) parser can be used, and the recovery pass runs the Earley
 parser (`Cli.recover`).

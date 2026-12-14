@@ -289,10 +289,6 @@ void print_yaep_node(YaepParseState *ps, FILE *f, YaepTreeNode *node)
         if (ps->run.debug)
             fprintf(f, "EMPTY\n");
         break;
-    case YAEP_ERROR:
-        if (ps->run.debug > 0)
-            fprintf(f, "ERROR\n");
-        break;
     case YAEP_TERM:
         if (ps->run.debug)
             fprintf(f, "TERMINAL: code=%d, repr=%s, mark=%d %c\n", node->val.terminal.code,
@@ -319,9 +315,6 @@ void print_yaep_node(YaepParseState *ps, FILE *f, YaepTreeNode *node)
                 {
                 case YAEP_NIL:
                     fprintf(f, "EMPTY");
-                    break;
-                case YAEP_ERROR:
-                    fprintf(f, "ERROR");
                     break;
                 case YAEP_TERM:
                     fprintf(f, "%s",
@@ -363,9 +356,6 @@ void print_yaep_node(YaepParseState *ps, FILE *f, YaepTreeNode *node)
             {
             case YAEP_NIL:
                 fprintf(f, "EMPTY");
-                break;
-            case YAEP_ERROR:
-                fprintf(f, "ERROR");
                 break;
             case YAEP_TERM:
                 fprintf(f, "%s",

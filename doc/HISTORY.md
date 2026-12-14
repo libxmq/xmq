@@ -443,3 +443,8 @@ the goto key are gone (D116), and with them the lost expected lists of `+lookahe
 
 `+stats` prints `earley runs`: positions whose core repeats the previous one. They are 48-82% of
 the positions on code but hold only 12-45% of the dotted rules, so skipping runs gains little.
+
+## 2026-12-14: yaep without its yacc style error recovery
+
+The unused recovery code, the `error` terminal and the start rule `$ → error ω` predicted in every
+parse are gone (D117), so traces start with `$ → · start ω`.

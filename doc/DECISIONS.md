@@ -585,3 +585,8 @@ character. A scan moves the items waiting for the character and for each class i
 
 The FIRST/FOLLOW lookahead filter, the unused dynamic lookahead and the next token in the goto
 key are removed: they saved little on ixml and the Java Earley parser would have to mirror them.
+
+## D117 2026-12-14 yaep has no error recovery of its own
+
+Its yacc style recovery (an `error` terminal and the start rule `$ : error ω`) is removed; ixml
+recovers only with %error (D97). The syntax_error callback gets the failing token only.
