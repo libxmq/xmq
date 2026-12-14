@@ -3370,6 +3370,15 @@ static void parse_free_default(void *mem)
 
 /* Record the memory of every part of the parser and the state of every hash table, for +stats.
    Called at the end of the parse, before the tree is built, while the sets still exist. */
+/* Count a run of len positions in its bucket: 1, 2, 3-4, 5-8, 9-16, 17-32, 33-64, 65+. */
+static void stats_count_run(long long *runs, long long *positions, int len)
+{
+    int b = 0;
+    while (b < YAEP_STATS_RUN_BUCKETS-1 && len > (1 << b)) b++;
+    runs[b]++;
+    positions[b] += len;
+}
+
 static void snapshot_earley_stats(YaepParseState *ps)
 {
     YaepEarleyStats *st = &ps->stats;
@@ -3425,7 +3434,9 @@ static void snapshot_earley_stats(YaepParseState *ps)
 #undef STATS_PART
 #undef STATS_TABLE
 
-    // The dotted rules of the sets over all positions.
+    // The dotted rules of the sets over all positions, and the runs of positions that repeat
+    // the core (and the origins, or the shape) of the set before them.
+    int run[YAEP_STATS_RUN_KINDS] = { 0, 0, 0 };
     for (int k = 0; k <= ps->state_set_k && k <= ps->input_len; k++)
     {
         YaepStateSet *set = ps->state_sets[k];
@@ -3437,6 +3448,31 @@ static void snapshot_earley_stats(YaepParseState *ps)
         {
             st->max_set_dotted_rules = n;
             st->max_set_position = k;
+        }
+        YaepStateSet *prev = k > 0 ? ps->state_sets[k-1] : NULL;
+        bool same[YAEP_STATS_RUN_KINDS];
+        same[0] = same[1] = same[2] = prev != NULL && prev->core == set->core;
+        for (int i = 0; same[0] && i < set->core->num_started_dotted_rules; i++)
+        {
+            int now = set->matched_lengths[i], before = prev->matched_lengths[i];
+            if (now != before + 1) same[1] = false;
+            if (now != before + 1 && now != before) same[2] = false;
+        }
+        bool last = k == ps->state_set_k || k == ps->input_len;
+        for (int r = 0; r < YAEP_STATS_RUN_KINDS; r++)
+        {
+            if (same[r])
+            {
+                run[r]++;
+                st->run_positions_total[r]++;
+                st->run_dotted_rules[r] += n;
+            }
+            if (run[r] > 0 && (!same[r] || last))
+            {
+                stats_count_run(st->runs[r], st->run_positions[r], run[r]);
+                if (run[r] > st->longest_run[r]) st->longest_run[r] = run[r];
+                run[r] = 0;
+            }
         }
     }
 }
@@ -3484,6 +3520,19 @@ static void print_earley_stats(YaepParseState *ps)
             st->predicted_duplicates, st->parent_added, st->parent_duplicates, st->duplicate_scan_steps);
     fprintf(f, "earley steps: scans=%lld completions=%lld lookahead_dropped=%lld not_checks=%lld\n",
             st->scans, st->completions, st->lookahead_dropped, st->not_checks);
+    for (int r = 0; r < YAEP_STATS_RUN_KINDS; r++)
+    {
+        const char *kinds[YAEP_STATS_RUN_KINDS] = { "same_core", "same_origin", "same_shape" };
+        fprintf(f, "earley runs: %s positions=%lld (%.1f%%) dotted_rules=%lld (%.1f%%) longest=%d runs(len:count/positions)=",
+                kinds[r], st->run_positions_total[r], stats_pct(st->run_positions_total[r], ps->input_len),
+                st->run_dotted_rules[r], stats_pct(st->run_dotted_rules[r], st->all_dotted_rules), st->longest_run[r]);
+        const char *names[YAEP_STATS_RUN_BUCKETS] = { "1", "2", "3-4", "5-8", "9-16", "17-32", "33-64", "65+" };
+        for (int b = 0; b < YAEP_STATS_RUN_BUCKETS; b++)
+        {
+            fprintf(f, "%s%s:%lld/%lld", b ? " " : "", names[b], st->runs[r][b], st->run_positions[r][b]);
+        }
+        fprintf(f, "\n");
+    }
     fprintf(f, "earley classes: max_per_terminal=%d lookups=%lld hits=%lld (%.1f%%)\n",
             g->max_terminal_classes, st->class_lookups, st->class_hits, stats_pct(st->class_hits, st->class_lookups));
     fprintf(f, "earley cspc: pairs=%d vector_lengths=%d lookups=%lld hits=%lld (%.1f%%) transition_vects=%d length=%d reduce_vects=%d length=%d\n",

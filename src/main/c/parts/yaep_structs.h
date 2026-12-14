@@ -704,6 +704,19 @@ typedef struct
     // All dotted rules of the sets over all positions, the largest set and where it is.
     long long all_dotted_rules, all_started_dotted_rules;
     int max_set_dotted_rules, max_set_position;
+    // Positions whose set has the same core as the set before it, and of those the positions
+    // where every started dotted rule also has the same origin (its matched length is one more
+    // than before), and the positions where every started dotted rule has either the same origin
+    // or the same matched length (it started at the previous position, eg a rule of one
+    // character): the same shape. The runs are counted by length in YAEP_STATS_RUN_BUCKETS
+    // buckets (1, 2, 3-4, 5-8 ... 65+), with the dotted rules of the sets inside them.
+    // Index 0 is same core, 1 same origin, 2 same shape.
+#define YAEP_STATS_RUN_KINDS 3
+#define YAEP_STATS_RUN_BUCKETS 8
+    long long run_positions_total[YAEP_STATS_RUN_KINDS], run_dotted_rules[YAEP_STATS_RUN_KINDS];
+    long long runs[YAEP_STATS_RUN_KINDS][YAEP_STATS_RUN_BUCKETS];
+    long long run_positions[YAEP_STATS_RUN_KINDS][YAEP_STATS_RUN_BUCKETS];
+    int longest_run[YAEP_STATS_RUN_KINDS];
     // CPU time: start, after reading the input, after the parse, after the tree.
     clock_t t_start, t_input, t_parse, t_tree;
     // Memory of the parts of the parser and the hash tables, at the end of the parse.
