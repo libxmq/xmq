@@ -438,3 +438,8 @@ per character. As one terminal (D115), java.ixml parses with half the cores, set
 
 The lookahead filter (`+lookahead`), FIRST/FOLLOW, the dynamic lookahead and the next token in
 the goto key are gone (D116), and with them the lost expected lists of `+lookahead`.
+
+## 2026-12-14: runs of repeated state sets measured
+
+`+stats` prints `earley runs`: positions whose core repeats the previous one. They are 48-82% of
+the positions on code but hold only 12-45% of the dotted rules, so skipping runs gains little.
