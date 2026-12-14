@@ -94,6 +94,7 @@ ings in this Software without prior written authorization from him.
 #include<stdint.h>
 #include<stdio.h>
 #include<string.h>
+#include<time.h>
 
 // If we are concatening a single source file dist/xmq.dc then add the define BUILDING_DIST_XMQ
 #define BUILDING_DIST_XMQ
