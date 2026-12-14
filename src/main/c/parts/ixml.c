@@ -99,7 +99,7 @@ void add_not_rule_charset(XMQParseState *state, IXMLNonTerminal *nt);
 void add_not_rule_nonterminal(XMQParseState *state, const char *rule_name);
 void check_not_rule_nonterminals(XMQParseState *state);
 void check_undefined_nonterminals(XMQParseState *state);
-void add_single_char_rule(XMQParseState *state, IXMLNonTerminal *nt, int uc, char mark, char tmark);
+static bool charset_part_has_code(IXMLCharsetPart *p, int c);
 
 bool is_ixml_eob(XMQParseState *state);
 bool is_ixml_alias_start(XMQParseState *state);
@@ -1118,7 +1118,7 @@ static void add_error_rules(XMQParseState *state)
     if (state->ixml_has_error_rules) return;
     state->ixml_has_error_rules = true;
 
-    // ~[] any character, its single character rules are added for the input.
+    // ~[] any character, a class terminal of yaep.
     IXMLCharset *cs = new_ixml_charset(true);
     char *cs_name = generate_charset_rule_name(cs, 0);
     IXMLNonTerminal *any = lookup_yaep_nonterminal_already(state, cs_name);
@@ -1167,7 +1167,8 @@ static void add_error_rules(XMQParseState *state)
         state->ixml_rule = rule;
         for (int r = 0; r < 2 && defs[d].rhs[r]; ++r)
         {
-            add_yaep_term_to_rule(state, '-', NULL, defs[d].rhs[r]);
+            // ~[] is a class terminal, a - mark would delete the skipped character.
+            add_yaep_term_to_rule(state, defs[d].rhs[r] == any ? 0 : '-', NULL, defs[d].rhs[r]);
         }
     }
     state->ixml_rule = saved;
@@ -1868,7 +1869,8 @@ void parse_ixml_whitespace(XMQParseState *state)
 
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
-                                       int *code)
+                                       int *code,
+                                       bool *is_class)
 {
     XMQParseState *state = (XMQParseState*)pr->user_data;
     const char *key;
@@ -1882,7 +1884,34 @@ const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
         return t->name;
     }
 
+    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
+    // with a code after the last unicode code point. A character of the input is a member of
+    // the classes that ixml_class_has_code says.
+    while (state->yaep_k_ < state->ixml_non_terminals->size)
+    {
+        size_t k = state->yaep_k_++;
+        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
+        if (!nt->charset) continue;
+        *code = 0x110000 + (int)k;
+        *is_class = true;
+        return nt->name;
+    }
+
     return NULL;
+}
+
+bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code)
+{
+    XMQParseState *state = (XMQParseState*)pr->user_data;
+    IXMLNonTerminal *nt = (IXMLNonTerminal*)hashmap_get(state->ixml_non_terminals_map, class_name);
+    assert(nt != NULL && nt->charset != NULL);
+    bool found = false;
+    for (IXMLCharsetPart *p = nt->charset->first; p && !found; p = p->next)
+    {
+        found = charset_part_has_code(p, code);
+    }
+    // An exclusion ~[...] has the code points that are in no part.
+    return nt->charset->exclude ? !found : found;
 }
 
 const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
@@ -2173,22 +2202,6 @@ void add_yaep_tmp_term_terminal(XMQParseState *state, char *name, int code)
     t->name = name;
     t->code = code;
     vector_push_back(state->ixml_tmp_terminals, t);
-}
-
-void add_single_char_rule(XMQParseState *state, IXMLNonTerminal *nt, int uc, char mark, char tmark)
-{
-    IXMLRule *rule = new_ixml_rule();
-    rule->rule_name->name = strdup(nt->name);
-    // No need to copy alias here since this rule is used for single characters for charsets.
-    rule->mark = mark;
-    vector_push_back(state->ixml_rules, rule);
-    char buffer[16];
-    snprintf(buffer, 15, "#%x", uc);
-    allocate_yaep_tmp_terminals(state);
-    add_yaep_tmp_term_terminal(state, strdup(buffer), uc);
-    state->ixml_rule = rule; // FIXME this is a bit ugly.
-    add_yaep_tmp_terminals_to_rule(state, rule, tmark);
-    free_yaep_tmp_terminals(state);
 }
 
 void add_insertion_rule(XMQParseState *state, const char *content)
@@ -2717,13 +2730,6 @@ char *ixml_text_from_xml_grammar(XmlDom *dom, char **error)
     return free_membuffer_but_return_trimmed_content(x.mb);
 }
 
-static int compare_code_points(const void *a, const void *b)
-{
-    int x = *(const int*)a;
-    int y = *(const int*)b;
-    return (x > y) - (x < y);
-}
-
 // Is the code point in the part (a range or a unicode category) of a charset?
 static bool charset_part_has_code(IXMLCharsetPart *p, int c)
 {
@@ -2744,7 +2750,7 @@ static bool charset_part_has_code(IXMLCharsetPart *p, int c)
     return false;
 }
 
-void scan_content_fixup_charsets(XMQParseState *state, const char *start, const char *stop)
+void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop)
 {
     // A byte for every possible unicode code point, 0x110000 = 1 MB, set when the code
     // point has been seen in the content of this or an earlier parse with this grammar.
@@ -2755,27 +2761,11 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
     }
     char *already_used = state->used_unicodes;
 
-    /* If we are parsing using --lines, ie each input line in the file is reparsed using the ixml grammar.
-       Hej aaa!
-       Hej aaa!
-       Hej aab!
-
-       with the ixml grammar:
-       name = -'Hej ', [L]+, '!'.
-
-       then the first line adds "H e j a" to the charset [L].
-       the second line adds nothing more.
-       the third line adds "b" to the charset [L].
-
-       Only the code points that are new in this content are collected and tested against
-       the charsets, so the work is proportional to the new code points, not to the size
-       of the charsets (eg [L] has more than 100000 code points) or to all unicode code points.
-    */
-
-    int *new_codes = NULL;
-    size_t num_new = 0;
-    size_t new_size = 0;
-
+    // Every code point of the content needs a terminal. The charsets are class terminals
+    // (see ixml_to_yaep_read_terminal) and yaep asks which of them a terminal is a member
+    // of (ixml_class_has_code). So the terminals are those of the grammar and those that
+    // occur in the content, never all the code points of a charset (eg [L] has more than
+    // 100000 code points).
     const char *i = start;
     while (i < stop)
     {
@@ -2790,13 +2780,6 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
         if (!already_used[uc])
         {
             already_used[uc] = 1;
-            if (num_new == new_size)
-            {
-                new_size = new_size ? new_size*2 : 64;
-                new_codes = (int*)realloc(new_codes, new_size*sizeof(int));
-                check_malloc(new_codes);
-            }
-            new_codes[num_new++] = uc;
 
             char buf[16];
             snprintf(buf,16, "#%x", uc);
@@ -2813,82 +2796,6 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
             }
         }
     }
-
-    // No new code points, the charset rules from earlier parses are already complete.
-    if (num_new == 0) return;
-
-    // The rules are added in code point order within each part of a charset.
-    qsort(new_codes, num_new, sizeof(int), compare_code_points);
-
-    for (size_t n = 0; n < state->ixml_non_terminals->size; ++n)
-    {
-        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, n);
-        if (!nt->charset) continue;
-
-        bool include = nt->name[0] != '~';
-        char tmark = 0;
-        if ((nt->name[0] == '[' && nt->name[1] == '-') ||
-            (nt->name[1] == '[' && nt->name[2] == '-'))
-        {
-            tmark = '-';
-        }
-
-        if (include)
-        {
-            // Including, the new code points in each part of the charset, a category
-            // one category part (eg Lu Ll Lt Lm Lo for L) at a time.
-            for (IXMLCharsetPart *p = nt->charset->first; p; p = p->next)
-            {
-                if (!p->category[0])
-                {
-                    for (size_t k = 0; k < num_new; ++k)
-                    {
-                        int c = new_codes[k];
-                        if (c >= p->from && c <= p->to) add_single_char_rule(state, nt, c, '-', tmark);
-                    }
-                    continue;
-                }
-                const char **cat_part = unicode_lookup_category_parts(p->category);
-                for (; *cat_part; ++cat_part)
-                {
-                    UnicodeCategoryRange *cat = NULL;
-                    size_t cat_len = 0;
-                    if (!unicode_get_category_part(*cat_part, &cat, &cat_len))
-                    {
-                        fprintf(stderr, "Invalid unicode category: %s\n", *cat_part);
-                        exit(1);
-                    }
-                    for (size_t k = 0; k < num_new; ++k)
-                    {
-                        int c = new_codes[k];
-                        if (category_has_code(c, cat, cat_len)) add_single_char_rule(state, nt, c, '-', tmark);
-                    }
-                }
-            }
-        }
-        else
-        {
-            // Excluding, the new code points that are in no part of the charset.
-            for (size_t k = 0; k < num_new; ++k)
-            {
-                bool should_add = true;
-                for (IXMLCharsetPart *p = nt->charset->first; p; p = p->next)
-                {
-                    if (charset_part_has_code(p, new_codes[k]))
-                    {
-                        should_add = false;
-                        break;
-                    }
-                }
-                if (should_add)
-                {
-                    add_single_char_rule(state, nt, new_codes[k], '-', tmark);
-                }
-            }
-        }
-    }
-
-    free(new_codes);
 }
 
 void add_yaep_tmp_terminals_to_rule(XMQParseState *state, IXMLRule *rule, char mark)

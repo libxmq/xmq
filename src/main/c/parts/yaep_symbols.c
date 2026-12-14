@@ -268,10 +268,15 @@ void symb_finish_adding_terms(YaepParseState *ps)
     YaepSymbol *symb;
     void *mem;
 
+    // A class terminal is never an input token, so it is left out of the translation vector
+    // (its code, eg #110000 for an ixml charset, would make the vector too large).
+    bool first = true;
     for (min_code = max_code = i = 0;(symb = term_get(ps, i)) != NULL; i++)
     {
-        if (i == 0 || min_code > symb->u.terminal.code) min_code = symb->u.terminal.code;
-        if (i == 0 || max_code < symb->u.terminal.code) max_code = symb->u.terminal.code;
+        if (symb->u.terminal.is_class) continue;
+        if (first || min_code > symb->u.terminal.code) min_code = symb->u.terminal.code;
+        if (first || max_code < symb->u.terminal.code) max_code = symb->u.terminal.code;
+        first = false;
     }
     assert(i != 0);
 
@@ -295,8 +300,10 @@ void symb_finish_adding_terms(YaepParseState *ps)
 
     ps->run.grammar->symbs_ptr->symb_code_trans_vect =(YaepSymbol**)mem;
 
+    memset(mem, 0, vec_size);
     for(i = 0;(symb = term_get(ps, i)) != NULL; i++)
     {
+        if (symb->u.terminal.is_class) continue;
         ps->run.grammar->symbs_ptr->symb_code_trans_vect[symb->u.terminal.code - min_code] = symb;
     }
 

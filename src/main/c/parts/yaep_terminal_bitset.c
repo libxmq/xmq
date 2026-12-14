@@ -228,6 +228,17 @@ int terminal_bitset_test(YaepParseState *ps, terminal_bitset_t *set, int num)
     return (set[word_offset] & bit_in_word) != 0;
 }
 
+/* Return true if SET and OP have a terminal in common. */
+bool terminal_bitset_intersects(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op)
+{
+    int n = CALC_NUM_ELEMENTS(ps->run.grammar->symbs_ptr->num_terminals);
+    for (int i = 0; i < n; i++)
+    {
+        if (set[i] & op[i]) return true;
+    }
+    return false;
+}
+
 /* The following function inserts terminal SET into the table and
    returns its number.  If the set is already in table it returns -its
    number - 1(which is always negative).  Don't set after

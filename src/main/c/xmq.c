@@ -6547,13 +6547,7 @@ static void expected_cat_string(char *buf, size_t size, const int *codes, int n)
     expected_cat(buf, size, qs);
 }
 
-/** A charset rule is named after the charset, eg [#61-#7a] or ~[-#78;#a] (see generate_charset_rule_name). */
-static bool is_charset_rule_name(const char *name)
-{
-    return name[0] == '[' || (name[0] == '~' && name[1] == '[');
-}
-
-/** The charset as written in an ixml grammar, from the name of its rule:
+/** The charset as written in an ixml grammar, from its name (see generate_charset_rule_name):
     ~[-#78;#a] gives ~['x'; #a], the mark (here -) is left out. */
 static void charset_rule_name_to_text(const char *name, char *buf, size_t size)
 {
@@ -6600,9 +6594,6 @@ static void collect_expected(void *data, YaepExpectedKind kind, const char *lhs,
                              const int *rest, int rest_len)
 {
     IXMLExpected *e = (IXMLExpected*)data;
-    // The characters inside a charset rule are only those that occur in the input,
-    // the charset itself is reported where its rule is expected.
-    if (is_charset_rule_name(lhs)) return;
     const char *rule = expected_rule_name(e, lhs);
     char buf[1024];
     buf[0] = 0;
@@ -6633,12 +6624,12 @@ static void collect_expected(void *data, YaepExpectedKind kind, const char *lhs,
         else expected_add(e, IXML_EXPECTED_CHAR, rule, buf, buf);
         break;
     }
+    case YAEP_EXPECTED_CLASS:
+        // A charset is a class terminal of yaep, named after the charset.
+        charset_rule_name_to_text(symbol, buf, sizeof(buf));
+        expected_add(e, IXML_EXPECTED_CHARSET, rule, buf, buf);
+        break;
     case YAEP_EXPECTED_NONTERMINAL:
-        if (is_charset_rule_name(symbol))
-        {
-            charset_rule_name_to_text(symbol, buf, sizeof(buf));
-            expected_add(e, IXML_EXPECTED_CHARSET, rule, buf, buf);
-        }
         break;
     }
 }
@@ -7466,10 +7457,11 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     state->ixml_recovery_pass = recovery;
     state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
     state->yaep_j_ = 0;
+    state->yaep_k_ = 0;
     // ixml allows a grammar with loops (a rule that derives itself without consuming
     // input), the parse is then ambiguous.
     yaep_set_loops_flag(grammar, true);
-    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule);
+    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule, ixml_class_has_code);
     hashmap_free_iterator(state->yaep_i_);
     state->ixml_recovery_pass = false;
 
@@ -7526,9 +7518,9 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     XMQParseState *state = xmq_get_xmq_parse_state(ixml_grammar);
 
-    // Now add all character terminals in the content (not yet added) to the grammar.
-    // And rewrite charsets into rules with multiple choice shrunk to the actual usage of characters in the input.
-    scan_content_fixup_charsets(state, start, stop);
+    // Now add all character terminals in the content (not yet added) to the grammar,
+    // the charsets are class terminals that these terminals are members of.
+    scan_content_add_terminals(state, start, stop);
 
     // Record the parse into a trace document (xmq --traceixml=file).
     IXMLTraceRecorder recorder;

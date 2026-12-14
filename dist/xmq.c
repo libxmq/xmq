@@ -539,7 +539,9 @@ void free_ixml_terminal_ptr(void *t);
 void free_ixml_nonterminal_ptr(void *nt);
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
-                                       int *code);
+                                       int *code,
+                                       bool *is_class);
+bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code);
 const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    YaepGrammar *g,
                                    const char ***rhs,
@@ -550,7 +552,7 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    char **marks,
                                    const char ***aliases);
 
-void scan_content_fixup_charsets(XMQParseState *state, const char *start, const char *stop);
+void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop);
 
 void ixml_print_grammar(XMQParseState *state);
 
@@ -7410,7 +7412,11 @@ extern const char *yaep_error_message(YaepGrammar *g);
    called before function read_rule.  The function should return the
    name and the code of the next terminal.  If all terminals have been
    read the function returns NULL.  The return code should be
-   nonnegative.
+   nonnegative.  If *IS_CLASS is set the terminal is a class terminal,
+   eg the ixml charset [L], that is never an input token: a rule that
+   refers to it is scanned when the input terminal is a member, which
+   CLASS_HAS_CODE (the class name and the code of a terminal) decides.
+   CLASS_HAS_CODE can be NULL when there are no class terminals.
 
    READ_RULE is function called to read the next rule.  This function
    is called after function read_terminal.  The function should return
@@ -7438,7 +7444,8 @@ extern int yaep_read_grammar(YaepParseRun *ps,
                              int strict_p,
                              const char *(*read_terminal) (YaepParseRun *pr,
                                                            YaepGrammar *g,
-                                                           int *code),
+                                                           int *code,
+                                                           bool *is_class),
                              const char *(*read_rule) (YaepParseRun *pr,
                                                        YaepGrammar *g,
                                                        const char ***rhs,
@@ -7447,7 +7454,11 @@ extern int yaep_read_grammar(YaepParseRun *ps,
                                                        int **transl,
                                                        char *mark,
                                                        char **marks,
-                                                       const char ***aliases));
+                                                       const char ***aliases),
+                             bool (*class_has_code) (YaepParseRun *pr,
+                                                     YaepGrammar *g,
+                                                     const char *class_name,
+                                                     int code));
 
 /* The following functions set up different parameters which affect
    parser work.  The functions return the previous parameter value.
@@ -7526,6 +7537,7 @@ typedef enum
 {
     YAEP_EXPECTED_TERMINAL,    // A terminal, code is its code.
     YAEP_EXPECTED_NONTERMINAL, // A nonterminal.
+    YAEP_EXPECTED_CLASS,       // A class terminal, eg an ixml charset.
     YAEP_EXPECTED_END          // The end of the input.
 } YaepExpectedKind;
 
@@ -7734,6 +7746,9 @@ struct YaepGrammar
     /* The following terminal sets used for this grammar. */
     YaepTerminalSetStorage *term_sets_ptr;
 
+    /* The most classes an input terminal is a member of, see set_terminal_classes. */
+    int max_terminal_classes;
+
     /* Allocator. */
     YaepAllocator *alloc;
 
@@ -7767,6 +7782,17 @@ struct YaepSymbol
                starts with 100 and ends with 129,then the term_ids goes from 0 to 29.
                The term_ids are used for picking the bit in the bit arrays. */
             int term_id;
+            /* A class terminal stands for a set of terminals, eg the ixml charset [L] for
+               every letter. A rule refers to it like any terminal, and it is scanned when
+               the input terminal is a member, so the items of [L] are the same whatever
+               letter is read. A class is never an input token. */
+            bool is_class;
+            /* The classes this terminal is a member of, see yaep_read_grammar. */
+            YaepSymbol **classes;
+            int num_classes;
+            /* The terminal itself and its classes, as a bitset of term_ids, for testing
+               the terminal against a lookahead or FIRST set that can contain classes. */
+            terminal_bitset_t *match;
         } terminal;
         struct
         {
@@ -8218,6 +8244,9 @@ typedef struct
     long long not_checks;
     // Lookups of the core+symbol vectors of predictions and completions, and hits.
     long long cspc_lookups, cspc_hits;
+    // Scans of an input terminal through one of its classes (eg [L] for a letter): the
+    // vectors looked up and the vectors found.
+    long long class_lookups, class_hits;
     // All dotted rules of the sets over all positions, the largest set and where it is.
     long long all_dotted_rules, all_started_dotted_rules;
     int max_set_dotted_rules, max_set_position;
@@ -8480,6 +8509,11 @@ struct YaepParseState
     bool use_stats;
     YaepEarleyStats stats;
 
+    /* The core+symbol vectors scanned for the current token: its own and those of its
+       classes, see perform_parse. Room for 1 + the most classes of a terminal. */
+    YaepCoreSymbToPredComps **scan_cspcs;
+    int scan_cspcs_size;
+
     /* The following vlo is error recovery states stack.  The stack
        contains error recovery state which should be investigated to find
        the best error recovery. */
@@ -8651,6 +8685,7 @@ bool terminal_bitset_up(YaepParseState *ps, terminal_bitset_t *set, int num);
 bool terminal_bitset_down(YaepParseState *ps, terminal_bitset_t *set, int num);
 /* Return true if terminal with number NUM is in SET. */
 int terminal_bitset_test(YaepParseState *ps, terminal_bitset_t *set, int num);
+bool terminal_bitset_intersects(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op);
 /* The following function inserts terminal SET into the table and
    returns its number.  If the set is already in table it returns -its
    number - 1(which is always negative).  Don't set after
@@ -8867,9 +8902,9 @@ struct XMQDoc
 
     // For now these references are here. I am not quite sure where to put them in the future.
     // The IXML grammar can be parsed, but not actually turned into a yaep grammar until
-    // we have seen the content to be parsed, since we want to shrink the charset membership tests to a minimum.
-    // I.e. if the content only contains a:s and b:s (eg 'abbabbabaaab') then the charset test
-    // ['a'-'z'] shrinks down to ['a';'b']
+    // we have seen the content to be parsed, since yaep needs a terminal for every character
+    // of the content. I.e. if the content only contains a:s and b:s (eg 'abbabbabaaab') then the
+    // terminals are a and b (and those of the grammar), members of the class terminal ['a'-'z'].
     YaepParseRun *yaep_parse_run_; // The currently executing parse variables.
     YaepGrammar *yaep_grammar_; // The yaep grammar to be used by the run.
     XMQParseState *xmq_parse_state_; // The parse state used to parse the ixml grammar.
@@ -9146,6 +9181,8 @@ struct XMQParseState
     int *yaep_tmp_transl_;
     HashMapIterator *yaep_i_;
     size_t yaep_j_;
+    // The next nonterminal to look at for a charset, given to yaep as a class terminal.
+    size_t yaep_k_;
 
     // When debugging parsing of ixml, track indentation of depth here.
     int depth;
@@ -9455,7 +9492,9 @@ void free_ixml_terminal_ptr(void *t);
 void free_ixml_nonterminal_ptr(void *nt);
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
-                                       int *code);
+                                       int *code,
+                                       bool *is_class);
+bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code);
 const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    YaepGrammar *g,
                                    const char ***rhs,
@@ -9466,7 +9505,7 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    char **marks,
                                    const char ***aliases);
 
-void scan_content_fixup_charsets(XMQParseState *state, const char *start, const char *stop);
+void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop);
 
 void ixml_print_grammar(XMQParseState *state);
 
@@ -15906,13 +15945,7 @@ static void expected_cat_string(char *buf, size_t size, const int *codes, int n)
     expected_cat(buf, size, qs);
 }
 
-/** A charset rule is named after the charset, eg [#61-#7a] or ~[-#78;#a] (see generate_charset_rule_name). */
-static bool is_charset_rule_name(const char *name)
-{
-    return name[0] == '[' || (name[0] == '~' && name[1] == '[');
-}
-
-/** The charset as written in an ixml grammar, from the name of its rule:
+/** The charset as written in an ixml grammar, from its name (see generate_charset_rule_name):
     ~[-#78;#a] gives ~['x'; #a], the mark (here -) is left out. */
 static void charset_rule_name_to_text(const char *name, char *buf, size_t size)
 {
@@ -15959,9 +15992,6 @@ static void collect_expected(void *data, YaepExpectedKind kind, const char *lhs,
                              const int *rest, int rest_len)
 {
     IXMLExpected *e = (IXMLExpected*)data;
-    // The characters inside a charset rule are only those that occur in the input,
-    // the charset itself is reported where its rule is expected.
-    if (is_charset_rule_name(lhs)) return;
     const char *rule = expected_rule_name(e, lhs);
     char buf[1024];
     buf[0] = 0;
@@ -15992,12 +16022,12 @@ static void collect_expected(void *data, YaepExpectedKind kind, const char *lhs,
         else expected_add(e, IXML_EXPECTED_CHAR, rule, buf, buf);
         break;
     }
+    case YAEP_EXPECTED_CLASS:
+        // A charset is a class terminal of yaep, named after the charset.
+        charset_rule_name_to_text(symbol, buf, sizeof(buf));
+        expected_add(e, IXML_EXPECTED_CHARSET, rule, buf, buf);
+        break;
     case YAEP_EXPECTED_NONTERMINAL:
-        if (is_charset_rule_name(symbol))
-        {
-            charset_rule_name_to_text(symbol, buf, sizeof(buf));
-            expected_add(e, IXML_EXPECTED_CHARSET, rule, buf, buf);
-        }
         break;
     }
 }
@@ -16825,10 +16855,11 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     state->ixml_recovery_pass = recovery;
     state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
     state->yaep_j_ = 0;
+    state->yaep_k_ = 0;
     // ixml allows a grammar with loops (a rule that derives itself without consuming
     // input), the parse is then ambiguous.
     yaep_set_loops_flag(grammar, true);
-    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule);
+    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule, ixml_class_has_code);
     hashmap_free_iterator(state->yaep_i_);
     state->ixml_recovery_pass = false;
 
@@ -16885,9 +16916,9 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     XMQParseState *state = xmq_get_xmq_parse_state(ixml_grammar);
 
-    // Now add all character terminals in the content (not yet added) to the grammar.
-    // And rewrite charsets into rules with multiple choice shrunk to the actual usage of characters in the input.
-    scan_content_fixup_charsets(state, start, stop);
+    // Now add all character terminals in the content (not yet added) to the grammar,
+    // the charsets are class terminals that these terminals are members of.
+    scan_content_add_terminals(state, start, stop);
 
     // Record the parse into a trace document (xmq --traceixml=file).
     IXMLTraceRecorder recorder;
@@ -19603,7 +19634,7 @@ void add_not_rule_charset(XMQParseState *state, IXMLNonTerminal *nt);
 void add_not_rule_nonterminal(XMQParseState *state, const char *rule_name);
 void check_not_rule_nonterminals(XMQParseState *state);
 void check_undefined_nonterminals(XMQParseState *state);
-void add_single_char_rule(XMQParseState *state, IXMLNonTerminal *nt, int uc, char mark, char tmark);
+static bool charset_part_has_code(IXMLCharsetPart *p, int c);
 
 bool is_ixml_eob(XMQParseState *state);
 bool is_ixml_alias_start(XMQParseState *state);
@@ -20622,7 +20653,7 @@ static void add_error_rules(XMQParseState *state)
     if (state->ixml_has_error_rules) return;
     state->ixml_has_error_rules = true;
 
-    // ~[] any character, its single character rules are added for the input.
+    // ~[] any character, a class terminal of yaep.
     IXMLCharset *cs = new_ixml_charset(true);
     char *cs_name = generate_charset_rule_name(cs, 0);
     IXMLNonTerminal *any = lookup_yaep_nonterminal_already(state, cs_name);
@@ -20671,7 +20702,8 @@ static void add_error_rules(XMQParseState *state)
         state->ixml_rule = rule;
         for (int r = 0; r < 2 && defs[d].rhs[r]; ++r)
         {
-            add_yaep_term_to_rule(state, '-', NULL, defs[d].rhs[r]);
+            // ~[] is a class terminal, a - mark would delete the skipped character.
+            add_yaep_term_to_rule(state, defs[d].rhs[r] == any ? 0 : '-', NULL, defs[d].rhs[r]);
         }
     }
     state->ixml_rule = saved;
@@ -21372,7 +21404,8 @@ void parse_ixml_whitespace(XMQParseState *state)
 
 const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
                                        YaepGrammar *g,
-                                       int *code)
+                                       int *code,
+                                       bool *is_class)
 {
     XMQParseState *state = (XMQParseState*)pr->user_data;
     const char *key;
@@ -21386,7 +21419,34 @@ const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
         return t->name;
     }
 
+    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
+    // with a code after the last unicode code point. A character of the input is a member of
+    // the classes that ixml_class_has_code says.
+    while (state->yaep_k_ < state->ixml_non_terminals->size)
+    {
+        size_t k = state->yaep_k_++;
+        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
+        if (!nt->charset) continue;
+        *code = 0x110000 + (int)k;
+        *is_class = true;
+        return nt->name;
+    }
+
     return NULL;
+}
+
+bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code)
+{
+    XMQParseState *state = (XMQParseState*)pr->user_data;
+    IXMLNonTerminal *nt = (IXMLNonTerminal*)hashmap_get(state->ixml_non_terminals_map, class_name);
+    assert(nt != NULL && nt->charset != NULL);
+    bool found = false;
+    for (IXMLCharsetPart *p = nt->charset->first; p && !found; p = p->next)
+    {
+        found = charset_part_has_code(p, code);
+    }
+    // An exclusion ~[...] has the code points that are in no part.
+    return nt->charset->exclude ? !found : found;
 }
 
 const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
@@ -21677,22 +21737,6 @@ void add_yaep_tmp_term_terminal(XMQParseState *state, char *name, int code)
     t->name = name;
     t->code = code;
     vector_push_back(state->ixml_tmp_terminals, t);
-}
-
-void add_single_char_rule(XMQParseState *state, IXMLNonTerminal *nt, int uc, char mark, char tmark)
-{
-    IXMLRule *rule = new_ixml_rule();
-    rule->rule_name->name = strdup(nt->name);
-    // No need to copy alias here since this rule is used for single characters for charsets.
-    rule->mark = mark;
-    vector_push_back(state->ixml_rules, rule);
-    char buffer[16];
-    snprintf(buffer, 15, "#%x", uc);
-    allocate_yaep_tmp_terminals(state);
-    add_yaep_tmp_term_terminal(state, strdup(buffer), uc);
-    state->ixml_rule = rule; // FIXME this is a bit ugly.
-    add_yaep_tmp_terminals_to_rule(state, rule, tmark);
-    free_yaep_tmp_terminals(state);
 }
 
 void add_insertion_rule(XMQParseState *state, const char *content)
@@ -22221,13 +22265,6 @@ char *ixml_text_from_xml_grammar(XmlDom *dom, char **error)
     return free_membuffer_but_return_trimmed_content(x.mb);
 }
 
-static int compare_code_points(const void *a, const void *b)
-{
-    int x = *(const int*)a;
-    int y = *(const int*)b;
-    return (x > y) - (x < y);
-}
-
 // Is the code point in the part (a range or a unicode category) of a charset?
 static bool charset_part_has_code(IXMLCharsetPart *p, int c)
 {
@@ -22248,7 +22285,7 @@ static bool charset_part_has_code(IXMLCharsetPart *p, int c)
     return false;
 }
 
-void scan_content_fixup_charsets(XMQParseState *state, const char *start, const char *stop)
+void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop)
 {
     // A byte for every possible unicode code point, 0x110000 = 1 MB, set when the code
     // point has been seen in the content of this or an earlier parse with this grammar.
@@ -22259,27 +22296,11 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
     }
     char *already_used = state->used_unicodes;
 
-    /* If we are parsing using --lines, ie each input line in the file is reparsed using the ixml grammar.
-       Hej aaa!
-       Hej aaa!
-       Hej aab!
-
-       with the ixml grammar:
-       name = -'Hej ', [L]+, '!'.
-
-       then the first line adds "H e j a" to the charset [L].
-       the second line adds nothing more.
-       the third line adds "b" to the charset [L].
-
-       Only the code points that are new in this content are collected and tested against
-       the charsets, so the work is proportional to the new code points, not to the size
-       of the charsets (eg [L] has more than 100000 code points) or to all unicode code points.
-    */
-
-    int *new_codes = NULL;
-    size_t num_new = 0;
-    size_t new_size = 0;
-
+    // Every code point of the content needs a terminal. The charsets are class terminals
+    // (see ixml_to_yaep_read_terminal) and yaep asks which of them a terminal is a member
+    // of (ixml_class_has_code). So the terminals are those of the grammar and those that
+    // occur in the content, never all the code points of a charset (eg [L] has more than
+    // 100000 code points).
     const char *i = start;
     while (i < stop)
     {
@@ -22294,13 +22315,6 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
         if (!already_used[uc])
         {
             already_used[uc] = 1;
-            if (num_new == new_size)
-            {
-                new_size = new_size ? new_size*2 : 64;
-                new_codes = (int*)realloc(new_codes, new_size*sizeof(int));
-                check_malloc(new_codes);
-            }
-            new_codes[num_new++] = uc;
 
             char buf[16];
             snprintf(buf,16, "#%x", uc);
@@ -22317,82 +22331,6 @@ void scan_content_fixup_charsets(XMQParseState *state, const char *start, const 
             }
         }
     }
-
-    // No new code points, the charset rules from earlier parses are already complete.
-    if (num_new == 0) return;
-
-    // The rules are added in code point order within each part of a charset.
-    qsort(new_codes, num_new, sizeof(int), compare_code_points);
-
-    for (size_t n = 0; n < state->ixml_non_terminals->size; ++n)
-    {
-        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, n);
-        if (!nt->charset) continue;
-
-        bool include = nt->name[0] != '~';
-        char tmark = 0;
-        if ((nt->name[0] == '[' && nt->name[1] == '-') ||
-            (nt->name[1] == '[' && nt->name[2] == '-'))
-        {
-            tmark = '-';
-        }
-
-        if (include)
-        {
-            // Including, the new code points in each part of the charset, a category
-            // one category part (eg Lu Ll Lt Lm Lo for L) at a time.
-            for (IXMLCharsetPart *p = nt->charset->first; p; p = p->next)
-            {
-                if (!p->category[0])
-                {
-                    for (size_t k = 0; k < num_new; ++k)
-                    {
-                        int c = new_codes[k];
-                        if (c >= p->from && c <= p->to) add_single_char_rule(state, nt, c, '-', tmark);
-                    }
-                    continue;
-                }
-                const char **cat_part = unicode_lookup_category_parts(p->category);
-                for (; *cat_part; ++cat_part)
-                {
-                    UnicodeCategoryRange *cat = NULL;
-                    size_t cat_len = 0;
-                    if (!unicode_get_category_part(*cat_part, &cat, &cat_len))
-                    {
-                        fprintf(stderr, "Invalid unicode category: %s\n", *cat_part);
-                        exit(1);
-                    }
-                    for (size_t k = 0; k < num_new; ++k)
-                    {
-                        int c = new_codes[k];
-                        if (category_has_code(c, cat, cat_len)) add_single_char_rule(state, nt, c, '-', tmark);
-                    }
-                }
-            }
-        }
-        else
-        {
-            // Excluding, the new code points that are in no part of the charset.
-            for (size_t k = 0; k < num_new; ++k)
-            {
-                bool should_add = true;
-                for (IXMLCharsetPart *p = nt->charset->first; p; p = p->next)
-                {
-                    if (charset_part_has_code(p, new_codes[k]))
-                    {
-                        should_add = false;
-                        break;
-                    }
-                }
-                if (should_add)
-                {
-                    add_single_char_rule(state, nt, new_codes[k], '-', tmark);
-                }
-            }
-        }
-    }
-
-    free(new_codes);
 }
 
 void add_yaep_tmp_terminals_to_rule(XMQParseState *state, IXMLRule *rule, char mark)
@@ -164774,10 +164712,15 @@ void symb_finish_adding_terms(YaepParseState *ps)
     YaepSymbol *symb;
     void *mem;
 
+    // A class terminal is never an input token, so it is left out of the translation vector
+    // (its code, eg #110000 for an ixml charset, would make the vector too large).
+    bool first = true;
     for (min_code = max_code = i = 0;(symb = term_get(ps, i)) != NULL; i++)
     {
-        if (i == 0 || min_code > symb->u.terminal.code) min_code = symb->u.terminal.code;
-        if (i == 0 || max_code < symb->u.terminal.code) max_code = symb->u.terminal.code;
+        if (symb->u.terminal.is_class) continue;
+        if (first || min_code > symb->u.terminal.code) min_code = symb->u.terminal.code;
+        if (first || max_code < symb->u.terminal.code) max_code = symb->u.terminal.code;
+        first = false;
     }
     assert(i != 0);
 
@@ -164801,8 +164744,10 @@ void symb_finish_adding_terms(YaepParseState *ps)
 
     ps->run.grammar->symbs_ptr->symb_code_trans_vect =(YaepSymbol**)mem;
 
+    memset(mem, 0, vec_size);
     for(i = 0;(symb = term_get(ps, i)) != NULL; i++)
     {
+        if (symb->u.terminal.is_class) continue;
         ps->run.grammar->symbs_ptr->symb_code_trans_vect[symb->u.terminal.code - min_code] = symb;
     }
 
@@ -165046,6 +164991,17 @@ int terminal_bitset_test(YaepParseState *ps, terminal_bitset_t *set, int num)
     bit_in_word = ((terminal_bitset_t)1) << (num % bits_in_word);
 
     return (set[word_offset] & bit_in_word) != 0;
+}
+
+/* Return true if SET and OP have a terminal in common. */
+bool terminal_bitset_intersects(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op)
+{
+    int n = CALC_NUM_ELEMENTS(ps->run.grammar->symbs_ptr->num_terminals);
+    for (int i = 0; i < n; i++)
+    {
+        if (set[i] & op[i]) return true;
+    }
+    return false;
 }
 
 /* The following function inserts terminal SET into the table and
@@ -165552,7 +165508,8 @@ static void loop_stack(YaepTreeNode **result,
                     ps->n_parse_term_nodes++;
                     node = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
                     node->type = YAEP_TERM;
-                    node->val.terminal.code = symb->u.terminal.code;
+                    // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
+                    node->val.terminal.code = symb->u.terminal.is_class ? ps->input[state_set_k].symb->u.terminal.code : symb->u.terminal.code;
                     // Copy the ixml mark from the rhs position on to the terminal.
                     node->val.terminal.mark = rule->marks ? rule->marks[pos_j] : 0;
                     // Copy any attr from input token to parsed terminal.
@@ -168443,14 +168400,52 @@ static void check_grammar(YaepParseState *ps, int strict_p)
 #define END_MARKER_CODE -1
 #define TERM_ERROR_CODE -2
 
+/* Find the classes of every terminal that is not itself a class, and the match bitset of
+   every terminal: the terminal and its classes. The classes of a terminal are those that
+   class_has_code says it is a member of. */
+static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(YaepParseRun*,YaepGrammar*,const char*,int))
+{
+    YaepSymbol *symb, *c;
+    int num_classes = 0;
+    for (int i = 0; (symb = term_get(ps, i)) != NULL; i++)
+    {
+        if (symb->u.terminal.is_class) num_classes++;
+    }
+    ps->run.grammar->max_terminal_classes = 0;
+    for (int i = 0; (symb = term_get(ps, i)) != NULL; i++)
+    {
+        symb->u.terminal.classes = NULL;
+        symb->u.terminal.num_classes = 0;
+        symb->u.terminal.match = terminal_bitset_create(ps);
+        terminal_bitset_clear(ps, symb->u.terminal.match);
+        terminal_bitset_up(ps, symb->u.terminal.match, symb->u.terminal.term_id);
+        // A class is never an input token, the end marker and the error token belong to no class.
+        if (symb->u.terminal.is_class || num_classes == 0 || class_has_code == NULL || symb->u.terminal.code < 0) continue;
+        int n = 0;
+        for (int j = 0; (c = term_get(ps, j)) != NULL; j++)
+        {
+            if (!c->u.terminal.is_class) continue;
+            if (!class_has_code((YaepParseRun*)ps, ps->run.grammar, c->repr, symb->u.terminal.code)) continue;
+            OS_TOP_ADD_MEMORY(ps->run.grammar->symbs_ptr->symbs_os, &c, sizeof(YaepSymbol*));
+            terminal_bitset_up(ps, symb->u.terminal.match, c->u.terminal.term_id);
+            n++;
+        }
+        symb->u.terminal.classes = (YaepSymbol**)OS_TOP_BEGIN(ps->run.grammar->symbs_ptr->symbs_os);
+        OS_TOP_FINISH(ps->run.grammar->symbs_ptr->symbs_os);
+        symb->u.terminal.num_classes = n;
+        if (n > ps->run.grammar->max_terminal_classes) ps->run.grammar->max_terminal_classes = n;
+    }
+}
+
 int yaep_read_grammar(YaepParseRun *pr,
                       YaepGrammar *g,
                       int strict_p,
-                      const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code),
+                      const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code,bool*is_class),
                       const char*(*read_rule)(YaepParseRun*pr,YaepGrammar*g,const char***rhs,
                                               const char**abs_node,
                                               int*anode_cost, int**transl, char*mark, char**marks,
-                                              const char***aliases))
+                                              const char***aliases),
+                      bool (*class_has_code)(YaepParseRun*pr,YaepGrammar*g,const char*class_name,int code))
 {
     const char*name,*lhs,**rhs,*anode;
     YaepSymbol*symb, *start;
@@ -168473,7 +168468,8 @@ int yaep_read_grammar(YaepParseRun *pr,
     {
         yaep_empty_grammar(ps, ps->run.grammar);
     }
-    while((name =(*read_terminal)(pr, pr->grammar, &code)) != NULL)
+    bool is_class = false;
+    while((name =(*read_terminal)(pr, pr->grammar, &code, &is_class)) != NULL)
     {
         if (code < 0)
         {
@@ -168491,7 +168487,9 @@ int yaep_read_grammar(YaepParseRun *pr,
             yaep_error(ps, YAEP_REPEATED_TERM_CODE,
                         "repeated code %d in term `%s'", code, name);
         }
-        symb_add_terminal(ps, name, code);
+        symb = symb_add_terminal(ps, name, code);
+        symb->u.terminal.is_class = is_class;
+        is_class = false;
     }
 
     /* Adding error symbol.*/
@@ -168643,6 +168641,7 @@ int yaep_read_grammar(YaepParseRun *pr,
     check_grammar(ps, strict_p);
 
     symb_finish_adding_terms(ps);
+    set_terminal_classes(ps, class_has_code);
 
     // Report the rules to the trace (xmq --traceixml=file).
     for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
@@ -168831,10 +168830,16 @@ static void yaep_parse_init(YaepParseState *ps, int n_input)
     {
         rule->caller_anode = NULL;
     }
+    ps->scan_cspcs_size = 1 + ps->run.grammar->max_terminal_classes;
+    ps->scan_cspcs = (YaepCoreSymbToPredComps**)malloc(ps->scan_cspcs_size*sizeof(YaepCoreSymbToPredComps*));
+    assert(ps->scan_cspcs);
 }
 
 static void free_inside_parse_state(YaepParseState *ps)
 {
+    free(ps->scan_cspcs);
+    ps->scan_cspcs = NULL;
+    ps->scan_cspcs_size = 0;
     free_core_symb_to_vect_lookup(ps);
     free_sets(ps);
     free_dotted_rules(ps);
@@ -169025,18 +169030,18 @@ static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule
 
 /** Match the rule (or terminal) s of a not operator !name at input position p.
     Each alternative of the rule is a fixed sequence of characters (ixml.c
-    checks this), a charset rule matches one character, its first set.
+    checks this), a charset (a class terminal) matches one character that is a member.
     Returns the position after the first alternative that matches or -1. */
 static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
 {
     if (depth > 64 || p >= ps->input_len) return -1;
     YaepSymbol *next = ps->input[p].symb;
     if (!strcmp(next->hr, "$eof")) return -1;
-    if (s->is_terminal) return next->u.terminal.code == s->u.terminal.code ? p+1 : -1;
-    if (s->repr[0] == '[' || (s->repr[0] == '~' && s->repr[1] == '['))
+    if (s->is_terminal && s->u.terminal.is_class)
     {
-        return terminal_bitset_test(ps, s->u.nonterminal.first, next->u.terminal.term_id) ? p+1 : -1;
+        return terminal_bitset_test(ps, next->u.terminal.match, s->u.terminal.term_id) ? p+1 : -1;
     }
+    if (s->is_terminal) return next->u.terminal.code == s->u.terminal.code ? p+1 : -1;
     for (YaepRule *r = s->u.nonterminal.rules; r != NULL; r = r->lhs_next)
     {
         int q = p;
@@ -169130,19 +169135,10 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
         return true;
     }
 
-    // Charset lookahead, or a rule of one character or a fixed sequence.
+    // Charset lookahead (a class terminal), or a rule of one character or a fixed sequence.
     YaepSymbol *ys = symb_find_by_repr(ps, symb->repr + (type == 'N' ? 3 : 2));
-    if (!ys)
-    {
-        // No charset exists, because no input characters matched this charset.
-        // Easy, no possible lookahead match.
-        return false;
-    }
-    if (type == 'N') return match_not_rule(ps, ys, p, 0) >= 0;
-    YaepSymbol *next = ps->input[p].symb;
-    bool match = terminal_bitset_test(ps, ys->u.nonterminal.first, next->u.terminal.term_id);
-
-    return match;
+    if (!ys) return false;
+    return match_not_rule(ps, ys, p, 0) >= 0;
 }
 
 /* Can the symbol derive the empty string at the current position, given that the
@@ -169443,7 +169439,7 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
     if (add_matched_length == 1) ps->stats.scans++;
     else ps->stats.completions++;
     if (ps->use_lookahead && local_lookahead_level != 0 &&
-        !terminal_bitset_test(ps, new_dotted_rule->lookahead, lookahead_term_id) &&
+        !terminal_bitset_intersects(ps, new_dotted_rule->lookahead, term_get(ps, lookahead_term_id)->u.terminal.match) &&
         !terminal_bitset_test(ps, new_dotted_rule->lookahead, ps->run.grammar->term_error_id))
     {
         // Lookahead predicted no-match. Stop here.
@@ -169549,7 +169545,8 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int looka
    If the number is negative, we ignore lookahead at all. */
 static void complete_and_predict_new_state_set(YaepParseState *ps,
                                                YaepStateSet *set,
-                                               YaepCoreSymbToPredComps *core_symb_to_predcomps,
+                                               YaepCoreSymbToPredComps **scan_cspcs,
+                                               int num_scan_cspcs,
                                                YaepSymbol *THE_TERMINAL,
                                                YaepSymbol *NEXT_TERMINAL)
 {
@@ -169558,11 +169555,14 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
 
     prepare_for_leading_dotted_rules(ps);
 
-    YaepVect *predictions = &core_symb_to_predcomps->predictions;
-
     clear_dotted_rule_matched_length_set(ps);
 
-    check_predicted_dotted_rules(ps, set, predictions, lookahead_term_id, local_lookahead_level);
+    // Scan the dotted rules waiting for the terminal and those waiting for its classes.
+    // A dotted rule waits for one symbol, so the vectors have no dotted rule in common.
+    for (int i = 0; i < num_scan_cspcs; i++)
+    {
+        check_predicted_dotted_rules(ps, set, &scan_cspcs[i]->predictions, lookahead_term_id, local_lookahead_level);
+    }
     check_leading_dotted_rules(ps, set, lookahead_term_id, local_lookahead_level);
 
     bool core_added = convert_leading_dotted_rules_into_new_set(ps);
@@ -169570,8 +169570,29 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
     if (core_added)
     {
         expand_new_set(ps);
-        ps->new_core->term = core_symb_to_predcomps->symb;
+        // The error token of the error recovery is scanned without an input terminal.
+        ps->new_core->term = THE_TERMINAL != NULL ? THE_TERMINAL : scan_cspcs[0]->symb;
     }
+}
+
+/* Find the core+symbol vectors of the dotted rules in CORE that scan the input terminal
+   TERM: those waiting for TERM itself and those waiting for one of its classes. They are
+   stored in ps->scan_cspcs, the function returns how many there are. */
+static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbol *term)
+{
+    int n = 0;
+    YaepCoreSymbToPredComps *c = core_symb_to_predcomps_find(ps, core, term);
+    if (c != NULL) ps->scan_cspcs[n++] = c;
+    for (int i = 0; i < term->u.terminal.num_classes; i++)
+    {
+        ps->stats.class_lookups++;
+        c = core_symb_to_predcomps_find(ps, core, term->u.terminal.classes[i]);
+        if (c == NULL) continue;
+        ps->stats.class_hits++;
+        assert(n < ps->scan_cspcs_size);
+        ps->scan_cspcs[n++] = c;
+    }
+    return n;
 }
 
 /* This page contains error recovery code.  This code finds minimal
@@ -170012,9 +170033,9 @@ static void perform_parse(YaepParseState *ps)
 
         if (ps->new_set == NULL)
         {
-            YaepCoreSymbToPredComps *core_symb_to_predcomps = core_symb_to_predcomps_find(ps, set->core, THE_TERMINAL);
+            int num_scan_cspcs = find_scan_cspcs(ps, set->core, THE_TERMINAL);
 
-            if (core_symb_to_predcomps == NULL)
+            if (num_scan_cspcs == 0)
             {
                 int c = try_to_recover(ps);
                 if (c == 1)
@@ -170040,7 +170061,7 @@ static void perform_parse(YaepParseState *ps)
 
             // Do the actual predict/complete cycle.
             ps->not_check_made = false;
-            complete_and_predict_new_state_set(ps, set, core_symb_to_predcomps, THE_TERMINAL, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs, THE_TERMINAL, NEXT_TERMINAL);
 
 #ifdef USE_SET_HASH_TABLE
             // A set that depended on a not operator can not be reused for the same
@@ -170216,6 +170237,8 @@ static void print_earley_stats(YaepParseState *ps)
             st->predicted_duplicates, st->parent_added, st->parent_duplicates, st->duplicate_scan_steps);
     fprintf(f, "earley steps: scans=%lld completions=%lld lookahead_dropped=%lld not_checks=%lld\n",
             st->scans, st->completions, st->lookahead_dropped, st->not_checks);
+    fprintf(f, "earley classes: max_per_terminal=%d lookups=%lld hits=%lld (%.1f%%)\n",
+            g->max_terminal_classes, st->class_lookups, st->class_hits, stats_pct(st->class_hits, st->class_lookups));
     fprintf(f, "earley cspc: pairs=%d vector_lengths=%d lookups=%lld hits=%lld (%.1f%%) transition_vects=%d length=%d reduce_vects=%d length=%d\n",
             ps->n_core_symb_pairs, ps->n_core_symb_to_predcomps_len, st->cspc_lookups, st->cspc_hits,
             stats_pct(st->cspc_hits, st->cspc_lookups), ps->n_transition_vects, ps->n_transition_vect_len,
@@ -170328,11 +170351,15 @@ void yaepExpectedSymbols(YaepParseRun *pr,
         for (int j = 0; j < rest_len; j++)
         {
             YaepSymbol *s = rule->rhs[dotted_rule->dot_j + j];
-            rest[j] = (s->is_terminal && s != ps->run.grammar->end_marker) ? s->u.terminal.code : -1;
+            rest[j] = (s->is_terminal && !s->u.terminal.is_class && s != ps->run.grammar->end_marker) ? s->u.terminal.code : -1;
         }
         if (symbol == ps->run.grammar->end_marker)
         {
             cb(data, YAEP_EXPECTED_END, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
+        }
+        else if (symbol->is_terminal && symbol->u.terminal.is_class)
+        {
+            cb(data, YAEP_EXPECTED_CLASS, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
         }
         else if (symbol->is_terminal)
         {
@@ -170762,7 +170789,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         if (ps->run.debug)
             fprintf(stderr, "++++Making error shift in set=%d\n", ps->state_set_k);
 
-        complete_and_predict_new_state_set(ps, set, core_symb_to_predcomps, NULL, NULL);
+        complete_and_predict_new_state_set(ps, set, &core_symb_to_predcomps, 1, NULL, NULL);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -170773,10 +170800,11 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         }
 
         /* Search the first right token.*/
+        int num_scan_cspcs = 0;
         while(ps->tok_i < ps->input_len)
         {
-            core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (core_symb_to_predcomps != NULL)
+            num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
+            if (num_scan_cspcs > 0)
                 break;
 
             if (ps->run.debug)
@@ -170827,7 +170855,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         {
             NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
         }
-        complete_and_predict_new_state_set(ps, ps->new_set, core_symb_to_predcomps, NULL, NEXT_TERMINAL);
+        complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -170873,8 +170901,8 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
 
                 push_recovery_state(ps, state.last_original_state_set_el, cost);
             }
-            core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (core_symb_to_predcomps == NULL)
+            int num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
+            if (num_scan_cspcs == 0)
             {
                 break;
             }
@@ -170883,7 +170911,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
             {
                 NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
             }
-            complete_and_predict_new_state_set(ps, ps->new_set, core_symb_to_predcomps, NULL, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
             ps->state_sets[++ps->state_set_k] = ps->new_set;
         }
         if (num_matched_input >= ps->run.grammar->recovery_token_matches || ps->tok_i >= ps->input_len)

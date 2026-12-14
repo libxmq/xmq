@@ -1647,14 +1647,52 @@ static void check_grammar(YaepParseState *ps, int strict_p)
 #define END_MARKER_CODE -1
 #define TERM_ERROR_CODE -2
 
+/* Find the classes of every terminal that is not itself a class, and the match bitset of
+   every terminal: the terminal and its classes. The classes of a terminal are those that
+   class_has_code says it is a member of. */
+static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(YaepParseRun*,YaepGrammar*,const char*,int))
+{
+    YaepSymbol *symb, *c;
+    int num_classes = 0;
+    for (int i = 0; (symb = term_get(ps, i)) != NULL; i++)
+    {
+        if (symb->u.terminal.is_class) num_classes++;
+    }
+    ps->run.grammar->max_terminal_classes = 0;
+    for (int i = 0; (symb = term_get(ps, i)) != NULL; i++)
+    {
+        symb->u.terminal.classes = NULL;
+        symb->u.terminal.num_classes = 0;
+        symb->u.terminal.match = terminal_bitset_create(ps);
+        terminal_bitset_clear(ps, symb->u.terminal.match);
+        terminal_bitset_up(ps, symb->u.terminal.match, symb->u.terminal.term_id);
+        // A class is never an input token, the end marker and the error token belong to no class.
+        if (symb->u.terminal.is_class || num_classes == 0 || class_has_code == NULL || symb->u.terminal.code < 0) continue;
+        int n = 0;
+        for (int j = 0; (c = term_get(ps, j)) != NULL; j++)
+        {
+            if (!c->u.terminal.is_class) continue;
+            if (!class_has_code((YaepParseRun*)ps, ps->run.grammar, c->repr, symb->u.terminal.code)) continue;
+            OS_TOP_ADD_MEMORY(ps->run.grammar->symbs_ptr->symbs_os, &c, sizeof(YaepSymbol*));
+            terminal_bitset_up(ps, symb->u.terminal.match, c->u.terminal.term_id);
+            n++;
+        }
+        symb->u.terminal.classes = (YaepSymbol**)OS_TOP_BEGIN(ps->run.grammar->symbs_ptr->symbs_os);
+        OS_TOP_FINISH(ps->run.grammar->symbs_ptr->symbs_os);
+        symb->u.terminal.num_classes = n;
+        if (n > ps->run.grammar->max_terminal_classes) ps->run.grammar->max_terminal_classes = n;
+    }
+}
+
 int yaep_read_grammar(YaepParseRun *pr,
                       YaepGrammar *g,
                       int strict_p,
-                      const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code),
+                      const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code,bool*is_class),
                       const char*(*read_rule)(YaepParseRun*pr,YaepGrammar*g,const char***rhs,
                                               const char**abs_node,
                                               int*anode_cost, int**transl, char*mark, char**marks,
-                                              const char***aliases))
+                                              const char***aliases),
+                      bool (*class_has_code)(YaepParseRun*pr,YaepGrammar*g,const char*class_name,int code))
 {
     const char*name,*lhs,**rhs,*anode;
     YaepSymbol*symb, *start;
@@ -1677,7 +1715,8 @@ int yaep_read_grammar(YaepParseRun *pr,
     {
         yaep_empty_grammar(ps, ps->run.grammar);
     }
-    while((name =(*read_terminal)(pr, pr->grammar, &code)) != NULL)
+    bool is_class = false;
+    while((name =(*read_terminal)(pr, pr->grammar, &code, &is_class)) != NULL)
     {
         if (code < 0)
         {
@@ -1695,7 +1734,9 @@ int yaep_read_grammar(YaepParseRun *pr,
             yaep_error(ps, YAEP_REPEATED_TERM_CODE,
                         "repeated code %d in term `%s'", code, name);
         }
-        symb_add_terminal(ps, name, code);
+        symb = symb_add_terminal(ps, name, code);
+        symb->u.terminal.is_class = is_class;
+        is_class = false;
     }
 
     /* Adding error symbol.*/
@@ -1847,6 +1888,7 @@ int yaep_read_grammar(YaepParseRun *pr,
     check_grammar(ps, strict_p);
 
     symb_finish_adding_terms(ps);
+    set_terminal_classes(ps, class_has_code);
 
     // Report the rules to the trace (xmq --traceixml=file).
     for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
@@ -2035,10 +2077,16 @@ static void yaep_parse_init(YaepParseState *ps, int n_input)
     {
         rule->caller_anode = NULL;
     }
+    ps->scan_cspcs_size = 1 + ps->run.grammar->max_terminal_classes;
+    ps->scan_cspcs = (YaepCoreSymbToPredComps**)malloc(ps->scan_cspcs_size*sizeof(YaepCoreSymbToPredComps*));
+    assert(ps->scan_cspcs);
 }
 
 static void free_inside_parse_state(YaepParseState *ps)
 {
+    free(ps->scan_cspcs);
+    ps->scan_cspcs = NULL;
+    ps->scan_cspcs_size = 0;
     free_core_symb_to_vect_lookup(ps);
     free_sets(ps);
     free_dotted_rules(ps);
@@ -2229,18 +2277,18 @@ static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule
 
 /** Match the rule (or terminal) s of a not operator !name at input position p.
     Each alternative of the rule is a fixed sequence of characters (ixml.c
-    checks this), a charset rule matches one character, its first set.
+    checks this), a charset (a class terminal) matches one character that is a member.
     Returns the position after the first alternative that matches or -1. */
 static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
 {
     if (depth > 64 || p >= ps->input_len) return -1;
     YaepSymbol *next = ps->input[p].symb;
     if (!strcmp(next->hr, "$eof")) return -1;
-    if (s->is_terminal) return next->u.terminal.code == s->u.terminal.code ? p+1 : -1;
-    if (s->repr[0] == '[' || (s->repr[0] == '~' && s->repr[1] == '['))
+    if (s->is_terminal && s->u.terminal.is_class)
     {
-        return terminal_bitset_test(ps, s->u.nonterminal.first, next->u.terminal.term_id) ? p+1 : -1;
+        return terminal_bitset_test(ps, next->u.terminal.match, s->u.terminal.term_id) ? p+1 : -1;
     }
+    if (s->is_terminal) return next->u.terminal.code == s->u.terminal.code ? p+1 : -1;
     for (YaepRule *r = s->u.nonterminal.rules; r != NULL; r = r->lhs_next)
     {
         int q = p;
@@ -2334,19 +2382,10 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
         return true;
     }
 
-    // Charset lookahead, or a rule of one character or a fixed sequence.
+    // Charset lookahead (a class terminal), or a rule of one character or a fixed sequence.
     YaepSymbol *ys = symb_find_by_repr(ps, symb->repr + (type == 'N' ? 3 : 2));
-    if (!ys)
-    {
-        // No charset exists, because no input characters matched this charset.
-        // Easy, no possible lookahead match.
-        return false;
-    }
-    if (type == 'N') return match_not_rule(ps, ys, p, 0) >= 0;
-    YaepSymbol *next = ps->input[p].symb;
-    bool match = terminal_bitset_test(ps, ys->u.nonterminal.first, next->u.terminal.term_id);
-
-    return match;
+    if (!ys) return false;
+    return match_not_rule(ps, ys, p, 0) >= 0;
 }
 
 /* Can the symbol derive the empty string at the current position, given that the
@@ -2647,7 +2686,7 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
     if (add_matched_length == 1) ps->stats.scans++;
     else ps->stats.completions++;
     if (ps->use_lookahead && local_lookahead_level != 0 &&
-        !terminal_bitset_test(ps, new_dotted_rule->lookahead, lookahead_term_id) &&
+        !terminal_bitset_intersects(ps, new_dotted_rule->lookahead, term_get(ps, lookahead_term_id)->u.terminal.match) &&
         !terminal_bitset_test(ps, new_dotted_rule->lookahead, ps->run.grammar->term_error_id))
     {
         // Lookahead predicted no-match. Stop here.
@@ -2753,7 +2792,8 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set, int looka
    If the number is negative, we ignore lookahead at all. */
 static void complete_and_predict_new_state_set(YaepParseState *ps,
                                                YaepStateSet *set,
-                                               YaepCoreSymbToPredComps *core_symb_to_predcomps,
+                                               YaepCoreSymbToPredComps **scan_cspcs,
+                                               int num_scan_cspcs,
                                                YaepSymbol *THE_TERMINAL,
                                                YaepSymbol *NEXT_TERMINAL)
 {
@@ -2762,11 +2802,14 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
 
     prepare_for_leading_dotted_rules(ps);
 
-    YaepVect *predictions = &core_symb_to_predcomps->predictions;
-
     clear_dotted_rule_matched_length_set(ps);
 
-    check_predicted_dotted_rules(ps, set, predictions, lookahead_term_id, local_lookahead_level);
+    // Scan the dotted rules waiting for the terminal and those waiting for its classes.
+    // A dotted rule waits for one symbol, so the vectors have no dotted rule in common.
+    for (int i = 0; i < num_scan_cspcs; i++)
+    {
+        check_predicted_dotted_rules(ps, set, &scan_cspcs[i]->predictions, lookahead_term_id, local_lookahead_level);
+    }
     check_leading_dotted_rules(ps, set, lookahead_term_id, local_lookahead_level);
 
     bool core_added = convert_leading_dotted_rules_into_new_set(ps);
@@ -2774,8 +2817,29 @@ static void complete_and_predict_new_state_set(YaepParseState *ps,
     if (core_added)
     {
         expand_new_set(ps);
-        ps->new_core->term = core_symb_to_predcomps->symb;
+        // The error token of the error recovery is scanned without an input terminal.
+        ps->new_core->term = THE_TERMINAL != NULL ? THE_TERMINAL : scan_cspcs[0]->symb;
     }
+}
+
+/* Find the core+symbol vectors of the dotted rules in CORE that scan the input terminal
+   TERM: those waiting for TERM itself and those waiting for one of its classes. They are
+   stored in ps->scan_cspcs, the function returns how many there are. */
+static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbol *term)
+{
+    int n = 0;
+    YaepCoreSymbToPredComps *c = core_symb_to_predcomps_find(ps, core, term);
+    if (c != NULL) ps->scan_cspcs[n++] = c;
+    for (int i = 0; i < term->u.terminal.num_classes; i++)
+    {
+        ps->stats.class_lookups++;
+        c = core_symb_to_predcomps_find(ps, core, term->u.terminal.classes[i]);
+        if (c == NULL) continue;
+        ps->stats.class_hits++;
+        assert(n < ps->scan_cspcs_size);
+        ps->scan_cspcs[n++] = c;
+    }
+    return n;
 }
 
 /* This page contains error recovery code.  This code finds minimal
@@ -3216,9 +3280,9 @@ static void perform_parse(YaepParseState *ps)
 
         if (ps->new_set == NULL)
         {
-            YaepCoreSymbToPredComps *core_symb_to_predcomps = core_symb_to_predcomps_find(ps, set->core, THE_TERMINAL);
+            int num_scan_cspcs = find_scan_cspcs(ps, set->core, THE_TERMINAL);
 
-            if (core_symb_to_predcomps == NULL)
+            if (num_scan_cspcs == 0)
             {
                 int c = try_to_recover(ps);
                 if (c == 1)
@@ -3244,7 +3308,7 @@ static void perform_parse(YaepParseState *ps)
 
             // Do the actual predict/complete cycle.
             ps->not_check_made = false;
-            complete_and_predict_new_state_set(ps, set, core_symb_to_predcomps, THE_TERMINAL, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs, THE_TERMINAL, NEXT_TERMINAL);
 
 #ifdef USE_SET_HASH_TABLE
             // A set that depended on a not operator can not be reused for the same
@@ -3420,6 +3484,8 @@ static void print_earley_stats(YaepParseState *ps)
             st->predicted_duplicates, st->parent_added, st->parent_duplicates, st->duplicate_scan_steps);
     fprintf(f, "earley steps: scans=%lld completions=%lld lookahead_dropped=%lld not_checks=%lld\n",
             st->scans, st->completions, st->lookahead_dropped, st->not_checks);
+    fprintf(f, "earley classes: max_per_terminal=%d lookups=%lld hits=%lld (%.1f%%)\n",
+            g->max_terminal_classes, st->class_lookups, st->class_hits, stats_pct(st->class_hits, st->class_lookups));
     fprintf(f, "earley cspc: pairs=%d vector_lengths=%d lookups=%lld hits=%lld (%.1f%%) transition_vects=%d length=%d reduce_vects=%d length=%d\n",
             ps->n_core_symb_pairs, ps->n_core_symb_to_predcomps_len, st->cspc_lookups, st->cspc_hits,
             stats_pct(st->cspc_hits, st->cspc_lookups), ps->n_transition_vects, ps->n_transition_vect_len,
@@ -3532,11 +3598,15 @@ void yaepExpectedSymbols(YaepParseRun *pr,
         for (int j = 0; j < rest_len; j++)
         {
             YaepSymbol *s = rule->rhs[dotted_rule->dot_j + j];
-            rest[j] = (s->is_terminal && s != ps->run.grammar->end_marker) ? s->u.terminal.code : -1;
+            rest[j] = (s->is_terminal && !s->u.terminal.is_class && s != ps->run.grammar->end_marker) ? s->u.terminal.code : -1;
         }
         if (symbol == ps->run.grammar->end_marker)
         {
             cb(data, YAEP_EXPECTED_END, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
+        }
+        else if (symbol->is_terminal && symbol->u.terminal.is_class)
+        {
+            cb(data, YAEP_EXPECTED_CLASS, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
         }
         else if (symbol->is_terminal)
         {
@@ -3966,7 +4036,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         if (ps->run.debug)
             fprintf(stderr, "++++Making error shift in set=%d\n", ps->state_set_k);
 
-        complete_and_predict_new_state_set(ps, set, core_symb_to_predcomps, NULL, NULL);
+        complete_and_predict_new_state_set(ps, set, &core_symb_to_predcomps, 1, NULL, NULL);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -3977,10 +4047,11 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         }
 
         /* Search the first right token.*/
+        int num_scan_cspcs = 0;
         while(ps->tok_i < ps->input_len)
         {
-            core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (core_symb_to_predcomps != NULL)
+            num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
+            if (num_scan_cspcs > 0)
                 break;
 
             if (ps->run.debug)
@@ -4031,7 +4102,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
         {
             NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
         }
-        complete_and_predict_new_state_set(ps, ps->new_set, core_symb_to_predcomps, NULL, NEXT_TERMINAL);
+        complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
         ps->state_sets[++ps->state_set_k] = ps->new_set;
 
         if (ps->run.debug)
@@ -4077,8 +4148,8 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
 
                 push_recovery_state(ps, state.last_original_state_set_el, cost);
             }
-            core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, ps->input[ps->tok_i].symb);
-            if (core_symb_to_predcomps == NULL)
+            int num_scan_cspcs = find_scan_cspcs(ps, ps->new_core, ps->input[ps->tok_i].symb);
+            if (num_scan_cspcs == 0)
             {
                 break;
             }
@@ -4087,7 +4158,7 @@ static bool error_recovery(YaepParseState *ps, int *start, int *stop)
             {
                 NEXT_TERMINAL = ps->input[ps->tok_i + 1].symb;
             }
-            complete_and_predict_new_state_set(ps, ps->new_set, core_symb_to_predcomps, NULL, NEXT_TERMINAL);
+            complete_and_predict_new_state_set(ps, ps->new_set, ps->scan_cspcs, num_scan_cspcs, ps->input[ps->tok_i].symb, NEXT_TERMINAL);
             ps->state_sets[++ps->state_set_k] = ps->new_set;
         }
         if (num_matched_input >= ps->run.grammar->recovery_token_matches || ps->tok_i >= ps->input_len)

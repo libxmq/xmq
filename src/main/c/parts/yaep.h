@@ -305,7 +305,11 @@ extern const char *yaep_error_message(YaepGrammar *g);
    called before function read_rule.  The function should return the
    name and the code of the next terminal.  If all terminals have been
    read the function returns NULL.  The return code should be
-   nonnegative.
+   nonnegative.  If *IS_CLASS is set the terminal is a class terminal,
+   eg the ixml charset [L], that is never an input token: a rule that
+   refers to it is scanned when the input terminal is a member, which
+   CLASS_HAS_CODE (the class name and the code of a terminal) decides.
+   CLASS_HAS_CODE can be NULL when there are no class terminals.
 
    READ_RULE is function called to read the next rule.  This function
    is called after function read_terminal.  The function should return
@@ -333,7 +337,8 @@ extern int yaep_read_grammar(YaepParseRun *ps,
                              int strict_p,
                              const char *(*read_terminal) (YaepParseRun *pr,
                                                            YaepGrammar *g,
-                                                           int *code),
+                                                           int *code,
+                                                           bool *is_class),
                              const char *(*read_rule) (YaepParseRun *pr,
                                                        YaepGrammar *g,
                                                        const char ***rhs,
@@ -342,7 +347,11 @@ extern int yaep_read_grammar(YaepParseRun *ps,
                                                        int **transl,
                                                        char *mark,
                                                        char **marks,
-                                                       const char ***aliases));
+                                                       const char ***aliases),
+                             bool (*class_has_code) (YaepParseRun *pr,
+                                                     YaepGrammar *g,
+                                                     const char *class_name,
+                                                     int code));
 
 /* The following functions set up different parameters which affect
    parser work.  The functions return the previous parameter value.
@@ -421,6 +430,7 @@ typedef enum
 {
     YAEP_EXPECTED_TERMINAL,    // A terminal, code is its code.
     YAEP_EXPECTED_NONTERMINAL, // A nonterminal.
+    YAEP_EXPECTED_CLASS,       // A class terminal, eg an ixml charset.
     YAEP_EXPECTED_END          // The end of the input.
 } YaepExpectedKind;
 

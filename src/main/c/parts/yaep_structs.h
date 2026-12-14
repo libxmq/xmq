@@ -200,6 +200,9 @@ struct YaepGrammar
     /* The following terminal sets used for this grammar. */
     YaepTerminalSetStorage *term_sets_ptr;
 
+    /* The most classes an input terminal is a member of, see set_terminal_classes. */
+    int max_terminal_classes;
+
     /* Allocator. */
     YaepAllocator *alloc;
 
@@ -233,6 +236,17 @@ struct YaepSymbol
                starts with 100 and ends with 129,then the term_ids goes from 0 to 29.
                The term_ids are used for picking the bit in the bit arrays. */
             int term_id;
+            /* A class terminal stands for a set of terminals, eg the ixml charset [L] for
+               every letter. A rule refers to it like any terminal, and it is scanned when
+               the input terminal is a member, so the items of [L] are the same whatever
+               letter is read. A class is never an input token. */
+            bool is_class;
+            /* The classes this terminal is a member of, see yaep_read_grammar. */
+            YaepSymbol **classes;
+            int num_classes;
+            /* The terminal itself and its classes, as a bitset of term_ids, for testing
+               the terminal against a lookahead or FIRST set that can contain classes. */
+            terminal_bitset_t *match;
         } terminal;
         struct
         {
@@ -684,6 +698,9 @@ typedef struct
     long long not_checks;
     // Lookups of the core+symbol vectors of predictions and completions, and hits.
     long long cspc_lookups, cspc_hits;
+    // Scans of an input terminal through one of its classes (eg [L] for a letter): the
+    // vectors looked up and the vectors found.
+    long long class_lookups, class_hits;
     // All dotted rules of the sets over all positions, the largest set and where it is.
     long long all_dotted_rules, all_started_dotted_rules;
     int max_set_dotted_rules, max_set_position;
@@ -945,6 +962,11 @@ struct YaepParseState
     /* +stats prints the statistics of every parse on stderr. */
     bool use_stats;
     YaepEarleyStats stats;
+
+    /* The core+symbol vectors scanned for the current token: its own and those of its
+       classes, see perform_parse. Room for 1 + the most classes of a terminal. */
+    YaepCoreSymbToPredComps **scan_cspcs;
+    int scan_cspcs_size;
 
     /* The following vlo is error recovery states stack.  The stack
        contains error recovery state which should be investigated to find

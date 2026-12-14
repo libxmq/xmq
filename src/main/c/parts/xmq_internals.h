@@ -155,9 +155,9 @@ struct XMQDoc
 
     // For now these references are here. I am not quite sure where to put them in the future.
     // The IXML grammar can be parsed, but not actually turned into a yaep grammar until
-    // we have seen the content to be parsed, since we want to shrink the charset membership tests to a minimum.
-    // I.e. if the content only contains a:s and b:s (eg 'abbabbabaaab') then the charset test
-    // ['a'-'z'] shrinks down to ['a';'b']
+    // we have seen the content to be parsed, since yaep needs a terminal for every character
+    // of the content. I.e. if the content only contains a:s and b:s (eg 'abbabbabaaab') then the
+    // terminals are a and b (and those of the grammar), members of the class terminal ['a'-'z'].
     YaepParseRun *yaep_parse_run_; // The currently executing parse variables.
     YaepGrammar *yaep_grammar_; // The yaep grammar to be used by the run.
     XMQParseState *xmq_parse_state_; // The parse state used to parse the ixml grammar.
@@ -434,6 +434,8 @@ struct XMQParseState
     int *yaep_tmp_transl_;
     HashMapIterator *yaep_i_;
     size_t yaep_j_;
+    // The next nonterminal to look at for a charset, given to yaep as a class terminal.
+    size_t yaep_k_;
 
     // When debugging parsing of ixml, track indentation of depth here.
     int depth;

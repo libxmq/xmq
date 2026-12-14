@@ -48,10 +48,10 @@
     The next char is B (0x2) is the bit 0x2 set in 0x5? No, it isn't then we avoid adding the
     rule to the predictions.
 
-    This means that an ixml charset rule such as ~['A'] with the possible child rules 'B' and 'C'.
-    will get a single lookahead terminal bitset 0x6 and the test wether a charset is applicable
-    also becomes a single bit test. I.e. even if there are a lot of child rules (one for each possible char)
-    the actual prediction is fast, a single bit test.
+    An ixml charset such as ~['A'] is a class terminal with its own bit, so a lookahead
+    bitset can contain classes. Each input terminal has a match bitset with its own bit and
+    the bits of its classes (B and C are members of ~['A']), and the test becomes: does the
+    lookahead bitset have a bit in common with the match bitset of the next terminal?
 */
 
 #ifndef YAEP_TERMINAL_BITSET_H
@@ -81,6 +81,7 @@ bool terminal_bitset_up(YaepParseState *ps, terminal_bitset_t *set, int num);
 bool terminal_bitset_down(YaepParseState *ps, terminal_bitset_t *set, int num);
 /* Return true if terminal with number NUM is in SET. */
 int terminal_bitset_test(YaepParseState *ps, terminal_bitset_t *set, int num);
+bool terminal_bitset_intersects(YaepParseState *ps, terminal_bitset_t *set, terminal_bitset_t *op);
 /* The following function inserts terminal SET into the table and
    returns its number.  If the set is already in table it returns -its
    number - 1(which is always negative).  Don't set after

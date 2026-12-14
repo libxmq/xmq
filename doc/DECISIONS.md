@@ -575,3 +575,8 @@ xml-hilit, json/yaml: none); texts parsed by ixml and the search fields get only
 The goto hits 19-23% on c.ixml and ixml.ixml (0-2% with long tokens), but saves no clear time
 (within 4%, scripts/yaep_speed_test.sh), while its cache takes a third of the parser memory
 (40% on a long token). XMQ_EARLEY_SETTINGS=+goto turns it on.
+
+## D115 2026-12-14 An ixml charset is a class terminal of yaep
+
+It replaces the rewrite into one rule per input character, so cores no longer split per
+character. A scan moves the items waiting for the character and for each class it belongs to.

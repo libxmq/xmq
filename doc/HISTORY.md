@@ -428,3 +428,8 @@ run_fuzz_clang_ixml and ixmlparse); the crashes, hangs and leaks they found are 
 XMQ_EARLEY_SETTINGS turns optimizations of the C Earley parser on or off to measure them:
 cores (shared state set cores, default on), goto (jump to a cached set, default off) and
 lookahead (the bitset filter, default off); +stats prints the statistics of every parse.
+
+## 2026-12-14: ixml charsets are class terminals of yaep
+
+A charset was rewritten into one rule per input character, which split the state set cores
+per character. As one terminal (D115), java.ixml parses with half the cores, sets and memory.

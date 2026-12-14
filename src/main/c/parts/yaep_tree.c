@@ -472,7 +472,8 @@ static void loop_stack(YaepTreeNode **result,
                     ps->n_parse_term_nodes++;
                     node = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
                     node->type = YAEP_TERM;
-                    node->val.terminal.code = symb->u.terminal.code;
+                    // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
+                    node->val.terminal.code = symb->u.terminal.is_class ? ps->input[state_set_k].symb->u.terminal.code : symb->u.terminal.code;
                     // Copy the ixml mark from the rhs position on to the terminal.
                     node->val.terminal.mark = rule->marks ? rule->marks[pos_j] : 0;
                     // Copy any attr from input token to parsed terminal.
