@@ -1,4 +1,4 @@
-{ v1b Find the syntax elements of an ixml grammar, for syntax highlighting.
+{ v1c Find the syntax elements of an ixml grammar, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Every character of the grammar is kept, so the text of the parse is the grammar. The
@@ -7,8 +7,8 @@
 
     function   the name of a rule where it is defined, and its alias name>alias
     name       a reference to a rule, and its alias
-    keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
-               and ixml version
+    keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
+               the not operator !, %error, and ixml version
     string     a string "abc" or 'abc'
     char       a character set [...] or ~[...], and an encoded character #a
     constant   a unicode class inside a character set, eg L or Nd
@@ -23,8 +23,8 @@
   separated by their dots.
 
   It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-  rule), costs =< and =<<, the not operator !factor and %error. Render it with
-  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
+  %error. Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
     xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
     xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text }
@@ -51,12 +51,13 @@ ixmlkw = 'ixml'.
 versionkw = 'version'.
 
 -rule = (mark>keyword, s)?, rulename>function, s, (gt>punct, s, rulename>function, s)?,
-        defsep>punct, cost>keyword?, s, -alts, dot>punct.
+        defsep>punct, (cost>keyword | ambiguity>keyword)?, s, -alts, dot>punct.
 mark = ['@^-'].
 rulename = -name.
 gt = '>'.
 defsep = ['=:'].
 cost = '<'+.
+ambiguity = '*'.
 dot = '.'.
 
 -alts = -alt++(altsep>punct, s).

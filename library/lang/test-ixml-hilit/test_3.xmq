@@ -1,0 +1,45 @@
+ixml {
+    keyword  = -
+    function = item
+    ' '
+    punct   = '='
+    keyword = *
+    ' '
+    name = decl
+    ' '
+    punct = |
+    ' '
+    name  = stmt
+    punct = .
+    &#10;
+    function = decl
+    ' '
+    punct   = :
+    keyword = *
+    ' '
+    name  = id
+    punct = ,
+    ' '
+    string = '"*"'
+    punct  = *
+    punct  = ,
+    ' '
+    name  = id
+    punct = .
+    &#10;
+    function = stmt
+    ' '
+    punct   = '='
+    keyword = '<<'
+    ' '
+    name  = id
+    punct = .
+    &#10;
+    function = id
+    punct    = '='
+    keyword  = *
+    char     = '["a"-"z"]'
+    punct    = +
+    punct    = .
+    &#10;
+}

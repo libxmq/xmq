@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-15T12:30:48Z)
+library(created = 2026-12-15T20:41:58Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -2415,10 +2415,10 @@ library(created = 2026-12-15T12:30:48Z)
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/ixml-hilit.ixml
-         size        = 4458
-         sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
-         mtime       = 2026-12-12T21:33:10Z
-         version     = 1b
+         size        = 4557
+         sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
+         mtime       = 2026-12-15T20:41:58Z
+         version     = 1c
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2429,8 +2429,8 @@ library(created = 2026-12-15T12:30:48Z)
 
                             function   the name of a rule where it is defined, and its alias name>alias
                             name       a reference to a rule, and its alias
-                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
-                                       and ixml version
+                            keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
+                                       the not operator !, %error, and ixml version
                             string     a string "abc" or 'abc'
                             char       a character set [...] or ~[...], and an encoded character #a
                             constant   a unicode class inside a character set, eg L or Nd
@@ -2445,16 +2445,16 @@ library(created = 2026-12-15T12:30:48Z)
                           separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
-                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
+                          %error. Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/ixml-hilit_v1.ixml
-         size        = 4458
-         sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
-         mtime       = 2026-12-12T21:33:10Z
-         version     = 1b
+         size        = 4557
+         sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
+         mtime       = 2026-12-15T20:41:58Z
+         version     = 1c
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2465,8 +2465,8 @@ library(created = 2026-12-15T12:30:48Z)
 
                             function   the name of a rule where it is defined, and its alias name>alias
                             name       a reference to a rule, and its alias
-                            keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
-                                       and ixml version
+                            keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
+                                       the not operator !, %error, and ixml version
                             string     a string "abc" or 'abc'
                             char       a character set [...] or ~[...], and an encoded character #a
                             constant   a unicode class inside a character set, eg L or Nd
@@ -2481,8 +2481,8 @@ library(created = 2026-12-15T12:30:48Z)
                           separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-                          rule), costs =< and =<<, the not operator !factor and %error. Render it with
-                          lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
+                          %error. Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
@@ -2551,6 +2551,42 @@ library(created = 2026-12-15T12:30:48Z)
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
                           rule), costs =< and =<<, the not operator !factor and %error. Render it with
                           lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+                            xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
+    file(path        = lang/ixml-hilit_v1c.ixml
+         size        = 4557
+         sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
+         mtime       = 2026-12-15T20:41:58Z
+         version     = 1c
+         summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
+         description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          Every character of the grammar is kept, so the text of the parse is the grammar. The
+                          whitespace is plain text, the rest is marked up with the shared names of the
+                          highlighting grammars:
+
+                            function   the name of a rule where it is defined, and its alias name>alias
+                            name       a reference to a rule, and its alias
+                            keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
+                                       the not operator !, %error, and ixml version
+                            string     a string "abc" or 'abc'
+                            char       a character set [...] or ~[...], and an encoded character #a
+                            constant   a unicode class inside a character set, eg L or Nd
+                            escape     an insertion +"text" or +#a
+                            comment    a comment { ... }, comments nest
+                            punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
+                            error      text that is not a rule, up to the next dot (or the end), eg a rule
+                                       that is still being written, and a comment that is not closed
+
+                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          while it is edited. A part that is not a rule costs more than a rule, the parts are
+                          separated by their dots.
+
+                          It covers the ixml specification and the xmq extensions: renames name>alias (also of a
+                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
+                          %error. Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')

@@ -1,0 +1,4 @@
+-item =* decl | stmt.
+decl :* id, "*"*, id.
+stmt =<< id.
+id=*["a"-"z"]+.
