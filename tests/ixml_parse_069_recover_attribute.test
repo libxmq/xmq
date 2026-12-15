@@ -7,14 +7,14 @@ INPUT
 a=1;b=x2;c=3;
 OUTPUT
 prog(ixml:state = recovered
+     xmlns:xmq  = https://libxmq.org/ns
      xmlns:ixml = http://invisiblexml.org/NS)
 {
     stmt {
         name = a
         num  = 1
     }
-    stmt(xmq:error = b=x2
-         xmlns:xmq = https://libxmq.org/ns)
+    stmt(xmq:error = b=x2)
     stmt {
         name = c
         num  = 3

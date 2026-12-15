@@ -129,11 +129,9 @@ public final class XmlWriter
      * ixml_generate_error_node in C. */
     private static void writeError(Tree node, XmlElement parent, char mark, int depth) throws DynamicError
     {
-        XmlNs ns = parent.searchNs("xmq");
-        if (ns != null && !IXMLGrammar.ERROR_NS.equals(ns.uri())) ns = null;
         if (mark == '@')
         {
-            if (ns == null) ns = parent.declareNs("xmq", IXMLGrammar.ERROR_NS);
+            XmlNs ns = errorNs(parent);
             if (parent.attributeByFullName("xmq:error") != null)
             {
                 throw new DynamicError("dynamic error D02: the attribute xmq:error occurs more than once on an element");
@@ -149,9 +147,19 @@ public final class XmlWriter
         }
         XmlElement element = new XmlElement("error");
         parent.appendRaw(element);
-        if (ns == null) ns = element.declareNs("xmq", IXMLGrammar.ERROR_NS);
-        element.setNs(ns);
+        element.setNs(errorNs(element));
         writeChildren(node, element, null, depth + 1);
+    }
+
+    /** The xmq namespace for the element, declared once on the root element (the child of the
+     * holder), like NS_ANCESTOR in C. */
+    private static XmlNs errorNs(XmlElement element)
+    {
+        XmlNs ns = element.searchNs("xmq");
+        if (ns != null && IXMLGrammar.ERROR_NS.equals(ns.uri())) return ns;
+        XmlElement top = element;
+        while (top.parent() instanceof XmlElement p && p.parent() != null) top = p;
+        return top.declareNs("xmq", IXMLGrammar.ERROR_NS);
     }
 
     private static void writeChildren(Tree node, XmlElement parent, StringBuilder attribute, int depth) throws DynamicError

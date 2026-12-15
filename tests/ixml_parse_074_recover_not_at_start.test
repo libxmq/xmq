@@ -7,13 +7,14 @@ INPUT
 int x "
 OUTPUT
 s(ixml:state = recovered
+  xmlns:xmq  = https://libxmq.org/ns
   xmlns:ixml = http://invisiblexml.org/NS)
 {
     kw = int
     ' '
     name = x
     ' '
-    xmq:error(xmlns:xmq = https://libxmq.org/ns) = '"'
+    xmq:error = '"'
 }
 END
 ARGS=--ixml-recover

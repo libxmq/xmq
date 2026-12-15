@@ -5,11 +5,12 @@ INPUT
 ab 12 cd
 OUTPUT
 s(ixml:state = recovered
+  xmlns:xmq  = https://libxmq.org/ns
   xmlns:ixml = http://invisiblexml.org/NS)
 {
     w = ab
     ' '
-    xmq:error(xmlns:xmq = https://libxmq.org/ns) = 12
+    xmq:error = 12
     ' '
     w = cd
 }

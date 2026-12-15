@@ -7039,8 +7039,6 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
             ixml_dynamic_error("D05", "the attribute xmq:error is not inside an element");
             return;
         }
-        XmlNs *ns = xml_ns_lookup_href(node, IXML_ERROR_NS);
-        if (!ns) ns = xml_ns_declare(node, "xmq", IXML_ERROR_NS);
         if (xml_node_get_attr(node, "error", IXML_ERROR_NS))
         {
             ixml_dynamic_error("D02", "the attribute xmq:error occurs more than once on an element");
@@ -7049,7 +7047,8 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
         MemBuffer *mb = new_membuffer();
         collect_text(n, mb);
         membuffer_append_null(mb);
-        xml_node_set_attr(node, "error", ns, mb->buffer_);
+        // The namespace is declared once, on the root element.
+        xml_node_set_attr_xmqns(node, "error", mb->buffer_, NS_ANCESTOR("{xmq}" IXML_ERROR_NS), NULL);
         free_membuffer_and_free_content(mb);
         return;
     }
@@ -7061,9 +7060,8 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
     ixml_element_depth_++;
     XMQNode *new_node = xml_node_new_element(doc, "error", NULL);
     ixml_add_node(doc, work, node, new_node);
-    XmlNs *ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
-    if (!ns) ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
-    xml_node_set_ns(new_node, ns);
+    // The namespace is declared once, on the root element.
+    xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
 
     dom_work_push(work, NULL, NULL, NULL, 0, 0, true);
     size_t from = work->size;
@@ -7194,9 +7192,8 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
         {
             xml_node_add_child(node, new_node);
         }
-        XmlNs *ambiguous_ns = node ? xml_ns_lookup_href(node, IXML_ERROR_NS) : NULL;
-        if (!ambiguous_ns) ambiguous_ns = xml_ns_declare(new_node, "xmq", IXML_ERROR_NS);
-        xml_node_set_ns(new_node, ambiguous_ns);
+        // The namespace is declared once, on the root element.
+        xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
 
         YaepTreeNode *alt = n;
 
