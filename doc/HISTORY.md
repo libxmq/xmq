@@ -462,3 +462,8 @@ operators saw every set as the start set and c.ixml crashed; it also cost 14% mo
 ## 2026-12-14: yaep without the goto cache
 
 The goto cache and the `+goto` setting are gone (D119), in C and in the Java settings check.
+
+## 2026-12-15: yaep tree builder in small functions
+
+The 500 line `loop_stack` is now `YaepTreeBuilder` with `run_builder`, `finish_state`, `step_terminal`
+and `step_nonterminal` split into small helpers; trees, traces and speed are unchanged.
