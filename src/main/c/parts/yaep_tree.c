@@ -297,6 +297,68 @@ static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int
     return found ? dotted_rule : NULL;
 }
 
+/* The debug lines of the tree builder (--debug). */
+static void debug_tree_rule(YaepParseState *ps, const char *key, MemBuffer *mb, YaepRule *rule)
+{
+    print_rule(mb, ps, rule);
+    debug_mb(key, mb);
+    free_membuffer_and_free_content(mb);
+}
+
+static void debug_adding(YaepParseState *ps, YaepParseTreeBuildState *state)
+{
+    if (!ps->run.debug) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "adding (d%d,%d-%d) ", state->dotted_rule->id, state->from_i, state->state_set_k);
+    debug_tree_rule(ps, "ixml.bt.step=", mb, state->rule);
+}
+
+static void debug_push(YaepParseState *ps, YaepParseTreeBuildState *state)
+{
+    if (!ps->run.debug || state->dot_j != state->rule->rhs_len) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "push (s%d,d%d) [%d-%d]    ", state->state_set_k, state->dotted_rule->id, state->from_i, state->state_set_k);
+    debug_tree_rule(ps, "ixml.bt.info=", mb, state->rule);
+}
+
+static void debug_pop(YaepParseState *ps, YaepParseTreeBuildState *state)
+{
+    if (!ps->run.debug) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "pop ");
+    debug_tree_rule(ps, "ixml.bt.info=", mb, state->rule);
+}
+
+static void debug_add_origin(YaepParseState *ps, int from_i, YaepParseTreeBuildState *state)
+{
+    if (!ps->run.debug) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "* (f%d,d%d) add1 modified dotted_rule=", from_i, state->dotted_rule->id);
+    print_rule_with_dot(mb, ps, state->rule, state->dot_j);
+    membuffer_printf(mb, " state->from_i=%d", state->from_i);
+    debug_mb("ixml.bt.c=", mb);
+    free_membuffer_and_free_content(mb);
+}
+
+static void debug_found_translation(YaepParseState *ps, int state_set_k, YaepDottedRule *dotted_rule, int from_i)
+{
+    if (!ps->run.debug) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "* found prev. translation: state_set_k = %d, dotted_rule = ", state_set_k);
+    print_dotted_rule(mb, ps, -1, dotted_rule, -1, -1);
+    membuffer_printf(mb, ", %d\n", from_i);
+    debug_mb("ixml.bt.info=", mb);
+    free_membuffer_and_free_content(mb);
+}
+
+static void debug_add_passthrough(YaepParseState *ps, int state_set_k, int from_i, YaepRule *rule)
+{
+    if (!ps->run.debug) return;
+    MemBuffer *mb = new_membuffer();
+    membuffer_printf(mb, "* add3   state_set_k=%d   dotted_rule_from_i=%d    ", state_set_k, from_i);
+    debug_tree_rule(ps, "ixml.bt.info=", mb, rule);
+}
+
 /* Returns true if a state on the build stack processes the rule over from_i..to_i,
    ie choosing the rule again would go round a loop of the grammar. */
 static bool rule_on_build_stack(vlo_t *stack, YaepRule *rule, int from_i, int to_i)
@@ -310,551 +372,624 @@ static bool rule_on_build_stack(vlo_t *stack, YaepRule *rule, int from_i, int to
     return false;
 }
 
-static void loop_stack(YaepTreeNode **result,
-                       int n_candidates,
-                       YaepParseState *ps,
-                       YaepTreeNode *empty_node,
-                       YaepStateSet *set,
-                       YaepDottedRule *dotted_rule,
-                       bool *ambiguous_p)
+/* The tree builder works top-down from the start rule. A state is a rule over a span of the
+   input with a dot that moves from the end of the rule to its start: each step looks at the
+   symbol before the dot, a terminal is placed directly, a nonterminal pushes a state for each
+   candidate rule that matched it there. The current state is always the top of the stack. */
+typedef struct
 {
+    YaepParseState *ps;
+    // The states being built, YaepParseTreeBuildState*.
+    vlo_t stack;
+    // The states of the current nonterminal step, one per origin of the candidates (all parses).
+    vlo_t orig_states;
+    // The terminal node of every input position, shared by the parses (all parses).
+    YaepTreeNode **term_nodes;
+    YaepTreeNode *empty_node;
+    bool *ambiguous_p;
+    // The root state and node, the result tree is the only child of the root node.
     YaepParseTreeBuildState root_state;
     YaepTreeNode root_anode;
+} YaepTreeBuilder;
 
-    vlo_t stack, orig_states;
+/* A rule that matched the nonterminal before the dot, and its origin. */
+typedef struct
+{
+    YaepDottedRule *dotted_rule;
+    int from_i;
+} YaepTreeCandidate;
 
-    YaepTreeNode **term_node_array = NULL;
+/* Walks the completions of a nonterminal that are candidates for the current step. */
+typedef struct
+{
+    YaepStateSet *set;
+    YaepCoreSymbToPredComps *cspc;
+    // The end and the origin of the state when the step started.
+    int k, from_i;
+    int i;
+    int best_empty;
+} YaepCandidateIterator;
 
-    VLO_CREATE(stack, ps->run.grammar->alloc, 10000);
+/* Are all parses kept (with ALT nodes) at this state, or only the first one? */
+static bool keep_all_parses(YaepTreeBuilder *tb, YaepParseTreeBuildState *state)
+{
+    (void)state;
+    return !tb->ps->run.grammar->one_parse_p;
+}
 
+static YaepParseTreeBuildState *top_state(YaepTreeBuilder *tb)
+{
+    return ((YaepParseTreeBuildState**)VLO_BOUND(tb->stack))[-1];
+}
+
+static bool stack_empty(YaepTreeBuilder *tb)
+{
+    return VLO_LENGTH(tb->stack) == 0;
+}
+
+/* Push a new (uninitialized) state, it becomes the current state. */
+static YaepParseTreeBuildState *push_state(YaepTreeBuilder *tb)
+{
+    YaepParseTreeBuildState *state = parse_state_alloc(tb->ps);
+    VLO_EXPAND(tb->stack, sizeof(YaepParseTreeBuildState*));
+    ((YaepParseTreeBuildState**)VLO_BOUND(tb->stack))[-1] = state;
+    return state;
+}
+
+/* Pop and free the current state. */
+static void pop_state(YaepTreeBuilder *tb)
+{
+    YaepParseTreeBuildState *state = top_state(tb);
+    VLO_SHORTEN(tb->stack, sizeof(YaepParseTreeBuildState*));
+    parse_state_free(tb->ps, state);
+}
+
+/* Push the state of a candidate rule over from_i..state_set_k, with the dot at the end. */
+static YaepParseTreeBuildState *push_rule_state(YaepTreeBuilder *tb, YaepTreeCandidate *cand, int state_set_k)
+{
+    YaepParseTreeBuildState *state = push_state(tb);
+    state->rule = cand->dotted_rule->rule;
+    state->dotted_rule = cand->dotted_rule;
+    state->dot_j = cand->dotted_rule->dot_j;
+    state->from_i = cand->from_i;
+    state->state_set_k = state_set_k;
+    state->to_i = state_set_k;
+    return state;
+}
+
+/* The place of the translation of the symbol at rhs_offset of the rule of the state. A state
+   without a node of its own (a rule without an abstract node) places it in its parent. */
+static YaepTreeNode **child_place(YaepParseTreeBuildState *state, int rhs_offset)
+{
+    if (state->anode != NULL) return state->anode->val.anode.children + rhs_offset;
+    return state->parent_anode_state->anode->val.anode.children + state->parent_rhs_offset;
+}
+
+/* Does the symbol at rhs_offset of the rule of the state get a translation? */
+static bool wants_translation(YaepParseTreeBuildState *state, int rhs_offset)
+{
+    return state->parent_anode_state->anode != NULL && rhs_offset >= 0;
+}
+
+static void place_empty(YaepTreeBuilder *tb, YaepTreeNode **place)
+{
+    place_translation(tb->ps, place, tb->empty_node);
+    tb->empty_node->val.nil.used = 1;
+}
+
+static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *empty_node, bool *ambiguous_p)
+{
+    tb->ps = ps;
+    tb->empty_node = empty_node;
+    tb->ambiguous_p = ambiguous_p;
+    tb->term_nodes = NULL;
+    VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
     if (!ps->run.grammar->one_parse_p)
     {
-        /* We need this array to reuse terminal nodes when building a parse tree with ALT nodes.
-           I.e. a tree with multiple possible parses. */
-        size_t term_node_array_size = ps->input_len * sizeof(YaepTreeNode*);
-        term_node_array = (YaepTreeNode**)yaep_malloc(ps->run.grammar->alloc, term_node_array_size);
-        memset(term_node_array, 0, term_node_array_size);
-        /* The following is used to check necessity to create current state with different state_set_k. */
-        VLO_CREATE(orig_states, ps->run.grammar->alloc, 0);
+        // The terminal nodes are shared by the parses.
+        size_t size = ps->input_len * sizeof(YaepTreeNode*);
+        tb->term_nodes = (YaepTreeNode**)yaep_malloc(ps->run.grammar->alloc, size);
+        memset(tb->term_nodes, 0, size);
+        VLO_CREATE(tb->orig_states, ps->run.grammar->alloc, 0);
     }
+}
 
+static void builder_free(YaepTreeBuilder *tb)
+{
+    VLO_DELETE(tb->stack);
+    if (!tb->ps->run.grammar->one_parse_p)
+    {
+        VLO_DELETE(tb->orig_states);
+        yaep_free(tb->ps->run.grammar->alloc, tb->term_nodes);
+    }
+}
+
+/* Push the state of the start rule, its translation becomes *result. */
+static void push_start_state(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDottedRule *dotted_rule)
+{
+    YaepParseState *ps = tb->ps;
     // The root abstract node points to the result tree pointer.
-    root_anode.val.anode.children = result;
-    // The root state pointsto the root abstract node.
-    root_state.anode = &root_anode;
-    root_state.trace_step = 0;
+    tb->root_anode.val.anode.children = result;
+    // The root state points to the root abstract node.
+    tb->root_state.anode = &tb->root_anode;
+    tb->root_state.trace_step = 0;
     ps->trace_tree_steps = 0;
-
-    // Push a new state on the stack
-    YaepParseTreeBuildState *state = parse_state_alloc(ps);
-    VLO_EXPAND(stack, sizeof(YaepParseTreeBuildState*));
-    ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1] = state;
-
-    YaepRule *rule = state->rule = dotted_rule->rule;
-    state->dotted_rule = dotted_rule;
-    state->dot_j = dotted_rule->dot_j;
-    state->from_i = 0;
-    state->state_set_k = ps->state_set_k;
-    state->to_i = ps->state_set_k;
 
     // Again is state_set_k always == tok_i ????
     assert(ps->state_set_k == ps->tok_i);
 
-    state->parent_anode_state = &root_state;
+    YaepTreeCandidate start = { dotted_rule, 0 };
+    YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->state_set_k);
+    state->parent_anode_state = &tb->root_state;
     state->parent_rhs_offset = 0;
     state->anode = NULL;
 
     trace_tree_step(ps, state);
-    if (ps->run.debug)
-    {
-        // Log the starting node.
-        MemBuffer *mb = new_membuffer();
-	membuffer_printf(mb, "adding (d%d,%d-%d) ",
-                         state->dotted_rule->id,
-                         state->from_i,
-                         state->state_set_k);
-	print_rule(mb, ps, state->rule);
-        debug_mb("ixml.bt.step=", mb);
-        free_membuffer_and_free_content(mb);
-    }
+    debug_adding(ps, state);
+}
 
-    while (VLO_LENGTH(stack) != 0)
+/* All symbols of the rule of the state are done, pop it. */
+static void finish_state(YaepTreeBuilder *tb, YaepParseTreeBuildState *state)
+{
+    YaepRule *rule = state->rule;
+    YaepTreeNode *anode = state->anode;
+    YaepTreeNode *parent_anode = state->parent_anode_state->anode;
+    int parent_rhs_offset = state->parent_rhs_offset;
+
+    debug_pop(tb->ps, state);
+    pop_state(tb);
+
+    if (parent_anode != NULL && rule->trans_len == 0 && anode == NULL)
     {
-        if (ps->run.debug && state->dot_j == state->rule->rhs_len)
+        // The rule translates to nothing, the parent gets the empty node.
+        place_empty(tb, parent_anode->val.anode.children + parent_rhs_offset);
+    }
+    else if (anode != NULL)
+    {
+        /* Change NULLs into empty nodes.  We can not make it
+           the first time because when building several parses
+           the NULL means flag of absence of translations(see
+           function `place_translation'). */
+        for (int i = 0; i < rule->trans_len; i++)
         {
-            // top = (long) VLO_LENGTH(stack) / sizeof(YaepParseTreeBuildState*) - 1
-            MemBuffer *mb = new_membuffer();
-            membuffer_printf(mb, "push (s%d,d%d) [%d-%d]    ", state->state_set_k, state->dotted_rule->id, state->from_i, state->state_set_k);
-            print_rule(mb, ps, state->rule);
-            debug_mb("ixml.bt.info=", mb);
-            free_membuffer_and_free_content(mb);
+            if (anode->val.anode.children[i] == NULL)
+            {
+                anode->val.anode.children[i] = tb->empty_node;
+                tb->empty_node->val.nil.used = 1;
+            }
         }
+    }
+}
+
+/* The terminal node for the input at position k, matched by symb at pos_j of rule. */
+static YaepTreeNode *term_node(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, YaepSymbol *symb, YaepRule *rule, int pos_j, int k)
+{
+    YaepParseState *ps = tb->ps;
+    char mark = rule->marks ? rule->marks[pos_j] : 0;
+    YaepTreeNode *node;
+    if (keep_all_parses(tb, state) && (node = tb->term_nodes[k]) != NULL && node->val.terminal.mark == mark)
+    {
+        // Reuse the existing terminal node, it has the same ixml mark. A rule that
+        // deletes the terminal (-'x') and a rule that keeps it can both use the same
+        // input position, eg alternatives with different costs, then they need
+        // different nodes, otherwise the chosen tree can lose (or get) the text.
+        return node;
+    }
+    ps->n_parse_term_nodes++;
+    node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
+    node->type = YAEP_TERM;
+    // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
+    node->val.terminal.code = symb->u.terminal.is_class ? ps->input[k].symb->u.terminal.code : symb->u.terminal.code;
+    // Copy the ixml mark from the rhs position on to the terminal.
+    node->val.terminal.mark = mark;
+    // Copy any attr from input token to parsed terminal.
+    node->val.terminal.attr = ps->input[k].attr;
+    if (keep_all_parses(tb, state) && tb->term_nodes[k] == NULL)
+    {
+        tb->term_nodes[k] = node;
+    }
+    return node;
+}
+
+/* The symbol before the dot is a terminal: it matched the input just before state_set_k. */
+static void step_terminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb)
+{
+    // The input terminal is symb, or a member of symb when symb is a class.
+    int k = state->state_set_k - 1;
+    int rhs_offset = state->rule->order[pos_j];
+    if (wants_translation(state, rhs_offset))
+    {
+        YaepTreeNode *node = term_node(tb, state, symb, state->rule, pos_j, k);
+        place_translation(tb->ps, child_place(state, rhs_offset), node);
+    }
+    if (pos_j != 0)
+    {
+        state->state_set_k = k;
+    }
+}
+
+/* A nonterminal on a loop, eg A: B. B: A; ., can go round the loop over the empty
+   input. Then the rule that derives the empty input in the fewest steps is used,
+   it can not lead back (a greedy choice could lead into a loop where every rule is
+   already being built). The parse is ambiguous anyway (loop_ambiguous_p), other
+   nonterminals keep the first candidate and the detection of ambiguity.
+   Returns the index of that completion, or -1. */
+static int best_empty_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb,
+                                YaepStateSet *set, YaepCoreSymbToPredComps *cspc)
+{
+    YaepParseState *ps = tb->ps;
+    int best_empty = -1;
+    if (!ps->run.grammar->loops_p || !symb->u.nonterminal.loop_p) return -1;
+
+    int best_height = INT_MAX;
+    for (int i = 0; i < cspc->completions.len; i++)
+    {
+        int from = 0;
+        YaepDottedRule *d = tree_candidate(ps, set, state->state_set_k, cspc, i, symb, state->rule, pos_j,
+                                           state->from_i, &from, false);
+        if (d == NULL || from != state->state_set_k) continue;
+        if (d->rule->empty_height < best_height)
+        {
+            best_height = d->rule->empty_height;
+            best_empty = i;
+        }
+    }
+    return best_empty;
+}
+
+/* The next candidate for the nonterminal symb at pos_j of the rule of the state. Returns
+   false when there are no more. */
+static bool next_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb,
+                           YaepCandidateIterator *it, YaepTreeCandidate *cand)
+{
+    YaepParseState *ps = tb->ps;
+    int k = it->k;
+    while (it->i < it->cspc->completions.len)
+    {
+        int i = it->i++;
+        int from_i;
+        YaepDottedRule *dotted_rule = tree_candidate(ps, it->set, k, it->cspc, i, symb, state->rule, pos_j,
+                                                     it->from_i, &from_i, true);
+        if (dotted_rule == NULL) continue;
+        if (it->best_empty >= 0 && from_i == k && i != it->best_empty)
+        {
+            // Over the empty input use the rule that derives it in the fewest steps.
+            continue;
+        }
+        if (dotted_rule->rule->lhs->u.nonterminal.loop_p)
+        {
+            // A nonterminal that can derive itself without consuming input: the
+            // input has infinitely many trees. Do not repeat a rule over the same
+            // input that is already being built, that is going round the loop.
+            if (rule_on_build_stack(&tb->stack, dotted_rule->rule, from_i, k)) continue;
+            ps->loop_ambiguous_p = true;
+        }
+        cand->dotted_rule = dotted_rule;
+        cand->from_i = from_i;
+        return true;
+    }
+    return false;
+}
+
+/* A further candidate was found for the same nonterminal: the parse is ambiguous here.
+   Returns true if the candidate is translated too (all parses are kept). */
+static bool report_ambiguity(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int n_candidates)
+{
+    debug("ixml.bt.info=", "n_candidates=%d -> ambiguous=true", n_candidates);
+    *tb->ambiguous_p = true;
+    return keep_all_parses(tb, state);
+}
+
+/* The state that continues with the symbols before the nonterminal when the candidate starts
+   at from_i. The first candidate moves the state itself to from_i. A later candidate with
+   another origin splits the input differently, it gets a copy of the state (and of its node),
+   with the same origin it shares the state of the earlier candidate. */
+static YaepParseTreeBuildState *state_for_origin(YaepTreeBuilder *tb, YaepParseTreeBuildState *orig_state,
+                                                 int rhs_offset, int from_i, int n_candidates)
+{
+    if (n_candidates == 0) return orig_state;
+    assert(keep_all_parses(tb, orig_state));
+    if (n_candidates == 1)
+    {
+        VLO_EXPAND(tb->orig_states, sizeof(YaepParseTreeBuildState*));
+        ((YaepParseTreeBuildState**)VLO_BOUND(tb->orig_states))[-1] = orig_state;
+    }
+    YaepParseTreeBuildState **states = (YaepParseTreeBuildState**)VLO_BEGIN(tb->orig_states);
+    for (int j = VLO_LENGTH(tb->orig_states) / sizeof(YaepParseTreeBuildState*) - 1; j >= 0; j--)
+    {
+        // [A -> x., n] & [A -> y., n]
+        if (states[j]->state_set_k == from_i) return states[j];
+    }
+    // [A -> x., n] & [A -> y., m] where n != m: a state of its own.
+    YaepParseTreeBuildState *state = push_state(tb);
+    *state = *orig_state;
+    state->state_set_k = from_i;
+    if (orig_state->anode != NULL)
+    {
+        YaepTreeNode *parent_anode = orig_state->parent_anode_state->anode;
+        state->anode = copy_anode(tb->ps, parent_anode->val.anode.children + orig_state->parent_rhs_offset,
+                                  orig_state->anode, orig_state->rule, rhs_offset);
+    }
+    VLO_EXPAND(tb->orig_states, sizeof(YaepParseTreeBuildState*));
+    ((YaepParseTreeBuildState**)VLO_BOUND(tb->orig_states))[-1] = state;
+    debug_add_origin(tb->ps, from_i, state);
+    return state;
+}
+
+/* The mark of the translation of child_rule at pos_j of rule: the mark of the rhs position
+   (-x ^x @x) overrides the mark of the rule. */
+static char anode_mark(YaepRule *rule, int pos_j, YaepRule *child_rule)
+{
+    if (rule->marks && rule->marks[pos_j]) return rule->marks[pos_j];
+    return child_rule->mark;
+}
+
+/* A new abstract node for the rule of the child state, placed at pos_j of rule. */
+static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *child, YaepParseTreeBuildState *table_state,
+                               YaepParseTreeBuildState *curr, YaepRule *rule, int pos_j, int rhs_offset)
+{
+    YaepParseState *ps = tb->ps;
+    YaepRule *child_rule = child->rule;
+    ps->n_parse_abstract_nodes++;
+    YaepTreeNode *node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    node->type = YAEP_ANODE;
+    child->anode = node;
+    if (table_state != NULL)
+    {
+        table_state->anode = node;
+    }
+    if (rule->aliases && rule->aliases[pos_j])
+    {
+        // IXML Use the rhs alias as name, e.g. @a>b.
+        // The tree owns its node names (they are freed with parse_free)
+        // so allocate a copy of the alias for this node.
+        const char *alias = rule->aliases[pos_j];
+        char *name = (char*)(*ps->run.parse_alloc)(strlen(alias) + 1);
+        strcpy(name, alias);
+        node->val.anode.name = name;
+    }
+    else
+    {
+        if (child_rule->caller_anode == NULL)
+        {
+            child_rule->caller_anode = (char*)(*ps->run.parse_alloc)(strlen(child_rule->anode) + 1);
+            strcpy(child_rule->caller_anode, child_rule->anode);
+        }
+        node->val.anode.name = child_rule->caller_anode;
+    }
+    node->val.anode.cost = child_rule->anode_cost;
+    node->val.anode.next_copy = NULL;
+    // IXML Copy the rule name mark to the generated abstract node, or the mark of the rhs position.
+    node->val.anode.mark = anode_mark(rule, pos_j, child_rule);
+    node->val.anode.children = (YaepTreeNode**)((char*)node + sizeof(YaepTreeNode));
+    for (int k = 0; k <= child_rule->trans_len; k++)
+    {
+        node->val.anode.children[k] = NULL;
+    }
+    if (curr->anode == NULL)
+    {
+        child->parent_anode_state = curr->parent_anode_state;
+        child->parent_rhs_offset = curr->parent_rhs_offset;
+    }
+    else
+    {
+        child->parent_anode_state = curr;
+        child->parent_rhs_offset = rhs_offset;
+    }
+    trace_tree_step(ps, child);
+    node->val.anode.trace_step = child->trace_step;
+    if (table_state != NULL)
+    {
+        table_state->trace_step = child->trace_step;
+    }
+    debug_adding(ps, child);
+    return node;
+}
+
+/* A copy of node with another mark (and name), sharing its children. */
+static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, YaepRule *child_rule, char mark, const char *name)
+{
+    YaepParseState *ps = tb->ps;
+    ps->n_parse_abstract_nodes++;
+    // Room for the children, they are copied when the tree is built.
+    YaepTreeNode *copy = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    *copy = *node; // Until then the children array is shared, it is filled in place.
+    copy->val.anode.next_copy = NULL;
+    if (ps->anode_copies_n == ps->anode_copies_cap)
+    {
+        ps->anode_copies_cap = ps->anode_copies_cap ? 2*ps->anode_copies_cap : 64;
+        ps->anode_copies = (YaepTreeNode**)realloc(ps->anode_copies, ps->anode_copies_cap * sizeof(YaepTreeNode*));
+        assert(ps->anode_copies);
+    }
+    ps->anode_copies[ps->anode_copies_n++] = copy;
+    copy->val.anode.mark = mark;
+    if (name && strcmp(node->val.anode.name, name))
+    {
+        char *n = (char*)(*ps->run.parse_alloc)(strlen(name) + 1);
+        strcpy(n, name);
+        copy->val.anode.name = n;
+    }
+    return copy;
+}
+
+/* The rule over this span has been translated before (it is in the sharing table). Returns
+   the node to place; the other copies of the translation are placed here as alternatives. */
+static YaepTreeNode *reuse_translation(YaepTreeBuilder *tb, YaepParseTreeBuildState *table_state, YaepRule *rule, int pos_j,
+                                       YaepTreeNode **place)
+{
+    YaepRule *child_rule = table_state->rule;
+    // The translation is shared by every parent that uses this rule over the
+    // same input, but the ixml mark (-x ^x @x) and the alias (x>y) belong to
+    // the parent's rhs position. When they differ from the node's, use a copy
+    // with the same children, otherwise eg a cheaper alternative that uses x
+    // gets the -x of a more expensive alternative that was built first.
+    char want_mark = anode_mark(rule, pos_j, child_rule);
+    const char *want_name = (rule->aliases && rule->aliases[pos_j]) ? rule->aliases[pos_j] : child_rule->caller_anode;
+    YaepTreeNode *node = NULL;
+    // The translation is the original node and its copies, one for each split
+    // of the input among the symbols of the rule, eg x* over 1;1; is both
+    // x(1;1;) and x(1;) x(1;). They are all alternatives here too, otherwise
+    // this parent only gets the first split, even if another one costs less.
+    for (YaepTreeNode *v = table_state->anode; v != NULL; v = v->val.anode.next_copy)
+    {
+        node = v;
+        if (node->val.anode.mark != want_mark ||
+            (want_name && node->val.anode.name && strcmp(node->val.anode.name, want_name)))
+        {
+            node = copy_for_mark(tb, node, child_rule, want_mark, want_name);
+        }
+        // The last one is placed by the caller, like a new translation.
+        if (v->val.anode.next_copy != NULL) place_translation(tb->ps, place, node);
+    }
+    return node;
+}
+
+/* The candidate rule has an abstract node: push its state and place its node, a new one, or the
+   one built before for the same rule over the same span (all parses). */
+static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *curr, YaepTreeCandidate *cand,
+                                     int pos_j, int rhs_offset, int k)
+{
+    YaepParseState *ps = tb->ps;
+    YaepRule *rule = curr->rule;
+    YaepParseTreeBuildState *child = push_rule_state(tb, cand, k);
+    YaepParseTreeBuildState *table_state = NULL;
+    bool new_p = true;
+    if (keep_all_parses(tb, curr))
+    {
+        table_state = parse_state_insert(ps, child, &new_p);
+    }
+    YaepTreeNode *node;
+    if (new_p)
+    {
+        node = new_anode(tb, child, table_state, curr, rule, pos_j, rhs_offset);
+    }
+    else
+    {
+        // We already have the translation. The state was pushed above, pop it before
+        // freeing it, otherwise the freed state (with rule overwritten by the free list)
+        // is processed.
+        pop_state(tb);
+        assert(table_state->anode != NULL);
+        node = reuse_translation(tb, table_state, rule, pos_j, child_place(curr, rhs_offset));
+        debug_found_translation(ps, k, cand->dotted_rule, cand->from_i);
+    }
+    place_translation(ps, child_place(curr, rhs_offset), node);
+}
+
+/* Translate one candidate for the nonterminal at pos_j of the rule of curr. */
+static void translate_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *curr, YaepTreeCandidate *cand,
+                                int pos_j, int rhs_offset, int k)
+{
+    YaepDottedRule *dotted_rule = cand->dotted_rule;
+    if (dotted_rule->rule->anode != NULL)
+    {
+        translate_node_candidate(tb, curr, cand, pos_j, rhs_offset, k);
+    }
+    else if (dotted_rule->dot_j != 0)
+    {
+        // A rule without an abstract node passes the translation of its symbols to the node
+        // of the parent. Add a state to get them.
+        YaepParseTreeBuildState *child = push_rule_state(tb, cand, k);
+        child->parent_anode_state = curr->anode == NULL ? curr->parent_anode_state : curr;
+        assert(child->parent_anode_state);
+        child->parent_rhs_offset = curr->anode == NULL ? curr->parent_rhs_offset : rhs_offset;
+        child->anode = NULL;
+        debug_add_passthrough(tb->ps, k, cand->from_i, dotted_rule->rule);
+    }
+    else
+    {
+        // An empty rule produces no abstract node, place the empty node.
+        place_empty(tb, child_place(curr, rhs_offset));
+    }
+}
+
+/* The symbol before the dot is a nonterminal: find the rules that matched it, ending at
+   state_set_k, and push a state for each (only the first unless all parses are kept). */
+static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb)
+{
+    YaepParseState *ps = tb->ps;
+    int k = state->state_set_k;
+    int rhs_offset = state->rule->order[pos_j];
+    YaepCandidateIterator it;
+    it.set = ps->state_sets[k];
+    it.cspc = core_symb_to_predcomps_find(ps, it.set->core, symb);
+    if (!it.cspc) return;
+    assert(it.cspc->completions.len != 0);
+    it.k = k;
+    it.from_i = state->from_i;
+    it.i = 0;
+    it.best_empty = best_empty_candidate(tb, state, pos_j, symb, it.set, it.cspc);
+
+    // The state is the top of the stack now, the states pushed below are above it.
+    YaepParseTreeBuildState *orig_state = state;
+    if (keep_all_parses(tb, state))
+    {
+        VLO_NULLIFY(tb->orig_states);
+    }
+    int n_candidates = 0;
+    YaepTreeCandidate cand;
+    while (next_candidate(tb, orig_state, pos_j, symb, &it, &cand))
+    {
+        if (n_candidates != 0 && !report_ambiguity(tb, orig_state, n_candidates)) break;
+        if (n_candidates == 0)
+        {
+            orig_state->state_set_k = cand.from_i;
+        }
+        if (wants_translation(orig_state, rhs_offset))
+        {
+            YaepParseTreeBuildState *curr = state_for_origin(tb, orig_state, rhs_offset, cand.from_i, n_candidates);
+            translate_candidate(tb, curr, &cand, pos_j, rhs_offset, k);
+        }
+        n_candidates++;
+    }
+    if (n_candidates == 0 && symb->not_empty_p)
+    {
+        // The symbol derives the empty string here through not operators that did not
+        // block, eg ws = [' ']*, ![' ']. The parser then moves the dot over it without a
+        // completion of the symbol at this position (complete not empty), so only its
+        // completions that started earlier are found, and none of them fit. Take it as
+        // empty, like a symbol without any completions in this set.
+        return;
+    }
+    /* We should have a parse.*/
+    assert(n_candidates != 0 && (keep_all_parses(tb, state) || n_candidates == 1));
+}
+
+/* Build the translation of the start rule into *result. */
+static void run_builder(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDottedRule *start)
+{
+    push_start_state(tb, result, start);
+    while (!stack_empty(tb))
+    {
+        YaepParseTreeBuildState *state = top_state(tb);
+        debug_push(tb->ps, state);
         int pos_j = --state->dot_j;
-        rule = state->rule;
-        assert(rule);
-        YaepParseTreeBuildState *parent_anode_state = state->parent_anode_state;
-        YaepTreeNode *parent_anode = parent_anode_state->anode;
-        int parent_rhs_offset = state->parent_rhs_offset;
-        YaepTreeNode *anode = state->anode;
-        int rhs_offset = rule->order[pos_j];
-        int state_set_k = state->state_set_k;
-        int from_i = state->from_i;
         if (pos_j < 0)
         {
-            /* We've processed all rhs of the rule.*/
-            if (ps->run.debug)
-            {
-                MemBuffer *mb = new_membuffer();
-                membuffer_printf(mb, "pop ");
-                print_rule(mb, ps, state->rule);
-                debug_mb("ixml.bt.info=", mb);
-                free_membuffer_and_free_content(mb);
-            }
-            parse_state_free(ps, state);
-            VLO_SHORTEN(stack, sizeof(YaepParseTreeBuildState*));
-            if (VLO_LENGTH(stack) != 0)
-            {
-                state = ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1];
-            }
-            if (parent_anode != NULL && rule->trans_len == 0 && anode == NULL)
-            {
-                /* We do dotted_ruleuce nothing but we should. So write empty node.*/
-                place_translation(ps, parent_anode->val.anode.children + parent_rhs_offset, empty_node);
-                empty_node->val.nil.used = 1;
-            } else
-            if (anode != NULL)
-            {
-                /* Change NULLs into empty nodes.  We can not make it
-                 the first time because when building several parses
-                 the NULL means flag of absence of translations(see
-                 function `place_translation'). */
-                for (int i = 0; i < rule->trans_len; i++)
-                {
-                    if (anode->val.anode.children[i] == NULL)
-                    {
-                        anode->val.anode.children[i] = empty_node;
-                        empty_node->val.nil.used = 1;
-                    }
-                }
-            }
-
+            finish_state(tb, state);
             continue;
         }
-        assert(pos_j >= 0);
-        YaepTreeNode *node;
-        YaepSymbol *symb = rule->rhs[pos_j];
-        if (symb->is_terminal)
-        {
-            /* Terminal before dot:*/
-            state_set_k--; /* l*/
-            // The input terminal is symb, or a member of symb when symb is a class.
-            if (parent_anode != NULL && rhs_offset >= 0)
-            {
-                /* We should generate and use the translation of the terminal.  Add reference to the current node.*/
-                if (!ps->run.grammar->one_parse_p && (node = term_node_array[state_set_k]) != NULL &&
-                    node->val.terminal.mark == (rule->marks ? rule->marks[pos_j] : 0))
-                {
-                    // Reuse the existing terminal node, it has the same ixml mark. A rule that
-                    // deletes the terminal (-'x') and a rule that keeps it can both use the same
-                    // input position, eg alternatives with different costs, then they need
-                    // different nodes, otherwise the chosen tree can lose (or get) the text.
-                } else
-                {
-                    // Allocate terminal node.
-                    ps->n_parse_term_nodes++;
-                    node = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
-                    node->type = YAEP_TERM;
-                    // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
-                    node->val.terminal.code = symb->u.terminal.is_class ? ps->input[state_set_k].symb->u.terminal.code : symb->u.terminal.code;
-                    // Copy the ixml mark from the rhs position on to the terminal.
-                    node->val.terminal.mark = rule->marks ? rule->marks[pos_j] : 0;
-                    // Copy any attr from input token to parsed terminal.
-                    node->val.terminal.attr = ps->input[state_set_k].attr;
-                    if (!ps->run.grammar->one_parse_p && term_node_array[state_set_k] == NULL)
-                    {
-                        term_node_array[state_set_k] = node;
-                    }
-                }
-
-                YaepTreeNode **placement = NULL;
-                if (anode)
-                {
-                    placement = anode->val.anode.children + rhs_offset;
-                } else
-                {
-                    placement = parent_anode->val.anode.children + parent_rhs_offset;
-                }
-                place_translation(ps, placement, node);
-            }
-            if (pos_j != 0)
-            {
-                state->state_set_k = state_set_k;
-            }
-            continue;
-        }
-        /* Nonterminal before dot: */
-        set = ps->state_sets[state_set_k];
-        YaepStateSetCore *set_core = set->core;
-        YaepCoreSymbToPredComps *core_symb_to_predcomps = core_symb_to_predcomps_find(ps, set_core, symb);
-        //debug("ixml.pa.c=", "core core%d symb %s -> %p", set_core->id, symb->hr, core_symb_to_predcomps);
-        if (!core_symb_to_predcomps)
-            continue;
-
-        assert(core_symb_to_predcomps->completions.len != 0);
-        n_candidates = 0;
-        // A nonterminal on a loop, eg A: B. B: A; ., can go round the loop over the empty
-        // input. Then the rule that derives the empty input in the fewest steps is used,
-        // it can not lead back (a greedy choice could lead into a loop where every rule is
-        // already being built). The parse is ambiguous anyway (loop_ambiguous_p), other
-        // nonterminals keep the first candidate and the detection of ambiguity.
-        int best_empty = -1;
-        if (ps->run.grammar->loops_p && symb->u.nonterminal.loop_p)
-        {
-            int best_height = INT_MAX;
-            for (int i = 0; i < core_symb_to_predcomps->completions.len; i++)
-            {
-                int from = 0;
-                YaepDottedRule *d = tree_candidate(ps, set, state_set_k, core_symb_to_predcomps, i, symb, rule, pos_j, from_i,
-                                                   &from, false);
-                if (d == NULL || from != state_set_k) continue;
-                if (d->rule->empty_height < best_height)
-                {
-                    best_height = d->rule->empty_height;
-                    best_empty = i;
-                }
-            }
-        }
-        YaepParseTreeBuildState *orig_state = state;
-        if (!ps->run.grammar->one_parse_p)
-        {
-            VLO_NULLIFY(orig_states);
-        }
-        for (int i = 0; i < core_symb_to_predcomps->completions.len; i++)
-        {
-            int dotted_rule_from_i;
-            dotted_rule = tree_candidate(ps, set, state_set_k, core_symb_to_predcomps, i, symb, rule, pos_j, from_i,
-                                         &dotted_rule_from_i, true);
-            if (dotted_rule == NULL)
-            {
-                continue;
-            }
-            if (best_empty >= 0 && dotted_rule_from_i == state_set_k && i != best_empty)
-            {
-                // Over the empty input use the rule that derives it in the fewest steps.
-                continue;
-            }
-            if (dotted_rule->rule->lhs->u.nonterminal.loop_p)
-            {
-                // A nonterminal that can derive itself without consuming input: the
-                // input has infinitely many trees. Do not repeat a rule over the same
-                // input that is already being built, that is going round the loop.
-                if (rule_on_build_stack(&stack, dotted_rule->rule, dotted_rule_from_i, state_set_k))
-                {
-                    continue;
-                }
-                ps->loop_ambiguous_p = true;
-            }
-            if (n_candidates != 0)
-            {
-                // Oups, n_candidates is > 0 already, this means that a previous completion matched.
-                // We have more than one parse.
-                debug("ixml.bt.info=", "n_candidates=%d -> ambiguous=true", n_candidates);
-                *ambiguous_p = true;
-                if (ps->run.grammar->one_parse_p)
-                {
-                    break;
-                }
-            }
-            YaepRule *dotted_rule_rule = dotted_rule->rule;
-            if (n_candidates == 0)
-            {
-                orig_state->state_set_k = dotted_rule_from_i;
-            }
-            if (parent_anode != NULL && rhs_offset >= 0)
-            {
-                /* We should generate and use the translation of the nonterminal. */
-                YaepParseTreeBuildState *curr_state = orig_state;
-                anode = orig_state->anode;
-                /* We need translation of the rule. */
-                if (n_candidates != 0)
-                {
-                    assert(!ps->run.grammar->one_parse_p);
-                    if (n_candidates == 1)
-                    {
-                        VLO_EXPAND(orig_states, sizeof(YaepParseTreeBuildState*));
-                        ((YaepParseTreeBuildState**) VLO_BOUND(orig_states))[-1] = orig_state;
-                    }
-                    int j = VLO_LENGTH(orig_states) / sizeof(YaepParseTreeBuildState*) - 1;
-                    while (j >= 0)
-                    {
-                        if (((YaepParseTreeBuildState**) VLO_BEGIN(orig_states))[j]->state_set_k == dotted_rule_from_i)
-                        {
-                            break;
-                        }
-                        j--;
-                    }
-                    if (j >= 0)
-                    {
-                        /* [A -> x., n] & [A -> y., n]*/
-                        curr_state = ((YaepParseTreeBuildState**) VLO_BEGIN(orig_states))[j];
-                        anode = curr_state->anode;
-                    } else
-                    {
-                        /* [A -> x., n] & [A -> y., m] where n != m.*/
-                        /* It is different from the previous ones so add
-                         it to process.*/
-                        // Push a new state on the stack.
-                        state = parse_state_alloc(ps);
-                        VLO_EXPAND(stack, sizeof(YaepParseTreeBuildState*));
-                        ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1] = state;
-                        *state = *orig_state;
-                        state->state_set_k = dotted_rule_from_i;
-                        if (anode != NULL)
-                        {
-                            state->anode = copy_anode(ps, parent_anode->val.anode.children + parent_rhs_offset, anode, rule, rhs_offset);
-                        }
-                        VLO_EXPAND(orig_states, sizeof(YaepParseTreeBuildState*));
-                        ((YaepParseTreeBuildState**) VLO_BOUND(orig_states))[-1] = state;
-                        if (ps->run.debug)
-                        {
-                            MemBuffer *mb = new_membuffer();
-                            membuffer_printf(mb, "* (f%d,d%d) add1 modified dotted_rule=", dotted_rule_from_i, state->dotted_rule->id);
-                            print_rule_with_dot(mb, ps, state->rule, state->dot_j);
-                            membuffer_printf(mb, " state->from_i=%d", state->from_i);
-                            debug_mb("ixml.bt.c=", mb);
-                            free_membuffer_and_free_content(mb);
-                        }
-                        curr_state = state;
-                        anode = state->anode;
-                    }
-                }
-                /* WOOT? if (n_candidates != 0)*/
-                if (dotted_rule_rule->anode != NULL)
-                {
-                    /* This rule creates abstract node. */
-                    // Push a new state on the stack.
-                    state = parse_state_alloc(ps);
-                    VLO_EXPAND(stack, sizeof(YaepParseTreeBuildState*));
-                    ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1] = state;
-                    state->rule = dotted_rule_rule;
-                    state->dotted_rule = dotted_rule;
-                    state->dot_j = dotted_rule->dot_j;
-                    state->from_i = dotted_rule_from_i;
-                    state->state_set_k = state_set_k;
-                    state->to_i = state_set_k;
-                    YaepParseTreeBuildState *table_state = NULL;
-                    bool new_p;
-                    if (!ps->run.grammar->one_parse_p)
-                    {
-                        table_state = parse_state_insert(ps, state, &new_p);
-                    }
-                    if (table_state == NULL || new_p)
-                    {
-                        /* Allocate abtract node. */
-                        ps->n_parse_abstract_nodes++;
-                        node = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (dotted_rule_rule->trans_len + 1)));
-                        node->type = YAEP_ANODE;
-                        state->anode = node;
-                        if (table_state != NULL)
-                        {
-                            table_state->anode = node;
-                        }
-                        if (rule->aliases && rule->aliases[pos_j])
-                        {
-                            // IXML Use the rhs alias as name, e.g. @a>b.
-                            // The tree owns its node names (they are freed with parse_free)
-                            // so allocate a copy of the alias for this node.
-                            const char *alias = rule->aliases[pos_j];
-                            char *name = (char*) (*ps->run.parse_alloc)(strlen(alias) + 1);
-                            strcpy(name, alias);
-                            node->val.anode.name = name;
-                        }
-                        else
-                        {
-                            if (dotted_rule_rule->caller_anode == NULL)
-                            {
-                                dotted_rule_rule->caller_anode = ((char*) (*ps->run.parse_alloc)(strlen(dotted_rule_rule->anode) + 1));
-                                strcpy(dotted_rule_rule->caller_anode, dotted_rule_rule->anode);
-                            }
-                            node->val.anode.name = dotted_rule_rule->caller_anode;
-                        }
-                        node->val.anode.cost = dotted_rule_rule->anode_cost;
-                        node->val.anode.next_copy = NULL;
-                        // IXML Copy the rule name -to the generated abstract node.
-                        node->val.anode.mark = dotted_rule_rule->mark;
-                        if (rule->marks && rule->marks[pos_j])
-                        {
-                            // But override the mark with the rhs mark!
-                            node->val.anode.mark = rule->marks[pos_j];
-                        }
-                        /////////
-                        node->val.anode.children = ((YaepTreeNode**) ((char*) node + sizeof(YaepTreeNode)));
-                        for (int k = 0; k <= dotted_rule_rule->trans_len; k++)
-                        {
-                            node->val.anode.children[k] = NULL;
-                        }
-                        if (anode == NULL)
-                        {
-                            state->parent_anode_state = curr_state->parent_anode_state;
-                            state->parent_rhs_offset = parent_rhs_offset;
-                        } else
-                        {
-                            state->parent_anode_state = curr_state;
-                            state->parent_rhs_offset = rhs_offset;
-                        }
-                        trace_tree_step(ps, state);
-                        node->val.anode.trace_step = state->trace_step;
-                        if (table_state != NULL)
-                        {
-                            table_state->trace_step = state->trace_step;
-                        }
-                        if (ps->run.debug)
-                        {
-                            MemBuffer *mb = new_membuffer();
-                            membuffer_printf(mb, "adding (d%d,%d-%d) ",
-                                             state->dotted_rule->id,
-                                             state->from_i, state->state_set_k);
-                            print_rule(mb, ps, dotted_rule->rule);
-                            debug_mb("ixml.bt.step=", mb);
-                            free_membuffer_and_free_content(mb);
-                        }
-                    } else
-                    {
-                        /* We allready have the translation.*/
-                        assert(!ps->run.grammar->one_parse_p);
-                        // The state was pushed on the stack above, pop it before freeing it,
-                        // otherwise the freed state (with rule overwritten by the free list) is processed.
-                        VLO_SHORTEN(stack, sizeof(YaepParseTreeBuildState*));
-                        parse_state_free(ps, state);
-                        state = ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1];
-                        assert(table_state->anode != NULL);
-                        // The translation is shared by every parent that uses this rule over the
-                        // same input, but the ixml mark (-x ^x @x) and the alias (x>y) belong to
-                        // the parent's rhs position. When they differ from the node's, use a copy
-                        // with the same children, otherwise eg a cheaper alternative that uses x
-                        // gets the -x of a more expensive alternative that was built first.
-                        char want_mark = dotted_rule_rule->mark;
-                        if (rule->marks && rule->marks[pos_j]) want_mark = rule->marks[pos_j];
-                        const char *want_name = (rule->aliases && rule->aliases[pos_j]) ?
-                            rule->aliases[pos_j] : dotted_rule_rule->caller_anode;
-                        YaepTreeNode **reuse_placement = anode ? anode->val.anode.children + rhs_offset
-                            : parent_anode->val.anode.children + parent_rhs_offset;
-                        // The translation is the original node and its copies, one for each split
-                        // of the input among the symbols of the rule, eg x* over 1;1; is both
-                        // x(1;1;) and x(1;) x(1;). They are all alternatives here too, otherwise
-                        // this parent only gets the first split, even if another one costs less.
-                        for (YaepTreeNode *v = table_state->anode; v != NULL; v = v->val.anode.next_copy)
-                        {
-                            node = v;
-                            if (node->val.anode.mark != want_mark ||
-                                (want_name && node->val.anode.name && strcmp(node->val.anode.name, want_name)))
-                            {
-                                ps->n_parse_abstract_nodes++;
-                                // Room for the children, they are copied when the tree is built.
-                                YaepTreeNode *copy = ((YaepTreeNode*) (*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (dotted_rule_rule->trans_len + 1)));
-                                *copy = *node; // Until then the children array is shared, it is filled in place.
-                                copy->val.anode.next_copy = NULL;
-                                if (ps->anode_copies_n == ps->anode_copies_cap)
-                                {
-                                    ps->anode_copies_cap = ps->anode_copies_cap ? 2*ps->anode_copies_cap : 64;
-                                    ps->anode_copies = (YaepTreeNode**)realloc(ps->anode_copies, ps->anode_copies_cap * sizeof(YaepTreeNode*));
-                                    assert(ps->anode_copies);
-                                }
-                                ps->anode_copies[ps->anode_copies_n++] = copy;
-                                copy->val.anode.mark = want_mark;
-                                if (want_name && strcmp(node->val.anode.name, want_name))
-                                {
-                                    char *name = (char*) (*ps->run.parse_alloc)(strlen(want_name) + 1);
-                                    strcpy(name, want_name);
-                                    copy->val.anode.name = name;
-                                }
-                                node = copy;
-                            }
-                            // The last one is placed below, like a new translation.
-                            if (v->val.anode.next_copy != NULL) place_translation(ps, reuse_placement, node);
-                        }
-                        if (ps->run.debug)
-                        {
-                            MemBuffer *mb = new_membuffer();
-                            membuffer_printf(mb, "* found prev. translation: state_set_k = %d, dotted_rule = ", state_set_k);
-                            print_dotted_rule(mb, ps, -1, dotted_rule, -1, -1);
-                            membuffer_printf(mb, ", %d\n", dotted_rule_from_i);
-                            debug_mb("ixml.bt.info=", mb);
-                            free_membuffer_and_free_content(mb);
-                            // assert(false);
-                        }
-                    }
-                    YaepTreeNode **placement = NULL;
-                    if (anode)
-                    {
-                        placement = anode->val.anode.children + rhs_offset;
-                    } else
-                    {
-                        placement = parent_anode->val.anode.children + parent_rhs_offset;
-                    }
-                    place_translation(ps, placement, node);
-                } /* if (dotted_rule_rule->anode != NULL)*/else
-                if (dotted_rule->dot_j != 0)
-                {
-                    /* We should generate and use the translation of the
-                     nonterminal.  Add state to get a translation.*/
-                    // Push a new state on the stack
-                    state = parse_state_alloc(ps);
-                    VLO_EXPAND(stack, sizeof(YaepParseTreeBuildState*));
-                    ((YaepParseTreeBuildState**) VLO_BOUND(stack))[-1] = state;
-                    state->rule = dotted_rule_rule;
-                    state->dotted_rule = dotted_rule;
-                    state->dot_j = dotted_rule->dot_j;
-                    state->from_i = dotted_rule_from_i;
-                    state->state_set_k = state_set_k;
-                    state->to_i = state_set_k;
-                    state->parent_anode_state = (anode == NULL ? curr_state->parent_anode_state : curr_state);
-                    assert(state->parent_anode_state);
-                    state->parent_rhs_offset = anode == NULL ? parent_rhs_offset : rhs_offset;
-                    state->anode = NULL;
-                    if (ps->run.debug)
-                    {
-                        MemBuffer *mb = new_membuffer();
-                        membuffer_printf(mb, "* add3   state_set_k=%d   dotted_rule_from_i=%d    ", state_set_k, dotted_rule_from_i);
-                        print_rule(mb, ps, dotted_rule->rule);
-                        debug_mb("ixml.bt.info=", mb);
-                        free_membuffer_and_free_content(mb);
-                        //assert(false);
-                    }
-                } else
-                {
-                    /* Empty rule should dotted_ruleuce something not abtract
-                     node.  So place empty node.*/
-                    place_translation(ps, anode == NULL ? parent_anode->val.anode.children + parent_rhs_offset : anode->val.anode.children + rhs_offset,
-                                    empty_node);
-                    empty_node->val.nil.used = 1;
-                }
-            }
-            /* if (parent_anode != NULL && rhs_offset >= 0)*/                // Continue with next completion.
-            n_candidates++;
-        }
-        /* For all completions of the nonterminal.*/
-        if (n_candidates == 0 && symb->not_empty_p)
-        {
-            // The symbol derives the empty string here through not operators that did not
-            // block, eg ws = [' ']*, ![' ']. The parser then moves the dot over it without a
-            // completion of the symbol at this position (complete not empty), so only its
-            // completions that started earlier are found, and none of them fit. Take it as
-            // empty, like a symbol without any completions in this set.
-            continue;
-        }
-        /* We should have a parse.*/
-        assert(n_candidates != 0 && (!ps->run.grammar->one_parse_p || n_candidates == 1));
+        YaepSymbol *symb = state->rule->rhs[pos_j];
+        if (symb->is_terminal) step_terminal(tb, state, pos_j, symb);
+        else step_nonterminal(tb, state, pos_j, symb);
     }
-    /* For all parser states.*/
+}
 
-    VLO_DELETE(stack);
-
-    if (!ps->run.grammar->one_parse_p)
+/* The children of the originals are complete now, give each copy its own children. */
+static void give_copies_own_children(YaepParseState *ps)
+{
+    for (size_t c = 0; c < ps->anode_copies_n; ++c)
     {
-        VLO_DELETE(orig_states);
-        yaep_free(ps->run.grammar->alloc, term_node_array);
+        YaepTreeNode *copy = ps->anode_copies[c];
+        YaepTreeNode **own = (YaepTreeNode**)((char*)copy + sizeof(YaepTreeNode));
+        YaepTreeNode **shared = copy->val.anode.children;
+        size_t i = 0;
+        while ((own[i] = shared[i]) != NULL) i++;
+        copy->val.anode.children = own;
     }
+    free(ps->anode_copies);
+    ps->anode_copies = NULL;
+    ps->anode_copies_n = ps->anode_copies_cap = 0;
 }
 
 /* The hash of the memory reference. */
@@ -900,10 +1035,6 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
             for (i = 0; (child = node->val.anode.children[i]) != NULL; i++)
             {
                 node->val.anode.children[i] = prune_to_minimal(ps, child, cost);
-                if (node->val.anode.children[i] != child)
-                {
-                    //fprintf(stderr, "PRUNEDDDDDDD\n");
-                }
                 node->val.anode.cost += *cost;
             }
            *cost = node->val.anode.cost;
@@ -1082,9 +1213,6 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     ps->loop_ambiguous_p = false;
     yaep_debug(ps, "build_parse_tree()");
 
-    // Number of candiate trees found.
-    int n_candidates = 0;
-
     // The result pointer points to the final parse tree.
     YaepTreeNode *result;
 
@@ -1123,21 +1251,12 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
 
     verbose("ixml=", "building tree");
 
-    loop_stack(&result, n_candidates, ps, empty_node, set, dotted_rule, ambiguous_p);
+    YaepTreeBuilder tb;
+    builder_init(&tb, ps, empty_node, ambiguous_p);
+    run_builder(&tb, &result, dotted_rule);
+    builder_free(&tb);
 
-    // The children of the originals are complete now, give each copy its own children.
-    for (size_t c = 0; c < ps->anode_copies_n; ++c)
-    {
-        YaepTreeNode *copy = ps->anode_copies[c];
-        YaepTreeNode **own = (YaepTreeNode**)((char*)copy + sizeof(YaepTreeNode));
-        YaepTreeNode **shared = copy->val.anode.children;
-        size_t i = 0;
-        while ((own[i] = shared[i]) != NULL) i++;
-        copy->val.anode.children = own;
-    }
-    free(ps->anode_copies);
-    ps->anode_copies = NULL;
-    ps->anode_copies_n = ps->anode_copies_cap = 0;
+    give_copies_own_children(ps);
 
     free_parse_state(ps);
     ps->run.grammar->one_parse_p = saved_one_parse_p;
@@ -1162,26 +1281,6 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         trace_chosen_nodes(ps, result, 1, visited);
         delete_hash_table(visited);
     }
-    if (false)
-    {
-        fprintf(stderr, "(ixml) yaep parse tree: %p\n", result);
-        print_parse(ps, stderr, result);
-        fprintf(stderr, "\n");
-    }
-    if (false)
-    {
-        // Graphviz
-        fprintf(stderr, "digraph CFG {\n");
-        fprintf(stderr, "  node [shape=ellipse, fontsize=200];\n");
-        fprintf(stderr, "  ratio=fill;\n");
-        fprintf(stderr, "  ordering=out;\n");
-        fprintf(stderr, "  page = \"8.5, 11\"; // inches\n");
-        fprintf(stderr, "  size = \"7.5, 10\"; // inches\n\n");
-        print_parse(ps, stderr, result);
-        fprintf(stderr, "}\n");
-    }
-
-
     /* Free the empty node if it has not been used*/
     if (ps->run.parse_free != NULL)
     {
