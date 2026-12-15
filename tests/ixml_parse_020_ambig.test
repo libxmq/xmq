@@ -5,17 +5,24 @@ Y = 'b', 'c' | 'c'.
 INPUT
 abc
 OUTPUT
-xmq:ambiguous(ixml:state = ambiguous
-              xmlns:xmq  = https://libxmq.org/ns
-              xmlns:ixml = http://invisiblexml.org/NS)
+S(xmq:ambiguous
+  ixml:state    = ambiguous
+  xmlns:xmq     = https://libxmq.org/ns
+  xmlns:ixml    = http://invisiblexml.org/NS)
 {
-    S {
-        X = ab
-        Y = c
-    }
-    S {
+    xmq:_(xmq:alternative
+          xmq:hidden
+          xmq:position    = 1)
+    {
         X = a
         Y = bc
+    }
+    xmq:_(xmq:alternative
+          xmq:hidden
+          xmq:position    = 1)
+    {
+        X = ab
+        Y = c
     }
 }
 END

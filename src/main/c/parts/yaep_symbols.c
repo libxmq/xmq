@@ -203,6 +203,7 @@ YaepSymbol *symb_add_nonterm(YaepParseState *ps, const char *name)
     symb.id = ps->run.grammar->symbs_ptr->num_nonterminals + ps->run.grammar->symbs_ptr->num_terminals;
     symb.u.nonterminal.rules = NULL;
     symb.u.nonterminal.loop_p = false;
+    symb.u.nonterminal.packed_p = false;
     symb.u.nonterminal.nonterm_id = ps->run.grammar->symbs_ptr->num_nonterminals++;
     symb.is_not_operator = (symb.repr[0] == '|' && symb.repr[1] == '!');
 

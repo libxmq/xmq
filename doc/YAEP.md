@@ -376,15 +376,15 @@ why yaep must build the whole forest before it can choose. The alternatives disc
   markdown.ixml uses sums for "as few paragraphs as possible", and %error recovery counts
   skipped characters. A split within one alternative (the same rule with its children
   splitting the input differently) is not decided by levels.
-- **Packed ambiguity** (`=*` on a rule). An ambiguity at a `=*` rule is not an error: all
-  its derivations over the span are kept in a local ambiguous node, and a later transform
+- **Packed ambiguity** (`=*` on a rule, implemented, see the controlled ambiguity in
+  doc/IXML_NOT_AND_COST_OPERATORS.md; c.ixml does not use it yet). An ambiguity at a `=*`
+  rule is not an error: all its derivations over the span are kept, and a later transform
   chooses, eg with a symbol table of typedef names (XSLT 3.0 accumulators or `xsl:iterate`
   with maps make the scopes easy). In c.ixml it would go on `-block_item`, a new
-  `-for_init`, `cast_expression` and `unary_expression`. In yaep it means making the
-  all parses code of `build_parse_tree` (the `one_parse_p` checks) depend on a flag per
-  build state. In markup-blitz the merging threads would need a new packed event that
-  replays both alternatives; a hidden empty marker at the start of each alternative of a
-  `=*` rule makes the boundaries explicit.
+  `-for_init`, `cast_expression` and `unary_expression`. In yaep it is a flag on the
+  nonterminal (`packed_p`), tested in `step_nonterminal`. In markup-blitz the merging
+  threads would need a new packed event that replays both alternatives; a hidden empty
+  marker at the start of each alternative of a `=*` rule makes the boundaries explicit.
 
 What can be computed from the grammar alone: nullability, the minimal cost of an empty
 derivation, whether it is unique, and the cheapest chains of single child rules. Whether a

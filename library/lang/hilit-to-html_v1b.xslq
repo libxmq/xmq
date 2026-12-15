@@ -1,0 +1,188 @@
+// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+//   xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+//       --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+//       :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
+//
+// A highlighting grammar keeps every character of the source and puts the tokens in
+// elements with the shared names: comment doc doctag string char number constant escape
+// keyword primitive type function name macro annotation preproc directive tag key value
+// attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
+// name as class, eg <span class="keyword">return</span>. Text that could not be parsed
+// (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+// (xmq:ambiguous) the first xmq:alternative is shown.
+//
+// A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
+// code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
+// other document the code elements are highlighted (eg the code blocks of markdown, with
+// the tokens put there by :parse --select) and the rest is copied. The style of the
+// classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
+// transform file eg --stringparam=page=yes:
+//   page=yes  a whole web page with the colors, light or dark as the browser prefers
+//   title     the title of the page, default Source
+//   The html output adds a doctype, :select /pre or :select /* drops it.
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns
+               exclude-result-prefixes = xmq)
+{
+    xsl:output(method         = html
+               doctype-system = about:legacy-compat
+               encoding       = utf-8
+               indent         = no)
+
+    xsl:param(name = page) = no
+    xsl:param(name = title) = Source
+
+    // The token names, with a space before and after each.
+    xsl:variable(name = tokens) = ' comment doc doctag string char number constant escape keyword primitive type function name macro annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error '
+
+    // True when the root is a parsed source: it has only tokens as child elements.
+    xsl:variable(name   = source
+                 select = "not(/*//*[local-name() = 'code' and namespace-uri() = '']) and not(/*/*[not(@xmq:hidden) and not(contains($tokens, concat(' ', local-name(), ' ')))])")
+
+    xsl:template(match = '/')
+    {
+        xsl:choose {
+            xsl:when(test = "$page = 'yes'")
+            {
+                html {
+                    head {
+                        meta(charset = utf-8)
+                        meta(name    = viewport
+                             content = 'width=device-width, initial-scale=1')
+                        meta(name    = color-scheme
+                             content = 'light dark')
+                        title {
+                            xsl:value-of(select = $title)
+                        }
+                        style = ':root {
+                                   --bg: #fffcf2; --fg: #073642; --orange: #a8390c; --blue: #1a64a0; --green: #4a6600;
+                                   --violet: #5a4eae; --cyan: #0f6e66; --grey: #596a6e; --magenta: #a8215f;
+                                   --red: #b81d1b; --brown: #7d5100;
+                                 }
+                                 @media (prefers-color-scheme: dark) {
+                                   :root {
+                                     --bg: #002b36; --fg: #e6dfca; --orange: #ec8550; --blue: #5aaeea; --green: #adc03a;
+                                     --violet: #a3a7ea; --cyan: #45c4b8; --grey: #93a8aa; --magenta: #ee72ad;
+                                     --red: #ff7a75; --brown: #e3b341;
+                                   }
+                                 }
+                                 html, body { background-color: var(--bg); color: var(--fg); margin: 0; padding: 1em; min-height: 100vh; font-size: 16px; }
+                                 pre { margin: 0; }
+                                 code .comment, code .doc { color: var(--grey); font-style: italic; }
+                                 code .doctag { color: var(--grey); font-style: italic; font-weight: bold; }
+                                 code .string, code .char { color: var(--green); }
+                                 code .escape { color: var(--magenta); }
+                                 code .number { color: var(--red); }
+                                 code .constant, code .macro { color: var(--violet); }
+                                 code .keyword { color: var(--orange); font-weight: bold; }
+                                 code .primitive { color: var(--blue); }
+                                 code .type { color: var(--cyan); }
+                                 code .function { color: var(--brown); }
+                                 code .annotation { color: var(--magenta); }
+                                 code .directive { color: var(--magenta); font-weight: bold; }
+                                 code .tag { color: var(--orange); }
+                                 code .key { color: var(--blue); }
+                                 code .value { color: var(--green); font-weight: 600; }
+                                 code .attr, code .ns { color: var(--violet); }
+                                 code .attrvalue, code .nsdecl { color: var(--cyan); }
+                                 code .entity, code .nsxsl { color: var(--magenta); }
+                                 code .error { text-decoration: underline wavy red; text-decoration-skip-ink: none; }'
+                    }
+                    body {
+                        xsl:apply-templates
+                    }
+                }
+            }
+            xsl:otherwise {
+                xsl:apply-templates
+            }
+        }
+    }
+
+    // A parsed source becomes a code block, otherwise the root is copied (a root code
+    // element is highlighted).
+    xsl:template(match    = '/*'
+                 priority = 2)
+    {
+        xsl:choose {
+            xsl:when(test = $source)
+            {
+                pre(class = hilit)
+                {
+                    code(class = 'language-{local-name()}')
+                    {
+                        xsl:apply-templates(mode = token)
+                    }
+                }
+            }
+            xsl:when(test = "local-name() = 'code' and namespace-uri() = ''")
+            {
+                xsl:copy {
+                    xsl:copy-of(select = @*)
+                    xsl:apply-templates(mode = token)
+                }
+            }
+            xsl:otherwise {
+                xsl:copy {
+                    xsl:copy-of(select = @*)
+                    xsl:apply-templates
+                }
+            }
+        }
+    }
+
+    // The tokens inside a code element are highlighted.
+    xsl:template(match = "*[local-name() = 'code' and namespace-uri() = '']")
+    {
+        xsl:copy {
+            xsl:copy-of(select = @*)
+            xsl:apply-templates(mode = token)
+        }
+    }
+
+    // Everything else is copied.
+    xsl:template(match = '*')
+    {
+        xsl:copy {
+            xsl:copy-of(select = @*)
+            xsl:apply-templates
+        }
+    }
+
+    xsl:template(match = 'comment()|processing-instruction()|text()')
+    {
+        xsl:copy
+    }
+
+    // A token is a span with the token name as class.
+    xsl:template(match = '*'
+                 mode  = token)
+    {
+        span(class = '{local-name()}') {
+            xsl:apply-templates(mode = token)
+        }
+    }
+
+    // Of an ambiguous parse, show the first alternative.
+    xsl:template(match    = "*[@xmq:alternative and preceding-sibling::*]"
+                 priority = 2
+                 mode     = token)
+
+    // A rule that the grammar hides is only shown to mark the alternatives.
+    xsl:template(match    = '*[@xmq:hidden]'
+                 priority = 1
+                 mode     = token)
+    {
+        xsl:apply-templates(mode = token)
+    }
+
+    xsl:template(match = 'text()'
+                 mode  = token)
+    {
+        xsl:value-of(select = '.')
+    }
+}

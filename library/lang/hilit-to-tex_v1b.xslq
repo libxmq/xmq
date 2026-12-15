@@ -1,0 +1,187 @@
+// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+//   pdflatex foo.tex
+//
+// The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+// The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
+// \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+// parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+// Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns
+               exclude-result-prefixes = xmq)
+{
+    xsl:output(method = text)
+
+    // The token names, with a space before and after each, every one has a macro.
+    xsl:variable(name = tokens) = ' comment doc doctag string char number constant escape keyword primitive type function name macro annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error '
+
+    xsl:template(match = '/')
+    {
+        '\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{upquote}
+\usepackage[normalem]{ulem}
+\definecolor{HLorange}{HTML}{A8390C}
+\definecolor{HLblue}{HTML}{1A64A0}
+\definecolor{HLgreen}{HTML}{4A6600}
+\definecolor{HLviolet}{HTML}{5A4EAE}
+\definecolor{HLcyan}{HTML}{0F6E66}
+\definecolor{HLgrey}{HTML}{596A6E}
+\definecolor{HLmagenta}{HTML}{A8215F}
+\definecolor{HLred}{HTML}{B81D1B}
+\definecolor{HLbrown}{HTML}{7D5100}
+\newcommand{\HLcomment}[1]{\textcolor{HLgrey}{\textit{#1}}}
+\newcommand{\HLdoc}[1]{\textcolor{HLgrey}{\textit{#1}}}
+\newcommand{\HLdoctag}[1]{\textcolor{HLgrey}{\textit{\textbf{#1}}}}
+\newcommand{\HLstring}[1]{\textcolor{HLgreen}{#1}}
+\newcommand{\HLchar}[1]{\textcolor{HLgreen}{#1}}
+\newcommand{\HLnumber}[1]{\textcolor{HLred}{#1}}
+\newcommand{\HLconstant}[1]{\textcolor{HLviolet}{#1}}
+\newcommand{\HLescape}[1]{\textcolor{HLmagenta}{#1}}
+\newcommand{\HLkeyword}[1]{\textcolor{HLorange}{\textbf{#1}}}
+\newcommand{\HLprimitive}[1]{\textcolor{HLblue}{#1}}
+\newcommand{\HLtype}[1]{\textcolor{HLcyan}{#1}}
+\newcommand{\HLfunction}[1]{\textcolor{HLbrown}{#1}}
+\newcommand{\HLname}[1]{#1}
+\newcommand{\HLmacro}[1]{\textcolor{HLviolet}{#1}}
+\newcommand{\HLannotation}[1]{\textcolor{HLmagenta}{#1}}
+\newcommand{\HLpreproc}[1]{#1}
+\newcommand{\HLdirective}[1]{\textcolor{HLmagenta}{\textbf{#1}}}
+\newcommand{\HLtag}[1]{\textcolor{HLorange}{#1}}
+\newcommand{\HLkey}[1]{\textcolor{HLblue}{#1}}
+\newcommand{\HLvalue}[1]{\textcolor{HLgreen}{#1}}
+\newcommand{\HLattr}[1]{\textcolor{HLviolet}{#1}}
+\newcommand{\HLattrvalue}[1]{\textcolor{HLcyan}{#1}}
+\newcommand{\HLentity}[1]{\textcolor{HLmagenta}{#1}}
+\newcommand{\HLns}[1]{\textcolor{HLviolet}{#1}}
+\newcommand{\HLnsdecl}[1]{\textcolor{HLcyan}{#1}}
+\newcommand{\HLnsxsl}[1]{\textcolor{HLmagenta}{#1}}
+\newcommand{\HLpunct}[1]{#1}
+\newcommand{\HLerror}[1]{\textcolor{red}{\uwave{#1}}}
+\newcommand{\HLbs}{\char92}
+\newcommand{\HLob}{\char123}
+\newcommand{\HLcb}{\char125}
+\begin{document}
+\begin{Verbatim}[commandchars=\\\{\},fontsize=\small]'
+        xsl:text = &#10;
+        xsl:apply-templates(select = '/*/node()')
+        xsl:text = &#10;
+        '\end{Verbatim}
+\end{document}'
+        xsl:text = &#10;
+    }
+
+    // A token, its text is written with the macros of the tokens around it.
+    xsl:template(match = '*')
+    {
+        xsl:apply-templates
+    }
+
+    // Of an ambiguous parse, show the first alternative.
+    xsl:template(match    = "*[@xmq:alternative and preceding-sibling::*]"
+                 priority = 2)
+
+    // A rule that the grammar hides is only shown to mark the alternatives.
+    xsl:template(match    = '*[@xmq:hidden]'
+                 priority = 1)
+    {
+        xsl:apply-templates
+    }
+
+    xsl:template(match = 'text()')
+    {
+        xsl:call-template(name = lines)
+        {
+            xsl:with-param(name   = text
+                           select = '.')
+        }
+    }
+
+    // A macro argument can not span lines in Verbatim, so every line is wrapped separately.
+    xsl:template(name = lines)
+    {
+        xsl:param(name = text)
+        xsl:choose {
+            xsl:when(test = "contains($text, '&#10;')")
+            {
+                xsl:call-template(name = segment)
+                {
+                    xsl:with-param(name   = s
+                                   select = "substring-before($text, '&#10;')")
+                }
+                xsl:text = &#10;
+                xsl:call-template(name = lines)
+                {
+                    xsl:with-param(name   = text
+                                   select = "substring-after($text, '&#10;')")
+                }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = segment)
+                {
+                    xsl:with-param(name   = s
+                                   select = $text)
+                }
+            }
+        }
+    }
+
+    // A part of a line, inside the macros of the elements around it, eg \HLpreproc{\HLdirective{#define}}.
+    xsl:template(name = segment)
+    {
+        xsl:param(name = s)
+        xsl:if(test = "$s != ''")
+        {
+            xsl:variable(name   = around
+                         select = "ancestor::*[parent::*][contains($tokens, concat(' ', local-name(), ' '))]")
+            xsl:for-each(select = $around)
+            {
+                xsl:value-of(select = "concat('\HL', local-name(), '{')")
+            }
+            xsl:call-template(name = escape)
+            {
+                xsl:with-param(name   = text
+                               select = $s)
+            }
+            xsl:for-each(select = $around) = '}'
+        }
+    }
+
+    // Only \ { and } are special in Verbatim with commandchars.
+    xsl:template(name = escape)
+    {
+        xsl:param(name = text)
+        xsl:choose {
+            xsl:when(test = "translate($text, '\{}', '') = $text")
+            {
+                xsl:value-of(select = $text)
+            }
+            xsl:otherwise {
+                xsl:variable(name   = c
+                             select = 'substring($text, 1, 1)')
+                xsl:choose {
+                    xsl:when(test = '$c = "\"') = '\HLbs{}'
+                    xsl:when(test = "$c = '{'") = '\HLob{}'
+                    xsl:when(test = "$c = '}'") = '\HLcb{}'
+                    xsl:otherwise {
+                        xsl:value-of(select = $c)
+                    }
+                }
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = text
+                                   select = 'substring($text, 2)')
+                }
+            }
+        }
+    }
+}

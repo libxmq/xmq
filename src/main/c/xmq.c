@@ -6802,6 +6802,7 @@ typedef struct
     int depth;
     int index;
     bool end_element; // The children of an element are done.
+    bool alternative; // The node is an alternative of an ambiguity, node is its xmq:ambiguous element.
 } IXMLDomWork;
 
 typedef struct
@@ -6832,10 +6833,14 @@ static void dom_work_push(IXMLDomWorkStack *s, YaepTreeNode *n, YaepTreeNode *pa
     w->depth = depth;
     w->index = index;
     w->end_element = end_element;
+    w->alternative = false;
 }
 
 static void collect_text_one(IXMLDomWorkStack *work, YaepTreeNode *n, MemBuffer *mb);
 static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index);
+
+static void ixml_generate_ambiguous(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth, bool alternative);
+static void ixml_generate_alternative(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth);
 
 /** Reverse the work pushed from position from, so that it is popped in the order it was pushed. */
 static void ixml_flush_text(XmlDom *doc, IXMLDomWorkStack *work);
@@ -6887,6 +6892,20 @@ static void ixml_check_output_text(const char *s)
 static void ixml_check_name(const char *name)
 {
     if (!xml_is_valid_name(name, false)) ixml_dynamic_error("D03", "the name %s is not a valid xml name", name);
+}
+
+/** The alternative of the first rule in the grammar. The last found alternative is first in the list. */
+static YaepTreeNode *first_alternative(YaepTreeNode *n)
+{
+    YaepTreeNode *first = NULL;
+    for (; n != NULL; n = n->val.alt.next)
+    {
+        YaepTreeNode *a = n->val.alt.node;
+        // The alternatives are for the same nonterminal, every ixml rule gives an abstract node.
+        assert(a->type == YAEP_ANODE);
+        if (first == NULL || a->val.anode.position <= first->val.anode.position) first = a;
+    }
+    return first;
 }
 
 void collect_text(YaepTreeNode *n, MemBuffer *mb)
@@ -6951,8 +6970,15 @@ static void collect_text_one(IXMLDomWorkStack *work, YaepTreeNode *n, MemBuffer 
         }
     }
     else
+    if (n->type == YAEP_ALT)
     {
-        assert(false);
+        // There is no room for the alternatives in the text of an attribute. Use the first one,
+        // the parse is marked as ambiguous. A controlled ambiguity is not marked, it is an error.
+        if (n->val.alt.packed && !ixml_dynamic_error_)
+        {
+            ixml_dynamic_error_ = strdup("dynamic error: a rule with =* is ambiguous inside an attribute");
+        }
+        dom_work_push(work, first_alternative(n), NULL, NULL, 0, 0, false);
     }
 }
 
@@ -6991,7 +7017,8 @@ void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, Ya
             ixml_element_depth_--;
             continue;
         }
-        generate_dom_from_yaep_one(doc, &work, w.node, w.n, w.parent, w.depth, w.index);
+        if (w.alternative) ixml_generate_alternative(doc, &work, w.node, w.n, w.depth);
+        else generate_dom_from_yaep_one(doc, &work, w.node, w.n, w.parent, w.depth, w.index);
     }
     ixml_flush_text(doc, &work);
     if (work.text) free_membuffer_and_free_content(work.text);
@@ -7070,6 +7097,119 @@ static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNod
         dom_work_push(work, an->children[i], n, new_node, depth+1, i, false);
     }
     dom_work_reverse_from(work, from);
+}
+
+/** Set an attribute in the xmq namespace, eg xmq:hidden. */
+static void ixml_set_xmq_attr(XMQNode *node, const char *name, const char *value)
+{
+    xml_node_set_attr_xmqns(node, name, value, NS_ANCESTOR("{xmq}" IXML_ERROR_NS), NULL);
+}
+
+/** Add the element of an ambiguity or of an alternative: the rule of an, or xmq:_ when an is NULL
+    or a generated rule (|0 |1 ...). A rule that the grammar hides is marked with xmq:hidden, its
+    children take its place when an alternative has been chosen. The end of the element is pushed
+    as work. Returns NULL if the nesting is too deep. */
+static XMQNode *ixml_add_ambiguity_element(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepAbstractNode *an,
+                                           bool ambiguous, bool alternative)
+{
+    if (ixml_element_depth_ >= XMQ_MAX_NESTING_DEPTH)
+    {
+        if (!ixml_dynamic_error_) ixml_dynamic_error_ = strdup(IXML_TOO_DEEP_MSG);
+        return NULL;
+    }
+    ixml_element_depth_++;
+    bool named = an != NULL && an->name[0] != '|';
+    if (named) ixml_check_name(an->name);
+    XMQNode *new_node = xml_node_new_element(doc, named ? an->name : "_", NULL);
+    ixml_add_node(doc, work, node, new_node);
+    if (!named) xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
+    if (ambiguous) ixml_set_xmq_attr(new_node, "ambiguous", "");
+    if (alternative) ixml_set_xmq_attr(new_node, "alternative", "");
+    if (!named || an->mark == '-') ixml_set_xmq_attr(new_node, "hidden", "");
+    dom_work_push(work, NULL, NULL, NULL, 0, 0, true);
+    return new_node;
+}
+
+/** The only child of the alternative n if it is a rule with a name that gives an element (or would
+    if it was not hidden), or an ambiguity of such a rule. Otherwise NULL. */
+static YaepTreeNode *ixml_single_named_child(YaepTreeNode *n)
+{
+    YaepTreeNode *single = NULL;
+    for (YaepTreeNode **c = n->val.anode.children; *c != NULL; ++c)
+    {
+        // A not operator gives nothing.
+        if ((*c)->type == YAEP_ANODE && !strncmp((*c)->val.anode.name, "|!", 2)) continue;
+        if (single) return NULL;
+        single = *c;
+    }
+    if (!single) return NULL;
+    YaepTreeNode *a = single->type == YAEP_ALT ? single->val.alt.node : single;
+    if (a->type != YAEP_ANODE || a->val.anode.name[0] == '|' || a->val.anode.mark == '@') return NULL;
+    return single;
+}
+
+/** Push the children of n, to be generated in order into node. */
+static void ixml_push_children(IXMLDomWorkStack *work, YaepTreeNode *n, XMQNode *node, int depth)
+{
+    size_t from = work->size;
+    for (int i=0; n->val.anode.children[i] != NULL; ++i)
+    {
+        dom_work_push(work, n->val.anode.children[i], n, node, depth, i, false);
+    }
+    dom_work_reverse_from(work, from);
+}
+
+/** The alternatives n of an ambiguous rule: the element of the rule marked with xmq:ambiguous,
+    with a child marked with xmq:alternative for each parse, in the order of the rule. */
+static void ixml_generate_ambiguous(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth, bool alternative)
+{
+    YaepTreeNode *first = first_alternative(n);
+    if (first->val.anode.mark == '@')
+    {
+        // An attribute has no room for the alternatives, use the first one.
+        dom_work_push(work, first, n, node, depth, 0, false);
+        return;
+    }
+    XMQNode *new_node = ixml_add_ambiguity_element(doc, work, node, &first->val.anode, true, alternative);
+    if (!new_node) return;
+
+    // The work is popped from the end: push the highest position first, and for the same
+    // position (the same rule with its input split differently) the last found first.
+    size_t from = work->size;
+    for (YaepTreeNode *alt = n; alt != NULL; alt = alt->val.alt.next)
+    {
+        dom_work_push(work, alt->val.alt.node, n, new_node, depth+1, 0, false);
+        work->items[work->size-1].alternative = true;
+        for (size_t i = work->size-1; i > from; --i)
+        {
+            IXMLDomWork *a = &work->items[i-1], *b = &work->items[i];
+            if (a->n->val.anode.position >= b->n->val.anode.position) break;
+            IXMLDomWork tmp = *a;
+            *a = *b;
+            *b = tmp;
+        }
+    }
+}
+
+/** An alternative that is a single named rule is the element of that rule, other alternatives
+    are an xmq:_ with the position of the alternative in its rule. */
+static void ixml_generate_alternative(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth)
+{
+    YaepTreeNode *child = ixml_single_named_child(n);
+    if (child && child->type == YAEP_ALT)
+    {
+        ixml_generate_ambiguous(doc, work, node, child, depth, true);
+        return;
+    }
+    XMQNode *new_node = ixml_add_ambiguity_element(doc, work, node, child ? &child->val.anode : NULL, false, true);
+    if (!new_node) return;
+    if (!child)
+    {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%d", n->val.anode.position);
+        ixml_set_xmq_attr(new_node, "position", buf);
+    }
+    ixml_push_children(work, child ? child : n, new_node, depth+1);
 }
 
 /** Generate the dom for the tree node n, the work for its children is pushed in order. */
@@ -7179,35 +7319,7 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
     }
     else if (n->type == YAEP_ALT)
     {
-        // The alternatives of an ambiguous parse are the children of xmq:ambiguous
-        // (in https://libxmq.org/ns, like xmq:error).
-        XMQNode* new_node = xml_node_new_element(doc, "ambiguous", NULL);
-        ixml_flush_text(doc, work);
-        if (node == NULL)
-        {
-            assert(xml_dom_root_element(doc) == NULL);
-            xml_dom_set_root_element(doc, new_node);
-        }
-        else
-        {
-            xml_node_add_child(node, new_node);
-        }
-        // The namespace is declared once, on the root element.
-        xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
-
-        YaepTreeNode *alt = n;
-
-        size_t from = work->size;
-        dom_work_push(work, alt->val.alt.node, n, new_node, depth+1, 0, false);
-
-        alt = alt->val.alt.next;
-
-        while (alt && alt->type == YAEP_ALT)
-        {
-            dom_work_push(work, alt->val.alt.node, n, new_node, depth+1, 0, false);
-            alt = alt->val.alt.next;
-        }
-        dom_work_reverse_from(work, from);
+        ixml_generate_ambiguous(doc, work, node, n, depth, false);
     }
     else
     if (n->type == YAEP_TERM)

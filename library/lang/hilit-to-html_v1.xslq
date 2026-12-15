@@ -1,4 +1,4 @@
-// v1a Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
@@ -11,8 +11,8 @@
 // keyword primitive type function name macro annotation preproc directive tag key value
 // attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
 // name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-// (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
-// (xmq:ambiguous) the first alternative is shown.
+// (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+// (xmq:ambiguous) the first xmq:alternative is shown.
 //
 // A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
 // code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
@@ -24,7 +24,9 @@
 //   title     the title of the page, default Source
 //   The html output adds a doctype, :select /pre or :select /* drops it.
 xsl:stylesheet(version   = 1.0
-               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns
+               exclude-result-prefixes = xmq)
 {
     xsl:output(method         = html
                doctype-system = about:legacy-compat
@@ -35,11 +37,11 @@ xsl:stylesheet(version   = 1.0
     xsl:param(name = title) = Source
 
     // The token names, with a space before and after each.
-    xsl:variable(name = tokens) = ' comment doc doctag string char number constant escape keyword primitive type function name macro annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error ambiguous '
+    xsl:variable(name = tokens) = ' comment doc doctag string char number constant escape keyword primitive type function name macro annotation preproc directive tag key value attr attrvalue entity ns nsdecl nsxsl punct error '
 
     // True when the root is a parsed source: it has only tokens as child elements.
     xsl:variable(name   = source
-                 select = "not(/*//*[local-name() = 'code' and namespace-uri() = '']) and not(/*/*[not(contains($tokens, concat(' ', local-name(), ' ')))])")
+                 select = "not(/*//*[local-name() = 'code' and namespace-uri() = '']) and not(/*/*[not(@xmq:hidden) and not(contains($tokens, concat(' ', local-name(), ' ')))])")
 
     xsl:template(match = '/')
     {
@@ -166,11 +168,16 @@ xsl:stylesheet(version   = 1.0
     }
 
     // Of an ambiguous parse, show the first alternative.
-    xsl:template(match = "*[local-name() = 'ambiguous']"
-                 mode  = token)
+    xsl:template(match    = "*[@xmq:alternative and preceding-sibling::*]"
+                 priority = 2
+                 mode     = token)
+
+    // A rule that the grammar hides is only shown to mark the alternatives.
+    xsl:template(match    = '*[@xmq:hidden]'
+                 priority = 1
+                 mode     = token)
     {
-        xsl:apply-templates(select = '*[1]'
-                            mode   = token)
+        xsl:apply-templates(mode = token)
     }
 
     xsl:template(match = 'text()'

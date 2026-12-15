@@ -39,6 +39,7 @@ public final class IXMLAnalyzer {
     private final Map<String, IXMLLookahead.Failure> dynamic = new LinkedHashMap<>();
     private IXMLAnalyzer(IXMLGrammar grammar) {
         this.grammar = grammar;
+        grammar.refuseControlledAmbiguity();
         grammar.eliminateLeftRecursion();
         this.lookahead = new IXMLLookahead(grammar);
     }

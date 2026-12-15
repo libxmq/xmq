@@ -1,0 +1,18 @@
+START
+-s =* a | b.
+a = "x".
+b = "x".
+INPUT
+x
+OUTPUT
+s(xmq:ambiguous
+  xmq:hidden
+  xmlns:xmq     = https://libxmq.org/ns)
+{
+    a(xmq:alternative) = x
+    b(xmq:alternative) = x
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

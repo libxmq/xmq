@@ -1,0 +1,58 @@
+START
+block = -"{", item*, -"}".
+-item =* decl | stmt.
+-decl = type, ptr, var, -";".
+-stmt = left, op, right, -";".
+-type = id.
+ptr = "*".
+-var = id.
+-left = id.
+op = "*".
+-right = id.
+id = ["a"-"z"].
+INPUT
+{a*b;c*d;}
+OUTPUT
+block(xmlns:xmq = https://libxmq.org/ns)
+{
+    item(xmq:ambiguous
+         xmq:hidden)
+    {
+        decl(xmq:alternative
+             xmq:hidden)
+        {
+            id  = a
+            ptr = *
+            id  = b
+        }
+        stmt(xmq:alternative
+             xmq:hidden)
+        {
+            id = a
+            op = *
+            id = b
+        }
+    }
+    item(xmq:ambiguous
+         xmq:hidden)
+    {
+        decl(xmq:alternative
+             xmq:hidden)
+        {
+            id  = c
+            ptr = *
+            id  = d
+        }
+        stmt(xmq:alternative
+             xmq:hidden)
+        {
+            id = c
+            op = *
+            id = d
+        }
+    }
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

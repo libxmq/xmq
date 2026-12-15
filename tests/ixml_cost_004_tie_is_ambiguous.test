@@ -6,19 +6,18 @@ ID = 'T'.
 INPUT
 T
 OUTPUT
-xmq:ambiguous(ixml:state = ambiguous
-              xmlns:xmq  = https://libxmq.org/ns
-              xmlns:ixml = http://invisiblexml.org/NS)
+p(xmq:ambiguous
+  ixml:state    = ambiguous
+  xmlns:xmq     = https://libxmq.org/ns
+  xmlns:ixml    = http://invisiblexml.org/NS)
 {
-    p {
-        e {
-            ID = T
-        }
+    d(xmq:alternative)
+    {
+        ID = T
     }
-    p {
-        d {
-            ID = T
-        }
+    e(xmq:alternative)
+    {
+        ID = T
     }
 }
 END

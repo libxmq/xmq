@@ -36,6 +36,8 @@ public final class IXMLGrammar {
         public String mark = "", alias = "";
         /** Number of &lt; after = or :, used to prefer cheaper alternatives. */
         public int cost;
+        /** Controlled ambiguity, written =*, all parses of the rule over the same input are kept. */
+        public boolean packed;
         /** The alternatives, each a sequence of terms. */
         public final List<List<Term>> alternatives = new ArrayList<>();
         final BitSet first = new BitSet(), follow = new BitSet();
@@ -217,6 +219,7 @@ public final class IXMLGrammar {
         if (start == null) throw error("expected rule");
         for (Rule r : rules.values()) for (List<Term> a : r.alternatives) for (Term t : a)
             if (t.ref != null && !rules.containsKey(t.ref)) throw error("undefined rule: " + t.ref);
+        checkControlledAmbiguity();
         if (has_error && !recovery) removeErrorAlternatives();
         for (Rule r : rules.values()) for (List<Term> a : r.alternatives) {
             for (int i = 0; i < a.size(); i++) {
@@ -302,7 +305,38 @@ public final class IXMLGrammar {
         if (start == null) start = n;
         if (!eat(':') && !eat('=')) throw error("expected equal or colon");
         while (eat('<')) r.cost++;
+        if (eat('*')) r.packed = true;
         whitespace(); r.alternatives.addAll(alts()); expect('.');
+    }
+    /** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
+     *  combined with the rule costs =< or with %error, like check_controlled_ambiguity in ixml.c. */
+    private void checkControlledAmbiguity() {
+        Rule packed = null;
+        boolean costs = false;
+        for (Rule r : rules.values()) {
+            if (r.packed && packed == null) packed = r;
+            if (r.cost > 0 && !r.name.startsWith("%")) costs = true;
+        }
+        if (packed == null) return;
+        for (Rule r : rules.values()) {
+            if (r.packed && r.mark.equals("@")) throw error("the rule " + r.name + " is =* and can not be an attribute");
+            for (List<Term> alt : r.alternatives) {
+                for (Term t : alt) {
+                    if (t.ref != null && t.mark.equals("@") && rules.get(t.ref).packed) {
+                        throw error("the rule " + t.ref + " is =* and can not be an attribute");
+                    }
+                }
+            }
+        }
+        if (costs) throw error("the rule " + packed.name + " is =*, that can not be combined with =<");
+        if (has_error) throw error("the rule " + packed.name + " is =*, that can not be combined with %error");
+    }
+    /** The parser generators and the LL(*) interpreter give one parse, they can not keep several.
+     * @throws IllegalArgumentException if a rule is written with =* */
+    public void refuseControlledAmbiguity() {
+        for (Rule r : rules.values()) {
+            if (r.packed) throw new IllegalArgumentException("the rule " + r.name + " is a controlled ambiguity (=*), that is only supported when parsing with the grammar, not by the analyzer and the parser generators");
+        }
     }
     // parse_ixml_alts / parse_ixml_alt; retain empty alternatives explicitly.
     private List<List<Term>> alts() {

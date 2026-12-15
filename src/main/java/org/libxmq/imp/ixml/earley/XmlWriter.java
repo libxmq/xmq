@@ -93,6 +93,16 @@ public final class XmlWriter
         }
         if (!(node.symbol() instanceof Call call)) return; // A not, it outputs nothing.
 
+        if (!node.alternatives().isEmpty())
+        {
+            if (attribute != null)
+            {
+                throw new DynamicError("dynamic error: a rule with =* is ambiguous inside an attribute");
+            }
+            writeAmbiguous(node, parent, false, depth);
+            return;
+        }
+
         char mark = attribute != null ? '-' : call.effectiveMark();
         String name = call.effectiveName();
         if (name.equals(IXMLGrammar.ERROR_RULE) && mark != '-')
@@ -149,6 +159,81 @@ public final class XmlWriter
         parent.appendRaw(element);
         element.setNs(errorNs(element));
         writeChildren(node, element, null, depth + 1);
+    }
+
+    /** The parses of a controlled ambiguity: the element of the rule marked with xmq:ambiguous,
+     * with a child marked with xmq:alternative for each, like ixml_generate_ambiguous in C. */
+    private static void writeAmbiguous(Tree node, XmlElement parent, boolean alternative, int depth) throws DynamicError
+    {
+        XmlElement element = ambiguityElement((Call)node.symbol(), parent, true, alternative, depth);
+        for (Tree t : node.alternatives()) writeAlternative(t, element, depth + 1);
+    }
+
+    /** An alternative that is a single named rule is the element of that rule, other alternatives
+     * are an xmq:_ with the position of the alternative in its rule. */
+    private static void writeAlternative(Tree node, XmlElement parent, int depth) throws DynamicError
+    {
+        Tree child = singleNamedChild(node);
+        if (child != null && !child.alternatives().isEmpty())
+        {
+            writeAmbiguous(child, parent, true, depth);
+            return;
+        }
+        XmlElement element = ambiguityElement(child == null ? null : (Call)child.symbol(), parent, false, true, depth);
+        if (child == null)
+        {
+            int position = node.production().rule.productions.indexOf(node.production()) + 1;
+            setXmqAttribute(element, "position", Integer.toString(position));
+        }
+        writeChildren(child == null ? node : child, element, null, depth + 1);
+    }
+
+    /** The only child of the alternative if it is a rule with a name that gives an element (or
+     * would if it was not hidden), otherwise null. */
+    private static Tree singleNamedChild(Tree node)
+    {
+        Tree single = null;
+        for (Tree child : node.children())
+        {
+            if (child.symbol() instanceof Grammar.Not) continue; // It gives nothing.
+            if (single != null) return null;
+            single = child;
+        }
+        if (single == null || !(single.symbol() instanceof Call call)) return null;
+        return isGenerated(call) || call.effectiveMark() == '@' ? null : single;
+    }
+
+    /** A rule made for a group, a repetition or an option (/1) or for %error. */
+    private static boolean isGenerated(Call call)
+    {
+        return call.effectiveName().startsWith("/") || call.effectiveName().startsWith("%");
+    }
+
+    /** Add the element of an ambiguity or of an alternative: the rule of the call, or xmq:_ when
+     * the call is null or of a generated rule. A rule that the grammar hides is marked with
+     * xmq:hidden, its children take its place when an alternative has been chosen. */
+    private static XmlElement ambiguityElement(Call call, XmlElement parent, boolean ambiguous, boolean alternative, int depth)
+        throws DynamicError
+    {
+        if (depth >= MAX_NESTING_DEPTH)
+        {
+            throw new DynamicError("dynamic error: nesting is too deep, the output has more than 10000 nested elements");
+        }
+        boolean named = call != null && !isGenerated(call);
+        XmlElement element = new XmlElement(named ? call.effectiveName() : "_");
+        parent.appendRaw(element);
+        if (!named) element.setNs(errorNs(element));
+        if (ambiguous) setXmqAttribute(element, "ambiguous", "");
+        if (alternative) setXmqAttribute(element, "alternative", "");
+        if (!named || call.effectiveMark() == '-') setXmqAttribute(element, "hidden", "");
+        return element;
+    }
+
+    /** Set an attribute in the xmq namespace, eg xmq:hidden. */
+    private static void setXmqAttribute(XmlElement element, String name, String value)
+    {
+        XmlNs ns = errorNs(element);
+        element.addAttribute(new org.libxmq.imp.xml.XmlAttr(name, value)).setNs(ns);
     }
 
     /** The xmq namespace for the element, declared once on the root element (the child of the

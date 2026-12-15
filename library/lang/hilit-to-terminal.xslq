@@ -1,4 +1,4 @@
-// v1a Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
@@ -10,9 +10,11 @@
 // token around it is restored, eg the rest of a doc comment after a doctag. Text that
 // could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
 // with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
-// foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.
+// foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
 xsl:stylesheet(version   = 1.0
-               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns
+               exclude-result-prefixes = xmq)
 {
     xsl:output(method = text)
 
@@ -30,9 +32,14 @@ xsl:stylesheet(version   = 1.0
     }
 
     // Of an ambiguous parse, show the first alternative.
-    xsl:template(match = "*[local-name() = 'ambiguous']")
+    xsl:template(match    = "*[@xmq:alternative and preceding-sibling::*]"
+                 priority = 2)
+
+    // A rule that the grammar hides is only shown to mark the alternatives.
+    xsl:template(match    = '*[@xmq:hidden]'
+                 priority = 1)
     {
-        xsl:apply-templates(select = '*[1]')
+        xsl:apply-templates
     }
 
     // A token with its color.

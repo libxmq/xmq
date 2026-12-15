@@ -145,6 +145,7 @@ void parse_ixml_alts(XMQParseState *state);
 IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *tmark);
 void parse_ixml_comment(XMQParseState *state);
 void parse_ixml_encoded(XMQParseState *state, bool add_terminal);
+void check_controlled_ambiguity(XMQParseState *state);
 void parse_ixml_error(XMQParseState *state);
 static void add_error_rules(XMQParseState *state);
 void parse_ixml_factor(XMQParseState *state);
@@ -765,8 +766,11 @@ void parse_ixml_alts(XMQParseState *state)
         char mark = state->ixml_rule->mark;
         // The cost rule =< ... applies to all alternatives of the rule.
         int cost = state->ixml_rule->cost;
+        // So does =*.
+        bool expected_ambiguity = state->ixml_rule->expected_ambiguity;
         state->ixml_rule = new_ixml_rule();
         state->ixml_rule->cost = cost;
+        state->ixml_rule->expected_ambiguity = expected_ambiguity;
         state->ixml_rule->rule_name->name = strdup(name->name);
         if (name->alias)
         {
@@ -1658,6 +1662,12 @@ void parse_ixml_rule(XMQParseState *state)
         state->i++;
         state->ixml_costs_enabled = true;
     }
+    if (*(state->i) == '*')
+    {
+        // Controlled ambiguity, rule =* alts.
+        state->ixml_rule->expected_ambiguity = true;
+        state->i++;
+    }
 
     parse_ixml_whitespace(state);
 
@@ -1919,6 +1929,7 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
                                    const char ***rhs,
                                    const char **abs_node,
                                    int *cost,
+                                   bool *packed,
                                    int **transl,
                                    char *mark,
                                    char **marks,
@@ -1987,6 +1998,7 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
     *aliases = state->yaep_tmp_aliases_;
     *transl = state->yaep_tmp_transl_;
     *cost = rule->cost;
+    *packed = rule->expected_ambiguity;
     *mark = rule->mark;
 
     state->yaep_j_++;
@@ -2037,6 +2049,7 @@ bool ixml_build_yaep_grammar(YaepParseRun *pr,
         }
         check_not_rule_nonterminals(state);
         check_undefined_nonterminals(state);
+        check_controlled_ambiguity(state);
     }
     else
     {
@@ -2450,6 +2463,41 @@ void check_undefined_nonterminals(XMQParseState *state)
         }
     }
     hashmap_free(defined);
+}
+
+/** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
+    combined with the rule costs =< or with %error, which choose one parse by its cost. */
+void check_controlled_ambiguity(XMQParseState *state)
+{
+    const char *packed = NULL;
+    bool error = false;
+    // The rules with =*, by name.
+    HashMap *packed_rules = hashmap_create(64);
+    for (size_t i = 0; i < state->ixml_rules->size; ++i)
+    {
+        IXMLRule *r = (IXMLRule*)vector_element_at(state->ixml_rules, i);
+        if (r->recovery) error = true;
+        if (!r->expected_ambiguity) continue;
+        if (!packed) packed = r->rule_name->name;
+        hashmap_put(packed_rules, r->rule_name->name, r);
+    }
+    const char *attribute = NULL;
+    for (size_t i = 0; packed && !attribute && i < state->ixml_rules->size; ++i)
+    {
+        IXMLRule *r = (IXMLRule*)vector_element_at(state->ixml_rules, i);
+        if (r->expected_ambiguity && r->mark == '@') attribute = r->rule_name->name;
+        for (size_t j = 0; !attribute && j < r->rhs_terms->size; ++j)
+        {
+            IXMLTerm *term = (IXMLTerm*)vector_element_at(r->rhs_terms, j);
+            if (term->type != IXML_NON_TERMINAL || term->mark != '@') continue;
+            if (hashmap_get(packed_rules, term->nt->name)) attribute = term->nt->name;
+        }
+    }
+    hashmap_free(packed_rules);
+    if (!packed) return;
+    if (attribute) ixml_grammar_error(state, "the rule %s is =* and can not be an attribute", attribute);
+    if (state->ixml_costs_enabled) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with =<", packed);
+    if (error) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with %%error", packed);
 }
 
 // The ixml text of a grammar in xml form //////////////////////////////////////////////

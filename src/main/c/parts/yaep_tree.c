@@ -168,6 +168,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
     alt =(YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
     alt->type = YAEP_ALT;
     alt->val.alt.node = node;
+    alt->val.alt.packed = false;
     if ((*place)->type == YAEP_ALT)
     {
         alt->val.alt.next =*place;
@@ -183,6 +184,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
         next_alt->type = YAEP_ALT;
         next_alt->val.alt.node =*place;
         next_alt->val.alt.next = NULL;
+        next_alt->val.alt.packed = false;
     }
    *place = alt;
 }
@@ -359,15 +361,15 @@ static void debug_add_passthrough(YaepParseState *ps, int state_set_k, int from_
     debug_tree_rule(ps, "ixml.bt.info=", mb, rule);
 }
 
-/* Returns true if a state on the build stack processes the rule over from_i..to_i,
-   ie choosing the rule again would go round a loop of the grammar. */
-static bool rule_on_build_stack(vlo_t *stack, YaepRule *rule, int from_i, int to_i)
+/* Returns true if the state, or a state it is built for, processes the rule over from_i..to_i,
+   ie choosing the rule again would go round a loop of the grammar. The build stack also has
+   the other alternatives of the states (when several parses are kept), they do not count. */
+static bool rule_is_being_built(YaepParseTreeBuildState *state, YaepParseTreeBuildState *root,
+                                YaepRule *rule, int from_i, int to_i)
 {
-    YaepParseTreeBuildState **begin = (YaepParseTreeBuildState**)VLO_BEGIN(*stack);
-    YaepParseTreeBuildState **end = (YaepParseTreeBuildState**)VLO_BOUND(*stack);
-    for (YaepParseTreeBuildState **s = begin; s < end; s++)
+    for (; state != root; state = state->parent_anode_state)
     {
-        if ((*s)->rule == rule && (*s)->from_i == from_i && (*s)->to_i == to_i) return true;
+        if (state->rule == rule && state->from_i == from_i && state->to_i == to_i) return true;
     }
     return false;
 }
@@ -661,7 +663,7 @@ static bool next_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, 
             // A nonterminal that can derive itself without consuming input: the
             // input has infinitely many trees. Do not repeat a rule over the same
             // input that is already being built, that is going round the loop.
-            if (rule_on_build_stack(&tb->stack, dotted_rule->rule, from_i, k)) continue;
+            if (rule_is_being_built(state, &tb->root_state, dotted_rule->rule, from_i, k)) continue;
             ps->loop_ambiguous_p = true;
         }
         cand->dotted_rule = dotted_rule;
@@ -758,6 +760,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
         node->val.anode.name = child_rule->caller_anode;
     }
     node->val.anode.cost = child_rule->anode_cost;
+    node->val.anode.position = child_rule->position;
     node->val.anode.next_copy = NULL;
     // IXML Copy the rule name mark to the generated abstract node, or the mark of the rhs position.
     node->val.anode.mark = anode_mark(rule, pos_j, child_rule);
@@ -903,8 +906,16 @@ static void translate_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *cu
     }
 }
 
+/* Mark the alternatives (if there are several) of a controlled ambiguity. */
+static void mark_packed(YaepTreeNode *node)
+{
+    for (; node != NULL && node->type == YAEP_ALT; node = node->val.alt.next) node->val.alt.packed = true;
+}
+
 /* The symbol before the dot is a nonterminal: find the rules that matched it, ending at
-   state_set_k, and push a state for each (only the first unless all parses are kept). */
+   state_set_k, and push a state for each (only the first unless all parses are kept).
+   A controlled ambiguity (packed_p) always keeps the rules that match the same input as the
+   first one. A rule with another origin is a split of the rule around it, not of the symbol. */
 static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb)
 {
     YaepParseState *ps = tb->ps;
@@ -926,18 +937,28 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
     {
         VLO_NULLIFY(tb->orig_states);
     }
+    bool packed = symb->u.nonterminal.packed_p;
     int n_candidates = 0;
     YaepTreeCandidate cand;
     while (next_candidate(tb, orig_state, pos_j, symb, &it, &cand))
     {
-        if (n_candidates != 0 && !report_ambiguity(tb, orig_state, n_candidates)) break;
+        bool expected = packed && n_candidates != 0 && cand.from_i == orig_state->state_set_k;
+        if (n_candidates != 0 && !expected && !report_ambiguity(tb, orig_state, n_candidates))
+        {
+            if (packed) continue;
+            break;
+        }
         if (n_candidates == 0)
         {
             orig_state->state_set_k = cand.from_i;
         }
         if (wants_translation(orig_state, rhs_offset))
         {
-            YaepParseTreeBuildState *curr = state_for_origin(tb, orig_state, rhs_offset, cand.from_i, n_candidates);
+            YaepParseTreeBuildState *curr = orig_state;
+            if (keep_all_parses(tb, orig_state))
+            {
+                curr = state_for_origin(tb, orig_state, rhs_offset, cand.from_i, n_candidates);
+            }
             translate_candidate(tb, curr, &cand, pos_j, rhs_offset, k);
         }
         n_candidates++;
@@ -952,7 +973,11 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
         return;
     }
     /* We should have a parse.*/
-    assert(n_candidates != 0 && (keep_all_parses(tb, state) || n_candidates == 1));
+    assert(n_candidates != 0 && (packed || keep_all_parses(tb, orig_state) || n_candidates == 1));
+    if (packed && n_candidates > 1 && wants_translation(orig_state, rhs_offset))
+    {
+        mark_packed(*child_place(orig_state, rhs_offset));
+    }
 }
 
 /* Build the translation of the start rule into *result. */
@@ -1290,7 +1315,8 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         }
     }
 
-    assert(result != NULL && (!ps->run.grammar->one_parse_p || ps->n_parse_alt_nodes == 0));
+    // Building one parse gives alternatives only for controlled ambiguities.
+    assert(result != NULL);
 
     return result;
 }

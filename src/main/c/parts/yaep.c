@@ -186,6 +186,7 @@ static YaepRule *rule_new_start(YaepParseState *ps, YaepSymbol *lhs, const char 
         ps->run.grammar->rulestorage_ptr->current_rule->next = rule;
     }
     rule->lhs_next = lhs->u.nonterminal.rules;
+    rule->position = rule->lhs_next ? rule->lhs_next->position + 1 : 1;
     lhs->u.nonterminal.rules = rule;
     rule->rhs_len = 0;
     empty = NULL;
@@ -1473,7 +1474,7 @@ int yaep_read_grammar(YaepParseRun *pr,
                       const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code,bool*is_class),
                       const char*(*read_rule)(YaepParseRun*pr,YaepGrammar*g,const char***rhs,
                                               const char**abs_node,
-                                              int*anode_cost, int**transl, char*mark, char**marks,
+                                              int*anode_cost, bool*packed, int**transl, char*mark, char**marks,
                                               const char***aliases),
                       bool (*class_has_code)(YaepParseRun*pr,YaepGrammar*g,const char*class_name,int code))
 {
@@ -1481,6 +1482,7 @@ int yaep_read_grammar(YaepParseRun *pr,
     YaepSymbol*symb, *start;
     YaepRule*rule;
     int anode_cost;
+    bool packed;
     int*transl;
     char mark;
     char*marks;
@@ -1526,7 +1528,8 @@ int yaep_read_grammar(YaepParseRun *pr,
 
     for (;;)
     {
-        lhs = (*read_rule)(pr, pr->grammar, &rhs, &anode, &anode_cost, &transl, &mark, &marks, &aliases);
+        packed = false;
+        lhs = (*read_rule)(pr, pr->grammar, &rhs, &anode, &anode_cost, &packed, &transl, &mark, &marks, &aliases);
         if (lhs == NULL) break;
 
         symb = symb_find_by_repr(ps, lhs);
@@ -1539,6 +1542,7 @@ int yaep_read_grammar(YaepParseRun *pr,
             yaep_error(ps, YAEP_TERM_IN_RULE_LHS,
                         "term `%s' in the left hand side of rule", lhs);
         }
+        if (packed) symb->u.nonterminal.packed_p = true;
         if (anode == NULL && transl != NULL &&*transl >= 0 && transl[1] >= 0)
         {
             yaep_error(ps, YAEP_INCORRECT_TRANSLATION,

@@ -222,6 +222,8 @@ struct YaepSymbol
                itself.  In other words there is a grammar loop for this
                nonterminal. */
             bool loop_p;
+            /* A controlled ambiguity (=* in ixml), all parses over the same input are kept. */
+            bool packed_p;
             /* The fewest derivation steps to derive the empty string, INT_MAX if it
                can not, set when loops are allowed (see set_empty_heights). */
             int empty_height;
@@ -441,6 +443,9 @@ struct YaepRule
 
     /* The following is nonterminal in the left hand side of the rule. */
     YaepSymbol *lhs;
+
+    /* The position, from 1, among the rules with the same lhs. */
+    int position;
 
     /* The ixml default mark of the rule. -@^ */
     char mark;

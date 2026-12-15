@@ -308,7 +308,7 @@ struct IXMLRule
     IXMLNonTerminal *rule_name;
     char mark; // ^@-+
     int cost;  // 0, 1, 2 or more. I higher cost is avoided when ambiguity arises.
-    bool expected_ambiguity; // Set to true means we want the multiple parses.
+    bool expected_ambiguity; // The rule is written with =*, all its parses over the same input are kept.
     // A rule of the %error extension, given to yaep only in the recovery pass.
     bool recovery;
     Vector *rhs_terms;

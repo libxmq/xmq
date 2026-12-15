@@ -6,7 +6,7 @@
 #
 #   - A successful parse must give the same tree.
 #   - An ambiguous parse must be ambiguous (ixml:state contains ambiguous) for both. If xmq
-#     lists the alternatives (an xmq:ambiguous root), the tree of the engine must be one of them.
+#     lists the alternatives (xmq:ambiguous), the tree of the engine must be one of them.
 #   - A failed parse (ixml:state="failed") must fail for both. The engines report the failure
 #     in their own words, but where xmq gives the line and column of the failure, the engine
 #     must report the same position ("at line N, column M"), and where xmq gives a dynamic
@@ -26,6 +26,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 IXML_NS = '{http://invisiblexml.org/NS}'
+XMQ_NS = '{https://libxmq.org/ns}'
 
 
 def load(xmq, path):
@@ -49,6 +50,32 @@ def canonical(e):
     children = tuple(canonical(c) for c in e)
     tails = tuple((c.tail or '') for c in e)
     return (e.tag, attrs, e.text or '', children, tails)
+
+
+def joined(parts):
+    """Parts (text or tuples of elements) with the adjacent texts merged."""
+    out = []
+    for p in parts:
+        if isinstance(p, str) and out and isinstance(out[-1], str):
+            out[-1] += p
+        elif p != '':
+            out.append(p)
+    return out
+
+
+def trees(e):
+    """All the trees of e, each a list of parts that replaces e: choose one xmq:alternative for
+    every xmq:ambiguous and let the content of an xmq:hidden element take its place."""
+    if e.get(XMQ_NS + 'ambiguous') is not None:
+        contents = [t for c in e for t in trees(c)]
+    else:
+        contents = [[e.text or '']]
+        for c in e:
+            contents = [a + b + [c.tail or ''] for a in contents for b in trees(c)]
+    if e.get(XMQ_NS + 'hidden') is not None:
+        return contents
+    attrs = tuple(sorted((k, v) for k, v in e.attrib.items() if not k.startswith((IXML_NS, XMQ_NS))))
+    return [[(e.tag, attrs, tuple(joined(c)))] for c in contents]
 
 
 def failure_position(e):
@@ -102,8 +129,8 @@ def compare(expected, actual, actual_text):
     if 'ambiguous' in state(expected):
         if 'ambiguous' not in state(actual):
             return 'xmq is ambiguous but the engine is not'
-        if expected.tag == '{https://libxmq.org/ns}ambiguous':
-            if canonical(actual) not in [canonical(alt) for alt in expected]:
+        if any(x.get(XMQ_NS + 'ambiguous') is not None for x in expected.iter()):
+            if trees(actual)[0] not in trees(expected):
                 return 'the tree of the engine is not one of the ambiguous trees of xmq'
         return None
     if 'ambiguous' in state(actual):

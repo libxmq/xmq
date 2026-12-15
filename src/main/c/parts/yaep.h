@@ -213,6 +213,8 @@ struct YaepAbstractNode
     /* References for nodes for which the abstract node refers.  The end
        marker of the array is value NULL. */
     YaepTreeNode **children;
+    /* The position, from 1, of its rule among the rules with the same left hand side. */
+    int position;
     /* The build step that added the node (YAEP_TRACE_TREE). */
     int trace_step;
     /* The copies of the node, one for each other split of its input among the
@@ -237,6 +239,9 @@ struct YaepAltNode
 
   /* The next alternative. */
   YaepTreeNode *next;
+
+  /* The alternatives are of a controlled ambiguity (packed, =* in ixml). */
+  bool packed;
 };
 
 /* The following structure describes generalized node of the parse tree. */
@@ -316,7 +321,9 @@ extern const char *yaep_error_message(YaepGrammar *g);
    that the translation of the rule will be nil node or the
    translation of the symbol in RHS given by the single array element.
    The cost of the abstract node if given is passed through
-   ANODE_COST. */
+   ANODE_COST. PACKED is set to true when the LHS is a controlled
+   ambiguity (=* in ixml): all its parses over the same input are kept
+   as alternatives, also when only one parse is built. */
 extern int yaep_read_grammar(YaepParseRun *ps,
                              YaepGrammar *g,
                              int strict_p,
@@ -329,6 +336,7 @@ extern int yaep_read_grammar(YaepParseRun *ps,
                                                        const char ***rhs,
                                                        const char **abs_node,
                                                        int *anode_cost,
+                                                       bool *packed,
                                                        int **transl,
                                                        char *mark,
                                                        char **marks,

@@ -600,3 +600,13 @@ implementation, 12-34% faster recognition, about a pointer per core and symbol m
 
 The cache of (set, token) to the next set (off since D114) is removed with `+goto`: on ixml it
 hit 0-20%, saved about what its lookups cost, and took 16 MB with no hits on a CSV file.
+
+## D120 2026-12-15 Controlled ambiguity with =* in ixml
+
+A `=*` rule keeps all its parses: `item(xmq:ambiguous)` with a child per `xmq:alternative`, hidden nodes
+get `xmq:hidden`, an unnamed alternative is `xmq:_` with `xmq:position` (from 1). ixml:state is not set.
+
+## D121 2026-12-15 Limits of =* in ixml
+
+`=*` on an attribute, or in a grammar with `=<` or `%error`, is a grammar error.
+`--ixml-all-parses` gives the same shape as `=*` for every ambiguity.

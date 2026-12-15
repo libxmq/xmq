@@ -1,0 +1,18 @@
+START
+s = @k.
+k = item.
+-item =* a | b.
+a = "x".
+b = "x".
+INPUT
+x
+OUTPUT
+ixml(ixml:state = failed
+     xmlns:ixml = http://invisiblexml.org/NS)
+{
+    info = 'dynamic error: a rule with =* is ambiguous inside an attribute'
+}
+END
+CMDS=:to-xmq
+EXIT=1
+ONLY_INTERNAL_ENGINE=true

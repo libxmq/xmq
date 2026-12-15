@@ -1,0 +1,99 @@
+// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+// Fredrik Öhrström (c) 2026 spdx: MIT
+//
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
+//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text | less -R
+//
+// The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+// The colors are the 16 standard ansi colors, so they follow the palette of the
+// terminal and work on both dark and light backgrounds. After a token the color of the
+// token around it is restored, eg the rest of a doc comment after a doctag. Text that
+// could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+// with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
+// foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns
+               exclude-result-prefixes = xmq)
+{
+    xsl:output(method = text)
+
+    // The escape character that starts an ansi color code.
+    xsl:variable(name = esc) = &#27;
+
+    xsl:template(match = '/*')
+    {
+        xsl:apply-templates
+    }
+
+    xsl:template(match = 'text()')
+    {
+        xsl:value-of(select = '.')
+    }
+
+    // Of an ambiguous parse, show the first alternative.
+    xsl:template(match    = "*[@xmq:alternative and preceding-sibling::*]"
+                 priority = 2)
+
+    // A rule that the grammar hides is only shown to mark the alternatives.
+    xsl:template(match    = '*[@xmq:hidden]'
+                 priority = 1)
+    {
+        xsl:apply-templates
+    }
+
+    // A token with its color.
+    xsl:template(match = '*')
+    {
+        xsl:variable(name = color) {
+            xsl:call-template(name = color)
+        }
+        xsl:variable(name = outer) {
+            xsl:for-each(select = '..') {
+                xsl:call-template(name = color)
+            }
+        }
+        xsl:choose {
+            xsl:when(test = '$color = "0"') {
+                xsl:apply-templates
+            }
+            xsl:otherwise {
+                xsl:value-of(select = 'concat($esc, "[", $color, "m")')
+                // A terminal that does not know the curly underline keeps the straight one.
+                xsl:if(test = "local-name() = 'error'")
+                {
+                    xsl:value-of(select = 'concat($esc, "[4:3m")')
+                }
+                xsl:apply-templates
+                xsl:value-of(select = 'concat($esc, "[0m")')
+                xsl:if(test = '$outer != "0"') {
+                    xsl:value-of(select = 'concat($esc, "[", $outer, "m")')
+                }
+            }
+        }
+    }
+
+    // The ansi color of a token, 0 for none (also for the root).
+    xsl:template(name = color)
+    {
+        xsl:variable(name   = n
+                     select = 'local-name()')
+        xsl:choose {
+            xsl:when(test = 'not(parent::*)') { '0' }
+            xsl:when(test = "$n = 'error'") { '4;31' }
+            xsl:when(test = "$n = 'comment' or $n = 'doc'") { '2;3' }
+            xsl:when(test = "$n = 'doctag'") { '1;2;3' }
+            xsl:when(test = "$n = 'string' or $n = 'char' or $n = 'value'") { '32' }
+            xsl:when(test = "$n = 'escape' or $n = 'annotation' or $n = 'entity'") { '35' }
+            xsl:when(test = "$n = 'number'") { '31' }
+            xsl:when(test = "$n = 'constant' or $n = 'macro' or $n = 'attr' or $n = 'ns'") { '35' }
+            xsl:when(test = "$n = 'keyword'") { '1;33' }
+            xsl:when(test = "$n = 'tag'") { '33' }
+            xsl:when(test = "$n = 'primitive' or $n = 'key'") { '34' }
+            xsl:when(test = "$n = 'type' or $n = 'attrvalue' or $n = 'nsdecl'") { '36' }
+            xsl:when(test = "$n = 'function'") { '1' }
+            xsl:when(test = "$n = 'directive' or $n = 'nsxsl'") { '1;35' }
+            xsl:otherwise { '0' }
+        }
+    }
+}

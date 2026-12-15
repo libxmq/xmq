@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-12T21:33:40Z)
+library(created = 2026-12-15T12:04:04Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -178,25 +178,25 @@ library(created = 2026-12-12T21:33:40Z)
          sha256      = 31e7c9fd5fad0585fcf2d4ac50fe7830c252ab0a9fb2a64ac95c118e5a5046da
          mtime       = 2026-11-22T15:18:11Z)
     file(path        = core/ixml2html.ixml
-         size        = 4582
-         sha256      = 5c7cddafb6bc19c14628eedd38004762034d0b79fad5fde444b66ac05a13def4
-         mtime       = 2026-12-12T13:03:57Z
-         version     = 1d
+         size        = 4630
+         sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
                         -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1.ixml
-         size        = 4582
-         sha256      = 5c7cddafb6bc19c14628eedd38004762034d0b79fad5fde444b66ac05a13def4
-         mtime       = 2026-12-12T13:03:57Z
-         version     = 1d
+         size        = 4630
+         sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
                         -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1a.ixml
@@ -237,6 +237,17 @@ library(created = 2026-12-12T21:33:40Z)
                         =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
                         -%error or %error>bad) for the text skipped by xmq --ixml-recover.
                         The characters < and & are escaped.')
+    file(path        = core/ixml2html_v1e.ixml
+         size        = 4630
+         sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
+         summary     = 'Render an ixml grammar as html, from the ixml specification.'
+         description = 'Render an ixml grammar as html, from the ixml specification.
+                        Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
+                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
+                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
+                        The characters < and & are escaped.')
     file(path        = core/ixml_v1.ixml
          size        = 2345
          sha256      = c084f98bfea23f8b94f68c013067ce48961a7770d757ec0aec643a6deb032182
@@ -252,26 +263,28 @@ library(created = 2026-12-12T21:33:40Z)
          summary     = 'The ixml grammar for ixml, from the ixml specification.'
          description = 'The ixml grammar for ixml, from the ixml specification.')
     file(path        = core/ixmlnotcost.ixml
-         size        = 3143
-         sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
-         mtime       = 2026-12-11T19:41:53Z
-         version     = 1d
+         size        = 3245
+         sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        the controlled ambiguity =*,
                         renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1.ixml
-         size        = 3143
-         sha256      = 9115d64e66a8b1be724f97f828cbf6112f6472ae10f4002af0a7c3ea3cb352fa
-         mtime       = 2026-12-11T19:41:53Z
-         version     = 1d
+         size        = 3245
+         sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        the controlled ambiguity =*,
                         renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
@@ -324,6 +337,20 @@ library(created = 2026-12-12T21:33:40Z)
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
+                        be deleted, eg to compare two versions of a grammar ignoring changes in the
+                        comments:
+                          xmq ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
+                        Based on the ixml grammar for ixml from the ixml specification.')
+    file(path        = core/ixmlnotcost_v1e.ixml
+         size        = 3245
+         sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1e
+         summary     = 'The ixml grammar for ixml with the xmq extensions.'
+         description = 'The ixml grammar for ixml with the xmq extensions.
+                        The extensions are the negative lookahead !factor, the rule costs =< and =<<,
+                        the controlled ambiguity =*,
                         renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
@@ -1284,190 +1311,6 @@ library(created = 2026-12-12T21:33:40Z)
 
                           xmq ixml:lang/c++ foo.ii           (uses this cleanup automatically)
                           xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
-    file(path        = lang/c-hilit-to-html.xslq
-         size        = 3474
-         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1b
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
-                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
-    file(path        = lang/c-hilit-to-html_v1.xslq
-         size        = 3474
-         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1b
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
-                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
-    file(path        = lang/c-hilit-to-html_v1a.xslq
-         size        = 3274
-         sha256      = 9161d55a9b17f18133910e1d7cb7586326b2816af881726fc196f30ebe2597bb
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/c-hilit-to-html_v1b.xslq
-         size        = 3474
-         sha256      = 209231ea767450f94e9d47b791488e0906df969709bdd6a4cf58dd3fa3db571e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1b
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.c (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>. Text that could not be
-                        parsed (xmq:error, from %error recovery) has a red wavy underline.')
-    file(path        = lang/c-hilit-to-terminal.xslq
-         size        = 2540
-         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1c
-         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
-         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
-                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
-    file(path        = lang/c-hilit-to-terminal_v1.xslq
-         size        = 2540
-         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1c
-         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
-         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
-                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
-    file(path        = lang/c-hilit-to-terminal_v1a.xslq
-         size        = 2021
-         sha256      = b187a92674d4735d148888ecfd2ce8ba155893e9b4af4227edca22dda4b5326a
-         mtime       = 2026-11-22T15:18:11Z
-         version     = 1a
-         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
-         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
-    file(path        = lang/c-hilit-to-terminal_v1b.xslq
-         size        = 2180
-         sha256      = d6cfb5049a84d6d7fc881c8fb3ba075236c256a142671a6c76876e7489df0675
-         mtime       = 2026-12-09T16:28:31Z
-         version     = 1b
-         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
-         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text
-                          xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined.')
-    file(path        = lang/c-hilit-to-terminal_v1c.xslq
-         size        = 2540
-         sha256      = b193e11e63cba345e1c2841ba2fdf30f13b378be412db782e0879fca033fac0e
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1c
-         summary     = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.'
-         description = 'Render C source, parsed with lang/c-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red and underlined, with a wavy underline (4:3)
-                        where the terminal supports it, eg kitty, WezTerm, iTerm2, foot and VTE.')
-    file(path        = lang/c-hilit-to-tex.xslq
-         size        = 5503
-         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
-                          pdflatex foo.tex
-
-                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
-                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
-                        parse (xmq:ambiguous) the first alternative is shown.')
-    file(path        = lang/c-hilit-to-tex_v1.xslq
-         size        = 5503
-         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
-                          pdflatex foo.tex
-
-                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
-                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
-                        parse (xmq:ambiguous) the first alternative is shown.')
-    file(path        = lang/c-hilit-to-tex_v1a.xslq
-         size        = 5503
-         sha256      = 2189db58d14399791b18d249b81757cf6641707c2a1bbc255c1065e49ba185b7
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.'
-         description = 'Render C source, parsed with lang/c-hilit, as a syntax highlighted LaTeX document.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/c-hilit foo.c :xsl:lang/c-hilit-to-tex :to-text > foo.tex
-                          pdflatex foo.tex
-
-                        The source is a Verbatim environment (fancyvrb) where every syntax element is a macro,
-                        eg \CHkeyword{return}, with the colors of c-hilit-to-html. Text that could not be parsed
-                        (xmq:error, from %error recovery) is red with a wavy underline (ulem). Of an ambiguous
-                        parse (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/c-hilit.ixml
          size        = 7250
          sha256      = 1de8de09b51ae18c04981ed2686ee31788be841881ce8b945381929dca93ebe2
@@ -2146,10 +1989,10 @@ library(created = 2026-12-12T21:33:40Z)
                         between external declarations and between the items of a block. The skipped text
                         is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/hilit-to-html.xslq
-         size        = 8178
-         sha256      = ed678874db58d773d97b411cc3f5b7f85d10533b52f44e802d746c4535f81263
-         mtime       = 2026-12-12T11:37:16Z
-         version     = 1a
+         size        = 8480
+         sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2164,8 +2007,8 @@ library(created = 2026-12-12T21:33:40Z)
                           keyword primitive type function name macro annotation preproc directive tag key value
                           attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
                           name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
-                          (xmq:ambiguous) the first alternative is shown.
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (xmq:ambiguous) the first xmq:alternative is shown.
 
                           A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
                           code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
@@ -2177,10 +2020,10 @@ library(created = 2026-12-12T21:33:40Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-html_v1.xslq
-         size        = 8178
-         sha256      = ed678874db58d773d97b411cc3f5b7f85d10533b52f44e802d746c4535f81263
-         mtime       = 2026-12-12T11:37:16Z
-         version     = 1a
+         size        = 8480
+         sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
                           Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2195,8 +2038,8 @@ library(created = 2026-12-12T21:33:40Z)
                           keyword primitive type function name macro annotation preproc directive tag key value
                           attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
                           name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous parse
-                          (xmq:ambiguous) the first alternative is shown.
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (xmq:ambiguous) the first xmq:alternative is shown.
 
                           A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
                           code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
@@ -2238,11 +2081,42 @@ library(created = 2026-12-12T21:33:40Z)
                             page=yes  a whole web page with the colors, light or dark as the browser prefers
                             title     the title of the page, default Source
                             The html output adds a doctype, :select /pre or :select /* drops it.''')
+    file(path        = lang/hilit-to-html_v1b.xslq
+         size        = 8480
+         sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
+         description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
+                          Fredrik Öhrström (c) 2026 spdx: MIT
+
+                            xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+                            xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+                                --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
+                                :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
+
+                          A highlighting grammar keeps every character of the source and puts the tokens in
+                          elements with the shared names: comment doc doctag string char number constant escape
+                          keyword primitive type function name macro annotation preproc directive tag key value
+                          attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
+                          name as class, eg <span class="keyword">return</span>. Text that could not be parsed
+                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (xmq:ambiguous) the first xmq:alternative is shown.
+
+                          A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
+                          code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
+                          other document the code elements are highlighted (eg the code blocks of markdown, with
+                          the tokens put there by :parse --select) and the rest is copied. The style of the
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
+                          transform file eg --stringparam=page=yes:
+                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                            title     the title of the page, default Source
+                            The html output adds a doctype, :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-terminal.xslq
-         size        = 3745
-         sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
-         mtime       = 2026-12-12T11:38:59Z
-         version     = 1a
+         size        = 4024
+         sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2256,12 +2130,12 @@ library(created = 2026-12-12T21:33:40Z)
                         token around it is restored, eg the rest of a doc comment after a doctag. Text that
                         could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
-                        foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+                        foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1.xslq
-         size        = 3745
-         sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
-         mtime       = 2026-12-12T11:38:59Z
-         version     = 1a
+         size        = 4024
+         sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2275,7 +2149,7 @@ library(created = 2026-12-12T21:33:40Z)
                         token around it is restored, eg the rest of a doc comment after a doctag. Text that
                         could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
-                        foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+                        foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1a.xslq
          size        = 3745
          sha256      = 48b258b155303e517ff69042cdf5b77de1226362878409b0ddfffb36976b3757
@@ -2295,11 +2169,30 @@ library(created = 2026-12-12T21:33:40Z)
                         could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-terminal_v1b.xslq
+         size        = 4024
+         sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text | less -R
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The colors are the 16 standard ansi colors, so they follow the palette of the
+                        terminal and work on both dark and light backgrounds. After a token the color of the
+                        token around it is restored, eg the rest of a doc comment after a doctag. Text that
+                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
+                        foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex.xslq
-         size        = 6672
-         sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
-         mtime       = 2026-12-12T11:37:54Z
-         version     = 1a
+         size        = 6951
+         sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2311,12 +2204,12 @@ library(created = 2026-12-12T21:33:40Z)
                         The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
                         \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
-                        Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+                        Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1.xslq
-         size        = 6672
-         sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
-         mtime       = 2026-12-12T11:37:54Z
-         version     = 1a
+         size        = 6951
+         sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
                         Fredrik Öhrström (c) 2026 spdx: MIT
@@ -2328,7 +2221,7 @@ library(created = 2026-12-12T21:33:40Z)
                         The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
                         \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
-                        Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+                        Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1a.xslq
          size        = 6672
          sha256      = c8ddec60ad4c2f60e0f55ffbc1c6f636bfb0391f891a1962ccc7d4215a8cf979
@@ -2346,6 +2239,23 @@ library(created = 2026-12-12T21:33:40Z)
                         \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous parse (xmq:ambiguous) the first alternative is shown.')
+    file(path        = lang/hilit-to-tex_v1b.xslq
+         size        = 6951
+         sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
+         mtime       = 2026-12-15T12:03:24Z
+         version     = 1b
+         summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
+         description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                          xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+                          pdflatex foo.tex
+
+                        The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+                        The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
+                        \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/ixml-hilit.ixml
          size        = 4458
          sha256      = 28cbfa7c1e079509cc3e13b923e5a2528e52e7eca2e6ccdf6218ee1bf45c95c9
@@ -2486,90 +2396,6 @@ library(created = 2026-12-12T21:33:40Z)
 
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
                             xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
-    file(path        = lang/java-hilit-to-html.xslq
-         size        = 3298
-         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
-         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/java-hilit-to-html_v1.xslq
-         size        = 3298
-         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
-         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/java-hilit-to-html_v1a.xslq
-         size        = 3298
-         sha256      = 9666090460645955c29105810b5d41b0c682f1d68a62ec0c652d6f9fc6d7a7b9
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.'
-         description = 'Render Java source, parsed with lang/java-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-html :to-html > Foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=Foo.java (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/java-hilit-to-terminal.xslq
-         size        = 2509
-         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
-         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
-    file(path        = lang/java-hilit-to-terminal_v1.xslq
-         size        = 2509
-         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
-         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
-    file(path        = lang/java-hilit-to-terminal_v1a.xslq
-         size        = 2509
-         sha256      = d62a437564b6e490dbc39a73ff725f912dc62bca30ceb0fc30b63156ee70591f
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 1a
-         summary     = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.'
-         description = 'Render Java source, parsed with lang/java-hilit, with ansi colors in the terminal.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text
-                          xmq ixml:lang/java-hilit Foo.java :xsl:lang/java-hilit-to-terminal :to-text | less -R
-
-                        The colors are the 16 standard ansi colors, so they follow the palette of the
-                        terminal and work on both dark and light backgrounds.')
     file(path        = lang/java-hilit.ixml
          size        = 6086
          sha256      = d45c2208c2eee99592d3dd118e6bfb40eeb5cf8e7fa0242c3893aa1dbe4c8d2f
@@ -3896,48 +3722,6 @@ library(created = 2026-12-12T21:33:40Z)
                         spans, ~~~ fences, link titles, reference links, tables, html (< is text), entity
                         references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
                         may lack it.')
-    file(path        = lang/typescript-hilit-to-html.xslq
-         size        = 3315
-         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 0a
-         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
-         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/typescript-hilit-to-html_v0.xslq
-         size        = 3315
-         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 0a
-         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
-         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
-    file(path        = lang/typescript-hilit-to-html_v0a.xslq
-         size        = 3315
-         sha256      = ee2b471f7fb1e5fe60391b4fd5521fd80e7303e2d9963abcb818bd6fcf7bd8f5
-         mtime       = 2026-12-10T10:01:23Z
-         version     = 0a
-         summary     = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.'
-         description = 'Render TypeScript source, parsed with lang/typescript-hilit, as a syntax highlighted web page.
-                        Fredrik Öhrström (c) 2026 spdx: MIT
-
-                          xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/typescript-hilit-to-html :to-html > foo.html
-
-                        The page follows the light/dark preference of the browser, like ixml2html. The title
-                        can be set with --stringparam=title=foo.ts (transform with a file) and the elements
-                        are spans with a class, eg <span class="keyword">return</span>.')
     file(path        = lang/typescript-hilit.ixml
          size        = 6842
          sha256      = 8524d1ef2d6bde6016129c4b127bff3febde23c2fb03c85e9812469e042a7312

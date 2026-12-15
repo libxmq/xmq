@@ -33,14 +33,14 @@ check()
 }
 
 cat > $OUTPUT/tok.xmq <<'END'
-src {
+src(xmlns:xmq = https://libxmq.org/ns) {
     comment = '// a {b}\c'
     &#10;
     keyword = return
     ' '
     string { '"x' escape = '\n' '"' }
     ' '
-    ambiguous { tag = if name = if }
+    item(xmq:ambiguous xmq:hidden) { tag(xmq:alternative) = if name(xmq:alternative) = if }
     ' '
     attr = b
     ' = '

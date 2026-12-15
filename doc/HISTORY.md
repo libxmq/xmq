@@ -467,3 +467,8 @@ The goto cache and the `+goto` setting are gone (D119), in C and in the Java set
 
 The 500 line `loop_stack` is now `YaepTreeBuilder` with `run_builder`, `finish_state`, `step_terminal`
 and `step_nonterminal` split into small helpers; trees, traces and speed are unchanged.
+
+## 2026-12-15: controlled ambiguity with =* in ixml
+
+A `=*` rule keeps all its parses as `xmq:alternative` elements (D120, D121), in C and in the Java Earley
+parser, without the cost of all parses. `--ixml-all-parses` has the same shape, and no longer crashes on loops.

@@ -1,6 +1,6 @@
-{ v1d Render an ixml grammar as html, from the ixml specification.
+{ v1e Render an ixml grammar as html, from the ixml specification.
   Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-  =<< and negative lookahead !factor, and %error (with a mark and a rename, eg
+  =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
   -%error or %error>bad) for the text skipped by xmq --ixml-recover.
   The characters < and & are escaped. }
 {version 2022-06-07}
@@ -23,7 +23,7 @@
         -rule: (mark, s)?, +'<SPAN CLASS="rule">', name, +"</SPAN>", s, alias?, ["=:"], cost, s, -alts, ".".
         -mark: +'<SPAN CLASS="mark">', ["@^-"], +'</SPAN>'.
        -alias: ">", s, +'<SPAN CLASS="rule">', name, +"</SPAN>", s.
-        -cost: (+'<SPAN CLASS="mark">', lt+, +'</SPAN>')?.
+        -cost: (+'<SPAN CLASS="mark">', (lt+; "*"), +'</SPAN>')?. {=<, =<< or =*}
         -alts: alt++([";|"], s).
          -alt: term**(",", s).
         -term: factor;

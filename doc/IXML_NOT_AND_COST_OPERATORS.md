@@ -1,17 +1,20 @@
 # How the not operator and the cost operator work in xmq's ixml engine
 
-xmq extends ixml with two operators that are not in the ixml standard:
+xmq extends ixml with operators that are not in the ixml standard:
 
 * `!factor`, the not operator (negative lookahead): the alternative continues only if
   the input ahead does not match the factor. It consumes no input.
 * `=<`, the cost operator: `name =< alts.` gives the rule a cost of 1, each extra `<`
   adds 1 (`=<<` costs 2). When the input is ambiguous, the tree with the lowest total
   cost is chosen.
+* `=*`, the controlled ambiguity: `name =* alts.` keeps all the parses of the rule in the
+  output, for a later transform to choose from.
 * `%error`, the text that is skipped to recover from a syntax
   error, see the last section.
 
 `library/core/ixmlnotcost.ixml` parses grammars that use them, it gives a `not` element
-for `!`, a `cost` attribute for `=<` and an `error` element for `%error`.
+for `!`, a `cost` attribute for `=<`, an
+`ambiguity` attribute for `=*` and an `error` element for `%error`.
 
 ## The not operator `!name`
 
@@ -184,6 +187,52 @@ the sum of the costs of its rules, the lowest cost wins and equal lowest costs a
 ambiguous. The LL(*) parser generator (`IXMLLookahead.java`) carries the cost of the rules
 entered in each lookahead configuration, and when two alternatives reach the same
 position with the same stack it drops the more expensive one.
+
+## The controlled ambiguity `=*`
+
+Some ambiguities can not be decided by a grammar, eg if `a*b;` in C declares `b` or
+multiplies, that depends on whether `a` is a type. With `=*` the rule keeps all its parses:
+
+```
+block = -"{", item*, -"}".
+-item =* decl | stmt.
+-decl = type, ptr, var, -";".
+-stmt = left, op, right, -";".
+```
+
+For `{a*b;}` (test ixml_parse_078) the output is
+
+```
+block(xmlns:xmq = https://libxmq.org/ns) {
+    item(xmq:ambiguous xmq:hidden) {
+        decl(xmq:alternative xmq:hidden) { ... }
+        stmt(xmq:alternative xmq:hidden) { ... }
+    }
+}
+```
+
+* The element of the `=*` rule is marked with `xmq:ambiguous` and has one child marked with
+  `xmq:alternative` for each parse, in the order of the rule.
+* A rule that the grammar hides (`-`) is shown here, marked with `xmq:hidden`.
+* An alternative that is not a single named rule, eg a sequence, a group or a text, is
+  `xmq:_(xmq:alternative xmq:hidden xmq:position = 2)`, with its position in the rule from 1.
+* When there is only one parse the output is the same as with `=`.
+* To choose: keep one `xmq:alternative`, replace each `xmq:hidden` element with its children
+  and drop the `xmq:` attributes.
+* A controlled ambiguity does not set `ixml:state="ambiguous"`. Other ambiguities do, also
+  when one alternative can split its input in several ways, only the first split is kept.
+* `=*` can not be used for an attribute (`@`), or in a grammar with `=<` or `%error`. An
+  ambiguous `=*` rule inside an attribute is a dynamic error.
+
+To find the rules to mark, parse samples with `--ixml-all-parses`. It shows every ambiguity
+in this way, with the name of the rule. An ambiguity that is a mistake in the grammar often
+has alternatives with the same `xmq:position`, the same rule splitting its input differently.
+
+yaep still builds one parse, only at a `=*` rule `step_nonterminal` (`yaep_tree.c`) keeps
+every rule that matched the same input. So no costs, no table of shared nodes and no pruning
+are needed. But each alternative builds what is below it, so n nested `=*` places can give
+2^n nodes. The LL(*) parser generators and the analyzer refuse `=*`, the Java Earley parser
+supports it. Java ignores `--ixml-all-parses`.
 
 ## Error recovery with `%error`
 

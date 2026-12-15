@@ -1,0 +1,29 @@
+START
+s = item, other.
+-item =* a | b.
+a = "x".
+b = "x".
+other = c | d.
+c = "y".
+d = "y".
+INPUT
+xy
+OUTPUT
+s(ixml:state = ambiguous
+  xmlns:xmq  = https://libxmq.org/ns
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    item(xmq:ambiguous
+         xmq:hidden)
+    {
+        a(xmq:alternative) = x
+        b(xmq:alternative) = x
+    }
+    other {
+        d = y
+    }
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

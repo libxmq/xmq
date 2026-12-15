@@ -1,0 +1,30 @@
+START
+s = item, "-", item.
+item =* in | o>other | "y".
+-in =* p | q.
+p = "x".
+q = "x".
+o = "x".
+INPUT
+x-y
+OUTPUT
+s(xmlns:xmq = https://libxmq.org/ns)
+{
+    item(xmq:ambiguous)
+    {
+        in(xmq:ambiguous
+           xmq:alternative
+           xmq:hidden)
+        {
+            p(xmq:alternative) = x
+            q(xmq:alternative) = x
+        }
+        other(xmq:alternative) = x
+    }
+    '-'
+    item = y
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

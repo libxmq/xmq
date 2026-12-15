@@ -1,0 +1,55 @@
+START
+s = item, "-", opt.
+-item =* @k, a | @k, b | "xx" | @z.
+a = "xx".
+b = "x", "x".
+@k = +"1".
+z = "xx".
+opt =* e | | t.
+e = .
+-t = "x"?.
+INPUT
+xx-
+OUTPUT
+s(xmlns:xmq = https://libxmq.org/ns)
+{
+    item(xmq:ambiguous
+         xmq:hidden)
+    {
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 1
+              k               = 1)
+        {
+            a = xx
+        }
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 2
+              k               = 1)
+        {
+            b = xx
+        }
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 3) = xx
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 4
+              z               = xx)
+    }
+    '-'
+    opt(xmq:ambiguous)
+    {
+        e(xmq:alternative)
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 2)
+        t(xmq:alternative
+          xmq:hidden)
+    }
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

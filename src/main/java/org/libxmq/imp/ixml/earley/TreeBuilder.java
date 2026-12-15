@@ -162,6 +162,11 @@ public final class TreeBuilder
     private static void addChosen(Tree node, int parent, Map<Node, Integer> step_of, Map<Integer, Integer> tree_parent_of)
     {
         if (!node.isRule()) return;
+        if (!node.alternatives().isEmpty())
+        {
+            for (Tree t : node.alternatives()) addChosen(t, parent, step_of, tree_parent_of);
+            return;
+        }
         int step = step_of.get(new Node(node.production(), node.from(), node.to()));
         tree_parent_of.putIfAbsent(step, parent);
         for (Tree child : node.children()) addChosen(child, step, step_of, tree_parent_of);
@@ -176,6 +181,7 @@ public final class TreeBuilder
 
         Tree best = null;
         boolean tie = false;
+        List<Tree> parses = new ArrayList<>(); // All of them, for a controlled ambiguity (=*).
         for (Production p : rule.productions)
         {
             int n = p.symbols.size();
@@ -189,6 +195,7 @@ public final class TreeBuilder
             if (c == null) continue;
             Tree candidate = Tree.rule(p, c.trees(), from, to, rule.cost + c.cost(), c.ambiguous());
             composed.add(new Step(step, parent, p, from, to, candidate.cost(), false, 0));
+            if (rule.packed) parses.add(candidate);
             if (best == null || candidate.cost() < best.cost())
             {
                 best = candidate;
@@ -199,7 +206,8 @@ public final class TreeBuilder
                 tie = true;
             }
         }
-        if (best != null && tie) best = Tree.rule(best.production(), best.children(), from, to, best.cost(), true);
+        if (parses.size() > 1) best = Tree.packed(parses);
+        else if (best != null && tie) best = Tree.rule(best.production(), best.children(), from, to, best.cost(), true);
 
         in_progress.remove(key);
         best_rule.put(key, best);

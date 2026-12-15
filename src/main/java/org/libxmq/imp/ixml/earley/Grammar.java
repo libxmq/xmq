@@ -39,6 +39,8 @@ public final class Grammar
         public final String output_name;
         /** The cost of the rule, the number of &lt; after = or :, lower is preferred. */
         public final int cost;
+        /** A controlled ambiguity (=*), all parses over the same input are kept. */
+        public final boolean packed;
         /** The productions of the rule, one for each alternative. */
         public final List<Production> productions = new ArrayList<>();
         /** The named rule: the name, or for a generated rule the named rule it was made for,
@@ -47,12 +49,13 @@ public final class Grammar
         /** True if the rule can match the empty input. */
         boolean nullable;
 
-        Rule(String name, char mark, String output_name, int cost, String named)
+        Rule(String name, char mark, String output_name, int cost, boolean packed, String named)
         {
             this.name = name;
             this.mark = mark;
             this.output_name = output_name;
             this.cost = cost;
+            this.packed = packed;
             this.named = named;
         }
 
@@ -179,7 +182,7 @@ public final class Grammar
         {
             String output_name = r.alias.isEmpty() ? r.name : r.alias;
             String named = r.origin != null ? r.origin : r.name;
-            rules.put(r.name, new Rule(r.name, markOf(r.mark), output_name, r.cost, named));
+            rules.put(r.name, new Rule(r.name, markOf(r.mark), output_name, r.cost, r.packed, named));
         }
         // Then the productions.
         for (IXMLGrammar.Rule r : ixml.rules.values())

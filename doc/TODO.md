@@ -531,6 +531,17 @@ so `s: "\301\201".` is read as `s: "A".`, while the xmq parser rejects `C1 81` a
 The grammar parser rejects only the overlong NUL `C0 80` and code points beyond U+10FFFF. Repro:
 `printf 's: "\301\201".' > g.ixml; xmq g.ixml -i A` prints `s = A`.
 
+## A grammar in xml form loses =< and =*
+
+The xml form made with `library/core/ixmlnotcost.ixml` has the attributes `cost` and `ambiguity` on
+the rule, but the reader of the xml form (`ixml.c`) ignores them, so the parse is ambiguous:
+
+```
+echo 's = r. r =* a | b. a = "x". b = "x".' > g.ixml; printf x > x.txt
+xmq ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
+xmq g.ixml x.txt; xmq --ixml=g.xml x.txt
+```
+
 ## Fuzz the ixml grammar parser longer
 
 `make run_fuzz_clang_ixml` (grammars) ran clean for 15 minutes (1.4 million runs) and
