@@ -279,7 +279,9 @@ than xmqj (0.50 s), before the class terminals:
 - **The hash table lookups.** `find_hash_table_entry` is 20% of the run time, used for
   the state sets and the cores of the Earley parser. Cheaper hash
   functions, or fewer lookups (eg caching the last lookup), would help every ixml parse,
-  not only `--lines`.
+  not only `--lines`. Since then the cspc lookup is an array (D118). Mixing the bits of
+  every hash value (the murmur3 finalizer) gained nothing: the tables are already spread
+  close to ideal, the cost is the indirect calls and the cache misses of the lookups.
 - **The grammar is read into yaep again on every parse** (`yaep_read_grammar` in
   `xmqParseBufferWithIXML`), with the yaep symbol tables, the terminal bitsets and the
   core_symb_to_predcomps tables (`yaep_cspc.c`) rebuilt from scratch. When no code
@@ -294,3 +296,98 @@ than xmqj (0.50 s), before the class terminals:
 - **The UTF-8 check and the scan read the input twice.** `ixml_reject_invalid_utf8` and
   `scan_content_add_terminals` could be one pass, but both are below 0.1% of the run
   time even for a single 166 KB parse, so this only matters as a cleanup.
+
+## Tree building, costs and ambiguity
+
+Measured on c.ixml parsing the preprocessed dist/xmq.c (`gcc -E`, 7.5 MB, 242 000
+lines), with `+stats` and `perf`. Recognition takes 8.2 s, tree building 34 s, the whole
+run 51 s and 5.7 GB.
+
+**Where the tree time goes.** c.ixml has costs (`=<`), so yaep keeps all parses
+(`one_parse_p` off, `cost_p` on). `build_parse_tree` builds a shared forest of 26.1 M
+abstract nodes and 6552 `ALT` nodes, then `find_minimal_translation` prunes it. In the
+profile:
+
+- `build_parse_tree` 44%, of which about 36% is the sharing table
+  `map_rule_orig_statesetind_to_internalstate` (one lookup and one kept state of about
+  72 bytes for every completed rule over a span). Only 19 390 of its 26.1 M lookups find
+  an existing node.
+- `traverse_pruned_translation` 14.5%: every node and node name of the pruned tree goes
+  into `set_of_reserved_memory`, a hash table of pointers, so that the other nodes can be
+  freed through `tnodes_vlo` and a second table `freed`.
+- `prune_to_minimal` 2%, `yaepFreeTree` 3%, the conversion to the dom
+  (`generate_dom_from_yaep_node`) 2.5%. Building the dom directly from yaep would save
+  little.
+
+The forest does not copy subtrees. `copy_anode` copies a parent node when its children
+split the input differently, and a shared node is copied when a parent wants another mark
+or alias; both point at the same children. The memory goes to the kept states and the
+tables: 5.7 GB against 3.1 GB with one parse.
+
+| c.ixml on dist/xmq.c | tree | wall | rss |
+|---|---|---|---|
+| with costs (all parses, pruned) | 34.1 s | 50.7 s | 5.7 GB |
+| no costs, `--ixml-all-parses` (no pruning) | 21.9 s | 38.5 s | 5.4 GB |
+| no costs, one parse | 4.3 s | 19.2 s | 3.1 GB |
+
+Without costs the one parse is arbitrary at the ambiguities: 14 026 output lines differ,
+eg `(T)(x)` becomes a call instead of a cast, and only the root gets
+`ixml:state=ambiguous`.
+
+**Where the ambiguities are.** With all parses and no costs there are 3276 ambiguous
+places, always at the rule where the parses split, while the cost sits lower down:
+
+| places | split rule | alternatives | where the cost is |
+|---|---|---|---|
+| 2594 | `-block_item` | `statement` / `declaration` | `expression_statement`, inside `statement` |
+| 308 | `cast_expression` | the cast / the call | `-call_arguments`, inside the call |
+| 242 | the `for` init group | `declaration` / `expression_statement` | `expression_statement` itself |
+| 132 | `unary_expression` | `sizeof` of an expression / of a type | `complex_type_name` |
+
+In a single tree spans nest, so the same (rule, from, to) can only be reached twice
+through two alternatives of an ambiguity (or a loop, which `rule_on_build_stack` handles).
+The sharing table, the kept states and the pruning are only needed below the `ALT`
+places, but yaep cannot know them in advance: it finds an ambiguity when the candidate
+loop of `build_parse_tree` sees a second candidate. Switching to all parses per region,
+from a detected ambiguity downwards, would make the forests local (3276 small ones instead
+of one of 26 M nodes).
+
+**The cost model.** A cost is a sum: the tree with the lowest total cost of all its rules
+wins (doc/IXML_NOT_AND_COST_OPERATORS.md). That is why a cost can sit below the split, and
+why yaep must build the whole forest before it can choose. The alternatives discussed:
+
+- **Viterbi costs during recognition.** Keep the cheapest derivation per Earley item and
+  compare where two derivations of the same item meet, the duplicate check of started items
+  in `set_add_dotted_rule_with_matched_length`. The tree builder then follows the winners in
+  one pass. It keeps the sum, but the costs depend on the position, so they need an array
+  per position beside the shared sets, a lower cost found later in the same set must be
+  propagated again, and the items derived inside a core keep only one parent. The minimal
+  cost of an empty derivation per nonterminal can be computed from the grammar, which solves
+  the last point. markup-blitz decides the sum in the same spirit: its GLR threads add the
+  costs of their reductions, and when two threads merge the cheaper one continues.
+- **Costs on alternatives** (`%cost=N` in an alternative instead of `=<` on a rule).
+  yaep already has a cost per alternative internally (each alternative is a yaep rule), so
+  only the syntax changes. It is still a sum, and still needs the forest or Viterbi.
+- **Local preference** (`%prefer`/`%avoid`, or `<` and `>` levels on an alternative).
+  Compared only between the alternatives of one rule over the same span, nothing is summed.
+  The tree builder picks the lowest level in the candidate loop, in one pass, so it is as
+  fast as one parse. It says the intent where the decision is made (c.ixml's three costs
+  move to `cast_expression`, `-block_item` and `unary_expression`), but it cannot count:
+  markdown.ixml uses sums for "as few paragraphs as possible", and %error recovery counts
+  skipped characters. A split within one alternative (the same rule with its children
+  splitting the input differently) is not decided by levels.
+- **Packed ambiguity** (`=*` on a rule). An ambiguity at a `=*` rule is not an error: all
+  its derivations over the span are kept in a local ambiguous node, and a later transform
+  chooses, eg with a symbol table of typedef names (XSLT 3.0 accumulators or `xsl:iterate`
+  with maps make the scopes easy). In c.ixml it would go on `-block_item`, a new
+  `-for_init`, `cast_expression` and `unary_expression`. In yaep it means making the
+  all parses code of `build_parse_tree` (the `one_parse_p` checks) depend on a flag per
+  build state. In markup-blitz the merging threads would need a new packed event that
+  replays both alternatives; a hidden empty marker at the start of each alternative of a
+  `=*` rule makes the boundaries explicit.
+
+What can be computed from the grammar alone: nullability, the minimal cost of an empty
+derivation, whether it is unique, and the cheapest chains of single child rules. Whether a
+grammar is ambiguous, or two alternatives can derive the same string, is undecidable; the
+analyzer reports 57 dynamic decisions in c.ixml, which do not single out the ambiguous
+rules.
