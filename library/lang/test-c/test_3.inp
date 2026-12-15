@@ -1,0 +1,8 @@
+typedef int T;
+int f(int a[3])
+{
+    T *p;
+    for (T *q; a;) a++;
+    a = (T)(a[0]);
+    return sizeof(a[0]);
+}

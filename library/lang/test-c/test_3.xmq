@@ -1,0 +1,255 @@
+translation_unit(xmlns:xmq = https://libxmq.org/ns)
+{
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                storage_class_specifier {
+                    TYPEDEF = typedef
+                }
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = T
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = f
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        INT = int
+                                    }
+                                }
+                                declarator {
+                                    direct_declarator {
+                                        IDENTIFIER = a
+                                    }
+                                    array_suffix {
+                                        assignment_expression {
+                                            CONSTANT = 3
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                block_item(xmq:ambiguous
+                           xmq:hidden)
+                {
+                    declaration(xmq:alternative)
+                    {
+                        declaration_specifiers {
+                            type_identifier {
+                                IDENTIFIER = T
+                            }
+                        }
+                        init_declarator_list {
+                            init_declarator {
+                                declarator {
+                                    pointer {
+                                        ASTERISK = *
+                                    }
+                                    direct_declarator {
+                                        IDENTIFIER = p
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    statement(xmq:alternative)
+                    {
+                        expression_statement {
+                            expression {
+                                multiplicative_expression {
+                                    IDENTIFIER = T
+                                }
+                                ASTERISK = *
+                                cast_expression {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    iteration_statement {
+                        FOR = for
+                        for_init(xmq:ambiguous
+                                 xmq:hidden)
+                        {
+                            declaration(xmq:alternative)
+                            {
+                                declaration_specifiers {
+                                    type_identifier {
+                                        IDENTIFIER = T
+                                    }
+                                }
+                                init_declarator_list {
+                                    init_declarator {
+                                        declarator {
+                                            pointer {
+                                                ASTERISK = *
+                                            }
+                                            direct_declarator {
+                                                IDENTIFIER = q
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            expression_statement(xmq:alternative)
+                            {
+                                expression {
+                                    multiplicative_expression {
+                                        IDENTIFIER = T
+                                    }
+                                    ASTERISK = *
+                                    cast_expression {
+                                        IDENTIFIER = q
+                                    }
+                                }
+                            }
+                        }
+                        expression {
+                            IDENTIFIER = a
+                        }
+                        statement {
+                            expression_statement {
+                                expression {
+                                    postfix_expression {
+                                        IDENTIFIER = a
+                                    }
+                                    INC_OP = ++
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            IDENTIFIER = a
+                            assignment_operator {
+                                EQUAL_SIGN = '='
+                            }
+                            assignment_expression {
+                                cast_expression(xmq:ambiguous
+                                                xmq:hidden)
+                                {
+                                    unary_expression(xmq:alternative
+                                                     xmq:hidden)
+                                    {
+                                        postfix_expression {
+                                            expression {
+                                                IDENTIFIER = T
+                                            }
+                                        }
+                                        argument_expression_list {
+                                            assignment_expression {
+                                                postfix_expression {
+                                                    IDENTIFIER = a
+                                                }
+                                                expression {
+                                                    CONSTANT = 0
+                                                }
+                                            }
+                                        }
+                                    }
+                                    xmq:_(xmq:alternative
+                                          xmq:hidden
+                                          xmq:position    = 3)
+                                    {
+                                        lone_type_name {
+                                            type_identifier {
+                                                IDENTIFIER = T
+                                            }
+                                        }
+                                        cast_expression {
+                                            expression {
+                                                postfix_expression {
+                                                    IDENTIFIER = a
+                                                }
+                                                expression {
+                                                    CONSTANT = 0
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    jump_statement {
+                        RETURN = return
+                        expression {
+                            unary_expression(xmq:ambiguous
+                                             xmq:hidden)
+                            {
+                                xmq:_(xmq:alternative
+                                      xmq:hidden
+                                      xmq:position    = 5)
+                                {
+                                    SIZEOF = sizeof
+                                    unary_expression {
+                                        expression {
+                                            postfix_expression {
+                                                IDENTIFIER = a
+                                            }
+                                            expression {
+                                                CONSTANT = 0
+                                            }
+                                        }
+                                    }
+                                }
+                                xmq:_(xmq:alternative
+                                      xmq:hidden
+                                      xmq:position    = 6)
+                                {
+                                    SIZEOF = sizeof
+                                    complex_type_name {
+                                        type_identifier {
+                                            IDENTIFIER = a
+                                        }
+                                        abstract_declarator {
+                                            direct_abstract_declarator {
+                                                array_suffix {
+                                                    assignment_expression {
+                                                        CONSTANT = 0
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

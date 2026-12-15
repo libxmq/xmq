@@ -224,6 +224,8 @@ block(xmlns:xmq = https://libxmq.org/ns) {
 * `=*` can not be used for an attribute (`@`), or in a grammar with `=<` or `%error`. An
   ambiguous `=*` rule inside an attribute is a dynamic error.
 
+`library/lang/c.ixml` uses `=*` for the four places where C needs the typedef names.
+
 To find the rules to mark, parse samples with `--ixml-all-parses`. It shows every ambiguity
 in this way, with the name of the rule. An ambiguity that is a mistake in the grammar often
 has alternatives with the same `xmq:position`, the same rule splitting its input differently.

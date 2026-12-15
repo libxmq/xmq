@@ -299,7 +299,7 @@ than xmqj (0.50 s), before the class terminals:
 
 ## Tree building, costs and ambiguity
 
-Measured on c.ixml parsing the preprocessed dist/xmq.c (`gcc -E`, 7.5 MB, 242 000
+Measured on c.ixml v1d (now c_v1.ixml) parsing the preprocessed dist/xmq.c (`gcc -E`, 7.5 MB, 242 000
 lines), with `+stats` and `perf`. Recognition takes 8.2 s, tree building 34 s, the whole
 run 51 s and 5.7 GB.
 
@@ -377,10 +377,10 @@ why yaep must build the whole forest before it can choose. The alternatives disc
   skipped characters. A split within one alternative (the same rule with its children
   splitting the input differently) is not decided by levels.
 - **Packed ambiguity** (`=*` on a rule, implemented, see the controlled ambiguity in
-  doc/IXML_NOT_AND_COST_OPERATORS.md; c.ixml does not use it yet). An ambiguity at a `=*`
+  doc/IXML_NOT_AND_COST_OPERATORS.md; used by c.ixml from v2a). An ambiguity at a `=*`
   rule is not an error: all its derivations over the span are kept, and a later transform
   chooses, eg with a symbol table of typedef names (XSLT 3.0 accumulators or `xsl:iterate`
-  with maps make the scopes easy). In c.ixml it would go on `-block_item`, a new
+  with maps make the scopes easy). In c.ixml it is on `-block_item`,
   `-for_init`, `cast_expression` and `unary_expression`. In yaep it is a flag on the
   nonterminal (`packed_p`), tested in `step_nonterminal`. In markup-blitz the merging
   threads would need a new packed event that replays both alternatives; a hidden empty

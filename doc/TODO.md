@@ -19,13 +19,13 @@ checks only the text after the name.
 ## The offsets of an ixml xmq:error element
 
 An `xmq:error` from `%error` recovery (D97) does not say where in the source it is, and
-with a grammar that drops text, eg `library/lang/c.ixml` (whitespace), the offset cannot
+with a grammar that drops text, eg `library/lang/c_v1.ixml` (whitespace), the offset cannot
 be computed from the output. Only the trace has it (`from`/`to` of the chosen `|%error`
 nodes), and the trace is about 10 MB for a 6 line file.
 
 ```sh
 printf 'int y = 2 +;\n' > e.c
-xmq library/lang/c.ixml e.c        # five xmq:error: int y = 2 +, without positions
+xmq library/lang/c_v1.ixml e.c        # five xmq:error: int y = 2 +, without positions
 ```
 
 Add the range as attributes of `xmq:error`, eg `start` and `end` (0 based, end exclusive), in
