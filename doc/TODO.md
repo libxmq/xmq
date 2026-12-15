@@ -542,6 +542,27 @@ xmq ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
 xmq g.ixml x.txt; xmq --ixml=g.xml x.txt
 ```
 
+## A not operator in a repetition crashes a grammar with costs
+
+A repetition of something empty gives a loop in the parses, and `prune_to_minimal`
+(`yaep_tree.c`) follows it until the stack is full. It needs a cost in any rule, or
+`--ixml-all-parses`. The Java Earley parser gives `s = x`.
+
+```sh
+echo 's = "x", (!"y")+. q =< "q".' > g.ixml; printf x > x.txt
+xmq g.ixml x.txt      # segmentation fault
+```
+
+## An empty element at the end is lost in C
+
+When an empty rule matches twice, and the rule also has a non-empty alternative, the C
+parser can lose the second one. The Java Earley parser and markup-blitz keep it.
+
+```sh
+echo 's = d, "x", "x", d. d = e, e. e = "xx"?.' > g.ixml; printf xx > x.txt
+xmq g.ixml x.txt      # s { d { e e } 'xx' }, expected s { d { e e } 'xx' d { e e } }
+```
+
 ## Fuzz the ixml grammar parser longer
 
 `make run_fuzz_clang_ixml` (grammars) ran clean for 15 minutes (1.4 million runs) and

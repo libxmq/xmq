@@ -382,9 +382,9 @@ why yaep must build the whole forest before it can choose. The alternatives disc
   chooses, eg with a symbol table of typedef names (XSLT 3.0 accumulators or `xsl:iterate`
   with maps make the scopes easy). In c.ixml it is on `-block_item`,
   `-for_init`, `cast_expression` and `unary_expression`. In yaep it is a flag on the
-  nonterminal (`packed_p`), tested in `step_nonterminal`. In markup-blitz the merging
-  threads would need a new packed event that replays both alternatives; a hidden empty
-  marker at the start of each alternative of a `=*` rule makes the boundaries explicit.
+  nonterminal (`packed_p`), tested in `step_nonterminal`. In markup-blitz two merging
+  threads that differ only in the alternative of a `=*` rule become one, with a packed event
+  that replays both alternatives.
 
 What can be computed from the grammar alone: nullability, the minimal cost of an empty
 derivation, whether it is unique, and the cheapest chains of single child rules. Whether a

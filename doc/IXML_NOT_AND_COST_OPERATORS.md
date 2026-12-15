@@ -221,8 +221,11 @@ block(xmlns:xmq = https://libxmq.org/ns) {
   and drop the `xmq:` attributes.
 * A controlled ambiguity does not set `ixml:state="ambiguous"`. Other ambiguities do, also
   when one alternative can split its input in several ways, only the first split is kept.
-* `=*` can not be used for an attribute (`@`), or in a grammar with `=<` or `%error`. An
-  ambiguous `=*` rule inside an attribute is a dynamic error.
+* Other rules can have costs (`=<`). All the alternatives of `=*` are kept whatever they
+  cost, the costs decide only inside each alternative, also between its splits. Seen from
+  outside, the `=*` rule costs as much as its cheapest alternative.
+* `=*` can not be used for an attribute (`@`), for a rule with a cost (`=<*`), or in a
+  grammar with `%error`. An ambiguous `=*` rule inside an attribute is a dynamic error.
 
 `library/lang/c.ixml` uses `=*` for the four places where C needs the typedef names.
 
@@ -232,7 +235,8 @@ has alternatives with the same `xmq:position`, the same rule splitting its input
 
 yaep still builds one parse, only at a `=*` rule `step_nonterminal` (`yaep_tree.c`) keeps
 every rule that matched the same input. So no costs, no table of shared nodes and no pruning
-are needed. But each alternative builds what is below it, so n nested `=*` places can give
+are needed. A single `=<` anywhere in the grammar loses this: all parses are built and then
+pruned, which keeps the alternatives of `=*` (`prune_alternatives`). But each alternative builds what is below it, so n nested `=*` places can give
 2^n nodes. The LL(*) parser generators and the analyzer refuse `=*`, the Java Earley parser
 supports it. Java ignores `--ixml-all-parses`.
 

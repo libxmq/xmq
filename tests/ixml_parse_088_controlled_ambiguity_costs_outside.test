@@ -1,0 +1,30 @@
+START
+doc = low, " ", high.
+low = item | other.
+high = item | cheap.
+item =* a | b.
+a =<<< "x".
+b =< "x".
+other =<< "x".
+cheap = "x".
+INPUT
+x x
+OUTPUT
+doc(xmlns:xmq = https://libxmq.org/ns)
+{
+    low {
+        item(xmq:ambiguous)
+        {
+            a(xmq:alternative) = x
+            b(xmq:alternative) = x
+        }
+    }
+    ' '
+    high {
+        cheap = x
+    }
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

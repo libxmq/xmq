@@ -242,6 +242,8 @@ struct YaepAltNode
 
   /* The alternatives are of a controlled ambiguity (packed, =* in ixml). */
   bool packed;
+  /* The list starting here has been pruned to the cheapest alternatives. */
+  bool pruned;
 };
 
 /* The following structure describes generalized node of the parse tree. */

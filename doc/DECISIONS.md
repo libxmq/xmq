@@ -608,5 +608,6 @@ get `xmq:hidden`, an unnamed alternative is `xmq:_` with `xmq:position` (from 1)
 
 ## D121 2026-12-15 Limits of =* in ixml
 
-`=*` on an attribute, or in a grammar with `=<` or `%error`, is a grammar error.
+`=*` on an attribute, on a rule with a cost, or in a grammar with `%error`, is a grammar error. Other rules
+can have costs: they decide inside an alternative, and the `=*` rule costs as much as its cheapest one.
 `--ixml-all-parses` gives the same shape as `=*` for every ambiguity.

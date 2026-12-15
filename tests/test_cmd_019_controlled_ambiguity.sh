@@ -41,8 +41,8 @@ refused attribute-rule 's = r. @r =* a | b. a = "x". b = "x".' \
         'the rule r is =* and can not be an attribute'
 refused attribute-reference 's = @r. r =* a | b. a = "x". b = "x".' \
         'the rule r is =* and can not be an attribute'
-refused cost 's = r. r =* a | b. a =< "x". b = "x".' \
-        'the rule r is =*, that can not be combined with =<'
+refused cost 's = r. r =<* a | b. a = "x". b = "x".' \
+        'the rule r is =*, it can not have a cost =< too'
 refused error 's = r. r =* a | b | %error. a = "x". b = "x".' \
         'the rule r is =*, that can not be combined with %error'
 

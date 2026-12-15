@@ -477,3 +477,8 @@ parser, without the cost of all parses. `--ixml-all-parses` has the same shape, 
 
 c.ixml keeps both readings of `T *p;`, `for (T *p;`, `(T)(x)` and `sizeof(a[0])` with `=*`, without costs and
 `%error`. dist/xmq.c (7.5 MB) takes 20 s and 3.2 GB instead of 50 s and 5.7 GB. `lang/c_v1` is the old grammar.
+
+## 2026-12-15: costs and controlled ambiguity in the same grammar
+
+`=<` and `=*` can be used in the same grammar, not on the same rule (D121), in C and in the Java Earley parser.
+An alternative that splits its input around an empty symbol is now an ordinary ambiguity, not listed twice.

@@ -1,0 +1,27 @@
+START
+doc = item.
+item =* a | a, a.
+a = "x" | .
+INPUT
+x
+OUTPUT
+doc(ixml:state = ambiguous
+    xmlns:xmq  = https://libxmq.org/ns
+    xmlns:ixml = http://invisiblexml.org/NS)
+{
+    item(xmq:ambiguous)
+    {
+        a(xmq:alternative) = x
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 2)
+        {
+            a
+            a = x
+        }
+    }
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

@@ -1,0 +1,30 @@
+START
+doc = item++" ".
+-item =* decl | stmt | call.
+decl =<< id, "*", id.
+stmt = product | power.
+product =< id, "*", id.
+power = id, "*", id.
+call = id.
+-id = ["a"-"z"].
+INPUT
+a*b c
+OUTPUT
+doc(xmlns:xmq = https://libxmq.org/ns)
+{
+    item(xmq:ambiguous
+         xmq:hidden)
+    {
+        decl(xmq:alternative) = a*b
+        stmt(xmq:alternative)
+        {
+            power = a*b
+        }
+    }
+    ' '
+    call = c
+}
+END
+CMDS=:to-xmq
+EXIT=0
+ONLY_INTERNAL_ENGINE=true

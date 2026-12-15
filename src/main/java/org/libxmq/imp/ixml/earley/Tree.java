@@ -50,7 +50,8 @@ public record Tree(Symbol symbol, Production production, List<Tree> children, in
     {
         Tree t = parses.get(0);
         boolean ambiguous = parses.stream().anyMatch(Tree::ambiguous);
-        return new Tree(null, t.production, t.children, -1, t.from, t.to, t.cost, ambiguous, List.copyOf(parses));
+        int cost = parses.stream().mapToInt(Tree::cost).min().getAsInt();
+        return new Tree(null, t.production, t.children, -1, t.from, t.to, cost, ambiguous, List.copyOf(parses));
     }
 
     /** A character node.

@@ -309,16 +309,16 @@ public final class IXMLGrammar {
         whitespace(); r.alternatives.addAll(alts()); expect('.');
     }
     /** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
-     *  combined with the rule costs =< or with %error, like check_controlled_ambiguity in ixml.c. */
+     *  combined with %error. Other rules can have costs =<, but not the rule itself. Like
+     *  check_controlled_ambiguity in ixml.c. */
     private void checkControlledAmbiguity() {
         Rule packed = null;
-        boolean costs = false;
         for (Rule r : rules.values()) {
             if (r.packed && packed == null) packed = r;
-            if (r.cost > 0 && !r.name.startsWith("%")) costs = true;
         }
         if (packed == null) return;
         for (Rule r : rules.values()) {
+            if (r.packed && r.cost > 0) throw error("the rule " + r.name + " is =*, it can not have a cost =< too");
             if (r.packed && r.mark.equals("@")) throw error("the rule " + r.name + " is =* and can not be an attribute");
             for (List<Term> alt : r.alternatives) {
                 for (Term t : alt) {
@@ -328,7 +328,6 @@ public final class IXMLGrammar {
                 }
             }
         }
-        if (costs) throw error("the rule " + packed.name + " is =*, that can not be combined with =<");
         if (has_error) throw error("the rule " + packed.name + " is =*, that can not be combined with %error");
     }
     /** The parser generators and the LL(*) interpreter give one parse, they can not keep several.

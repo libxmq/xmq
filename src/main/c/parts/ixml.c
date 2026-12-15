@@ -2466,10 +2466,11 @@ void check_undefined_nonterminals(XMQParseState *state)
 }
 
 /** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
-    combined with the rule costs =< or with %error, which choose one parse by its cost. */
+    combined with %error. Other rules can have costs =<, but not the rule itself. */
 void check_controlled_ambiguity(XMQParseState *state)
 {
     const char *packed = NULL;
+    const char *both = NULL; // A rule with both =< and =*.
     bool error = false;
     // The rules with =*, by name.
     HashMap *packed_rules = hashmap_create(64);
@@ -2479,6 +2480,7 @@ void check_controlled_ambiguity(XMQParseState *state)
         if (r->recovery) error = true;
         if (!r->expected_ambiguity) continue;
         if (!packed) packed = r->rule_name->name;
+        if (r->cost > 0) both = r->rule_name->name;
         hashmap_put(packed_rules, r->rule_name->name, r);
     }
     const char *attribute = NULL;
@@ -2496,7 +2498,7 @@ void check_controlled_ambiguity(XMQParseState *state)
     hashmap_free(packed_rules);
     if (!packed) return;
     if (attribute) ixml_grammar_error(state, "the rule %s is =* and can not be an attribute", attribute);
-    if (state->ixml_costs_enabled) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with =<", packed);
+    if (both) ixml_grammar_error(state, "the rule %s is =*, it can not have a cost =< too", both);
     if (error) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with %%error", packed);
 }
 

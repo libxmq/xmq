@@ -7351,6 +7351,8 @@ struct YaepAltNode
 
   /* The alternatives are of a controlled ambiguity (packed, =* in ixml). */
   bool packed;
+  /* The list starting here has been pruned to the cheapest alternatives. */
+  bool pruned;
 };
 
 /* The following structure describes generalized node of the parse tree. */
@@ -21892,10 +21894,11 @@ void check_undefined_nonterminals(XMQParseState *state)
 }
 
 /** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
-    combined with the rule costs =< or with %error, which choose one parse by its cost. */
+    combined with %error. Other rules can have costs =<, but not the rule itself. */
 void check_controlled_ambiguity(XMQParseState *state)
 {
     const char *packed = NULL;
+    const char *both = NULL; // A rule with both =< and =*.
     bool error = false;
     // The rules with =*, by name.
     HashMap *packed_rules = hashmap_create(64);
@@ -21905,6 +21908,7 @@ void check_controlled_ambiguity(XMQParseState *state)
         if (r->recovery) error = true;
         if (!r->expected_ambiguity) continue;
         if (!packed) packed = r->rule_name->name;
+        if (r->cost > 0) both = r->rule_name->name;
         hashmap_put(packed_rules, r->rule_name->name, r);
     }
     const char *attribute = NULL;
@@ -21922,7 +21926,7 @@ void check_controlled_ambiguity(XMQParseState *state)
     hashmap_free(packed_rules);
     if (!packed) return;
     if (attribute) ixml_grammar_error(state, "the rule %s is =* and can not be an attribute", attribute);
-    if (state->ixml_costs_enabled) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with =<", packed);
+    if (both) ixml_grammar_error(state, "the rule %s is =*, it can not have a cost =< too", both);
     if (error) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with %%error", packed);
 }
 
@@ -164911,7 +164915,8 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
     alt =(YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
     alt->type = YAEP_ALT;
     alt->val.alt.node = node;
-    alt->val.alt.packed = false;
+    alt->val.alt.pruned = false;
+    alt->val.alt.packed = (*place)->type == YAEP_ALT && (*place)->val.alt.packed;
     if ((*place)->type == YAEP_ALT)
     {
         alt->val.alt.next =*place;
@@ -164928,6 +164933,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
         next_alt->val.alt.node =*place;
         next_alt->val.alt.next = NULL;
         next_alt->val.alt.packed = false;
+        next_alt->val.alt.pruned = false;
     }
    *place = alt;
 }
@@ -165590,6 +165596,12 @@ static YaepTreeNode *reuse_translation(YaepTreeBuilder *tb, YaepParseTreeBuildSt
     return node;
 }
 
+/* Mark the alternatives (if there are several) of a controlled ambiguity. */
+static void mark_packed(YaepTreeNode *node)
+{
+    for (; node != NULL && node->type == YAEP_ALT; node = node->val.alt.next) node->val.alt.packed = true;
+}
+
 /* The candidate rule has an abstract node: push its state and place its node, a new one, or the
    one built before for the same rule over the same span (all parses). */
 static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *curr, YaepTreeCandidate *cand,
@@ -165620,6 +165632,7 @@ static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildStat
         debug_found_translation(ps, k, cand->dotted_rule, cand->from_i);
     }
     place_translation(ps, child_place(curr, rhs_offset), node);
+    if (cand->dotted_rule->rule->lhs->u.nonterminal.packed_p) mark_packed(*child_place(curr, rhs_offset));
 }
 
 /* Translate one candidate for the nonterminal at pos_j of the rule of curr. */
@@ -165649,10 +165662,15 @@ static void translate_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *cu
     }
 }
 
-/* Mark the alternatives (if there are several) of a controlled ambiguity. */
-static void mark_packed(YaepTreeNode *node)
+/* Is there already a translation with the rule at place? */
+static bool has_translation_of(YaepTreeNode *node, YaepRule *rule)
 {
-    for (; node != NULL && node->type == YAEP_ALT; node = node->val.alt.next) node->val.alt.packed = true;
+    for (; node != NULL; node = node->type == YAEP_ALT ? node->val.alt.next : NULL)
+    {
+        YaepTreeNode *n = node->type == YAEP_ALT ? node->val.alt.node : node;
+        if (n->type == YAEP_ANODE && n->val.anode.position == rule->position) return true;
+    }
+    return false;
 }
 
 /* The symbol before the dot is a nonterminal: find the rules that matched it, ending at
@@ -165685,7 +165703,10 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
     YaepTreeCandidate cand;
     while (next_candidate(tb, orig_state, pos_j, symb, &it, &cand))
     {
-        bool expected = packed && n_candidates != 0 && cand.from_i == orig_state->state_set_k;
+        // The same rule again, eg when an empty symbol can be in two places, is also a split.
+        bool expected = packed && n_candidates != 0 && cand.from_i == orig_state->state_set_k &&
+            (!wants_translation(orig_state, rhs_offset) ||
+             !has_translation_of(*child_place(orig_state, rhs_offset), cand.dotted_rule->rule));
         if (n_candidates != 0 && !expected && !report_ambiguity(tb, orig_state, n_candidates))
         {
             if (packed) continue;
@@ -165717,10 +165738,6 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
     }
     /* We should have a parse.*/
     assert(n_candidates != 0 && (packed || keep_all_parses(tb, orig_state) || n_candidates == 1));
-    if (packed && n_candidates > 1 && wants_translation(orig_state, rhs_offset))
-    {
-        mark_packed(*child_place(orig_state, rhs_offset));
-    }
 }
 
 /* Build the translation of the start rule into *result. */
@@ -165772,6 +165789,68 @@ static bool reserv_mem_eq(hash_table_entry_t m1, hash_table_entry_t m2)
     return m1 == m2;
 }
 
+static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, int *cost);
+
+/* Is there another alternative in the list node that is the same rule as alt, with its input
+   split in another way (and cheaper, if cheaper is true)? */
+static bool has_other_split(YaepTreeNode *node, YaepTreeNode *alt, bool cheaper)
+{
+    YaepAbstractNode *a = &alt->val.alt.node->val.anode;
+    for (; node != NULL; node = node->val.alt.next)
+    {
+        YaepAbstractNode *b = &node->val.alt.node->val.anode;
+        // A visited node has the cost -cost-1, so a cheaper one has a higher number.
+        if (a != b && a->position == b->position && (!cheaper || b->cost > a->cost)) return true;
+    }
+    return false;
+}
+
+/* The cost of a node that has been visited by prune_to_minimal. */
+static int pruned_cost(YaepTreeNode *node)
+{
+    return node->type == YAEP_ANODE ? -node->val.anode.cost - 1 : 0;
+}
+
+/* Keep the cheapest alternatives, only the first one when one parse is wanted. A controlled
+   ambiguity keeps all its alternatives, whatever they cost, but only the cheapest split of
+   each. Its cost is the cost of the cheapest alternative. The list is compacted in place and
+   pruned once, since several parents (eg copies with another mark) can refer to it. */
+static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, int *cost)
+{
+    bool packed = node->val.alt.packed;
+    bool pruned = node->val.alt.pruned;
+    int min_cost = INT_MAX;
+    for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
+    {
+        if (!pruned)
+        {
+            if (ps->run.parse_free != NULL)
+            {
+                VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
+            }
+            alt->val.alt.node = prune_to_minimal(ps, alt->val.alt.node, cost);
+        }
+        int c = pruned_cost(alt->val.alt.node);
+        if (c < min_cost) min_cost = c;
+    }
+    *cost = min_cost;
+    if (!pruned)
+    {
+        node->val.alt.pruned = true;
+        YaepTreeNode *last = NULL;
+        for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
+        {
+            YaepTreeNode *n = alt->val.alt.node;
+            if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
+            if (!packed && last != NULL && ps->run.grammar->one_parse_p) break;
+            last = last == NULL ? node : last->val.alt.next;
+            last->val.alt.node = n;
+        }
+        last->val.alt.next = NULL;
+    }
+    return node->val.alt.next == NULL ? node->val.alt.node : node;
+}
+
 /* The following function sets up minimal cost for each abstract node.
    The function returns minimal translation corresponding to NODE.
    The function also collects references to memory which can be
@@ -165779,8 +165858,8 @@ static bool reserv_mem_eq(hash_table_entry_t m1, hash_table_entry_t m2)
    (alt node may not refer for another alternative). */
 static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, int *cost)
 {
-    YaepTreeNode*child,*alt,*next_alt,*result = NULL;
-    int i, min_cost = INT_MAX;
+    YaepTreeNode *child;
+    int i;
 
     assert(node != NULL);
     switch(node->type)
@@ -165818,32 +165897,7 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
         }
         return node;
     case YAEP_ALT:
-        for(alt = node; alt != NULL; alt = next_alt)
-        {
-            if (ps->run.parse_free != NULL)
-            {
-                VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
-            }
-            next_alt = alt->val.alt.next;
-            alt->val.alt.node = prune_to_minimal(ps, alt->val.alt.node, cost);
-            if (alt == node || min_cost > *cost)
-            {
-                if (ps->run.debug)
-                {
-                    fprintf(stderr, "FOUND smaller cost %d %s\n", *cost, alt->val.alt.node->val.anode.name);
-                }
-                min_cost = *cost;
-                alt->val.alt.next = NULL;
-                result = alt;
-            }
-            else if (min_cost ==*cost && !ps->run.grammar->one_parse_p)
-            {
-                alt->val.alt.next = result;
-                result = alt;
-            }
-        }
-       *cost = min_cost;
-        return(result->val.alt.next == NULL ? result->val.alt.node : result);
+        return prune_alternatives(ps, node, cost);
     default:
         assert(false);
     }
@@ -165886,8 +165940,9 @@ next:
         node->val.anode.cost = -node->val.anode.cost - 1;
         break;
     case YAEP_ALT:
-        // An alt node remaining after pruning means that several parses had the same minimal cost.
-        *ambiguous_p = true;
+        // An alt node remaining after pruning means that several parses had the same minimal cost,
+        // or that it is a controlled ambiguity.
+        if (!node->val.alt.packed || has_other_split(node->val.alt.next, node, false)) *ambiguous_p = true;
         traverse_pruned_translation(ps, node->val.alt.node, ambiguous_p);
         if ((node = node->val.alt.next) != NULL)
             goto next;
