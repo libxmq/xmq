@@ -58,7 +58,7 @@ html(lang = en)
                             h2 {
                                 a(href = playground_xsl.html) = 'Transform with xslt'
                             }
-                            p = 'Transform a document with an xslt 1.0 stylesheet, written as xslq or xslt, and
+                            p = 'Transform a document with an xslt 1.0 or 3.0 stylesheet, written as xslq or xslt, and
                                  print the result in any format.'
                         }
                     }

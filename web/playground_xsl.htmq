@@ -7,7 +7,7 @@ html(lang = en)
         meta(name    = viewport
              content = 'width=device-width, initial-scale=1')
         meta(name    = description
-             content = 'Transform xml, html, json, yaml and xmq with xslt 1.0 in your browser with libxmq compiled to WebAssembly.')
+             content = 'Transform xml, html, json, yaml and xmq with xslt 1.0 or 3.0 in your browser with libxmq compiled to WebAssembly.')
         meta(name    = color-scheme
              content = 'light dark')
         // Apply a forced light/dark theme before the first paint.
@@ -40,29 +40,36 @@ html(lang = en)
                         div {
                             div(class = label) {
                                 b = transform.xslq
-                                'xslt 1.0 as xslq or xslt, editable'
+                                'xslt 1.0 or 3.0 as xslq or xslt, editable'
                             }
                             textarea(id         = stylesheet
                                      aria-label = transform.xslq
                                      spellcheck = false
-                                     rows       = 12) = "xsl:stylesheet(version   = 1.0
-                                                                       xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
-                                                        {
-                                                            xsl:template(match = /)
-                                                            {
-                                                                summary {
-                                                                    elements {
-                                                                        xsl:value-of(select = 'count(//*)')
-                                                                    }
-                                                                    xsl:for-each(select = '//owners/name')
-                                                                    {
-                                                                        owner {
-                                                                            xsl:value-of(select = .)
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }"
+                                     rows       = 26) = '''xsl:stylesheet(version     = 3.0
+                                                                          xmlns:xsl   = http://www.w3.org/1999/XSL/Transform
+                                                                          expand-text = yes)
+                                                           {
+                                                               xsl:template(match = /car)
+                                                               {
+                                                                   // With expand-text the { } in a text is an XPath 3.1 expression.
+                                                                   summary(car = '{model} ({year})')
+                                                                   {
+                                                                       elements = '{count(descendant-or-self::*)}'
+                                                                       note     = '{note => replace("&", "and") => upper-case()}'
+                                                                       // Group the owners by their last name.
+                                                                       xsl:for-each-group(select   = owners/name
+                                                                                          group-by = 'tokenize(.)[last()]')
+                                                                       {
+                                                                           xsl:sort(select = 'current-grouping-key()')
+                                                                           family(name = '{current-grouping-key()}')
+                                                                           {
+                                                                               xsl:value-of(select    = 'current-group() ! tokenize(.)[1]'
+                                                                                            separator = ', ')
+                                                                           }
+                                                                       }
+                                                                   }
+                                                               }
+                                                           }'''
                         }
                     }
                     div(class = 'demo split')
