@@ -5,6 +5,10 @@
 
 /* XPath 3.1 on the native dom (xml_dom.h), used by the command select3.
 
+   xp3_evaluate evaluates the text of an expression once. A host that evaluates expressions
+   many times, eg a stylesheet, compiles them (xp3_compile) and runs them in an evaluation
+   context (Xp3Ctx), see "Compiled expressions" below.
+
    The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
    a syntax tree, which is evaluated on the context node. This is a first subset:
 
@@ -60,6 +64,7 @@
 
 #include<stdbool.h>
 #include<stddef.h>
+#include<stdint.h>
 
 /** An error of an XPath 3.1 expression. */
 typedef struct Xp3Error
@@ -128,7 +133,12 @@ typedef struct Xp3CollationAlias
     const char *collation;
 } Xp3CollationAlias;
 
-/** Zero the settings with memset before filling in the parts that are used. */
+struct Xp3Names;
+
+/** Zero the settings with memset before filling in the parts that are used. A compiled
+    expression uses the namespaces, the decimal formats, the base URI, the collations, the
+    default element namespace and the names. A context uses the resources, the documents and
+    the collections. Only xp3_evaluate uses the variables and maps_as_elements. */
 typedef struct Xp3Settings
 {
     /** Prefixes that may be used in addition to the predeclared xml, xs, fn, math, map,
@@ -172,6 +182,8 @@ typedef struct Xp3Settings
         namespace. Unprefixed element names (not attribute names) and type names, and
         unprefixed strings cast to xs:QName, are in it. */
     const char *default_element_namespace;
+    /** The variables and functions of the host, NULL for none, not used by xp3_evaluate. */
+    const struct Xp3Names *names;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -192,6 +204,118 @@ const char *xp3_result_string(const Xp3Result *r, size_t i);
 /** The type of item i, eg xs:integer, node() for a node, map(*), array(*) or function(*). */
 const char *xp3_result_type(const Xp3Result *r, size_t i);
 void xp3_result_free(Xp3Result *r);
+
+/* Compiled expressions //////////////////////////////////////////////////////////////////
+
+   A compiled expression never changes, so it can be used by several contexts. An Xp3Ctx
+   holds what the evaluations share: the current time, the documents read, the nodes made,
+   the compiled regular expressions and the memory of the values. One thread uses a context
+   at a time.
+
+   A value (Xp3Value) is a sequence of any items, also maps, arrays and functions. It is
+   freed with the scope it was made in: a scope begins with xp3_scope_enter and ends with
+   xp3_scope_leave, outside of all scopes a value lives as long as the context. The call of
+   a callback of the host is a scope too, which ends with the evaluation that made the call.
+   The expressions that made the functions in a value must live as long as the value. */
+
+typedef struct Xp3Expr Xp3Expr;
+typedef struct Xp3Ctx Xp3Ctx;
+typedef struct Xp3Value Xp3Value;
+
+/** A function of the host. The arguments and the result are converted to the types with the
+    function conversion rules, a value that does not match is the error XPTY0004. It must
+    live as long as the expressions that use it. */
+typedef struct Xp3HostFunction
+{
+    /** The id that Xp3Host.call gets. */
+    size_t id;
+    /** The types of the parameters (xp3_compile_type), one for every argument. NULL is item()*,
+        for all of them or for one. */
+    const Xp3Expr *const *param_types;
+    /** The type of the result, NULL for item()*. */
+    const Xp3Expr *result_type;
+} Xp3HostFunction;
+
+/** The variables and functions that the host adds to the static context of an expression.
+    The functions may be NULL. */
+typedef struct Xp3Names
+{
+    void *data;
+    /** Find the variable, uri is NULL for no namespace. Sets the id that Xp3Host.variable gets. */
+    bool (*find_variable)(void *data, const char *uri, const char *local, size_t *id);
+    /** Find the function, or return NULL. It is called for the functions that are not built in,
+        also by fn:function-lookup during an evaluation. */
+    const Xp3HostFunction *(*find_function)(void *data, const char *uri, const char *local, size_t arity);
+} Xp3Names;
+
+/** The context item of an evaluation, or of a call of a function of the host. */
+typedef struct Xp3ContextItem
+{
+    /** The context item is item number index of the value, NULL for no context item. */
+    const Xp3Value *value;
+    size_t index;
+    /** position() and last(). */
+    size_t pos, size;
+} Xp3ContextItem;
+
+/** The values of the variables and the calls of the functions of Xp3Names. A callback may run
+    other expressions in the same context. It returns NULL and fills in the error when it
+    fails, and the evaluation fails with that error. */
+typedef struct Xp3Host
+{
+    void *data;
+    const Xp3Value *(*variable)(void *data, size_t id, Xp3Error *error);
+    const Xp3Value *(*call)(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
+                            const Xp3ContextItem *context, Xp3Error *error);
+} Xp3Host;
+
+/** Compile the expression. The compiled expression refers to the settings, which must live
+    as long. Returns NULL and fills in error (which may be NULL). */
+Xp3Expr *xp3_compile(const char *expr, const Xp3Settings *settings, Xp3Error *error);
+/** Compile a sequence type, eg element(a)*, for xp3_value_convert and Xp3HostFunction. */
+Xp3Expr *xp3_compile_type(const char *type, const Xp3Settings *settings, Xp3Error *error);
+void xp3_expr_free(Xp3Expr *e);
+
+/** A context, host may be NULL. The settings and the host must live as long as the context. */
+Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host);
+void xp3_ctx_free(Xp3Ctx *c);
+
+/** Evaluate the expression, context may be NULL. Returns NULL and fills in error (which may be
+    NULL). */
+const Xp3Value *xp3_run(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, Xp3Error *error);
+/** Evaluate the effective boolean value of the expression, returns false on an error. */
+bool xp3_run_boolean(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, bool *result, Xp3Error *error);
+
+/** Begin a scope: the values made from now on are freed by the xp3_scope_leave that matches. */
+bool xp3_scope_enter(Xp3Ctx *c);
+/** End the scope. The value v (may be NULL) is moved to the scope around it. */
+const Xp3Value *xp3_scope_leave(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** The same value, for as long as the context lives. */
+const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** Convert the value to the type with the function conversion rules. Returns NULL and the error
+    XPTY0004 for a value that does not match, the message begins with "the " and what. */
+const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error);
+
+/** An empty value, add items to it before it is used, in the scope it was made in. They
+    return NULL or false when there is no memory. */
+Xp3Value *xp3_value_new(Xp3Ctx *c);
+bool xp3_value_add_node(Xp3Ctx *c, Xp3Value *v, XMQNode *n);
+bool xp3_value_add_string(Xp3Ctx *c, Xp3Value *v, const char *s);
+bool xp3_value_add_untyped(Xp3Ctx *c, Xp3Value *v, const char *s);
+bool xp3_value_add_integer(Xp3Ctx *c, Xp3Value *v, int64_t i);
+bool xp3_value_add_double(Xp3Ctx *c, Xp3Value *v, double d);
+bool xp3_value_add_boolean(Xp3Ctx *c, Xp3Value *v, bool b);
+/** Add item i of another value of the same scope, or of a scope around it. */
+bool xp3_value_add_item(Xp3Ctx *c, Xp3Value *v, const Xp3Value *from, size_t i);
+
+size_t xp3_value_size(const Xp3Value *v);
+/** The node of item i, NULL when it is not a node. */
+XMQNode *xp3_value_node(const Xp3Value *v, size_t i);
+/** The type of item i as in xp3_result_type. */
+const char *xp3_value_type(const Xp3Value *v, size_t i);
+/** The string value of item i, to be freed by the caller. A map, an array or a function has
+    none (FOTY0014). */
+char *xp3_value_string(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Error *error);
 
 #ifndef XMQ_NO_XPATH31
 #define XML_XPATH31_MODULE

@@ -658,3 +658,14 @@ tries that keep the order of their entries. `XMQ_NO_XSLT30` leaves the engine ou
 `tests/xslt30/xslt30_suite.c` writes the jobs and checks the output, an engine is a small program between them: libxmq
 in C, later Java, and Saxon-HE to test the harness. Skipped: schema awareness, exactly XSLT 2.0, 1.0 compatibility, the
 namespace axis, XML 1.1, the tables of Unicode 9.0, and errors of streaming. Other streaming cases run in memory.
+
+## D131 2026-12-16 Compiled XPath 3.1 expressions and the scopes of their values
+
+`xp3_compile` gives a tree that never changes, `xp3_run` evaluates it in an `Xp3Ctx`. The host gives variables and
+functions through `Xp3Names` and `Xp3Host`. A result is copied to the scope around the evaluation, not to the arena of
+the transform (D129), so that recursive functions do not fill it. A function keeps the static context it was made in.
+
+## D132 2026-12-16 Java will parse XPath 3.1 with the same grammar
+
+`IXMLGenerateJava` gets the run-time prediction that the C parser has (D78), `xpath31.ixml` and its tree do not change.
+The interpreter `IXMLAnalyzer` already gives the same trees as C for all 30823 expressions of the QT3 suite.

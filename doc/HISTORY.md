@@ -508,3 +508,8 @@ A failed parse now also lists `expected end of input` after a not operator (D126
 
 A rule after an empty symbol could be lost when it was started at two positions. Also fixed: a rename that leaked
 to another empty element, and crashes, hangs and false ambiguities in grammars with loops (D127).
+
+## 2026-12-16: compiled XPath 3.1 expressions
+
+An expression can be compiled once and evaluated many times, with variables and functions of the program that uses it
+(D131). It is the base of the XSLT 3.0 engine, `select3` works as before.

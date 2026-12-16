@@ -2323,6 +2323,10 @@ char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t n
 
 /* XPath 3.1 on the native dom (xml_dom.h), used by the command select3.
 
+   xp3_evaluate evaluates the text of an expression once. A host that evaluates expressions
+   many times, eg a stylesheet, compiles them (xp3_compile) and runs them in an evaluation
+   context (Xp3Ctx), see "Compiled expressions" below.
+
    The expression is parsed by the generated parser of xml_xpath31_parser.h and turned into
    a syntax tree, which is evaluated on the context node. This is a first subset:
 
@@ -2378,6 +2382,7 @@ char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t n
 
 #include<stdbool.h>
 #include<stddef.h>
+#include<stdint.h>
 
 /** An error of an XPath 3.1 expression. */
 typedef struct Xp3Error
@@ -2446,7 +2451,12 @@ typedef struct Xp3CollationAlias
     const char *collation;
 } Xp3CollationAlias;
 
-/** Zero the settings with memset before filling in the parts that are used. */
+struct Xp3Names;
+
+/** Zero the settings with memset before filling in the parts that are used. A compiled
+    expression uses the namespaces, the decimal formats, the base URI, the collations, the
+    default element namespace and the names. A context uses the resources, the documents and
+    the collections. Only xp3_evaluate uses the variables and maps_as_elements. */
 typedef struct Xp3Settings
 {
     /** Prefixes that may be used in addition to the predeclared xml, xs, fn, math, map,
@@ -2490,6 +2500,8 @@ typedef struct Xp3Settings
         namespace. Unprefixed element names (not attribute names) and type names, and
         unprefixed strings cast to xs:QName, are in it. */
     const char *default_element_namespace;
+    /** The variables and functions of the host, NULL for none, not used by xp3_evaluate. */
+    const struct Xp3Names *names;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -2510,6 +2522,118 @@ const char *xp3_result_string(const Xp3Result *r, size_t i);
 /** The type of item i, eg xs:integer, node() for a node, map(*), array(*) or function(*). */
 const char *xp3_result_type(const Xp3Result *r, size_t i);
 void xp3_result_free(Xp3Result *r);
+
+/* Compiled expressions //////////////////////////////////////////////////////////////////
+
+   A compiled expression never changes, so it can be used by several contexts. An Xp3Ctx
+   holds what the evaluations share: the current time, the documents read, the nodes made,
+   the compiled regular expressions and the memory of the values. One thread uses a context
+   at a time.
+
+   A value (Xp3Value) is a sequence of any items, also maps, arrays and functions. It is
+   freed with the scope it was made in: a scope begins with xp3_scope_enter and ends with
+   xp3_scope_leave, outside of all scopes a value lives as long as the context. The call of
+   a callback of the host is a scope too, which ends with the evaluation that made the call.
+   The expressions that made the functions in a value must live as long as the value. */
+
+typedef struct Xp3Expr Xp3Expr;
+typedef struct Xp3Ctx Xp3Ctx;
+typedef struct Xp3Value Xp3Value;
+
+/** A function of the host. The arguments and the result are converted to the types with the
+    function conversion rules, a value that does not match is the error XPTY0004. It must
+    live as long as the expressions that use it. */
+typedef struct Xp3HostFunction
+{
+    /** The id that Xp3Host.call gets. */
+    size_t id;
+    /** The types of the parameters (xp3_compile_type), one for every argument. NULL is item()*,
+        for all of them or for one. */
+    const Xp3Expr *const *param_types;
+    /** The type of the result, NULL for item()*. */
+    const Xp3Expr *result_type;
+} Xp3HostFunction;
+
+/** The variables and functions that the host adds to the static context of an expression.
+    The functions may be NULL. */
+typedef struct Xp3Names
+{
+    void *data;
+    /** Find the variable, uri is NULL for no namespace. Sets the id that Xp3Host.variable gets. */
+    bool (*find_variable)(void *data, const char *uri, const char *local, size_t *id);
+    /** Find the function, or return NULL. It is called for the functions that are not built in,
+        also by fn:function-lookup during an evaluation. */
+    const Xp3HostFunction *(*find_function)(void *data, const char *uri, const char *local, size_t arity);
+} Xp3Names;
+
+/** The context item of an evaluation, or of a call of a function of the host. */
+typedef struct Xp3ContextItem
+{
+    /** The context item is item number index of the value, NULL for no context item. */
+    const Xp3Value *value;
+    size_t index;
+    /** position() and last(). */
+    size_t pos, size;
+} Xp3ContextItem;
+
+/** The values of the variables and the calls of the functions of Xp3Names. A callback may run
+    other expressions in the same context. It returns NULL and fills in the error when it
+    fails, and the evaluation fails with that error. */
+typedef struct Xp3Host
+{
+    void *data;
+    const Xp3Value *(*variable)(void *data, size_t id, Xp3Error *error);
+    const Xp3Value *(*call)(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
+                            const Xp3ContextItem *context, Xp3Error *error);
+} Xp3Host;
+
+/** Compile the expression. The compiled expression refers to the settings, which must live
+    as long. Returns NULL and fills in error (which may be NULL). */
+Xp3Expr *xp3_compile(const char *expr, const Xp3Settings *settings, Xp3Error *error);
+/** Compile a sequence type, eg element(a)*, for xp3_value_convert and Xp3HostFunction. */
+Xp3Expr *xp3_compile_type(const char *type, const Xp3Settings *settings, Xp3Error *error);
+void xp3_expr_free(Xp3Expr *e);
+
+/** A context, host may be NULL. The settings and the host must live as long as the context. */
+Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host);
+void xp3_ctx_free(Xp3Ctx *c);
+
+/** Evaluate the expression, context may be NULL. Returns NULL and fills in error (which may be
+    NULL). */
+const Xp3Value *xp3_run(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, Xp3Error *error);
+/** Evaluate the effective boolean value of the expression, returns false on an error. */
+bool xp3_run_boolean(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, bool *result, Xp3Error *error);
+
+/** Begin a scope: the values made from now on are freed by the xp3_scope_leave that matches. */
+bool xp3_scope_enter(Xp3Ctx *c);
+/** End the scope. The value v (may be NULL) is moved to the scope around it. */
+const Xp3Value *xp3_scope_leave(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** The same value, for as long as the context lives. */
+const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** Convert the value to the type with the function conversion rules. Returns NULL and the error
+    XPTY0004 for a value that does not match, the message begins with "the " and what. */
+const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error);
+
+/** An empty value, add items to it before it is used, in the scope it was made in. They
+    return NULL or false when there is no memory. */
+Xp3Value *xp3_value_new(Xp3Ctx *c);
+bool xp3_value_add_node(Xp3Ctx *c, Xp3Value *v, XMQNode *n);
+bool xp3_value_add_string(Xp3Ctx *c, Xp3Value *v, const char *s);
+bool xp3_value_add_untyped(Xp3Ctx *c, Xp3Value *v, const char *s);
+bool xp3_value_add_integer(Xp3Ctx *c, Xp3Value *v, int64_t i);
+bool xp3_value_add_double(Xp3Ctx *c, Xp3Value *v, double d);
+bool xp3_value_add_boolean(Xp3Ctx *c, Xp3Value *v, bool b);
+/** Add item i of another value of the same scope, or of a scope around it. */
+bool xp3_value_add_item(Xp3Ctx *c, Xp3Value *v, const Xp3Value *from, size_t i);
+
+size_t xp3_value_size(const Xp3Value *v);
+/** The node of item i, NULL when it is not a node. */
+XMQNode *xp3_value_node(const Xp3Value *v, size_t i);
+/** The type of item i as in xp3_result_type. */
+const char *xp3_value_type(const Xp3Value *v, size_t i);
+/** The string value of item i, to be freed by the caller. A map, an array or a function has
+    none (FOTY0014). */
+char *xp3_value_string(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Error *error);
 
 #ifndef XMQ_NO_XPATH31
 #define XML_XPATH31_MODULE
@@ -90497,7 +90621,17 @@ typedef struct Xp3Block
     size_t size;
 } Xp3Block;
 
+typedef struct Xp3Arena
+{
+    struct Xp3Arena *below; // The arena that the result is copied to, NULL for the lowest.
+    int level;              // 0 for the lowest.
+    Xp3Block *blocks;
+    size_t next_size;       // The size of the next block, 0 for XP3_BLOCK_SIZE.
+} Xp3Arena;
+
 #define XP3_BLOCK_SIZE 65536
+// The first block of a compiled expression, the next ones double up to XP3_BLOCK_SIZE.
+#define XP3_EXPR_BLOCK_SIZE 2048
 // The deepest nesting of the syntax tree and of the evaluation.
 #define XP3_MAX_DEPTH 1000
 // The largest arity of a function reference, eg concat#1000000.
@@ -90649,7 +90783,11 @@ typedef struct
 
 /* A map holds its entries in the order they were added, with an open addressing index of
    the entries (the entry number + 1, 0 for a free place) over the hash of the keys. A map
-   is never changed once built, map:put and map:remove build a new one. */
+   is never changed once built, map:put and map:remove build a new one.
+
+   A map, an array and a function know the level of their arena and their copy in a lower
+   one, if any, so that xp3_copy_seq shares what is already low enough and copies an object
+   that is used twice once. */
 typedef struct
 {
     Xp3Item key;
@@ -90662,12 +90800,16 @@ typedef struct Xp3Map
     size_t n, cap;
     uint32_t *index;
     size_t index_size; // A power of two, at least twice the capacity.
+    int level;
+    struct Xp3Map *copy;
 } Xp3Map;
 
 typedef struct Xp3Array
 {
     Xp3Seq *m;
     size_t n;
+    int level;
+    struct Xp3Array *copy;
 } Xp3Array;
 
 typedef enum
@@ -90701,6 +90843,8 @@ typedef enum
     XA_INSTANCE_OF,
     XA_TREAT,
     XA_VAR,       // $name, the value in the slot of the variable.
+    XA_HOST_VAR,  // $name of a variable of the host, slot is its id.
+    XA_HOST_CALL, // A call of the function host of the host.
     XA_FOR,       // for, kids are the bound sequence and the return expression.
     XA_LET,
     XA_SOME,
@@ -90857,6 +91001,7 @@ typedef struct Xp3Ast
     bool captured;        // XA_VAR: slot is in the closure of the inline function.
     Xp3Seq value;         // XA_VALUE
     struct Xp3Ast *call;  // XA_FUNCTION_REF: the call or cast to copy.
+    const Xp3HostFunction *host; // XA_HOST_CALL
     size_t arity;         // XA_FUNCTION_REF
     const char *prefix;   // XA_FUNCTION_REF: the prefix of the library, for messages.
     // XA_INLINE: the parameter types (NULL for item()*), the slots of the frame, and the
@@ -90888,6 +91033,7 @@ typedef enum
 {
     XP3_FI_BUILTIN,      // A function of F&O, def is a call to copy with the arguments.
     XP3_FI_CONSTRUCTOR,  // xs:T#1, def is the cast.
+    XP3_FI_HOST,         // A function of the host, def is the XA_HOST_CALL to copy.
     XP3_FI_INLINE,       // def is the XA_INLINE, with its closure.
     XP3_FI_PARTIAL,      // A partial application of base.
     XP3_FI_RANDOM,       // next (arity 0) or permute (arity 1) of fn:random-number-generator.
@@ -90900,12 +91046,15 @@ typedef struct Xp3Fn
     const char *uri, *prefix, *local; // The name, local is NULL for an anonymous function.
     struct Xp3Ast *def;
     Xp3Focus focus;      // XP3_FI_BUILTIN: the focus where the reference was made.
+    const struct Xp3Static *st; // The static context of the expression that made it.
     Xp3Seq *closure;     // XP3_FI_INLINE: the values of the captured variables.
     Xp3Item base;        // XP3_FI_PARTIAL: the function, the arguments with bound[i] given.
     Xp3Seq *args;
     bool *bound;
     size_t num_args;
     uint64_t random_state; // XP3_FI_RANDOM: the state of the generator.
+    int level;
+    struct Xp3Fn *copy;
 } Xp3Fn;
 
 typedef struct Xp3CompiledRegex
@@ -90921,13 +91070,17 @@ typedef struct
     struct Xp3Ast *fn;
 } Xp3BuildFrame;
 
-typedef struct
+/* The static context of an expression, taken from the Xp3Settings it is compiled with. The
+   functions that depend on it use the one of the expression they are written in, also when
+   a function item is called by another expression. */
+typedef struct Xp3Static
 {
-    jmp_buf on_error;
-    // The collation of the string comparisons of xp3_compare_atomic, NULL for the codepoint
-    // collation. A function with a collation argument sets it around its comparisons only,
-    // never while it evaluates an expression.
-    const Xp3Collation *collation;
+    const XmlXPathNamespace *namespaces;
+    size_t num_namespaces;
+    const Xp3NamedDecimalFormat *decimal_formats;
+    size_t num_decimal_formats;
+    // The static base URI, NULL for none.
+    const char *base_uri;
     // The default collation (NULL for the codepoint collation), its URI and the aliases.
     const Xp3Collation *default_collation;
     const char *default_collation_uri;
@@ -90935,69 +91088,102 @@ typedef struct
     size_t num_collation_aliases;
     // The default element/type namespace, NULL for no namespace.
     const char *default_element_namespace;
+    // The variables and functions of the host, NULL for none.
+    const Xp3Names *names;
+} Xp3Static;
+
+/* A compiled expression, or a compiled sequence type (then type is set or, for item()*,
+   NULL and there is no ast). */
+struct Xp3Expr
+{
+    Xp3Static st;
+    Xp3Arena arena;
+    Xp3Ast *ast;
+    size_t num_slots; // The variables of the expression itself.
+    Xp3SeqType *type;
+};
+
+/* A value that the host holds. */
+struct Xp3Value
+{
+    Xp3Seq s;
+    int level;
+};
+
+/* The building of a syntax tree and the evaluation. The host keeps it for as long as the
+   values live, eg a whole transform. xp3_enter sets the fields of one evaluation. */
+struct Xp3Ctx
+{
+    // One evaluation ////////////////////////////////////////////////////////////////////
+
+    jmp_buf *on_error;
     Xp3Error *error;
-    Xp3Block *blocks;
-    const XmlXPathNamespace *namespaces;
-    size_t num_namespaces;
+    Xp3Arena *arena;    // The arena that xp3_alloc uses.
+    const Xp3Static *st;
+    // The collation of the string comparisons of xp3_compare_atomic, NULL for the codepoint
+    // collation. A function with a collation argument sets it around its comparisons only,
+    // never while it evaluates an expression.
+    const Xp3Collation *collation;
+    // The nesting, which continues when the host evaluates an expression in a callback.
     size_t depth;
+    Xp3Seq *vars;       // The values of the slots while evaluating.
+    Xp3Seq *closure;    // The captured variables of the inline function being evaluated.
+    XMQNode *context_doc; // The document of the context node, fn:doc of its URI returns it.
+
+    // Building //////////////////////////////////////////////////////////////////////////
+
     // The variables in scope while building, the slot of a variable is its index. The
     // scopes nest like a stack, so a slot is free again when its scope ends.
     Xp3VarName *scope;
     size_t num_scope, cap_scope;
     size_t num_slots;   // The most variables in scope at the same time.
-    Xp3Seq *vars;       // The values of the slots while evaluating.
-    Xp3Seq *closure;    // The captured variables of the inline function being evaluated.
-    // The regular expressions compiled so far, freed with the arena.
-    struct Xp3CompiledRegex *regexes;
-    size_t num_regexes, cap_regexes;
-    // The nodes made by the evaluation (fn:analyze-string): a document that owns them and
-    // the parentless roots, given to the result or freed on an error.
-    XmlDom *constructed;
-    XMQNode **roots;
-    size_t num_roots, cap_roots;
     // The inline functions being built, innermost last.
     Xp3BuildFrame *frames;
     size_t num_frames, cap_frames;
-    // The implicit timezone in minutes east of UTC, and the current dateTime, which stays
-    // the same during an evaluation.
+
+    // Shared by all evaluations ////////////////////////////////////////////////////////
+
+    Xp3Arena lasting;   // The arena at level 0.
+    Xp3Block *spare;    // A block for the arena of the next evaluation.
+    const Xp3Host *host;
+    // The regular expressions compiled so far.
+    struct Xp3CompiledRegex *regexes;
+    size_t num_regexes, cap_regexes;
+    // The nodes made by the evaluation (fn:analyze-string): a document that owns them and
+    // the parentless roots.
+    XmlDom *constructed;
+    XMQNode **roots;
+    size_t num_roots, cap_roots;
+    // The implicit timezone in minutes east of UTC, and the current dateTime.
     int implicit_tz;
     Xp3DateTime now;
-    // The decimal formats of the static context, and the parsed expressions of the
-    // external variables, freed at the end.
-    const Xp3NamedDecimalFormat *decimal_formats;
-    size_t num_decimal_formats;
-    XMQDoc **var_trees;
-    size_t num_var_trees, cap_var_trees;
     // The sequence types of the signatures of the built-in functions, parsed when they
-    // are needed (their trees are kept in var_trees).
+    // are needed.
     const char **sig_texts;
     struct Xp3SeqType **sig_types;
     size_t num_sig_types, cap_sig_types;
-    // The resources of json-doc, the documents made by json-to-xml (given to the result or
-    // freed on an error) and the parsed JSON texts, freed at the end.
+    // The resources of json-doc, the documents that the evaluations read or made and the
+    // parsed JSON texts, which are freed at the end of the evaluation that parsed them.
     const Xp3Resource *resources;
     size_t num_resources;
     XmlDom **docs;
     size_t num_docs, cap_docs;
-    bool maps_as_elements; // Xp3Settings.maps_as_elements
     struct Xp3JsonDoc **json_docs;
     size_t num_json_docs, cap_json_docs;
-    // The static base URI, the documents and collections of the settings, the documents
-    // read by fn:doc and fn:collection (owned by docs) and the seed of the random numbers.
-    const char *base_uri;
+    // The documents and collections of the settings, the documents read by fn:doc and
+    // fn:collection (owned by docs) and the seed of the random numbers.
     const Xp3Document *documents;
     size_t num_documents;
     const Xp3Collection *collections;
     size_t num_collections;
     Xp3Document *loaded;
     size_t num_loaded, cap_loaded;
-    XMQNode *context_doc; // The document of the context node, fn:doc of its URI returns it.
     // The documents of fn:parse-xml, which have no document URI, with their base URI.
     Xp3Document *parsed;
     size_t num_parsed, cap_parsed;
     uint64_t random_seed;
     bool has_random_seed;
-} Xp3Ctx;
+};
 
 static const XmlXPathNamespace xp3_predeclared[] =
 {
@@ -91029,7 +91215,14 @@ static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(c->error->message, sizeof(c->error->message), fmt, ap);
     va_end(ap);
-    longjmp(c->on_error, 1);
+    longjmp(*c->on_error, 1);
+}
+
+/** Raise the error e of the host or of another evaluation. */
+static void xp3_raise_again(Xp3Ctx *c, const Xp3Error *e)
+{
+    *c->error = *e;
+    longjmp(*c->on_error, 1);
 }
 
 static void xp3_not_implemented(Xp3Ctx *c, const char *what)
@@ -91037,22 +91230,25 @@ static void xp3_not_implemented(Xp3Ctx *c, const char *what)
     c->error->code[0] = 0;
     c->error->not_implemented = true;
     snprintf(c->error->message, sizeof(c->error->message), "%s", what);
-    longjmp(c->on_error, 1);
+    longjmp(*c->on_error, 1);
 }
 
-static void *xp3_alloc(Xp3Ctx *c, size_t size)
+/** Zeroed memory of the arena, NULL when there is no memory. */
+static void *xp3_arena_alloc(Xp3Arena *a, size_t size)
 {
     size = (size + 15) & ~(size_t)15;
-    Xp3Block *b = c->blocks;
+    Xp3Block *b = a->blocks;
     if (!b || b->used + size > b->size)
     {
-        size_t bs = size > XP3_BLOCK_SIZE ? size : XP3_BLOCK_SIZE;
+        size_t bs = a->next_size ? a->next_size : XP3_BLOCK_SIZE;
+        if (bs < XP3_BLOCK_SIZE) a->next_size = 2 * bs;
+        if (bs < size) bs = size;
         b = (Xp3Block*)malloc(sizeof(Xp3Block) + 16 + bs);
-        if (!b) xp3_raise(c, "XPDY0130", "out of memory");
-        b->next = c->blocks;
+        if (!b) return NULL;
+        b->next = a->blocks;
         b->used = 0;
         b->size = bs;
-        c->blocks = b;
+        a->blocks = b;
     }
     // The data starts 16 bytes after the header, aligned.
     char *data = (char*)b + ((sizeof(Xp3Block) + 15) & ~(size_t)15);
@@ -91062,16 +91258,32 @@ static void *xp3_alloc(Xp3Ctx *c, size_t size)
     return p;
 }
 
-static void xp3_free_blocks(Xp3Ctx *c)
+static void *xp3_alloc_in(Xp3Ctx *c, Xp3Arena *a, size_t size)
 {
-    Xp3Block *b = c->blocks;
+    void *p = xp3_arena_alloc(a, size);
+    if (!p) xp3_raise(c, "XPDY0130", "out of memory");
+    return p;
+}
+
+static void *xp3_alloc(Xp3Ctx *c, size_t size)
+{
+    return xp3_alloc_in(c, c->arena, size);
+}
+
+static void xp3_free_blocks(Xp3Block *b)
+{
     while (b)
     {
         Xp3Block *n = b->next;
         free(b);
         b = n;
     }
-    c->blocks = NULL;
+}
+
+static const char *xp3_strdup_in(Xp3Ctx *c, Xp3Arena *a, const char *s)
+{
+    size_t n = strlen(s) + 1;
+    return (const char*)memcpy(xp3_alloc_in(c, a, n), s, n);
 }
 
 static const char *xp3_strndup(Xp3Ctx *c, const char *s, size_t n)
@@ -91853,9 +92065,9 @@ static bool xp3_parse_base64(Xp3Ctx *c, const char *s, Xp3Binary *out)
 /** The namespace of a prefix, NULL when it is not declared. */
 static const char *xp3_find_prefix(Xp3Ctx *c, const char *prefix)
 {
-    for (size_t i = 0; i < c->num_namespaces; i++)
+    for (size_t i = 0; i < c->st->num_namespaces; i++)
     {
-        if (!strcmp(c->namespaces[i].prefix, prefix)) return c->namespaces[i].uri;
+        if (!strcmp(c->st->namespaces[i].prefix, prefix)) return c->st->namespaces[i].uri;
     }
     for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
     {
@@ -91950,7 +92162,7 @@ static const char *xp3_cast_from_string(Xp3Ctx *c, const char *s, int t, Xp3Item
         if (colon && (colon == v || strchr(colon + 1, ':') || !colon[1])) return "FORG0001";
         // An unprefixed name is in the default element/type namespace (F&O 3.1 19.2).
         out->v.q.prefix = NULL;
-        out->v.q.uri = c->default_element_namespace;
+        out->v.q.uri = c->st->default_element_namespace;
         out->v.q.local = v;
         if (colon)
         {
@@ -92181,9 +92393,9 @@ static Xp3Ast *xp3_not_implemented_ast(Xp3Ctx *c, const char *what)
 
 static const char *xp3_lookup_prefix(Xp3Ctx *c, const char *prefix)
 {
-    for (size_t i = 0; i < c->num_namespaces; i++)
+    for (size_t i = 0; i < c->st->num_namespaces; i++)
     {
-        if (!strcmp(c->namespaces[i].prefix, prefix)) return c->namespaces[i].uri;
+        if (!strcmp(c->st->namespaces[i].prefix, prefix)) return c->st->namespaces[i].uri;
     }
     for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
     {
@@ -92340,7 +92552,7 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
             return;
         }
         // The default element namespace applies to the names of elements, not attributes.
-        xp3_resolve_name(c, q, step->op == XP3_AXIS_ATTRIBUTE ? NULL : c->default_element_namespace,
+        xp3_resolve_name(c, q, step->op == XP3_AXIS_ATTRIBUTE ? NULL : c->st->default_element_namespace,
                          &step->uri, &step->local);
         return;
     }
@@ -92366,7 +92578,7 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
         }
         else
         {
-            xp3_resolve_name(c, a, step->test == XP3_TEST_ELEMENT ? c->default_element_namespace : NULL,
+            xp3_resolve_name(c, a, step->test == XP3_TEST_ELEMENT ? c->st->default_element_namespace : NULL,
                              &step->uri, &step->local);
         }
         XMQNode *tn = a ? xp3_next_element(a) : NULL;
@@ -92375,7 +92587,7 @@ static void xp3_build_node_test(Xp3Ctx *c, Xp3Ast *step, XMQNode *t)
             // Without a schema an element is annotated xs:untyped and an attribute
             // xs:untypedAtomic: the test only matches a type they derive from.
             const char *uri, *local;
-            xp3_resolve_name(c, xp3_first_element(tn), c->default_element_namespace, &uri, &local);
+            xp3_resolve_name(c, xp3_first_element(tn), c->st->default_element_namespace, &uri, &local);
             bool xs = uri && !strcmp(uri, XP3_XS_NS);
             bool element = step->test == XP3_TEST_ELEMENT;
             bool matches = xs && (!strcmp(local, "anyType") ||
@@ -92744,9 +92956,21 @@ static bool xp3_arity_allowed(const char *arities, size_t n)
     return false;
 }
 
-/** Find the function of the call (uri, local and the kids set) in the libraries: returns the
-    call, the cast of a constructor function, or a not implemented node. Raises XPST0017 for
-    an unknown function, or, when quiet, returns NULL. */
+/** Make the call a call of a function of the host, NULL when it has no such function. */
+static Xp3Ast *xp3_host_call(Xp3Ctx *c, Xp3Ast *call)
+{
+    const Xp3Names *names = c->st->names;
+    if (!names || !names->find_function) return NULL;
+    const Xp3HostFunction *hf = names->find_function(names->data, call->uri, call->local, call->num_kids);
+    if (!hf) return NULL;
+    call->kind = XA_HOST_CALL;
+    call->host = hf;
+    return call;
+}
+
+/** Find the function of the call (uri, local and the kids set) in the libraries and then
+    the host: returns the call, the cast of a constructor function, or a not implemented
+    node. Raises XPST0017 for an unknown function, or, when quiet, returns NULL. */
 static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
 {
     const char *uri = call->uri, *local = call->local;
@@ -92760,11 +92984,13 @@ static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
             if (strcmp(fi->name, local)) continue;
             if (!xp3_arity_allowed(fi->arities, call->num_kids))
             {
+                if (xp3_host_call(c, call)) return call;
                 if (quiet) return NULL;
                 xp3_raise(c, "XPST0017", "%s:%s does not take %zu argument%s", prefix, local, call->num_kids, call->num_kids == 1 ? "" : "s");
             }
             if (fi->fn == XP3_FN_NONE)
             {
+                if (xp3_host_call(c, call)) return call;
                 char what[200];
                 snprintf(what, sizeof(what), "the function %s:%s#%zu", prefix, local, call->num_kids);
                 return xp3_not_implemented_ast(c, xp3_strdup(c, what));
@@ -92773,6 +92999,7 @@ static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
             call->prefix = prefix;
             return call;
         }
+        if (xp3_host_call(c, call)) return call;
         if (quiet) return NULL;
         xp3_raise(c, "XPST0017", "there is no function %s:%s", prefix, local);
     }
@@ -92801,6 +93028,7 @@ static Xp3Ast *xp3_resolve_call(Xp3Ctx *c, Xp3Ast *call, bool quiet)
         xp3_add_kid(c, cast, call->kids[0]);
         return cast;
     }
+    if (xp3_host_call(c, call)) return call;
     if (quiet) return NULL;
     xp3_raise(c, "XPST0017", "unknown function Q{%s}%s#%zu", uri ? uri : "", local, call->num_kids);
     return NULL;
@@ -92923,6 +93151,14 @@ static Xp3Ast *xp3_var_ref(Xp3Ctx *c, const char *uri, const char *local, size_t
     }
     if (level == 0)
     {
+        const Xp3Names *names = c->st->names;
+        size_t id = 0;
+        if (names && names->find_variable && names->find_variable(names->data, uri, local, &id))
+        {
+            Xp3Ast *a = xp3_new_ast(c, XA_HOST_VAR);
+            a->slot = id;
+            return a;
+        }
         xp3_raise(c, "XPST0008", "the variable $%s%s%s%s is not declared", uri ? "Q{" : "", uri ? uri : "", uri ? "}" : "", local);
     }
     Xp3Ast *fn = c->frames[level - 1].fn;
@@ -93140,7 +93376,7 @@ static Xp3Ast *xp3_build_number(Xp3Ctx *c, XMQNode *n, const char *name)
 static int xp3_build_type_name(Xp3Ctx *c, XMQNode *name, bool cast, const char **later)
 {
     const char *uri, *local;
-    xp3_resolve_name(c, name, c->default_element_namespace, &uri, &local);
+    xp3_resolve_name(c, name, c->st->default_element_namespace, &uri, &local);
     int type = xp3_lookup_type(uri, local);
     *later = NULL;
     // A list type can be the target of a cast (the caller handles it), but it is not an
@@ -93173,7 +93409,7 @@ static Xp3Ast *xp3_build_cast(Xp3Ctx *c, XMQNode *n, int kind)
     if (type == XP3_TYPE_LIST)
     {
         const char *uri;
-        xp3_resolve_name(c, name, c->default_element_namespace, &uri, &a->local);
+        xp3_resolve_name(c, name, c->st->default_element_namespace, &uri, &a->local);
         a->type = xp3_list_item_type(a->local);
         a->list = true;
     }
@@ -94228,11 +94464,11 @@ static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc);
     codepoint collation and raises FOCH0002 for a collation that is not supported. */
 static const Xp3Collation *xp3_find_collation(Xp3Ctx *c, const char *uri)
 {
-    for (size_t i = 0; i < c->num_collation_aliases; i++)
+    for (size_t i = 0; i < c->st->num_collation_aliases; i++)
     {
-        if (!strcmp(c->collation_aliases[i].uri, uri))
+        if (!strcmp(c->st->collation_aliases[i].uri, uri))
         {
-            uri = c->collation_aliases[i].collation;
+            uri = c->st->collation_aliases[i].collation;
             break;
         }
     }
@@ -94244,12 +94480,12 @@ static const Xp3Collation *xp3_find_collation(Xp3Ctx *c, const char *uri)
 
 static const Xp3Collation *xp3_arg_collation(Xp3Ctx *c, Xp3Ast *a, size_t i, Xp3Focus *f)
 {
-    if (a->num_kids <= i) return c->default_collation;
+    if (a->num_kids <= i) return c->st->default_collation;
     Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[i], f));
     if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the collation of fn:%s is not one string", a->local);
     // A relative collation URI is resolved against the static base URI.
     const char *uri = s.it[0].v.s;
-    if (!xp3_uri_absolute(uri) && c->base_uri && xp3_uri_valid(uri)) uri = xp3_uri_resolve(c, uri, c->base_uri);
+    if (!xp3_uri_absolute(uri) && c->st->base_uri && xp3_uri_valid(uri)) uri = xp3_uri_resolve(c, uri, c->st->base_uri);
     return xp3_find_collation(c, uri);
 }
 
@@ -94371,6 +94607,7 @@ static bool xp3_same_key(Xp3Ctx *c, Xp3Item a, Xp3Item b)
 static Xp3Map *xp3_map_new(Xp3Ctx *c, size_t cap)
 {
     Xp3Map *m = (Xp3Map*)xp3_alloc(c, sizeof(Xp3Map));
+    m->level = c->arena->level;
     m->cap = cap ? cap : 1;
     m->e = (Xp3MapEntry*)xp3_alloc(c, m->cap * sizeof(Xp3MapEntry));
     m->index_size = 4;
@@ -94442,6 +94679,7 @@ static Xp3Item xp3_map_item(Xp3Map *m)
 static Xp3Array *xp3_array_new(Xp3Ctx *c, size_t n)
 {
     Xp3Array *a = (Xp3Array*)xp3_alloc(c, sizeof(Xp3Array));
+    a->level = c->arena->level;
     a->n = n;
     a->m = (Xp3Seq*)xp3_alloc(c, (n ? n : 1) * sizeof(Xp3Seq));
     return a;
@@ -94672,7 +94910,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         {
             if (xp3_atomic_equal(c, s.it[i], search.it[0], false)) xp3_seq_push(c, &r, xp3_integer_item((int64_t)i + 1));
         }
-        c->collation = c->default_collation;
+        c->collation = c->st->default_collation;
         return r;
     }
     case XP3_FN_DISTINCT_VALUES:
@@ -94686,7 +94924,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             for (size_t j = 0; j < r.n && !seen; j++) seen = xp3_atomic_equal(c, s.it[i], r.it[j], true);
             if (!seen) xp3_seq_push(c, &r, s.it[i]);
         }
-        c->collation = c->default_collation;
+        c->collation = c->st->default_collation;
         return r;
     }
     case XP3_FN_ZERO_OR_ONE:
@@ -94718,7 +94956,7 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq y = xp3_eval(c, a->kids[1], f);
         c->collation = xp3_arg_collation(c, a, 2, f);
         bool r = xp3_deep_equal(c, x, y);
-        c->collation = c->default_collation;
+        c->collation = c->st->default_collation;
         return xp3_seq1(c, xp3_boolean_item(r));
     }
     }
@@ -95212,7 +95450,7 @@ static Xp3Seq xp3_eval_string_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         return xp3_seq1(c, it);
     }
     case XP3_FN_DEFAULT_COLLATION:
-        return xp3_string_result(c, c->default_collation_uri ? c->default_collation_uri : XP3_CODEPOINT_COLLATION);
+        return xp3_string_result(c, c->st->default_collation_uri ? c->st->default_collation_uri : XP3_CODEPOINT_COLLATION);
     }
     return xp3_empty();
 }
@@ -95374,7 +95612,7 @@ static Xp3Seq xp3_eval_minmax(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         {
             c->collation = coll;
             int r = xp3_compare_atomic(c, it, best, XP3_OP_LT);
-            c->collation = c->default_collation;
+            c->collation = c->st->default_collation;
             if (want_max ? r == 1 : r == -1) best = it;
         }
     }
@@ -96168,6 +96406,14 @@ static size_t xp3_function_arity(Xp3Item fi)
     return fi.t == XP3_FUNCTION ? fi.v.fn->arity : 1;
 }
 
+static Xp3Fn *xp3_new_fn(Xp3Ctx *c)
+{
+    Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
+    fn->level = c->arena->level;
+    fn->st = c->st;
+    return fn;
+}
+
 static Xp3Item xp3_function_item(Xp3Fn *fn)
 {
     Xp3Item it;
@@ -96231,29 +96477,35 @@ static Xp3SeqType *xp3_signature_type(Xp3Ctx *c, const char *text)
     char *expr = (char*)xp3_alloc(c, len);
     snprintf(expr, len, "() instance of %s", text);
     XMQDoc *tree = xmq_new_doc();
-    if (c->num_var_trees == c->cap_var_trees)
-    {
-        XMQDoc **trees = (XMQDoc**)xp3_alloc(c, 2 * c->cap_var_trees * sizeof(XMQDoc*));
-        memcpy(trees, c->var_trees, c->num_var_trees * sizeof(XMQDoc*));
-        c->var_trees = trees;
-        c->cap_var_trees *= 2;
-    }
-    c->var_trees[c->num_var_trees++] = tree;
     Xp3SyntaxError se;
     XMQNode *seqtype = NULL;
     if (xp3_parse_expression(tree, expr, NULL, &se))
     {
         seqtype = xp3_find_element(xml_dom_root_element(xmq_get_dom(tree)), "SequenceType");
     }
-    if (!seqtype) xp3_raise(c, "XPST0003", "the signature type %s cannot be parsed", text);
+    if (!seqtype)
+    {
+        xmqFreeDoc(tree);
+        xp3_raise(c, "XPST0003", "the signature type %s cannot be parsed", text);
+    }
+    // All evaluations use the type, so it does not depend on the static context of this one.
+    Xp3Static plain;
+    memset(&plain, 0, sizeof(plain));
+    const Xp3Static *st_before = c->st;
+    Xp3Arena *arena_before = c->arena;
+    c->st = &plain;
+    c->arena = &c->lasting;
     const char *later = NULL;
     Xp3SeqType *st = xp3_build_seqtype(c, seqtype, &later);
+    c->st = st_before;
+    c->arena = arena_before;
+    xmqFreeDoc(tree);
     if (later) xp3_not_implemented(c, later);
     if (c->num_sig_types == c->cap_sig_types)
     {
         size_t cap = c->cap_sig_types ? 2 * c->cap_sig_types : 16;
-        const char **texts = (const char**)xp3_alloc(c, cap * sizeof(const char*));
-        Xp3SeqType **types = (Xp3SeqType**)xp3_alloc(c, cap * sizeof(Xp3SeqType*));
+        const char **texts = (const char**)xp3_alloc_in(c, &c->lasting, cap * sizeof(const char*));
+        Xp3SeqType **types = (Xp3SeqType**)xp3_alloc_in(c, &c->lasting, cap * sizeof(Xp3SeqType*));
         if (c->num_sig_types)
         {
             memcpy(texts, c->sig_texts, c->num_sig_types * sizeof(const char*));
@@ -96266,6 +96518,11 @@ static Xp3SeqType *xp3_signature_type(Xp3Ctx *c, const char *text)
     c->sig_texts[c->num_sig_types] = text;
     c->sig_types[c->num_sig_types++] = st;
     return st;
+}
+
+static Xp3SeqType *xp3_host_param_type(const Xp3HostFunction *hf, size_t i)
+{
+    return hf->param_types && hf->param_types[i] ? hf->param_types[i]->type : NULL;
 }
 
 /** The signature of a function item as parameter types and the result type, NULL for
@@ -96290,6 +96547,14 @@ static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqTyp
             (*params)[i] = xp3_signature_type(c, sig->params[i < sig->arity ? i : sig->arity - 1]);
         }
         *ret = xp3_signature_type(c, sig->ret);
+        return;
+    }
+    case XP3_FI_HOST:
+    {
+        const Xp3HostFunction *hf = fn->def->host;
+        *params = (Xp3SeqType**)xp3_alloc(c, (fn->arity ? fn->arity : 1) * sizeof(Xp3SeqType*));
+        for (size_t i = 0; i < fn->arity; i++) (*params)[i] = xp3_host_param_type(hf, i);
+        *ret = hf->result_type ? hf->result_type->type : NULL;
         return;
     }
     case XP3_FI_CONSTRUCTOR:
@@ -96545,10 +96810,14 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
     else
     {
         Xp3Fn *fn = fi.v.fn;
+        const Xp3Static *st_before = c->st;
+        c->st = fn->st;
+        c->collation = c->st->default_collation;
         switch (fn->kind)
         {
         case XP3_FI_BUILTIN:
         case XP3_FI_CONSTRUCTOR:
+        case XP3_FI_HOST:
         {
             // A copy of the call with the values as arguments, in the focus of the reference.
             Xp3Ast call = *fn->def;
@@ -96592,6 +96861,8 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
             r = xp3_random_call(c, fn, args);
             break;
         }
+        c->st = st_before;
+        c->collation = c->st->default_collation;
     }
     c->depth--;
     return r;
@@ -96611,7 +96882,7 @@ static Xp3Seq xp3_call2(Xp3Ctx *c, Xp3Item fi, Xp3Seq a, Xp3Seq b)
 /** function ($p) { body }: a function item with the values of the captured variables. */
 static Xp3Seq xp3_eval_inline(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
-    Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
+    Xp3Fn *fn = xp3_new_fn(c);
     fn->kind = XP3_FI_INLINE;
     fn->arity = a->num_params;
     fn->def = a;
@@ -96623,8 +96894,8 @@ static Xp3Seq xp3_eval_inline(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 /** A function item of a built-in or constructor function, def is the call or cast. */
 static Xp3Item xp3_builtin_item(Xp3Ctx *c, Xp3Ast *def, size_t arity, const char *uri, const char *prefix, const char *local, Xp3Focus *f)
 {
-    Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
-    fn->kind = def->kind == XA_CAST ? XP3_FI_CONSTRUCTOR : XP3_FI_BUILTIN;
+    Xp3Fn *fn = xp3_new_fn(c);
+    fn->kind = def->kind == XA_CAST ? XP3_FI_CONSTRUCTOR : def->kind == XA_HOST_CALL ? XP3_FI_HOST : XP3_FI_BUILTIN;
     fn->arity = arity;
     fn->def = def;
     fn->uri = uri;
@@ -96659,7 +96930,7 @@ static Xp3Seq xp3_eval_dynamic_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     if (!holes) return xp3_call_function(c, fi, args, n);
     // A partial application: a function of the arguments that are placeholders.
     if (xp3_function_arity(fi) != n) xp3_raise(c, "XPTY0004", "the function takes %zu arguments, not %zu", xp3_function_arity(fi), n);
-    Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
+    Xp3Fn *fn = xp3_new_fn(c);
     fn->kind = XP3_FI_PARTIAL;
     fn->arity = holes;
     fn->base = fi;
@@ -96827,7 +97098,7 @@ static void xp3_sort_by_keys(Xp3Ctx *c, size_t *order, Xp3Seq *keys, size_t n)
 static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values, size_t n)
 {
     // The collation is xs:string?, the empty sequence is the default collation.
-    const Xp3Collation *coll = c->default_collation;
+    const Xp3Collation *coll = c->st->default_collation;
     if (a->num_kids > 1 && xp3_eval(c, a->kids[1], f).n) coll = xp3_arg_collation(c, a, 1, f);
     bool has_key = a->num_kids > 2;
     Xp3Item key = has_key ? xp3_arg_function(c, a, 2, f, 1) : xp3_boolean_item(false);
@@ -96840,7 +97111,7 @@ static size_t *xp3_sort_order(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, Xp3Seq *values,
     }
     c->collation = coll;
     xp3_sort_by_keys(c, order, keys, n);
-    c->collation = c->default_collation;
+    c->collation = c->st->default_collation;
     return order;
 }
 
@@ -97272,7 +97543,7 @@ static Xp3Seq xp3_eval_hof_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 
 // Regular expressions ///////////////////////////////////////////////////////////////////
 
-/** The compiled expression of the pattern and flags, compiled once per evaluation. Raises
+/** The compiled expression of the pattern and flags, compiled once per context. Raises
     FORX0001 for invalid flags and FORX0002 for an invalid expression. */
 static Xp3Regex *xp3_regex(Xp3Ctx *c, const char *pattern, const char *flags)
 {
@@ -97302,8 +97573,8 @@ static Xp3Regex *xp3_regex(Xp3Ctx *c, const char *pattern, const char *flags)
         c->regexes = r;
         c->cap_regexes = cap;
     }
-    c->regexes[c->num_regexes].pattern = pattern;
-    c->regexes[c->num_regexes].flags = flags;
+    c->regexes[c->num_regexes].pattern = xp3_strdup_in(c, &c->lasting, pattern);
+    c->regexes[c->num_regexes].flags = xp3_strdup_in(c, &c->lasting, flags);
     c->regexes[c->num_regexes].re = re;
     c->num_regexes++;
     return re;
@@ -97411,7 +97682,7 @@ static XmlDom *xp3_constructed_dom(Xp3Ctx *c)
     return c->constructed;
 }
 
-/** Keep a parentless node made by the evaluation, it is freed with the result. */
+/** Keep a parentless node made by the evaluation, it is freed with the context or the result. */
 static void xp3_keep_root(Xp3Ctx *c, XMQNode *n)
 {
     if (c->num_roots == c->cap_roots)
@@ -97605,11 +97876,11 @@ static bool xp3_resolve_runtime_qname(Xp3Ctx *c, const char *s, const char **uri
     if (!xp3_split_qname(c, t, &prefix, local)) return false;
     *uri = NULL;
     if (!prefix) return true;
-    for (size_t i = 0; i < c->num_namespaces; i++)
+    for (size_t i = 0; i < c->st->num_namespaces; i++)
     {
-        if (!strcmp(c->namespaces[i].prefix, prefix))
+        if (!strcmp(c->st->namespaces[i].prefix, prefix))
         {
-            *uri = c->namespaces[i].uri;
+            *uri = c->st->namespaces[i].uri;
             return true;
         }
     }
@@ -97685,9 +97956,9 @@ static Xp3Seq xp3_eval_format_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             xp3_raise(c, "FODF1280", "the decimal format name \"%s\" is not a QName with a declared prefix", name);
         }
         bool found = !local;
-        for (size_t i = 0; i < c->num_decimal_formats; i++)
+        for (size_t i = 0; i < c->st->num_decimal_formats; i++)
         {
-            const Xp3NamedDecimalFormat *d = &c->decimal_formats[i];
+            const Xp3NamedDecimalFormat *d = &c->st->decimal_formats[i];
             bool unnamed = !d->local;
             if ((!local && unnamed) || (local && !unnamed && !strcmp(d->local, local) && xp3_same_uri(d->uri, uri)))
             {
@@ -97962,15 +98233,13 @@ static void xp3_keep_json(Xp3Ctx *c, Xp3JsonDoc *doc)
     c->json_docs[c->num_json_docs++] = doc;
 }
 
-static void xp3_free_json_docs(Xp3Ctx *c)
+/** Free the JSON texts parsed after the first keep ones. */
+static void xp3_free_json_docs(Xp3Ctx *c, size_t keep)
 {
-    for (size_t i = 0; i < c->num_json_docs; i++) xp3_json_free(c->json_docs[i]);
-    free(c->json_docs);
-    c->json_docs = NULL;
-    c->num_json_docs = c->cap_json_docs = 0;
+    while (c->num_json_docs > keep) xp3_json_free(c->json_docs[--c->num_json_docs]);
 }
 
-/** Keep a document made by the evaluation (fn:json-to-xml), it is freed with the result. */
+/** Keep a document made by the evaluation (fn:json-to-xml), it is freed with the context or the result. */
 static void xp3_keep_doc(Xp3Ctx *c, XmlDom *dom)
 {
     if (c->num_docs == c->cap_docs)
@@ -99309,8 +99578,8 @@ static const char *xp3_uri_resolve(Xp3Ctx *c, const char *rel, const char *base)
     or there is no base URI. */
 static const char *xp3_absolute_uri(Xp3Ctx *c, const char *href)
 {
-    if (xp3_uri_absolute(href) || !c->base_uri) return href;
-    return xp3_uri_resolve(c, href, c->base_uri);
+    if (xp3_uri_absolute(href) || !c->st->base_uri) return href;
+    return xp3_uri_resolve(c, href, c->st->base_uri);
 }
 
 /** The local file of an absolute URI (or a relative path when there is no base URI): a
@@ -99451,12 +99720,12 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
     if (c->num_loaded == c->cap_loaded)
     {
         size_t cap = c->cap_loaded ? c->cap_loaded * 2 : 4;
-        Xp3Document *d = (Xp3Document*)xp3_alloc(c, cap * sizeof(Xp3Document));
+        Xp3Document *d = (Xp3Document*)xp3_alloc_in(c, &c->lasting, cap * sizeof(Xp3Document));
         if (c->num_loaded) memcpy(d, c->loaded, c->num_loaded * sizeof(Xp3Document));
         c->loaded = d;
         c->cap_loaded = cap;
     }
-    c->loaded[c->num_loaded].uri = xp3_strdup(c, uri);
+    c->loaded[c->num_loaded].uri = xp3_strdup_in(c, &c->lasting, uri);
     c->loaded[c->num_loaded].document = xml_dom_document(dom);
     c->num_loaded++;
     return xml_dom_document(dom);
@@ -99513,7 +99782,7 @@ static const char *xp3_unparsed_text(Xp3Ctx *c, const char *href, const char *en
         return NULL;
     }
     const char *uri = xp3_absolute_uri(c, href);
-    if (!xp3_uri_absolute(uri) && c->base_uri)
+    if (!xp3_uri_absolute(uri) && c->st->base_uri)
     {
         snprintf(msg, msg_size, "the URI \"%s\" cannot be made absolute", href);
         return NULL;
@@ -99621,12 +99890,12 @@ static void xp3_keep_parsed(Xp3Ctx *c, XMQNode *doc)
     if (c->num_parsed == c->cap_parsed)
     {
         size_t cap = c->cap_parsed ? c->cap_parsed * 2 : 4;
-        Xp3Document *d = (Xp3Document*)xp3_alloc(c, cap * sizeof(Xp3Document));
+        Xp3Document *d = (Xp3Document*)xp3_alloc_in(c, &c->lasting, cap * sizeof(Xp3Document));
         if (c->num_parsed) memcpy(d, c->parsed, c->num_parsed * sizeof(Xp3Document));
         c->parsed = d;
         c->cap_parsed = cap;
     }
-    c->parsed[c->num_parsed].uri = c->base_uri;
+    c->parsed[c->num_parsed].uri = c->st->base_uri;
     c->parsed[c->num_parsed].document = doc;
     c->num_parsed++;
 }
@@ -99705,7 +99974,7 @@ static Xp3Seq xp3_random_generator(Xp3Ctx *c, uint64_t state)
     xp3_map_set(c, m, xp3_string_item(XP3_STRING, "number"), xp3_seq1(c, xp3_double_item(XP3_DOUBLE, number)));
     for (size_t arity = 0; arity < 2; arity++)
     {
-        Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
+        Xp3Fn *fn = xp3_new_fn(c);
         fn->kind = XP3_FI_RANDOM;
         fn->arity = arity;
         fn->random_state = s;
@@ -99786,11 +100055,11 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         return xp3_uri_result(c, xp3_node_base_uri(c, n));
     }
     case XP3_FN_STATIC_BASE_URI:
-        return xp3_uri_result(c, c->base_uri);
+        return xp3_uri_result(c, c->st->base_uri);
     case XP3_FN_RESOLVE_URI:
     {
         const char *rel = xp3_arg_string_opt(c, a, 0, f);
-        const char *base = a->num_kids > 1 ? xp3_arg_string_one(c, a, 1, f) : c->base_uri;
+        const char *base = a->num_kids > 1 ? xp3_arg_string_one(c, a, 1, f) : c->st->base_uri;
         if (!rel) return xp3_empty();
         if (!xp3_uri_valid(rel)) xp3_raise(c, "FORG0002", "\"%s\" is not a valid URI", rel);
         if (xp3_uri_absolute(rel)) return xp3_uri_result(c, rel);
@@ -100067,6 +100336,57 @@ static Xp3Seq xp3_eval_castable(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return xp3_seq1(c, xp3_boolean_item(ok));
 }
 
+/** The value v of a callback of the host, or its error e when v is NULL. */
+static Xp3Seq xp3_from_host(Xp3Ctx *c, const Xp3Value *v, const Xp3Error *e)
+{
+    if (!v) xp3_raise_again(c, e);
+    // A capacity of n makes a push onto the sequence copy the items first.
+    Xp3Seq s = v->s;
+    s.cap = s.n;
+    return s;
+}
+
+static Xp3Seq xp3_eval_host_var(Xp3Ctx *c, Xp3Ast *a)
+{
+    if (!c->host || !c->host->variable) xp3_raise(c, "XPDY0002", "the variable has no value%s", "");
+    Xp3Error e;
+    memset(&e, 0, sizeof(e));
+    const Xp3Value *v = c->host->variable(c->host->data, a->slot, &e);
+    return xp3_from_host(c, v, &e);
+}
+
+/** A value for the host that lives as long as this evaluation. */
+static Xp3Value *xp3_to_host(Xp3Ctx *c, Xp3Seq s)
+{
+    Xp3Value *v = (Xp3Value*)xp3_alloc(c, sizeof(Xp3Value));
+    v->s = s;
+    v->level = c->arena->level;
+    return v;
+}
+
+static Xp3Seq xp3_eval_host_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
+{
+    if (!c->host || !c->host->call) xp3_raise(c, "XPDY0002", "the function %s cannot be called here", a->local);
+    const Xp3HostFunction *hf = a->host;
+    const Xp3Value **args = (const Xp3Value**)xp3_alloc(c, (a->num_kids ? a->num_kids : 1) * sizeof(Xp3Value*));
+    for (size_t i = 0; i < a->num_kids; i++)
+    {
+        args[i] = xp3_to_host(c, xp3_coerce(c, xp3_eval(c, a->kids[i], f), xp3_host_param_type(hf, i), "argument"));
+    }
+    Xp3ContextItem focus;
+    memset(&focus, 0, sizeof(focus));
+    if (f->has_item)
+    {
+        focus.value = xp3_to_host(c, xp3_seq1(c, f->item));
+        focus.pos = f->pos;
+        focus.size = f->size;
+    }
+    Xp3Error e;
+    memset(&e, 0, sizeof(e));
+    const Xp3Value *v = c->host->call(c->host->data, hf->id, args, a->num_kids, &focus, &e);
+    return xp3_coerce(c, xp3_from_host(c, v, &e), hf->result_type ? hf->result_type->type : NULL, "result of the function");
+}
+
 static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     switch (a->kind)
@@ -100123,6 +100443,8 @@ static Xp3Seq xp3_eval_kind(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         s.cap = s.n;
         return s;
     }
+    case XA_HOST_VAR: return xp3_eval_host_var(c, a);
+    case XA_HOST_CALL: return xp3_eval_host_call(c, a, f);
     case XA_FOR:
     {
         Xp3Seq in = xp3_eval(c, a->kids[0], f);
@@ -100414,22 +100736,16 @@ static void xp3_canonical(Xp3Ctx *c, Xp3StrBuf *b, Xp3Item it)
     }
 }
 
-static void xp3_free_var_trees(Xp3Ctx *c)
-{
-    for (size_t i = 0; i < c->num_var_trees; i++) xmqFreeDoc(c->var_trees[i]);
-    c->num_var_trees = 0;
-}
-
 /** The checks of the decimal formats of the static context (XQuery 3.1 4.10). */
 static void xp3_check_decimal_formats(Xp3Ctx *c)
 {
-    for (size_t i = 0; i < c->num_decimal_formats; i++)
+    for (size_t i = 0; i < c->st->num_decimal_formats; i++)
     {
-        const Xp3NamedDecimalFormat *d = &c->decimal_formats[i];
+        const Xp3NamedDecimalFormat *d = &c->st->decimal_formats[i];
         const char *name = d->local ? d->local : "(unnamed)";
         for (size_t k = 0; k < i; k++)
         {
-            const Xp3NamedDecimalFormat *o = &c->decimal_formats[k];
+            const Xp3NamedDecimalFormat *o = &c->st->decimal_formats[k];
             if ((!d->local && !o->local) || (d->local && o->local && !strcmp(d->local, o->local) && xp3_same_uri(d->uri, o->uri)))
             {
                 xp3_raise(c, "XQST0111", "the decimal format %s is declared twice", name);
@@ -100455,125 +100771,680 @@ static void xp3_check_decimal_formats(Xp3Ctx *c)
     }
 }
 
-Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error)
+// The compiled expression ///////////////////////////////////////////////////////////////
+
+static void xp3_set_static(Xp3Static *st, const Xp3Settings *settings)
+{
+    memset(st, 0, sizeof(*st));
+    if (!settings) return;
+    st->namespaces = settings->namespaces;
+    st->num_namespaces = settings->num_namespaces;
+    st->decimal_formats = settings->decimal_formats;
+    st->num_decimal_formats = settings->num_decimal_formats;
+    st->base_uri = settings->base_uri;
+    st->default_collation_uri = settings->default_collation;
+    st->collation_aliases = settings->collation_aliases;
+    st->num_collation_aliases = settings->num_collation_aliases;
+    const char *den = settings->default_element_namespace;
+    st->default_element_namespace = den && den[0] ? den : NULL;
+    st->names = settings->names;
+}
+
+static void xp3_syntax_error(Xp3Error *error, const Xp3SyntaxError *se)
+{
+    snprintf(error->code, sizeof(error->code), "XPST0003");
+    snprintf(error->message, sizeof(error->message), "%s", se->message);
+    error->has_position = true;
+    error->line = se->line;
+    error->col = se->col;
+}
+
+/** Build the parse tree, an expression or (when type) the sequence type of "() instance of T". */
+static Xp3Expr *xp3_compile_tree(XMQDoc *tree, bool type, const Xp3Settings *settings, Xp3Error *error)
+{
+    Xp3Expr *e = (Xp3Expr*)calloc(1, sizeof(Xp3Expr));
+    if (!e)
+    {
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+        return NULL;
+    }
+    e->arena.next_size = XP3_EXPR_BLOCK_SIZE;
+    xp3_set_static(&e->st, settings);
+
+    Xp3Ctx ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    Xp3Ctx *c = &ctx;
+    jmp_buf here;
+    c->on_error = &here;
+    c->error = error;
+    c->arena = &e->arena;
+    c->st = &e->st;
+    if (setjmp(here))
+    {
+        xp3_expr_free(e);
+        return NULL;
+    }
+    xp3_check_decimal_formats(c);
+    if (e->st.default_collation_uri) e->st.default_collation = xp3_find_collation(c, e->st.default_collation_uri);
+    XMQNode *root = xml_dom_root_element(xmq_get_dom(tree));
+    if (!type)
+    {
+        e->ast = xp3_build(c, root);
+        e->num_slots = c->num_slots;
+        return e;
+    }
+    // The text is one sequence type when the whole expression is the instance of.
+    while (!xp3_named(root, "InstanceofExpr") && xp3_num_elements(root) == 1) root = xp3_first_element(root);
+    if (!xp3_named(root, "InstanceofExpr")) xp3_raise(c, "XPST0003", "the text is not a sequence type%s", "");
+    const char *later = NULL;
+    e->type = xp3_build_seqtype(c, xp3_next_element(xp3_first_element(root)), &later);
+    if (later) xp3_not_implemented(c, later);
+    return e;
+}
+
+Xp3Expr *xp3_compile(const char *expr, const Xp3Settings *settings, Xp3Error *error)
 {
     Xp3Error dummy;
     if (!error) error = &dummy;
     memset(error, 0, sizeof(*error));
 
     Xp3SyntaxError se;
+    Xp3Expr *e = NULL;
     XMQDoc *tree = xmq_new_doc();
-    if (!xp3_parse_expression(tree, expr, NULL, &se))
+    if (xp3_parse_expression(tree, expr, NULL, &se)) e = xp3_compile_tree(tree, false, settings, error);
+    else xp3_syntax_error(error, &se);
+    // The syntax tree has copies of the names and texts.
+    xmqFreeDoc(tree);
+    return e;
+}
+
+Xp3Expr *xp3_compile_type(const char *type, const Xp3Settings *settings, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    memset(error, 0, sizeof(*error));
+
+    static const char before[] = "() instance of ";
+    size_t n = strlen(before), tn = strlen(type);
+    char *expr = (char*)malloc(n + tn + 1);
+    if (!expr)
     {
-        xmqFreeDoc(tree);
-        snprintf(error->code, sizeof(error->code), "XPST0003");
-        snprintf(error->message, sizeof(error->message), "%s", se.message);
-        error->has_position = true;
-        error->line = se.line;
-        error->col = se.col;
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
         return NULL;
     }
+    memcpy(expr, before, n);
+    memcpy(expr + n, type, tn + 1);
+    Xp3SyntaxError se;
+    Xp3Expr *e = NULL;
+    XMQDoc *tree = xmq_new_doc();
+    if (xp3_parse_expression(tree, expr, NULL, &se)) e = xp3_compile_tree(tree, true, settings, error);
+    else
+    {
+        xp3_syntax_error(error, &se);
+        if (error->line == 1 && error->col > n) error->col -= n;
+    }
+    xmqFreeDoc(tree);
+    free(expr);
+    return e;
+}
 
-    Xp3Ctx ctx;
-    memset(&ctx, 0, sizeof(ctx));
-    Xp3Ctx *volatile c = &ctx;
+void xp3_expr_free(Xp3Expr *e)
+{
+    if (!e) return;
+    xp3_free_blocks(e->arena.blocks);
+    free(e);
+}
+
+// The arenas of an evaluation ///////////////////////////////////////////////////////////
+
+/* What xp3_enter changes in the context. The caller does setjmp(here) after xp3_enter. */
+typedef struct
+{
+    jmp_buf here;
+    Xp3Arena temp;
+    // The fields of the context before.
+    jmp_buf *on_error;
+    Xp3Error *error;
+    Xp3Arena *arena;
+    const Xp3Static *st;
+    const Xp3Collation *collation;
+    size_t depth;
+    Xp3Seq *vars;
+    Xp3Seq *closure;
+    XMQNode *context_doc;
+    size_t num_json_docs;
+} Xp3Entry;
+
+/** Start an evaluation that raises its errors to en->here: it has an arena of its own and
+    the static context st. */
+static void xp3_enter(Xp3Ctx *c, Xp3Entry *en, const Xp3Static *st, Xp3Error *error)
+{
+    memset(error, 0, sizeof(*error));
+    en->on_error = c->on_error;
+    en->error = c->error;
+    en->arena = c->arena;
+    en->st = c->st;
+    en->collation = c->collation;
+    en->depth = c->depth;
+    en->vars = c->vars;
+    en->closure = c->closure;
+    en->context_doc = c->context_doc;
+    en->num_json_docs = c->num_json_docs;
+
+    memset(&en->temp, 0, sizeof(en->temp));
+    en->temp.below = c->arena;
+    en->temp.level = c->arena->level + 1;
+    if (c->spare)
+    {
+        en->temp.blocks = c->spare;
+        c->spare = NULL;
+    }
+    c->on_error = &en->here;
     c->error = error;
+    c->arena = &en->temp;
+    c->st = st;
+    c->collation = st ? st->default_collation : NULL;
+}
+
+/** Free the blocks of an arena that is no longer used, but keep one for the next evaluation. */
+static void xp3_release(Xp3Ctx *c, Xp3Arena *a)
+{
+    Xp3Block *b = a->blocks;
+    a->blocks = NULL;
+    while (b)
+    {
+        Xp3Block *n = b->next;
+        if (!c->spare && b->size == XP3_BLOCK_SIZE)
+        {
+            b->next = NULL;
+            b->used = 0;
+            c->spare = b;
+        }
+        else free(b);
+        b = n;
+    }
+}
+
+/** End an evaluation, also after an error. */
+static void xp3_leave(Xp3Ctx *c, Xp3Entry *en)
+{
+    // The scopes that the host left open when a callback failed.
+    while (c->arena->level > en->temp.level)
+    {
+        Xp3Arena *a = c->arena;
+        c->arena = a->below;
+        xp3_release(c, a);
+        free(a);
+    }
+    xp3_free_json_docs(c, en->num_json_docs);
+    xp3_release(c, &en->temp);
+    c->on_error = en->on_error;
+    c->error = en->error;
+    c->arena = en->arena;
+    c->st = en->st;
+    c->collation = en->collation;
+    c->depth = en->depth;
+    c->vars = en->vars;
+    c->closure = en->closure;
+    c->context_doc = en->context_doc;
+}
+
+/* A map, array or function whose content is still to be copied. */
+typedef struct Xp3CopyWork
+{
+    struct Xp3CopyWork *next;
+    Xp3Item from, to;
+} Xp3CopyWork;
+
+static void xp3_copy_later(Xp3Ctx *c, Xp3CopyWork **work, Xp3Item from, Xp3Item to)
+{
+    Xp3CopyWork *w = (Xp3CopyWork*)xp3_alloc(c, sizeof(Xp3CopyWork));
+    w->from = from;
+    w->to = to;
+    w->next = *work;
+    *work = w;
+}
+
+static const char *xp3_copy_string(Xp3Ctx *c, Xp3Arena *to, const char *s)
+{
+    return s ? xp3_strdup_in(c, to, s) : NULL;
+}
+
+/** Copy the item to the arena. A map, an array or a function that is there or lower already
+    is shared. */
+static Xp3Item xp3_copy_item(Xp3Ctx *c, Xp3Arena *to, Xp3CopyWork **work, Xp3Item it)
+{
+    Xp3Item r = it;
+    if (it.t == XP3_NODE) return r;
+    if (it.t == XP3_MAP)
+    {
+        Xp3Map *m = it.v.map;
+        if (m->level <= to->level) return r;
+        if (!m->copy || m->copy->level > to->level)
+        {
+            m->copy = (Xp3Map*)xp3_alloc_in(c, to, sizeof(Xp3Map));
+            m->copy->level = to->level;
+            xp3_copy_later(c, work, it, xp3_map_item(m->copy));
+        }
+        return xp3_map_item(m->copy);
+    }
+    if (it.t == XP3_ARRAY)
+    {
+        Xp3Array *a = it.v.arr;
+        if (a->level <= to->level) return r;
+        if (!a->copy || a->copy->level > to->level)
+        {
+            a->copy = (Xp3Array*)xp3_alloc_in(c, to, sizeof(Xp3Array));
+            a->copy->level = to->level;
+            xp3_copy_later(c, work, it, xp3_array_item(a->copy));
+        }
+        return xp3_array_item(a->copy);
+    }
+    if (it.t == XP3_FUNCTION)
+    {
+        Xp3Fn *fn = it.v.fn;
+        if (fn->level <= to->level) return r;
+        if (!fn->copy || fn->copy->level > to->level)
+        {
+            fn->copy = (Xp3Fn*)xp3_alloc_in(c, to, sizeof(Xp3Fn));
+            fn->copy->level = to->level;
+            xp3_copy_later(c, work, it, xp3_function_item(fn->copy));
+        }
+        return xp3_function_item(fn->copy);
+    }
+    int p = xp3_primitive(it.t);
+    if (xp3_is_stringlike(it.t)) r.v.s = xp3_copy_string(c, to, it.v.s);
+    else if (p == XP3_QNAME || p == XP3_NOTATION)
+    {
+        r.v.q.uri = xp3_copy_string(c, to, it.v.q.uri);
+        r.v.q.prefix = xp3_copy_string(c, to, it.v.q.prefix);
+        r.v.q.local = xp3_copy_string(c, to, it.v.q.local);
+    }
+    else if (p == XP3_HEX_BINARY || p == XP3_BASE64_BINARY)
+    {
+        unsigned char *bytes = (unsigned char*)xp3_alloc_in(c, to, it.v.bin.len + 1);
+        if (it.v.bin.len) memcpy(bytes, it.v.bin.bytes, it.v.bin.len);
+        r.v.bin.bytes = bytes;
+    }
+    return r;
+}
+
+static Xp3Seq xp3_copy_items(Xp3Ctx *c, Xp3Arena *to, Xp3CopyWork **work, Xp3Seq s)
+{
+    Xp3Seq r = xp3_empty();
+    if (!s.n) return r;
+    r.it = (Xp3Item*)xp3_alloc_in(c, to, s.n * sizeof(Xp3Item));
+    r.n = r.cap = s.n;
+    for (size_t i = 0; i < s.n; i++) r.it[i] = xp3_copy_item(c, to, work, s.it[i]);
+    return r;
+}
+
+static Xp3Seq *xp3_copy_seqs(Xp3Ctx *c, Xp3Arena *to, Xp3CopyWork **work, const Xp3Seq *s, size_t n)
+{
+    Xp3Seq *r = (Xp3Seq*)xp3_alloc_in(c, to, (n ? n : 1) * sizeof(Xp3Seq));
+    for (size_t i = 0; i < n; i++) r[i] = xp3_copy_items(c, to, work, s[i]);
+    return r;
+}
+
+static void xp3_copy_fn(Xp3Ctx *c, Xp3Arena *to, Xp3CopyWork **work, const Xp3Fn *from, Xp3Fn *r)
+{
+    int level = r->level;
+    *r = *from;
+    r->level = level;
+    r->copy = NULL;
+    r->uri = xp3_copy_string(c, to, from->uri);
+    r->prefix = xp3_copy_string(c, to, from->prefix);
+    r->local = xp3_copy_string(c, to, from->local);
+    if (from->focus.has_item) r->focus.item = xp3_copy_item(c, to, work, from->focus.item);
+    switch (from->kind)
+    {
+    case XP3_FI_BUILTIN:
+    case XP3_FI_CONSTRUCTOR:
+    case XP3_FI_HOST:
+        // The call can be made by fn:function-lookup in the arena of the evaluation. A call
+        // of the function has its own arguments, so those of the call are not used.
+        r->def = (Xp3Ast*)xp3_alloc_in(c, to, sizeof(Xp3Ast));
+        *r->def = *from->def;
+        r->def->uri = xp3_copy_string(c, to, from->def->uri);
+        r->def->local = xp3_copy_string(c, to, from->def->local);
+        r->def->kids = NULL;
+        break;
+    case XP3_FI_INLINE:
+        // The function itself is in the compiled expression.
+        r->closure = xp3_copy_seqs(c, to, work, from->closure, from->def->num_captures);
+        break;
+    case XP3_FI_PARTIAL:
+        r->base = xp3_copy_item(c, to, work, from->base);
+        r->args = xp3_copy_seqs(c, to, work, from->args, from->num_args);
+        r->bound = (bool*)xp3_alloc_in(c, to, (from->num_args ? from->num_args : 1) * sizeof(bool));
+        memcpy(r->bound, from->bound, from->num_args * sizeof(bool));
+        break;
+    case XP3_FI_RANDOM:
+        break;
+    }
+}
+
+/** Copy the sequence to a lower arena. A work list instead of recursion: the nesting of the
+    maps, arrays and functions has no limit. */
+static Xp3Seq xp3_copy_seq(Xp3Ctx *c, Xp3Arena *to, Xp3Seq s)
+{
+    Xp3CopyWork *work = NULL;
+    Xp3Seq r = xp3_copy_items(c, to, &work, s);
+    while (work)
+    {
+        Xp3CopyWork *w = work;
+        work = w->next;
+        if (w->from.t == XP3_MAP)
+        {
+            const Xp3Map *m = w->from.v.map;
+            Xp3Map *n = w->to.v.map;
+            n->n = m->n;
+            n->cap = m->n ? m->n : 1;
+            n->e = (Xp3MapEntry*)xp3_alloc_in(c, to, n->cap * sizeof(Xp3MapEntry));
+            for (size_t i = 0; i < m->n; i++)
+            {
+                n->e[i].key = xp3_copy_item(c, to, &work, m->e[i].key);
+                n->e[i].value = xp3_copy_items(c, to, &work, m->e[i].value);
+            }
+            n->index_size = m->index_size;
+            n->index = (uint32_t*)xp3_alloc_in(c, to, m->index_size * sizeof(uint32_t));
+            memcpy(n->index, m->index, m->index_size * sizeof(uint32_t));
+        }
+        else if (w->from.t == XP3_ARRAY)
+        {
+            w->to.v.arr->n = w->from.v.arr->n;
+            w->to.v.arr->m = xp3_copy_seqs(c, to, &work, w->from.v.arr->m, w->from.v.arr->n);
+        }
+        else xp3_copy_fn(c, to, &work, w->from.v.fn, w->to.v.fn);
+    }
+    return r;
+}
+
+static Xp3Value *xp3_copy_value(Xp3Ctx *c, Xp3Arena *to, Xp3Seq s)
+{
+    Xp3Value *v = (Xp3Value*)xp3_alloc_in(c, to, sizeof(Xp3Value));
+    v->s = xp3_copy_seq(c, to, s);
+    v->level = to->level;
+    return v;
+}
+
+/** Copy the value to the arena, which is below the current one or the lowest. */
+static const Xp3Value *xp3_copy_down(Xp3Ctx *c, Xp3Arena *to, const Xp3Value *v, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    const Xp3Value *r = xp3_copy_value(c, to, v->s);
+    xp3_leave(c, &en);
+    return r;
+}
+
+// The context ///////////////////////////////////////////////////////////////////////////
+
+Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
+{
+    Xp3Ctx *c = (Xp3Ctx*)calloc(1, sizeof(Xp3Ctx));
+    if (!c) return NULL;
+    c->arena = &c->lasting;
+    c->host = host;
     if (settings)
     {
-        c->namespaces = settings->namespaces;
-        c->num_namespaces = settings->num_namespaces;
-        c->decimal_formats = settings->decimal_formats;
-        c->num_decimal_formats = settings->num_decimal_formats;
         c->resources = settings->resources;
         c->num_resources = settings->num_resources;
         c->documents = settings->documents;
         c->num_documents = settings->num_documents;
         c->collections = settings->collections;
         c->num_collections = settings->num_collections;
-        c->base_uri = settings->base_uri;
-        c->maps_as_elements = settings->maps_as_elements;
-        c->default_collation_uri = settings->default_collation;
-        c->collation_aliases = settings->collation_aliases;
-        c->num_collation_aliases = settings->num_collation_aliases;
-        const char *den = settings->default_element_namespace;
-        c->default_element_namespace = den && den[0] ? den : NULL;
     }
-    size_t num_variables = settings ? settings->num_variables : 0;
-    Xp3Result *volatile result = NULL;
-    if (setjmp(c->on_error))
-    {
-        if (result)
-        {
-            free(result->items);
-            free(result);
-        }
-        xmqFreeDoc(tree);
-        xp3_free_var_trees(c);
-        xp3_free_regexes(c);
-        xp3_free_constructed(c->roots, c->num_roots, c->constructed, c->docs, c->num_docs);
-        xp3_free_json_docs(c);
-        xp3_free_blocks(c);
-        return NULL;
-    }
-
     xp3_init_clock(c);
-    xp3_check_decimal_formats(c);
-    if (c->default_collation_uri)
-    {
-        c->default_collation = xp3_find_collation(c, c->default_collation_uri);
-        c->collation = c->default_collation;
-    }
-    // The external variables take the first slots. Their expressions are built while the
-    // slots hold names that nothing can refer to, so they see no variables and their own
-    // variables get the slots after them.
-    Xp3Ast **var_asts = (Xp3Ast**)xp3_alloc(c, (num_variables ? num_variables : 1) * sizeof(Xp3Ast*));
-    c->cap_var_trees = num_variables ? num_variables : 1;
-    c->var_trees = (XMQDoc**)xp3_alloc(c, c->cap_var_trees * sizeof(XMQDoc*));
-    for (size_t i = 0; i < num_variables; i++) xp3_push_var(c, NULL, "");
-    for (size_t i = 0; i < num_variables; i++)
-    {
-        const Xp3Variable *var = &settings->variables[i];
-        var_asts[i] = NULL;
-        if (var->node) continue;
-        XMQDoc *vt = xmq_new_doc();
-        c->var_trees[c->num_var_trees++] = vt;
-        if (!xp3_parse_expression(vt, var->select, NULL, &se))
-        {
-            xp3_raise(c, "XPST0003", "the value of the variable $%s: %s", var->local, se.message);
-        }
-        var_asts[i] = xp3_build(c, xml_dom_root_element(xmq_get_dom(vt)));
-    }
-    for (size_t i = 0; i < num_variables; i++)
-    {
-        const char *uri = settings->variables[i].uri;
-        c->scope[i].uri = uri && uri[0] ? uri : NULL;
-        c->scope[i].local = settings->variables[i].local;
-    }
-    XmlDom *dom = xmq_get_dom(tree);
-    Xp3Ast *ast = xp3_build(c, xml_dom_root_element(dom));
-    c->vars = (Xp3Seq*)xp3_alloc(c, (c->num_slots ? c->num_slots : 1) * sizeof(Xp3Seq));
-    for (size_t i = 0; i < num_variables; i++)
-    {
-        Xp3Focus vf;
-        memset(&vf, 0, sizeof(vf));
-        if (settings->variables[i].node) c->vars[i] = xp3_seq1(c, xp3_node_item(settings->variables[i].node));
-        else c->vars[i] = xp3_eval(c, var_asts[i], &vf);
-    }
+    return c;
+}
 
+void xp3_ctx_free(Xp3Ctx *c)
+{
+    if (!c) return;
+    while (c->arena != &c->lasting) xp3_scope_leave(c, NULL, NULL);
+    xp3_free_regexes(c);
+    xp3_free_constructed(c->roots, c->num_roots, c->constructed, c->docs, c->num_docs);
+    xp3_free_json_docs(c, 0);
+    free(c->json_docs);
+    xp3_free_blocks(c->spare);
+    xp3_free_blocks(c->lasting.blocks);
+    free(c);
+}
+
+bool xp3_scope_enter(Xp3Ctx *c)
+{
+    Xp3Arena *a = (Xp3Arena*)calloc(1, sizeof(Xp3Arena));
+    if (!a) return false;
+    a->below = c->arena;
+    a->level = c->arena->level + 1;
+    if (c->spare)
+    {
+        a->blocks = c->spare;
+        c->spare = NULL;
+    }
+    c->arena = a;
+    return true;
+}
+
+const Xp3Value *xp3_scope_leave(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
+{
+    Xp3Arena *a = c->arena;
+    if (v && v->level >= a->level) v = xp3_copy_down(c, a->below, v, error);
+    c->arena = a->below;
+    xp3_release(c, a);
+    free(a);
+    return v;
+}
+
+/** Evaluate the expression in the arena of the evaluation. */
+static Xp3Seq xp3_eval_expr(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context)
+{
+    if (e->num_slots) c->vars = (Xp3Seq*)xp3_alloc(c, e->num_slots * sizeof(Xp3Seq));
     Xp3Focus f;
     memset(&f, 0, sizeof(f));
-    if (context)
+    c->context_doc = NULL;
+    if (context && context->value)
     {
-        if (xml_node_kind(xp3_root(context)) == XML_DOM_DOCUMENT) c->context_doc = xp3_root(context);
-        f.item = xp3_node_item(context);
+        f.item = context->value->s.it[context->index];
         f.has_item = true;
-        f.pos = 1;
-        f.size = 1;
+        f.pos = context->pos;
+        f.size = context->size;
+        if (f.item.t == XP3_NODE)
+        {
+            XMQNode *root = xp3_root(f.item.v.n);
+            if (xml_node_kind(root) == XML_DOM_DOCUMENT) c->context_doc = root;
+        }
     }
-    Xp3Seq s = xp3_eval(c, ast, &f);
+    return xp3_eval(c, e->ast, &f);
+}
 
-    result = (Xp3Result*)calloc(1, sizeof(Xp3Result));
+const Xp3Value *xp3_run(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    if (e->ast->kind == XA_HOST_VAR && c->host && c->host->variable)
+    {
+        // The value of a variable is used as it is, not copied.
+        memset(error, 0, sizeof(*error));
+        return c->host->variable(c->host->data, e->ast->slot, error);
+    }
+    Xp3Entry en;
+    xp3_enter(c, &en, &e->st, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    const Xp3Value *v = xp3_copy_value(c, en.temp.below, xp3_eval_expr(c, e, context));
+    xp3_leave(c, &en);
+    return v;
+}
+
+bool xp3_run_boolean(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, bool *result, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, &e->st, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    *result = xp3_ebv(c, xp3_eval_expr(c, e, context));
+    xp3_leave(c, &en);
+    return true;
+}
+
+// The values of the host ////////////////////////////////////////////////////////////////
+
+const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
+{
+    return v->level == 0 ? v : xp3_copy_down(c, &c->lasting, v, error);
+}
+
+const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, &type->st, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    Xp3Seq s = xp3_coerce(c, v->s, type->type, what);
+    // A value that only had to be checked is used as it is.
+    const Xp3Value *r = s.it == v->s.it && s.n == v->s.n ? v : xp3_copy_value(c, en.temp.below, s);
+    xp3_leave(c, &en);
+    return r;
+}
+
+Xp3Value *xp3_value_new(Xp3Ctx *c)
+{
+    Xp3Value *v = (Xp3Value*)xp3_arena_alloc(c->arena, sizeof(Xp3Value));
+    if (v) v->level = c->arena->level;
+    return v;
+}
+
+static bool xp3_value_add(Xp3Ctx *c, Xp3Value *v, Xp3Item it)
+{
+    if (v->s.n == v->s.cap)
+    {
+        size_t cap = v->s.cap ? v->s.cap * 2 : 1;
+        Xp3Item *a = (Xp3Item*)xp3_arena_alloc(c->arena, cap * sizeof(Xp3Item));
+        if (!a) return false;
+        if (v->s.n) memcpy(a, v->s.it, v->s.n * sizeof(Xp3Item));
+        v->s.it = a;
+        v->s.cap = cap;
+    }
+    v->s.it[v->s.n++] = it;
+    return true;
+}
+
+static bool xp3_value_add_text(Xp3Ctx *c, Xp3Value *v, int type, const char *s)
+{
+    size_t n = strlen(s) + 1;
+    char *t = (char*)xp3_arena_alloc(c->arena, n);
+    if (!t) return false;
+    memcpy(t, s, n);
+    return xp3_value_add(c, v, xp3_string_item(type, t));
+}
+
+bool xp3_value_add_node(Xp3Ctx *c, Xp3Value *v, XMQNode *n)
+{
+    return xp3_value_add(c, v, xp3_node_item(n));
+}
+
+bool xp3_value_add_string(Xp3Ctx *c, Xp3Value *v, const char *s)
+{
+    return xp3_value_add_text(c, v, XP3_STRING, s);
+}
+
+bool xp3_value_add_untyped(Xp3Ctx *c, Xp3Value *v, const char *s)
+{
+    return xp3_value_add_text(c, v, XP3_UNTYPED, s);
+}
+
+bool xp3_value_add_integer(Xp3Ctx *c, Xp3Value *v, int64_t i)
+{
+    return xp3_value_add(c, v, xp3_integer_item(i));
+}
+
+bool xp3_value_add_double(Xp3Ctx *c, Xp3Value *v, double d)
+{
+    return xp3_value_add(c, v, xp3_double_item(XP3_DOUBLE, d));
+}
+
+bool xp3_value_add_boolean(Xp3Ctx *c, Xp3Value *v, bool b)
+{
+    return xp3_value_add(c, v, xp3_boolean_item(b));
+}
+
+bool xp3_value_add_item(Xp3Ctx *c, Xp3Value *v, const Xp3Value *from, size_t i)
+{
+    return xp3_value_add(c, v, from->s.it[i]);
+}
+
+size_t xp3_value_size(const Xp3Value *v)
+{
+    return v->s.n;
+}
+
+XMQNode *xp3_value_node(const Xp3Value *v, size_t i)
+{
+    return i < v->s.n && v->s.it[i].t == XP3_NODE ? v->s.it[i].v.n : NULL;
+}
+
+const char *xp3_value_type(const Xp3Value *v, size_t i)
+{
+    return i < v->s.n ? xp3_type_name(v->s.it[i].t) : NULL;
+}
+
+char *xp3_value_string(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    char *s = xp3_heap_strdup(xp3_to_string(c, v->s.it[i]));
+    if (!s) xp3_raise(c, "XPDY0130", "out of memory");
+    xp3_leave(c, &en);
+    return s;
+}
+
+// One evaluation of a text //////////////////////////////////////////////////////////////
+
+/** The result of the value, which takes over the nodes made by the evaluation. */
+static Xp3Result *xp3_make_result(Xp3Ctx *c, const Xp3Value *v, bool maps_as_elements, Xp3Error *error)
+{
+    Xp3Result *result = (Xp3Result*)calloc(1, sizeof(Xp3Result));
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        xp3_result_free(result);
+        return NULL;
+    }
     if (!result) xp3_raise(c, "XPDY0130", "out of memory");
+    Xp3Seq s = v->s;
     result->items = (Xp3ResultItem*)calloc(s.n ? s.n : 1, sizeof(Xp3ResultItem));
     if (!result->items) xp3_raise(c, "XPDY0130", "out of memory");
     for (size_t i = 0; i < s.n; i++)
@@ -100581,7 +101452,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         Xp3ResultItem *ri = &result->items[i];
         ri->type = xp3_type_name(s.it[i].t);
         if (s.it[i].t == XP3_NODE) ri->node = s.it[i].v.n;
-        else if (c->maps_as_elements && (s.it[i].t == XP3_MAP || s.it[i].t == XP3_ARRAY))
+        else if (maps_as_elements && (s.it[i].t == XP3_MAP || s.it[i].t == XP3_ARRAY))
         {
             XmlDom *dom = xml_dom_new();
             xp3_keep_doc(c, dom);
@@ -100605,16 +101476,120 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         }
         result->size = i + 1;
     }
+    xp3_leave(c, &en);
     result->constructed = c->constructed;
     result->roots = c->roots;
     result->num_roots = c->num_roots;
     result->docs = c->docs;
     result->num_docs = c->num_docs;
-    xmqFreeDoc(tree);
-    xp3_free_json_docs(c);
-    xp3_free_var_trees(c);
-    xp3_free_regexes(c);
-    xp3_free_blocks(c);
+    c->constructed = NULL;
+    c->roots = NULL;
+    c->num_roots = c->cap_roots = 0;
+    c->docs = NULL;
+    c->num_docs = c->cap_docs = 0;
+    return result;
+}
+
+/* The external variables of Xp3Settings, the id of a variable is its index. */
+typedef struct
+{
+    const Xp3Settings *settings;
+    const Xp3Value **values;
+} Xp3Externals;
+
+static bool xp3_external_find(void *data, const char *uri, const char *local, size_t *id)
+{
+    const Xp3Settings *s = ((const Xp3Externals*)data)->settings;
+    for (size_t i = s->num_variables; i > 0; i--)
+    {
+        const Xp3Variable *v = &s->variables[i - 1];
+        if (xp3_same_uri(v->uri, uri) && !strcmp(v->local, local))
+        {
+            *id = i - 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+static const Xp3Value *xp3_external_value(void *data, size_t id, Xp3Error *error)
+{
+    (void)error;
+    return ((const Xp3Externals*)data)->values[id];
+}
+
+/** The value of the external variable, expr is set to its compiled expression. */
+static const Xp3Value *xp3_external_eval(Xp3Ctx *c, const Xp3Variable *var, const Xp3Settings *settings, Xp3Expr **expr, Xp3Error *error)
+{
+    if (var->node)
+    {
+        Xp3Value *v = xp3_value_new(c);
+        if (v && xp3_value_add_node(c, v, var->node)) return v;
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+        return NULL;
+    }
+    *expr = xp3_compile(var->select, settings, error);
+    if (*expr) return xp3_run(c, *expr, NULL, error);
+    if (error->has_position)
+    {
+        char message[sizeof(error->message)];
+        snprintf(message, sizeof(message), "%s", error->message);
+        snprintf(error->message, sizeof(error->message), "the value of the variable $%.60s: %.160s", var->local, message);
+        error->has_position = false;
+        error->line = error->col = 0;
+    }
+    return NULL;
+}
+
+Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    memset(error, 0, sizeof(*error));
+
+    Xp3Settings none;
+    memset(&none, 0, sizeof(none));
+    if (!settings) settings = &none;
+    size_t num = settings->num_variables;
+    Xp3Externals ext = { settings, (const Xp3Value**)calloc(num + 1, sizeof(Xp3Value*)) };
+    Xp3Expr **exprs = (Xp3Expr**)calloc(num + 1, sizeof(Xp3Expr*));
+    Xp3Names names = { &ext, xp3_external_find, NULL };
+    Xp3Host host = { &ext, xp3_external_value, NULL };
+    // The expressions of the variables see no variables.
+    Xp3Settings alone = *settings, with = *settings;
+    alone.names = NULL;
+    with.names = &names;
+    Xp3Ctx *c = xp3_ctx_new(settings, &host);
+    Xp3Result *result = NULL;
+    if (!ext.values || !exprs || !c)
+    {
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+    }
+    else
+    {
+        bool ok = (exprs[num] = xp3_compile(expr, &with, error)) != NULL;
+        for (size_t i = 0; ok && i < num; i++)
+        {
+            ext.values[i] = xp3_external_eval(c, &settings->variables[i], &alone, &exprs[i], error);
+            ok = ext.values[i] != NULL;
+        }
+        Xp3ContextItem at;
+        memset(&at, 0, sizeof(at));
+        if (ok && context)
+        {
+            Xp3Value *v = xp3_value_new(c);
+            if (v && xp3_value_add_node(c, v, context)) at.value = v;
+            at.pos = at.size = 1;
+        }
+        const Xp3Value *v = ok ? xp3_run(c, exprs[num], &at, error) : NULL;
+        if (v) result = xp3_make_result(c, v, settings->maps_as_elements, error);
+    }
+    if (exprs) for (size_t i = 0; i <= num; i++) xp3_expr_free(exprs[i]);
+    xp3_ctx_free(c);
+    free(exprs);
+    free((void*)ext.values);
     return result;
 }
 
@@ -100648,6 +101623,7 @@ void xp3_result_free(Xp3Result *r)
 }
 
 #undef XP3_BLOCK_SIZE
+#undef XP3_EXPR_BLOCK_SIZE
 #undef XP3_MAX_DEPTH
 #undef XP3_MAX_ARITY
 #undef XP3_MAX_RANGE

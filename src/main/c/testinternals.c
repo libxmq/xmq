@@ -41,6 +41,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/xmq_printer.h"
 #include"parts/xml_xpath31_parser.h"
 #include"parts/xml_xpath31_decimal.h"
+#include"parts/xml_xpath31.h"
 #include"xmq-sanitizer-options.h"
 
 // DEFINITIONS ///////////////////////////////////
@@ -73,6 +74,7 @@ void test_quote(int indent, bool compact, char *in, char *expected);
     X(test_expand_entities) \
     X(test_xpath31_parser) \
     X(test_xpath31_decimal) \
+    X(test_xpath31_compiled) \
 
 #define X(name) void name();
     TESTS
@@ -1051,6 +1053,261 @@ void test_xpath31_decimal()
     NAV_CHECK(xp3_dec_quantize(d, 0, XP3_ROUND_FLOOR, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == -3);
     xp3_dec_parse("1250", 4, false, &d);
     NAV_CHECK(xp3_dec_quantize(d, -2, XP3_ROUND_HALF_EVEN, &q) == XP3_DEC_OK && xp3_dec_to_int64(q, &i) && i == 1200);
+#endif
+}
+
+#ifndef XMQ_NO_XPATH31
+/* A small host of compiled XPath 3.1 expressions: the variables $n (the argument of my:fact),
+   $m (a value that the test sets) and $lazy (evaluated when it is used), and the functions
+   my:fact#1 (an expression that calls itself), my:fail#0, my:pos#0 and fn:current#0. */
+typedef struct
+{
+    Xp3Ctx *ctx;
+    Xp3Expr *fact, *lazy, *integer;
+    const Xp3Value *n, *m, *lazy_value, *current;
+    int num_lazy; // How many times $lazy was evaluated.
+    const Xp3Expr *param[1];
+    Xp3HostFunction functions[4];
+} Xp3TestHost;
+
+enum { XP3T_N, XP3T_M, XP3T_LAZY };
+enum { XP3T_FACT, XP3T_FAIL, XP3T_POS, XP3T_CURRENT };
+
+static bool xp3t_find_variable(void *data, const char *uri, const char *local, size_t *id)
+{
+    (void)data;
+    if (uri) return false;
+    if (!strcmp(local, "n")) *id = XP3T_N;
+    else if (!strcmp(local, "m")) *id = XP3T_M;
+    else if (!strcmp(local, "lazy")) *id = XP3T_LAZY;
+    else return false;
+    return true;
+}
+
+static const Xp3HostFunction *xp3t_find_function(void *data, const char *uri, const char *local, size_t arity)
+{
+    Xp3TestHost *h = (Xp3TestHost*)data;
+    if (!uri) return NULL;
+    if (!strcmp(uri, "my") && !strcmp(local, "fact") && arity == 1) return &h->functions[XP3T_FACT];
+    if (!strcmp(uri, "my") && !strcmp(local, "fail") && arity == 0) return &h->functions[XP3T_FAIL];
+    if (!strcmp(uri, "my") && !strcmp(local, "pos") && arity == 0) return &h->functions[XP3T_POS];
+    if (strstr(uri, "xpath-functions") && !strcmp(local, "current") && arity == 0) return &h->functions[XP3T_CURRENT];
+    return NULL;
+}
+
+static const Xp3Value *xp3t_variable(void *data, size_t id, Xp3Error *error)
+{
+    Xp3TestHost *h = (Xp3TestHost*)data;
+    if (id == XP3T_N) return h->n;
+    if (id == XP3T_M) return h->m;
+    if (!h->lazy_value)
+    {
+        // Evaluated inside another evaluation, but the value is used by later ones too.
+        h->num_lazy++;
+        const Xp3Value *v = xp3_run(h->ctx, h->lazy, NULL, error);
+        h->lazy_value = v ? xp3_value_keep(h->ctx, v, error) : NULL;
+    }
+    return h->lazy_value;
+}
+
+static const Xp3Value *xp3t_call(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
+                                 const Xp3ContextItem *context, Xp3Error *error)
+{
+    Xp3TestHost *h = (Xp3TestHost*)data;
+    (void)num_args;
+    if (id == XP3T_CURRENT) return h->current;
+    if (id == XP3T_POS)
+    {
+        Xp3Value *v = xp3_value_new(h->ctx);
+        xp3_value_add_integer(h->ctx, v, (int64_t)context->pos);
+        xp3_value_add_integer(h->ctx, v, (int64_t)context->size);
+        if (context->value) xp3_value_add_item(h->ctx, v, context->value, context->index);
+        return v;
+    }
+    if (id == XP3T_FAIL)
+    {
+        // The evaluation that fails closes the scope.
+        if (!xp3_scope_enter(h->ctx)) return NULL;
+        snprintf(error->code, sizeof(error->code), "MYFA0001");
+        snprintf(error->message, sizeof(error->message), "my failure");
+        return NULL;
+    }
+    const Xp3Value *before = h->n;
+    h->n = args[0];
+    const Xp3Value *v = NULL;
+    if (xp3_scope_enter(h->ctx)) v = xp3_scope_leave(h->ctx, xp3_run(h->ctx, h->fact, NULL, error), NULL);
+    h->n = before;
+    return v;
+}
+
+/** The items of the value as TYPE:TEXT, separated by spaces. */
+static void xp3t_text(Xp3TestHost *h, const Xp3Value *v, char *buf, size_t size)
+{
+    buf[0] = 0;
+    for (size_t i = 0; i < xp3_value_size(v); i++)
+    {
+        char *s = xp3_value_string(h->ctx, v, i, NULL);
+        size_t n = strlen(buf);
+        snprintf(buf + n, size - n, "%s%s:%s", i ? " " : "", xp3_value_type(v, i), s ? s : "");
+        free(s);
+    }
+}
+
+/** Run the expression on the first item of the value at (may be NULL), expected is the text of
+    the value or ERROR code. */
+static const Xp3Value *check_compiled(Xp3TestHost *h, const Xp3Settings *settings, const Xp3Value *at, const char *text,
+                                      const char *expected)
+{
+    char got[512];
+    Xp3Error error;
+    const Xp3Value *v = NULL;
+    Xp3Expr *e = xp3_compile(text, settings, &error);
+    if (e)
+    {
+        Xp3ContextItem context = { at, 0, 1, 1 };
+        // Twice, a compiled expression is not changed by an evaluation.
+        v = xp3_run(h->ctx, e, &context, &error);
+        if (v) v = xp3_run(h->ctx, e, &context, &error);
+    }
+    if (v) xp3t_text(h, v, got, sizeof(got));
+    else snprintf(got, sizeof(got), "ERROR %s", error.code);
+    if (strcmp(got, expected))
+    {
+        all_ok_ = false;
+        printf("Compiled expression failed: %s\nexpected %s\ngot      %s %s\n", text, expected, got, v ? "" : error.message);
+    }
+    xp3_expr_free(e);
+    return v;
+}
+#endif
+
+// Compiled XPath 3.1 expressions with the variables and functions of a host.
+void test_xpath31_compiled()
+{
+#ifndef XMQ_NO_XPATH31
+    XMQDoc *doc = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) assert(false);
+    if (xmqParseBuffer(doc, "r { a=1 a=2 b { a=3 } }", NULL, NULL, 0) != XMQ_OK) assert(false);
+
+    Xp3TestHost h;
+    memset(&h, 0, sizeof(h));
+    Xp3Names names = { &h, xp3t_find_variable, xp3t_find_function };
+    Xp3Host host = { &h, xp3t_variable, xp3t_call };
+    XmlXPathNamespace ns[] = { { "my", "my" } };
+    Xp3Settings s;
+    memset(&s, 0, sizeof(s));
+    s.namespaces = ns;
+    s.num_namespaces = 1;
+    s.names = &names;
+    s.base_uri = "http://one/";
+    Xp3Settings two = s;
+    two.base_uri = "http://two/";
+
+    Xp3Error error;
+    h.integer = xp3_compile_type("xs:integer", &s, &error);
+    h.param[0] = h.integer;
+    for (size_t i = 0; i < 4; i++) h.functions[i].id = i;
+    h.functions[XP3T_FACT].param_types = h.param;
+    h.functions[XP3T_FACT].result_type = h.integer;
+    h.fact = xp3_compile("if ($n le 1) then 1 else $n * my:fact($n - 1)", &s, &error);
+    h.lazy = xp3_compile("map{'x': [1, (2, 3)], 'f': function($i) { $i + 1 }}", &s, &error);
+    NAV_CHECK(h.integer && h.fact && h.lazy);
+    Xp3Ctx *c = h.ctx = xp3_ctx_new(&s, &host);
+    Xp3Value *root = xp3_value_new(c);
+    NAV_CHECK(xp3_value_add_node(c, root, xmqGetRootNode(doc)));
+    h.current = root;
+
+    // Functions of the host: calls, references, partial application, conversion and signature.
+    check_compiled(&h, &s, root, "a/string()", "xs:string:1 xs:string:2");
+    check_compiled(&h, &s, root, "my:fact(5)", "xs:integer:120");
+    check_compiled(&h, &s, root, "a ! my:fact(.)", "xs:integer:1 xs:integer:2");
+    check_compiled(&h, &s, NULL, "for-each(1 to 4, my:fact#1)", "xs:integer:1 xs:integer:2 xs:integer:6 xs:integer:24");
+    check_compiled(&h, &s, NULL, "let $f := my:fact(?) return $f(4)", "xs:integer:24");
+    check_compiled(&h, &s, NULL, "function-lookup(QName('my', 'fact'), 1)(3)", "xs:integer:6");
+    check_compiled(&h, &s, NULL, "empty(function-lookup(QName('my', 'fact'), 2))", "xs:boolean:true");
+    check_compiled(&h, &s, NULL, "my:fact#1 instance of function(xs:integer) as xs:integer", "xs:boolean:true");
+    check_compiled(&h, &s, NULL, "my:fact#1 instance of function(xs:integer) as xs:string", "xs:boolean:false");
+    check_compiled(&h, &s, NULL, "my:fact('a')", "ERROR XPTY0004");
+    check_compiled(&h, &s, NULL, "my:fact(1, 2)", "ERROR XPST0017");
+    check_compiled(&h, &s, NULL, "my:unknown()", "ERROR XPST0017");
+    check_compiled(&h, &s, NULL, "1 + my:fail()", "ERROR MYFA0001");
+    check_compiled(&h, &s, NULL, "my:fact(100000)", "ERROR XPDY0130");
+    // The host sees the focus, and fn:current is the item that the evaluation began with.
+    check_compiled(&h, &s, root, "a[2]/my:pos()[position() < 3]", "xs:integer:1 xs:integer:1");
+    check_compiled(&h, &s, root, "(7, 8, 9)[2] ! my:pos()", "xs:integer:1 xs:integer:1 xs:integer:8");
+    check_compiled(&h, &s, root, "my:pos#0()[1]", "xs:integer:1");
+    check_compiled(&h, &s, root, "b/a/count(current()/a)", "xs:integer:2");
+
+    // Variables of the host, $lazy is evaluated once although the evaluations that used it ended.
+    check_compiled(&h, &s, NULL, "$lazy?x?2", "xs:integer:2 xs:integer:3");
+    check_compiled(&h, &s, NULL, "$lazy?f(41)", "xs:integer:42");
+    NAV_CHECK(h.num_lazy == 1);
+    check_compiled(&h, &s, NULL, "$unknown", "ERROR XPST0008");
+    Xp3Value *some = xp3_value_new(c);
+    NAV_CHECK(xp3_value_add_boolean(c, some, true) && xp3_value_add_double(c, some, 1.5) && xp3_value_add_untyped(c, some, "7"));
+    NAV_CHECK(xp3_value_add_string(c, some, "t") && xp3_value_add_item(c, some, root, 0));
+    h.m = some;
+    check_compiled(&h, &s, NULL, "$m[position() < 5], count($m[5]/a)",
+                   "xs:boolean:true xs:double:1.5 xs:untypedAtomic:7 xs:string:t xs:integer:2");
+    check_compiled(&h, &s, NULL, "$m[3] + 1", "xs:double:8");
+
+    // A function made by one expression and called by another: it has kept the variables and
+    // the base URI that it saw.
+    h.n = some;
+    Xp3Expr *make = xp3_compile("let $k := 10 return [function($x) { $x + $k + count($n) }, static-base-uri#0, concat('a', ?), "
+                                "xs:int#1, function() { static-base-uri() }, my:fact#1]", &two, &error);
+    h.m = xp3_run(c, make, NULL, &error);
+    h.n = NULL;
+    NAV_CHECK(h.m != NULL);
+    check_compiled(&h, &s, NULL, "$m(1)(1), $m(2)(), $m(3)('b'), $m(4)('5'), $m(5)(), $m(6)(3), static-base-uri()",
+                   "xs:integer:16 xs:anyURI:http://two/ xs:string:ab xs:int:5 xs:anyURI:http://two/ xs:integer:6 xs:anyURI:http://one/");
+
+    // Values that outlive a scope. The array doubles 60 times, so it must be copied as the
+    // shared structure that it is, and an array that nests deeply has no limit.
+    NAV_CHECK(xp3_scope_enter(c) && xp3_scope_enter(c));
+    const Xp3Value *v = check_compiled(&h, &s, NULL, "'in', xs:QName('my:q'), xs:hexBinary('01ff')",
+                                       "xs:string:in xs:QName:my:q xs:hexBinary:01FF");
+    v = xp3_scope_leave(c, v, &error);
+    v = xp3_scope_leave(c, v, &error);
+    char text[256];
+    xp3t_text(&h, v, text, sizeof(text));
+    NAV_CHECK(!strcmp(text, "xs:string:in xs:QName:my:q xs:hexBinary:01FF"));
+    Xp3Expr *twice = xp3_compile("fold-left(1 to 60, [1], function($a, $i) { [$a, $a] })", &s, &error);
+    Xp3Expr *deep = xp3_compile("fold-left(1 to 100000, map{}, function($a, $i) { map{'x': $a, 'i': $i} })", &s, &error);
+    NAV_CHECK(xp3_scope_enter(c));
+    h.m = xp3_scope_leave(c, xp3_run(c, twice, NULL, &error), &error);
+    check_compiled(&h, &s, NULL, "array:size($m), array:size($m(2)(1)(2))", "xs:integer:2 xs:integer:2");
+    NAV_CHECK(xp3_scope_enter(c));
+    h.m = xp3_scope_leave(c, xp3_run(c, deep, NULL, &error), &error);
+    check_compiled(&h, &s, NULL, "$m?i, $m?x?x?i", "xs:integer:100000 xs:integer:99998");
+
+    // The effective boolean value and the conversion to a type.
+    bool b = true;
+    Xp3Expr *e = xp3_compile("a = 4", &s, &error);
+    Xp3ContextItem at = { root, 0, 1, 1 };
+    NAV_CHECK(xp3_run_boolean(c, e, &at, &b, &error) && !b);
+    NAV_CHECK(!xp3_run_boolean(c, e, NULL, &b, &error) && !strcmp(error.code, "XPDY0002"));
+    xp3_expr_free(e);
+    Xp3Expr *type = xp3_compile_type("xs:double+", &s, &error);
+    Xp3Value *u = xp3_value_new(c);
+    xp3_value_add_untyped(c, u, "7");
+    v = xp3_value_convert(c, u, type, "value of the parameter $p", &error);
+    NAV_CHECK(v && xp3_value_size(v) == 1 && !strcmp(xp3_value_type(v, 0), "xs:double"));
+    v = xp3_value_convert(c, xp3_value_new(c), type, "value of the parameter $p", &error);
+    NAV_CHECK(!v && !strcmp(error.code, "XPTY0004") && !strncmp(error.message, "the value of the parameter $p is ", 33));
+    xp3_expr_free(type);
+    NAV_CHECK(!xp3_compile_type("xs:integer and true()", &s, &error) && !strcmp(error.code, "XPST0003"));
+    NAV_CHECK(!xp3_compile_type("xs:integer)", &s, &error) && error.line == 1 && error.col == 11);
+    NAV_CHECK(!xp3_compile("1 +", &s, &error) && error.has_position);
+
+    xp3_ctx_free(c);
+    xp3_expr_free(twice);
+    xp3_expr_free(deep);
+    xp3_expr_free(make);
+    xp3_expr_free(h.fact);
+    xp3_expr_free(h.lazy);
+    xp3_expr_free(h.integer);
+    xmqFreeDoc(doc);
 #endif
 }
 
