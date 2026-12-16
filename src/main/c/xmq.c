@@ -176,9 +176,7 @@ void fixup_ns(XMQNode* new_node, XmlNs* pns, XMQNS ns);
 XmlNs *prep_ancestor_namespace(XMQNode *node, const char *uri, const char *prefix);
 XmlNs *create_unique_ns(XMQNode *unique_prefix_check_node, XMQNode *declaration_node, const char *uri);
 void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index);
-void handle_yaep_syntax_error(YaepParseRun *pr,
-                              int err_tok_num,
-                              void *err_tok_attr);
+void handle_yaep_syntax_error(YaepParseRun *pr, int err_tok_num);
 
 size_t line_length(const char *start, const char *stop, int *numq, int *lq, int *eq);
 const char *node_yaep_type_to_string(YaepTreeNodeType t);
@@ -2407,15 +2405,6 @@ void xmqFreeParseState(XMQParseState *state)
     state->pi_name = NULL;
     // Settings are not freed here.
     state->output_settings = NULL;
-
-    if (state->yaep_tmp_rhs_) free(state->yaep_tmp_rhs_);
-    state->yaep_tmp_rhs_ = NULL;
-    if (state->yaep_tmp_transl_) free(state->yaep_tmp_transl_);
-    state->yaep_tmp_transl_ = NULL;
-    if (state->yaep_tmp_marks_) free(state->yaep_tmp_marks_);
-    state->yaep_tmp_marks_ = NULL;
-    if (state->yaep_tmp_aliases_) free(state->yaep_tmp_aliases_);
-    state->yaep_tmp_aliases_ = NULL;
 
 #ifndef XMQ_NO_IXML
     if (state->ixml_rules) vector_free_and_values(state->ixml_rules, free_ixml_rule_ptr);
@@ -6698,9 +6687,7 @@ static void complete_at_end(YaepParseRun *pr)
     doc->ixml_completions_ = free_membuffer_but_return_trimmed_content(mb);
 }
 
-void handle_yaep_syntax_error(YaepParseRun *pr,
-                              int err_tok_num,
-                              void *err_tok_attr)
+void handle_yaep_syntax_error(YaepParseRun *pr, int err_tok_num)
 {
     int line = 0, col = 0;
     find_line_col(pr->buffer_start, pr->buffer_stop, err_tok_num, &line, &col);
@@ -7555,16 +7542,7 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
     YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
 
-    state->ixml_recovery_pass = recovery;
-    state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
-    state->yaep_j_ = 0;
-    state->yaep_k_ = 0;
-    // ixml allows a grammar with loops (a rule that derives itself without consuming
-    // input), the parse is then ambiguous.
-    yaep_set_loops_flag(grammar, true);
-    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule, ixml_class_has_code);
-    hashmap_free_iterator(state->yaep_i_);
-    state->ixml_recovery_pass = false;
+    int r = ixml_add_grammar_to_yaep(state, run, recovery);
 
     if (r != 0)
     {
@@ -7575,16 +7553,16 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
         return false;
     }
 
-    yaep_set_one_parse_flag(grammar, (flags & XMQ_FLAG_IXML_ALL_PARSES)?0:1);
-    yaep_set_cost_flag(grammar, false);
+    run->one_parse_p = (flags & XMQ_FLAG_IXML_ALL_PARSES) == 0;
+    run->cost_p = false;
 
     if (state->ixml_costs_enabled || recovery)
     {
         verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
         // A rule has a cost (=<), or %error costs 1 for each skipped character. Find all
         // parses and pick the cheapest.
-        yaep_set_one_parse_flag(grammar, 0);
-        yaep_set_cost_flag(grammar, true);
+        run->one_parse_p = false;
+        run->cost_p = true;
     }
 
     // If we are compiling again with the same grammar.
@@ -7592,7 +7570,6 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
 
     run->buffer_start = start;
     run->buffer_stop = stop;
-    run->buffer_i = start;
 
     run->syntax_error = handle_yaep_syntax_error;
     // The document gets the completions, from the normal parse.
@@ -7754,7 +7731,7 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     if (run->root)
     {
-        yaepFreeTree(run->root, NULL, NULL);
+        yaepFreeTree(run->root);
         run->root = NULL;
     }
 

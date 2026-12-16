@@ -412,8 +412,6 @@ struct XMQParseState
     bool ixml_costs_enabled;
     // The grammar uses the %error extension, the rules for it have been added.
     bool ixml_has_error_rules;
-    // The grammar is given to yaep for the recovery pass, with the %error rules.
-    bool ixml_recovery_pass;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
     // The most recently parsed mark.
     char ixml_mark;
@@ -426,16 +424,6 @@ struct XMQParseState
     int ixml_charset_to;
     // When parsing the grammar, collect all charset categories that we use.
     HashMap *ixml_found_categories;
-
-    // These are used when traversing the IXML parse tree and building the yaep grammar.
-    char **yaep_tmp_rhs_;
-    char *yaep_tmp_marks_;
-    const char **yaep_tmp_aliases_;
-    int *yaep_tmp_transl_;
-    HashMapIterator *yaep_i_;
-    size_t yaep_j_;
-    // The next nonterminal to look at for a charset, given to yaep as a class terminal.
-    size_t yaep_k_;
 
     // When debugging parsing of ixml, track indentation of depth here.
     int depth;

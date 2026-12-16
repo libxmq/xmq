@@ -125,7 +125,7 @@ typedef struct YaepTreeNodeVisit YaepTreeNodeVisit;
 struct YaepGrammar
 {
     /* Set to true if the grammar is undefined(you should set up the grammar
-       by yaep_read_grammar or yaep_parse_grammar) or bad(error was occured
+       by yaep_grammar_start... yaep_grammar_done) or bad(error was occured
        in setting up the grammar). */
     bool undefined_p;
 
@@ -142,18 +142,6 @@ struct YaepGrammar
     /* The end marker denotes EOF in the input token sequence. */
     YaepSymbol *end_marker;
 
-    /* If true then stop at first successful parse.
-       If false then follow all possible parses. */
-    bool one_parse_p;
-
-    /* If true then find parse with minimal cost. */
-    bool cost_p;
-
-    /* If true a nonterminal may derive itself without consuming input (a grammar with
-       loops, eg A: A; 'a'.). The input then has infinitely many parse trees: the tree
-       is built without repeating the loop and the parse is marked ambiguous. */
-    bool loops_p;
-
     /* These are all the symbols used in this grammar. */
     YaepSymbolStorage *symbs_ptr;
 
@@ -169,9 +157,6 @@ struct YaepGrammar
     /* Allocator. */
     YaepAllocator *alloc;
 
-    /* A user supplied pointer that is available to user callbacks through the grammar pointer. */
-    void *user_data;
-
     /* Long jump here if there is an error. */
     jmp_buf error_longjump_buff;
 };
@@ -180,9 +165,7 @@ struct YaepSymbol
 {
     /* A unique number 0,1,2... (num_terminals + num_non_terminals -1) */
     int id;
-    /* The following is external representation of the symbol.  It
-       should be allocated by parse_alloc because the string will be
-       referred from parse tree. */
+    /* The following is external representation of the symbol. */
     const char *repr;
     char hr[7];    // #1ffff or ' ' or #78 or #0 (for eof)
     union
@@ -190,7 +173,7 @@ struct YaepSymbol
         struct
         {
             /* The code is a unique number per terminal type and is specified when
-               read_grammar fetches the terminals. For grammars with a lexer preprocessing
+               the terminals are added. For grammars with a lexer preprocessing
                step, the code means 1 = "BEGIN", 2 = "END, 3 = "IDENTIFIER" etc.
                For ixml grammars, each code is instead a unicode codepoint.
                I.e. 65 = A, 0x1f600 = 😀  etc. */
@@ -204,7 +187,7 @@ struct YaepSymbol
                the input terminal is a member, so the items of [L] are the same whatever
                letter is read. A class is never an input token. */
             bool is_class;
-            /* The classes this terminal is a member of, see yaep_read_grammar. */
+            /* The classes this terminal is a member of, see yaep_grammar_done. */
             YaepSymbol **classes;
             int num_classes;
             /* The terminal itself and its classes, as a bitset of term_ids, for testing
@@ -420,10 +403,6 @@ struct YaepInputToken
 {
     /* A symbol has a name "BEGIN",code 17, or for ixml "A",code 65. */
     YaepSymbol *symb;
-
-    /* The token can have a provided attribute attached. This does not affect
-       the parse, but can be extracted from the final parse tree. */
-    void *attr;
 };
 
 struct YaepRule
@@ -483,7 +462,7 @@ struct YaepRule
        the array. */
     int rule_start_offset;
 
-    /* The following is the same string as anode but memory allocated in parse_alloc. */
+    /* A copy of anode that is owned by the parse tree. */
     char *caller_anode;
 
     /* True if the rule contains any not operator. */

@@ -617,3 +617,8 @@ can have costs: they decide inside an alternative, and the `=*` rule costs as mu
 When one alternative can split its input in several ways (`item =* x, x.`) the first split is kept and
 ixml:state="ambiguous" is set. With costs the cheapest split is kept, and the state is set only on a tie.
 Keeping every split without costs is postponed.
+
+## D123 2026-12-16 yaep is not a general parser library
+
+yaep is only the engine of ixml: the callbacks for the grammar, the tokens and the tree memory, and the
+token attributes, are removed. ixml.c adds the terminals and rules with calls, a token is an utf8 character.

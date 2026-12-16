@@ -120,16 +120,16 @@ character, see "Class terminals: fewer cores" below.
 
 ### 3. Dense terminal numbers and small bitsets
 
-The grammar is then read into yaep (`yaep_read_grammar` with
-`ixml_to_yaep_read_terminal`). yaep numbers the terminals densely, `term_id`
+The grammar is then read into yaep (`ixml_add_grammar_to_yaep` calls `yaep_add_terminal` and
+`yaep_add_rule`). yaep numbers the terminals densely, `term_id`
 0..N-1, where N is the number of literal characters in the grammar, the
 characters of the input and the charsets. The `match` bitsets have N bits. For a normal text
 input N is a few hundred, not a million.
 
 ### 4. From input bytes to tokens
 
-During the parse `default_read_token` (`src/main/c/parts/yaep.c`) decodes the next
-UTF-8 character and returns its code point as the token code. yaep maps the code to
+Before the parse `read_input` (`src/main/c/parts/yaep.c`) decodes every UTF-8 character
+of the input, its code point is the token code. yaep maps the code to
 its terminal with `symb_find_by_code` (`src/main/c/parts/yaep_symbols.c`):
 
 - normally through `symb_code_trans_vect`, an array indexed by `code - min_code`,
@@ -282,8 +282,8 @@ than xmqj (0.50 s), before the class terminals:
   not only `--lines`. Since then the cspc lookup is an array (D118). Mixing the bits of
   every hash value (the murmur3 finalizer) gained nothing: the tables are already spread
   close to ideal, the cost is the indirect calls and the cache misses of the lookups.
-- **The grammar is read into yaep again on every parse** (`yaep_read_grammar` in
-  `xmqParseBufferWithIXML`), with the yaep symbol tables, the terminal bitsets and the
+- **The grammar is read into yaep again on every parse** (`ixml_add_grammar_to_yaep` from
+  `ixml_read_grammar_and_parse`), with the yaep symbol tables, the terminal bitsets and the
   core_symb_to_predcomps tables (`yaep_cspc.c`) rebuilt from scratch. When no code
   point is new the grammar is unchanged and all of it could be kept. When a code point is
   new only its terminal and its class memberships are added.

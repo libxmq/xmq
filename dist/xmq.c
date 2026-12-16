@@ -538,21 +538,7 @@ void free_ixml_nonterminal(IXMLNonTerminal *nt);
 void free_ixml_rule_ptr(void *r);
 void free_ixml_terminal_ptr(void *t);
 void free_ixml_nonterminal_ptr(void *nt);
-const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
-                                       YaepGrammar *g,
-                                       int *code,
-                                       bool *is_class);
-bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code);
-const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
-                                   YaepGrammar *g,
-                                   const char ***rhs,
-                                   const char **abs_node,
-                                   int *cost,
-                                   bool *packed,
-                                   int **transl,
-                                   char *mark,
-                                   char **marks,
-                                   const char ***aliases);
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery);
 
 void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop);
 
@@ -7174,11 +7160,6 @@ typedef struct YaepTerminalNode YaepTerminalNode;
 struct YaepTreeNode;
 typedef struct YaepTreeNode YaepTreeNode;
 
-/* The following value is reserved to be designation of empty node for
-   translation.  It should be positive number which is not intersected
-   with symbol numbers. */
-#define YAEP_NIL_TRANSLATION_NUMBER       INT_MAX
-
 #define YAEP_NO_MEMORY                     1
 #define YAEP_UNDEFINED_OR_BAD_GRAMMAR      2
 #define YAEP_DESCRIPTION_SYNTAX_ERROR_CODE 3
@@ -7188,13 +7169,7 @@ typedef struct YaepTreeNode YaepTreeNode;
 #define YAEP_REPEATED_TERM_CODE            7
 #define YAEP_NO_RULES                      8
 #define YAEP_TERM_IN_RULE_LHS              9
-#define YAEP_INCORRECT_TRANSLATION         10
-#define YAEP_NEGATIVE_COST                 11
-#define YAEP_INCORRECT_SYMBOL_NUMBER       12
-#define YAEP_REPEATED_SYMBOL_NUMBER        13
-#define YAEP_UNACCESSIBLE_NONTERM          14
 #define YAEP_NONTERM_DERIVATION            15
-#define YAEP_LOOP_NONTERM                  16
 #define YAEP_INVALID_TOKEN_CODE            17
 #define YAEP_INVALID_EARLEY_SETTING        18
 
@@ -7229,21 +7204,17 @@ typedef struct
 
 struct YaepParseRun
 {
-    void *user_data; // Points to user supplied data, useful inside the callbacked read_token and syntax_error.
-    const char *buffer_start; // Points to first token.
+    void *user_data; // Points to user supplied data, useful inside the callbacks.
+    const char *buffer_start; // The input, every utf8 character is a token.
     const char *buffer_stop; // Points to address after last token.
-    const char *buffer_i; // Points to the next token to read.
-    // If read_token is NULL then use the built in read_token that uses buffer start,stop and i.
-    int (*read_token)(YaepParseRun *pr, void **attr);
-    // Called once when the parse fails, with the number and attribute of the token where
-    // it failed. It must be set.
-    void (*syntax_error)(YaepParseRun *pr,
-                         int err_tok_num,
-                         void *err_tok_attr);
-    // If parse_alloc is NULL then use the built in allocator (malloc).
-    void *(*parse_alloc)(int nmemb);
-    // If parse_free is NULL then use the built in free (free).
-    void (*parse_free)(void *mem);
+    // Build only one parse tree. If the grammar is ambiguous it is any of them, except that
+    // the alternatives of a controlled ambiguity (=* in ixml) are kept. Otherwise build all.
+    bool one_parse_p;
+    // Build the tree with the minimal cost, or all of them when one_parse_p is not set.
+    bool cost_p;
+    // Called once when the parse fails, with the number of the token where it failed.
+    // It must be set.
+    void (*syntax_error)(YaepParseRun *pr, int err_tok_num);
     // The resulting DOM tree is stored here.
     YaepTreeNode *root;
     // A parse failure is stored here.
@@ -7290,7 +7261,7 @@ enum YaepTreeNodeType
 };
 typedef enum YaepTreeNodeType YaepTreeNodeType;
 
-/* The following node exists in one example. See comment to read_rule. */
+/* The empty node, the translation of nothing. */
 struct YaepNilNode
 {
     /* Whether this node has been used in the parse tree. */
@@ -7304,8 +7275,6 @@ struct YaepTerminalNode
     int code;
     /* The IXML mark. */
     char mark;
-    /* The terminal attributes. */
-    void *attr;
 };
 
 /* The following structure describes abstract node. */
@@ -7383,13 +7352,6 @@ extern YaepParseRun *yaepNewParseRun(YaepGrammar *g);
 /* Reset the parse run for a new parse using yaep/ixml. */
 extern void yaepResetParseRun(YaepParseRun *pr);
 
-/* Set a pointer to a user structure that is available when callbacks are invoked,
-   such as read_token when parsing. */
-extern void yaepSetUserData(YaepGrammar *g, void *data);
-
-/* Get the user data pointer from the grammar. */
-extern void *yaepGetUserData(YaepGrammar *g);
-
 /* The function returns the last occurred error code for given grammar. */
 extern int yaep_error_code(YaepGrammar *g);
 
@@ -7397,82 +7359,46 @@ extern int yaep_error_code(YaepGrammar *g);
    corresponding to the last occurred error code. */
 extern const char *yaep_error_message(YaepGrammar *g);
 
-/* The following function reads terminals/rules into grammar G and
-   checks it depending on STRICT_P.  It returns zero if it is all ok.
-   Otherwise, the function returns error code occurred (its code will
-   be in yaep_error_code and message in yaep_error_message).
+/* A grammar is given to yaep with these calls, in this order:
 
-   READ_TERMINAL is function for reading terminals.  This function is
-   called before function read_rule.  The function should return the
-   name and the code of the next terminal.  If all terminals have been
-   read the function returns NULL.  The return code should be
-   nonnegative.  If *IS_CLASS is set the terminal is a class terminal,
-   eg the ixml charset [L], that is never an input token: a rule that
-   refers to it is scanned when the input terminal is a member, which
-   CLASS_HAS_CODE (the class name and the code of a terminal) decides.
-   CLASS_HAS_CODE can be NULL when there are no class terminals.
+     yaep_grammar_start   empties the grammar of the run
+     yaep_add_terminal    for every terminal
+     yaep_add_rule        for every rule, the first one is the start rule
+     yaep_grammar_done    checks the grammar, it can now be used by yaepParse
 
-   READ_RULE is function called to read the next rule.  This function
-   is called after function read_terminal.  The function should return
-   the name of LHS rule and array of names of symbols in RHS of the
-   rule (the array end marker should be NULL).  If all rules have been
-   read the function returns NULL.  All symbol with name which was not
-   provided the previous function are considered to be nonterminal.
-   The function also returns translation given by abstract node name
-   and its fields which will be translation of symbols (with indexes
-   given in array *TRANSL) in the RHS of the rule.  All indexes in
-   TRANSL should be different (so the translation of a symbol can not
-   be represented twice).  The end marker of the array should be a
-   negative value.  There is a reserved value of the translation
-   symbol number denoting empty node.  It is value defined by macro
-   YAEP_NIL_TRANSLATION_NUMBER.  If *TRANSL is NULL or contains only
-   the end marker, translations of the rule will be nil node.  If
-   ABS_NODE is NULL, abstract node is not created.  In this case
-   *TRANSL should be NULL or contain at most one element which means
-   that the translation of the rule will be nil node or the
-   translation of the symbol in RHS given by the single array element.
-   The cost of the abstract node if given is passed through
-   ANODE_COST. PACKED is set to true when the LHS is a controlled
-   ambiguity (=* in ixml): all its parses over the same input are kept
-   as alternatives, also when only one parse is built. */
-extern int yaep_read_grammar(YaepParseRun *ps,
-                             YaepGrammar *g,
-                             int strict_p,
-                             const char *(*read_terminal) (YaepParseRun *pr,
-                                                           YaepGrammar *g,
-                                                           int *code,
-                                                           bool *is_class),
-                             const char *(*read_rule) (YaepParseRun *pr,
-                                                       YaepGrammar *g,
-                                                       const char ***rhs,
-                                                       const char **abs_node,
-                                                       int *anode_cost,
-                                                       bool *packed,
-                                                       int **transl,
-                                                       char *mark,
-                                                       char **marks,
-                                                       const char ***aliases),
-                             bool (*class_has_code) (YaepParseRun *pr,
-                                                     YaepGrammar *g,
-                                                     const char *class_name,
-                                                     int code));
+   Each of them returns zero if it is all ok, otherwise an error code (also in
+   yaep_error_code, with a message in yaep_error_message), then the grammar can not be used.
+   The strings are copied. */
+extern int yaep_grammar_start(YaepParseRun *pr);
 
-/* The following functions set up different parameters which affect
-   parser work.  The functions return the previous parameter value.
+/* Add a terminal with its nonnegative code. If IS_CLASS is set the terminal is a class
+   terminal, eg the ixml charset [L], that is never an input token: a rule that refers to it
+   is scanned when the input terminal is a member, see yaep_grammar_done. */
+extern int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool is_class);
 
-   o one_parse_flag means building only one parse tree.  For
-     unambiguous grammar the flag does not affect the result.  The
-     default value is 1.
+/* Add a rule for the nonterminal LHS. RHS has the names of its RHS_LEN symbols, those that
+   are not terminals are nonterminals. The translation of the rule is a node with the name
+   NODE_NAME and the cost COST, its children are the translations of the rhs symbols.
+   MARK is the ixml mark of the node, MARKS and ALIASES (NULL if it has none) are those of
+   each rhs symbol. PACKED is true when the LHS is a controlled ambiguity (=* in ixml): all
+   its parses over the same input are kept as alternatives, also when only one parse is built. */
+extern int yaep_add_rule(YaepParseRun *pr,
+                         const char *lhs,
+                         size_t rhs_len,
+                         const char **rhs,
+                         const char *marks,
+                         const char **aliases,
+                         const char *node_name,
+                         char mark,
+                         int cost,
+                         bool packed);
 
-   o cost_flag means usage costs to build tree (trees if
-     one_parse_flag is not set up) with minimal cost.  For unambiguous
-     grammar the flag does not affect the result.  The default value
-     is 0. */
-extern bool yaep_set_one_parse_flag(YaepGrammar *grammar, bool flag);
-extern bool yaep_set_cost_flag(YaepGrammar *grammar, bool flag);
-/* Allow a grammar with loops, a nonterminal that derives itself without consuming input.
-   Set it before yaep_read_grammar. */
-extern bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag);
+/* CLASS_HAS_CODE decides if the code of a terminal is a member of a class terminal.
+   The grammar can have loops, a nonterminal that derives itself without consuming input. */
+extern int yaep_grammar_done(YaepParseRun *pr,
+                             bool (*class_has_code)(YaepParseRun *pr,
+                                                    const char *class_name,
+                                                    int code));
 
 /* The following function parses input according read grammar.  The
    function returns the error code (which will be also in
@@ -7481,28 +7407,8 @@ extern bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag);
    found that the grammar is ambiguous (it works even we asked only one
    parse tree without alternatives).
 
-   The function READ_TOKEN provides input tokens.  It returns code the
-   next input token and its attribute.  If the function returns
-   negative value we've read all tokens.
-
-   Function SYNTAX_ERROR reports the syntax error which occurred on
-   token with number ERR_TOK_NUM and attribute ERR_TOK_ATTR, the
-   parse stops there.
-
-   Function PARSE_ALLOC is used by YAEP to allocate memory
-   for parse tree representation.  After calling yaep_fin we free
-   all memory allocated by yaep parser.  At this point it is
-   convenient to free all memory but parse tree.  Therefore we require
-   the following function. If PARSE_ALLOC is a null pointer, then
-   PARSE_FREE must also be a null pointer. In this case, YAEP will
-   handle the memory management. Otherwise, the caller will be responsible to
-   allocate and free memory for parse tree representation.  But the
-   caller should not free the memory until yaep_fin is called.  The
-   function may be called even during reading the grammar not only
-   during the parsing.  Function PARSE_FREE is used by the parser to
-   free memory allocated by PARSE_ALLOC. If PARSE_ALLOC is not NULL
-   but PARSE_FREE is, the memory is not freed. In this case, the
-   returned parse tree should also not be freed with yaep_free_tree(). */
+   The run's syntax_error is called when the input does not match the grammar, with the
+   number of the token where the parse stopped. The tree is freed with yaepFreeTree. */
 extern int yaepParse(YaepParseRun *ps, YaepGrammar *g);
 
 /* What yaepExpectedSymbols reports. */
@@ -7530,20 +7436,8 @@ extern void yaepFreeParseRun(YaepParseRun *ps);
 extern void yaepFreeGrammar(YaepParseRun *ps, YaepGrammar *g);
 
 /* The following function frees memory allocated for the parse tree.
-   It must not be called until after yaep_free_grammar() has been called.
-   ROOT must be the root of the parse tree as returned by yaep_parse().
-   If ROOT is a null pointer, no operation is performed.
-   Otherwise, the argument passed for PARSE_FREE must be the same as passed for
-   the parameter of the same name in yaep_parse() (but do not call this
-   function with PARSE_FREE a null pointer if you called yaep_parse()
-   with PARSE_ALLOC not a null pointer).
-   Otherwise, if TERMCB is not a null pointer, it will be called
-   exactly once for each term node in the parse tree.
-   The TERMCB callback can be used by the caller
-   to free the term attributes. The term node itself must not be freed. */
-extern void yaepFreeTree(YaepTreeNode *root,
-                         void (*parse_free)(void*),
-                         void (*termcb)(YaepTerminalNode *termial));
+   If ROOT is a null pointer, no operation is performed. */
+extern void yaepFreeTree(YaepTreeNode *root);
 
 #ifndef XMQ_NO_IXML
 #define YAEP_MODULE
@@ -7644,7 +7538,7 @@ typedef struct YaepTreeNodeVisit YaepTreeNodeVisit;
 struct YaepGrammar
 {
     /* Set to true if the grammar is undefined(you should set up the grammar
-       by yaep_read_grammar or yaep_parse_grammar) or bad(error was occured
+       by yaep_grammar_start... yaep_grammar_done) or bad(error was occured
        in setting up the grammar). */
     bool undefined_p;
 
@@ -7661,18 +7555,6 @@ struct YaepGrammar
     /* The end marker denotes EOF in the input token sequence. */
     YaepSymbol *end_marker;
 
-    /* If true then stop at first successful parse.
-       If false then follow all possible parses. */
-    bool one_parse_p;
-
-    /* If true then find parse with minimal cost. */
-    bool cost_p;
-
-    /* If true a nonterminal may derive itself without consuming input (a grammar with
-       loops, eg A: A; 'a'.). The input then has infinitely many parse trees: the tree
-       is built without repeating the loop and the parse is marked ambiguous. */
-    bool loops_p;
-
     /* These are all the symbols used in this grammar. */
     YaepSymbolStorage *symbs_ptr;
 
@@ -7688,9 +7570,6 @@ struct YaepGrammar
     /* Allocator. */
     YaepAllocator *alloc;
 
-    /* A user supplied pointer that is available to user callbacks through the grammar pointer. */
-    void *user_data;
-
     /* Long jump here if there is an error. */
     jmp_buf error_longjump_buff;
 };
@@ -7699,9 +7578,7 @@ struct YaepSymbol
 {
     /* A unique number 0,1,2... (num_terminals + num_non_terminals -1) */
     int id;
-    /* The following is external representation of the symbol.  It
-       should be allocated by parse_alloc because the string will be
-       referred from parse tree. */
+    /* The following is external representation of the symbol. */
     const char *repr;
     char hr[7];    // #1ffff or ' ' or #78 or #0 (for eof)
     union
@@ -7709,7 +7586,7 @@ struct YaepSymbol
         struct
         {
             /* The code is a unique number per terminal type and is specified when
-               read_grammar fetches the terminals. For grammars with a lexer preprocessing
+               the terminals are added. For grammars with a lexer preprocessing
                step, the code means 1 = "BEGIN", 2 = "END, 3 = "IDENTIFIER" etc.
                For ixml grammars, each code is instead a unicode codepoint.
                I.e. 65 = A, 0x1f600 = 😀  etc. */
@@ -7723,7 +7600,7 @@ struct YaepSymbol
                the input terminal is a member, so the items of [L] are the same whatever
                letter is read. A class is never an input token. */
             bool is_class;
-            /* The classes this terminal is a member of, see yaep_read_grammar. */
+            /* The classes this terminal is a member of, see yaep_grammar_done. */
             YaepSymbol **classes;
             int num_classes;
             /* The terminal itself and its classes, as a bitset of term_ids, for testing
@@ -7939,10 +7816,6 @@ struct YaepInputToken
 {
     /* A symbol has a name "BEGIN",code 17, or for ixml "A",code 65. */
     YaepSymbol *symb;
-
-    /* The token can have a provided attribute attached. This does not affect
-       the parse, but can be extracted from the final parse tree. */
-    void *attr;
 };
 
 struct YaepRule
@@ -8002,7 +7875,7 @@ struct YaepRule
        the array. */
     int rule_start_offset;
 
-    /* The following is the same string as anode but memory allocated in parse_alloc. */
+    /* A copy of anode that is owned by the parse tree. */
     char *caller_anode;
 
     /* True if the rule contains any not operator. */
@@ -8953,8 +8826,6 @@ struct XMQParseState
     bool ixml_costs_enabled;
     // The grammar uses the %error extension, the rules for it have been added.
     bool ixml_has_error_rules;
-    // The grammar is given to yaep for the recovery pass, with the %error rules.
-    bool ixml_recovery_pass;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
     // The most recently parsed mark.
     char ixml_mark;
@@ -8967,16 +8838,6 @@ struct XMQParseState
     int ixml_charset_to;
     // When parsing the grammar, collect all charset categories that we use.
     HashMap *ixml_found_categories;
-
-    // These are used when traversing the IXML parse tree and building the yaep grammar.
-    char **yaep_tmp_rhs_;
-    char *yaep_tmp_marks_;
-    const char **yaep_tmp_aliases_;
-    int *yaep_tmp_transl_;
-    HashMapIterator *yaep_i_;
-    size_t yaep_j_;
-    // The next nonterminal to look at for a charset, given to yaep as a class terminal.
-    size_t yaep_k_;
 
     // When debugging parsing of ixml, track indentation of depth here.
     int depth;
@@ -9284,21 +9145,7 @@ void free_ixml_nonterminal(IXMLNonTerminal *nt);
 void free_ixml_rule_ptr(void *r);
 void free_ixml_terminal_ptr(void *t);
 void free_ixml_nonterminal_ptr(void *nt);
-const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
-                                       YaepGrammar *g,
-                                       int *code,
-                                       bool *is_class);
-bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code);
-const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
-                                   YaepGrammar *g,
-                                   const char ***rhs,
-                                   const char **abs_node,
-                                   int *cost,
-                                   bool *packed,
-                                   int **transl,
-                                   char *mark,
-                                   char **marks,
-                                   const char ***aliases);
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery);
 
 void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop);
 
@@ -9368,9 +9215,7 @@ void fixup_ns(XMQNode* new_node, XmlNs* pns, XMQNS ns);
 XmlNs *prep_ancestor_namespace(XMQNode *node, const char *uri, const char *prefix);
 XmlNs *create_unique_ns(XMQNode *unique_prefix_check_node, XMQNode *declaration_node, const char *uri);
 void generate_dom_from_yaep_node(XmlDom* doc, XMQNode* node, YaepTreeNode *n, YaepTreeNode *parent, int depth, int index);
-void handle_yaep_syntax_error(YaepParseRun *pr,
-                              int err_tok_num,
-                              void *err_tok_attr);
+void handle_yaep_syntax_error(YaepParseRun *pr, int err_tok_num);
 
 size_t line_length(const char *start, const char *stop, int *numq, int *lq, int *eq);
 const char *node_yaep_type_to_string(YaepTreeNodeType t);
@@ -11599,15 +11444,6 @@ void xmqFreeParseState(XMQParseState *state)
     state->pi_name = NULL;
     // Settings are not freed here.
     state->output_settings = NULL;
-
-    if (state->yaep_tmp_rhs_) free(state->yaep_tmp_rhs_);
-    state->yaep_tmp_rhs_ = NULL;
-    if (state->yaep_tmp_transl_) free(state->yaep_tmp_transl_);
-    state->yaep_tmp_transl_ = NULL;
-    if (state->yaep_tmp_marks_) free(state->yaep_tmp_marks_);
-    state->yaep_tmp_marks_ = NULL;
-    if (state->yaep_tmp_aliases_) free(state->yaep_tmp_aliases_);
-    state->yaep_tmp_aliases_ = NULL;
 
 #ifndef XMQ_NO_IXML
     if (state->ixml_rules) vector_free_and_values(state->ixml_rules, free_ixml_rule_ptr);
@@ -15890,9 +15726,7 @@ static void complete_at_end(YaepParseRun *pr)
     doc->ixml_completions_ = free_membuffer_but_return_trimmed_content(mb);
 }
 
-void handle_yaep_syntax_error(YaepParseRun *pr,
-                              int err_tok_num,
-                              void *err_tok_attr)
+void handle_yaep_syntax_error(YaepParseRun *pr, int err_tok_num)
 {
     int line = 0, col = 0;
     find_line_col(pr->buffer_start, pr->buffer_stop, err_tok_num, &line, &col);
@@ -16747,16 +16581,7 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
     YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
 
-    state->ixml_recovery_pass = recovery;
-    state->yaep_i_ = hashmap_iterate(state->ixml_terminals_map);
-    state->yaep_j_ = 0;
-    state->yaep_k_ = 0;
-    // ixml allows a grammar with loops (a rule that derives itself without consuming
-    // input), the parse is then ambiguous.
-    yaep_set_loops_flag(grammar, true);
-    int r = yaep_read_grammar(run, grammar, 0, ixml_to_yaep_read_terminal, ixml_to_yaep_read_rule, ixml_class_has_code);
-    hashmap_free_iterator(state->yaep_i_);
-    state->ixml_recovery_pass = false;
+    int r = ixml_add_grammar_to_yaep(state, run, recovery);
 
     if (r != 0)
     {
@@ -16767,16 +16592,16 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
         return false;
     }
 
-    yaep_set_one_parse_flag(grammar, (flags & XMQ_FLAG_IXML_ALL_PARSES)?0:1);
-    yaep_set_cost_flag(grammar, false);
+    run->one_parse_p = (flags & XMQ_FLAG_IXML_ALL_PARSES) == 0;
+    run->cost_p = false;
 
     if (state->ixml_costs_enabled || recovery)
     {
         verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
         // A rule has a cost (=<), or %error costs 1 for each skipped character. Find all
         // parses and pick the cheapest.
-        yaep_set_one_parse_flag(grammar, 0);
-        yaep_set_cost_flag(grammar, true);
+        run->one_parse_p = false;
+        run->cost_p = true;
     }
 
     // If we are compiling again with the same grammar.
@@ -16784,7 +16609,6 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
 
     run->buffer_start = start;
     run->buffer_stop = stop;
-    run->buffer_i = start;
 
     run->syntax_error = handle_yaep_syntax_error;
     // The document gets the completions, from the normal parse.
@@ -16946,7 +16770,7 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     if (run->root)
     {
-        yaepFreeTree(run->root, NULL, NULL);
+        yaepFreeTree(run->root);
         run->root = NULL;
     }
 
@@ -21305,40 +21129,8 @@ void parse_ixml_whitespace(XMQParseState *state)
 }
 
 
-const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
-                                       YaepGrammar *g,
-                                       int *code,
-                                       bool *is_class)
-{
-    XMQParseState *state = (XMQParseState*)pr->user_data;
-    const char *key;
-    void *val;
-    bool ok = hashmap_next_key_value(state->yaep_i_, &key, &val);
-
-    if (ok)
-    {
-        IXMLTerminal *t = (IXMLTerminal*)val;
-        *code = t->code;
-        return t->name;
-    }
-
-    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
-    // with a code after the last unicode code point. A character of the input is a member of
-    // the classes that ixml_class_has_code says.
-    while (state->yaep_k_ < state->ixml_non_terminals->size)
-    {
-        size_t k = state->yaep_k_++;
-        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
-        if (!nt->charset) continue;
-        *code = 0x110000 + (int)k;
-        *is_class = true;
-        return nt->name;
-    }
-
-    return NULL;
-}
-
-bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code)
+/* Is the code point a member of the charset, that is a class terminal of yaep? */
+static bool ixml_class_has_code(YaepParseRun *pr, const char *class_name, int code)
 {
     XMQParseState *state = (XMQParseState*)pr->user_data;
     IXMLNonTerminal *nt = (IXMLNonTerminal*)hashmap_get(state->ixml_non_terminals_map, class_name);
@@ -21352,52 +21144,50 @@ bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_nam
     return nt->charset->exclude ? !found : found;
 }
 
-const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
-                                   YaepGrammar *g,
-                                   const char ***rhs,
-                                   const char **abs_node,
-                                   int *cost,
-                                   bool *packed,
-                                   int **transl,
-                                   char *mark,
-                                   char **marks,
-                                   const char ***aliases)
+/* Add the characters of the grammar and of the input, and the charsets, as terminals. */
+static int ixml_add_terminals_to_yaep(XMQParseState *state, YaepParseRun *run)
 {
-    XMQParseState *state = (XMQParseState*)pr->user_data;
-    // The rules of %error are given to yaep only in the recovery pass.
-    while (state->yaep_j_ < state->ixml_rules->size &&
-           ((IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_))->recovery &&
-           !state->ixml_recovery_pass)
+    int rc = 0;
+    const char *key;
+    void *val;
+    HashMapIterator *i = hashmap_iterate(state->ixml_terminals_map);
+    while (rc == 0 && hashmap_next_key_value(i, &key, &val))
     {
-        state->yaep_j_++;
+        IXMLTerminal *t = (IXMLTerminal*)val;
+        rc = yaep_add_terminal(run, t->name, t->code, false);
     }
-    if (state->yaep_j_ >= state->ixml_rules->size) return NULL;
-    IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_);
+    hashmap_free_iterator(i);
 
-    // This is a valid rule.
+    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
+    // with a code after the last unicode code point. A character of the input is a member of
+    // the classes that ixml_class_has_code says.
+    for (size_t k = 0; rc == 0 && k < state->ixml_non_terminals->size; k++)
+    {
+        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
+        if (nt->charset) rc = yaep_add_terminal(run, nt->name, 0x110000 + (int)k, true);
+    }
+    return rc;
+}
+
+static int ixml_add_rule_to_yaep(IXMLRule *rule, YaepParseRun *run)
+{
     size_t num_rhs = rule->rhs_terms->size;
-
-    // Add rhs rules as translations.
-    if (state->yaep_tmp_rhs_) free(state->yaep_tmp_rhs_);
-    state->yaep_tmp_rhs_ = (char**)calloc(num_rhs+1, sizeof(char*));
-    if (state->yaep_tmp_marks_) free(state->yaep_tmp_marks_);
-    state->yaep_tmp_marks_ = (char*)calloc(num_rhs+1, sizeof(char));
-    memset(state->yaep_tmp_marks_, 0, num_rhs+1);
-    if (state->yaep_tmp_aliases_) free(state->yaep_tmp_aliases_);
-    state->yaep_tmp_aliases_ = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    const char **rhs = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    const char **aliases = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    char *marks = (char*)calloc(num_rhs+1, sizeof(char));
 
     for (size_t i = 0; i < num_rhs; ++i)
     {
         IXMLTerm *term = (IXMLTerm*)vector_element_at(rule->rhs_terms, i);
-        state->yaep_tmp_marks_[i] = term->mark;
+        marks[i] = term->mark;
         if (term->type == IXML_TERMINAL)
         {
-            state->yaep_tmp_rhs_[i] = term->t->name;
+            rhs[i] = term->t->name;
         }
         else if (term->type == IXML_NON_TERMINAL)
         {
-            state->yaep_tmp_rhs_[i] = term->nt->name;
-            state->yaep_tmp_aliases_[i] = term->nt->alias;
+            rhs[i] = term->nt->name;
+            aliases[i] = term->nt->alias;
         }
         else
         {
@@ -21406,31 +21196,30 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
         }
     }
 
-    *abs_node = rule->rule_name->name;
-    if (rule->rule_name->alias)
+    const char *name = rule->rule_name->name;
+    const char *alias = rule->rule_name->alias;
+    int rc = yaep_add_rule(run, name, num_rhs, rhs, marks, aliases, alias ? alias : name,
+                           rule->mark, rule->cost, rule->expected_ambiguity);
+    free(rhs);
+    free(aliases);
+    free(marks);
+    return rc;
+}
+
+/* Give the ixml grammar to yaep. The rules of %error are only included for the recovery pass.
+   Returns zero or the error code of yaep. */
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery)
+{
+    int rc = yaep_grammar_start(run);
+    if (rc == 0) rc = ixml_add_terminals_to_yaep(state, run);
+    for (size_t i = 0; rc == 0 && i < state->ixml_rules->size; i++)
     {
-        *abs_node = rule->rule_name->alias;
+        IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, i);
+        if (rule->recovery && !recovery) continue;
+        rc = ixml_add_rule_to_yaep(rule, run);
     }
-
-    if (state->yaep_tmp_transl_) free(state->yaep_tmp_transl_);
-    state->yaep_tmp_transl_ = (int*)calloc(num_rhs+1, sizeof(char*));
-    for (size_t i = 0; i < num_rhs; ++i)
-    {
-        state->yaep_tmp_transl_[i] = (int)i;
-    }
-    state->yaep_tmp_transl_[num_rhs] = -1;
-
-    state->yaep_tmp_rhs_[num_rhs] = NULL;
-    *rhs = (const char **)state->yaep_tmp_rhs_;
-    *marks = state->yaep_tmp_marks_;
-    *aliases = state->yaep_tmp_aliases_;
-    *transl = state->yaep_tmp_transl_;
-    *cost = rule->cost;
-    *packed = rule->expected_ambiguity;
-    *mark = rule->mark;
-
-    state->yaep_j_++;
-    return rule->rule_name->name;
+    if (rc == 0) rc = yaep_grammar_done(run, ixml_class_has_code);
+    return rc;
 }
 
 bool ixml_build_yaep_grammar(YaepParseRun *pr,
@@ -22240,7 +22029,7 @@ void scan_content_add_terminals(XMQParseState *state, const char *start, const c
     char *already_used = state->used_unicodes;
 
     // Every code point of the content needs a terminal. The charsets are class terminals
-    // (see ixml_to_yaep_read_terminal) and yaep asks which of them a terminal is a member
+    // (see ixml_add_terminals_to_yaep) and yaep asks which of them a terminal is a member
     // of (ixml_class_has_code). So the terminals are those of the grammar and those that
     // occur in the content, never all the code points of a charset (eg [L] has more than
     // 100000 code points).
@@ -164807,12 +164596,20 @@ static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
             && state1->state_set_k == state2->state_set_k);
 }
 
+/* Zeroed memory for a node or a node name of the parse tree, yaepFreeTree frees it. */
+static void *tree_alloc(size_t size)
+{
+    void *result = calloc(1, size);
+    if (result == NULL) exit(1);
+    return result;
+}
+
 /* The following function initializes work with parser states.*/
 static void parse_state_init(YaepParseState *ps)
 {
     ps->free_parse_state = NULL;
     OS_CREATE(ps->parse_state_os, ps->run.grammar->alloc, 0);
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         ps->map_rule_orig_statesetind_to_internalstate =
             create_hash_table(ps->run.grammar->alloc, ps->input_len* 2,
@@ -164877,7 +164674,7 @@ static YaepParseTreeBuildState *parse_state_insert(YaepParseState *ps, YaepParse
 
 static void free_parse_state(YaepParseState *ps)
 {
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         delete_hash_table(ps->map_rule_orig_statesetind_to_internalstate);
     }
@@ -164912,7 +164709,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
 
     ps->n_parse_alt_nodes++;
 
-    alt =(YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
+    alt =(YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     alt->type = YAEP_ALT;
     alt->val.alt.node = node;
     alt->val.alt.pruned = false;
@@ -164926,9 +164723,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
         /* We need alternative node for the 1st
            alternative too.*/
         ps->n_parse_alt_nodes++;
-        next_alt = alt->val.alt.next
-            =((YaepTreeNode*)
-              (*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
+        next_alt = alt->val.alt.next = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
         next_alt->type = YAEP_ALT;
         next_alt->val.alt.node =*place;
         next_alt->val.alt.next = NULL;
@@ -164947,9 +164742,7 @@ static YaepTreeNode *copy_anode(YaepParseState *ps,
     YaepTreeNode*node;
     int i;
 
-    node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)
-                                              + sizeof(YaepTreeNode*)
-                                              *(rule->trans_len + 1)));
+    node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (rule->trans_len + 1));
    *node =*anode;
     node->val.anode.children = ((YaepTreeNode**)((char*) node + sizeof(YaepTreeNode)));
     for(i = 0; i <= rule->trans_len; i++)
@@ -165165,7 +164958,7 @@ typedef struct
 static bool keep_all_parses(YaepTreeBuilder *tb, YaepParseTreeBuildState *state)
 {
     (void)state;
-    return !tb->ps->run.grammar->one_parse_p;
+    return !tb->ps->run.one_parse_p;
 }
 
 static YaepParseTreeBuildState *top_state(YaepTreeBuilder *tb)
@@ -165235,7 +165028,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
     tb->ambiguous_p = ambiguous_p;
     tb->term_nodes = NULL;
     VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         // The terminal nodes are shared by the parses.
         size_t size = ps->input_len * sizeof(YaepTreeNode*);
@@ -165248,7 +165041,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
 static void builder_free(YaepTreeBuilder *tb)
 {
     VLO_DELETE(tb->stack);
-    if (!tb->ps->run.grammar->one_parse_p)
+    if (!tb->ps->run.one_parse_p)
     {
         VLO_DELETE(tb->orig_states);
         yaep_free(tb->ps->run.grammar->alloc, tb->term_nodes);
@@ -165327,14 +165120,12 @@ static YaepTreeNode *term_node(YaepTreeBuilder *tb, YaepParseTreeBuildState *sta
         return node;
     }
     ps->n_parse_term_nodes++;
-    node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
+    node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     node->type = YAEP_TERM;
     // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
     node->val.terminal.code = symb->u.terminal.is_class ? ps->input[k].symb->u.terminal.code : symb->u.terminal.code;
     // Copy the ixml mark from the rhs position on to the terminal.
     node->val.terminal.mark = mark;
-    // Copy any attr from input token to parsed terminal.
-    node->val.terminal.attr = ps->input[k].attr;
     if (keep_all_parses(tb, state) && tb->term_nodes[k] == NULL)
     {
         tb->term_nodes[k] = node;
@@ -165370,7 +165161,7 @@ static int best_empty_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *st
 {
     YaepParseState *ps = tb->ps;
     int best_empty = -1;
-    if (!ps->run.grammar->loops_p || !symb->u.nonterminal.loop_p) return -1;
+    if (!symb->u.nonterminal.loop_p) return -1;
 
     int best_height = INT_MAX;
     for (int i = 0; i < cspc->completions.len; i++)
@@ -165482,7 +165273,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     YaepParseState *ps = tb->ps;
     YaepRule *child_rule = child->rule;
     ps->n_parse_abstract_nodes++;
-    YaepTreeNode *node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    YaepTreeNode *node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
     node->type = YAEP_ANODE;
     child->anode = node;
     if (table_state != NULL)
@@ -165492,10 +165283,10 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     if (rule->aliases && rule->aliases[pos_j])
     {
         // IXML Use the rhs alias as name, e.g. @a>b.
-        // The tree owns its node names (they are freed with parse_free)
+        // The tree owns its node names (they are freed with it)
         // so allocate a copy of the alias for this node.
         const char *alias = rule->aliases[pos_j];
-        char *name = (char*)(*ps->run.parse_alloc)(strlen(alias) + 1);
+        char *name = (char*)tree_alloc(strlen(alias) + 1);
         strcpy(name, alias);
         node->val.anode.name = name;
     }
@@ -165503,7 +165294,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     {
         if (child_rule->caller_anode == NULL)
         {
-            child_rule->caller_anode = (char*)(*ps->run.parse_alloc)(strlen(child_rule->anode) + 1);
+            child_rule->caller_anode = (char*)tree_alloc(strlen(child_rule->anode) + 1);
             strcpy(child_rule->caller_anode, child_rule->anode);
         }
         node->val.anode.name = child_rule->caller_anode;
@@ -165544,7 +165335,7 @@ static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, Yaep
     YaepParseState *ps = tb->ps;
     ps->n_parse_abstract_nodes++;
     // Room for the children, they are copied when the tree is built.
-    YaepTreeNode *copy = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    YaepTreeNode *copy = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
     *copy = *node; // Until then the children array is shared, it is filled in place.
     copy->val.anode.next_copy = NULL;
     if (ps->anode_copies_n == ps->anode_copies_cap)
@@ -165557,7 +165348,7 @@ static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, Yaep
     copy->val.anode.mark = mark;
     if (name && strcmp(node->val.anode.name, name))
     {
-        char *n = (char*)(*ps->run.parse_alloc)(strlen(name) + 1);
+        char *n = (char*)tree_alloc(strlen(name) + 1);
         strcpy(n, name);
         copy->val.anode.name = n;
     }
@@ -165824,10 +165615,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
     {
         if (!pruned)
         {
-            if (ps->run.parse_free != NULL)
-            {
-                VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
-            }
+            VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
             alt->val.alt.node = prune_to_minimal(ps, alt->val.alt.node, cost);
         }
         int c = pruned_cost(alt->val.alt.node);
@@ -165842,7 +165630,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
         {
             YaepTreeNode *n = alt->val.alt.node;
             if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
-            if (!packed && last != NULL && ps->run.grammar->one_parse_p) break;
+            if (!packed && last != NULL && ps->run.one_parse_p) break;
             last = last == NULL ? node : last->val.alt.next;
             last->val.alt.node = n;
         }
@@ -165866,19 +165654,13 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
     {
     case YAEP_NIL:
     case YAEP_TERM:
-        if (ps->run.parse_free != NULL)
-        {
-            VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-        }
+        VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
        *cost = 0;
         return node;
     case YAEP_ANODE:
         if (node->val.anode.cost >= 0)
         {
-            if (ps->run.parse_free != NULL)
-            {
-                VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-            }
+            VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
             for (i = 0; (child = node->val.anode.children[i]) != NULL; i++)
             {
                 node->val.anode.children[i] = prune_to_minimal(ps, child, cost);
@@ -165915,7 +165697,7 @@ static void traverse_pruned_translation(YaepParseState *ps, YaepTreeNode *node, 
 
 next:
     assert(node != NULL);
-    if (ps->run.parse_free != NULL && *(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) == NULL)
+    if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) == NULL)
     {
        *entry = (hash_table_entry_t)node;
     }
@@ -165925,9 +165707,7 @@ next:
     case YAEP_TERM:
         break;
     case YAEP_ANODE:
-        if (ps->run.parse_free != NULL && *(entry = find_hash_table_entry(ps->set_of_reserved_memory,
-                                                                      node->val.anode.name,
-                                                                      true)) == NULL)
+        if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node->val.anode.name, true)) == NULL)
         {
             *entry =(hash_table_entry_t) node->val.anode.name;
         }
@@ -165960,53 +165740,47 @@ static YaepTreeNode *find_minimal_translation(YaepParseState *ps, YaepTreeNode *
     YaepTreeNode**node_ptr;
     int cost;
 
-    if (ps->run.parse_free != NULL)
-    {
-        ps->set_of_reserved_memory = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
-                                                       (hash_table_hash_function)reserv_mem_hash,
-                                                       (hash_table_eq_function)reserv_mem_eq);
+    ps->set_of_reserved_memory = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
+                                                   (hash_table_hash_function)reserv_mem_hash,
+                                                   (hash_table_eq_function)reserv_mem_eq);
 
-        VLO_CREATE(ps->tnodes_vlo, ps->run.grammar->alloc, ps->input_len* 4* sizeof(void*));
-    }
+    VLO_CREATE(ps->tnodes_vlo, ps->run.grammar->alloc, ps->input_len* 4* sizeof(void*));
     root = prune_to_minimal(ps, root, &cost);
 
     *ambiguous_p = false;
     traverse_pruned_translation(ps, root, ambiguous_p);
 
-    if (ps->run.parse_free != NULL)
+    // Free the nodes (and node names) that are not part of the minimal translation.
+    // The translation is a DAG: shared nodes (eg the empty node or terminals) are
+    // recorded once per visit and node names are shared between nodes, so remember
+    // what has been freed to free everything exactly once.
+    hash_table_t freed = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
+                                           (hash_table_hash_function)reserv_mem_hash,
+                                           (hash_table_eq_function)reserv_mem_eq);
+    for(node_ptr = (YaepTreeNode**)VLO_BEGIN(ps->tnodes_vlo);
+        node_ptr <(YaepTreeNode**)VLO_BOUND(ps->tnodes_vlo);
+        node_ptr++)
     {
-        // Free the nodes (and node names) that are not part of the minimal translation.
-        // The translation is a DAG: shared nodes (eg the empty node or terminals) are
-        // recorded once per visit and node names are shared between nodes, so remember
-        // what has been freed to free everything exactly once.
-        hash_table_t freed = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
-                                               (hash_table_hash_function)reserv_mem_hash,
-                                               (hash_table_eq_function)reserv_mem_eq);
-        for(node_ptr = (YaepTreeNode**)VLO_BEGIN(ps->tnodes_vlo);
-            node_ptr <(YaepTreeNode**)VLO_BOUND(ps->tnodes_vlo);
-            node_ptr++)
+        YaepTreeNode *n = *node_ptr;
+        if (*find_hash_table_entry(ps->set_of_reserved_memory, n, true) != NULL) continue;
+        hash_table_entry_t *fe = find_hash_table_entry(freed, n, true);
+        if (*fe != NULL) continue;
+        *fe = (hash_table_entry_t)n;
+        if (n->type == YAEP_ANODE && n->val.anode.name != NULL &&
+            *find_hash_table_entry(ps->set_of_reserved_memory, n->val.anode.name, true) == NULL)
         {
-            YaepTreeNode *n = *node_ptr;
-            if (*find_hash_table_entry(ps->set_of_reserved_memory, n, true) != NULL) continue;
-            hash_table_entry_t *fe = find_hash_table_entry(freed, n, true);
-            if (*fe != NULL) continue;
-            *fe = (hash_table_entry_t)n;
-            if (n->type == YAEP_ANODE && n->val.anode.name != NULL &&
-                *find_hash_table_entry(ps->set_of_reserved_memory, n->val.anode.name, true) == NULL)
+            hash_table_entry_t *ne = find_hash_table_entry(freed, n->val.anode.name, true);
+            if (*ne == NULL)
             {
-                hash_table_entry_t *ne = find_hash_table_entry(freed, n->val.anode.name, true);
-                if (*ne == NULL)
-                {
-                    *ne = (hash_table_entry_t)n->val.anode.name;
-                    (*ps->run.parse_free)((void*)n->val.anode.name);
-                }
+                *ne = (hash_table_entry_t)n->val.anode.name;
+                free((void*)n->val.anode.name);
             }
-            (*ps->run.parse_free)(n);
         }
-        delete_hash_table(freed);
-        VLO_DELETE(ps->tnodes_vlo);
-        delete_hash_table(ps->set_of_reserved_memory);
+        free(n);
     }
+    delete_hash_table(freed);
+    VLO_DELETE(ps->tnodes_vlo);
+    delete_hash_table(ps->set_of_reserved_memory);
 
     return root;
 }
@@ -166055,11 +165829,11 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         // The parse did not reach the end of the input with the start rule.
         return NULL;
     }
-    bool saved_one_parse_p = ps->run.grammar->one_parse_p;
-    if (ps->run.grammar->cost_p)
+    bool saved_one_parse_p = ps->run.one_parse_p;
+    if (ps->run.cost_p)
     {
         /* We need all parses to choose the minimal one. */
-        ps->run.grammar->one_parse_p = false;
+        ps->run.one_parse_p = false;
     }
 
     parse_state_init(ps);
@@ -166068,7 +165842,7 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     result = NULL;
 
     /* Create the empty node:*/
-    YaepTreeNode *empty_node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
+    YaepTreeNode *empty_node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     empty_node->type = YAEP_NIL;
     empty_node->val.nil.used = 0;
 
@@ -166082,8 +165856,8 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     give_copies_own_children(ps);
 
     free_parse_state(ps);
-    ps->run.grammar->one_parse_p = saved_one_parse_p;
-    if (ps->run.grammar->cost_p && *ambiguous_p)
+    ps->run.one_parse_p = saved_one_parse_p;
+    if (ps->run.cost_p && *ambiguous_p)
     {
         /* We can not build minimal tree during building parsing list
            because we have not the translation yet. We can not make it
@@ -166105,12 +165879,9 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         delete_hash_table(visited);
     }
     /* Free the empty node if it has not been used*/
-    if (ps->run.parse_free != NULL)
+    if (!empty_node->val.nil.used)
     {
-        if (!empty_node->val.nil.used)
-        {
-            ps->run.parse_free(empty_node);
-        }
+        free(empty_node);
     }
 
     // Building one parse gives alternatives only for controlled ambiguities.
@@ -166691,7 +166462,6 @@ static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set);
 static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
-static int default_read_token(YaepParseRun *ps, void **attr);
 static size_t memusage(YaepParseState *ps);
 static void read_input(YaepParseState *ps);
 static void set_add_dotted_rule_with_matched_length(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, const char *why);
@@ -166848,12 +166618,11 @@ static void create_input(YaepParseState *ps)
     ps->input_len = 0;
 }
 
-/* Add input token with CODE and attribute at the end of input tokens array.*/
-static void tok_add(YaepParseState *ps, int code, void *attr)
+/* Add input token with CODE at the end of input tokens array.*/
+static void tok_add(YaepParseState *ps, int code)
 {
     YaepInputToken tok;
 
-    tok.attr = attr;
     tok.symb = symb_find_by_code(ps, code);
     if (tok.symb == NULL)
     {
@@ -167685,9 +167454,6 @@ YaepGrammar *yaepNewGrammar()
     grammar->undefined_p = true;
     grammar->error_code = 0;
    *grammar->error_message = '\0';
-    grammar->one_parse_p = true;
-    grammar->cost_p = false;
-    grammar->loops_p = false;
     grammar->symbs_ptr = symbolstorage_create(grammar);
     grammar->term_sets_ptr = termsetstorage_create(grammar);
     grammar->rulestorage_ptr = rulestorage_create(grammar);
@@ -167700,6 +167466,7 @@ YaepParseRun *yaepNewParseRun(YaepGrammar *g)
     PARSE_INIT_MAGIC(ps);
 
     ps->run.grammar = g;
+    ps->run.one_parse_p = true;
 
     return (YaepParseRun*)ps;
 }
@@ -167734,16 +167501,6 @@ void yaepFreeParseRun(YaepParseRun *pr)
     ps->run.ambiguous_p = false;
 
     free(ps);
-}
-
-void yaepSetUserData(YaepGrammar *g, void *data)
-{
-    g->user_data = data;
-}
-
-void *yaepGetUserData(YaepGrammar *g)
-{
-    return g->user_data;
 }
 
 /* The following function makes grammar empty.*/
@@ -167911,7 +167668,7 @@ static void set_loop_p(YaepParseState *ps)
     while(changed_p);
 }
 
-/* For a grammar with loops: the fewest derivation steps for every rule and nonterminal
+/* The grammar can have loops: the fewest derivation steps for every rule and nonterminal
    to derive the empty string. A rule with an empty rhs takes 1 step, a rule of nonterminals
    that derive the empty string takes 1 more than its highest. The tree over the empty
    input is built with the lowest rules, so it can not go round a loop. */
@@ -167951,46 +167708,16 @@ static void set_empty_heights(YaepParseState *ps)
 
 /* The following function evaluates different sets and flags for
    grammar and checks the grammar on correctness.*/
-static void check_grammar(YaepParseState *ps, int strict_p)
+static void check_grammar(YaepParseState *ps)
 {
-    YaepSymbol*symb;
-    int i;
-
     set_empty_access_derives(ps);
     set_loop_p(ps);
-    if (ps->run.grammar->loops_p) set_empty_heights(ps);
-    if (strict_p)
-    {
-        for(i = 0;(symb = nonterm_get(ps, i)) != NULL; i++)
-        {
-            if (!symb->derivation_p)
-            {
-                yaep_error(ps, YAEP_NONTERM_DERIVATION,
-                     "nonterm `%s' does not derive any term string", symb->repr);
-            }
-            else if (!symb->access_p)
-            {
-                yaep_error(ps,
-                           YAEP_UNACCESSIBLE_NONTERM,
-                           "nonterm `%s' is not accessible from axiom",
-                           symb->repr);
-            }
-        }
-    }
-    else if (!ps->run.grammar->axiom->derivation_p)
+    set_empty_heights(ps);
+    if (!ps->run.grammar->axiom->derivation_p)
     {
         yaep_error(ps, YAEP_NONTERM_DERIVATION,
                    "nonterm `%s' does not derive any term string",
                    ps->run.grammar->axiom->repr);
-    }
-    for(i = 0;(symb = nonterm_get(ps, i)) != NULL && !ps->run.grammar->loops_p; i++)
-    {
-        if (symb->u.nonterminal.loop_p)
-        {
-            yaep_error(ps, YAEP_LOOP_NONTERM,
-                 "nonterm `%s' can derive only itself(grammar with loops)",
-                 symb->repr);
-        }
     }
 }
 
@@ -168005,7 +167732,7 @@ static void check_grammar(YaepParseState *ps, int strict_p)
 /* Find the classes of every terminal that is not itself a class, and the match bitset of
    every terminal: the terminal and its classes. The classes of a terminal are those that
    class_has_code says it is a member of. */
-static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(YaepParseRun*,YaepGrammar*,const char*,int))
+static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(YaepParseRun*,const char*,int))
 {
     YaepSymbol *symb, *c;
     int num_classes = 0;
@@ -168022,12 +167749,12 @@ static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(Yaep
         terminal_bitset_clear(ps, symb->u.terminal.match);
         terminal_bitset_up(ps, symb->u.terminal.match, symb->u.terminal.term_id);
         // A class is never an input token, the end marker and the error token belong to no class.
-        if (symb->u.terminal.is_class || num_classes == 0 || class_has_code == NULL || symb->u.terminal.code < 0) continue;
+        if (symb->u.terminal.is_class || num_classes == 0 || symb->u.terminal.code < 0) continue;
         int n = 0;
         for (int j = 0; (c = term_get(ps, j)) != NULL; j++)
         {
             if (!c->u.terminal.is_class) continue;
-            if (!class_has_code((YaepParseRun*)ps, ps->run.grammar, c->repr, symb->u.terminal.code)) continue;
+            if (!class_has_code((YaepParseRun*)ps, c->repr, symb->u.terminal.code)) continue;
             OS_TOP_ADD_MEMORY(ps->run.grammar->symbs_ptr->symbs_os, &c, sizeof(YaepSymbol*));
             terminal_bitset_up(ps, symb->u.terminal.match, c->u.terminal.term_id);
             n++;
@@ -168039,185 +167766,136 @@ static void set_terminal_classes(YaepParseState *ps, bool (*class_has_code)(Yaep
     }
 }
 
-int yaep_read_grammar(YaepParseRun *pr,
-                      YaepGrammar *g,
-                      int strict_p,
-                      const char*(*read_terminal)(YaepParseRun*pr,YaepGrammar*g,int*code,bool*is_class),
-                      const char*(*read_rule)(YaepParseRun*pr,YaepGrammar*g,const char***rhs,
-                                              const char**abs_node,
-                                              int*anode_cost, bool*packed, int**transl, char*mark, char**marks,
-                                              const char***aliases),
-                      bool (*class_has_code)(YaepParseRun*pr,YaepGrammar*g,const char*class_name,int code))
+int yaep_grammar_start(YaepParseRun *pr)
 {
-    const char*name,*lhs,**rhs,*anode;
-    YaepSymbol*symb, *start;
-    YaepRule*rule;
-    int anode_cost;
-    bool packed;
-    int*transl;
-    char mark;
-    char*marks;
-    const char**aliases;
-    int i, el, code;
-
-    assert(g != NULL);
     YaepParseState *ps = (YaepParseState*)pr;
+    YaepGrammar *g = ps->run.grammar;
 
-    if ((code = setjmp(ps->error_longjump_buff)) != 0)
+    if (!g->undefined_p) yaep_empty_grammar(ps, g);
+    // The grammar is undefined until yaep_grammar_done.
+    g->undefined_p = true;
+    g->axiom = g->end_marker = NULL;
+    return 0;
+}
+
+int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool is_class)
+{
+    YaepParseState *ps = (YaepParseState*)pr;
+    int rc = setjmp(ps->error_longjump_buff);
+    if (rc != 0) return rc;
+
+    if (code < 0)
     {
-        return code;
+        yaep_error(ps, YAEP_NEGATIVE_TERM_CODE, "term `%s' has negative code", name);
     }
-    if (!ps->run.grammar->undefined_p)
+    if (symb_find_by_repr(ps, name) != NULL)
     {
-        yaep_empty_grammar(ps, ps->run.grammar);
+        yaep_error(ps, YAEP_REPEATED_TERM_DECL, "repeated declaration of term `%s'", name);
     }
-    bool is_class = false;
-    while((name =(*read_terminal)(pr, pr->grammar, &code, &is_class)) != NULL)
+    if (symb_find_by_code(ps, code) != NULL)
     {
-        if (code < 0)
-        {
-            yaep_error(ps, YAEP_NEGATIVE_TERM_CODE,
-                        "term `%s' has negative code", name);
-        }
-        symb = symb_find_by_repr(ps, name);
-        if (symb != NULL)
-        {
-            yaep_error(ps, YAEP_REPEATED_TERM_DECL,
-                        "repeated declaration of term `%s'", name);
-        }
-        if (symb_find_by_code(ps, code) != NULL)
-        {
-            yaep_error(ps, YAEP_REPEATED_TERM_CODE,
-                        "repeated code %d in term `%s'", code, name);
-        }
-        symb = symb_add_terminal(ps, name, code);
-        symb->u.terminal.is_class = is_class;
-        is_class = false;
+        yaep_error(ps, YAEP_REPEATED_TERM_CODE, "repeated code %d in term `%s'", code, name);
     }
+    YaepSymbol *symb = symb_add_terminal(ps, name, code);
+    symb->u.terminal.is_class = is_class;
+    return 0;
+}
 
-    ps->run.grammar->axiom = ps->run.grammar->end_marker = NULL;
+/* Add the axiom, the end marker and the rule $ = start, ω. */
+static void add_axiom_rule(YaepParseState *ps, YaepSymbol *start)
+{
+    YaepGrammar *g = ps->run.grammar;
 
-    for (;;)
+    if (symb_find_by_repr(ps, AXIOM_NAME) != NULL)
     {
-        packed = false;
-        lhs = (*read_rule)(pr, pr->grammar, &rhs, &anode, &anode_cost, &packed, &transl, &mark, &marks, &aliases);
-        if (lhs == NULL) break;
-
-        symb = symb_find_by_repr(ps, lhs);
-        if (symb == NULL)
-        {
-            symb = symb_add_nonterm(ps, lhs);
-        }
-        else if (symb->is_terminal)
-        {
-            yaep_error(ps, YAEP_TERM_IN_RULE_LHS,
-                        "term `%s' in the left hand side of rule", lhs);
-        }
-        if (packed) symb->u.nonterminal.packed_p = true;
-        if (anode == NULL && transl != NULL &&*transl >= 0 && transl[1] >= 0)
-        {
-            yaep_error(ps, YAEP_INCORRECT_TRANSLATION,
-                        "rule for `%s' has incorrect translation", lhs);
-        }
-        if (anode != NULL && anode_cost < 0)
-        {
-            yaep_error(ps, YAEP_NEGATIVE_COST,
-                        "translation for `%s' has negative cost", lhs);
-        }
-        if (ps->run.grammar->axiom == NULL)
-        {
-            /* We made this here becuase we want that the start rule has number 0.*/
-            /* Add axiom and end marker.*/
-            start = symb;
-            ps->run.grammar->axiom = symb_find_by_repr(ps, AXIOM_NAME);
-            if (ps->run.grammar->axiom != NULL)
-            {
-                yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", AXIOM_NAME);
-            }
-            ps->run.grammar->axiom = symb_add_nonterm(ps, AXIOM_NAME);
-            ps->run.grammar->end_marker = symb_find_by_repr(ps, END_MARKER_NAME);
-            if (ps->run.grammar->end_marker != NULL)
-            {
-                yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", END_MARKER_NAME);
-            }
-            if (symb_find_by_code(ps, END_MARKER_CODE) != NULL) abort();
-            ps->run.grammar->end_marker = symb_add_terminal(ps, END_MARKER_NAME, END_MARKER_CODE);
-
-            /* Add rules for start*/
-            rule = rule_new_start(ps, ps->run.grammar->axiom, NULL, 0);
-            rule_new_symb_add(ps, symb);
-            rule_new_symb_add(ps, ps->run.grammar->end_marker);
-            rule_new_stop(ps);
-            rule->order[0] = 0;
-            rule->trans_len = 1;
-        }
-        rule = rule_new_start(ps, symb, anode,(anode != NULL ? anode_cost : 0));
-        size_t rhs_len = 0;
-        while(*rhs != NULL)
-        {
-            rhs_len++;
-            symb = symb_find_by_repr(ps, *rhs);
-            if (symb == NULL)
-            {
-                symb = symb_add_nonterm(ps, *rhs);
-            }
-            rule_new_symb_add(ps, symb);
-            rhs++;
-        }
-        rule_new_stop(ps);
-        // IXML
-        rule->mark = mark;
-        memcpy(rule->marks, marks, rhs_len);
-        for (size_t a = 0; aliases != NULL && a < rhs_len; ++a)
-        {
-            if (aliases[a] == NULL) continue;
-            // Copy the alias into the grammar storage, the caller owns the passed string.
-            OS_TOP_ADD_STRING(ps->run.grammar->rulestorage_ptr->rules_os, aliases[a]);
-            rule->aliases[a] = (const char*)OS_TOP_BEGIN(ps->run.grammar->rulestorage_ptr->rules_os);
-            OS_TOP_FINISH(ps->run.grammar->rulestorage_ptr->rules_os);
-        }
-
-        if (transl != NULL)
-        {
-            for(i = 0;(el = transl[i]) >= 0; i++)
-            {
-                if (el >= rule->rhs_len)
-                {
-                    if (el != YAEP_NIL_TRANSLATION_NUMBER)
-                    {
-                        yaep_error(ps, YAEP_INCORRECT_SYMBOL_NUMBER,
-                                   "translation symbol number %d in rule for `%s' is out of range",
-                                   el, lhs);
-                    }
-                    else
-                    {
-                        rule->trans_len++;
-                    }
-                }
-                else if (rule->order[el] >= 0)
-                {
-                    yaep_error(ps, YAEP_REPEATED_SYMBOL_NUMBER,
-                               "repeated translation symbol number %d in rule for `%s'",
-                               el, lhs);
-                }
-                else
-                {
-                    rule->order[el] = i;
-                    rule->trans_len++;
-                }
-                assert(i < rule->rhs_len || transl[i] < 0);
-            }
-        }
+        yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", AXIOM_NAME);
     }
+    g->axiom = symb_add_nonterm(ps, AXIOM_NAME);
+    if (symb_find_by_repr(ps, END_MARKER_NAME) != NULL)
+    {
+        yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", END_MARKER_NAME);
+    }
+    if (symb_find_by_code(ps, END_MARKER_CODE) != NULL) abort();
+    g->end_marker = symb_add_terminal(ps, END_MARKER_NAME, END_MARKER_CODE);
+
+    // It has no node of its own, its translation is that of the start symbol.
+    YaepRule *rule = rule_new_start(ps, g->axiom, NULL, 0);
+    rule_new_symb_add(ps, start);
+    rule_new_symb_add(ps, g->end_marker);
+    rule_new_stop(ps);
+    rule->order[0] = 0;
+    rule->trans_len = 1;
+}
+
+int yaep_add_rule(YaepParseRun *pr,
+                  const char *lhs,
+                  size_t rhs_len,
+                  const char **rhs,
+                  const char *marks,
+                  const char **aliases,
+                  const char *node_name,
+                  char mark,
+                  int cost,
+                  bool packed)
+{
+    YaepParseState *ps = (YaepParseState*)pr;
+    int rc = setjmp(ps->error_longjump_buff);
+    if (rc != 0) return rc;
+
+    YaepSymbol *symb = symb_find_by_repr(ps, lhs);
+    if (symb == NULL)
+    {
+        symb = symb_add_nonterm(ps, lhs);
+    }
+    else if (symb->is_terminal)
+    {
+        yaep_error(ps, YAEP_TERM_IN_RULE_LHS, "term `%s' in the left hand side of rule", lhs);
+    }
+    if (packed) symb->u.nonterminal.packed_p = true;
+
+    // The axiom is added before the first rule, since its rule must have the number 0.
+    if (ps->run.grammar->axiom == NULL) add_axiom_rule(ps, symb);
+
+    YaepRule *rule = rule_new_start(ps, symb, node_name, cost);
+    for (size_t i = 0; i < rhs_len; i++)
+    {
+        symb = symb_find_by_repr(ps, rhs[i]);
+        if (symb == NULL) symb = symb_add_nonterm(ps, rhs[i]);
+        rule_new_symb_add(ps, symb);
+    }
+    rule_new_stop(ps);
+
+    rule->mark = mark;
+    memcpy(rule->marks, marks, rhs_len);
+    // Every symbol of the rhs is a child of the node, in the same order.
+    rule->trans_len = (int)rhs_len;
+    for (size_t i = 0; i < rhs_len; i++)
+    {
+        rule->order[i] = (int)i;
+        if (aliases[i] == NULL) continue;
+        // Copy the alias into the grammar storage, the caller owns the passed string.
+        OS_TOP_ADD_STRING(ps->run.grammar->rulestorage_ptr->rules_os, aliases[i]);
+        rule->aliases[i] = (const char*)OS_TOP_BEGIN(ps->run.grammar->rulestorage_ptr->rules_os);
+        OS_TOP_FINISH(ps->run.grammar->rulestorage_ptr->rules_os);
+    }
+    return 0;
+}
+
+int yaep_grammar_done(YaepParseRun *pr, bool (*class_has_code)(YaepParseRun *pr, const char *class_name, int code))
+{
+    YaepParseState *ps = (YaepParseState*)pr;
+    int rc = setjmp(ps->error_longjump_buff);
+    if (rc != 0) return rc;
+
+    YaepRule *rule;
+    YaepSymbol *symb;
 
     if (ps->run.grammar->axiom == NULL)
     {
         yaep_error(ps, YAEP_NO_RULES, "grammar does not contains rules");
     }
 
-    assert(start != NULL);
-
-    check_grammar(ps, strict_p);
+    check_grammar(ps);
 
     symb_finish_adding_terms(ps);
     set_terminal_classes(ps, class_has_code);
@@ -168244,7 +167922,7 @@ int yaep_read_grammar(YaepParseRun *pr,
         /* Print the flags of the nonterminals. */
         if (ps->run.debug)
         {
-            for(i = 0;(symb = nonterm_get(ps, i)) != NULL; i++)
+            for(int i = 0;(symb = nonterm_get(ps, i)) != NULL; i++)
             {
                 MemBuffer *mb = new_membuffer();
                 membuffer_printf(mb, "%s%s%s%s%s",
@@ -168261,32 +167939,6 @@ int yaep_read_grammar(YaepParseRun *pr,
 
     ps->run.grammar->undefined_p = false;
     return 0;
-}
-
-/* The following functions set up parameter which affect parser work
-   and return the previous parameter value.*/
-bool yaep_set_one_parse_flag(YaepGrammar *grammar, bool flag)
-{
-    assert(grammar != NULL);
-    bool old = grammar->one_parse_p;
-    grammar->one_parse_p = flag;
-    return old;
-}
-
-bool yaep_set_cost_flag(YaepGrammar *grammar, bool flag)
-{
-    assert(grammar != NULL);
-    bool old = grammar->cost_p;
-    grammar->cost_p = flag;
-    return old;
-}
-
-bool yaep_set_loops_flag(YaepGrammar *grammar, bool flag)
-{
-    assert(grammar != NULL);
-    bool old = grammar->loops_p;
-    grammar->loops_p = flag;
-    return old;
 }
 
 /* Read the environment variable XMQ_EARLEY_SETTINGS, which turns optimizations of the
@@ -168419,18 +168071,23 @@ static size_t memusage(YaepParseState *ps)
     return sum;
 }
 
-/* The following function reads all input tokens.*/
+/* Every utf8 character of the input is a token, with its code point as code. */
 static void read_input(YaepParseState *ps)
 {
-    int code;
-    void *attr;
+    const char *i = ps->run.buffer_start;
 
-    while((code = ps->run.read_token((YaepParseRun*)ps, &attr)) >= 0)
+    while (i < ps->run.buffer_stop)
     {
-        tok_add(ps, code, attr);
+        int uc = 0;
+        size_t len = 0;
+        // Broken utf8 gives the code 1 which is not a token of the grammar, that is
+        // reported as an error by yaep, instead of exiting.
+        decode_utf8(i, ps->run.buffer_stop, &uc, &len);
+        i += len;
+        tok_add(ps, uc);
     }
 
-    tok_add(ps, END_MARKER_CODE, NULL);
+    tok_add(ps, END_MARKER_CODE);
 }
 
 /* Add predicted (derived) not yet started dotted_rules which is formed from
@@ -168994,7 +168651,7 @@ static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbo
 static void report_syntax_error(YaepParseState *ps)
 {
     ps->run.failed_p = true;
-    ps->run.syntax_error((YaepParseRun*)ps, ps->tok_i, ps->input[ps->tok_i].attr);
+    ps->run.syntax_error((YaepParseRun*)ps, ps->tok_i);
 }
 
 static void perform_parse(YaepParseState *ps)
@@ -169093,26 +168750,6 @@ static void perform_parse(YaepParseState *ps)
 }
 
 
-
-static void *parse_alloc_default(int nmemb)
-{
-    void *result;
-
-    assert(nmemb > 0);
-
-    result = calloc(1, nmemb);
-    if (result == NULL)
-    {
-        exit(1);
-    }
-
-    return result;
-}
-
-static void parse_free_default(void *mem)
-{
-    free(mem);
-}
 
 /* Record the memory of every part of the parser and the state of every hash table, for +stats.
    Called at the end of the parse, before the tree is built, while the sets still exist. */
@@ -169405,26 +169042,11 @@ int yaepParse(YaepParseRun *pr, YaepGrammar *g)
     int code;
     bool tok_init_p, parse_init_p;
 
-    /* Set up parse allocation*/
-    if (ps->run.parse_alloc == NULL)
-    {
-        if (ps->run.parse_free != NULL)
-        {
-            /* Cannot allocate memory with a null function*/
-            return YAEP_NO_MEMORY;
-        }
-        /* Set up defaults*/
-        ps->run.parse_alloc = parse_alloc_default;
-        ps->run.parse_free = parse_free_default;
-    }
-
     assert(ps->run.grammar != NULL);
     *root = NULL;
     *ambiguous_p = false;
     pl_init(ps);
     tok_init_p = parse_init_p = false;
-
-    if (!ps->run.read_token) ps->run.read_token = default_read_token;
 
     if ((code = setjmp(ps->error_longjump_buff)) != 0)
     {
@@ -169619,9 +169241,7 @@ static void free_tree_reduce(YaepTreeNode *root)
     free(stack.nodes);
 }
 
-static void free_tree_sweep(YaepTreeNode *root,
-                            void(*parse_free)(void*),
-                            void(*termcb)(YaepTerminalNode*))
+static void free_tree_sweep(YaepTreeNode *root)
 {
     YaepTreeNodeStack stack = { NULL, 0, 0 };
     YaepTreeNode **childp;
@@ -169638,18 +169258,12 @@ static void free_tree_sweep(YaepTreeNode *root,
         switch(type)
         {
         case YAEP_NIL:
-            break;
-
         case YAEP_TERM:
-            if (termcb != NULL)
-            {
-                termcb(&node->val.terminal);
-            }
             break;
 
         case YAEP_ANODE:
         {
-            parse_free(node->val._anode_name.name);
+            free(node->val._anode_name.name);
             size_t n = 0;
             for(childp = node->val.anode.children;*childp != NULL; ++childp) n++;
             /* Pushed in reverse, the children are freed in order.*/
@@ -169665,20 +169279,16 @@ static void free_tree_sweep(YaepTreeNode *root,
             assert("This should not happen" == NULL);
         }
 
-        parse_free(node);
+        free(node);
     }
     free(stack.nodes);
 }
 
-void yaepFreeTree(YaepTreeNode *root, void (*parse_free)(void*), void (*termcb)(YaepTerminalNode*))
+void yaepFreeTree(YaepTreeNode *root)
 {
     if (root == NULL)
     {
         return;
-    }
-    if (parse_free == NULL)
-    {
-        parse_free = parse_free_default;
     }
 
     /* Since the parse tree is actually a DAG, we must carefully avoid
@@ -169686,22 +169296,7 @@ void yaepFreeTree(YaepTreeNode *root, void (*parse_free)(void*), void (*termcb)(
      On the first walk, we reduce the DAG to an actual tree.
      On the second walk, we recursively free the tree nodes. */
     free_tree_reduce(root);
-    free_tree_sweep(root, parse_free, termcb);
-}
-
-static int default_read_token(YaepParseRun *ps, void **attr)
-{
-    *attr = NULL;
-    if (ps->buffer_i >= ps->buffer_stop) return -1;
-
-    int uc = 0;
-    size_t len = 0;
-    // Broken utf8 gives the code 1 which is not a token of the grammar, that is
-    // reported as an error by yaep, instead of exiting.
-    decode_utf8(ps->buffer_i, ps->buffer_stop, &uc, &len);
-    ps->buffer_i += len;
-
-    return uc;
+    free_tree_sweep(root);
 }
 
 #endif // YAEP_MODULE

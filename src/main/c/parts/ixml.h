@@ -77,21 +77,7 @@ void free_ixml_nonterminal(IXMLNonTerminal *nt);
 void free_ixml_rule_ptr(void *r);
 void free_ixml_terminal_ptr(void *t);
 void free_ixml_nonterminal_ptr(void *nt);
-const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
-                                       YaepGrammar *g,
-                                       int *code,
-                                       bool *is_class);
-bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code);
-const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
-                                   YaepGrammar *g,
-                                   const char ***rhs,
-                                   const char **abs_node,
-                                   int *cost,
-                                   bool *packed,
-                                   int **transl,
-                                   char *mark,
-                                   char **marks,
-                                   const char ***aliases);
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery);
 
 void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop);
 

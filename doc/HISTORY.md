@@ -484,3 +484,8 @@ The tree that c_v1 chose is always one of the alternatives, checked on 65 C sour
 `=<` and `=*` can be used in the same grammar, not on the same rule (D121), in C and in the Java Earley parser.
 An alternative that splits its input around an empty symbol is now an ordinary ambiguity, not listed twice.
 markup-blitz has `=*` too (its branch fix-crash) and gives the same trees as xmq on 70 C sources.
+
+## 2026-12-16: yaep without its generic api
+
+`ixml_add_grammar_to_yaep` adds the terminals and rules directly and yaep reads the utf8 input itself (D123),
+like the Java Earley parser. Trees, traces and messages are unchanged.

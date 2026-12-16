@@ -1877,40 +1877,8 @@ void parse_ixml_whitespace(XMQParseState *state)
 }
 
 
-const char *ixml_to_yaep_read_terminal(YaepParseRun *pr,
-                                       YaepGrammar *g,
-                                       int *code,
-                                       bool *is_class)
-{
-    XMQParseState *state = (XMQParseState*)pr->user_data;
-    const char *key;
-    void *val;
-    bool ok = hashmap_next_key_value(state->yaep_i_, &key, &val);
-
-    if (ok)
-    {
-        IXMLTerminal *t = (IXMLTerminal*)val;
-        *code = t->code;
-        return t->name;
-    }
-
-    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
-    // with a code after the last unicode code point. A character of the input is a member of
-    // the classes that ixml_class_has_code says.
-    while (state->yaep_k_ < state->ixml_non_terminals->size)
-    {
-        size_t k = state->yaep_k_++;
-        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
-        if (!nt->charset) continue;
-        *code = 0x110000 + (int)k;
-        *is_class = true;
-        return nt->name;
-    }
-
-    return NULL;
-}
-
-bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_name, int code)
+/* Is the code point a member of the charset, that is a class terminal of yaep? */
+static bool ixml_class_has_code(YaepParseRun *pr, const char *class_name, int code)
 {
     XMQParseState *state = (XMQParseState*)pr->user_data;
     IXMLNonTerminal *nt = (IXMLNonTerminal*)hashmap_get(state->ixml_non_terminals_map, class_name);
@@ -1924,52 +1892,50 @@ bool ixml_class_has_code(YaepParseRun *pr, YaepGrammar *g, const char *class_nam
     return nt->charset->exclude ? !found : found;
 }
 
-const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
-                                   YaepGrammar *g,
-                                   const char ***rhs,
-                                   const char **abs_node,
-                                   int *cost,
-                                   bool *packed,
-                                   int **transl,
-                                   char *mark,
-                                   char **marks,
-                                   const char ***aliases)
+/* Add the characters of the grammar and of the input, and the charsets, as terminals. */
+static int ixml_add_terminals_to_yaep(XMQParseState *state, YaepParseRun *run)
 {
-    XMQParseState *state = (XMQParseState*)pr->user_data;
-    // The rules of %error are given to yaep only in the recovery pass.
-    while (state->yaep_j_ < state->ixml_rules->size &&
-           ((IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_))->recovery &&
-           !state->ixml_recovery_pass)
+    int rc = 0;
+    const char *key;
+    void *val;
+    HashMapIterator *i = hashmap_iterate(state->ixml_terminals_map);
+    while (rc == 0 && hashmap_next_key_value(i, &key, &val))
     {
-        state->yaep_j_++;
+        IXMLTerminal *t = (IXMLTerminal*)val;
+        rc = yaep_add_terminal(run, t->name, t->code, false);
     }
-    if (state->yaep_j_ >= state->ixml_rules->size) return NULL;
-    IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, state->yaep_j_);
+    hashmap_free_iterator(i);
 
-    // This is a valid rule.
+    // Then the charsets, each is a class terminal named after the charset, eg [L] or ~[-#78],
+    // with a code after the last unicode code point. A character of the input is a member of
+    // the classes that ixml_class_has_code says.
+    for (size_t k = 0; rc == 0 && k < state->ixml_non_terminals->size; k++)
+    {
+        IXMLNonTerminal *nt = (IXMLNonTerminal*)vector_element_at(state->ixml_non_terminals, k);
+        if (nt->charset) rc = yaep_add_terminal(run, nt->name, 0x110000 + (int)k, true);
+    }
+    return rc;
+}
+
+static int ixml_add_rule_to_yaep(IXMLRule *rule, YaepParseRun *run)
+{
     size_t num_rhs = rule->rhs_terms->size;
-
-    // Add rhs rules as translations.
-    if (state->yaep_tmp_rhs_) free(state->yaep_tmp_rhs_);
-    state->yaep_tmp_rhs_ = (char**)calloc(num_rhs+1, sizeof(char*));
-    if (state->yaep_tmp_marks_) free(state->yaep_tmp_marks_);
-    state->yaep_tmp_marks_ = (char*)calloc(num_rhs+1, sizeof(char));
-    memset(state->yaep_tmp_marks_, 0, num_rhs+1);
-    if (state->yaep_tmp_aliases_) free(state->yaep_tmp_aliases_);
-    state->yaep_tmp_aliases_ = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    const char **rhs = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    const char **aliases = (const char**)calloc(num_rhs+1, sizeof(const char*));
+    char *marks = (char*)calloc(num_rhs+1, sizeof(char));
 
     for (size_t i = 0; i < num_rhs; ++i)
     {
         IXMLTerm *term = (IXMLTerm*)vector_element_at(rule->rhs_terms, i);
-        state->yaep_tmp_marks_[i] = term->mark;
+        marks[i] = term->mark;
         if (term->type == IXML_TERMINAL)
         {
-            state->yaep_tmp_rhs_[i] = term->t->name;
+            rhs[i] = term->t->name;
         }
         else if (term->type == IXML_NON_TERMINAL)
         {
-            state->yaep_tmp_rhs_[i] = term->nt->name;
-            state->yaep_tmp_aliases_[i] = term->nt->alias;
+            rhs[i] = term->nt->name;
+            aliases[i] = term->nt->alias;
         }
         else
         {
@@ -1978,31 +1944,30 @@ const char *ixml_to_yaep_read_rule(YaepParseRun *pr,
         }
     }
 
-    *abs_node = rule->rule_name->name;
-    if (rule->rule_name->alias)
+    const char *name = rule->rule_name->name;
+    const char *alias = rule->rule_name->alias;
+    int rc = yaep_add_rule(run, name, num_rhs, rhs, marks, aliases, alias ? alias : name,
+                           rule->mark, rule->cost, rule->expected_ambiguity);
+    free(rhs);
+    free(aliases);
+    free(marks);
+    return rc;
+}
+
+/* Give the ixml grammar to yaep. The rules of %error are only included for the recovery pass.
+   Returns zero or the error code of yaep. */
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery)
+{
+    int rc = yaep_grammar_start(run);
+    if (rc == 0) rc = ixml_add_terminals_to_yaep(state, run);
+    for (size_t i = 0; rc == 0 && i < state->ixml_rules->size; i++)
     {
-        *abs_node = rule->rule_name->alias;
+        IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, i);
+        if (rule->recovery && !recovery) continue;
+        rc = ixml_add_rule_to_yaep(rule, run);
     }
-
-    if (state->yaep_tmp_transl_) free(state->yaep_tmp_transl_);
-    state->yaep_tmp_transl_ = (int*)calloc(num_rhs+1, sizeof(char*));
-    for (size_t i = 0; i < num_rhs; ++i)
-    {
-        state->yaep_tmp_transl_[i] = (int)i;
-    }
-    state->yaep_tmp_transl_[num_rhs] = -1;
-
-    state->yaep_tmp_rhs_[num_rhs] = NULL;
-    *rhs = (const char **)state->yaep_tmp_rhs_;
-    *marks = state->yaep_tmp_marks_;
-    *aliases = state->yaep_tmp_aliases_;
-    *transl = state->yaep_tmp_transl_;
-    *cost = rule->cost;
-    *packed = rule->expected_ambiguity;
-    *mark = rule->mark;
-
-    state->yaep_j_++;
-    return rule->rule_name->name;
+    if (rc == 0) rc = yaep_grammar_done(run, ixml_class_has_code);
+    return rc;
 }
 
 bool ixml_build_yaep_grammar(YaepParseRun *pr,
@@ -2812,7 +2777,7 @@ void scan_content_add_terminals(XMQParseState *state, const char *start, const c
     char *already_used = state->used_unicodes;
 
     // Every code point of the content needs a terminal. The charsets are class terminals
-    // (see ixml_to_yaep_read_terminal) and yaep asks which of them a terminal is a member
+    // (see ixml_add_terminals_to_yaep) and yaep asks which of them a terminal is a member
     // of (ixml_class_has_code). So the terminals are those of the grammar and those that
     // occur in the content, never all the code points of a charset (eg [L] has more than
     // 100000 code points).

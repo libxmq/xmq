@@ -60,12 +60,20 @@ static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
             && state1->state_set_k == state2->state_set_k);
 }
 
+/* Zeroed memory for a node or a node name of the parse tree, yaepFreeTree frees it. */
+static void *tree_alloc(size_t size)
+{
+    void *result = calloc(1, size);
+    if (result == NULL) exit(1);
+    return result;
+}
+
 /* The following function initializes work with parser states.*/
 static void parse_state_init(YaepParseState *ps)
 {
     ps->free_parse_state = NULL;
     OS_CREATE(ps->parse_state_os, ps->run.grammar->alloc, 0);
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         ps->map_rule_orig_statesetind_to_internalstate =
             create_hash_table(ps->run.grammar->alloc, ps->input_len* 2,
@@ -130,7 +138,7 @@ static YaepParseTreeBuildState *parse_state_insert(YaepParseState *ps, YaepParse
 
 static void free_parse_state(YaepParseState *ps)
 {
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         delete_hash_table(ps->map_rule_orig_statesetind_to_internalstate);
     }
@@ -165,7 +173,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
 
     ps->n_parse_alt_nodes++;
 
-    alt =(YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
+    alt =(YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     alt->type = YAEP_ALT;
     alt->val.alt.node = node;
     alt->val.alt.pruned = false;
@@ -179,9 +187,7 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
         /* We need alternative node for the 1st
            alternative too.*/
         ps->n_parse_alt_nodes++;
-        next_alt = alt->val.alt.next
-            =((YaepTreeNode*)
-              (*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
+        next_alt = alt->val.alt.next = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
         next_alt->type = YAEP_ALT;
         next_alt->val.alt.node =*place;
         next_alt->val.alt.next = NULL;
@@ -200,9 +206,7 @@ static YaepTreeNode *copy_anode(YaepParseState *ps,
     YaepTreeNode*node;
     int i;
 
-    node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)
-                                              + sizeof(YaepTreeNode*)
-                                              *(rule->trans_len + 1)));
+    node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (rule->trans_len + 1));
    *node =*anode;
     node->val.anode.children = ((YaepTreeNode**)((char*) node + sizeof(YaepTreeNode)));
     for(i = 0; i <= rule->trans_len; i++)
@@ -418,7 +422,7 @@ typedef struct
 static bool keep_all_parses(YaepTreeBuilder *tb, YaepParseTreeBuildState *state)
 {
     (void)state;
-    return !tb->ps->run.grammar->one_parse_p;
+    return !tb->ps->run.one_parse_p;
 }
 
 static YaepParseTreeBuildState *top_state(YaepTreeBuilder *tb)
@@ -488,7 +492,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
     tb->ambiguous_p = ambiguous_p;
     tb->term_nodes = NULL;
     VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
-    if (!ps->run.grammar->one_parse_p)
+    if (!ps->run.one_parse_p)
     {
         // The terminal nodes are shared by the parses.
         size_t size = ps->input_len * sizeof(YaepTreeNode*);
@@ -501,7 +505,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
 static void builder_free(YaepTreeBuilder *tb)
 {
     VLO_DELETE(tb->stack);
-    if (!tb->ps->run.grammar->one_parse_p)
+    if (!tb->ps->run.one_parse_p)
     {
         VLO_DELETE(tb->orig_states);
         yaep_free(tb->ps->run.grammar->alloc, tb->term_nodes);
@@ -580,14 +584,12 @@ static YaepTreeNode *term_node(YaepTreeBuilder *tb, YaepParseTreeBuildState *sta
         return node;
     }
     ps->n_parse_term_nodes++;
-    node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode));
+    node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     node->type = YAEP_TERM;
     // A class terminal (eg the ixml charset [L]) gets the code of the input terminal it scanned.
     node->val.terminal.code = symb->u.terminal.is_class ? ps->input[k].symb->u.terminal.code : symb->u.terminal.code;
     // Copy the ixml mark from the rhs position on to the terminal.
     node->val.terminal.mark = mark;
-    // Copy any attr from input token to parsed terminal.
-    node->val.terminal.attr = ps->input[k].attr;
     if (keep_all_parses(tb, state) && tb->term_nodes[k] == NULL)
     {
         tb->term_nodes[k] = node;
@@ -623,7 +625,7 @@ static int best_empty_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *st
 {
     YaepParseState *ps = tb->ps;
     int best_empty = -1;
-    if (!ps->run.grammar->loops_p || !symb->u.nonterminal.loop_p) return -1;
+    if (!symb->u.nonterminal.loop_p) return -1;
 
     int best_height = INT_MAX;
     for (int i = 0; i < cspc->completions.len; i++)
@@ -735,7 +737,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     YaepParseState *ps = tb->ps;
     YaepRule *child_rule = child->rule;
     ps->n_parse_abstract_nodes++;
-    YaepTreeNode *node = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    YaepTreeNode *node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
     node->type = YAEP_ANODE;
     child->anode = node;
     if (table_state != NULL)
@@ -745,10 +747,10 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     if (rule->aliases && rule->aliases[pos_j])
     {
         // IXML Use the rhs alias as name, e.g. @a>b.
-        // The tree owns its node names (they are freed with parse_free)
+        // The tree owns its node names (they are freed with it)
         // so allocate a copy of the alias for this node.
         const char *alias = rule->aliases[pos_j];
-        char *name = (char*)(*ps->run.parse_alloc)(strlen(alias) + 1);
+        char *name = (char*)tree_alloc(strlen(alias) + 1);
         strcpy(name, alias);
         node->val.anode.name = name;
     }
@@ -756,7 +758,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     {
         if (child_rule->caller_anode == NULL)
         {
-            child_rule->caller_anode = (char*)(*ps->run.parse_alloc)(strlen(child_rule->anode) + 1);
+            child_rule->caller_anode = (char*)tree_alloc(strlen(child_rule->anode) + 1);
             strcpy(child_rule->caller_anode, child_rule->anode);
         }
         node->val.anode.name = child_rule->caller_anode;
@@ -797,7 +799,7 @@ static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, Yaep
     YaepParseState *ps = tb->ps;
     ps->n_parse_abstract_nodes++;
     // Room for the children, they are copied when the tree is built.
-    YaepTreeNode *copy = (YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
+    YaepTreeNode *copy = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
     *copy = *node; // Until then the children array is shared, it is filled in place.
     copy->val.anode.next_copy = NULL;
     if (ps->anode_copies_n == ps->anode_copies_cap)
@@ -810,7 +812,7 @@ static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, Yaep
     copy->val.anode.mark = mark;
     if (name && strcmp(node->val.anode.name, name))
     {
-        char *n = (char*)(*ps->run.parse_alloc)(strlen(name) + 1);
+        char *n = (char*)tree_alloc(strlen(name) + 1);
         strcpy(n, name);
         copy->val.anode.name = n;
     }
@@ -1077,10 +1079,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
     {
         if (!pruned)
         {
-            if (ps->run.parse_free != NULL)
-            {
-                VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
-            }
+            VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
             alt->val.alt.node = prune_to_minimal(ps, alt->val.alt.node, cost);
         }
         int c = pruned_cost(alt->val.alt.node);
@@ -1095,7 +1094,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
         {
             YaepTreeNode *n = alt->val.alt.node;
             if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
-            if (!packed && last != NULL && ps->run.grammar->one_parse_p) break;
+            if (!packed && last != NULL && ps->run.one_parse_p) break;
             last = last == NULL ? node : last->val.alt.next;
             last->val.alt.node = n;
         }
@@ -1119,19 +1118,13 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
     {
     case YAEP_NIL:
     case YAEP_TERM:
-        if (ps->run.parse_free != NULL)
-        {
-            VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-        }
+        VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
        *cost = 0;
         return node;
     case YAEP_ANODE:
         if (node->val.anode.cost >= 0)
         {
-            if (ps->run.parse_free != NULL)
-            {
-                VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-            }
+            VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
             for (i = 0; (child = node->val.anode.children[i]) != NULL; i++)
             {
                 node->val.anode.children[i] = prune_to_minimal(ps, child, cost);
@@ -1168,7 +1161,7 @@ static void traverse_pruned_translation(YaepParseState *ps, YaepTreeNode *node, 
 
 next:
     assert(node != NULL);
-    if (ps->run.parse_free != NULL && *(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) == NULL)
+    if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) == NULL)
     {
        *entry = (hash_table_entry_t)node;
     }
@@ -1178,9 +1171,7 @@ next:
     case YAEP_TERM:
         break;
     case YAEP_ANODE:
-        if (ps->run.parse_free != NULL && *(entry = find_hash_table_entry(ps->set_of_reserved_memory,
-                                                                      node->val.anode.name,
-                                                                      true)) == NULL)
+        if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node->val.anode.name, true)) == NULL)
         {
             *entry =(hash_table_entry_t) node->val.anode.name;
         }
@@ -1213,53 +1204,47 @@ static YaepTreeNode *find_minimal_translation(YaepParseState *ps, YaepTreeNode *
     YaepTreeNode**node_ptr;
     int cost;
 
-    if (ps->run.parse_free != NULL)
-    {
-        ps->set_of_reserved_memory = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
-                                                       (hash_table_hash_function)reserv_mem_hash,
-                                                       (hash_table_eq_function)reserv_mem_eq);
+    ps->set_of_reserved_memory = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
+                                                   (hash_table_hash_function)reserv_mem_hash,
+                                                   (hash_table_eq_function)reserv_mem_eq);
 
-        VLO_CREATE(ps->tnodes_vlo, ps->run.grammar->alloc, ps->input_len* 4* sizeof(void*));
-    }
+    VLO_CREATE(ps->tnodes_vlo, ps->run.grammar->alloc, ps->input_len* 4* sizeof(void*));
     root = prune_to_minimal(ps, root, &cost);
 
     *ambiguous_p = false;
     traverse_pruned_translation(ps, root, ambiguous_p);
 
-    if (ps->run.parse_free != NULL)
+    // Free the nodes (and node names) that are not part of the minimal translation.
+    // The translation is a DAG: shared nodes (eg the empty node or terminals) are
+    // recorded once per visit and node names are shared between nodes, so remember
+    // what has been freed to free everything exactly once.
+    hash_table_t freed = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
+                                           (hash_table_hash_function)reserv_mem_hash,
+                                           (hash_table_eq_function)reserv_mem_eq);
+    for(node_ptr = (YaepTreeNode**)VLO_BEGIN(ps->tnodes_vlo);
+        node_ptr <(YaepTreeNode**)VLO_BOUND(ps->tnodes_vlo);
+        node_ptr++)
     {
-        // Free the nodes (and node names) that are not part of the minimal translation.
-        // The translation is a DAG: shared nodes (eg the empty node or terminals) are
-        // recorded once per visit and node names are shared between nodes, so remember
-        // what has been freed to free everything exactly once.
-        hash_table_t freed = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4,
-                                               (hash_table_hash_function)reserv_mem_hash,
-                                               (hash_table_eq_function)reserv_mem_eq);
-        for(node_ptr = (YaepTreeNode**)VLO_BEGIN(ps->tnodes_vlo);
-            node_ptr <(YaepTreeNode**)VLO_BOUND(ps->tnodes_vlo);
-            node_ptr++)
+        YaepTreeNode *n = *node_ptr;
+        if (*find_hash_table_entry(ps->set_of_reserved_memory, n, true) != NULL) continue;
+        hash_table_entry_t *fe = find_hash_table_entry(freed, n, true);
+        if (*fe != NULL) continue;
+        *fe = (hash_table_entry_t)n;
+        if (n->type == YAEP_ANODE && n->val.anode.name != NULL &&
+            *find_hash_table_entry(ps->set_of_reserved_memory, n->val.anode.name, true) == NULL)
         {
-            YaepTreeNode *n = *node_ptr;
-            if (*find_hash_table_entry(ps->set_of_reserved_memory, n, true) != NULL) continue;
-            hash_table_entry_t *fe = find_hash_table_entry(freed, n, true);
-            if (*fe != NULL) continue;
-            *fe = (hash_table_entry_t)n;
-            if (n->type == YAEP_ANODE && n->val.anode.name != NULL &&
-                *find_hash_table_entry(ps->set_of_reserved_memory, n->val.anode.name, true) == NULL)
+            hash_table_entry_t *ne = find_hash_table_entry(freed, n->val.anode.name, true);
+            if (*ne == NULL)
             {
-                hash_table_entry_t *ne = find_hash_table_entry(freed, n->val.anode.name, true);
-                if (*ne == NULL)
-                {
-                    *ne = (hash_table_entry_t)n->val.anode.name;
-                    (*ps->run.parse_free)((void*)n->val.anode.name);
-                }
+                *ne = (hash_table_entry_t)n->val.anode.name;
+                free((void*)n->val.anode.name);
             }
-            (*ps->run.parse_free)(n);
         }
-        delete_hash_table(freed);
-        VLO_DELETE(ps->tnodes_vlo);
-        delete_hash_table(ps->set_of_reserved_memory);
+        free(n);
     }
+    delete_hash_table(freed);
+    VLO_DELETE(ps->tnodes_vlo);
+    delete_hash_table(ps->set_of_reserved_memory);
 
     return root;
 }
@@ -1308,11 +1293,11 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         // The parse did not reach the end of the input with the start rule.
         return NULL;
     }
-    bool saved_one_parse_p = ps->run.grammar->one_parse_p;
-    if (ps->run.grammar->cost_p)
+    bool saved_one_parse_p = ps->run.one_parse_p;
+    if (ps->run.cost_p)
     {
         /* We need all parses to choose the minimal one. */
-        ps->run.grammar->one_parse_p = false;
+        ps->run.one_parse_p = false;
     }
 
     parse_state_init(ps);
@@ -1321,7 +1306,7 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     result = NULL;
 
     /* Create the empty node:*/
-    YaepTreeNode *empty_node = ((YaepTreeNode*)(*ps->run.parse_alloc)(sizeof(YaepTreeNode)));
+    YaepTreeNode *empty_node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
     empty_node->type = YAEP_NIL;
     empty_node->val.nil.used = 0;
 
@@ -1335,8 +1320,8 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     give_copies_own_children(ps);
 
     free_parse_state(ps);
-    ps->run.grammar->one_parse_p = saved_one_parse_p;
-    if (ps->run.grammar->cost_p && *ambiguous_p)
+    ps->run.one_parse_p = saved_one_parse_p;
+    if (ps->run.cost_p && *ambiguous_p)
     {
         /* We can not build minimal tree during building parsing list
            because we have not the translation yet. We can not make it
@@ -1358,12 +1343,9 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         delete_hash_table(visited);
     }
     /* Free the empty node if it has not been used*/
-    if (ps->run.parse_free != NULL)
+    if (!empty_node->val.nil.used)
     {
-        if (!empty_node->val.nil.used)
-        {
-            ps->run.parse_free(empty_node);
-        }
+        free(empty_node);
     }
 
     // Building one parse gives alternatives only for controlled ambiguities.
