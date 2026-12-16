@@ -36,20 +36,6 @@
 /* Build the parse tree from the yaep parse. */
 YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p);
 
-/* Hash of translation visit node.*/
-unsigned trans_visit_node_hash(hash_table_entry_t n);
-
-/* Equality of translation visit nodes.*/
-bool trans_visit_node_eq(hash_table_entry_t n1, hash_table_entry_t n2);
-
-/* The following function returns the positive order number of node with number NUM.*/
-int canon_node_id(int id);
-
-/* The following function checks presence translation visit node with
-   given NODE in the table and if it is not present in the table, the
-   function creates the translation visit node and inserts it into
-   the table.*/
-YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node);
 
 #ifndef XMQ_NO_IXML
 #define YAEP_TREE_MODULE

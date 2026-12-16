@@ -37,33 +37,6 @@
 
 #ifdef YAEP_UTIL_MODULE
 
-void dbg_breakpoint()
-{
-}
-
-void dbg_print_core(YaepParseState *ps, YaepStateSetCore *c)
-{
-    MemBuffer *mb = new_membuffer();
-    print_core(mb, c);
-    free_membuffer_and_free_content(mb);
-}
-
-void dbg_print_coresymbvects(YaepParseState *ps, YaepCoreSymbToPredComps *v)
-{
-    MemBuffer *mb = new_membuffer();
-    print_coresymbvects(mb, ps, v);
-    free_membuffer_and_free_content(mb);
-}
-
-void dbg_print_dotted_rule(YaepParseState *ps, YaepDottedRule *dotted_rule)
-{
-    MemBuffer *mb = new_membuffer();
-    print_dotted_rule(mb, ps, 0 /*from_i*/, dotted_rule, 0, 0);
-    membuffer_append_null(mb);
-    puts(mb->buffer_);
-    free_membuffer_and_free_content(mb);
-}
-
 void fetch_state_vars(YaepParseState *ps,
                       YaepStateSet *state_set,
                       StateVars *out)

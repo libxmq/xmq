@@ -87,11 +87,6 @@ struct _os_auxiliary_struct
 #define _OS_ALIGNMENT  4
 #else
 #define _OS_ALIGNMENT offsetof (struct _os_auxiliary_struct, _os_double)
-#if 0
-#define _OS_ALIGNMENT\
-  ((char *) &((struct _os_auxiliary_struct *) 64)->_os_double - (char *) 64)
-#else
-#endif
 #endif
 
 /* This macro is auxiliary.  Its value is aligned address nearest to `a'. */

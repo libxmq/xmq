@@ -121,8 +121,6 @@ typedef struct YaepInputToken YaepInputToken;
 struct YaepParseTreeBuildState;
 typedef struct YaepParseTreeBuildState YaepParseTreeBuildState;
 
-struct YaepTreeNodeVisit;
-typedef struct YaepTreeNodeVisit YaepTreeNodeVisit;
 
 
 // Structure definitions ////////////////////////////////////////////////////
@@ -527,18 +525,6 @@ struct YaepParseTreeBuildState
     int to_i;
 };
 
-/* To make better traversing and don't waist tree parse memory,
-   we use the following structures to enumerate the tree node. */
-struct YaepTreeNodeVisit
-{
-    /* The following member is order number of the node.  This value is
-       negative if we did not visit the node yet. */
-    int num;
-
-    /* The tree node itself. */
-    YaepTreeNode*node;
-};
-
 /* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,
    see print_earley_stats. Every reuse, cache and work step of the parser is counted here. */
 #define YAEP_STATS_MAX_PARTS 48
@@ -771,16 +757,6 @@ struct YaepParseState
     YaepTreeNode **anode_copies;
     size_t anode_copies_n;
     size_t anode_copies_cap;
-
-    /* The key of the following table is node itself. */
-    hash_table_t map_node_to_visit;
-
-    /* All translation visit nodes are placed in the following stack.  All
-       the nodes are in the table.*/
-    os_t node_visits_os;
-
-    /* The following value is number of translation visit nodes. */
-    int num_nodes_visits;
 
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,

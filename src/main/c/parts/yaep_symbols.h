@@ -37,7 +37,6 @@ YaepSymbol *symb_find_by_repr(YaepParseState *ps, const char*repr);
 /* Return symbol(or NULL if it does not exist) which is terminal with CODE. */
 YaepSymbol *symb_find_by_code(YaepParseState *ps, int code);
 
-YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id);
 
 /* The function creates new terminal symbol and returns reference for
    it.  The symbol should be not in the tables.  The function should

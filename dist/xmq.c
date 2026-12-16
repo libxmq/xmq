@@ -6535,16 +6535,6 @@ typedef struct
 } *hash_table_t;
 
 
-/* The following variable is used for debugging. Its value is number
-   of all calls of `find_hash_table_entry' for all hash tables. */
-
-//extern int all_searches;
-
-/* The following variable is used for debugging. Its value is number
-   of collisions fixed for time of work with all hash tables. */
-
-//extern int all_collisions;
-
 /* The prototypes of the package functions. */
 
 extern hash_table_t create_hash_table(YaepAllocator * allocator,
@@ -6627,11 +6617,6 @@ struct _os_auxiliary_struct
 #define _OS_ALIGNMENT  4
 #else
 #define _OS_ALIGNMENT offsetof (struct _os_auxiliary_struct, _os_double)
-#if 0
-#define _OS_ALIGNMENT\
-  ((char *) &((struct _os_auxiliary_struct *) 64)->_os_double - (char *) 64)
-#else
-#endif
 #endif
 
 /* This macro is auxiliary.  Its value is aligned address nearest to `a'. */
@@ -7534,8 +7519,6 @@ typedef struct YaepInputToken YaepInputToken;
 struct YaepParseTreeBuildState;
 typedef struct YaepParseTreeBuildState YaepParseTreeBuildState;
 
-struct YaepTreeNodeVisit;
-typedef struct YaepTreeNodeVisit YaepTreeNodeVisit;
 
 
 // Structure definitions ////////////////////////////////////////////////////
@@ -7940,18 +7923,6 @@ struct YaepParseTreeBuildState
     int to_i;
 };
 
-/* To make better traversing and don't waist tree parse memory,
-   we use the following structures to enumerate the tree node. */
-struct YaepTreeNodeVisit
-{
-    /* The following member is order number of the node.  This value is
-       negative if we did not visit the node yet. */
-    int num;
-
-    /* The tree node itself. */
-    YaepTreeNode*node;
-};
-
 /* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,
    see print_earley_stats. Every reuse, cache and work step of the parser is counted here. */
 #define YAEP_STATS_MAX_PARTS 48
@@ -8185,16 +8156,6 @@ struct YaepParseState
     size_t anode_copies_n;
     size_t anode_copies_cap;
 
-    /* The key of the following table is node itself. */
-    hash_table_t map_node_to_visit;
-
-    /* All translation visit nodes are placed in the following stack.  All
-       the nodes are in the table.*/
-    os_t node_visits_os;
-
-    /* The following value is number of translation visit nodes. */
-    int num_nodes_visits;
-
     /* The optimizations chosen with the environment variable XMQ_EARLEY_SETTINGS,
        see read_earley_settings. use_cores (default on) shares the state set cores,
        use_stats (default off) prints the statistics. */
@@ -8283,13 +8244,6 @@ void core_symb_to_predcomps_new_all_stop(YaepParseState *ps);
 
 #endif
 
-// Debug functions available to gdb.
-
-void dbg_breakpoint();
-
-void dbg_print_core(YaepParseState *ps, YaepStateSetCore *c);
-void dbg_print_coresymbvects(YaepParseState *ps, YaepCoreSymbToPredComps *v);
-void dbg_print_dotted_rule(YaepParseState *ps, YaepDottedRule *dotted_rule);
 void fetch_state_vars(YaepParseState *ps, YaepStateSet *state_set, StateVars *out);
 int find_matched_length(YaepParseState *ps, YaepStateSet *state_set, StateVars *vars, int dotted_rule_id);
 
@@ -8313,7 +8267,6 @@ YaepSymbol *symb_find_by_repr(YaepParseState *ps, const char*repr);
 /* Return symbol(or NULL if it does not exist) which is terminal with CODE. */
 YaepSymbol *symb_find_by_code(YaepParseState *ps, int code);
 
-YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id);
 
 /* The function creates new terminal symbol and returns reference for
    it.  The symbol should be not in the tables.  The function should
@@ -8382,20 +8335,6 @@ void termsetstorage_free(YaepGrammar *grammar, YaepTerminalSetStorage *term_sets
 /* Build the parse tree from the yaep parse. */
 YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p);
 
-/* Hash of translation visit node.*/
-unsigned trans_visit_node_hash(hash_table_entry_t n);
-
-/* Equality of translation visit nodes.*/
-bool trans_visit_node_eq(hash_table_entry_t n1, hash_table_entry_t n2);
-
-/* The following function returns the positive order number of node with number NUM.*/
-int canon_node_id(int id);
-
-/* The following function checks presence translation visit node with
-   given NODE in the table and if it is not present in the table, the
-   function creates the translation visit node and inserts it into
-   the table.*/
-YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node);
 
 #ifndef XMQ_NO_IXML
 #define YAEP_TREE_MODULE
@@ -8411,16 +8350,13 @@ YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node);
 #endif
 
 void print_core(MemBuffer*mb, YaepStateSetCore *c);
-void print_coresymbvects(MemBuffer*mb, YaepParseState *ps, YaepCoreSymbToPredComps *v);
 void print_dotted_rule(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
 void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
 void print_matched_lenghts(MemBuffer *mb, YaepStateSet *s);
-void print_parse(YaepParseState *ps, FILE* f, YaepTreeNode*root);
 void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule);
 void print_rule_with_dot(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, int pos);
 void print_state_set(MemBuffer *mb, YaepParseState *ps, YaepStateSet *set, int from_i);
 void print_symbol(MemBuffer *mb, YaepSymbol *symb, bool code_p);
-void print_yaep_node(YaepParseState *ps, FILE *f, YaepTreeNode *node);
 // Report an Earley item, a rule of the grammar or a tree step to ps->run.trace_event (if set).
 void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, bool blocked);
 void trace_rule(YaepParseState *ps, YaepRule *rule);
@@ -164003,33 +163939,6 @@ size_t vlo_memusage(vlo_t *vlo)
 
 #ifdef YAEP_UTIL_MODULE
 
-void dbg_breakpoint()
-{
-}
-
-void dbg_print_core(YaepParseState *ps, YaepStateSetCore *c)
-{
-    MemBuffer *mb = new_membuffer();
-    print_core(mb, c);
-    free_membuffer_and_free_content(mb);
-}
-
-void dbg_print_coresymbvects(YaepParseState *ps, YaepCoreSymbToPredComps *v)
-{
-    MemBuffer *mb = new_membuffer();
-    print_coresymbvects(mb, ps, v);
-    free_membuffer_and_free_content(mb);
-}
-
-void dbg_print_dotted_rule(YaepParseState *ps, YaepDottedRule *dotted_rule)
-{
-    MemBuffer *mb = new_membuffer();
-    print_dotted_rule(mb, ps, 0 /*from_i*/, dotted_rule, 0, 0);
-    membuffer_append_null(mb);
-    puts(mb->buffer_);
-    free_membuffer_and_free_content(mb);
-}
-
 void fetch_state_vars(YaepParseState *ps,
                       YaepStateSet *state_set,
                       StateVars *out)
@@ -164242,11 +164151,6 @@ static void free_code_pages(YaepParseState *ps, YaepSymbolStorage *symbs)
         symbs->code_pages[i] = NULL;
         symbs->num_code_pages_used--;
     }
-}
-
-YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id)
-{
-    return term_get(ps, term_id);
 }
 
 /* The function creates new terminal symbol and returns reference for
@@ -165654,7 +165558,6 @@ next:
             traverse_pruned_translation(ps, child, ambiguous_p);
         }
         // FIXME Is this assert needed? What is its purpose?
-        // assert(node->val.anode.cost < 0);
         node->val.anode.cost = -node->val.anode.cost - 1;
         break;
     case YAEP_ALT:
@@ -165828,50 +165731,6 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     return result;
 }
 
-/* Hash of translation visit node.*/
-unsigned trans_visit_node_hash(hash_table_entry_t n)
-{
-    return(size_t)((YaepTreeNodeVisit*) n)->node;
-}
-
-/* Equality of translation visit nodes.*/
-bool trans_visit_node_eq(hash_table_entry_t n1, hash_table_entry_t n2)
-{
-    return(((YaepTreeNodeVisit*) n1)->node == ((YaepTreeNodeVisit*) n2)->node);
-}
-
-/* The following function returns the positive order number of node with number NUM.*/
-int canon_node_id(int id)
-{
-    return (id < 0 ? -id-1 : id);
-}
-
-/* The following function checks presence translation visit node with
-   given NODE in the table and if it is not present in the table, the
-   function creates the translation visit node and inserts it into
-   the table.*/
-YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node)
-{
-    YaepTreeNodeVisit trans_visit_node;
-    hash_table_entry_t*entry;
-
-    trans_visit_node.node = node;
-    entry = find_hash_table_entry(ps->map_node_to_visit,
-                                   &trans_visit_node, true);
-
-    if (*entry == NULL)
-    {
-        /* If it is the new node, we did not visit it yet.*/
-        trans_visit_node.num = -1 - ps->num_nodes_visits;
-        ps->num_nodes_visits++;
-        OS_TOP_ADD_MEMORY(ps->node_visits_os,
-                           &trans_visit_node, sizeof(trans_visit_node));
-       *entry =(hash_table_entry_t) OS_TOP_BEGIN(ps->node_visits_os);
-        OS_TOP_FINISH(ps->node_visits_os);
-    }
-    return(YaepTreeNodeVisit*)*entry;
-}
-
 #endif
 
 // PART C YAEP_PRINT_C ////////////////////////////////////////
@@ -165891,24 +165750,6 @@ void print_core(MemBuffer*mb, YaepStateSetCore *c)
         membuffer_printf(mb, "d%d", dotted_rule->id);
     }
     membuffer_printf(mb, "}");
-}
-
-void print_coresymbvects(MemBuffer*mb, YaepParseState *ps, YaepCoreSymbToPredComps *v)
-{
-    membuffer_printf(mb, "coresymbvect %d %s preds: ", v->core->id, v->symb->hr);
-    for (int i = 0; i < v->predictions.len; ++i)
-    {
-        int dotted_rule_id = v->predictions.ids[i];
-        YaepDottedRule *dotted_rule = v->core->dotted_rules[dotted_rule_id];
-        membuffer_printf(mb, " (%d)%s", dotted_rule_id, dotted_rule->rule->lhs->hr);
-    }
-    membuffer_printf(mb, " comps:");
-    for (int i = 0; i < v->completions.len; ++i)
-    {
-        int dotted_rule_id = v->completions.ids[i];
-        YaepDottedRule *dotted_rule = v->core->dotted_rules[dotted_rule_id];
-        membuffer_printf(mb, " (%d)%s", dotted_rule_id, dotted_rule->rule->lhs->hr);
-    }
 }
 
 /* The following function prints RULE with its translation(if TRANS_P) to file F.*/
@@ -166107,144 +165948,6 @@ void print_matched_lenghts(MemBuffer *mb, YaepStateSet *s)
     }
 }
 
-/* The following recursive function prints NODE into file F and prints
-   all its children(if debug_level < 0 output format is for graphviz).*/
-void print_yaep_node(YaepParseState *ps, FILE *f, YaepTreeNode *node)
-{
-    YaepTreeNodeVisit*trans_visit_node;
-    YaepTreeNode*child;
-    int i;
-
-    assert(node != NULL);
-    trans_visit_node = visit_node(ps, node);
-    if (trans_visit_node->num >= 0)
-    {
-        return;
-    }
-    trans_visit_node->num = -trans_visit_node->num - 1;
-    if (ps->run.debug) fprintf(f, "%7d: ", trans_visit_node->num);
-    switch(node->type)
-    {
-    case YAEP_NIL:
-        if (ps->run.debug)
-            fprintf(f, "EMPTY\n");
-        break;
-    case YAEP_TERM:
-        if (ps->run.debug)
-            fprintf(f, "TERMINAL: code=%d, repr=%s, mark=%d %c\n", node->val.terminal.code,
-                    symb_find_by_code(ps, node->val.terminal.code)->repr, node->val.terminal.mark, node->val.terminal.mark>32?node->val.terminal.mark:' ');
-        break;
-    case YAEP_ANODE:
-        if (ps->run.debug)
-        {
-            fprintf(f, "ABSTRACT: %c%s(", node->val.anode.mark?node->val.anode.mark:' ', node->val.anode.name);
-            for(i = 0;(child = node->val.anode.children[i]) != NULL; i++)
-            {
-                fprintf(f, " %d", canon_node_id(visit_node(ps, child)->num));
-            }
-            fprintf(f, ")\n");
-        }
-        else
-        {
-            for(i = 0;(child = node->val.anode.children[i]) != NULL; i++)
-            {
-                fprintf(f, "  \"%d: %s\" -> \"%d: ", trans_visit_node->num,
-                         node->val.anode.name,
-                        canon_node_id(visit_node(ps, child)->num));
-                switch(child->type)
-                {
-                case YAEP_NIL:
-                    fprintf(f, "EMPTY");
-                    break;
-                case YAEP_TERM:
-                    fprintf(f, "%s",
-                            symb_find_by_code(ps, child->val.terminal.code)->repr);
-                    break;
-                case YAEP_ANODE:
-                    fprintf(f, "%s", child->val.anode.name);
-                    break;
-                case YAEP_ALT:
-                    fprintf(f, "ALT");
-                    break;
-                default:
-                    assert(false);
-                }
-                fprintf(f, "\";\n");
-            }
-        }
-        for (i = 0;(child = node->val.anode.children[i]) != NULL; i++)
-        {
-            print_yaep_node(ps, f, child);
-        }
-        break;
-    case YAEP_ALT:
-        if (ps->run.debug)
-        {
-            fprintf(f, "ALTERNATIVE: node=%d, next=",
-                    canon_node_id(visit_node(ps, node->val.alt.node)->num));
-            if (node->val.alt.next != NULL)
-                fprintf(f, "%d\n",
-                        canon_node_id(visit_node(ps, node->val.alt.next)->num));
-            else
-                fprintf(f, "nil\n");
-        }
-        else
-        {
-            fprintf(f, "  \"%d: ALT\" -> \"%d: ", trans_visit_node->num,
-                    canon_node_id(visit_node(ps, node->val.alt.node)->num));
-            switch(node->val.alt.node->type)
-            {
-            case YAEP_NIL:
-                fprintf(f, "EMPTY");
-                break;
-            case YAEP_TERM:
-                fprintf(f, "%s",
-                        symb_find_by_code(ps, node->val.alt.node->val.terminal.code)->
-                         repr);
-                break;
-            case YAEP_ANODE:
-                fprintf(f, "%s", node->val.alt.node->val.anode.name);
-                break;
-            case YAEP_ALT:
-                fprintf(f, "ALT");
-                break;
-            default:
-                assert(false);
-            }
-            fprintf(f, "\";\n");
-            if (node->val.alt.next != NULL)
-            {
-                fprintf(f, "  \"%d: ALT\" -> \"%d: ALT\";\n",
-                        trans_visit_node->num,
-                        canon_node_id(visit_node(ps, node->val.alt.next)->num));
-            }
-        }
-        print_yaep_node(ps, f, node->val.alt.node);
-        if (node->val.alt.next != NULL)
-        {
-            print_yaep_node(ps, f, node->val.alt.next);
-        }
-        break;
-    default:
-        assert(false);
-    }
-}
-
-/* The following function prints parse tree with ROOT.*/
-void print_parse(YaepParseState *ps, FILE* f, YaepTreeNode*root)
-{
-    ps->map_node_to_visit = create_hash_table(ps->run.grammar->alloc,
-                                              ps->input_len* 2,
-                                              trans_visit_node_hash,
-                                              trans_visit_node_eq);
-
-    ps->num_nodes_visits = 0;
-    OS_CREATE(ps->node_visits_os, ps->run.grammar->alloc, 0);
-    print_yaep_node(ps, f, root);
-    OS_DELETE(ps->node_visits_os);
-    delete_hash_table(ps->map_node_to_visit);
-}
-
 /* The following function prints the state set with all its dotted_rules and their
    matched_lengths into MB. FROM_I is the position of the set. */
 void print_state_set(MemBuffer *mb,
@@ -166392,13 +166095,13 @@ void trace_tree_chosen(YaepParseState *ps, int step, int parent)
 
 // Declarations ///////////////////////////////////////////////////
 
-static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
 
 static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core);
 static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions);
 static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set);
-static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
-static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
 static size_t memusage(YaepParseState *ps);
 static void read_input(YaepParseState *ps);
@@ -166975,7 +166678,6 @@ static void set_add_dotted_rule_no_match_yet(YaepParseState *ps, YaepDottedRule 
         ps->stats.duplicate_scan_steps++;
         // Check if already added.
         if (ps->new_dotted_rules[i] == dotted_rule) {
-            //yaep_trace(ps, "skip d%", dotted_rule->id);
             ps->stats.predicted_duplicates++;
             return;
         }
@@ -167997,8 +167699,6 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->vlo_array);
     sum += hash_table_memusage(ps->set_of_reserved_memory);
     sum += vlo_memusage(&ps->tnodes_vlo);
-    sum += hash_table_memusage(ps->map_node_to_visit);
-    sum += objstack_memusage(&ps->node_visits_os);
     sum += objstack_memusage(&ps->parse_state_os);
     sum += hash_table_memusage(ps->map_rule_orig_statesetind_to_internalstate);
 
@@ -168048,7 +167748,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
         }
         else if (rule->rhs[j]->is_not_operator)
         {
-            if (blocked_by_lookahead(ps, dotted_rule, rule->rhs[j], 1-only_nots, "lookahead1"))
+            if (blocked_by_not(ps, dotted_rule, rule->rhs[j], 1-only_nots, "lookahead1"))
             {
                 break;
             }
@@ -168078,7 +167778,7 @@ static int mmin(int a, int b)
     return b;
 }
 
-static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info)
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info)
 {
     // Some empty rules encode a purpose in their names.
     // We have +"howdy" which becomes a rule |+howdy for insertions and
@@ -168091,8 +167791,8 @@ static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule
     if (!symb) return false;
     if (!symb->is_not_operator) return false;
 
-    // The rule is a NOT lookup rule that can potentially block the completion of this empty rule if the matching lookahead exists.
-    bool is_blocked = has_lookahead(ps, symb, n);
+    // The not operator blocks if it matches the input.
+    bool is_blocked = not_operator_matches(ps, symb, n);
 
     if (ps->run.debug)
     {
@@ -168150,9 +167850,9 @@ static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
 
 /* Does the not operator symb match the input n tokens after the current token?
    While a new core is expanded the checks are recorded, see YaepNotCheck. */
-static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n)
 {
-    bool matched = has_lookahead_in_input(ps, symb, n);
+    bool matched = not_operator_matches_input(ps, symb, n);
     if (!ps->recording_not_checks) return matched;
     for (int i = 0; i < ps->num_recorded_not_checks; i++)
     {
@@ -168179,12 +167879,12 @@ static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core)
     for (int i = 0; i < core->num_not_checks; i++)
     {
         YaepNotCheck *c = &core->not_checks[i];
-        if (has_lookahead_in_input(ps, c->symb, c->n) != c->matched) return false;
+        if (not_operator_matches_input(ps, c->symb, c->n) != c->matched) return false;
     }
     return true;
 }
 
-static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n)
 {
     ps->stats.not_checks++;
     assert(symb->repr[0]== '|');
@@ -168195,10 +167895,8 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
 
     int p = ps->tok_i+n;
 
-    // End of buffer immediately returns no lookahead match.
+    // Nothing matches at the end of the input.
     if (p >= ps->input_len) return false;
-    // The last token is $eof returs no lookahead match.
-    if (!strcmp(ps->input[p].symb->hr, "$eof")) return false;
 
     char type = symb->repr[2];
     if (type == 'S')
@@ -168209,29 +167907,28 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
         for (int i = p; i < ps->input_len && u < stop; ++i)
         {
             YaepSymbol *next = ps->input[i].symb;
-            if (!strcmp(next->hr, "$eof")) return false;
             int unc = 0;
             size_t len = 0;
             bool ok = decode_utf8(u, stop, &unc, &len);
             if (!ok)
             {
-                fprintf(stderr, "Illegal utf8 encoding in not lookahead >%s<\n", symb->repr);
+                fprintf(stderr, "Illegal utf8 encoding in not operator >%s<\n", symb->repr);
                 exit(1);
             }
             if (next->u.terminal.code != unc)
             {
-                // There is a mismatch between the lookahead and the actual content.
-                // We can stop early and report failed lookahead.
+                // There is a mismatch between the string and the input.
+                // We can stop early.
                 return false;
             }
-            // Jump to the next character in the lookahead string.
+            // Jump to the next character in the string.
             u += len;
         }
-        // All characters matched the lookahead!
+        // All characters matched!
         return true;
     }
 
-    // Charset lookahead (a class terminal), or a rule of one character or a fixed sequence.
+    // A charset (a class terminal), or a rule of one character or a fixed sequence.
     YaepSymbol *ys = symb_find_by_repr(ps, symb->repr + (type == 'N' ? 3 : 2));
     if (!ys) return false;
     return match_not_rule(ps, ys, p, 0) >= 0;
@@ -168243,7 +167940,7 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n)
 {
     if (symb->empty_p) return true;
-    if (symb->is_not_operator) return !has_lookahead(ps, symb, n);
+    if (symb->is_not_operator) return !not_operator_matches(ps, symb, n);
     if (symb->is_terminal || !symb->not_empty_p || symb->not_empty_visiting) return false;
     symb->not_empty_visiting = true;
     bool ok = false;
@@ -168301,11 +167998,7 @@ static void expand_new_set(YaepParseState *ps)
             symb = dotted_rule->rule->rhs[dotted_rule->dot_j];
             core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, symb);
 
-            if (core_symb_to_predcomps)
-            {
-                //yaep_trace(ps, "re-using cspc%d[c%d %s]", core_symb_to_predcomps->id, ps->new_core->id, symb->hr);
-            }
-            else
+            if (core_symb_to_predcomps == NULL)
             {
                 // No vector found for this core+symb combo.
                 // Add a new vector.
@@ -168332,11 +168025,10 @@ static void expand_new_set(YaepParseState *ps)
             // The non-terminal can be empty and this is a not-yet added dotted_rule.
             if (symb->empty_p && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
-                int first = 1; //ps->new_set->id == 0 ? 0 : 1;
-                if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2a"))
+                int first = 1;
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2a"))
                 {
                     YaepDottedRule *nnnew_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
-                    //  "complete_empty_rule_gurka");
                     // Add new rule to be handled in next loop iteration.
                     yaep_trace(ps, "complete empty rule %s", dotted_rule->rule->lhs->hr);
                     set_add_dotted_rule_no_match_yet(ps, nnnew_dotted_rule, "complete empty rule");
@@ -168345,10 +168037,9 @@ static void expand_new_set(YaepParseState *ps)
             if (symb->is_not_operator && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
                 int first = ps->new_set->id == 0 ? 0 : 1;
-                if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2b"))
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2b"))
                 {
                     YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
-                    //"complete_lookahead_ok");
                     yaep_trace(ps, "complete lookahead ok");
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule, "complete lookahead ok");
                 }
@@ -168447,8 +168138,8 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
     matched_length += add_matched_length;
 
     // This combo dotted_rule + matched_length did not already exist, lets add it.
-    // But first test if there is a not lookahead that blocks....
-    if (!blocked_by_lookahead(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j], 1, why))
+    // But first test if there is a not operator that blocks.
+    if (!blocked_by_not(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j], 1, why))
     {
         if (!dotted_rule_matched_length_test_and_set(ps, new_dotted_rule, matched_length))
         {
@@ -168494,7 +168185,7 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
                 if (sym->is_not_operator)
                 {
                     found_not = true;
-                    if (blocked_by_lookahead(ps, new_dotted_rule, sym, 1, "lookaheadbanan")) break;
+                    if (blocked_by_not(ps, new_dotted_rule, sym, 1, "lookaheadbanan")) break;
                 }
                 else if (sym->not_empty_p && !sym->empty_p)
                 {
@@ -168909,14 +168600,8 @@ static void print_statistics(YaepParseState *ps, bool *ambiguous_p, int table_se
                  table_collisions, table_searches);
     }
 }
-/* The following function parses input according read grammar.
-   ONE_PARSE_FLAG means build only one parse tree.  For unambiguous
-   grammar the flag does not affect the result.  D_LEVEL says what debugging information
-   to output(it works only if we compiled without defined macro
-   NO_YAEP_DEBUG_PRINT).  The function returns the error code(which
-   will be also in error_code).  The function sets up
-   *AMBIGUOUS_P if we found that the grammer is ambigous.
-   (It works even we asked only one parse tree without alternatives.) */
+
+/* Call cb with every symbol that could come next where the parse stopped. */
 void yaepExpectedSymbols(YaepParseRun *pr,
                          void (*cb)(void *data, YaepExpectedKind kind, const char *lhs, const char *symbol, int code,
                                     const int *rest, int rest_len),

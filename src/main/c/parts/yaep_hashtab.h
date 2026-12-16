@@ -88,16 +88,6 @@ typedef struct
 } *hash_table_t;
 
 
-/* The following variable is used for debugging. Its value is number
-   of all calls of `find_hash_table_entry' for all hash tables. */
-
-//extern int all_searches;
-
-/* The following variable is used for debugging. Its value is number
-   of collisions fixed for time of work with all hash tables. */
-
-//extern int all_collisions;
-
 /* The prototypes of the package functions. */
 
 extern hash_table_t create_hash_table(YaepAllocator * allocator,

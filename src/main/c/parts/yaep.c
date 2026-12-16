@@ -112,13 +112,13 @@
 
 // Declarations ///////////////////////////////////////////////////
 
-static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info);
 
 static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core);
 static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions);
 static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set);
-static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n);
-static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n);
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
 static size_t memusage(YaepParseState *ps);
 static void read_input(YaepParseState *ps);
@@ -695,7 +695,6 @@ static void set_add_dotted_rule_no_match_yet(YaepParseState *ps, YaepDottedRule 
         ps->stats.duplicate_scan_steps++;
         // Check if already added.
         if (ps->new_dotted_rules[i] == dotted_rule) {
-            //yaep_trace(ps, "skip d%", dotted_rule->id);
             ps->stats.predicted_duplicates++;
             return;
         }
@@ -1717,8 +1716,6 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->vlo_array);
     sum += hash_table_memusage(ps->set_of_reserved_memory);
     sum += vlo_memusage(&ps->tnodes_vlo);
-    sum += hash_table_memusage(ps->map_node_to_visit);
-    sum += objstack_memusage(&ps->node_visits_os);
     sum += objstack_memusage(&ps->parse_state_os);
     sum += hash_table_memusage(ps->map_rule_orig_statesetind_to_internalstate);
 
@@ -1768,7 +1765,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
         }
         else if (rule->rhs[j]->is_not_operator)
         {
-            if (blocked_by_lookahead(ps, dotted_rule, rule->rhs[j], 1-only_nots, "lookahead1"))
+            if (blocked_by_not(ps, dotted_rule, rule->rhs[j], 1-only_nots, "lookahead1"))
             {
                 break;
             }
@@ -1798,7 +1795,7 @@ static int mmin(int a, int b)
     return b;
 }
 
-static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info)
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n, const char *info)
 {
     // Some empty rules encode a purpose in their names.
     // We have +"howdy" which becomes a rule |+howdy for insertions and
@@ -1811,8 +1808,8 @@ static bool blocked_by_lookahead(YaepParseState *ps, YaepDottedRule *dotted_rule
     if (!symb) return false;
     if (!symb->is_not_operator) return false;
 
-    // The rule is a NOT lookup rule that can potentially block the completion of this empty rule if the matching lookahead exists.
-    bool is_blocked = has_lookahead(ps, symb, n);
+    // The not operator blocks if it matches the input.
+    bool is_blocked = not_operator_matches(ps, symb, n);
 
     if (ps->run.debug)
     {
@@ -1870,9 +1867,9 @@ static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
 
 /* Does the not operator symb match the input n tokens after the current token?
    While a new core is expanded the checks are recorded, see YaepNotCheck. */
-static bool has_lookahead(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n)
 {
-    bool matched = has_lookahead_in_input(ps, symb, n);
+    bool matched = not_operator_matches_input(ps, symb, n);
     if (!ps->recording_not_checks) return matched;
     for (int i = 0; i < ps->num_recorded_not_checks; i++)
     {
@@ -1899,12 +1896,12 @@ static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core)
     for (int i = 0; i < core->num_not_checks; i++)
     {
         YaepNotCheck *c = &core->not_checks[i];
-        if (has_lookahead_in_input(ps, c->symb, c->n) != c->matched) return false;
+        if (not_operator_matches_input(ps, c->symb, c->n) != c->matched) return false;
     }
     return true;
 }
 
-static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n)
 {
     ps->stats.not_checks++;
     assert(symb->repr[0]== '|');
@@ -1915,10 +1912,8 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
 
     int p = ps->tok_i+n;
 
-    // End of buffer immediately returns no lookahead match.
+    // Nothing matches at the end of the input.
     if (p >= ps->input_len) return false;
-    // The last token is $eof returs no lookahead match.
-    if (!strcmp(ps->input[p].symb->hr, "$eof")) return false;
 
     char type = symb->repr[2];
     if (type == 'S')
@@ -1929,29 +1924,28 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
         for (int i = p; i < ps->input_len && u < stop; ++i)
         {
             YaepSymbol *next = ps->input[i].symb;
-            if (!strcmp(next->hr, "$eof")) return false;
             int unc = 0;
             size_t len = 0;
             bool ok = decode_utf8(u, stop, &unc, &len);
             if (!ok)
             {
-                fprintf(stderr, "Illegal utf8 encoding in not lookahead >%s<\n", symb->repr);
+                fprintf(stderr, "Illegal utf8 encoding in not operator >%s<\n", symb->repr);
                 exit(1);
             }
             if (next->u.terminal.code != unc)
             {
-                // There is a mismatch between the lookahead and the actual content.
-                // We can stop early and report failed lookahead.
+                // There is a mismatch between the string and the input.
+                // We can stop early.
                 return false;
             }
-            // Jump to the next character in the lookahead string.
+            // Jump to the next character in the string.
             u += len;
         }
-        // All characters matched the lookahead!
+        // All characters matched!
         return true;
     }
 
-    // Charset lookahead (a class terminal), or a rule of one character or a fixed sequence.
+    // A charset (a class terminal), or a rule of one character or a fixed sequence.
     YaepSymbol *ys = symb_find_by_repr(ps, symb->repr + (type == 'N' ? 3 : 2));
     if (!ys) return false;
     return match_not_rule(ps, ys, p, 0) >= 0;
@@ -1963,7 +1957,7 @@ static bool has_lookahead_in_input(YaepParseState *ps, YaepSymbol *symb, int n)
 static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n)
 {
     if (symb->empty_p) return true;
-    if (symb->is_not_operator) return !has_lookahead(ps, symb, n);
+    if (symb->is_not_operator) return !not_operator_matches(ps, symb, n);
     if (symb->is_terminal || !symb->not_empty_p || symb->not_empty_visiting) return false;
     symb->not_empty_visiting = true;
     bool ok = false;
@@ -2021,11 +2015,7 @@ static void expand_new_set(YaepParseState *ps)
             symb = dotted_rule->rule->rhs[dotted_rule->dot_j];
             core_symb_to_predcomps = core_symb_to_predcomps_find(ps, ps->new_core, symb);
 
-            if (core_symb_to_predcomps)
-            {
-                //yaep_trace(ps, "re-using cspc%d[c%d %s]", core_symb_to_predcomps->id, ps->new_core->id, symb->hr);
-            }
-            else
+            if (core_symb_to_predcomps == NULL)
             {
                 // No vector found for this core+symb combo.
                 // Add a new vector.
@@ -2052,11 +2042,10 @@ static void expand_new_set(YaepParseState *ps)
             // The non-terminal can be empty and this is a not-yet added dotted_rule.
             if (symb->empty_p && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
-                int first = 1; //ps->new_set->id == 0 ? 0 : 1;
-                if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2a"))
+                int first = 1;
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2a"))
                 {
                     YaepDottedRule *nnnew_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
-                    //  "complete_empty_rule_gurka");
                     // Add new rule to be handled in next loop iteration.
                     yaep_trace(ps, "complete empty rule %s", dotted_rule->rule->lhs->hr);
                     set_add_dotted_rule_no_match_yet(ps, nnnew_dotted_rule, "complete empty rule");
@@ -2065,10 +2054,9 @@ static void expand_new_set(YaepParseState *ps)
             if (symb->is_not_operator && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
                 int first = ps->new_set->id == 0 ? 0 : 1;
-                if (!blocked_by_lookahead(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2b"))
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first, "lookahead2b"))
                 {
                     YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
-                    //"complete_lookahead_ok");
                     yaep_trace(ps, "complete lookahead ok");
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule, "complete lookahead ok");
                 }
@@ -2167,8 +2155,8 @@ void try_eat_token(const char *why, YaepParseState *ps, YaepStateSet *set,
     matched_length += add_matched_length;
 
     // This combo dotted_rule + matched_length did not already exist, lets add it.
-    // But first test if there is a not lookahead that blocks....
-    if (!blocked_by_lookahead(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j], 1, why))
+    // But first test if there is a not operator that blocks.
+    if (!blocked_by_not(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j], 1, why))
     {
         if (!dotted_rule_matched_length_test_and_set(ps, new_dotted_rule, matched_length))
         {
@@ -2214,7 +2202,7 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
                 if (sym->is_not_operator)
                 {
                     found_not = true;
-                    if (blocked_by_lookahead(ps, new_dotted_rule, sym, 1, "lookaheadbanan")) break;
+                    if (blocked_by_not(ps, new_dotted_rule, sym, 1, "lookaheadbanan")) break;
                 }
                 else if (sym->not_empty_p && !sym->empty_p)
                 {
@@ -2629,14 +2617,8 @@ static void print_statistics(YaepParseState *ps, bool *ambiguous_p, int table_se
                  table_collisions, table_searches);
     }
 }
-/* The following function parses input according read grammar.
-   ONE_PARSE_FLAG means build only one parse tree.  For unambiguous
-   grammar the flag does not affect the result.  D_LEVEL says what debugging information
-   to output(it works only if we compiled without defined macro
-   NO_YAEP_DEBUG_PRINT).  The function returns the error code(which
-   will be also in error_code).  The function sets up
-   *AMBIGUOUS_P if we found that the grammer is ambigous.
-   (It works even we asked only one parse tree without alternatives.) */
+
+/* Call cb with every symbol that could come next where the parse stopped. */
 void yaepExpectedSymbols(YaepParseRun *pr,
                          void (*cb)(void *data, YaepExpectedKind kind, const char *lhs, const char *symbol, int code,
                                     const int *rest, int rest_len),

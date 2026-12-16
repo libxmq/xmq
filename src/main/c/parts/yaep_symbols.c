@@ -133,11 +133,6 @@ static void free_code_pages(YaepParseState *ps, YaepSymbolStorage *symbs)
     }
 }
 
-YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id)
-{
-    return term_get(ps, term_id);
-}
-
 /* The function creates new terminal symbol and returns reference for
    it.  The symbol should be not in the tables.  The function should
    create own copy of name for the new symbol. */

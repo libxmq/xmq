@@ -1180,7 +1180,6 @@ next:
             traverse_pruned_translation(ps, child, ambiguous_p);
         }
         // FIXME Is this assert needed? What is its purpose?
-        // assert(node->val.anode.cost < 0);
         node->val.anode.cost = -node->val.anode.cost - 1;
         break;
     case YAEP_ALT:
@@ -1352,50 +1351,6 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     assert(result != NULL);
 
     return result;
-}
-
-/* Hash of translation visit node.*/
-unsigned trans_visit_node_hash(hash_table_entry_t n)
-{
-    return(size_t)((YaepTreeNodeVisit*) n)->node;
-}
-
-/* Equality of translation visit nodes.*/
-bool trans_visit_node_eq(hash_table_entry_t n1, hash_table_entry_t n2)
-{
-    return(((YaepTreeNodeVisit*) n1)->node == ((YaepTreeNodeVisit*) n2)->node);
-}
-
-/* The following function returns the positive order number of node with number NUM.*/
-int canon_node_id(int id)
-{
-    return (id < 0 ? -id-1 : id);
-}
-
-/* The following function checks presence translation visit node with
-   given NODE in the table and if it is not present in the table, the
-   function creates the translation visit node and inserts it into
-   the table.*/
-YaepTreeNodeVisit *visit_node(YaepParseState *ps, YaepTreeNode*node)
-{
-    YaepTreeNodeVisit trans_visit_node;
-    hash_table_entry_t*entry;
-
-    trans_visit_node.node = node;
-    entry = find_hash_table_entry(ps->map_node_to_visit,
-                                   &trans_visit_node, true);
-
-    if (*entry == NULL)
-    {
-        /* If it is the new node, we did not visit it yet.*/
-        trans_visit_node.num = -1 - ps->num_nodes_visits;
-        ps->num_nodes_visits++;
-        OS_TOP_ADD_MEMORY(ps->node_visits_os,
-                           &trans_visit_node, sizeof(trans_visit_node));
-       *entry =(hash_table_entry_t) OS_TOP_BEGIN(ps->node_visits_os);
-        OS_TOP_FINISH(ps->node_visits_os);
-    }
-    return(YaepTreeNodeVisit*)*entry;
 }
 
 #endif
