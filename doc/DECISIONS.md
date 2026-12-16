@@ -611,3 +611,9 @@ get `xmq:hidden`, an unnamed alternative is `xmq:_` with `xmq:position` (from 1)
 `=*` on an attribute, on a rule with a cost, or in a grammar with `%error`, is a grammar error. Other rules
 can have costs: they decide inside an alternative, and the `=*` rule costs as much as its cheapest one.
 `--ixml-all-parses` gives the same shape as `=*` for every ambiguity.
+
+## D122 2026-12-15 Splits inside one alternative of =* are an ordinary ambiguity
+
+When one alternative can split its input in several ways (`item =* x, x.`) the first split is kept and
+ixml:state="ambiguous" is set. With costs the cheapest split is kept, and the state is set only on a tie.
+Keeping every split without costs is postponed.
