@@ -42,12 +42,12 @@ try
         {
             const req = new XMLHttpRequest();
             req.open("GET", "/fs?path=" + encodeURIComponent(resolve(p)), false);
-            req.overrideMimeType("text/plain; charset=x-user-defined");
             req.send();
             if (req.status !== 200) return null;
-            const t = req.responseText;
+            // As base64, since a file with a byte order mark of UTF-16 is decoded as that.
+            const t = atob(req.responseText);
             const b = new Uint8Array(t.length);
-            for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i) & 0xff;
+            for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
             return b;
         },
         chdir: (d) => { dir = resolve(d); },

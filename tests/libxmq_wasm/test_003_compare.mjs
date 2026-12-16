@@ -400,8 +400,8 @@ async function runFirefox(firefox, indexes)
             const f = path.resolve(u.searchParams.get("path") ?? "");
             if ((f.startsWith(ROOT + path.sep) || f.startsWith(OUT + path.sep)) && fs.existsSync(f) && fs.statSync(f).isFile())
             {
-                res.setHeader("content-type", "application/octet-stream");
-                res.end(fs.readFileSync(f));
+                res.setHeader("content-type", "text/plain");
+                res.end(fs.readFileSync(f).toString("base64"));
             }
             else
             {
