@@ -831,7 +831,7 @@ and format-dateTime for English only. Another language falls back to English, wi
 prefix `[Language: en]` on a date; the calendars are AD, CE and ISO, another known one
 falls back to AD with `[Calendar: AD]`; the place argument is ignored, so a timezone has
 no name (`[ZN]` writes `+01:00`); and format-integer has the numbering sequences of the
-digit families, A a I i W w Ww, Α α ① ⑴ ⒈, others fall back to 1:
+digit families, A a I i W w Ww, Α α and the symbols in `xp3_fmt_sequences`, eg ① ⑴ ⒈ ❶ ㈠, others fall back to 1:
 
 ```
 xmq -i 'r' :select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
@@ -1079,8 +1079,10 @@ make test_excluded    # ERR: excluded build no_html (c) does not build, the same
 The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
 W3C suite are in `tests/xslt30/known_failures.txt`.
 
-- Instructions and functions that are not written give "not implemented", eg `xsl:for-each-group`, `xsl:number`,
-  `xsl:analyze-string`, `key()`, `xsl:result-document`, `xsl:try`, `xsl:map` and `xsl:use-package`.
+- Instructions and functions that are not written give "not implemented", eg `xsl:result-document`, `xsl:try`,
+  `xsl:map` and `xsl:use-package`.
+- `xsl:number` has only English words, and the sequences of `fn:format-integer`. With a predicate, a function or a
+  variable in `count` or `from` it counts all nodes before the node every time, which is quadratic for a long list.
 - A module of version 1.0 that is imported by a 3.0 stylesheet is the error XTDE0160 when it is used.
 - A local variable is evaluated at once, also when nothing uses it, so an error in it is always reported.
 - A function that is converted to a type such as `function(xs:integer) as xs:integer` is not wrapped, so a wrong argument

@@ -706,8 +706,7 @@ static const Xp3HostFunction *x30_system_function(Xslt30Compiler *c, const char 
     return NULL;
 }
 
-/** A lexical QName or Q{uri}local given as a string to a function, with code as the error. */
-static bool x30_runtime_name(Xslt30Compiler *c, const char *s, const char *default_uri, const char *code,
+bool xml_xslt30_runtime_name(Xslt30Compiler *c, const char *s, const char *default_uri, const char *code,
                              Xslt30Name *name, Xp3Error *error)
 {
     s = xml_xslt30_trim(c, s);
@@ -770,7 +769,7 @@ static const Xp3Value *x30_static_function(Xslt30Compiler *c, int kind, const Xp
     {
     case X30_F_SYSTEM_PROPERTY:
     {
-        if (!x30_runtime_name(c, s, NULL, "XTDE1390", &name, error)) return NULL;
+        if (!xml_xslt30_runtime_name(c, s, NULL, "XTDE1390", &name, error)) return NULL;
         const char *value = "";
         for (size_t i = 0; name.uri && !strcmp(name.uri, XSLT30_NS) && i < X30_NUM_PROPERTIES; i++)
         {
@@ -780,17 +779,17 @@ static const Xp3Value *x30_static_function(Xslt30Compiler *c, int kind, const Xp
         break;
     }
     case X30_F_ELEMENT_AVAILABLE:
-        if (!x30_runtime_name(c, s, c->static_st->default_ns, "XTDE1440", &name, error)) return NULL;
+        if (!xml_xslt30_runtime_name(c, s, c->static_st->default_ns, "XTDE1440", &name, error)) return NULL;
         xp3_value_add_boolean(ctx, out, name.uri && !strcmp(name.uri, XSLT30_NS) && xml_xslt30_find_element(name.local) >= 0 &&
                               strcmp(name.local, "import-schema"));
         break;
     case X30_F_TYPE_AVAILABLE:
-        if (!x30_runtime_name(c, s, c->static_st->xpath.default_element_namespace, "XTDE1428", &name, error)) return NULL;
+        if (!xml_xslt30_runtime_name(c, s, c->static_st->xpath.default_element_namespace, "XTDE1428", &name, error)) return NULL;
         xp3_value_add_boolean(ctx, out, x30_compiles(c, name, "", "", true) || x30_compiles(c, name, "element(*, ", ")", true));
         break;
     default:
     {
-        if (!x30_runtime_name(c, s, X30_FN_NS, "XTDE1400", &name, error)) return NULL;
+        if (!xml_xslt30_runtime_name(c, s, X30_FN_NS, "XTDE1400", &name, error)) return NULL;
         bool found = false;
         char arity[32];
         if (num_args > 1)

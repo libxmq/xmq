@@ -52,7 +52,42 @@ run	text_template	n=3	xsl:output(omit-xml-declaration=yes) xsl:template(match=/ 
 run	message	[<m>hi</m>] ok	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:message{m(xsl:exclude-result-prefixes='xs f e')=hi} 'ok'}
 run	terminate	[stop] XTMM9000	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:message(terminate=yes){'stop'}}
 run	assert	[] XTMM9001	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:assert(test='1=2')}
-run	not_yet	not implemented	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number}
+run	not_yet	not implemented	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:result-document}
+
+# Groups, keys, regular expressions and numbers.
+run	group_by	x:2 y:1 	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select="'x','y','x'" group-by=.){xsl:value-of(select="current-grouping-key()||':'||count(current-group())||' '")}}
+run	group_numbers	2 1	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=n as='xs:integer*'){xsl:for-each-group(select="xs:float(1.1), 1.1, 1.1e0" group-by=.){xsl:sequence(select='count(current-group())')}} xsl:value-of(select='$n')}
+run	group_adjacent	2 1 1	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=n as='xs:integer*'){xsl:for-each-group(select='1,1,2,1' group-adjacent=.){xsl:sequence(select='count(current-group())')}} xsl:value-of(select='$n')}
+run	group_adjacent_none	XTTE1100	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select='1,2' group-adjacent='()')}
+run	group_starting	[1 2][3 4 5]	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select='1 to 5' group-starting-with='.[. = 3]'){'[' xsl:value-of(select='current-group()') ']'}}
+run	group_ending	[1 2 3][4 5]	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select='1 to 5' group-ending-with='.[. = 3]'){'[' xsl:value-of(select='current-group()') ']'}}
+run	group_composite	2 1	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=n as='xs:integer*'){xsl:for-each-group(select='1,2,3' group-by='1, . = 3' composite=yes){xsl:sequence(select='count(current-group())')}} xsl:value-of(select='$n')}
+run	group_sort	2:b 1:a 	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select="'a','b','b'" group-by=.){xsl:sort(select='count(current-group())' order=descending) xsl:value-of(select="count(current-group())||':'||.||' '")}}
+run	group_collation	2	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select="'a','A'" group-by=. collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive){xsl:value-of(select='count(current-group())')}}
+run	no_group	XTDE1061	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:value-of(select='current-group()')}
+run	no_group_in_function	XTDE1071	xsl:output(omit-xml-declaration=yes) xsl:function(name=f:k){xsl:sequence(select='current-grouping-key()')} xsl:template(match=/){xsl:for-each-group(select=1 group-by=.){xsl:value-of(select='f:k()')}}
+run	no_group_in_inline	XTDE1061	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each-group(select=1 group-by=.){xsl:value-of(select='let $f := function(){current-group()} return $f()')}}
+run	analyze_string	(1/4:12)-(3/4:3)x	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:analyze-string(select="'12-3x'" regex='(\d)\d?'){xsl:matching-substring{xsl:value-of(select="'('||position()||'/'||last()||':'||.||')'")} xsl:non-matching-substring{xsl:value-of(select=.)}}}
+run	analyze_empty_match	|a|b|	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:analyze-string(select="'ab'" regex=x?){xsl:matching-substring{'|'} xsl:non-matching-substring{xsl:value-of(select=.)}}}
+run	regex_group	b[]	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:analyze-string(select="'ab'" regex='a(b)'){xsl:matching-substring{xsl:value-of(select="regex-group(1)||'['||regex-group(2)||regex-group(-1)||']'")}}}
+run	bad_regex	XTDE1140	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:analyze-string(select="'a'" regex='('){xsl:matching-substring}}
+run	bad_flags	XTDE1145	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:analyze-string(select="'a'" regex=a flags=k){xsl:matching-substring}}
+run	key	y 0	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match=a use=@n) xsl:template(match=/){xsl:value-of(select="key('k','2'), count(key('k',2))")}
+run	key_top	1 0	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match='a/text()' use=.) xsl:template(match=/){xsl:value-of(select="count(key('k','x',doc/a[1])), count(key('k','x',doc/a[2]))")}
+run	key_composite	y	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match=a use='string(@n),string(.)' composite=yes) xsl:template(match=/){xsl:value-of(select="key('k',('2','y'))")}
+run	key_pattern	[x]yz	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match=a use=@n) xsl:template(match="key('k','1')"){'[' xsl:value-of(select=.) ']'} xsl:template(match='text()'){xsl:value-of(select='normalize-space()')}
+run	key_unknown	XTDE1260	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:value-of(select="key('k','1')")}
+run	key_no_document	XTDE1270	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match=a use=.) xsl:template(match=/){xsl:variable(name=v as='element()'){b} xsl:value-of(select="$v/key('k','1')")}
+run	key_circular	XTDE0640	xsl:output(omit-xml-declaration=yes) xsl:key(name=k match=a use="key('k','1')") xsl:template(match=/){xsl:value-of(select="key('k','1')")}
+run	number	1.2.1.	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select='//a'){xsl:number(format=1.)}}
+run	number_levels	1 1.1 1.2 1.3 1.3.1 	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select='//*'){xsl:number(level=multiple count=* format='1.1 ')}}
+run	number_any	1 2 3 4 5 	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select='//*'){xsl:number(level=any count=* format='1 ')}}
+run	number_formats	(iv-D-04 iv-4)	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number(value='4,4,4' format='(i-A-01 ') xsl:number(value='4,4' format='i-1)')}
+run	number_ordinal	1,234,567th/twenty-first	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number(value=1234567 ordinal=yes grouping-separator=, grouping-size=3) '/' xsl:number(value=21 format=w ordinal=yes)}
+run	number_start_at	3.10.11	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number(value='1,1,2' start-at='3 10' format=1.1)}
+run	number_symbols	⓪①㊿/51	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select='0,1,50'){xsl:number(value=. format=①)} '/' xsl:number(value=51 format=①)}
+run	number_negative	XTDE0980	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number(value=-1)}
+run	number_no_node	XTTE0990	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select=1){xsl:number}}
 
 # Nodes and namespaces.
 run	constructors	<e x="1 2"><!--c--><?p i?></e>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:element(name=e){xsl:attribute(name=x select='1,2') xsl:comment{'c'} xsl:processing-instruction(name=p){'i'}}}

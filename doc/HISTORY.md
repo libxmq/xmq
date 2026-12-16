@@ -529,3 +529,8 @@ attributes, static variables, includes and imports. They do not run yet, `:trans
 `:transform` and `xmqCompileXslt` run stylesheets of version 2.0 and later with the new engine (`xslt30` in
 `--features`), only in C (D134). The core works: patterns, modes, variables, functions, sorting and output. Grouping,
 keys, numbering, regular expressions, maps, packages and more outputs say that they are not implemented.
+
+## 2026-12-16: grouping, keys and numbers in XSLT 3.0
+
+Stylesheets of XSLT 3.0 can use `xsl:for-each-group`, `xsl:analyze-string`, `xsl:number` and `key()` (C only). Groups and
+keys use a hash table, also with a collation. `format-integer` has more sequences of symbols, eg ❶ ㈠ ㊀.

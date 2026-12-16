@@ -8909,6 +8909,8 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/xml_xslt30_compile.c"
 #include"parts/xml_xslt30_tree.c"
 #include"parts/xml_xslt30_run.c"
+#include"parts/xml_xslt30_group.c"
+#include"parts/xml_xslt30_number.c"
 #include"parts/xml_xslt30_output.c"
 #include"parts/xml_uri.c"
 #include"parts/xml_unicode.c"

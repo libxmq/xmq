@@ -9,7 +9,8 @@
 
    The only language is English: other languages fall back to it (the date functions then
    start the result with [Language: en]). The numbering sequences are the decimal digits of
-   every Unicode digit family, A a i I w W Ww, and the sequences that start with Α α ① ⑴ ⒈.
+   every Unicode digit family, A a i I w W Ww, and the sequences that start with Α α and
+   with the symbols of xp3_fmt_sequences, eg ① ⑴ ⒈.
    The calendars are AD (the default), CE and ISO; another known designator falls back to
    AD with [Calendar: AD] first. A place is ignored and timezones have no names.
 

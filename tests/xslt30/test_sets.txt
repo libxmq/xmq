@@ -2,9 +2,11 @@
 # line, except for the cases of known_failures.txt. The other sets are about instructions that
 # are not written yet, they are run and counted only.
 accessor
+analyze-string
 apply-imports
 apply-templates
 as
+assert
 attribute
 attribute-set
 available-system-properties
@@ -16,14 +18,17 @@ bug
 built-in-templates
 call-template
 castable
+catalog
 character-map
 choose
+collations
 collection
 construct-node
 context-item
 copy-of
 core-function
 current
+current-output-uri
 data-manipulation
 date
 declared-modes
@@ -36,6 +41,7 @@ expand-text
 expression
 extension-functions
 for
+for-each-group
 format-date
 format-date-en
 format-number
@@ -50,8 +56,11 @@ import-schema
 include
 initial-function
 initial-mode
+initial-template
 json-to-xml
+key
 lre
+maps
 match
 math
 message
@@ -62,6 +71,7 @@ next-match
 node
 nodetest
 normalize-unicode
+number
 outermost
 output
 package-version
@@ -70,12 +80,14 @@ path
 position
 predicate
 regex
+regex-classes
 regex-syntax
 resolve-uri
 root
 select
 seqtor
 sequence
+shadow
 si-perform-sort
 sort
 static
@@ -87,10 +99,12 @@ template
 tunnel
 type
 type-available
+unparsed-text
 unparsed-text-lines
 use-when
 validation
 variable
 version
 whitespace
+xpath-default-namespace
 xsl-document

@@ -10665,6 +10665,7 @@ static void xp3_enter(Xp3Ctx *c, Xp3Entry *en, const Xp3Static *st, Xp3Error *er
     c->arena = &en->temp;
     c->st = st;
     c->collation = st ? st->default_collation : NULL;
+    c->closure = NULL;
 }
 
 /** Free the blocks of an arena that is no longer used, but keep one for the next evaluation. */
@@ -11015,6 +11016,11 @@ bool xp3_ctx_has_stack(const Xp3Ctx *c)
 bool xp3_ctx_dynamic_call(const Xp3Ctx *c)
 {
     return c->dynamic_call;
+}
+
+bool xp3_ctx_in_inline_function(const Xp3Ctx *c)
+{
+    return c->closure != NULL;
 }
 
 const Xp3Value *xp3_value_in_order(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
@@ -11474,6 +11480,16 @@ static bool xp3_cannot_match(const Xp3Ast *a, XMQNode *n)
     return a->kind == XA_STEP && (!xp3_on_axis(a, n) || !xp3_test_matches((Xp3Ast*)a, n));
 }
 
+bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n)
+{
+    for (size_t i = 0; i < xp3_count_alternatives(p->ast); i++)
+    {
+        const Xp3Ast *a = xp3_alternative(p->ast, i);
+        if (xp3_is_item_pattern(a) || !xp3_cannot_match(a, n)) return false;
+    }
+    return true;
+}
+
 bool xp3_pattern_match(Xp3Ctx *c, const Xp3Expr *p, size_t i, const Xp3Value *v, size_t index, bool *matches, Xp3Error *error)
 {
     Xp3Error dummy;
@@ -11643,6 +11659,194 @@ bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const X
     if (n) memcpy(order, from, n * sizeof(size_t));
     xp3_leave(c, &en);
     return true;
+}
+
+/* A table of key values. The keys are hashed so that those which are equal have the same hash. An
+   xs:decimal that is compared with an xs:float is cast to it, so with a float among the keys all
+   numbers are hashed as floats. */
+
+typedef struct
+{
+    Xp3Seq s;
+    size_t next;       // The next key in the bucket, SIZE_MAX at the end.
+    uint64_t hash;
+} Xp3TableKey;
+
+struct Xp3KeyTable
+{
+    Xp3Arena *arena;
+    const Xp3Collation *collation;
+    bool has_float;
+    Xp3TableKey *keys;
+    size_t n, cap;
+    size_t *buckets;   // As many as cap.
+};
+
+static uint64_t xp3_table_hash(Xp3Ctx *c, const Xp3KeyTable *t, Xp3Seq s)
+{
+    uint64_t h = s.n;
+    for (size_t i = 0; i < s.n; i++)
+    {
+        Xp3Item k = s.it[i];
+        uint64_t one;
+        if (xp3_is_stringlike(k.t) && t->collation)
+        {
+            size_t len = 0;
+            unsigned char *key = xp3_collation_key(t->collation, k.v.s, strlen(k.v.s), &len);
+            if (!key) xp3_raise(c, "FOCH0002", "out of memory in the collation");
+            one = xp3_hash_bytes(key, len, 14695981039346656037ULL);
+            free(key);
+        }
+        else if (xp3_is_numeric(k.t))
+        {
+            double d = xp3_numeric_value(k);
+            if (t->has_float) d = (float)d;
+            one = xp3_key_hash(xp3_double_item(XP3_DOUBLE, d));
+        }
+        else if (xp3_is_date(k.t))
+        {
+            // A date without a timezone has the implicit one.
+            int64_t secs;
+            int32_t nanos;
+            xp3_dt_timeline(&k.v.dt, c->implicit_tz, &secs, &nanos);
+            one = (uint64_t)secs * 31 + (uint64_t)nanos;
+        }
+        else one = xp3_key_hash(k);
+        h = h * 1099511628211ULL + one;
+    }
+    // The buckets are chosen by the low bits.
+    return h ^ h >> 29;
+}
+
+static void xp3_table_rehash(Xp3Ctx *c, Xp3KeyTable *t, size_t cap)
+{
+    if (cap != t->cap)
+    {
+        Xp3TableKey *keys = (Xp3TableKey*)xp3_alloc_in(c, t->arena, cap * sizeof(Xp3TableKey));
+        if (t->n) memcpy(keys, t->keys, t->n * sizeof(Xp3TableKey));
+        t->buckets = (size_t*)xp3_alloc_in(c, t->arena, cap * sizeof(size_t));
+        t->keys = keys;
+        t->cap = cap;
+    }
+    for (size_t i = 0; i < cap; i++) t->buckets[i] = SIZE_MAX;
+    for (size_t i = 0; i < t->n; i++)
+    {
+        size_t *bucket = &t->buckets[t->keys[i].hash & (cap - 1)];
+        t->keys[i].next = *bucket;
+        *bucket = i;
+    }
+}
+
+Xp3KeyTable *xp3_keys_new(Xp3Ctx *c, const char *collation, bool lasting, Xp3Error *error)
+{
+    Xp3Arena *arena = lasting ? &c->lasting : c->arena;
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    static Xp3Static no_static;
+    c->st = &no_static;
+    Xp3KeyTable *t = (Xp3KeyTable*)xp3_alloc_in(c, arena, sizeof(Xp3KeyTable));
+    memset(t, 0, sizeof(*t));
+    t->arena = arena;
+    const Xp3Collation *found = collation ? xp3_find_collation(c, collation) : NULL;
+    if (found)
+    {
+        Xp3Collation *own = (Xp3Collation*)xp3_alloc_in(c, arena, sizeof(Xp3Collation));
+        *own = *found;
+        t->collation = own;
+    }
+    xp3_table_rehash(c, t, 16);
+    xp3_leave(c, &en);
+    return t;
+}
+
+bool xp3_keys_find(Xp3Ctx *c, Xp3KeyTable *t, const Xp3Value *v, size_t first, size_t n, bool add, size_t *number, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    *number = SIZE_MAX;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    c->collation = t->collation;
+    Xp3Seq s = v->s;
+    s.it += first;
+    s.n = n;
+    for (size_t i = 0; i < n && !t->has_float; i++)
+    {
+        if (!xp3_is_numeric(s.it[i].t) || xp3_primitive(s.it[i].t) != XP3_FLOAT) continue;
+        t->has_float = true;
+        for (size_t k = 0; k < t->n; k++) t->keys[k].hash = xp3_table_hash(c, t, t->keys[k].s);
+        xp3_table_rehash(c, t, t->cap);
+    }
+    uint64_t hash = xp3_table_hash(c, t, s);
+    // With several that are equal, eg a float and two decimals, it is the first one.
+    for (size_t k = t->buckets[hash & (t->cap - 1)]; k != SIZE_MAX; k = t->keys[k].next)
+    {
+        if (t->keys[k].hash == hash && k < *number && xp3_deep_equal(c, t->keys[k].s, s)) *number = k;
+    }
+    if (*number == SIZE_MAX && add)
+    {
+        if (t->n == t->cap) xp3_table_rehash(c, t, 2 * t->cap);
+        Xp3TableKey *k = &t->keys[t->n];
+        k->s = xp3_copy_seq(c, t->arena, s);
+        k->hash = hash;
+        size_t *bucket = &t->buckets[hash & (t->cap - 1)];
+        k->next = *bucket;
+        *bucket = t->n;
+        *number = t->n++;
+    }
+    xp3_leave(c, &en);
+    return true;
+}
+
+Xp3Regex *xp3_ctx_regex(Xp3Ctx *c, const char *pattern, const char *flags, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    Xp3Regex *re = xp3_regex(c, pattern, flags);
+    xp3_leave(c, &en);
+    return re;
+}
+
+bool xp3_value_rounded(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Dec *out)
+{
+    Xp3Error error;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, &error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    Xp3Item it = v->s.it[i], d;
+    bool ok = xp3_is_numeric(it.t) || !xp3_cast_atomic(c, it, XP3_DOUBLE, &d);
+    if (ok && xp3_is_numeric(it.t)) d = it;
+    if (ok && xp3_is_decimal(d.t)) ok = xp3_dec_quantize(d.v.dec, 0, XP3_ROUND_HALF_CEILING, out) == XP3_DEC_OK;
+    else if (ok)
+    {
+        double x = xp3_numeric_value(d);
+        ok = !isnan(x) && !isinf(x) && xp3_dec_from_double(xp3_round_double(x), out) == XP3_DEC_OK;
+    }
+    xp3_leave(c, &en);
+    return ok;
 }
 
 const char *xp3_ctx_base_uri(Xp3Ctx *c, XMQNode *n, Xp3Error *error)

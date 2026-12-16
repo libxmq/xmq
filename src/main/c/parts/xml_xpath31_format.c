@@ -211,7 +211,7 @@ typedef enum
     XP3_TOK_ALPHA,     // A bijective alphabetic numbering: A, a, Α, α.
     XP3_TOK_ROMAN,     // I or i.
     XP3_TOK_WORDS,     // w, W or Ww.
-    XP3_TOK_SEQUENCE,  // Consecutive symbols for 1, 2, 3...: ① ⑴ ⒈.
+    XP3_TOK_SEQUENCE,  // Symbols for 1, 2, 3... of xp3_fmt_sequences: ① ⑴ ⒈.
     XP3_TOK_NAME,      // n, N or Nn, only for the date components.
 } Xp3FmtTokKind;
 
@@ -358,6 +358,38 @@ static void xp3_fmt_default_token(Xp3FmtToken *t, int mandatory)
     t->mandatory = mandatory;
 }
 
+/* The symbols that are numbers: the token is the one for 1, the numbers from, from + 1... up to to
+   are symbol, symbol + 1... */
+typedef struct
+{
+    uint32_t token;
+    uint64_t from, to;
+    uint32_t symbol;
+} Xp3FmtSequence;
+
+static const Xp3FmtSequence xp3_fmt_sequences[] =
+{
+    { 0x2460, 1, 20, 0x2460 }, { 0x2460, 0, 0, 0x24EA }, { 0x2460, 21, 35, 0x3251 }, { 0x2460, 36, 50, 0x32B1 }, // ①
+    { 0x2474, 1, 20, 0x2474 },                                                        // ⑴
+    { 0x2488, 1, 20, 0x2488 }, { 0x2488, 0, 0, 0x1F100 },                             // ⒈
+    { 0x24F5, 1, 10, 0x24F5 },                                                        // ⓵
+    { 0x2776, 1, 10, 0x2776 }, { 0x2776, 0, 0, 0x24FF }, { 0x2776, 11, 20, 0x24EB },  // ❶
+    { 0x2780, 1, 10, 0x2780 }, { 0x2780, 0, 0, 0x1F10B },                             // ➀
+    { 0x278A, 1, 10, 0x278A }, { 0x278A, 0, 0, 0x1F10C },                             // ➊
+    { 0x3220, 1, 10, 0x3220 },                                                        // ㈠
+    { 0x3280, 1, 10, 0x3280 },                                                        // ㊀
+    { 0x10107, 1, 10, 0x10107 },                                                      // Aegean numbers
+    { 0x102E1, 1, 10, 0x102E1 },                                                      // Coptic epact numbers
+    { 0x10E60, 1, 10, 0x10E60 },                                                      // Rumi numerals
+    { 0x11052, 1, 10, 0x11052 },                                                      // Brahmi numbers
+    { 0x111E1, 1, 10, 0x111E1 },                                                      // Sinhala archaic numbers
+    { 0x1D360, 1, 9, 0x1D360 },                                                       // Counting rods
+    { 0x1E8C7, 1, 9, 0x1E8C7 },                                                       // Mende Kikakui digits
+    { 0x1F102, 1, 9, 0x1F102 }, { 0x1F102, 0, 0, 0x1F101 },                           // 🄂
+};
+
+#define XP3_FMT_NUM_SEQUENCES (sizeof(xp3_fmt_sequences) / sizeof(xp3_fmt_sequences[0]))
+
 /** Classify a primary format token. Returns 1 when it is understood, 0 when it is not
     supported (the caller falls back) and -1 when it is an invalid decimal digit pattern. */
 static int xp3_fmt_parse_token(const uint32_t *c, size_t n, bool names, Xp3FmtToken *t)
@@ -380,6 +412,13 @@ static int xp3_fmt_parse_token(const uint32_t *c, size_t n, bool names, Xp3FmtTo
         return 1;
     }
     if (n != 1) return 0;
+    for (size_t i = 0; i < XP3_FMT_NUM_SEQUENCES; i++)
+    {
+        if (xp3_fmt_sequences[i].token != c[0]) continue;
+        t->kind = XP3_TOK_SEQUENCE;
+        t->first = c[0];
+        return 1;
+    }
     switch (c[0])
     {
     case 'A': t->kind = XP3_TOK_ALPHA; t->alphabet = xp3_fmt_latin_upper; t->alphabet_len = 26; return 1;
@@ -390,7 +429,6 @@ static int xp3_fmt_parse_token(const uint32_t *c, size_t n, bool names, Xp3FmtTo
     case 'i': t->kind = XP3_TOK_ROMAN; t->lcase = XP3_CASE_LOWER; return 1;
     case 'W': t->kind = XP3_TOK_WORDS; t->lcase = XP3_CASE_UPPER; return 1;
     case 'w': t->kind = XP3_TOK_WORDS; t->lcase = XP3_CASE_LOWER; return 1;
-    case 0x2460: case 0x2474: case 0x2488: t->kind = XP3_TOK_SEQUENCE; t->first = c[0]; return 1;
     case 'N': if (names) { t->kind = XP3_TOK_NAME; t->lcase = XP3_CASE_UPPER; return 1; } return 0;
     case 'n': if (names) { t->kind = XP3_TOK_NAME; t->lcase = XP3_CASE_LOWER; return 1; } return 0;
     }
@@ -643,19 +681,11 @@ static void xp3_fmt_put_integer(Xp3FmtBuf *b, const char *ds, const Xp3FmtToken 
         break;
     }
     case XP3_TOK_SEQUENCE:
-        if (fits && v >= 1 && v <= 20)
+        for (size_t i = 0; fits && i < XP3_FMT_NUM_SEQUENCES; i++)
         {
-            xp3_fmt_cp(b, t->first + (uint32_t)(v - 1));
-            return;
-        }
-        if (fits && t->first == 0x2460 && v >= 21 && v <= 35)
-        {
-            xp3_fmt_cp(b, 0x3251 + (uint32_t)(v - 21));
-            return;
-        }
-        if (fits && t->first == 0x2460 && v >= 36 && v <= 50)
-        {
-            xp3_fmt_cp(b, 0x32B1 + (uint32_t)(v - 36));
+            const Xp3FmtSequence *q = &xp3_fmt_sequences[i];
+            if (q->token != t->first || v < q->from || v > q->to) continue;
+            xp3_fmt_cp(b, q->symbol + (uint32_t)(v - q->from));
             return;
         }
         break;

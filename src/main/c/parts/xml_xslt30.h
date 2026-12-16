@@ -514,6 +514,10 @@ int xml_xslt30_bool(const char *s);
 bool xml_xslt30_is_ncname(const char *s, size_t n);
 /** The name of a lexical QName or Q{uri}local, an unprefixed name has no namespace. */
 Xslt30Name xml_xslt30_name(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *s);
+/** A lexical QName or Q{uri}local given as a string to a function. Returns false and fills in the
+    error with the code when it is not a name or the prefix is not declared. */
+bool xml_xslt30_runtime_name(Xslt30Compiler *c, const char *s, const char *default_uri, const char *code,
+                             Xslt30Name *name, Xp3Error *error);
 /** Whether a stylesheet must not use the namespace for the names of its declarations. */
 bool xml_xslt30_is_reserved(const char *uri);
 bool xml_xslt30_same_name(Xslt30Name a, Xslt30Name b);
@@ -633,6 +637,8 @@ typedef struct Xslt30State
     const Xslt30Arg *tunnel;
     size_t depth;              // The nesting of templates, functions and variables.
     bool no_output_uri;        // The current output URI is absent.
+    const Xp3Value *group, *group_key;   // Of xsl:for-each-group, NULL when they are absent.
+    const Xp3Value *captured;  // The strings of regex-group(0), regex-group(1)...
 } Xslt30State;
 
 struct Xslt30Run
@@ -659,6 +665,13 @@ struct Xslt30Run
     /** The calls of the functions that are remembered, by their hash. */
     struct Xslt30Call **calls;
     size_t num_calls, num_buckets;
+    struct Xslt30KeyIndex *indexes;   // The nodes of fn:key by their key values, for every document.
+    struct Xslt30Count *counts;       // The numbers of the nodes that xsl:number has numbered,
+    size_t num_counts, size_counts;   // a hash table.
+    const char *key_text;             // The last name given to fn:key,
+    const Xslt30Static *key_st;       // where it was,
+    Xslt30Name key_name;              // and what it means.
+    const Xp3Expr *string_type;       // xs:string?, when it has been used.
     const Xp3Value *result;
 };
 
@@ -666,6 +679,47 @@ struct Xslt30Run
 void *xml_xslt30_temp(Xslt30Run *r, size_t size);
 /** Raise an error at the current instruction. */
 #define XSLT30_FAIL(r, ...) xml_xslt30_raise(&(r)->c, NULL, __VA_ARGS__)
+
+/** Raise the error of the evaluator. An error from a callback keeps its position. */
+void xml_xslt30_rethrow(Xslt30Run *r, const Xp3Error *e);
+/** Evaluate the expression in the current focus. */
+const Xp3Value *xml_xslt30_eval(Xslt30Run *r, const Xp3Expr *e);
+/** The values made from here on live until xml_xslt30_leave, which gives v to the scope around. */
+void xml_xslt30_enter(Xslt30Run *r);
+const Xp3Value *xml_xslt30_leave(Xslt30Run *r, const Xp3Value *v);
+Xp3Value *xml_xslt30_new_value(Xslt30Run *r);
+/** The string of an attribute that can be a value template, absent when there is no attribute. */
+const char *xml_xslt30_avt(Xslt30Run *r, const Xslt30Instr *i, const char *name, const char *absent);
+/** The same without spaces around it. */
+const char *xml_xslt30_avt_word(Xslt30Run *r, const Xslt30Instr *i, const char *name, const char *absent);
+bool xml_xslt30_avt_bool(Xslt30Run *r, const Xslt30Instr *i, const char *name, bool absent);
+/** Start with the variables of another declaration. */
+void xml_xslt30_new_frame(Xslt30Run *r, const Xslt30Component *k);
+/** There is no current group, grouping key and captured string. */
+void xml_xslt30_no_group(Xslt30Run *r);
+/** Run the instructions, beginning with first. */
+void xml_xslt30_sequence(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o);
+/** The value of the attribute select, or the sequence of the content. */
+const Xp3Value *xml_xslt30_select_or_content(Xslt30Run *r, const Xslt30Instr *i);
+/** The sequence that the content of the instruction gives. */
+const Xp3Value *xml_xslt30_content(Xslt30Run *r, const Xslt30Instr *i);
+/** Whether the context item matches one of n alternatives of the pattern of the element at. */
+bool xml_xslt30_matches(Xslt30Run *r, const Xp3Expr *pattern, size_t first, size_t n, const Xslt30Instr *at);
+/** The attribute lang, "" when there is none. */
+const char *xml_xslt30_language(Xslt30Run *r, const Xslt30Instr *i);
+/** The collation of the attribute collation, or the default one, NULL for the codepoint collation.
+    One that is not supported is the error code. */
+const char *xml_xslt30_collation(Xslt30Run *r, const Xslt30Instr *i, const char *code);
+/** The order that the xsl:sort children give the items of the value, NULL when there are none. Item
+    i can be the first one of groups[i], else groups is NULL. */
+const size_t *xml_xslt30_sort_order(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, const Xp3Value *const *groups,
+                                    const Xp3Value *const *group_keys);
+
+void xml_xslt30_for_each_group(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_analyze_string(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+/** The nodes of fn:key below top, or in the whole document of the node when has_top is false. */
+const Xp3Value *xml_xslt30_key(Xslt30Run *r, const Xp3Value *name, const Xp3Value *value, const XMQNode *node, bool has_top);
+void xml_xslt30_number(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
 
 /** Content of the parent, or for NULL the end of the sequence. */
 Xslt30Out xml_xslt30_out(XMQNode *parent, Xp3Value *seq);
@@ -704,6 +758,8 @@ const char *xml_xslt30_join(Xslt30Run *r, const Xp3Value *v, const char *separat
 #define XML_XSLT30_TREE_MODULE
 #define XML_XSLT30_RUN_MODULE
 #define XML_XSLT30_OUTPUT_MODULE
+#define XML_XSLT30_GROUP_MODULE
+#define XML_XSLT30_NUMBER_MODULE
 #endif
 #endif
 

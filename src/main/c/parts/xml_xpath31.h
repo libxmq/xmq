@@ -304,6 +304,8 @@ bool xp3_run_boolean(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context,
 /** The number of alternatives of the pattern, a | b has two, and the default priority of one. */
 size_t xp3_pattern_size(const Xp3Expr *p);
 double xp3_pattern_priority(const Xp3Expr *p, size_t i);
+/** Whether a quick check of the last step shows that the node does not match any alternative. */
+bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n);
 /** Whether item index of the value matches the alternative i. Returns false and fills in error
     when the evaluation of a predicate fails. */
 bool xp3_pattern_match(Xp3Ctx *c, const Xp3Expr *p, size_t i, const Xp3Value *v, size_t index, bool *matches, Xp3Error *error);
@@ -345,6 +347,20 @@ typedef struct Xp3SortKey
 bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const Xp3Value *const *values, size_t n,
                      size_t *order, Xp3Error *error);
 
+/** Numbers for the key values of xsl:for-each-group and xsl:key, 0 for the first one added. Two
+    keys are the same when fn:deep-equal says so with the collation, an untyped value is a string. */
+typedef struct Xp3KeyTable Xp3KeyTable;
+/** A table that lives as long as the current scope, or as the context when lasting is set. The
+    collation is an absolute URI, NULL for the codepoint collation. */
+Xp3KeyTable *xp3_keys_new(Xp3Ctx *c, const char *collation, bool lasting, Xp3Error *error);
+/** Find the key, the n items of the atomized value from number first. Sets number to SIZE_MAX
+    when there is none, or adds it. Returns false and fills in error when it fails. */
+bool xp3_keys_find(Xp3Ctx *c, Xp3KeyTable *t, const Xp3Value *v, size_t first, size_t n, bool add, size_t *number, Xp3Error *error);
+
+/** The compiled regular expression, which lives as long as the context. Returns NULL and the
+    error FORX0001 for the flags or FORX0002 for the pattern. */
+struct Xp3Regex *xp3_ctx_regex(Xp3Ctx *c, const char *pattern, const char *flags, Xp3Error *error);
+
 /** The document that new nodes without a parent are made in, they live as long as the context
     when xp3_ctx_own has been called for them. */
 XmlDom *xp3_ctx_dom(Xp3Ctx *c);
@@ -373,6 +389,8 @@ bool xp3_ctx_has_stack(const Xp3Ctx *c);
 /** Whether the host function being called was called through a function item, the context
     item is then the one where the item was made. */
 bool xp3_ctx_dynamic_call(const Xp3Ctx *c);
+/** Whether the host function being called was called in the body of an inline function. */
+bool xp3_ctx_in_inline_function(const Xp3Ctx *c);
 /** The nodes in document order without duplicates. */
 const Xp3Value *xp3_value_in_order(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** Whether the value matches the type as it is, without a conversion. */
@@ -406,6 +424,9 @@ bool xp3_value_qname(const Xp3Value *v, size_t i, const char **uri, const char *
 /** The string value of item i, to be freed by the caller. A map, an array or a function has
     none (FOTY0014). */
 char *xp3_value_string(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Error *error);
+/** The atomic item i as a number rounded to an integer as fn:round does, false when it is not a
+    number, or not a finite one. */
+bool xp3_value_rounded(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Dec *out);
 
 #ifndef XMQ_NO_XPATH31
 #define XML_XPATH31_MODULE
