@@ -513,3 +513,8 @@ to another empty element, and crashes, hangs and false ambiguities in grammars w
 
 An expression can be compiled once and evaluated many times, with variables and functions of the program that uses it
 (D131). It is the base of the XSLT 3.0 engine, `select3` works as before.
+
+## 2026-12-16: persistent XPath 3.1 maps
+
+Maps are hash tries that share their entries (D129). 100000 `map:put` in a row take 0.2 s, before the time grew with
+the square of the number (16000 took 49 s). The entries keep the order that they were added in.

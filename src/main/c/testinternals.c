@@ -1281,6 +1281,25 @@ void test_xpath31_compiled()
     h.m = xp3_scope_leave(c, xp3_run(c, deep, NULL, &error), &error);
     check_compiled(&h, &s, NULL, "$m?i, $m?x?x?i", "xs:integer:100000 xs:integer:99998");
 
+    // Maps share their entries: 100000 changes are fast, and a changed map that leaves a scope
+    // neither copies nor changes the map that it was made from.
+    Xp3Expr *big = xp3_compile("fold-left(1 to 100000, map{}, function($a, $i) { map:put($a, $i, [$i]) })", &s, &error);
+    NAV_CHECK(xp3_scope_enter(c));
+    const Xp3Value *old_map = h.m = xp3_scope_leave(c, xp3_run(c, big, NULL, &error), &error);
+    check_compiled(&h, &s, NULL, "map:size($m), $m(1)(1), $m(100000)(1), map:keys($m)[position() = (1, 100000)]",
+                   "xs:integer:100000 xs:integer:1 xs:integer:100000 xs:integer:1 xs:integer:100000");
+    Xp3Expr *change = xp3_compile("map:remove(map:put(map:put($m, 'new', 'x'), 7, 'seven'), (1, 2))", &s, &error);
+    NAV_CHECK(xp3_scope_enter(c) && xp3_scope_enter(c));
+    v = xp3_scope_leave(c, xp3_run(c, change, NULL, &error), &error);
+    h.m = xp3_scope_leave(c, v, &error);
+    check_compiled(&h, &s, NULL, "map:size($m), $m(7), $m('new'), $m(8)(1), empty($m(1)), map:keys($m)[position() = (1, 5, last())]",
+                   "xs:integer:99999 xs:string:seven xs:string:x xs:integer:8 xs:boolean:true xs:integer:3 xs:integer:7 xs:string:new");
+    h.m = old_map;
+    check_compiled(&h, &s, NULL, "map:size($m), $m(7)(1), $m(1)(1), empty($m('new'))",
+                   "xs:integer:100000 xs:integer:7 xs:integer:1 xs:boolean:true");
+    xp3_expr_free(change);
+    xp3_expr_free(big);
+
     // The effective boolean value and the conversion to a type.
     bool b = true;
     Xp3Expr *e = xp3_compile("a = 4", &s, &error);
