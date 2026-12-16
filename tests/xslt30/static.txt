@@ -1,0 +1,161 @@
+# Stylesheets for tests/test_xslt30_static.sh: the static errors and the compiled form of the
+# XSLT 3.0 compiler. C and later Java run the same file.
+#
+#   module NAME BODY           a module that the next case can include and import
+#   param NAME EXPR            a static parameter of the next case
+#   case NAME EXPECTED BODY    EXPECTED is an error code, or ok
+#   dump NAME BODY             the compiled form follows on lines that start with >
+#
+# The fields are separated by tabs. A body is xmq, inside xsl:stylesheet with version 3.0 and
+# the namespaces xsl, xs, f and e. A body that starts with = is the whole document.
+
+# The elements and attributes.
+case	empty	ok	
+case	unknown_element	XTSE0010	xsl:temple(name=a)
+case	unknown_instruction	XTSE0010	xsl:template(name=a){xsl:iff(test=1)}
+case	missing_attribute	XTSE0010	xsl:template(name=a){xsl:if{a}}
+case	unknown_attribute	XTSE0090	xsl:template(name=a colour=red)
+case	bad_word	XTSE0020	xsl:mode(on-no-match=shallow)
+case	bad_boolean	XTSE0020	xsl:output(indent=maybe)
+case	synonyms_of_yes	ok	xsl:output(indent=1 byte-order-mark=false standalone=' omit ')
+case	bad_content	XTSE0010	xsl:template(name=a){xsl:choose{xsl:otherwise}}
+case	not_empty	XTSE0260	xsl:output{a}
+case	text_at_top	XTSE0120	'text'
+case	data_without_namespace	XTSE0130	data
+case	user_data	ok	e:data(a=1){b}
+case	reserved_name	XTSE0080	xsl:variable(name='xs:x')
+case	undeclared_prefix	XTSE0280	xsl:template(name='no:x')
+case	no_version	XTSE0010	=xsl:stylesheet(xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	bad_version	XTSE0110	=xsl:stylesheet(version=three xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	not_a_stylesheet	XTSE0150	=html{body}
+case	import_schema	XTSE1650	xsl:import-schema
+
+# A later version of XSLT.
+case	later_declaration	ok	=xsl:stylesheet(version=4.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:new(use-when='nofun()')}
+case	later_attribute	ok	=xsl:stylesheet(version=4.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:output(new=1)}
+case	later_instruction	ok	xsl:template(name=a version=4.0){xsl:new{x xsl:fallback}}
+case	later_without_fallback	XTSE0010	xsl:template(name=a version=4.0){xsl:new}
+
+# Names and scopes.
+case	undeclared_variable	XPST0008	xsl:variable(name=a select='$b')
+case	later_global	ok	xsl:variable(name=a select='$b') xsl:variable(name=b select=1)
+case	own_declaration	XPST0008	xsl:variable(name=a select='$a')
+case	unknown_function	XPST0017	xsl:variable(name=a select='f:x(1)')
+case	wrong_arity	XPST0017	xsl:variable(name=a select='f:x(1)') xsl:function(name='f:x')
+case	out_of_scope	XPST0008	xsl:template(name=a){b{xsl:variable(name=v select=1)} xsl:sequence(select='$v')}
+case	variable_of_try	XPST0008	xsl:template(name=a){xsl:try{xsl:variable(name=v select=1) xsl:catch(select='$v')}}
+case	errors_of_catch	ok	xsl:template(name=a){xsl:try(select=1){xsl:catch(select='$e:code' xmlns:e=http://www.w3.org/2005/xqt-errors)}}
+case	syntax	XPST0003	xsl:variable(name=a select='1 +')
+case	pattern_syntax	XTSE0340	xsl:template(match='a[')
+case	pattern_current_group	XTSE1060	xsl:template(match='a[current-group()]')
+case	brackets_of_template	XTSE0350	xsl:template(name=a){b(c='{1')}
+case	brackets_of_template_2	XTSE0370	xsl:template(name=a){b(c='1}')}
+
+# Declarations with the same name, and the references to them.
+case	two_templates	XTSE0660	xsl:template(name=a) xsl:template(name=a)
+case	two_functions	XTSE0770	xsl:function(name='f:a') xsl:function(name='f:a')
+case	two_arities	ok	xsl:function(name='f:a') xsl:function(name='f:a'){xsl:param(name=x)}
+case	two_variables	XTSE0630	xsl:variable(name=a) xsl:param(name=a)
+module	low	xsl:variable(name=a select=1) xsl:template(name=t)
+case	imported_variable	ok	xsl:import(href=low) xsl:variable(name=a select=2)
+module	low	xsl:variable(name=a select=1) xsl:template(name=t)
+case	included_variable	XTSE0630	xsl:include(href=low) xsl:variable(name=a select=2)
+case	no_template	XTSE0650	xsl:template(name=a){xsl:call-template(name=b)}
+case	no_parameter	XTSE0680	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x)}}
+case	required_parameter	XTSE0690	xsl:template(name=a){xsl:param(name=x required=yes) xsl:call-template(name=a)}
+case	attribute_set	XTSE0710	xsl:template(name=a){b(xsl:use-attribute-sets=s)}
+case	attribute_set_itself	XTSE0720	xsl:attribute-set(name=a use-attribute-sets=b) xsl:attribute-set(name=b use-attribute-sets=a)
+case	output_conflict	XTSE1560	xsl:output(indent=yes) xsl:output(indent=no)
+case	output_same	ok	xsl:output(indent=yes) xsl:output(indent=1)
+case	decimal_format	XTSE1300	xsl:decimal-format(decimal-separator=,)
+case	strip_and_preserve	XTSE0270	xsl:strip-space(elements='a b') xsl:preserve-space(elements='b')
+
+# The rules of single instructions.
+case	select_and_content	XTSE0620	xsl:variable(name=a select=1){b}
+case	two_groupings	XTSE1080	xsl:template(name=a){xsl:for-each-group(select=1 group-by=1 group-adjacent=1)}
+case	function_default	XTSE0760	xsl:function(name='f:a'){xsl:param(name=x select=1)}
+case	iterate_tail	XTSE3120	xsl:template(name=a){xsl:iterate(select=1){xsl:break xsl:text}}
+case	iterate_in_if	ok	xsl:template(name=a){xsl:iterate(select=1){xsl:if(test=1){xsl:break}}}
+case	iterate_parameter	XTSE3130	xsl:template(name=a){xsl:iterate(select=1){xsl:next-iteration{xsl:with-param(name=x)}}}
+case	on_empty_last	XTSE0010	xsl:template(name=a){b{xsl:on-empty(select=1)c}}
+
+# use-when, shadow attributes, static variables and modules.
+case	use_when	ok	xsl:temple(use-when='false()')
+case	use_when_error	XPST0008	xsl:output(use-when='$a')
+case	use_when_property	ok	xsl:temple(use-when="system-property('xsl:is-schema-aware') = 'yes'")
+case	use_when_available	ok	xsl:temple(use-when="function-available('current') or not(element-available('xsl:if')) or not(function-available('math:pi'))" xmlns:math=http://www.w3.org/2005/xpath-functions/math) xsl:variable(name=a select="f:x(1)" use-when="type-available('xs:nothing')")
+case	static_forwards	XPST0008	xsl:output(use-when='$a') xsl:variable(name=a static=yes select='true()')
+case	static_variable	ok	xsl:variable(name=a static=yes select='false()') xsl:temple(use-when='$a')
+case	static_empty	XTSE0010	xsl:variable(name=a static=yes)
+case	static_required	XTDE0050	xsl:param(name=a static=yes required=yes)
+param	a	1 +
+case	static_syntax	XPST0003	xsl:param(name=a static=yes)
+param	a	false()
+case	static_param	ok	xsl:param(name=a static=yes select='true()') xsl:temple(use-when='$a')
+case	static_type	XTTE0570	xsl:variable(name=a static=yes as='xs:integer' select="'x'")
+case	shadow	ok	xsl:variable(name=a static=yes select="'no'") xsl:output(indent=maybe _indent='{$a}')
+case	shadow_bad	XTSE0020	xsl:output(_indent="{'may'}{'be'}")
+case	no_module	XTSE0165	xsl:include(href=nothing)
+module	low	xsl:include(href=low)
+case	includes_itself	XTSE0180	xsl:include(href=low)
+module	low	xsl:variable(name=a static=yes select=1)
+case	static_inconsistent	XTSE3450	xsl:import(href=low) xsl:variable(name=a static=yes select=2)
+
+# The compiled form.
+dump	variables	xsl:variable(name=g select='$h') xsl:variable(name=h select=1) xsl:function(name='f:a' as='xs:string'){xsl:param(name=x as='xs:integer') xsl:variable(name=y select='$x') xsl:sequence(select='$x, $y, $g')}
+> precedence 1 slots 0
+>   xsl:variable name=g select="$h"
+> precedence 1 slots 0
+>   xsl:variable name=h select="1"
+> precedence 1 slots 2
+>   xsl:function name={http://f}a as="xs:string"
+>     xsl:param name=x as="xs:integer" slot 0
+>     xsl:variable name=y select="$x" slot 1
+>     xsl:sequence select="$x, $y, $g"
+module	low	xsl:template(name=t) xsl:template(name=u)
+dump	precedence	xsl:import(href=low) xsl:template(name=t) xsl:output(indent=yes)
+> precedence 2 slots 0
+>   xsl:import href="low"
+> precedence 1 slots 0 overridden
+>   xsl:template name=t
+> precedence 1 slots 0
+>   xsl:template name=u
+> precedence 2 slots 0
+>   xsl:template name=t
+> precedence 2 slots 0
+>   xsl:output indent="yes"
+> merged  indent="yes"
+dump	templates	xsl:template(match=a mode='m #default' expand-text=yes){b(c='x{1}y{2}' d='{{}}'){'one {1 (: } :)} and {"}"}'} xsl:text{' x '}}
+> precedence 1 slots 0
+>   xsl:template match="a" mode=m,#unnamed
+>     element b c=[x][expr][y][expr] d="{}" xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:e=http://e
+>       text [one ][expr][ and ][expr]
+>     xsl:text " x "
+dump	namespaces	xsl:template(name=a xmlns=http://d){b(xsl:exclude-result-prefixes='f e xs')}
+> precedence 1 slots 0
+>   xsl:template name=a
+>     element {http://d}b xmlns:=http://d
+dump	alias	xsl:namespace-alias(stylesheet-prefix=f result-prefix=xsl) xsl:template(name=a){ f:b(f:c=1 xsl:exclude-result-prefixes='e xs')}
+> precedence 1 slots 0
+>   xsl:namespace-alias stylesheet-prefix="f" result-prefix="xsl"
+> precedence 1 slots 0
+>   xsl:template name=a
+>     element xsl:{http://www.w3.org/1999/XSL/Transform}b xsl:c="1" xmlns:xsl=http://www.w3.org/1999/XSL/Transform
+dump	merged_output	xsl:output(name=o indent=yes cdata-section-elements=a) xsl:output(name=o method=xml cdata-section-elements='b f:c')
+> precedence 1 slots 0
+>   xsl:output name=o indent="yes" cdata-section-elements=a
+> precedence 1 slots 0
+>   xsl:output name=o method="xml" cdata-section-elements=b,{http://f}c
+> merged o indent="yes" cdata-section-elements=a,b,{http://f}c method="xml"
+dump	simplified	=html(xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){p{xsl:value-of(select=1)}}
+> precedence 1 slots 0
+>   xsl:template match="/"
+>     element html
+>       element p
+>         xsl:value-of select="1"
+dump	space	xsl:template(name=a){'  ' xsl:param(name=x) '  ' b xsl:text{'  '}}
+> precedence 1 slots 1
+>   xsl:template name=a
+>     xsl:param name=x slot 0
+>     element b xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:e=http://e
+>     xsl:text "  "

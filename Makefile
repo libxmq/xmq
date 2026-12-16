@@ -722,6 +722,7 @@ else
 	@echo "SKIP: libxml2 suite, libxslt suite and fuzz regressions (they compile the library, not run in a copy)"
 endif
 	@for x in $(TESTDIRS); do ./tests/test_regex_xsd.sh $${x}release $${x}release/test_output/regex_xsd || exit 1 ; done
+	@for x in $(TESTDIRS); do ./tests/test_xslt30_static.sh $${x}release $${x}release/test_output/xslt30_static || exit 1 ; done
 	@$(MAKE) --no-print-directory test_xmq_grammar
 	@$(MAKE) --no-print-directory test_examples
 endif

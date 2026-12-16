@@ -8,14 +8,16 @@
    Each case runs in its own process with a time limit, so a crash or a hang is one line
    of the output and the other cases go on.
 
-   There is no XSLT 3.0 engine yet. A stylesheet with version 1.0 or 1.1 is run with the
-   XSLT 1.0 engine through the public api, the others are written as notimpl, and so are the
-   ways to start a transform that XSLT 1.0 does not have. */
+   The XSLT 3.0 engine (xml_xslt30.h) can only compile a stylesheet yet, so a static error is
+   written, and a stylesheet without one is notimpl. A stylesheet with version 1.0 or 1.1 is
+   run with the XSLT 1.0 engine through the public api, the ways to start a transform that
+   XSLT 1.0 does not have are notimpl. */
 
 #include"xmq.h"
 #include"parts/xmq_internals.h"
 #include"parts/xml_dom.h"
 #include"parts/xml_xpath31.h"
+#include"parts/xml_xslt30.h"
 
 #include<dirent.h>
 #include<poll.h>
@@ -129,6 +131,42 @@ static char *tree_as_xml(XMQDoc *doc)
     return s;
 }
 
+/** Compile a stylesheet of version 2.0 or 3.0. */
+static void compile30(const Job *j, XMQDoc *xsl, FILE *out)
+{
+    Xslt30Settings settings;
+    memset(&settings, 0, sizeof(settings));
+    Xslt30StaticParam *params = (Xslt30StaticParam*)calloc(j->n + 1, sizeof(Xslt30StaticParam));
+    for (size_t i = 0; i < j->n; i++)
+    {
+        char **f = j->lines[i].f;
+        if (strcmp(f[0], "static") || !f[1] || !f[2]) continue;
+        Xslt30StaticParam *p = &params[settings.num_static_params++];
+        p->local = f[1];
+        p->select = f[2];
+        char *close = strncmp(f[1], "Q{", 2) ? NULL : strchr(f[1], '}');
+        if (!close) continue;
+        *close = 0;
+        p->uri = f[1] + 2;
+        p->local = close + 1;
+    }
+    settings.static_params = params;
+    // The relative uris of the stylesheet are resolved with its path.
+    xml_dom_set_url(xmq_get_dom(xsl), first(j, "stylesheet"));
+    Xslt30Error error;
+    Xslt30Stylesheet *s = xml_xslt30_compile(xmq_get_dom(xsl), &settings, &error);
+    if (s) out_line(out, "notimpl", "run", NULL);
+    else if (error.not_implemented) out_line(out, "notimpl", error.message, NULL);
+    else
+    {
+        char msg[1200];
+        snprintf(msg, sizeof(msg), "%s:%d: %s", error.uri, error.line, error.message);
+        out_line(out, "error", error.code, msg);
+    }
+    xml_xslt30_free(s);
+    free(params);
+}
+
 /** Run the job in this process. */
 static void run_job(const Job *j, FILE *out)
 {
@@ -152,9 +190,7 @@ static void run_job(const Job *j, FILE *out)
         char *version = a ? xml_node_string_value(xml_attr_node(a)) : NULL;
         if (!version || strncmp(version, "1.", 2))
         {
-            char msg[128];
-            snprintf(msg, sizeof(msg), "xslt version %.20s", version ? version : "missing");
-            out_line(out, "notimpl", msg, NULL);
+            compile30(j, xsl, out);
             return;
         }
         free(version);

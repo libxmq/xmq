@@ -7,7 +7,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | Command | What it covers | Time |
 |---|---|---|
 | `make -j8` | C library, `xmq`, `testinternals` | ~1 min |
-| `make test` | C tests (format, backforth, ixml, yaml, json, cmd, error...), the libxml2 and libxslt suites (`tests/libxml2_suite`, `tests/libxslt_suite`, built with ASan), the fuzz regressions (`tests/test_fuzz_regressions.sh`), then `test_xmq_grammar` | a few min |
+| `make test` | C tests (format, backforth, ixml, yaml, json, cmd, error...), the libxml2 and libxslt suites (`tests/libxml2_suite`, `tests/libxslt_suite`, built with ASan), the fuzz regressions (`tests/test_fuzz_regressions.sh`), the static errors of the XSLT 3.0 compiler (`tests/test_xslt30_static.sh`), then `test_xmq_grammar` | a few min |
 | `make test RUN=name` | the same (also `testd` and `testa`, and with `FILTER`) in `build/name` with a copy of `tests/` and the built binaries, so you can edit and build meanwhile. The report is `build/name/run.log`. `library/`, `src/` and the other directories are links to the source tree, and the tests that compile the library are skipped: the dist example, the libxml2 and libxslt suites and the fuzz regressions | ~2 min |
 | `make testj` | Java `TestInternals` plus the jar tests | a few min |
 | `make xmqj` | `build/xmqj` (Java CLI and generators) | ~1 min |

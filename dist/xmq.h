@@ -52,7 +52,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // #define XMQ_NO_IXML          No ixml (the yaep engine, ixml grammars, xmqParseBufferWithIXML...).
 // #define XMQ_NO_HTML          No html parsing and printing (also not the xslt html output method),
 //                              htmq and render-html are xmq and are not affected.
-// #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3).
+// #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3), nor XSLT 3.0.
+// #define XMQ_NO_XSLT30        No XSLT 3.0 (the compiler of stylesheets, they do not run yet).
 
 // The functions that create something or parse return an XMQStatus that must be checked, the
 // compiler warns when it is dropped. The result is given through an out-parameter, see doc/C_API.md.

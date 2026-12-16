@@ -669,3 +669,9 @@ the transform (D129), so that recursive functions do not fill it. A function kee
 
 `IXMLGenerateJava` gets the run-time prediction that the C parser has (D78), `xpath31.ixml` and its tree do not change.
 The interpreter `IXMLAnalyzer` already gives the same trees as C for all 30823 expressions of the QT3 suite.
+
+## D133 2026-12-16 The compiled form of an XSLT 3.0 stylesheet
+
+A table (`XSLT30_ELEMENTS`) has the attributes and the content of every element, so the checks and later the Java port
+share it. The compiler stops at the first static error. Where the W3C suite differs from the specification the suite
+wins, eg `use-accumulators` with `for-each-item`. `tests/xslt30/static.txt` has the cases for both languages.

@@ -32,12 +32,19 @@ do_part() {
     PART_UC=$(echo "$1" | tr a-z A-Z)
 
     echo "// PART H ${PART_UC} ////////////////////////////////////////" > "${ROOT}/parts_${PART}_h"
-    $SED -n "/define ${PART_UC}_H/,/endif \/\/ ${PART_UC}_H/p" "${PARTS}/${PART}.h" | $SED -e '1d' -e '$d' >> "${ROOT}/parts_${PART}_h"
+    # A part can lack a header, or be only a header, eg xml_xslt30.h that several parts share.
+    if [ -f "${PARTS}/${PART}.h" ]
+    then
+        $SED -n "/define ${PART_UC}_H/,/endif \/\/ ${PART_UC}_H/p" "${PARTS}/${PART}.h" | $SED -e '1d' -e '$d' >> "${ROOT}/parts_${PART}_h"
+    fi
     $SED -e "/\/${PART}\.h\"/{" -e "r ${ROOT}/parts_${PART}_h" -e 'd' -e '}' "${ROOT}/xmq-in-progress" > "${ROOT}/tmp"
 
     echo "// PART C ${PART_UC}_C ////////////////////////////////////////" > ${ROOT}/parts_${PART}_c
     echo >> ${ROOT}/parts_${PART}_c
-    $SED -n "/ifdef ${PART_UC}_MODULE/,/endif \/\/ ${PART_UC}_MODULE/p" ${PARTS}/${PART}.c >> ${ROOT}/parts_${PART}_c
+    if [ -f "${PARTS}/${PART}.c" ]
+    then
+        $SED -n "/ifdef ${PART_UC}_MODULE/,/endif \/\/ ${PART_UC}_MODULE/p" ${PARTS}/${PART}.c >> ${ROOT}/parts_${PART}_c
+    fi
     echo >> ${ROOT}/parts_${PART}_c
     $SED -e "/\/${PART}\.c/{" -e "r ${ROOT}/parts_${PART}_c" -e 'd' -e '}' ${ROOT}/tmp > ${ROOT}/xmq-in-progress
 }
@@ -153,6 +160,10 @@ do_part xml_xpath31_format
 do_part xml_xpath31_json
 do_part xml_xpath31_serialize
 do_part xml_xpath31
+do_part xml_xslt30
+do_part xml_xslt30_elements
+do_part xml_xslt30_module
+do_part xml_xslt30_compile
 do_part xml_uri
 do_part xml_unicode
 do_part xml_regexp

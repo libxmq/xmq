@@ -137,7 +137,7 @@ struct Xp3Names;
 
 /** Zero the settings with memset before filling in the parts that are used. A compiled
     expression uses the namespaces, the decimal formats, the base URI, the collations, the
-    default element namespace and the names. A context uses the resources, the documents and
+    default element namespace, no_predeclared and the names. A context uses the resources, the documents and
     the collections. Only xp3_evaluate uses the variables and maps_as_elements. */
 typedef struct Xp3Settings
 {
@@ -182,6 +182,8 @@ typedef struct Xp3Settings
         namespace. Unprefixed element names (not attribute names) and type names, and
         unprefixed strings cast to xs:QName, are in it. */
     const char *default_element_namespace;
+    /** Only the prefix xml is predeclared, as in a stylesheet. */
+    bool no_predeclared;
     /** The variables and functions of the host, NULL for none, not used by xp3_evaluate. */
     const struct Xp3Names *names;
 } Xp3Settings;

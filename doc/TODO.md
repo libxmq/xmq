@@ -1032,3 +1032,44 @@ option on the command line and a setting in the C api. Count the nodes of the pa
 a loop with many rules can also make that large. The default must be well above real use: a 7.5 MB C source
 (`dist/xmq.c` preprocessed) with `c.ixml` gives tens of millions of tree nodes. A limit relative to the
 length of the input, with a minimum, may fit better than a fixed number. Do the same in the Java Earley parser.
+
+## The xmq parser does not record line numbers
+
+Nodes from xml and html have the line they came from, nodes from xmq have 0. Errors of xslt, xslq and xsd files
+written in xmq therefore name the file but not the line, and `xmqGetLine` gives 0:
+
+```sh
+printf 'xsl:stylesheet(version=1.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)\n{\n  xsl:foo\n}' > a.xslq
+printf '<a/>' > a.xml
+xmq a.xml :transform a.xslq    # compilation error: file a.xslq element foo, an .xslt file has line 3
+```
+
+The line is stored in the node: `int line` in `xml_dom.c`, 0 is unknown. The xml parser sets it with
+`xml_node_set_line` when it makes a node (`xml_parser.c`), and the html parser for its elements. The xslt 1.0 engine,
+the XSLT 3.0 compiler and the xsd validator read it with `xml_node_line` for their messages.
+
+The xmq parser knows the line (`state->line`) where it makes the nodes (`create_node`, `create_quote`... in `xmq.c`)
+but never stores it. Call `xml_node_set_line` there, and do the same in Java (`line_` in `XmlNode`). The expected
+messages of some tests may change.
+
+An element from xml has the line where its start tag ends, like in libxml2, not where it begins. Attributes have no
+line of their own and no node has a column, so an error in an attribute is reported at the line of its element.
+
+## XSLT 3.0 stylesheets with external entities
+
+The xml parser never loads external entities, so an included part is missing in the stylesheet. The cases
+`use-when-0136` and `include-0101` of the W3C suite need it:
+
+```xml
+<!DOCTYPE xsl:stylesheet [ <!ENTITY child SYSTEM "child.ent"> ]>
+```
+
+## The library does not link with XMQ_NO_HTML or XMQ_NO_JSON alone
+
+The serialization of XPath 3.1 results in `xml_xpath31.c` uses functions of the excluded parts:
+`xp3_ser_is_inline` and `xp3_ser_attributes` need `xml_html_element` and `xml_html_is_boolean_attr`,
+`xp3_result_json_item` needs `json_is_number` and `json_is_keyword`. It links when XPath 3.1 is excluded too.
+
+```sh
+make test_excluded    # ERR: excluded build no_html (c) does not build, the same for no_json
+```

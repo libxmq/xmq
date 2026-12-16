@@ -518,3 +518,8 @@ An expression can be compiled once and evaluated many times, with variables and 
 
 Maps are hash tries that share their entries (D129). 100000 `map:put` in a row take 0.2 s, before the time grew with
 the square of the number (16000 took 49 s). The entries keep the order that they were added in.
+
+## 2026-12-16: the XSLT 3.0 compiler
+
+Stylesheets of version 2.0 and 3.0 can be compiled (`xml_xslt30_*`, D133), with static errors, `use-when`, shadow
+attributes, static variables, includes and imports. They do not run yet, `:transform` still uses the 1.0 engine.

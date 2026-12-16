@@ -1,0 +1,270 @@
+/* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
+
+/* Run the cases of static.txt, which describes its format, with the XSLT 3.0 compiler. Prints
+   the cases that fail, and with --update the file with the dumps that came out.
+
+     xslt30_static [--update] static.txt */
+
+#include"xmq.h"
+#include"parts/xmq_internals.h"
+#include"parts/xml_dom.h"
+#include"parts/xml_xslt30.h"
+
+#include<stdio.h>
+#include<stdlib.h>
+#include<string.h>
+
+#ifndef XML_XSLT30_MODULE
+
+int main(void)
+{
+    printf("SKIP: xslt30 static (excluded from the build)\n");
+    return 0;
+}
+
+#else
+
+#define MAX_MODULES 8
+
+typedef struct
+{
+    char *name, *body;
+} Module;
+
+static Module modules_[MAX_MODULES];
+static size_t num_modules_;
+static Xslt30StaticParam params_[MAX_MODULES];
+static size_t num_params_;
+
+/** The document of a body, see static.txt. */
+static XmlDom *parse(const char *body, const char *uri)
+{
+    static const char start[] = "xsl:stylesheet(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform "
+        "xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:e=http://e) {\n";
+    size_t n = strlen(body) + sizeof(start) + 8;
+    char *text = (char*)malloc(n);
+    if (*body == '=') snprintf(text, n, "%s", body + 1);
+    else snprintf(text, n, "%s%s\n}", start, body);
+    XMQDoc *doc = NULL;
+    XmlDom *dom = NULL;
+    if (xmqNewDoc(&doc) != XMQ_OK) exit(2);
+    if (xmqParseBufferWithType(doc, text, NULL, NULL, XMQ_CONTENT_XMQ, XMQ_FLAG_TRIM_NONE) == XMQ_OK)
+    {
+        dom = xmq_get_dom(doc);
+        xmq_set_dom(doc, NULL);
+        xml_dom_set_url(dom, uri);
+    }
+    else fprintf(stderr, "ERR: %s\n%s\n", text, xmqDocError(doc));
+    xmqFreeDoc(doc);
+    free(text);
+    return dom;
+}
+
+static XmlDom *load(void *user_data, const char *uri)
+{
+    (void)user_data;
+    const char *name = strrchr(uri, '/');
+    for (size_t i = 0; name && i < num_modules_; i++) if (!strcmp(modules_[i].name, name + 1)) return parse(modules_[i].body, uri);
+    return NULL;
+}
+
+// The dump ///////////////////////////////////////////////////////////////////////////////
+
+static void dump_name(FILE *f, Xslt30Name n)
+{
+    if (n.uri) fprintf(f, "{%s}", n.uri);
+    fprintf(f, "%s", n.local ? n.local : "");
+}
+
+static void dump_parts(FILE *f, const Xslt30Part *parts, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+    {
+        if (parts[i].expr) fprintf(f, "[expr]");
+        else fprintf(f, "[%s]", parts[i].text);
+    }
+}
+
+static void dump_attrs(FILE *f, const Xslt30Attr *a)
+{
+    for (; a; a = a->next)
+    {
+        fprintf(f, " %s=", a->name);
+        if (a->num_names)
+        {
+            for (size_t i = 0; i < a->num_names; i++)
+            {
+                if (i) fprintf(f, ",");
+                dump_name(f, a->names[i]);
+            }
+        }
+        else if (a->parts) dump_parts(f, a->parts, a->num_parts);
+        else fprintf(f, "\"%s\"", a->text);
+    }
+}
+
+static void dump_instr(FILE *f, const Xslt30Instr *i, int depth)
+{
+    fprintf(f, ">%*s", depth * 2 + 1, "");
+    if (i->op == XSLT30_LITERAL_TEXT) fprintf(f, "text");
+    else if (i->op == XSLT30_UNKNOWN) fprintf(f, "unknown");
+    else if (i->op != XSLT30_LITERAL_ELEMENT) fprintf(f, "xsl:%s", xml_xslt30_element(i->op)->name);
+    else
+    {
+        fprintf(f, "element %s%s", i->prefix, *i->prefix ? ":" : "");
+        dump_name(f, i->name);
+    }
+    dump_attrs(f, i->attrs);
+    for (size_t n = 0; n < i->num_namespaces; n++) fprintf(f, " xmlns:%s=%s", i->namespaces[n].prefix, i->namespaces[n].uri);
+    if (i->parts)
+    {
+        fprintf(f, " ");
+        dump_parts(f, i->parts, i->num_parts);
+    }
+    else if (i->text) fprintf(f, " \"%s\"", i->text);
+    if (i->parent && (i->op == XSLT30_VARIABLE || i->op == XSLT30_PARAM)) fprintf(f, " slot %zu", i->slot);
+    fprintf(f, "\n");
+    for (const Xslt30Instr *n = i->first; n; n = n->next) dump_instr(f, n, depth + 1);
+}
+
+static void dump(FILE *f, const Xslt30Stylesheet *s)
+{
+    for (const Xslt30Component *c = s->first; c; c = c->next)
+    {
+        if (c->decl->op == XSLT30_STYLESHEET) continue;
+        fprintf(f, "> precedence %d slots %zu%s\n", c->precedence, c->num_slots, c->overridden ? " overridden" : "");
+        dump_instr(f, c->decl, 1);
+    }
+    for (const Xslt30Merged *m = s->merged; m; m = m->next)
+    {
+        fprintf(f, "> merged ");
+        dump_name(f, m->name);
+        dump_attrs(f, m->attrs);
+        fprintf(f, "\n");
+    }
+}
+
+// The cases //////////////////////////////////////////////////////////////////////////////
+
+static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
+{
+    Xslt30Settings settings;
+    memset(&settings, 0, sizeof(settings));
+    settings.loader = load;
+    settings.static_params = params_;
+    settings.num_static_params = num_params_;
+    XmlDom *dom = parse(body, "file:///test/main");
+    if (!dom) exit(2);
+    Xslt30Stylesheet *s = xml_xslt30_compile(dom, &settings, error);
+    xml_dom_free(dom);
+    for (size_t i = 0; i < num_modules_; i++)
+    {
+        free(modules_[i].name);
+        free(modules_[i].body);
+    }
+    for (size_t i = 0; i < num_params_; i++)
+    {
+        free((char*)params_[i].local);
+        free((char*)params_[i].select);
+    }
+    num_modules_ = num_params_ = 0;
+    return s;
+}
+
+int main(int argc, char **argv)
+{
+    bool update = argc > 2 && !strcmp(argv[1], "--update");
+    FILE *in = argc > 1 ? fopen(argv[argc-1], "r") : NULL;
+    if (!in)
+    {
+        fprintf(stderr, "Usage: xslt30_static [--update] static.txt\n");
+        return 2;
+    }
+    char *line = NULL, *expected = NULL, *got = NULL, *name = NULL;
+    size_t cap = 0, expected_size = 0, got_size = 0, passed = 0, failed = 0;
+    FILE *want = NULL;
+    for (;;)
+    {
+        ssize_t len = getline(&line, &cap, in);
+        if (want && (len <= 0 || *line != '>'))
+        {
+            // The end of a dump.
+            fclose(want);
+            want = NULL;
+            if (!strcmp(expected, got)) passed++;
+            else
+            {
+                failed++;
+                if (!update) printf("ERR: dump %s, expected:\n%sgot:\n%s", name, expected, got);
+            }
+            if (update) printf("%s", got);
+            free(expected);
+            free(got);
+            free(name);
+            expected = got = name = NULL;
+        }
+        if (len <= 0) break;
+        if (*line == '>')
+        {
+            if (want) fputs(line, want);
+            continue;
+        }
+        if (update) printf("%s", line);
+        if (line[len-1] == '\n') line[len-1] = 0;
+        char *f[4] = { line, NULL, NULL, NULL };
+        for (int i = 1; i < 4 && f[i-1]; i++)
+        {
+            f[i] = strchr(f[i-1], '\t');
+            if (f[i]) *f[i]++ = 0;
+        }
+        if (!*line || *line == '#') continue;
+        if (!strcmp(f[0], "module") && f[2] && num_modules_ < MAX_MODULES)
+        {
+            modules_[num_modules_].name = strdup(f[1]);
+            modules_[num_modules_++].body = strdup(f[2]);
+        }
+        else if (!strcmp(f[0], "param") && f[2] && num_params_ < MAX_MODULES)
+        {
+            params_[num_params_].local = strdup(f[1]);
+            params_[num_params_++].select = strdup(f[2]);
+        }
+        else if (!strcmp(f[0], "case") && f[3])
+        {
+            Xslt30Error error;
+            Xslt30Stylesheet *s = compile(f[3], &error);
+            const char *code = s ? "ok" : error.code;
+            if (!strcmp(code, f[2])) passed++;
+            else
+            {
+                failed++;
+                if (!update) printf("ERR: %s, expected %s got %s %s:%d %s\n", f[1], f[2], code, error.uri, error.line, error.message);
+            }
+            xml_xslt30_free(s);
+        }
+        else if (!strcmp(f[0], "dump") && f[2])
+        {
+            Xslt30Error error;
+            Xslt30Stylesheet *s = compile(f[2], &error);
+            FILE *g = open_memstream(&got, &got_size);
+            if (s) dump(g, s);
+            else fprintf(g, "> %s %s\n", error.code, error.message);
+            fclose(g);
+            xml_xslt30_free(s);
+            name = strdup(f[1]);
+            want = open_memstream(&expected, &expected_size);
+        }
+        else
+        {
+            fprintf(stderr, "ERR: cannot read the line %s\n", line);
+            return 2;
+        }
+    }
+    free(line);
+    fclose(in);
+    if (update) return 0;
+    if (failed) printf("XSLT 3.0 static cases passed: %zu failed: %zu\n", passed, failed);
+    else printf("OK: xslt30 static (%zu)\n", passed);
+    return failed ? 1 : 0;
+}
+
+#endif

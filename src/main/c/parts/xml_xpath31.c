@@ -549,6 +549,8 @@ typedef struct Xp3Static
     size_t num_collation_aliases;
     // The default element/type namespace, NULL for no namespace.
     const char *default_element_namespace;
+    // Only xml is predeclared.
+    bool no_predeclared;
     // The variables and functions of the host, NULL for none.
     const Xp3Names *names;
 } Xp3Static;
@@ -1523,6 +1525,12 @@ static bool xp3_parse_base64(Xp3Ctx *c, const char *s, Xp3Binary *out)
     return true;
 }
 
+/** The number of prefixes that are predeclared, xml is the first. */
+static size_t xp3_num_predeclared(Xp3Ctx *c)
+{
+    return c->st->no_predeclared ? 1 : sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]);
+}
+
 /** The namespace of a prefix, NULL when it is not declared. */
 static const char *xp3_find_prefix(Xp3Ctx *c, const char *prefix)
 {
@@ -1530,7 +1538,7 @@ static const char *xp3_find_prefix(Xp3Ctx *c, const char *prefix)
     {
         if (!strcmp(c->st->namespaces[i].prefix, prefix)) return c->st->namespaces[i].uri;
     }
-    for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
+    for (size_t i = 0; i < xp3_num_predeclared(c); i++)
     {
         if (!strcmp(xp3_predeclared[i].prefix, prefix)) return xp3_predeclared[i].uri;
     }
@@ -1858,7 +1866,7 @@ static const char *xp3_lookup_prefix(Xp3Ctx *c, const char *prefix)
     {
         if (!strcmp(c->st->namespaces[i].prefix, prefix)) return c->st->namespaces[i].uri;
     }
-    for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
+    for (size_t i = 0; i < xp3_num_predeclared(c); i++)
     {
         if (!strcmp(xp3_predeclared[i].prefix, prefix)) return xp3_predeclared[i].uri;
     }
@@ -7494,7 +7502,7 @@ static bool xp3_resolve_runtime_qname(Xp3Ctx *c, const char *s, const char **uri
             return true;
         }
     }
-    for (size_t i = 0; i < sizeof(xp3_predeclared) / sizeof(xp3_predeclared[0]); i++)
+    for (size_t i = 0; i < xp3_num_predeclared(c); i++)
     {
         if (!strcmp(xp3_predeclared[i].prefix, prefix))
         {
@@ -10402,6 +10410,7 @@ static void xp3_set_static(Xp3Static *st, const Xp3Settings *settings)
     st->num_collation_aliases = settings->num_collation_aliases;
     const char *den = settings->default_element_namespace;
     st->default_element_namespace = den && den[0] ? den : NULL;
+    st->no_predeclared = settings->no_predeclared;
     st->names = settings->names;
 }
 
