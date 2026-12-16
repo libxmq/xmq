@@ -1,0 +1,22 @@
+START
+s =< "q" | a, "x". a = !"y", a | .
+INPUT
+x
+OUTPUT
+s(ixml:state = ambiguous
+  xmlns:xmq  = https://libxmq.org/ns
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    a(xmq:ambiguous)
+    {
+        a(xmq:alternative)
+        xmq:_(xmq:alternative
+              xmq:hidden
+              xmq:position    = 2)
+    }
+    'x'
+}
+END
+ARGS=
+CMDS=
+ONLY_INTERNAL_ENGINE=true

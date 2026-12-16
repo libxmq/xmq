@@ -171,6 +171,8 @@ struct YaepNilNode
 {
     /* Whether this node has been used in the parse tree. */
     int used;
+    /* Internal: what contains this node could only be built by going round a loop of the grammar. */
+    bool dead;
 };
 
 /* The following structure describes terminal node. */

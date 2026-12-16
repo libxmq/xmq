@@ -637,3 +637,8 @@ cores, sets and vectors, the old statistics and the tree builder steps are gone,
 
 A failed ixml parse lists `expected end of input` exactly when the input before the error is accepted, also
 when a not operator stopped the parse. Both C and the LL(*) parser of Java check it by parsing to that end.
+
+## D127 2026-12-16 Loops in an ixml grammar
+
+A rule never contains itself over the same input, an alternative that can only do that is dropped. The parse is
+ambiguous only if it meets such a loop, not since the grammar has one (`s = a | "x". a = a | "y".`).

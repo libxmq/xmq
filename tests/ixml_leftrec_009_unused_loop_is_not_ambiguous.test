@@ -1,0 +1,12 @@
+START
+s = a. a = b | "x". b = b | "y".
+INPUT
+x
+OUTPUT
+s {
+    a = x
+}
+END
+ARGS=
+CMDS=
+ONLY_INTERNAL_ENGINE=true

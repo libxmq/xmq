@@ -519,7 +519,9 @@ struct YaepParseTreeBuildState
     int trace_step;
 
     /* The end of the input matched by the rule, state_set_k changes while the rhs is processed. */
-    int to_i;
+    int to_i;    // The rules on a loop that are being built over the same input when this state is
+    // added to the table of shared translations, see loop_context. 0 is no such rule.
+    int loop_context;
 };
 
 /* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,

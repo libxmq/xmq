@@ -1,0 +1,17 @@
+START
+s =< c, "x". c = a, b. a = . b = a>q.
+INPUT
+x
+OUTPUT
+s {
+    c {
+        a
+        b {
+            q
+        }
+    }
+    'x'
+}
+END
+ARGS=
+CMDS=

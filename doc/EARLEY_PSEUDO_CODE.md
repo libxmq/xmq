@@ -6,8 +6,8 @@ This describes an Earley parser for ixml with the three extensions of xmq:
 - `name =< alts.` the cost: of several parses, the one with the lowest sum of costs is chosen.
 - `name =* alts.` the controlled ambiguity: all alternatives that match are kept in the output.
 
-It is written to be implemented from scratch. The C engine (`src/main/c/parts/yaep*.c`) is meant to give
-the same results with other data structures, see the last section and its known bugs in `TODO.md`. How the operators are used is in
+It is written to be implemented from scratch. The C engine (`src/main/c/parts/yaep*.c`) gives
+the same results with other data structures, see the last section. How the operators are used is in
 `IXML_NOT_AND_COST_OPERATORS.md`.
 
 The work is done in four steps:
@@ -223,6 +223,9 @@ Insert is possibly empty). Then:
   use the remembered result only when no rule in `building` has the span `i, k`.
 - `best_parts(rule, dot, i, k)`: always remember it if `rule.lhs` is not looping, otherwise only if `k` is
   before the end of the rule being built.
+
+This can be exponential in the number of rules of a loop. To share more, remember the result of a looping
+nonterminal also by the set of looping rules in `building` with the span `i, k`: it depends on nothing else.
 
 ### Recursion
 

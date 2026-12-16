@@ -1,0 +1,16 @@
+START
+s = "z", b, "q" | "zz", b, "r". b = e, !"z", "x". e = | "z".
+INPUT
+zzxr
+OUTPUT
+s {
+    'zz'
+    b {
+        e
+        'x'
+    }
+    'r'
+}
+END
+ARGS=
+CMDS=

@@ -7243,6 +7243,8 @@ struct YaepNilNode
 {
     /* Whether this node has been used in the parse tree. */
     int used;
+    /* Internal: what contains this node could only be built by going round a loop of the grammar. */
+    bool dead;
 };
 
 /* The following structure describes terminal node. */
@@ -7909,7 +7911,9 @@ struct YaepParseTreeBuildState
     int trace_step;
 
     /* The end of the input matched by the rule, state_set_k changes while the rhs is processed. */
-    int to_i;
+    int to_i;    // The rules on a loop that are being built over the same input when this state is
+    // added to the table of shared translations, see loop_context. 0 is no such rule.
+    int loop_context;
 };
 
 /* The statistics of one parse, printed on stderr with +stats in XMQ_EARLEY_SETTINGS,
@@ -164311,9 +164315,9 @@ static unsigned parse_state_hash(hash_table_entry_t s)
 
     /* The table contains only states with dot at the end of rule. */
     assert(state->dot_j == state->rule->rhs_len);
-    return(((jauquet_prime_mod32* hash_shift +
+    return((((jauquet_prime_mod32* hash_shift +
              (unsigned)(size_t) state->rule)* hash_shift +
-             state->from_i)* hash_shift + state->state_set_k);
+             state->from_i)* hash_shift + state->state_set_k)* hash_shift + state->loop_context);
 }
 
 static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
@@ -164325,7 +164329,8 @@ static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
     assert(state1->dot_j == state1->rule->rhs_len
             && state2->dot_j == state2->rule->rhs_len);
     return(state1->rule == state2->rule && state1->from_i == state2->from_i
-            && state1->state_set_k == state2->state_set_k);
+            && state1->state_set_k == state2->state_set_k
+            && state1->loop_context == state2->loop_context);
 }
 
 /* Zeroed memory for a node or a node name of the parse tree, yaepFreeTree frees it. */
@@ -164571,6 +164576,15 @@ static bool rule_is_being_built(YaepParseTreeBuildState *state, YaepParseTreeBui
     return false;
 }
 
+#define MAX_LOOP_CONTEXT 16
+
+/* A set of rules, sorted by address. */
+typedef struct
+{
+    int num;
+    YaepRule *rules[MAX_LOOP_CONTEXT];
+} YaepLoopContext;
+
 /* The tree builder works top-down from the start rule. A state is a rule over a span of the
    input with a dot that moves from the end of the rule to its start: each step looks at the
    symbol before the dot, a terminal is placed directly, a nonterminal pushes a state for each
@@ -164582,10 +164596,14 @@ typedef struct
     vlo_t stack;
     // The states of the current nonterminal step, one per origin of the candidates (all parses).
     vlo_t orig_states;
+    // The sets of rules found by loop_context, YaepLoopContext (all parses).
+    vlo_t loop_contexts;
     // The terminal node of every input position, shared by the parses (all parses).
     YaepTreeNode **term_nodes;
     YaepTreeNode *empty_node;
     bool *ambiguous_p;
+    // A rule could only be built by going round a loop, the result has dead nodes.
+    bool dead_end;
     // The root state and node, the result tree is the only child of the root node.
     YaepParseTreeBuildState root_state;
     YaepTreeNode root_anode;
@@ -164607,6 +164625,8 @@ typedef struct
     int k, from_i;
     int i;
     int best_empty;
+    // A candidate was skipped since it goes round a loop.
+    bool loop_skipped;
 } YaepCandidateIterator;
 
 /* Are all parses kept (with ALT nodes) at this state, or only the first one? */
@@ -164653,6 +164673,7 @@ static YaepParseTreeBuildState *push_rule_state(YaepTreeBuilder *tb, YaepTreeCan
     state->from_i = cand->from_i;
     state->state_set_k = state_set_k;
     state->to_i = state_set_k;
+    state->loop_context = 0;
     return state;
 }
 
@@ -164681,6 +164702,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
     tb->ps = ps;
     tb->empty_node = empty_node;
     tb->ambiguous_p = ambiguous_p;
+    tb->dead_end = false;
     tb->term_nodes = NULL;
     VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
     if (!ps->run.one_parse_p)
@@ -164690,6 +164712,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
         tb->term_nodes = (YaepTreeNode**)yaep_malloc(ps->run.grammar->alloc, size);
         memset(tb->term_nodes, 0, size);
         VLO_CREATE(tb->orig_states, ps->run.grammar->alloc, 0);
+        VLO_CREATE(tb->loop_contexts, ps->run.grammar->alloc, 0);
     }
 }
 
@@ -164699,6 +164722,7 @@ static void builder_free(YaepTreeBuilder *tb)
     if (!tb->ps->run.one_parse_p)
     {
         VLO_DELETE(tb->orig_states);
+        VLO_DELETE(tb->loop_contexts);
         yaep_free(tb->ps->run.grammar->alloc, tb->term_nodes);
     }
 }
@@ -164712,7 +164736,6 @@ static void push_start_state(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDot
     // The root state points to the root abstract node.
     tb->root_state.anode = &tb->root_anode;
     tb->root_state.trace_step = 0;
-    ps->trace_tree_steps = 0;
 
     YaepTreeCandidate start = { dotted_rule, 0 };
     YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->tok_i);
@@ -164804,14 +164827,15 @@ static void step_terminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, i
    input. Then the rule that derives the empty input in the fewest steps is used,
    it can not lead back (a greedy choice could lead into a loop where every rule is
    already being built). The parse is ambiguous anyway (loop_ambiguous_p), other
-   nonterminals keep the first candidate and the detection of ambiguity.
+   nonterminals keep the first candidate and the detection of ambiguity. It is not used
+   when all parses, or all alternatives of a controlled ambiguity, are kept.
    Returns the index of that completion, or -1. */
 static int best_empty_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, int pos_j, YaepSymbol *symb,
                                 YaepStateSet *set, YaepCoreSymbToPredComps *cspc)
 {
     YaepParseState *ps = tb->ps;
     int best_empty = -1;
-    if (!symb->u.nonterminal.loop_p) return -1;
+    if (!symb->u.nonterminal.loop_p || symb->u.nonterminal.packed_p || keep_all_parses(tb, state)) return -1;
 
     int best_height = INT_MAX;
     for (int i = 0; i < cspc->completions.len; i++)
@@ -164846,15 +164870,18 @@ static bool next_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, 
         if (it->best_empty >= 0 && from_i == k && i != it->best_empty)
         {
             // Over the empty input use the rule that derives it in the fewest steps.
+            ps->loop_ambiguous_p = true;
             continue;
         }
-        if (dotted_rule->rule->lhs->u.nonterminal.loop_p)
+        if (dotted_rule->rule->lhs->u.nonterminal.loop_p &&
+            rule_is_being_built(state, &tb->root_state, dotted_rule->rule, from_i, k))
         {
-            // A nonterminal that can derive itself without consuming input: the
+            // A nonterminal that derives itself without consuming input: the
             // input has infinitely many trees. Do not repeat a rule over the same
             // input that is already being built, that is going round the loop.
-            if (rule_is_being_built(state, &tb->root_state, dotted_rule->rule, from_i, k)) continue;
             ps->loop_ambiguous_p = true;
+            it->loop_skipped = true;
+            continue;
         }
         cand->dotted_rule = dotted_rule;
         cand->from_i = from_i;
@@ -165015,7 +165042,7 @@ static YaepTreeNode *reuse_translation(YaepTreeBuilder *tb, YaepParseTreeBuildSt
     // with the same children, otherwise eg a cheaper alternative that uses x
     // gets the -x of a more expensive alternative that was built first.
     char want_mark = anode_mark(rule, pos_j, child_rule);
-    const char *want_name = (rule->aliases && rule->aliases[pos_j]) ? rule->aliases[pos_j] : child_rule->caller_anode;
+    const char *want_name = (rule->aliases && rule->aliases[pos_j]) ? rule->aliases[pos_j] : child_rule->anode;
     YaepTreeNode *node = NULL;
     // The translation is the original node and its copies, one for each split
     // of the input among the symbols of the rule, eg x* over 1;1; is both
@@ -165041,6 +165068,37 @@ static void mark_packed(YaepTreeNode *node)
     for (; node != NULL && node->type == YAEP_ALT; node = node->val.alt.next) node->val.alt.packed = true;
 }
 
+/* A rule can not contain itself over the same input, so what a nonterminal on a loop can be
+   translated to depends on the rules that are being built over the same input. The translation
+   can only be shared where this is the same set of rules.
+   Returns the number of the set, 0 if it is empty, or -1 if it is too large to be shared. */
+static int loop_context(YaepTreeBuilder *tb, YaepParseTreeBuildState *child, YaepParseTreeBuildState *curr)
+{
+    if (!child->rule->lhs->u.nonterminal.loop_p) return 0;
+
+    YaepLoopContext c;
+    memset(&c, 0, sizeof(c));
+    for (YaepParseTreeBuildState *s = curr; s != &tb->root_state; s = s->parent_anode_state)
+    {
+        if (s->from_i != child->from_i || s->to_i != child->to_i) continue;
+        if (!s->rule->lhs->u.nonterminal.loop_p) continue;
+        if (c.num == MAX_LOOP_CONTEXT) return -1;
+        int i = c.num++;
+        for (; i > 0 && (size_t)c.rules[i-1] > (size_t)s->rule; i--) c.rules[i] = c.rules[i-1];
+        c.rules[i] = s->rule;
+    }
+    if (c.num == 0) return 0;
+
+    YaepLoopContext *contexts = (YaepLoopContext*)VLO_BEGIN(tb->loop_contexts);
+    int n = VLO_LENGTH(tb->loop_contexts) / sizeof(YaepLoopContext);
+    for (int i = 0; i < n; i++)
+    {
+        if (!memcmp(&contexts[i], &c, sizeof(c))) return i+1;
+    }
+    VLO_ADD_MEMORY(tb->loop_contexts, &c, sizeof(c));
+    return n+1;
+}
+
 /* The candidate rule has an abstract node: push its state and place its node, a new one, or the
    one built before for the same rule over the same span (all parses). */
 static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *curr, YaepTreeCandidate *cand,
@@ -165051,7 +165109,7 @@ static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildStat
     YaepParseTreeBuildState *child = push_rule_state(tb, cand, k);
     YaepParseTreeBuildState *table_state = NULL;
     bool new_p = true;
-    if (keep_all_parses(tb, curr))
+    if (keep_all_parses(tb, curr) && (child->loop_context = loop_context(tb, child, curr)) >= 0)
     {
         table_state = parse_state_insert(ps, child, &new_p);
     }
@@ -165127,6 +165185,7 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
     it.k = k;
     it.from_i = state->from_i;
     it.i = 0;
+    it.loop_skipped = false;
     it.best_empty = best_empty_candidate(tb, state, pos_j, symb, it.set, it.cspc);
 
     // The state is the top of the stack now, the states pushed below are above it.
@@ -165163,6 +165222,19 @@ static void step_nonterminal(YaepTreeBuilder *tb, YaepParseTreeBuildState *state
             translate_candidate(tb, curr, &cand, pos_j, rhs_offset, k);
         }
         n_candidates++;
+    }
+    if (n_candidates == 0 && it.loop_skipped)
+    {
+        // Every candidate goes round a loop. This rule can not be used here, place a dead
+        // node, prune_alternatives drops the alternatives that contain one.
+        YaepTreeNode *dead = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
+        dead->type = YAEP_NIL;
+        dead->val.nil.used = 1;
+        dead->val.nil.dead = true;
+        place_translation(ps, child_place(state, rhs_offset), dead);
+        tb->dead_end = true;
+        state->dot_j = 0; // Skip the symbols before this one.
+        return;
     }
     if (n_candidates == 0 && symb->not_empty_p)
     {
@@ -165227,6 +165299,9 @@ static bool reserv_mem_eq(hash_table_entry_t m1, hash_table_entry_t m2)
 
 static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, int *cost);
 
+/* The cost of a node that contains a dead node, see step_nonterminal. */
+#define DEAD_COST (INT_MAX-1)
+
 /* Is there another alternative in the list node that is the same rule as alt, with its input
    split in another way (and cheaper, if cheaper is true)? */
 static bool has_other_split(YaepTreeNode *node, YaepTreeNode *alt, bool cheaper)
@@ -165244,6 +165319,7 @@ static bool has_other_split(YaepTreeNode *node, YaepTreeNode *alt, bool cheaper)
 /* The cost of a node that has been visited by prune_to_minimal. */
 static int pruned_cost(YaepTreeNode *node)
 {
+    if (node->type == YAEP_NIL && node->val.nil.dead) return DEAD_COST;
     return node->type == YAEP_ANODE ? -node->val.anode.cost - 1 : 0;
 }
 
@@ -165274,6 +165350,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
         for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
         {
             YaepTreeNode *n = alt->val.alt.node;
+            if (pruned_cost(n) == DEAD_COST && min_cost != DEAD_COST) continue;
             if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
             if (!packed && last != NULL && ps->run.one_parse_p) break;
             last = last == NULL ? node : last->val.alt.next;
@@ -165300,7 +165377,7 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
     case YAEP_NIL:
     case YAEP_TERM:
         VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-       *cost = 0;
+       *cost = node->type == YAEP_NIL && node->val.nil.dead ? DEAD_COST : 0;
         return node;
     case YAEP_ANODE:
         if (node->val.anode.cost >= 0)
@@ -165309,7 +165386,8 @@ static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, in
             for (i = 0; (child = node->val.anode.children[i]) != NULL; i++)
             {
                 node->val.anode.children[i] = prune_to_minimal(ps, child, cost);
-                node->val.anode.cost += *cost;
+                if (*cost == DEAD_COST || node->val.anode.cost == DEAD_COST) node->val.anode.cost = DEAD_COST;
+                else node->val.anode.cost += *cost;
             }
            *cost = node->val.anode.cost;
             trace_tree_cost(ps, node->val.anode.trace_step, *cost);
@@ -165449,6 +165527,41 @@ static void trace_chosen_nodes(YaepParseState *ps, YaepTreeNode *node, int paren
     }
 }
 
+/* Build the tree, or all of them when one_parse_p is not set. Sets *dead_end if it contains dead
+   nodes, see step_nonterminal, and *first_step to the trace step of the start rule. */
+static YaepTreeNode *build_tree(YaepParseState *ps, YaepDottedRule *dotted_rule, bool *ambiguous_p,
+                                bool *dead_end, int *first_step)
+{
+    parse_state_init(ps);
+
+    // The result tree starts empty.
+    YaepTreeNode *result = NULL;
+
+    /* Create the empty node:*/
+    YaepTreeNode *empty_node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
+    empty_node->type = YAEP_NIL;
+    empty_node->val.nil.used = 0;
+
+    *first_step = ps->trace_tree_steps+1;
+
+    YaepTreeBuilder tb;
+    builder_init(&tb, ps, empty_node, ambiguous_p);
+    run_builder(&tb, &result, dotted_rule);
+    *dead_end = tb.dead_end;
+    builder_free(&tb);
+
+    give_copies_own_children(ps);
+
+    free_parse_state(ps);
+
+    /* Free the empty node if it has not been used*/
+    if (!empty_node->val.nil.used)
+    {
+        free(empty_node);
+    }
+    return result;
+}
+
 YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
 {
     ps->loop_ambiguous_p = false;
@@ -165479,28 +165592,26 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
         ps->run.one_parse_p = false;
     }
 
-    parse_state_init(ps);
-
-    // The result tree starts empty.
-    result = NULL;
-
-    /* Create the empty node:*/
-    YaepTreeNode *empty_node = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
-    empty_node->type = YAEP_NIL;
-    empty_node->val.nil.used = 0;
-
     verbose("ixml=", "building tree");
 
-    YaepTreeBuilder tb;
-    builder_init(&tb, ps, empty_node, ambiguous_p);
-    run_builder(&tb, &result, dotted_rule);
-    builder_free(&tb);
-
-    give_copies_own_children(ps);
-
-    free_parse_state(ps);
+    ps->trace_tree_steps = 0;
+    bool dead_end;
+    int first_step;
+    result = build_tree(ps, dotted_rule, ambiguous_p, &dead_end, &first_step);
+    if (dead_end && ps->run.one_parse_p)
+    {
+        // The first candidates led into a loop of the grammar. Build all parses instead and
+        // take one that does not.
+        yaepFreeTree(result);
+        for (YaepRule *r = ps->run.grammar->rulestorage_ptr->first_rule; r != NULL; r = r->next)
+        {
+            r->caller_anode = NULL; // Freed with the tree.
+        }
+        ps->run.one_parse_p = false;
+        result = build_tree(ps, dotted_rule, ambiguous_p, &dead_end, &first_step);
+    }
     ps->run.one_parse_p = saved_one_parse_p;
-    if (ps->run.cost_p && *ambiguous_p)
+    if (dead_end || (ps->run.cost_p && *ambiguous_p))
     {
         /* We can not build minimal tree during building parsing list
            because we have not the translation yet. We can not make it
@@ -165513,25 +165624,22 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     if (ps->loop_ambiguous_p) *ambiguous_p = true;
     if (ps->run.trace_event && result != NULL)
     {
-        // The start rule $ (step 1) has no abstract node, it is always used, as the root.
-        trace_tree_chosen(ps, 1, 0);
+        // The start rule $ (the first step) has no abstract node, it is always used, as the root.
+        trace_tree_chosen(ps, first_step, 0);
         hash_table_t visited = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4 + 16,
                                                  (hash_table_hash_function)reserv_mem_hash,
                                                  (hash_table_eq_function)reserv_mem_eq);
-        trace_chosen_nodes(ps, result, 1, visited);
+        trace_chosen_nodes(ps, result, first_step, visited);
         delete_hash_table(visited);
     }
-    /* Free the empty node if it has not been used*/
-    if (!empty_node->val.nil.used)
-    {
-        free(empty_node);
-    }
-
     // Building one parse gives alternatives only for controlled ambiguities.
     assert(result != NULL);
 
     return result;
 }
+
+#undef DEAD_COST
+#undef MAX_LOOP_CONTEXT
 
 #endif
 
@@ -166440,8 +166548,10 @@ static void set_add_dotted_rule_no_match_yet(YaepParseState *ps, YaepDottedRule 
 
     /* When we add not-yet-started dotted_rules we need to have pairs
        (dotted_rule, the corresponding matched_length) without duplicates
-       because we also form core_symb_to_predcomps at that time. */
-    for (int i = ps->new_num_leading_dotted_rules; i < ps->new_core->num_dotted_rules; i++)
+       because we also form core_symb_to_predcomps at that time.
+       The dotted rules before num_all_matched_lengths started at an earlier position, the
+       same dotted rule there is another one, eg b = e · f 'x' where e was empty or not. */
+    for (int i = ps->new_core->num_all_matched_lengths; i < ps->new_core->num_dotted_rules; i++)
     {
         ps->stats.duplicate_scan_steps++;
         // Check if already added.
@@ -166976,57 +167086,54 @@ static void set_empty_access_derives(YaepParseState *ps)
 
 }
 
-/* The following function sets up flags loop_p for nonterminals. */
+/* Can the symbol at i of the rule derive all the input of the rule, ie can the other
+   symbols be empty? A not operator consumes nothing. */
+static bool derives_all_of_rule(YaepRule *rule, int i)
+{
+    if (rule->rhs[i]->is_terminal || rule->rhs[i]->is_not_operator) return false;
+    for (int j = 0; j < rule->rhs_len; j++)
+    {
+        if (j != i && !may_be_empty_for_tail(rule->rhs[j])) return false;
+    }
+    return true;
+}
+
+/* The following function sets up flags loop_p for nonterminals: the nonterminal can derive
+   itself without consuming input. */
 static void set_loop_p(YaepParseState *ps)
 {
-    YaepSymbol*symb,*lhs;
-    YaepRule*rule;
-    int i, j, k;
-    bool loop_p, changed_p;
-    /* Initialize accoding to minimal criteria: There is a rule in which
-       the nonterminal stands and all the rest symbols can derive empty
-       strings.*/
-    for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
-        for(i = 0; i < rule->rhs_len; i++)
-            if (!(symb = rule->rhs[i])->is_terminal)
-            {
-                for(j = 0; j < rule->rhs_len; j++)
-                    if (i == j)
-                        continue;
-                    else if (!rule->rhs[j]->empty_p)
-                        break;
-                if (j >= rule->rhs_len)
-                    symb->u.nonterminal.loop_p = true;
-            }
-    /* Major cycle: Check looped nonterminal that there is a rule with
-       the nonterminal in lhs with a looped nonterminal in rhs and all
-       the rest rhs symbols deriving empty string.*/
-    do
+    int num = 0;
+    YaepSymbol *symb;
+    while (nonterm_get(ps, num) != NULL) num++;
+    YaepSymbol **stack = (YaepSymbol**)malloc((num+1) * sizeof(YaepSymbol*));
+    int *visited = (int*)calloc(num+1, sizeof(int)); // The last search that found the nonterminal.
+
+    for (int i = 0; (symb = nonterm_get(ps, i)) != NULL; i++)
     {
-        changed_p = false;
-        for(i = 0;(lhs = nonterm_get(ps, i)) != NULL; i++)
-            if (lhs->u.nonterminal.loop_p)
+        // Search from symb for symb.
+        bool loop_p = false;
+        int n = 0;
+        stack[n++] = symb;
+        while (n > 0 && !loop_p)
+        {
+            YaepSymbol *from = stack[--n];
+            for (YaepRule *rule = from->u.nonterminal.rules; rule != NULL && !loop_p; rule = rule->lhs_next)
             {
-                loop_p = false;
-                for(rule = lhs->u.nonterminal.rules;
-                     rule != NULL; rule = rule->lhs_next)
-                    for(j = 0; j < rule->rhs_len; j++)
-                        if (!(symb = rule->rhs[j])->is_terminal && symb->u.nonterminal.loop_p)
-                        {
-                            for(k = 0; k < rule->rhs_len; k++)
-                                if (j == k)
-                                    continue;
-                                else if (!rule->rhs[k]->empty_p)
-                                    break;
-                            if (k >= rule->rhs_len)
-                                loop_p = true;
-                        }
-                if (!loop_p)
-                    changed_p = true;
-                lhs->u.nonterminal.loop_p = loop_p;
+                for (int j = 0; j < rule->rhs_len; j++)
+                {
+                    if (!derives_all_of_rule(rule, j)) continue;
+                    YaepSymbol *to = rule->rhs[j];
+                    if (to == symb) loop_p = true;
+                    if (visited[to->u.nonterminal.nonterm_id] == i+1) continue;
+                    visited[to->u.nonterminal.nonterm_id] = i+1;
+                    stack[n++] = to;
+                }
             }
+        }
+        symb->u.nonterminal.loop_p = loop_p;
     }
-    while(changed_p);
+    free(visited);
+    free(stack);
 }
 
 /* The grammar can have loops: the fewest derivation steps for every rule and nonterminal

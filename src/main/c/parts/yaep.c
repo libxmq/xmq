@@ -688,8 +688,10 @@ static void set_add_dotted_rule_no_match_yet(YaepParseState *ps, YaepDottedRule 
 
     /* When we add not-yet-started dotted_rules we need to have pairs
        (dotted_rule, the corresponding matched_length) without duplicates
-       because we also form core_symb_to_predcomps at that time. */
-    for (int i = ps->new_num_leading_dotted_rules; i < ps->new_core->num_dotted_rules; i++)
+       because we also form core_symb_to_predcomps at that time.
+       The dotted rules before num_all_matched_lengths started at an earlier position, the
+       same dotted rule there is another one, eg b = e · f 'x' where e was empty or not. */
+    for (int i = ps->new_core->num_all_matched_lengths; i < ps->new_core->num_dotted_rules; i++)
     {
         ps->stats.duplicate_scan_steps++;
         // Check if already added.
@@ -1224,57 +1226,54 @@ static void set_empty_access_derives(YaepParseState *ps)
 
 }
 
-/* The following function sets up flags loop_p for nonterminals. */
+/* Can the symbol at i of the rule derive all the input of the rule, ie can the other
+   symbols be empty? A not operator consumes nothing. */
+static bool derives_all_of_rule(YaepRule *rule, int i)
+{
+    if (rule->rhs[i]->is_terminal || rule->rhs[i]->is_not_operator) return false;
+    for (int j = 0; j < rule->rhs_len; j++)
+    {
+        if (j != i && !may_be_empty_for_tail(rule->rhs[j])) return false;
+    }
+    return true;
+}
+
+/* The following function sets up flags loop_p for nonterminals: the nonterminal can derive
+   itself without consuming input. */
 static void set_loop_p(YaepParseState *ps)
 {
-    YaepSymbol*symb,*lhs;
-    YaepRule*rule;
-    int i, j, k;
-    bool loop_p, changed_p;
-    /* Initialize accoding to minimal criteria: There is a rule in which
-       the nonterminal stands and all the rest symbols can derive empty
-       strings.*/
-    for(rule = ps->run.grammar->rulestorage_ptr->first_rule; rule != NULL; rule = rule->next)
-        for(i = 0; i < rule->rhs_len; i++)
-            if (!(symb = rule->rhs[i])->is_terminal)
-            {
-                for(j = 0; j < rule->rhs_len; j++)
-                    if (i == j)
-                        continue;
-                    else if (!rule->rhs[j]->empty_p)
-                        break;
-                if (j >= rule->rhs_len)
-                    symb->u.nonterminal.loop_p = true;
-            }
-    /* Major cycle: Check looped nonterminal that there is a rule with
-       the nonterminal in lhs with a looped nonterminal in rhs and all
-       the rest rhs symbols deriving empty string.*/
-    do
+    int num = 0;
+    YaepSymbol *symb;
+    while (nonterm_get(ps, num) != NULL) num++;
+    YaepSymbol **stack = (YaepSymbol**)malloc((num+1) * sizeof(YaepSymbol*));
+    int *visited = (int*)calloc(num+1, sizeof(int)); // The last search that found the nonterminal.
+
+    for (int i = 0; (symb = nonterm_get(ps, i)) != NULL; i++)
     {
-        changed_p = false;
-        for(i = 0;(lhs = nonterm_get(ps, i)) != NULL; i++)
-            if (lhs->u.nonterminal.loop_p)
+        // Search from symb for symb.
+        bool loop_p = false;
+        int n = 0;
+        stack[n++] = symb;
+        while (n > 0 && !loop_p)
+        {
+            YaepSymbol *from = stack[--n];
+            for (YaepRule *rule = from->u.nonterminal.rules; rule != NULL && !loop_p; rule = rule->lhs_next)
             {
-                loop_p = false;
-                for(rule = lhs->u.nonterminal.rules;
-                     rule != NULL; rule = rule->lhs_next)
-                    for(j = 0; j < rule->rhs_len; j++)
-                        if (!(symb = rule->rhs[j])->is_terminal && symb->u.nonterminal.loop_p)
-                        {
-                            for(k = 0; k < rule->rhs_len; k++)
-                                if (j == k)
-                                    continue;
-                                else if (!rule->rhs[k]->empty_p)
-                                    break;
-                            if (k >= rule->rhs_len)
-                                loop_p = true;
-                        }
-                if (!loop_p)
-                    changed_p = true;
-                lhs->u.nonterminal.loop_p = loop_p;
+                for (int j = 0; j < rule->rhs_len; j++)
+                {
+                    if (!derives_all_of_rule(rule, j)) continue;
+                    YaepSymbol *to = rule->rhs[j];
+                    if (to == symb) loop_p = true;
+                    if (visited[to->u.nonterminal.nonterm_id] == i+1) continue;
+                    visited[to->u.nonterminal.nonterm_id] = i+1;
+                    stack[n++] = to;
+                }
             }
+        }
+        symb->u.nonterminal.loop_p = loop_p;
     }
-    while(changed_p);
+    free(visited);
+    free(stack);
 }
 
 /* The grammar can have loops: the fewest derivation steps for every rule and nonterminal

@@ -503,3 +503,8 @@ A text was formatted for every predicted rule also without tracing: c.ixml is ab
 
 `tok_i` replaces `state_set_k` and is -1 for the start set, so the not operators always test the next token.
 A failed parse now also lists `expected end of input` after a not operator (D126), the same in C and Java.
+
+## 2026-12-16: the C ixml engine no longer rejects some valid inputs
+
+A rule after an empty symbol could be lost when it was started at two positions. Also fixed: a rename that leaked
+to another empty element, and crashes, hangs and false ambiguities in grammars with loops (D127).

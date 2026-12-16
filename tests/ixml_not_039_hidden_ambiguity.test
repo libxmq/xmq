@@ -1,0 +1,18 @@
+START
+s = b, b. b = "z" | "zz" | e, !"z", "x". e = | "z".
+INPUT
+zzx
+OUTPUT
+s(ixml:state = ambiguous
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    b = z
+    b {
+        e = z
+        'x'
+    }
+}
+END
+ARGS=
+CMDS=
+ONLY_INTERNAL_ENGINE=true

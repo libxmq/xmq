@@ -1,0 +1,20 @@
+START
+s = "z", b, "q" | "zz", b, "r".
+b = e, f, "x".
+e = | "z".
+f = .
+INPUT
+zzxr
+OUTPUT
+s {
+    'zz'
+    b {
+        e
+        f
+        'x'
+    }
+    'r'
+}
+END
+CMDS=:to-xmq
+EXIT=0

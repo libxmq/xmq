@@ -1,0 +1,18 @@
+START
+s = d. a = d, !k2, ~["x"] | "y" | c, "z". c =<< "x", d. d =< | "xy", a | a. k2 = "y".
+INPUT
+xyz
+OUTPUT
+s {
+    d {
+        'xy'
+        a {
+            d
+            'z'
+        }
+    }
+}
+END
+ARGS=
+CMDS=
+ONLY_INTERNAL_ENGINE=true
