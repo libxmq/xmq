@@ -366,6 +366,12 @@ void xml_xslt30_add_namespace(Xslt30Run *r, Xslt30Out *o, const char *prefix, co
 
 // Copies /////////////////////////////////////////////////////////////////////////////////
 
+/** The copy has the accumulators of the node. */
+static void x30_link(Xslt30Run *r, const XMQNode *copy, const XMQNode *node)
+{
+    if (r->d.copy_accumulators && copy) xml_xslt30_table_set(r, &r->copied, copy, node);
+}
+
 static void x30_copy_children(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool copy_namespaces)
 {
     for (const XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n)) xml_xslt30_add_copy(r, o, n, copy_namespaces);
@@ -383,6 +389,7 @@ void xml_xslt30_add_copy(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool c
         Xslt30Out in = xml_xslt30_add_element(r, o, prefix, name);
         // A copied attribute xml:base is relative to the base URI of the instruction.
         if (!xml_node_get_attr(node, "base", XML_DOM_XML_NAMESPACE)) xml_xslt30_copy_base(r, in.parent, node);
+        x30_link(r, in.parent, node);
         if (copy_namespaces) xml_xslt30_copy_namespaces(in.parent, node);
         for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a)) xml_xslt30_add_copy(r, &in, xml_attr_node(a), copy_namespaces);
         x30_copy_children(r, &in, node, copy_namespaces);
@@ -406,18 +413,23 @@ void xml_xslt30_add_copy(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool c
         {
             Xslt30Out in = xml_xslt30_add_document(r, o);
             xml_xslt30_copy_base(r, in.parent, node);
+            x30_link(r, in.parent, node);
             x30_copy_children(r, &in, node, copy_namespaces);
         }
         return;
     case XML_DOM_TEXT: case XML_DOM_CDATA:
         if (xp3_ser_is_raw(node)) xml_xslt30_add_raw_text(r, o, xml_node_content(node) ? xml_node_content(node) : "");
         else xml_xslt30_add_text(r, o, xml_node_content(node) ? xml_node_content(node) : "");
+        {
+            const XMQNode *copy = o->parent ? xml_node_last_child(o->parent) : xp3_value_node(o->seq, xp3_value_size(o->seq) - 1);
+            if (copy && xml_node_is_text(copy)) x30_link(r, copy, node);
+        }
         return;
     case XML_DOM_COMMENT:
-        x30_add_new(r, o, xml_node_new_comment(x30_dom(r, o), xml_node_content(node) ? xml_node_content(node) : ""));
+        x30_link(r, x30_add_new(r, o, xml_node_new_comment(x30_dom(r, o), xml_node_content(node) ? xml_node_content(node) : "")), node);
         return;
     case XML_DOM_PI:
-        x30_add_new(r, o, xml_node_new_pi(x30_dom(r, o), name.local, xml_node_content(node) ? xml_node_content(node) : ""));
+        x30_link(r, x30_add_new(r, o, xml_node_new_pi(x30_dom(r, o), name.local, xml_node_content(node) ? xml_node_content(node) : "")), node);
         return;
     case XML_DOM_NAMESPACE:
         xml_xslt30_add_namespace(r, o, name.local ? name.local : "", xml_node_content(node) ? xml_node_content(node) : "");
@@ -426,6 +438,37 @@ void xml_xslt30_add_copy(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool c
         // The doctype is not a part of the data model.
         return;
     }
+}
+
+XMQNode *xml_xslt30_snapshot(Xslt30Run *r, const XMQNode *node)
+{
+    Xslt30Out o = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
+    size_t n = 0;
+    for (const XMQNode *a = xml_node_parent(node); a; a = xml_node_parent(a)) n++;
+    const XMQNode **up = (const XMQNode**)xml_xslt30_temp(r, (n + 1) * sizeof(XMQNode*));
+    size_t k = n;
+    for (const XMQNode *a = xml_node_parent(node); a; a = xml_node_parent(a)) up[--k] = a;
+    // The ancestors from the outermost one, with their attributes.
+    for (k = 0; k < n; k++)
+    {
+        if (xml_node_kind(up[k]) == XML_DOM_DOCUMENT) o = xml_xslt30_add_document(r, &o);
+        else
+        {
+            const char *uri = xml_node_ns_uri(up[k]);
+            Xslt30Name name = { uri && *uri ? uri : NULL, xml_node_name(up[k]) };
+            o = xml_xslt30_add_element(r, &o, xml_node_ns_prefix(up[k]), name);
+            xml_xslt30_copy_namespaces(o.parent, up[k]);
+            for (XMQAttr *a = xml_node_first_attr(up[k]); a; a = xml_attr_next(a)) xml_xslt30_add_copy(r, &o, xml_attr_node(a), true);
+        }
+        xml_xslt30_copy_base(r, o.parent, up[k]);
+        x30_link(r, o.parent, up[k]);
+    }
+    if (n && xml_node_kind(node) == XML_DOM_ATTRIBUTE)
+    {
+        return xml_attr_node(xml_node_get_attr(o.parent, xml_node_name(node), xml_node_ns_uri(node)));
+    }
+    xml_xslt30_add_copy(r, &o, node, true);
+    return o.parent ? xml_node_last_child(o.parent) : xp3_value_node(o.seq, 0);
 }
 
 // Sequences //////////////////////////////////////////////////////////////////////////////

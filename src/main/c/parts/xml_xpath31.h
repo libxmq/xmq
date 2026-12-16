@@ -75,6 +75,16 @@
 #endif
 
 /** An error of an XPath 3.1 expression. */
+struct Xp3Value;
+
+/** What fn:error, or a host, says about an error besides the code and the message. */
+typedef struct Xp3ErrorInfo
+{
+    const char *uri, *prefix, *local;  // The name of the code, uri is NULL for no namespace.
+    const char *description;           // All of it, NULL for none.
+    const struct Xp3Value *value;      // The error object, NULL for none.
+} Xp3ErrorInfo;
+
 typedef struct Xp3Error
 {
     /** The error code of the specification, eg XPST0003 or XPTY0004, "" when not_implemented. */
@@ -85,6 +95,9 @@ typedef struct Xp3Error
     /** A syntax error (XPST0003) has a position, line and col start at 1. */
     bool has_position;
     size_t line, col;
+    /** NULL when the code is in the namespace of err and the message says all. It lives as long as
+        the context, xp3_evaluate and xp3_compile never set it. */
+    const Xp3ErrorInfo *info;
 } Xp3Error;
 
 /** An external variable: $Q{uri}local is bound to the node when it is not NULL, else to
@@ -264,7 +277,7 @@ typedef struct Xp3ContextItem
     /** The context item is item number index of the value, NULL for no context item. */
     const Xp3Value *value;
     size_t index;
-    /** position() and last(). */
+    /** position() and last(), size is 0 when last() is absent. */
     size_t pos, size;
 } Xp3ContextItem;
 
@@ -318,6 +331,8 @@ size_t xp3_scope_level(const Xp3Ctx *c);
 const Xp3Value *xp3_scope_leave(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** The same value, for as long as the context lives. */
 const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** The same value in the scope around the current one. */
+const Xp3Value *xp3_value_outer(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** Convert the value to the type with the function conversion rules. Returns NULL and the error
     XPTY0004 for a value that does not match, the message begins with "the " and what. */
 const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error);
@@ -343,9 +358,18 @@ typedef struct Xp3SortKey
 } Xp3SortKey;
 
 /** The stable order of n things by their keys, values[i * num_keys + k] is key k of number i.
-    A key of more than one item is the error XTTE1020. */
+    A key of more than one item is the error XTTE1020. When same is not NULL, same[i] is set to
+    whether number order[i] has the same keys as number order[i - 1]. */
 bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const Xp3Value *const *values, size_t n,
-                     size_t *order, Xp3Error *error);
+                     size_t *order, bool *same, Xp3Error *error);
+
+/** The map with one entry, the key is one atomic value. */
+const Xp3Value *xp3_map_entry(Xp3Ctx *c, const Xp3Value *key, const Xp3Value *value, Xp3Error *error);
+/** One map with the entries of all the maps in v, FOJS0003 when a key occurs twice and XPTY0004
+    for an item that is not a map. */
+const Xp3Value *xp3_map_join(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** The number of entries of the map that is item i, or SIZE_MAX when it is not a map. */
+size_t xp3_value_map_size(const Xp3Value *v, size_t i);
 
 /** Numbers for the key values of xsl:for-each-group and xsl:key, 0 for the first one added. Two
     keys are the same when fn:deep-equal says so with the collation, an untyped value is a string. */
@@ -377,6 +401,7 @@ char *xp3_value_serialize(Xp3Ctx *c, const Xp3Value *v, const char *params, Xp3E
 /** The base URI of a node, NULL for none. It lives as long as the current scope. */
 const char *xp3_ctx_base_uri(Xp3Ctx *c, XMQNode *n, Xp3Error *error);
 bool xp3_value_add_uri(Xp3Ctx *c, Xp3Value *v, const char *uri);
+bool xp3_value_add_qname(Xp3Ctx *c, Xp3Value *v, const char *uri, const char *prefix, const char *local);
 /** Whether the values have the same items: the same nodes, and atomic values of the same type
     that are equal. Functions, maps and arrays are never the same. */
 bool xp3_value_identical(Xp3Ctx *c, const Xp3Value *a, const Xp3Value *b);

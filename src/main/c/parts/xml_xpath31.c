@@ -258,12 +258,20 @@ typedef struct Xp3MapNode
     Xp3MapSlot *slots;
 } Xp3MapNode;
 
+#define XP3_MIXED (-1)
+
 typedef struct Xp3Map
 {
     Xp3MapNode *root;     // NULL for the empty map.
     size_t n;
     uint64_t next_number; // The number of the next new entry.
     Xp3MapEntry **order;  // The entries in order, NULL until it is needed.
+    // What is true for all entries, so that a test of the type does not have to look at them:
+    // the type of the keys and of the items in the values, XP3_MIXED when there are several,
+    // and the limits of the number of items in a value. They are not updated when an entry is
+    // removed or replaced, so a map can be of a type also when they say that it is not.
+    int key_type, value_type;
+    size_t min_items, max_items;
     int level;
     struct Xp3Map *copy;
 } Xp3Map;
@@ -690,6 +698,7 @@ static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(c->error->message, sizeof(c->error->message), fmt, ap);
     va_end(ap);
+    c->error->info = NULL;
     longjmp(*c->on_error, 1);
 }
 
@@ -4116,9 +4125,11 @@ static Xp3Map *xp3_map_new(Xp3Ctx *c)
 static Xp3Map *xp3_map_share(Xp3Ctx *c, const Xp3Map *m)
 {
     Xp3Map *r = xp3_map_new(c);
-    r->root = m->root;
-    r->n = m->n;
-    r->next_number = m->next_number;
+    int level = r->level;
+    *r = *m;
+    r->level = level;
+    r->order = NULL;
+    r->copy = NULL;
     return r;
 }
 
@@ -4281,6 +4292,20 @@ static void xp3_map_set(Xp3Ctx *c, Xp3Map *m, Xp3Item key, Xp3Seq value)
     e->hash = xp3_map_hash(key);
     e->number = m->next_number++;
     e->level = c->arena->level;
+    if (!m->n)
+    {
+        m->key_type = key.t;
+        m->min_items = value.n;
+        m->max_items = 0;
+    }
+    if (value.n && !m->max_items) m->value_type = value.it[0].t;
+    if (m->key_type != key.t) m->key_type = XP3_MIXED;
+    for (size_t i = 0; i < value.n && m->value_type != XP3_MIXED; i++)
+    {
+        if (m->value_type != value.it[i].t) m->value_type = XP3_MIXED;
+    }
+    if (value.n < m->min_items) m->min_items = value.n;
+    if (value.n > m->max_items) m->max_items = value.n;
     m->root = xp3_map_insert(c, m, m->root, 0, e);
     m->order = NULL;
 }
@@ -4460,10 +4485,18 @@ static bool xp3_deep_equal(Xp3Ctx *c, Xp3Seq x, Xp3Seq y)
 }
 
 /** fn:error, the code is the local name of a QName in the err namespace, else the QName. */
+static Xp3Value *xp3_copy_value(Xp3Ctx *c, Xp3Arena *to, Xp3Seq s);
+static Xp3KeyTable *xp3_table_new(Xp3Ctx *c, Xp3Arena *arena, const Xp3Collation *collation);
+static size_t xp3_table_find(Xp3Ctx *c, Xp3KeyTable *t, Xp3Seq s, bool add);
+
 static void xp3_eval_error(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     const char *code = "FOER0000";
     const char *message = "fn:error was called";
+    Xp3ErrorInfo *info = (Xp3ErrorInfo*)xp3_alloc_in(c, &c->lasting, sizeof(Xp3ErrorInfo));
+    info->uri = XP3_ERR_NS;
+    info->prefix = "err";
+    info->local = code;
     if (a->num_kids >= 1)
     {
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
@@ -4478,6 +4511,9 @@ static void xp3_eval_error(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             else if (q.uri && q.uri[0]) snprintf(buf, sizeof(buf), "Q{%s}%s", q.uri, q.local);
             else snprintf(buf, sizeof(buf), "%s", q.local);
             code = xp3_strdup(c, buf);
+            info->uri = q.uri && q.uri[0] ? xp3_strdup_in(c, &c->lasting, q.uri) : NULL;
+            info->prefix = q.prefix ? xp3_strdup_in(c, &c->lasting, q.prefix) : NULL;
+            info->local = xp3_strdup_in(c, &c->lasting, q.local);
         }
     }
     if (a->num_kids >= 2)
@@ -4485,10 +4521,15 @@ static void xp3_eval_error(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[1], f));
         if (s.n != 1 || !xp3_is_stringlike(s.it[0].t)) xp3_raise(c, "XPTY0004", "the description of fn:error is not one string");
         message = s.it[0].v.s;
+        info->description = xp3_strdup_in(c, &c->lasting, message);
     }
-    // The error object is evaluated, but select3 has no way to pass it on.
-    if (a->num_kids >= 3) xp3_eval(c, a->kids[2], f);
-    xp3_raise(c, code, "%s", message);
+    if (a->num_kids >= 3) info->value = xp3_copy_value(c, &c->lasting, xp3_eval(c, a->kids[2], f));
+    Xp3Error e;
+    memset(&e, 0, sizeof(e));
+    snprintf(e.code, sizeof(e.code), "%s", code);
+    snprintf(e.message, sizeof(e.message), "%s", message);
+    e.info = info;
+    xp3_raise_again(c, &e);
 }
 
 static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
@@ -4579,11 +4620,11 @@ static Xp3Seq xp3_eval_sequence_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         Xp3Seq s = xp3_atomize(c, xp3_eval(c, a->kids[0], f));
         c->collation = xp3_arg_collation(c, a, 1, f);
         Xp3Seq r = xp3_empty();
+        Xp3KeyTable *t = xp3_table_new(c, c->arena, c->collation);
         for (size_t i = 0; i < s.n; i++)
         {
-            bool seen = false;
-            for (size_t j = 0; j < r.n && !seen; j++) seen = xp3_atomic_equal(c, s.it[i], r.it[j], true);
-            if (!seen) xp3_seq_push(c, &r, s.it[i]);
+            Xp3Seq one = { &s.it[i], 1, 1 };
+            if (xp3_table_find(c, t, one, true) == r.n) xp3_seq_push(c, &r, s.it[i]);
         }
         c->collation = c->st->default_collation;
         return r;
@@ -6264,6 +6305,38 @@ static void xp3_signature(Xp3Ctx *c, Xp3Item fi, Xp3SeqType ***params, Xp3SeqTyp
 static bool xp3_item_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Item it);
 static bool xp3_seq_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Seq s);
 
+static bool xp3_map_node_matches(Xp3Ctx *c, int key, Xp3SeqType *value, const Xp3MapNode *node)
+{
+    for (uint32_t i = 0; i < node->num; i++)
+    {
+        const Xp3MapSlot *s = &node->slots[i];
+        if (s->node ? !xp3_map_node_matches(c, key, value, s->node)
+                    : !xp3_derives_from(s->entry->key.t, key) || !xp3_seq_matches(c, value, s->entry->value)) return false;
+    }
+    return true;
+}
+
+/** Whether the keys of the map have the atomic type and the values the sequence type. A map
+    that grows by one entry at a time is often tested for each of them, so this only looks at
+    the entries when what the map knows about them does not answer it. */
+static bool xp3_map_matches(Xp3Ctx *c, int key, Xp3SeqType *value, const Xp3Map *m)
+{
+    if (!m->n) return true;
+    bool keys = m->key_type != XP3_MIXED && xp3_derives_from(m->key_type, key);
+    bool items = value->kind == XP3_ST_ITEM || !m->max_items;
+    int t = m->value_type;
+    if (!items && t != XP3_MIXED)
+    {
+        items = (value->kind == XP3_ST_ATOMIC && xp3_is_atomic(t) && xp3_derives_from(t, value->atomic)) ||
+                (value->kind == XP3_ST_NODE && t == XP3_NODE && value->test->test == XP3_TEST_NODE) ||
+                (value->kind == XP3_ST_MAP && t == XP3_MAP && value->any) ||
+                (value->kind == XP3_ST_ARRAY && t == XP3_ARRAY && value->any);
+    }
+    if (keys && items && xp3_occurrence_allows(value->occurrence, m->min_items) &&
+        xp3_occurrence_allows(value->occurrence, m->max_items)) return true;
+    return xp3_map_node_matches(c, key, value, m->root);
+}
+
 /** Whether the item matches a typed function test. A map is a function of one atomic
     value that gives the value of the key or the empty sequence, an array one of an
     integer that gives a member. */
@@ -6276,12 +6349,8 @@ static bool xp3_function_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Item it)
         Xp3SeqType *key = xp3_new_seqtype(c, XP3_ST_ATOMIC, map ? XP3_ANY_ATOMIC : XP3_INTEGER, 0);
         if (!xp3_seqtype_subtype(c, st->params[0], key)) return false;
         if (map && !xp3_occurrence_allows(st->ret->occurrence, 0) && st->ret->kind != XP3_ST_EMPTY) return false;
-        size_t n = map ? it.v.map->n : it.v.arr->n;
-        Xp3MapEntry **es = map ? xp3_map_entries(c, it.v.map) : NULL;
-        for (size_t i = 0; i < n; i++)
-        {
-            if (!xp3_seq_matches(c, st->ret, map ? es[i]->value : it.v.arr->m[i])) return false;
-        }
+        if (map) return xp3_map_matches(c, XP3_ANY_ATOMIC, st->ret, it.v.map);
+        for (size_t i = 0; i < it.v.arr->n; i++) if (!xp3_seq_matches(c, st->ret, it.v.arr->m[i])) return false;
         return true;
     }
     Xp3SeqType **params, *ret;
@@ -6295,16 +6364,6 @@ static bool xp3_function_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Item it)
     return xp3_seqtype_subtype(c, ret, st->ret);
 }
 
-static bool xp3_map_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Map *m)
-{
-    Xp3MapEntry **es = xp3_map_entries(c, m);
-    for (size_t i = 0; i < m->n; i++)
-    {
-        if (!xp3_derives_from(es[i]->key.t, st->atomic) || !xp3_seq_matches(c, st->ret, es[i]->value)) return false;
-    }
-    return true;
-}
-
 static bool xp3_item_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Item it)
 {
     switch (st->kind)
@@ -6316,7 +6375,7 @@ static bool xp3_item_matches(Xp3Ctx *c, Xp3SeqType *st, Xp3Item it)
         if (!xp3_is_function_item(it.t)) return false;
         return st->any || xp3_function_matches(c, st, it);
     case XP3_ST_MAP:
-        return it.t == XP3_MAP && (st->any || xp3_map_matches(c, st, it.v.map));
+        return it.t == XP3_MAP && (st->any || xp3_map_matches(c, st->atomic, st->ret, it.v.map));
     case XP3_ST_ARRAY:
         if (it.t != XP3_ARRAY) return false;
         if (st->any) return true;
@@ -6811,6 +6870,34 @@ static int xp3_merge_duplicates(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     return 0;
 }
 
+/** One map with the entries of all the maps, dup is the option duplicates. */
+static Xp3Map *xp3_merge_maps(Xp3Ctx *c, Xp3Seq maps, int dup)
+{
+    if (!maps.n) return xp3_map_new(c);
+    // The others are added to the first one.
+    Xp3Map *r = xp3_map_share(c, maps.it[0].v.map);
+    for (size_t i = 1; i < maps.n; i++)
+    {
+        Xp3Map *m = maps.it[i].v.map;
+        Xp3MapEntry **es = xp3_map_entries(c, m);
+        for (size_t j = 0; j < m->n; j++)
+        {
+            Xp3MapEntry *e = xp3_map_find(c, r, es[j]->key);
+            // With use-last the last key replaces the first, its type may differ, eg 3 and 3.0e0.
+            if (!e || dup == 1) xp3_map_set(c, r, es[j]->key, es[j]->value);
+            else if (dup == 4) xp3_raise(c, "FOJS0003", "the key %s occurs twice in map:merge", xp3_to_string(c, es[j]->key));
+            else if (dup == 3)
+            {
+                Xp3Seq v = e->value;
+                v.cap = v.n;
+                xp3_append(c, &v, &es[j]->value);
+                xp3_map_set(c, r, e->key, v);
+            }
+        }
+    }
+    return r;
+}
+
 /** map:find: the values of the key in all maps within the items, also in arrays. */
 static void xp3_map_find_all(Xp3Ctx *c, Xp3Seq s, Xp3Item key, Xp3Array *out, size_t *cap)
 {
@@ -7025,29 +7112,7 @@ static Xp3Seq xp3_eval_map_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         {
             if (maps.it[i].t != XP3_MAP) xp3_raise(c, "XPTY0004", "map:merge takes maps, not %s", xp3_type_name(maps.it[i].t));
         }
-        if (!maps.n) return xp3_seq1(c, xp3_map_item(xp3_map_new(c)));
-        // The others are added to the first one.
-        Xp3Map *r = xp3_map_share(c, maps.it[0].v.map);
-        for (size_t i = 1; i < maps.n; i++)
-        {
-            Xp3Map *m = maps.it[i].v.map;
-            Xp3MapEntry **es = xp3_map_entries(c, m);
-            for (size_t j = 0; j < m->n; j++)
-            {
-                Xp3MapEntry *e = xp3_map_find(c, r, es[j]->key);
-                // With use-last the last key replaces the first, its type may differ, eg 3 and 3.0e0.
-                if (!e || dup == 1) xp3_map_set(c, r, es[j]->key, es[j]->value);
-                else if (dup == 4) xp3_raise(c, "FOJS0003", "the key %s occurs twice in map:merge", xp3_to_string(c, es[j]->key));
-                else if (dup == 3)
-                {
-                    Xp3Seq v = e->value;
-                    v.cap = v.n;
-                    xp3_append(c, &v, &es[j]->value);
-                    xp3_map_set(c, r, e->key, v);
-                }
-            }
-        }
-        return xp3_seq1(c, xp3_map_item(r));
+        return xp3_seq1(c, xp3_map_item(xp3_merge_maps(c, maps, dup)));
     }
     case XP3_FN_MAP_ENTRY:
     {
@@ -9949,6 +10014,7 @@ XP3_OUTLINE static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         return xp3_seq1(c, xp3_integer_item((int64_t)f->pos));
     case XP3_FN_LAST:
         xp3_context_item(c, f);
+        if (!f->size) xp3_raise(c, "XPDY0002", "last() is not known here%s", "");
         return xp3_seq1(c, xp3_integer_item((int64_t)f->size));
     }
     return xp3_empty();
@@ -10896,6 +10962,10 @@ static Xp3Seq xp3_copy_seq(Xp3Ctx *c, Xp3Arena *to, Xp3Seq s)
             Xp3Map *n = w->to.v.map;
             n->n = m->n;
             n->next_number = m->next_number;
+            n->key_type = m->key_type;
+            n->value_type = m->value_type;
+            n->min_items = m->min_items;
+            n->max_items = m->max_items;
             n->root = m->root ? xp3_copy_map_node(c, to, &work, m->root) : NULL;
         }
         else if (w->from.t == XP3_ARRAY)
@@ -11525,6 +11595,12 @@ const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
     return v->level == 0 ? v : xp3_copy_down(c, &c->lasting, v, error);
 }
 
+const Xp3Value *xp3_value_outer(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
+{
+    Xp3Arena *below = c->arena->below;
+    return !below || v->level <= below->level ? v : xp3_copy_down(c, below, v, error);
+}
+
 const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error)
 {
     Xp3Error dummy;
@@ -11610,8 +11686,21 @@ static Xp3Seq xp3_sort_key(Xp3Ctx *c, const Xp3Value *v, const Xp3SortKey *key)
     return xp3_seq1(c, r);
 }
 
+/** Compare the keys at a and b, one by one until they differ. */
+static int xp3_compare_keys(Xp3Ctx *c, const Xp3SortKey *keys, const Xp3Collation **collations, size_t num_keys, const Xp3Seq *a, const Xp3Seq *b)
+{
+    int r = 0;
+    for (size_t k = 0; k < num_keys && !r; k++)
+    {
+        c->collation = collations[k];
+        r = xp3_sort_compare(c, a[k], b[k]);
+        if (keys[k].descending) r = -r;
+    }
+    return r;
+}
+
 bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const Xp3Value *const *values, size_t n,
-                     size_t *order, Xp3Error *error)
+                     size_t *order, bool *same, Xp3Error *error)
 {
     Xp3Error dummy;
     if (!error) error = &dummy;
@@ -11640,13 +11729,7 @@ bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const X
             size_t i = lo, j = mid, o = lo;
             while (i < mid && j < hi)
             {
-                int r = 0;
-                for (size_t k = 0; k < num_keys && !r; k++)
-                {
-                    c->collation = collations[k];
-                    r = xp3_sort_compare(c, s[from[i] * num_keys + k], s[from[j] * num_keys + k]);
-                    if (keys[k].descending) r = -r;
-                }
+                int r = xp3_compare_keys(c, keys, collations, num_keys, &s[from[i] * num_keys], &s[from[j] * num_keys]);
                 to[o++] = r <= 0 ? from[i++] : from[j++];
             }
             while (i < mid) to[o++] = from[i++];
@@ -11657,8 +11740,52 @@ bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const X
         to = swap;
     }
     if (n) memcpy(order, from, n * sizeof(size_t));
+    for (size_t i = 0; same && i < n; i++)
+    {
+        same[i] = i && !xp3_compare_keys(c, keys, collations, num_keys, &s[from[i - 1] * num_keys], &s[from[i] * num_keys]);
+    }
     xp3_leave(c, &en);
     return true;
+}
+
+const Xp3Value *xp3_map_entry(Xp3Ctx *c, const Xp3Value *key, const Xp3Value *value, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    Xp3Map *m = xp3_map_new(c);
+    xp3_map_set(c, m, xp3_single_key(c, key->s, "key"), value->s);
+    const Xp3Value *r = xp3_copy_value(c, en.temp.below, xp3_seq1(c, xp3_map_item(m)));
+    xp3_leave(c, &en);
+    return r;
+}
+
+const Xp3Value *xp3_map_join(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    for (size_t i = 0; i < v->s.n; i++) if (v->s.it[i].t != XP3_MAP) xp3_raise(c, "XPTY0004", "item %zu is not a map but %s", i + 1, xp3_type_name(v->s.it[i].t));
+    const Xp3Value *r = xp3_copy_value(c, en.temp.below, xp3_seq1(c, xp3_map_item(xp3_merge_maps(c, v->s, 4))));
+    xp3_leave(c, &en);
+    return r;
+}
+
+size_t xp3_value_map_size(const Xp3Value *v, size_t i)
+{
+    return v->s.it[i].t == XP3_MAP ? v->s.it[i].v.map->n : SIZE_MAX;
 }
 
 /* A table of key values. The keys are hashed so that those which are equal have the same hash. An
@@ -11737,6 +11864,48 @@ static void xp3_table_rehash(Xp3Ctx *c, Xp3KeyTable *t, size_t cap)
     }
 }
 
+static Xp3KeyTable *xp3_table_new(Xp3Ctx *c, Xp3Arena *arena, const Xp3Collation *collation)
+{
+    Xp3KeyTable *t = (Xp3KeyTable*)xp3_alloc_in(c, arena, sizeof(Xp3KeyTable));
+    t->arena = arena;
+    if (collation)
+    {
+        Xp3Collation *own = (Xp3Collation*)xp3_alloc_in(c, arena, sizeof(Xp3Collation));
+        *own = *collation;
+        t->collation = own;
+    }
+    xp3_table_rehash(c, t, 16);
+    return t;
+}
+
+/** The number of the key, SIZE_MAX when it is not there and not added. */
+static size_t xp3_table_find(Xp3Ctx *c, Xp3KeyTable *t, Xp3Seq s, bool add)
+{
+    for (size_t i = 0; i < s.n && !t->has_float; i++)
+    {
+        if (!xp3_is_numeric(s.it[i].t) || xp3_primitive(s.it[i].t) != XP3_FLOAT) continue;
+        t->has_float = true;
+        for (size_t k = 0; k < t->n; k++) t->keys[k].hash = xp3_table_hash(c, t, t->keys[k].s);
+        xp3_table_rehash(c, t, t->cap);
+    }
+    uint64_t hash = xp3_table_hash(c, t, s);
+    size_t number = SIZE_MAX;
+    // With several that are equal, eg a float and two decimals, it is the first one.
+    for (size_t k = t->buckets[hash & (t->cap - 1)]; k != SIZE_MAX; k = t->keys[k].next)
+    {
+        if (t->keys[k].hash == hash && k < number && xp3_deep_equal(c, t->keys[k].s, s)) number = k;
+    }
+    if (number != SIZE_MAX || !add) return number;
+    if (t->n == t->cap) xp3_table_rehash(c, t, 2 * t->cap);
+    Xp3TableKey *k = &t->keys[t->n];
+    k->s = xp3_copy_seq(c, t->arena, s);
+    k->hash = hash;
+    size_t *bucket = &t->buckets[hash & (t->cap - 1)];
+    k->next = *bucket;
+    *bucket = t->n;
+    return t->n++;
+}
+
 Xp3KeyTable *xp3_keys_new(Xp3Ctx *c, const char *collation, bool lasting, Xp3Error *error)
 {
     Xp3Arena *arena = lasting ? &c->lasting : c->arena;
@@ -11751,17 +11920,7 @@ Xp3KeyTable *xp3_keys_new(Xp3Ctx *c, const char *collation, bool lasting, Xp3Err
     }
     static Xp3Static no_static;
     c->st = &no_static;
-    Xp3KeyTable *t = (Xp3KeyTable*)xp3_alloc_in(c, arena, sizeof(Xp3KeyTable));
-    memset(t, 0, sizeof(*t));
-    t->arena = arena;
-    const Xp3Collation *found = collation ? xp3_find_collation(c, collation) : NULL;
-    if (found)
-    {
-        Xp3Collation *own = (Xp3Collation*)xp3_alloc_in(c, arena, sizeof(Xp3Collation));
-        *own = *found;
-        t->collation = own;
-    }
-    xp3_table_rehash(c, t, 16);
+    Xp3KeyTable *t = xp3_table_new(c, arena, collation ? xp3_find_collation(c, collation) : NULL);
     xp3_leave(c, &en);
     return t;
 }
@@ -11782,30 +11941,7 @@ bool xp3_keys_find(Xp3Ctx *c, Xp3KeyTable *t, const Xp3Value *v, size_t first, s
     Xp3Seq s = v->s;
     s.it += first;
     s.n = n;
-    for (size_t i = 0; i < n && !t->has_float; i++)
-    {
-        if (!xp3_is_numeric(s.it[i].t) || xp3_primitive(s.it[i].t) != XP3_FLOAT) continue;
-        t->has_float = true;
-        for (size_t k = 0; k < t->n; k++) t->keys[k].hash = xp3_table_hash(c, t, t->keys[k].s);
-        xp3_table_rehash(c, t, t->cap);
-    }
-    uint64_t hash = xp3_table_hash(c, t, s);
-    // With several that are equal, eg a float and two decimals, it is the first one.
-    for (size_t k = t->buckets[hash & (t->cap - 1)]; k != SIZE_MAX; k = t->keys[k].next)
-    {
-        if (t->keys[k].hash == hash && k < *number && xp3_deep_equal(c, t->keys[k].s, s)) *number = k;
-    }
-    if (*number == SIZE_MAX && add)
-    {
-        if (t->n == t->cap) xp3_table_rehash(c, t, 2 * t->cap);
-        Xp3TableKey *k = &t->keys[t->n];
-        k->s = xp3_copy_seq(c, t->arena, s);
-        k->hash = hash;
-        size_t *bucket = &t->buckets[hash & (t->cap - 1)];
-        k->next = *bucket;
-        *bucket = t->n;
-        *number = t->n++;
-    }
+    *number = xp3_table_find(c, t, s, add);
     xp3_leave(c, &en);
     return true;
 }
@@ -12010,6 +12146,25 @@ bool xp3_value_add_untyped(Xp3Ctx *c, Xp3Value *v, const char *s)
 bool xp3_value_add_uri(Xp3Ctx *c, Xp3Value *v, const char *uri)
 {
     return xp3_value_add_text(c, v, XP3_ANYURI, uri);
+}
+
+bool xp3_value_add_qname(Xp3Ctx *c, Xp3Value *v, const char *uri, const char *prefix, const char *local)
+{
+    const char *s[3] = { uri && *uri ? uri : NULL, prefix && *prefix ? prefix : NULL, local };
+    for (int i = 0; i < 3; i++)
+    {
+        if (!s[i]) continue;
+        char *copy = (char*)xp3_arena_alloc(c->arena, strlen(s[i]) + 1);
+        if (!copy) return false;
+        s[i] = strcpy(copy, s[i]);
+    }
+    Xp3Item it;
+    memset(&it, 0, sizeof(it));
+    it.t = XP3_QNAME;
+    it.v.q.uri = s[0];
+    it.v.q.prefix = s[1];
+    it.v.q.local = s[2];
+    return xp3_value_add(c, v, it);
 }
 
 bool xp3_value_add_integer(Xp3Ctx *c, Xp3Value *v, int64_t i)
@@ -12259,6 +12414,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         if (v) result = xp3_make_result(c, v, settings->maps_as_elements, error);
     }
     if (exprs) for (size_t i = 0; i <= num; i++) xp3_expr_free(exprs[i]);
+    error->info = NULL;
     xp3_ctx_free(c);
     free(exprs);
     free((void*)ext.values);

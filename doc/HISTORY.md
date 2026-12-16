@@ -534,3 +534,8 @@ keys, numbering, regular expressions, maps, packages and more outputs say that t
 
 Stylesheets of XSLT 3.0 can use `xsl:for-each-group`, `xsl:analyze-string`, `xsl:number` and `key()` (C only). Groups and
 keys use a hash table, also with a collation. `format-integer` has more sequences of symbols, eg ❶ ㈠ ㊀.
+
+## 2026-12-16: the new instructions of XSLT 3.0
+
+`xsl:iterate`, `xsl:try`, `xsl:map`, `xsl:merge`, accumulators, `xsl:where-populated`, `xsl:on-empty` and more (C only).
+A test of a map against a type such as `map(xs:string, xs:integer)` no longer looks at every entry.

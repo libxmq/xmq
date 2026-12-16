@@ -78,6 +78,14 @@ static const char *x30_module_uri(const XMQNode *node)
     return uri ? uri : "";
 }
 
+static void x30_error_position(Xslt30Error *e, const XMQNode *node, const Xslt30Instr *at)
+{
+    if (!node && !at) return;
+    const char *uri = node ? x30_module_uri(node) : at->uri;
+    snprintf(e->uri, sizeof(e->uri), "%s", uri ? uri : "");
+    e->line = node ? xml_node_line(node) : at->line;
+}
+
 void xml_xslt30_raise(Xslt30Compiler *c, const XMQNode *node, const char *code, const char *format, ...)
 {
     Xslt30Error *e = c->error;
@@ -88,22 +96,20 @@ void xml_xslt30_raise(Xslt30Compiler *c, const XMQNode *node, const char *code, 
     va_start(args, format);
     vsnprintf(e->message, sizeof(e->message), format, args);
     va_end(args);
-    if (node)
-    {
-        snprintf(e->uri, sizeof(e->uri), "%s", x30_module_uri(node));
-        e->line = xml_node_line(node);
-    }
-    else if (c->at)
-    {
-        snprintf(e->uri, sizeof(e->uri), "%s", c->at->uri ? c->at->uri : "");
-        e->line = c->at->line;
-    }
+    x30_error_position(e, node, c->at);
     longjmp(c->jump, 1);
 }
 
 void xml_xslt30_raise_error(Xslt30Compiler *c, const XMQNode *node, const Xp3Error *e)
 {
-    xml_xslt30_raise(c, node, e->not_implemented ? "" : e->code, "%s", e->message);
+    Xslt30Error *x = c->error;
+    memset(x, 0, sizeof(*x));
+    if (!e->not_implemented) snprintf(x->code, sizeof(x->code), "%s", e->code);
+    x->not_implemented = e->not_implemented || !e->code[0];
+    snprintf(x->message, sizeof(x->message), "%s", e->message);
+    x->info = e->info;
+    x30_error_position(x, node, c->at);
+    longjmp(c->jump, 1);
 }
 
 // Elements and texts /////////////////////////////////////////////////////////////////////

@@ -897,6 +897,7 @@ static Xslt30Instr *x30_element(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *p
     }
     const Xslt30Element *e = xml_xslt30_element(op);
     Xslt30Instr *i = x30_new_instr(c, node, (Xslt30Op)op, parent);
+    if (parent && (op == XSLT30_ON_EMPTY || op == XSLT30_ON_NON_EMPTY)) parent->is_conditional = true;
     Xslt30Local *scope = c->scope;
     if (op == XSLT30_CATCH)
     {
@@ -1646,6 +1647,7 @@ Xslt30Stylesheet *xml_xslt30_compile(XmlDom *dom, const Xslt30Settings *settings
         free(c);
         return s;
     }
+    error->info = NULL;
     xml_xslt30_free(c->s);
     free(c);
     return NULL;

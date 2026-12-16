@@ -1,12 +1,81 @@
 # The cases of the sets in test_sets.txt that do not pass yet: "set case", grouped by a
 # comment with the reason. Remove a line when its case passes.
 
+# An item that cannot be in a tree is an error of the tree, not of the serialization.
+output output-0710
+output output-0711
+output output-0712
+
+# The method adaptive raises the errors of the xml method for a node.
+output output-0707
+
+# The parameter document of xsl:output is not read (a map needs the method json from it).
+output output-0706
+output output-0706a
+
+# The visibility of the components is not checked when a package is run on its own.
+accumulator accumulator-038
+package package-914d
+package package-914e
+
+# The order of a language (lang="sv") is not supported, and the cases are sorted in it.
+merge merge-070
+merge merge-071
+merge merge-076
+merge merge-077
+merge merge-078
+merge merge-079
+merge merge-080
+merge merge-081
+merge merge-083
+merge merge-084
+
+# The query of the URI of a collection (?select=) is not used.
+merge merge-097
+merge merge-097s
+merge merge-097sf
+
+# Streaming is done on a tree in memory: an accumulator can keep a streamed node, a document that is not
+# well formed at its end is not available, and the output can always be undone.
+accumulator accumulator-061
+stream-available stream-available-004
+stream-available stream-available-005
+try try-034
+
+# The option indent of xml-to-json does not indent.
+sf-xml-to-json sf-xml-to-json-002
+sf-xml-to-json sf-xml-to-json-003
+sf-xml-to-json sf-xml-to-json-007
+
+# The map constructor of XPath 3.1 raises XQDY0137 for a duplicate key, the case expects the code of xsl:map.
+si-fork si-fork-814
+sx-MapExpr sx-MapExpr-007
+
 # Needs a schema aware processor.
+si-fork si-fork-001
+si-fork si-fork-002
+si-fork si-fork-003
+si-fork si-fork-004
+si-fork si-fork-005
+si-fork si-fork-006
+si-fork si-fork-007
+si-fork si-fork-008
+si-fork si-fork-009
+source-document stream-107
+source-document stream-108
+source-document stream-109
+source-document non-stream-107
+source-document non-stream-108
+source-document non-stream-109
 mode mode-1438
 mode mode-1439
 json-to-xml json-to-xml-typed-010
 
 # The external DTD and the external entities are not read.
+copy copy-1201
+copy copy-1202
+copy copy-1301
+copy copy-1401
 use-when use-when-0136
 include include-0101
 base-uri base-uri-051
@@ -128,118 +197,81 @@ initial-template initial-template-081
 output output-0720
 output output-0721
 
-# Not implemented yet: the function accumulator-after.
-mode mode-1106a
-mode mode-1106b
-mode mode-1106c
-mode mode-1106d
-mode mode-1106e
-mode mode-1107a
-mode mode-1107b
-mode mode-1107c
-mode mode-1511
-mode mode-1512
-mode mode-1513
-mode mode-1514
-for-each-group for-each-group-089
-error error-3340d
-error error-3340e
-error error-3340f
-error error-3360b
-error error-3360c
-
-# Not implemented yet: the function accumulator-before.
-error error-3340a
-error error-3340b
-error error-3340c
-error error-3360a
-error error-3380a
-error error-3400a
-
-# Not implemented yet: the function current-merge-group.
-error error-3480a
-
-# Not implemented yet: the function current-merge-key.
-error error-3510a
-
 # Not implemented yet: the function unparsed-entity-public-id.
 error error-1380a
 error error-1380b
 
 # Not implemented yet: the function unparsed-entity-uri.
+where-populated coco-019
+where-populated coco-020
 error error-1370a
 error error-1370b
+si-where-populated si-coco-019
+si-where-populated si-coco-020
 
 # Not implemented yet: the namespace axis.
 match match-069
 static static-030
+accumulator accumulator-071
 accessor accessor-057
 accessor accessor-064
+snapshot snapshot-0101f
+snapshot snapshot-0102
+snapshot snapshot-0102a
+snapshot snapshot-0103
+snapshot snapshot-0103a
+snapshot snapshot-0104
+snapshot snapshot-0106
+snapshot snapshot-0107
+snapshot snapshot-0108
+snapshot snapshot-0109
+snapshot snapshot-0110
+snapshot snapshot-0111
+snapshot snapshot-0112
+copy copy-0616
+copy copy-0617
+copy copy-0618
+copy copy-0619
+copy copy-0624
+copy copy-0625
+copy copy-0626
+copy copy-0627
+copy copy-1220
+copy copy-1221
+sf-boolean sf-boolean-006
+sf-count sf-count-006
+sf-empty sf-empty-006
+sf-exists sf-exists-006
+sf-not sf-not-006
+sf-snapshot sf-snapshot-0102
+si-try si-try-006
+sx-InstanceofExpr sx-instance-of-006
+sx-TreatExpr sx-treat-006
 
 # Not implemented yet: xsl:evaluate.
 current-output-uri current-output-uri-902
 system-property system-property-022
+try try-027
 collations collations-0128
 error error-0640i
 error error-0640j
+error error-0640n
 error error-3160a
 error error-3170a
 error error-3210a
 
 # Not implemented yet: xsl:expose.
+package package-001j
+package package-001j-contra
+package package-001q
 error error-3010a
 error error-3020a
 forwards forwards-011
 
-# Not implemented yet: xsl:fork.
-disable-output-escaping doe-0801
-disable-output-escaping doe-0803
-
-# Not implemented yet: xsl:iterate.
-number number-1004
-
-# Not implemented yet: xsl:map.
-output output-0701
-output output-0702
-output output-0704
-output output-0705
-output output-0706
-output output-0706a
-output output-0708
-output output-0710
-output output-0711
-output output-0712
-higher-order-functions higher-order-functions-071
-higher-order-functions higher-order-functions-072
-error error-3365a
-error error-3368a
-error error-3375a
-maps maps-002
-maps maps-003
-maps maps-004
-maps maps-006
-maps maps-007
-maps maps-909
-
-# Not implemented yet: xsl:map-entry.
-output output-0707
-maps maps-005
-maps maps-017
-
-# Not implemented yet: xsl:merge.
-current-output-uri current-output-uri-010
-position position-0103
-error error-2210a
-error error-2220a
-error error-2230a
-error error-3490a
-
-# Not implemented yet: xsl:on-empty.
-seqtor seqtor-101
-
 # Not implemented yet: xsl:result-document.
 mode mode-1801
 mode mode-1802
+streamable streamable-134
 character-map character-map-015
 character-map character-map-016
 character-map character-map-018
@@ -261,6 +293,12 @@ position position-2201
 unparsed-text unparsed-text-2001
 unparsed-text unparsed-text-2003
 message message-0011
+source-document stream-210
+try try-020
+try try-021
+try try-022
+try try-023
+try try-024
 error error-0290a
 error error-0610d
 error error-1460a
@@ -274,31 +312,14 @@ error error-1490b
 error error-1490c
 error error-1500a
 whitespace whitespace-003
-
-# Not implemented yet: xsl:source-document.
-error error-3362a
-error error-3362b
-error error-3410a
-
-# Not implemented yet: xsl:try.
-disable-output-escaping doe-0190
-disable-output-escaping doe-0191
-match match-082b
-mode mode-1425
-mode mode-1426
-higher-order-functions higher-order-functions-067
-unparsed-text-lines unparsed-text-lines-004
-assert assert-005
-assert assert-010
-call-template call-template-0110
-message message-0501
-catalog catalog-006b
-catalog catalog-007
-error error-0640m
-error error-0640n
-error error-3530a
-maps maps-009
-maps maps-908
+si-for-each si-for-each-807
+si-for-each-group si-group-032
+si-for-each-group si-group-039
+si-for-each-group si-group-204
+si-for-each-group si-group-205
+si-fork si-fork-103
+si-fork si-fork-119
+si-fork si-fork-802
 
 # Not implemented yet: xsl:use-package.
 package-version package-version-101
@@ -307,9 +328,68 @@ package-version package-version-103
 package-version package-version-104
 global-context-item glob-cxt-item-009
 global-context-item glob-cxt-item-010
+package package-016
+package package-016a
+package package-016b
+package package-016c
+package package-017
+package package-018
+package package-019
+package package-020
+package package-021
+package package-021err
+package package-022
+package package-022err
+package package-100
+package package-101
+package package-912
+package package-913
+package package-913a
+package package-913b
+package package-200
 collection collection-006
 document document-2401
 document document-2402
+function-lookup function-lookup-004
+function-lookup function-lookup-005
+function-lookup function-lookup-006
+xml-to-json xml-to-json-A2-001
+xml-to-json xml-to-json-A2-002
+xml-to-json xml-to-json-A2-003
+xml-to-json xml-to-json-A2-004
+xml-to-json xml-to-json-A2-005
+xml-to-json xml-to-json-A2-006
+xml-to-json xml-to-json-A2-007
+xml-to-json xml-to-json-A2-008
+xml-to-json xml-to-json-A2-009
+xml-to-json xml-to-json-A2-010
+xml-to-json xml-to-json-A2-011
+xml-to-json xml-to-json-A2-012
+xml-to-json xml-to-json-A2-013
+xml-to-json xml-to-json-A2-014
+xml-to-json xml-to-json-A2-015
+xml-to-json xml-to-json-A2-016
+xml-to-json xml-to-json-A2-017
+xml-to-json xml-to-json-A2-018
+xml-to-json xml-to-json-A2-019
+xml-to-json xml-to-json-B2-001
+xml-to-json xml-to-json-B2-002
+xml-to-json xml-to-json-B2-003
+xml-to-json xml-to-json-B2-004
+xml-to-json xml-to-json-B2-005
+xml-to-json xml-to-json-B2-006
+xml-to-json xml-to-json-B2-007
+xml-to-json xml-to-json-B2-008
+xml-to-json xml-to-json-B2-009
+xml-to-json xml-to-json-B2-010
+xml-to-json xml-to-json-B2-011
+xml-to-json xml-to-json-B2-012
+xml-to-json xml-to-json-B2-013
+xml-to-json xml-to-json-B2-014
+xml-to-json xml-to-json-B2-015
+xml-to-json xml-to-json-B2-016
+xml-to-json xml-to-json-B2-017
+xml-to-json xml-to-json-B2-018
 next-match next-match-036
 next-match next-match-037
 next-match next-match-040
@@ -329,12 +409,5 @@ error error-3440b
 error error-3440c
 error error-3440d
 error error-3460a
-
-# Not implemented yet: xsl:where-populated.
-lre lre-019
-lre lre-104
-lre lre-105
-lre lre-106
-lre lre-107
-lre lre-108
-lre lre-109
+su-filter su-filter-101
+su-filter su-filter-102

@@ -289,6 +289,7 @@ typedef struct Xslt30Instr
     size_t slot;
     /** The template of xsl:call-template. */
     struct Xslt30Component *target;
+    bool is_conditional;   // It has a child xsl:on-empty or xsl:on-non-empty.
 } Xslt30Instr;
 
 typedef enum Xslt30ComponentKind
@@ -391,6 +392,9 @@ typedef struct Xslt30Error
     bool not_implemented;
     char uri[512];             // The module, "" when it is not known,
     int line;                  // and the line, 0 when it is not known.
+    /** For xsl:catch, NULL for the caller of xml_xslt30_run. See Xp3Error. */
+    const Xp3ErrorInfo *info;
+    bool is_global;            // Of the evaluation of a global variable, xsl:try does not catch it.
 } Xslt30Error;
 
 /** The value of a static parameter, an expression without a context item. */
@@ -639,7 +643,18 @@ typedef struct Xslt30State
     bool no_output_uri;        // The current output URI is absent.
     const Xp3Value *group, *group_key;   // Of xsl:for-each-group, NULL when they are absent.
     const Xp3Value *captured;  // The strings of regex-group(0), regex-group(1)...
+    const struct Xslt30MergeGroup *merge;   // Of xsl:merge-action, NULL when it is absent.
+    struct Xslt30Iteration *iteration;      // Of the xsl:iterate around.
+    bool copy_accumulators;    // The copies being made are added to Xslt30Run.copied.
 } Xslt30State;
+
+/** A table from pointers to pointers, for what is known about the nodes. Its order is never used. */
+typedef struct Xslt30Table
+{
+    const void **keys;
+    const void **values;
+    size_t n, size;
+} Xslt30Table;
 
 struct Xslt30Run
 {
@@ -668,12 +683,32 @@ struct Xslt30Run
     struct Xslt30KeyIndex *indexes;   // The nodes of fn:key by their key values, for every document.
     struct Xslt30Count *counts;       // The numbers of the nodes that xsl:number has numbered,
     size_t num_counts, size_counts;   // a hash table.
-    const char *key_text;             // The last name given to fn:key,
-    const Xslt30Static *key_st;       // where it was,
-    Xslt30Name key_name;              // and what it means.
-    const Xp3Expr *string_type;       // xs:string?, when it has been used.
+    const char *name_text;            // The last name given to fn:key or an accumulator function,
+    const Xslt30Static *name_st;      // where it was,
+    Xslt30Name name;                  // and what it means.
+    Xslt30Table trees;                // The accumulators of a tree, by its root.
+    Xslt30Table copied;               // A copied node with the node whose accumulators it has.
+    Xslt30Table applicable;           // A document with its attribute use-accumulators.
+    bool has_accumulators;
+    struct Xslt30Reading *readings;   // The documents of xsl:source-document and xsl:merge-source.
+    const Xp3Expr *string_type;       // xs:string? and
+    const Xp3Expr *strings_type;      // xs:string*, when they have been used.
     const Xp3Value *result;
 };
+
+/** The state when an error is caught. */
+typedef struct Xslt30Saved
+{
+    jmp_buf jump;
+    Xslt30State d;
+    Xp3ContextItem current;
+    const Xslt30Instr *at;
+    size_t level;
+} Xslt30Saved;
+
+/** Save the state before setjmp(r->c.jump), and go back to it after an error and without one. */
+void xml_xslt30_save(Xslt30Run *r, Xslt30Saved *s);
+void xml_xslt30_restore(Xslt30Run *r, const Xslt30Saved *s);
 
 /** Memory that lives as long as the current scope of the evaluator. */
 void *xml_xslt30_temp(Xslt30Run *r, size_t size);
@@ -695,8 +730,18 @@ const char *xml_xslt30_avt_word(Xslt30Run *r, const Xslt30Instr *i, const char *
 bool xml_xslt30_avt_bool(Xslt30Run *r, const Xslt30Instr *i, const char *name, bool absent);
 /** Start with the variables of another declaration. */
 void xml_xslt30_new_frame(Xslt30Run *r, const Xslt30Component *k);
-/** There is no current group, grouping key and captured string. */
+/** Convert the value to the type of the attribute as, which can be NULL. A value that does not
+    match is the error code. */
+const Xp3Value *xml_xslt30_convert(Xslt30Run *r, const Xp3Value *v, const Xslt30Attr *as, const char *what, const char *code);
+/** Evaluate the xsl:with-param children. Tunnel parameters are put in front of those in tunnel. */
+const Xslt30Arg *xml_xslt30_args(Xslt30Run *r, const Xslt30Instr *i, const Xslt30Arg **tunnel);
+/** Give the parameters their values from the arguments, or their defaults. */
+void xml_xslt30_bind_params(Xslt30Run *r, const Xslt30Instr *decl, const Xslt30Arg *args);
+/** The name in the string argument of a function, else the error code. */
+Xslt30Name xml_xslt30_called_name(Xslt30Run *r, const Xp3Value *v, const char *code);
+/** There is no current group, grouping key, captured string and merge group. */
 void xml_xslt30_no_group(Xslt30Run *r);
+void xml_xslt30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
 /** Run the instructions, beginning with first. */
 void xml_xslt30_sequence(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o);
 /** The value of the attribute select, or the sequence of the content. */
@@ -710,6 +755,14 @@ const char *xml_xslt30_language(Xslt30Run *r, const Xslt30Instr *i);
 /** The collation of the attribute collation, or the default one, NULL for the codepoint collation.
     One that is not supported is the error code. */
 const char *xml_xslt30_collation(Xslt30Run *r, const Xslt30Instr *i, const char *code);
+/** The value converted to xs:string*, or to xs:string? when many is false. */
+const Xp3Value *xml_xslt30_strings(Xslt30Run *r, const Xp3Value *v, bool many, const char *what);
+/** How the xsl:sort or xsl:merge-key orders its keys. */
+void xml_xslt30_sort_key(Xslt30Run *r, const Xslt30Instr *i, Xp3SortKey *key);
+/** The value of the xsl:sort or xsl:merge-key for the context item, which is item x of v. */
+const Xp3Value *xml_xslt30_sort_value(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, size_t x);
+/** The atomized value, with strings instead of the untyped values. */
+const Xp3Value *xml_xslt30_key_value(Xslt30Run *r, const Xp3Value *from);
 /** The order that the xsl:sort children give the items of the value, NULL when there are none. Item
     i can be the first one of groups[i], else groups is NULL. */
 const size_t *xml_xslt30_sort_order(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, const Xp3Value *const *groups,
@@ -720,6 +773,33 @@ void xml_xslt30_analyze_string(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
 /** The nodes of fn:key below top, or in the whole document of the node when has_top is false. */
 const Xp3Value *xml_xslt30_key(Xslt30Run *r, const Xp3Value *name, const Xp3Value *value, const XMQNode *node, bool has_top);
 void xml_xslt30_number(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+
+void xml_xslt30_iterate(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_break(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_next_iteration(Xslt30Run *r, const Xslt30Instr *i);
+void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_where_populated(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+/** The content of an element with xsl:on-empty or xsl:on-non-empty. */
+void xml_xslt30_conditional(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o);
+void xml_xslt30_map(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_map_entry(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_source_document(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+/** A copy of the document, with the same URI. */
+XMQNode *xml_xslt30_copy_document(Xslt30Run *r, const XMQNode *document);
+/** The document of the uri, with the accumulators of the attribute use-accumulators of i. */
+XMQNode *xml_xslt30_read_source(Xslt30Run *r, const Xslt30Instr *i, const char *uri);
+
+void xml_xslt30_merge(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+/** The items of the current merge group, name is NULL for those of all sources. */
+const Xp3Value *xml_xslt30_merge_group(Xslt30Run *r, const Xp3Value *name);
+const Xp3Value *xml_xslt30_merge_key(Xslt30Run *r);
+
+const void *xml_xslt30_table_find(const Xslt30Table *t, const void *key);
+void xml_xslt30_table_set(Xslt30Run *r, Xslt30Table *t, const void *key, const void *value);
+/** The attribute use-accumulators when there is none. */
+extern const Xslt30Attr xml_xslt30_no_accumulators;
+/** accumulator-before() or accumulator-after() of the context item. */
+const Xp3Value *xml_xslt30_accumulator(Xslt30Run *r, const Xp3Value *name, bool after, const Xp3ContextItem *context);
 
 /** Content of the parent, or for NULL the end of the sequence. */
 Xslt30Out xml_xslt30_out(XMQNode *parent, Xp3Value *seq);
@@ -743,6 +823,8 @@ void xml_xslt30_declare(XMQNode *element, const char *prefix, const char *uri);
 void xml_xslt30_copy_namespaces(XMQNode *to, const XMQNode *from);
 /** The new node has the base URI of the source, when it has no parent. */
 void xml_xslt30_copy_base(Xslt30Run *r, XMQNode *to, const XMQNode *from);
+/** The copy in a copy of the node and its ancestors, without the siblings of any of them. */
+XMQNode *xml_xslt30_snapshot(Xslt30Run *r, const XMQNode *node);
 /** Add a deep copy of the node. */
 void xml_xslt30_add_copy(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool copy_namespaces);
 /** The string of a sequence as the content of a text node or an attribute, in temporary memory. */
@@ -760,6 +842,9 @@ const char *xml_xslt30_join(Xslt30Run *r, const Xp3Value *v, const char *separat
 #define XML_XSLT30_OUTPUT_MODULE
 #define XML_XSLT30_GROUP_MODULE
 #define XML_XSLT30_NUMBER_MODULE
+#define XML_XSLT30_CONTROL_MODULE
+#define XML_XSLT30_MERGE_MODULE
+#define XML_XSLT30_ACCUMULATOR_MODULE
 #endif
 #endif
 

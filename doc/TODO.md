@@ -1079,8 +1079,9 @@ make test_excluded    # ERR: excluded build no_html (c) does not build, the same
 The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
 W3C suite are in `tests/xslt30/known_failures.txt`.
 
-- Instructions and functions that are not written give "not implemented", eg `xsl:result-document`, `xsl:try`,
-  `xsl:map` and `xsl:use-package`.
+- Instructions and functions that are not written give "not implemented": `xsl:result-document`, `xsl:evaluate`,
+  `xsl:use-package`, `xsl:expose`, `unparsed-entity-uri()`, the namespace axis and the `parameter-document` of
+  `xsl:output`.
 - `xsl:number` has only English words, and the sequences of `fn:format-integer`. With a predicate, a function or a
   variable in `count` or `from` it counts all nodes before the node every time, which is quadratic for a long list.
 - A module of version 1.0 that is imported by a 3.0 stylesheet is the error XTDE0160 when it is used.
@@ -1088,6 +1089,12 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - A function that is converted to a type such as `function(xs:integer) as xs:integer` is not wrapped, so a wrong argument
   is not an error: `for $f as function(xs:integer) as item() in ...` then `$f('a')`.
 - `generate-id()` and the order of nodes count the nodes before a node, which is linear in its position.
+- The type of a map with values such as `element(a)` or `map(xs:string, xs:integer)` is tested by a look at every
+  entry, every time. A variable or an accumulator that is declared `as="map(xs:string, element())"` and grows by one
+  entry at a time takes time with the square of its size, 200000 entries more than a minute. `node()`, `map(*)`,
+  `array(*)` and the atomic types are fast.
+- Streaming (`streamable="yes"`) works on a document in memory. `xsl:fork` runs its parts one after the other.
+- `xsl:merge-key` and `xsl:sort` do not know the order of a language (`lang="sv"`), only that of the collation.
 - The nodes of temporary trees are freed when the transform ends, not before.
 - `xmqj` refuses stylesheets of version 2.0 and later. `tests/test_cj.sh` skips them.
 

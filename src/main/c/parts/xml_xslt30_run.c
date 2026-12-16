@@ -12,6 +12,7 @@
 #ifdef XML_XSLT30_RUN_MODULE
 
 #define XSLT30_NS "http://www.w3.org/1999/XSL/Transform"
+#define X30_ERR_NS "http://www.w3.org/2005/xqt-errors"
 // The deepest nesting of templates, functions and variables.
 #define X30_MAX_CALLS 2500
 
@@ -35,17 +36,7 @@ void xml_xslt30_rethrow(Xslt30Run *r, const Xp3Error *e)
     xml_xslt30_raise_error(&r->c, NULL, e);
 }
 
-/** The state when an error is caught. */
-typedef struct
-{
-    jmp_buf jump;
-    Xslt30State d;
-    Xp3ContextItem current;
-    const Xslt30Instr *at;
-    size_t level;
-} Xslt30Saved;
-
-static void x30_save(Xslt30Run *r, Xslt30Saved *s)
+void xml_xslt30_save(Xslt30Run *r, Xslt30Saved *s)
 {
     memcpy(&s->jump, &r->c.jump, sizeof(jmp_buf));
     s->d = r->d;
@@ -54,7 +45,7 @@ static void x30_save(Xslt30Run *r, Xslt30Saved *s)
     s->level = xp3_scope_level(r->ctx);
 }
 
-static void x30_restore(Xslt30Run *r, const Xslt30Saved *s)
+void xml_xslt30_restore(Xslt30Run *r, const Xslt30Saved *s)
 {
     memcpy(&r->c.jump, &s->jump, sizeof(jmp_buf));
     r->d = s->d;
@@ -105,6 +96,15 @@ Xp3Value *xml_xslt30_new_value(Xslt30Run *r)
     return v;
 }
 
+/** The same value, for as long as the run lives. */
+static const Xp3Value *x30_keep(Xslt30Run *r, const Xp3Value *v)
+{
+    Xp3Error error;
+    const Xp3Value *kept = xp3_value_keep(r->ctx, v, &error);
+    if (!kept) xml_xslt30_rethrow(r, &error);
+    return kept;
+}
+
 static const Xp3Value *x30_string(Xslt30Run *r, const char *s)
 {
     Xp3Value *v = xml_xslt30_new_value(r);
@@ -114,7 +114,7 @@ static const Xp3Value *x30_string(Xslt30Run *r, const char *s)
 
 /** Convert the value to the type of the attribute as, which can be NULL. A value that does not
     match is the error code. */
-static const Xp3Value *x30_convert(Xslt30Run *r, const Xp3Value *v, const Xslt30Attr *as, const char *what, const char *code)
+const Xp3Value *xml_xslt30_convert(Xslt30Run *r, const Xp3Value *v, const Xslt30Attr *as, const char *what, const char *code)
 {
     if (!as) return v;
     Xp3Error *error = &r->xp_error;
@@ -233,7 +233,7 @@ static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, co
     char what[200];
     snprintf(what, sizeof(what), "value of %s %.150s", i->op == XSLT30_VARIABLE ? "the variable" : "the parameter", i->name.local);
     r->c.at = i;
-    return xml_xslt30_leave(r, x30_convert(r, v, as, what, code));
+    return xml_xslt30_leave(r, xml_xslt30_convert(r, v, as, what, code));
 }
 
 static bool x30_allows_nothing(Xslt30Run *r, const Xslt30Attr *as)
@@ -260,7 +260,7 @@ static const Xslt30Arg *x30_find_arg(const Xslt30Arg *a, Xslt30Name name)
 }
 
 /** Evaluate the xsl:with-param children. Tunnel parameters are put in front of those in tunnel. */
-static const Xslt30Arg *x30_args(Xslt30Run *r, const Xslt30Instr *i, const Xslt30Arg **tunnel)
+const Xslt30Arg *xml_xslt30_args(Xslt30Run *r, const Xslt30Instr *i, const Xslt30Arg **tunnel)
 {
     const Xslt30Arg *args = NULL;
     for (const Xslt30Instr *p = i->first; p; p = p->next)
@@ -280,7 +280,7 @@ static const Xslt30Arg *x30_args(Xslt30Run *r, const Xslt30Instr *i, const Xslt3
 }
 
 /** Give the parameters their values from the arguments, or their defaults. */
-static void x30_bind_params(Xslt30Run *r, const Xslt30Instr *decl, const Xslt30Arg *args)
+void xml_xslt30_bind_params(Xslt30Run *r, const Xslt30Instr *decl, const Xslt30Arg *args)
 {
     for (const Xslt30Instr *p = decl->first; p; p = p->next)
     {
@@ -293,7 +293,7 @@ static void x30_bind_params(Xslt30Run *r, const Xslt30Instr *decl, const Xslt30A
         {
             char what[200];
             snprintf(what, sizeof(what), "value of the parameter %.150s", p->name.local);
-            r->d.slots[p->slot] = x30_convert(r, a->value, as, what, "XTTE0590");
+            r->d.slots[p->slot] = xml_xslt30_convert(r, a->value, as, what, "XTTE0590");
             continue;
         }
         bool has_default = xml_xslt30_attr(p, "select") || x30_has_content(p);
@@ -335,7 +335,7 @@ static const Xp3Value *x30_global(Xslt30Run *r, size_t index)
         memset(&st, 0, sizeof(st));
         st.xpath = r->start->xpath;
         memset(&r->d.focus, 0, sizeof(r->d.focus));
-        v = x30_convert(r, xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false)), as, "value of the parameter", "XTTE0590");
+        v = xml_xslt30_convert(r, xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false)), as, "value of the parameter", "XTTE0590");
     }
     if (!v)
     {
@@ -391,6 +391,7 @@ void xml_xslt30_no_group(Xslt30Run *r)
     r->d.group = NULL;
     r->d.group_key = NULL;
     r->d.captured = NULL;
+    r->d.merge = NULL;
 }
 
 /** The first rule for the context item from rule number i of the mode with a precedence from low
@@ -448,7 +449,7 @@ static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt3
         xp3_value_add_item(r->ctx, one, r->d.focus.value, r->d.focus.index);
         if (!xp3_value_instance(r->ctx, one, type->expr)) XSLT30_FAIL(r, "XTTE0590", "the context item does not have the type %s", type->text);
     }
-    x30_bind_params(r, decl, args);
+    xml_xslt30_bind_params(r, decl, args);
     if (as)
     {
         Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
@@ -456,7 +457,7 @@ static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt3
         xml_xslt30_sequence(r, decl->first, &all);
         const Xp3Value *v = all.seq;
         r->c.at = decl;
-        xml_xslt30_add_value(r, o, x30_convert(r, v, as, "result of the template", "XTTE0505"));
+        xml_xslt30_add_value(r, o, xml_xslt30_convert(r, v, as, "result of the template", "XTTE0505"));
     }
     else xml_xslt30_sequence(r, decl->first, o);
     if (o->parent) xml_xslt30_leave(r, NULL);
@@ -624,6 +625,27 @@ static const char *x30_sort_collation(Xslt30Run *r, const Xslt30Instr *sort)
     return s;
 }
 
+void xml_xslt30_sort_key(Xslt30Run *r, const Xslt30Instr *i, Xp3SortKey *key)
+{
+    r->c.at = i;
+    const char *type = xml_xslt30_avt_word(r, i, "data-type", ""), *dir = xml_xslt30_avt_word(r, i, "order", "ascending");
+    key->kind = !strcmp(type, "text") ? XP3_SORT_TEXT : !strcmp(type, "number") ? XP3_SORT_NUMBER : XP3_SORT_ANY;
+    if (key->kind == XP3_SORT_ANY && *type && !strchr(type, ':')) XSLT30_FAIL(r, "XTDE0030", "the data-type \"%.100s\" is not text or number", type);
+    key->descending = !strcmp(dir, "descending");
+    if (!key->descending && strcmp(dir, "ascending")) XSLT30_FAIL(r, "XTDE0030", "the order \"%.100s\" is not ascending or descending", dir);
+    if (xml_xslt30_attr(i, "stable")) xml_xslt30_avt_bool(r, i, "stable", true);
+    key->collation = x30_sort_collation(r, i);
+}
+
+const Xp3Value *xml_xslt30_sort_value(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, size_t x)
+{
+    r->c.at = i;
+    if (xml_xslt30_attr(i, "select") || i->first) return xml_xslt30_select_or_content(r, i);
+    Xp3Value *one = xml_xslt30_new_value(r);
+    xp3_value_add_item(r->ctx, one, v, x);
+    return one;
+}
+
 const size_t *xml_xslt30_sort_order(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, const Xp3Value *const *groups,
                                     const Xp3Value *const *group_keys)
 {
@@ -637,14 +659,7 @@ const size_t *xml_xslt30_sort_order(Xslt30Run *r, const Xslt30Instr *i, const Xp
     for (const Xslt30Instr *s = i->first; s; s = s->next)
     {
         if (s->op != XSLT30_SORT) continue;
-        r->c.at = s;
-        const char *type = xml_xslt30_avt_word(r, s, "data-type", ""), *dir = xml_xslt30_avt_word(r, s, "order", "ascending");
-        keys[k].kind = !strcmp(type, "text") ? XP3_SORT_TEXT : !strcmp(type, "number") ? XP3_SORT_NUMBER : XP3_SORT_ANY;
-        if (keys[k].kind == XP3_SORT_ANY && *type && !strchr(type, ':')) XSLT30_FAIL(r, "XTDE0030", "the data-type \"%.100s\" is not text or number", type);
-        keys[k].descending = !strcmp(dir, "descending");
-        if (!keys[k].descending && strcmp(dir, "ascending")) XSLT30_FAIL(r, "XTDE0030", "the order \"%.100s\" is not ascending or descending", dir);
-        if (xml_xslt30_attr(s, "stable")) xml_xslt30_avt_bool(r, s, "stable", true);
-        keys[k].collation = x30_sort_collation(r, s);
+        xml_xslt30_sort_key(r, s, &keys[k]);
         k++;
     }
     Xslt30State before = r->d;
@@ -661,24 +676,12 @@ const size_t *xml_xslt30_sort_order(Xslt30Run *r, const Xslt30Instr *i, const Xp
         k = 0;
         for (const Xslt30Instr *s = i->first; s; s = s->next)
         {
-            if (s->op != XSLT30_SORT) continue;
-            r->c.at = s;
-            const Xslt30Attr *select = xml_xslt30_attr(s, "select");
-            const Xp3Value *key;
-            if (select) key = xml_xslt30_eval(r, select->expr);
-            else if (s->first) key = xml_xslt30_content(r, s);
-            else
-            {
-                Xp3Value *one = xml_xslt30_new_value(r);
-                xp3_value_add_item(r->ctx, one, v, x);
-                key = one;
-            }
-            values[x * num + k++] = key;
+            if (s->op == XSLT30_SORT) values[x * num + k++] = xml_xslt30_sort_value(r, s, v, x);
         }
     }
     r->d = before;
     Xp3Error error;
-    if (!xp3_sort_values(r->ctx, keys, num, values, n, order, &error))
+    if (!xp3_sort_values(r->ctx, keys, num, values, n, order, NULL, &error))
     {
         if (!strcmp(error.code, "XPTY0004")) snprintf(error.code, sizeof(error.code), "XTDE1030");
         xml_xslt30_rethrow(r, &error);
@@ -759,6 +762,7 @@ static void x30_attribute_sets(Xslt30Run *r, const Xslt30Attr *sets, Xslt30Out *
                 Xslt30State before = r->d;
                 xml_xslt30_new_frame(r, k);
                 r->d.tunnel = NULL;
+                r->d.merge = NULL;
                 x30_attribute_sets(r, xml_xslt30_attr(k->decl, "use-attribute-sets"), o);
                 xml_xslt30_sequence(r, k->decl->first, o);
                 r->d = before;
@@ -845,16 +849,16 @@ static const Xp3Value *x30_message_content(Xslt30Run *r, const Xslt30Instr *i)
     Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
     Xslt30Out doc = xml_xslt30_add_document(r, &all);
     Xslt30Saved saved;
-    x30_save(r, &saved);
+    xml_xslt30_save(r, &saved);
     if (setjmp(r->c.jump) == 0)
     {
         const Xslt30Attr *select = xml_xslt30_attr(i, "select");
         if (select) xml_xslt30_add_value(r, &doc, xml_xslt30_eval(r, select->expr));
         xml_xslt30_sequence(r, i->first, &doc);
-        x30_restore(r, &saved);
+        xml_xslt30_restore(r, &saved);
         return all.seq;
     }
-    x30_restore(r, &saved);
+    xml_xslt30_restore(r, &saved);
     if (r->c.error->not_implemented || !strcmp(r->c.error->code, "XTMM9000")) longjmp(r->c.jump, 1);
     xml_xslt30_add_text(r, &doc, "the content of the message has an error: ");
     xml_xslt30_add_text(r, &doc, r->c.error->message);
@@ -867,15 +871,17 @@ static void x30_message(Xslt30Run *r, const Xslt30Instr *i, bool is_assert)
     const Xp3Value *content = x30_message_content(r, i);
     r->c.at = i;
     bool terminate = is_assert || xml_xslt30_avt_bool(r, i, "terminate", false);
-    char code[16];
-    snprintf(code, sizeof(code), "%s", is_assert ? "XTMM9001" : "XTMM9000");
-    const char *name = xml_xslt30_avt_word(r, i, "error-code", NULL);
-    if (name)
+    Xslt30Name code = { X30_ERR_NS, is_assert ? "XTMM9001" : "XTMM9000" };
+    const char *name = xml_xslt30_avt_word(r, i, "error-code", NULL), *prefix = "err";
+    Xslt30Name given;
+    Xp3Error ignored;
+    r->c.static_st = i->st;
+    // A name that is not valid is ignored.
+    if (name && xml_xslt30_runtime_name(&r->c, name, NULL, "", &given, &ignored))
     {
-        // Only the local part fits in the error, a name that is not valid is ignored.
-        const char *local = strrchr(name, name[0] == 'Q' && name[1] == '{' ? '}' : ':');
-        local = local ? local + 1 : name;
-        if (xml_xslt30_is_ncname(local, strlen(local))) snprintf(code, sizeof(code), "%.15s", local);
+        code = given;
+        const char *colon = strncmp(name, "Q{", 2) ? strchr(name, ':') : NULL;
+        prefix = colon ? xml_xslt30_strndup(&r->c, name, (size_t)(colon - name)) : NULL;
     }
     const char *text = xml_xslt30_join(r, content, "");
     if (r->start->on_message)
@@ -888,7 +894,19 @@ static void x30_message(Xslt30Run *r, const Xslt30Instr *i, bool is_assert)
         free(xml);
         r->start->on_message(r->start->user_data, copy, terminate);
     }
-    if (terminate) XSLT30_FAIL(r, code, "%.400s", *text ? text : is_assert ? "the assertion is false" : "xsl:message stopped the transform");
+    if (!terminate) return;
+    Xp3ErrorInfo *info = (Xp3ErrorInfo*)xml_xslt30_alloc(&r->c, sizeof(Xp3ErrorInfo));
+    info->uri = code.uri;
+    info->prefix = prefix;
+    info->local = code.local;
+    info->value = x30_keep(r, content);
+    info->description = *text ? xml_xslt30_strdup(&r->c, text) : is_assert ? "the assertion is false" : "xsl:message stopped the transform";
+    Xp3Error error;
+    memset(&error, 0, sizeof(error));
+    snprintf(error.code, sizeof(error.code), "%.15s", code.local);
+    snprintf(error.message, sizeof(error.message), "%.250s", info->description);
+    error.info = info;
+    xml_xslt30_raise_error(&r->c, NULL, &error);
 }
 
 // Instructions ///////////////////////////////////////////////////////////////////////////
@@ -910,6 +928,29 @@ static void x30_for_each(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     r->d = before;
 }
 
+/** Whether the instruction is in a part of the stylesheet that is declared to be streamable. */
+static bool x30_is_streamed(const Xslt30Run *r, const Xslt30Instr *i)
+{
+    const Xslt30Instr *root = i;
+    for (const Xslt30Instr *p = i; p; p = p->parent)
+    {
+        root = p;
+        if (p->op == XSLT30_SOURCE_DOCUMENT && x30_word(p->attrs, "streamable", 0) == 1) return true;
+    }
+    const Xslt30Merged *mode = r->d.mode ? r->d.mode->decl : NULL;
+    return r->d.rule && r->d.rule->component->decl == root && mode && x30_word(mode->attrs, "streamable", 0) == 1;
+}
+
+/** The instruction is about to run a template: there is no current merge group in it, and in
+    streamed parts of the stylesheet no current group. */
+static void x30_before_template(Xslt30Run *r, const Xslt30Instr *i)
+{
+    r->d.merge = NULL;
+    if (!(r->d.group || r->d.group_key) || !x30_is_streamed(r, i)) return;
+    r->d.group = NULL;
+    r->d.group_key = NULL;
+}
+
 static void x30_apply_templates(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
 {
     const Xslt30Attr *select = xml_xslt30_attr(i, "select"), *a = xml_xslt30_attr(i, "mode");
@@ -925,10 +966,11 @@ static void x30_apply_templates(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o
     if (a && !strcmp(a->names[0].local, "#current") && !a->names[0].uri) mode = r->d.mode;
     else mode = x30_find_mode(r, a ? a->names[0] : i->st->default_mode);
     v = x30_sorted(r, i, v);
-    const Xslt30Arg *before = r->d.tunnel;
-    const Xslt30Arg *args = x30_args(r, i, &r->d.tunnel);
+    Xslt30State before = r->d;
+    const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
+    x30_before_template(r, i);
     x30_apply(r, v, mode, args, o);
-    r->d.tunnel = before;
+    r->d = before;
 }
 
 /** xsl:next-match and xsl:apply-imports. */
@@ -938,7 +980,8 @@ static void x30_next_match(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     if (!rule || !r->d.focus.value) XSLT30_FAIL(r, "XTDE0560", "there is no current template rule");
     Xslt30State before = r->d;
     const Xslt30Mode *mode = r->d.mode;
-    const Xslt30Arg *args = x30_args(r, i, &r->d.tunnel);
+    const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
+    x30_before_template(r, i);
     const Xslt30Rule *next;
     int high = rule->component->precedence;
     if (i->op == XSLT30_NEXT_MATCH) next = x30_find_rule(r, mode, (size_t)(rule - mode->rules) + 1, 0, high);
@@ -968,7 +1011,7 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         if (!i->first) XSLT30_FAIL(r, "XTDE1450", "the extension instruction %s is not available", i->name.local);
         for (const Xslt30Instr *f = i->first; f; f = f->next) xml_xslt30_sequence(r, f->first, o);
         return;
-    case XSLT30_SEQUENCE:
+    case XSLT30_SEQUENCE: case XSLT30_ON_EMPTY: case XSLT30_ON_NON_EMPTY:
         if (select) xml_xslt30_add_value(r, o, xml_xslt30_eval(r, select->expr));
         else xml_xslt30_sequence(r, i->first, o);
         return;
@@ -999,6 +1042,37 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     case XSLT30_NUMBER:
         xml_xslt30_number(r, i, o);
         return;
+    case XSLT30_ITERATE:
+        xml_xslt30_iterate(r, i, o);
+        return;
+    case XSLT30_BREAK:
+        xml_xslt30_break(r, i, o);
+        return;
+    case XSLT30_NEXT_ITERATION:
+        xml_xslt30_next_iteration(r, i);
+        return;
+    case XSLT30_TRY:
+        xml_xslt30_try(r, i, o);
+        return;
+    case XSLT30_WHERE_POPULATED:
+        xml_xslt30_where_populated(r, i, o);
+        return;
+    case XSLT30_MAP:
+        xml_xslt30_map(r, i, o);
+        return;
+    case XSLT30_MAP_ENTRY:
+        xml_xslt30_map_entry(r, i, o);
+        return;
+    case XSLT30_SOURCE_DOCUMENT:
+        xml_xslt30_source_document(r, i, o);
+        return;
+    case XSLT30_MERGE:
+        xml_xslt30_merge(r, i, o);
+        return;
+    case XSLT30_FORK:
+        // The branches run one after the other.
+        xml_xslt30_sequence(r, i->first, o);
+        return;
     case XSLT30_PERFORM_SORT:
         xml_xslt30_add_value(r, o, x30_sorted(r, i, xml_xslt30_select_or_content(r, i)));
         return;
@@ -1007,10 +1081,11 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         return;
     case XSLT30_CALL_TEMPLATE:
     {
-        const Xslt30Arg *tunnel = r->d.tunnel;
-        const Xslt30Arg *args = x30_args(r, i, &r->d.tunnel);
+        Xslt30State before = r->d;
+        const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
+        x30_before_template(r, i);
         x30_run_template(r, i->target, args, o);
-        r->d.tunnel = tunnel;
+        r->d = before;
         return;
     }
     case XSLT30_NEXT_MATCH: case XSLT30_APPLY_IMPORTS:
@@ -1069,13 +1144,15 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     case XSLT30_COPY_OF:
     {
         const Xp3Value *v = xml_xslt30_eval(r, select->expr);
-        bool copy_namespaces = x30_word(i->attrs, "copy-namespaces", 1) == 1;
+        bool copy_namespaces = x30_word(i->attrs, "copy-namespaces", 1) == 1, before = r->d.copy_accumulators;
+        r->d.copy_accumulators = r->has_accumulators && x30_word(i->attrs, "copy-accumulators", 0) == 1;
         for (size_t k = 0; k < xp3_value_size(v); k++)
         {
             const XMQNode *n = xp3_value_node(v, k);
             if (n) xml_xslt30_add_copy(r, o, n, copy_namespaces);
             else xml_xslt30_add_item(r, o, v, k);
         }
+        r->d.copy_accumulators = before;
         return;
     }
     case XSLT30_MESSAGE:
@@ -1085,6 +1162,7 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         if (r->start->assertions && !x30_test(r, xml_xslt30_attr(i, "test")->expr)) x30_message(r, i, true);
         return;
     case XSLT30_PARAM: case XSLT30_SORT: case XSLT30_WITH_PARAM: case XSLT30_CONTEXT_ITEM: case XSLT30_FALLBACK:
+    case XSLT30_CATCH: case XSLT30_ON_COMPLETION:
         // These belong to the instruction around them.
         return;
     default:
@@ -1092,9 +1170,15 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     }
 }
 
+void xml_xslt30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
+{
+    x30_instruction(r, i, o);
+}
+
 void xml_xslt30_sequence(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o)
 {
-    for (const Xslt30Instr *i = first; i; i = i->next) x30_instruction(r, i, o);
+    if (first && first->parent && first->parent->is_conditional) xml_xslt30_conditional(r, first, o);
+    else for (const Xslt30Instr *i = first; i; i = i->next) x30_instruction(r, i, o);
 }
 
 // Functions //////////////////////////////////////////////////////////////////////////////
@@ -1114,7 +1198,7 @@ XP3_OUTLINE static const Xp3Value *x30_call_function(Xslt30Run *r, const Xslt30C
     for (const Xslt30Instr *p = k->decl->first; p && n < num_args; p = p->next) if (p->op == XSLT30_PARAM) r->d.slots[p->slot] = args[n++];
     const Xp3Value *v = xml_xslt30_content(r, k->decl);
     r->c.at = k->decl;
-    return xml_xslt30_leave(r, x30_convert(r, v, xml_xslt30_attr(k->decl, "as"), "result of the function", "XTTE0780"));
+    return xml_xslt30_leave(r, xml_xslt30_convert(r, v, xml_xslt30_attr(k->decl, "as"), "result of the function", "XTTE0780"));
 }
 
 /** A call of a function with new-each-time="no" or cache="yes", and its result. */
@@ -1126,14 +1210,6 @@ typedef struct Xslt30Call
     uint64_t hash;
     struct Xslt30Call *next;
 } Xslt30Call;
-
-static const Xp3Value *x30_keep(Xslt30Run *r, const Xp3Value *v)
-{
-    Xp3Error error;
-    const Xp3Value *kept = xp3_value_keep(r->ctx, v, &error);
-    if (!kept) xml_xslt30_rethrow(r, &error);
-    return kept;
-}
 
 XP3_OUTLINE static const Xp3Value *x30_call_remembered(Xslt30Run *r, const Xslt30Component *k, const Xp3Value *const *args, size_t num_args)
 {
@@ -1277,17 +1353,38 @@ XP3_OUTLINE static const Xp3Value *x30_call_system(Xslt30Run *r, size_t id, cons
         const XMQNode *node = top ? xp3_value_node(top, num_args > 2 ? 0 : r->current.index) : NULL;
         return xml_xslt30_key(r, args[0], args[1], node, num_args > 2);
     }
-    if (!strcmp(name, "copy-of"))
+    if (!strcmp(name, "copy-of") || !strcmp(name, "snapshot"))
     {
+        bool snapshot = name[0] == 's';
         const Xp3Value *from = num_args ? args[0] : r->current.value;
-        if (!from) XSLT30_FAIL(r, "XPDY0002", "copy-of() is called without a context item");
+        if (!from) XSLT30_FAIL(r, "XPDY0002", "%s() is called without a context item", name);
         Xslt30Out o = xml_xslt30_out(NULL, out);
+        bool before = r->d.copy_accumulators;
+        r->d.copy_accumulators = r->has_accumulators;
         for (size_t i = num_args ? 0 : r->current.index; i < (num_args ? xp3_value_size(from) : r->current.index + 1); i++)
         {
             const XMQNode *n = xp3_value_node(from, i);
-            if (n) xml_xslt30_add_copy(r, &o, n, true);
+            if (n && snapshot) xp3_value_add_node(r->ctx, out, xml_xslt30_snapshot(r, n));
+            else if (n) xml_xslt30_add_copy(r, &o, n, true);
             else xml_xslt30_add_item(r, &o, from, i);
         }
+        r->d.copy_accumulators = before;
+        return out;
+    }
+    if (!strncmp(name, "accumulator-", 12)) return xml_xslt30_accumulator(r, args[0], name[12] == 'a', &r->current);
+    if (!strcmp(name, "current-merge-group")) return xml_xslt30_merge_group(r, num_args ? args[0] : NULL);
+    if (!strcmp(name, "current-merge-key")) return xml_xslt30_merge_key(r);
+    if (!strcmp(name, "stream-available"))
+    {
+        if (xp3_value_size(args[0]))
+        {
+            char *uri = xp3_value_string(r->ctx, args[0], 0, &error);
+            if (!uri) xml_xslt30_rethrow(r, &error);
+            found = xp3_ctx_document(r->ctx, uri, r->c.static_st->xpath.base_uri, &error) != NULL;
+            free(uri);
+            if (!found && !strcmp(error.code, "FODC0005")) xml_xslt30_rethrow(r, &error);
+        }
+        xp3_value_add_boolean(r->ctx, out, found);
         return out;
     }
     if (!strcmp(name, "current-output-uri"))
@@ -1339,6 +1436,7 @@ XP3_OUTLINE static void x30_caught(Xslt30Run *r, Xp3Error *error)
     memcpy(error->code, r->inner.code, sizeof(error->code));
     snprintf(error->message, sizeof(error->message), "%.*s", (int)sizeof(error->message) - 1, r->inner.message);
     error->not_implemented = r->inner.not_implemented;
+    error->info = r->inner.info;
 }
 
 static const Xp3Value *x30_on_variable(void *data, size_t id, Xp3Error *error)
@@ -1348,11 +1446,15 @@ static const Xp3Value *x30_on_variable(void *data, size_t id, Xp3Error *error)
     if (!XSLT30_IS_GLOBAL(id)) return r->d.slots[index];
     if (r->globals[index]) return r->globals[index];
     Xslt30Saved saved;
-    x30_save(r, &saved);
+    xml_xslt30_save(r, &saved);
     const Xp3Value *v = NULL;
     if (setjmp(r->c.jump) == 0) v = x30_global(r, index);
-    else x30_caught(r, error);
-    x30_restore(r, &saved);
+    else
+    {
+        r->c.error->is_global = true;
+        x30_caught(r, error);
+    }
+    xml_xslt30_restore(r, &saved);
     if (!v) r->evaluating[index] = false;
     return v;
 }
@@ -1362,7 +1464,7 @@ static const Xp3Value *x30_on_call(void *data, size_t id, const Xp3Value *const 
 {
     Xslt30Run *r = (Xslt30Run*)data;
     Xslt30Saved saved;
-    x30_save(r, &saved);
+    xml_xslt30_save(r, &saved);
     struct Xslt30KeyIndex *indexes = r->indexes;
     const Xp3Value *volatile v = NULL;
     if (setjmp(r->c.jump) == 0)
@@ -1395,7 +1497,7 @@ static const Xp3Value *x30_on_call(void *data, size_t id, const Xp3Value *const 
         r->indexes = indexes;
         x30_caught(r, error);
     }
-    x30_restore(r, &saved);
+    xml_xslt30_restore(r, &saved);
     return v;
 }
 
@@ -1462,6 +1564,15 @@ static void x30_on_loaded(void *data, XMQNode *document)
     if (x30_strips_space(r->s)) x30_strip_source(r->s, document, false);
 }
 
+XMQNode *xml_xslt30_copy_document(Xslt30Run *r, const XMQNode *document)
+{
+    XmlDom *dom = xml_dom_new();
+    if (!dom || !xp3_ctx_own_document(r->ctx, dom)) XSLT30_FAIL(r, "XTDE0000", "out of memory");
+    xml_dom_set_url(dom, xml_dom_url(xml_node_dom(document)));
+    for (XMQNode *n = xml_node_first_child(document); n; n = xml_node_next(n)) xml_node_append_child(xml_dom_document(dom), xml_node_copy(dom, n, true));
+    return xml_dom_document(dom);
+}
+
 /** The source, or a copy of its document with the whitespace stripped. */
 static XMQNode *x30_source(Xslt30Run *r, XMQNode *source)
 {
@@ -1469,12 +1580,9 @@ static XMQNode *x30_source(Xslt30Run *r, XMQNode *source)
     XMQNode *root = source;
     while (xml_node_parent(root)) root = xml_node_parent(root);
     if (root != source || xml_node_kind(root) != XML_DOM_DOCUMENT) return source;
-    XmlDom *dom = xml_dom_new();
-    if (!dom || !xp3_ctx_own_document(r->ctx, dom)) XSLT30_FAIL(r, "XTDE0000", "out of memory");
-    xml_dom_set_url(dom, xml_dom_url(xml_node_dom(source)));
-    for (XMQNode *n = xml_node_first_child(source); n; n = xml_node_next(n)) xml_node_append_child(xml_dom_document(dom), xml_node_copy(dom, n, true));
-    x30_strip_source(r->s, xml_dom_document(dom), false);
-    return xml_dom_document(dom);
+    XMQNode *copy = xml_xslt30_copy_document(r, source);
+    x30_strip_source(r->s, copy, false);
+    return copy;
 }
 
 // The start //////////////////////////////////////////////////////////////////////////////
@@ -1615,7 +1723,17 @@ static void x30_start(Xslt30Run *r)
     else
     {
         if (!selection) XSLT30_FAIL(r, "XTDE0044", "there is nothing to apply the initial mode to");
-        x30_apply(r, selection, x30_initial_mode(r), args, &o);
+        const Xslt30Mode *mode = x30_initial_mode(r);
+        // Only the accumulators that the mode names apply to the documents it starts with.
+        const Xslt30Attr *use = mode->decl ? mode->decl->attrs : NULL;
+        while (use && strcmp(use->name, "use-accumulators")) use = use->next;
+        for (size_t i = 0; r->has_accumulators && i < xp3_value_size(selection); i++)
+        {
+            const XMQNode *n = xp3_value_node(selection, i);
+            while (n && xml_node_parent(n)) n = xml_node_parent(n);
+            if (n) xml_xslt30_table_set(r, &r->applicable, n, use ? use : &xml_xslt30_no_accumulators);
+        }
+        x30_apply(r, selection, mode, args, &o);
     }
     if (!start->raw && build_tree && separator)
     {
@@ -1648,6 +1766,7 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->c.s = &r->own;
         r->c.settings = &none;
         r->c.error = &r->error;
+        for (const Xslt30Component *k = s->first; k; k = k->next) if (k->kind == XSLT30_C_ACCUMULATOR) r->has_accumulators = true;
         r->settings = start->xpath;
         r->host.data = r;
         r->host.variable = x30_on_variable;
@@ -1672,6 +1791,7 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         return r;
     }
     *error = r->error;
+    error->info = NULL;
     xml_xslt30_run_free(r);
     return NULL;
 }

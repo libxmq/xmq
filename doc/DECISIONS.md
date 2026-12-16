@@ -681,3 +681,14 @@ wins, eg `use-accumulators` with `for-each-item`. `tests/xslt30/static.txt` has 
 Templates and functions nest to 2500 levels, or to 7/8 of the stack, then comes XPDY0130. An instruction of version 1.0
 in a later stylesheet is the error XTDE0160, since there is no 1.0 compatibility. Nodes of different trees are ordered
 by when the trees were made, so `generate-id()` is the same in every run. A json or adaptive result is a document with text.
+
+## D135 2026-12-16 Accumulators, errors and documents in the XSLT 3.0 engine
+
+An accumulator is computed for a whole tree when it is first used, an error in a rule is raised when a value that depends
+on it is used. `xsl:source-document` gives the document of `doc()`, or a copy of it when the stylesheet has accumulators.
+`xsl:try` collects its result, so it can always be undone. Errors of global variables are not caught.
+
+## D136 2026-12-16 Maps know the types of their entries
+
+A map has the common type of its keys and values and the limits of the length of its values, updated by every new entry.
+A test of its type is then constant, when these answer it. It looks at all entries when they do not.

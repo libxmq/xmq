@@ -174,6 +174,9 @@ do_part xml_xslt30_tree
 do_part xml_xslt30_run
 do_part xml_xslt30_group
 do_part xml_xslt30_number
+do_part xml_xslt30_control
+do_part xml_xslt30_merge
+do_part xml_xslt30_accumulator
 do_part xml_xslt30_output
 do_part xml_uri
 do_part xml_unicode

@@ -14,8 +14,7 @@
 /* The instructions and the function that find items by a value or a pattern: xsl:for-each-group
    (XSLT 3.0 section 14), xsl:analyze-string (17) and fn:key (20.2). */
 
-/** The atomized value, with strings instead of the untyped values. */
-static const Xp3Value *x30_key_value(Xslt30Run *r, const Xp3Value *from)
+const Xp3Value *xml_xslt30_key_value(Xslt30Run *r, const Xp3Value *from)
 {
     Xp3Error error;
     const Xp3Value *v = xp3_value_atomize(r->ctx, from, &error);
@@ -105,7 +104,7 @@ static void x30_group_by_key(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value 
     {
         Xp3ContextItem focus = { v, k, k + 1, n };
         r->d.focus = focus;
-        const Xp3Value *key = x30_key_value(r, xml_xslt30_eval(r, expr));
+        const Xp3Value *key = xml_xslt30_key_value(r, xml_xslt30_eval(r, expr));
         size_t size = xp3_value_size(key);
         if (adjacent && !composite && size != 1) XSLT30_FAIL(r, "XTTE1100", "group-adjacent gives %zu values and not one for item %zu", size, k + 1);
         for (size_t x = 0; x < (composite ? 1 : size); x++)
@@ -186,21 +185,21 @@ void xml_xslt30_for_each_group(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
 
 // Regular expressions ////////////////////////////////////////////////////////////////////
 
-/** The value of the attribute select as one string, "" for nothing. */
-static const char *x30_select_string(Xslt30Run *r, const Xslt30Instr *i)
+const Xp3Value *xml_xslt30_strings(Xslt30Run *r, const Xp3Value *v, bool many, const char *what)
 {
-    if (!r->string_type)
+    const Xp3Expr **type = many ? &r->strings_type : &r->string_type;
+    if (!*type)
     {
         Xslt30Static *st = (Xslt30Static*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Static));
         static const XmlXPathNamespace xs = { "xs", "http://www.w3.org/2001/XMLSchema" };
         st->xpath.namespaces = &xs;
         st->xpath.num_namespaces = 1;
-        r->string_type = xml_xslt30_expr(&r->c, NULL, st, "xs:string?", true);
+        *type = xml_xslt30_expr(&r->c, NULL, st, many ? "xs:string*" : "xs:string?", true);
     }
     Xp3Error error;
-    const Xp3Value *v = xp3_value_convert(r->ctx, xml_xslt30_eval(r, xml_xslt30_attr(i, "select")->expr), r->string_type, "value of select", &error);
+    v = xp3_value_convert(r->ctx, v, *type, what, &error);
     if (!v) xml_xslt30_rethrow(r, &error);
-    return xml_xslt30_join(r, v, "");
+    return v;
 }
 
 /** The parts of the string, those that match have the number of their groups in groups. */
@@ -230,7 +229,7 @@ static void x30_add_part(Xslt30Run *r, Xslt30Substrings *p, const char *s, size_
 void xml_xslt30_analyze_string(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
 {
     if (o->parent) xml_xslt30_enter(r);
-    const char *s = x30_select_string(r, i);
+    const char *s = xml_xslt30_join(r, xml_xslt30_strings(r, xml_xslt30_eval(r, xml_xslt30_attr(i, "select")->expr), false, "value of select"), "");
     r->c.at = i;
     const char *pattern = xml_xslt30_avt(r, i, "regex", ""), *flags = xml_xslt30_avt(r, i, "flags", "");
     Xp3Error error;
@@ -373,7 +372,7 @@ static void x30_index_node(Xslt30Run *r, Xslt30KeyIndex *x, XMQNode *node)
             r->c.at = k->decl;
             xml_xslt30_new_frame(r, k);
             const Xslt30Attr *use = xml_xslt30_attr(k->decl, "use");
-            const Xp3Value *v = x30_key_value(r, use ? xml_xslt30_eval(r, use->expr) : xml_xslt30_content(r, k->decl));
+            const Xp3Value *v = xml_xslt30_key_value(r, use ? xml_xslt30_eval(r, use->expr) : xml_xslt30_content(r, k->decl));
             size_t n = xp3_value_size(v);
             if (x->composite) x30_index_add(r, x, x30_find_key(r, x->table, v, 0, n, true), node);
             else
@@ -437,33 +436,39 @@ static Xslt30KeyIndex *x30_index(Xslt30Run *r, Xslt30Name name, XMQNode *documen
     return x;
 }
 
-const Xp3Value *xml_xslt30_key(Xslt30Run *r, const Xp3Value *name, const Xp3Value *value, const XMQNode *node, bool has_top)
+Xslt30Name xml_xslt30_called_name(Xslt30Run *r, const Xp3Value *v, const char *code)
 {
     Xp3Error error;
-    char *s = xp3_value_string(r->ctx, name, 0, &error);
+    char *s = xp3_value_string(r->ctx, v, 0, &error);
     if (!s) xml_xslt30_rethrow(r, &error);
     // The calls in a row mostly have the same name.
-    if (!r->key_text || r->key_st != r->c.static_st || strcmp(r->key_text, s))
+    if (!r->name_text || r->name_st != r->c.static_st || strcmp(r->name_text, s))
     {
-        r->key_text = NULL;
+        r->name_text = NULL;
         const char *text = xml_xslt30_strdup(&r->c, s);
-        if (!xml_xslt30_runtime_name(&r->c, text, NULL, "XTDE1260", &r->key_name, &error))
+        if (!xml_xslt30_runtime_name(&r->c, text, NULL, code, &r->name, &error))
         {
             free(s);
             xml_xslt30_rethrow(r, &error);
         }
-        r->key_text = text;
-        r->key_st = r->c.static_st;
+        r->name_text = text;
+        r->name_st = r->c.static_st;
     }
     free(s);
-    Xslt30Name key = r->key_name;
+    return r->name;
+}
+
+const Xp3Value *xml_xslt30_key(Xslt30Run *r, const Xp3Value *name, const Xp3Value *value, const XMQNode *node, bool has_top)
+{
+    Xp3Error error;
+    Xslt30Name key = xml_xslt30_called_name(r, name, "XTDE1260");
     XMQNode *document = (XMQNode*)node;
     while (document && xml_node_parent(document)) document = xml_node_parent(document);
     if (!document || xml_node_kind(document) != XML_DOM_DOCUMENT) XSLT30_FAIL(r, "XTDE1270", "key() needs a node in a document");
     const XMQNode *top = has_top && node != document ? node : NULL;
 
     Xslt30KeyIndex *x = x30_index(r, key, document);
-    const Xp3Value *v = x30_key_value(r, value);
+    const Xp3Value *v = xml_xslt30_key_value(r, value);
     size_t n = x->composite ? 1 : xp3_value_size(v), found = 0;
     Xp3Value *out = xml_xslt30_new_value(r);
     for (size_t i = 0; i < n; i++)
