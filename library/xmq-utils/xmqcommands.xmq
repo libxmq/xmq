@@ -407,7 +407,7 @@ commands {
     }
 
     command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {
-        text = '''Transform the document with the xsl transform (XSLT 1.0), a file or a library
+        text = '''Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library
                   transform, eg :xsl:data/table-to-web.'''
         argument(name=stylesheet type=file)
         option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')

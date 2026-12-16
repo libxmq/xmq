@@ -4,9 +4,11 @@
    xml_xpath31_serialize.h. */
 
 #include"xml_xpath31_serialize.h"
+#include"xml_xpath31_normalize.h"
 #include"xml_html.h"
 
 #include<stdarg.h>
+#include<ctype.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
@@ -157,6 +159,11 @@ bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t err
     {
         return xp3_ser_fail(&w, "SESU0011", "the normalization form %s is not supported", p->normalization_form);
     }
+    for (const char *s = p->doctype_public ? p->doctype_public : ""; *s; s++)
+    {
+        bool ok = isalnum((unsigned char)*s) || strchr(" \r\n-'()+,./:=?;!*#@$_%", *s);
+        if (!ok) return xp3_ser_fail(&w, "SEPM0016", "doctype-public has a character that is not allowed in \"%.200s\"", p->doctype_public);
+    }
     bool xml = p->method == XP3_SER_XML || p->method == XP3_SER_XHTML;
     if (xml)
     {
@@ -236,7 +243,7 @@ static const char *const xp3_ser_uri_attrs[][12] =
     { "icon", "command", NULL }, { "longdesc", "frame", "iframe", "img", NULL }, { "manifest", "html", NULL },
     { "name", "a", NULL }, { "poster", "video", NULL }, { "profile", "head", NULL },
     { "src", "audio", "embed", "frame", "iframe", "img", "input", "script", "source", "track", "video", NULL },
-    { "usemap", "img", "input", "object", NULL }, { "value", "input", NULL },
+    { "usemap", "img", "input", "object", NULL },
 };
 
 static bool xp3_ser_is_uri_attr(const char *element, const char *attr)
@@ -301,15 +308,75 @@ typedef enum
     XP3_ESC_NONE,     // The text method, and script and style in html: character maps only.
 } Xp3EscMode;
 
-/** Write a text or attribute value with character maps and the escaping of the mode. */
+/** The text in the normalization form, malloced, or NULL when it is used as it is. */
+static char *xp3_ser_normalized(Xp3Ser *w, const char *s, size_t len, const char *form)
+{
+    bool ascii = true;
+    for (size_t i = 0; i < len && ascii; i++) ascii = (unsigned char)s[i] < 0x80;
+    if (ascii || !form || !strcmp(form, "none")) return NULL;
+    Xp3NormalizationForm f = !strcmp(form, "NFC") ? XP3_NFC : !strcmp(form, "NFD") ? XP3_NFD : !strcmp(form, "NFKC") ? XP3_NFKC : XP3_NFKD;
+    size_t n;
+    char *t = xp3_normalize(s, len, f, &n);
+    if (!t) xp3_ser_fail(w, "XPDY0130", "out of memory");
+    return t;
+}
+
+static void xp3_ser_escape(Xp3Ser *w, const char *s, Xp3EscMode mode, bool use_maps);
+
+/** Write a text or attribute value with character maps, normalization and the escaping of the
+    mode. The strings of the character maps are not normalized. */
 static void xp3_ser_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
+{
+    size_t len = strlen(s);
+    char *t = w->p->num_maps ? NULL : xp3_ser_normalized(w, s, len, w->p->normalization_form);
+    if (t || !w->p->num_maps || !w->p->normalization_form || !strcmp(w->p->normalization_form, "none"))
+    {
+        xp3_ser_escape(w, t ? t : s, mode, true);
+        free(t);
+        return;
+    }
+    while (*s && !w->failed)
+    {
+        // The characters up to the next one in a map.
+        uint32_t cp;
+        const char *p = s;
+        while (*p)
+        {
+            size_t n = xp3_ser_char(p, &cp);
+            const char *mapped = xp3_ser_char_map(w->p, cp);
+            if (mapped && p == s)
+            {
+                xp3_ser_str(w, mapped);
+                s = p += n;
+                continue;
+            }
+            if (mapped) break;
+            p += n;
+        }
+        char *run = (char*)malloc((size_t)(p - s) + 1);
+        if (!run)
+        {
+            xp3_ser_fail(w, "XPDY0130", "out of memory");
+            return;
+        }
+        memcpy(run, s, (size_t)(p - s));
+        run[p - s] = 0;
+        t = xp3_ser_normalized(w, run, (size_t)(p - s), w->p->normalization_form);
+        xp3_ser_escape(w, t ? t : run, mode, false);
+        free(t);
+        free(run);
+        s = p;
+    }
+}
+
+static void xp3_ser_escape(Xp3Ser *w, const char *s, Xp3EscMode mode, bool use_maps)
 {
     const char *run = s;
     for (const char *p = s; *p && !w->failed; )
     {
         uint32_t cp;
         size_t len = xp3_ser_char(p, &cp);
-        const char *mapped = xp3_ser_char_map(w->p, cp);
+        const char *mapped = use_maps ? xp3_ser_char_map(w->p, cp) : NULL;
         const char *rep = NULL;
         bool ref = false;
         if (mapped) rep = mapped;
@@ -355,6 +422,8 @@ static void xp3_ser_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
 /** Text that cannot hold character references: names, comments, processing instructions. */
 static void xp3_ser_raw(Xp3Ser *w, const char *s, const char *what)
 {
+    char *t = xp3_ser_normalized(w, s, strlen(s), w->p->normalization_form);
+    if (t) s = t;
     for (const char *p = s; *p; )
     {
         uint32_t cp;
@@ -362,11 +431,13 @@ static void xp3_ser_raw(Xp3Ser *w, const char *s, const char *what)
         if (cp > w->max_cp)
         {
             xp3_ser_fail(w, "SERE0008", "the character U+%04X of %s cannot be written in the encoding %s", (unsigned)cp, what, w->p->encoding);
+            free(t);
             return;
         }
         p += len;
     }
     xp3_ser_str(w, s);
+    free(t);
 }
 
 /** The text of a cdata section element: CDATA sections, split at ]]> and around the
@@ -374,6 +445,8 @@ static void xp3_ser_raw(Xp3Ser *w, const char *s, const char *what)
 static void xp3_ser_cdata(Xp3Ser *w, const char *s)
 {
     if (!*s) return;
+    char *t = xp3_ser_normalized(w, s, strlen(s), w->p->normalization_form);
+    if (t) s = t;
     bool open = false;
     for (const char *p = s; *p && !w->failed; )
     {
@@ -402,18 +475,23 @@ static void xp3_ser_cdata(Xp3Ser *w, const char *s)
         p += len;
     }
     if (open) xp3_ser_str(w, "]]>");
+    free(t);
 }
 
-/** URI escaping of an attribute value: the characters outside the printable ascii range are
-    percent encoded in utf-8 (fn:escape-html-uri), then the value is escaped. */
+/** URI escaping of an attribute value: the value in NFC, with the characters outside the
+    printable ascii range percent encoded in utf-8 (fn:escape-html-uri), then it is escaped.
+    Character maps are not used. */
 static void xp3_ser_uri_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
 {
+    char *nfc = xp3_ser_normalized(w, s, strlen(s), "NFC");
+    if (nfc) s = nfc;
     size_t n = 0;
     for (const char *p = s; *p; p++) n += ((unsigned char)*p < 32 || (unsigned char)*p > 126) ? 3 : 1;
     char *t = (char*)malloc(n + 1);
     if (!t)
     {
         xp3_ser_fail(w, "XPDY0130", "out of memory");
+        free(nfc);
         return;
     }
     size_t k = 0;
@@ -424,8 +502,9 @@ static void xp3_ser_uri_escaped(Xp3Ser *w, const char *s, Xp3EscMode mode)
         else t[k++] = (char)ch;
     }
     t[k] = 0;
-    xp3_ser_escaped(w, t, mode);
+    xp3_ser_escape(w, t, mode, false);
     free(t);
+    free(nfc);
 }
 
 // Namespaces ///////////////////////////////////////////////////////////////////////////
@@ -662,7 +741,8 @@ static void xp3_ser_qname(Xp3Ser *w, const XMQNode *n, bool unprefixed)
 static bool xp3_ser_is_content_type_meta(Xp3Ser *w, const XMQNode *m)
 {
     if (xml_node_kind(m) != XML_DOM_ELEMENT || strcasecmp(xml_node_name(m), "meta") || !xp3_ser_html_element(w, m)) return false;
-    XMQAttr *a = xml_node_get_attr(m, "http-equiv", NULL);
+    XMQAttr *a = xml_node_first_attr(m);
+    while (a && (xp3_ser_ns_uri(xml_attr_node(a)) || strcasecmp(xml_node_name(xml_attr_node(a)), "http-equiv"))) a = xml_attr_next(a);
     if (!a) return false;
     char *v = xml_node_string_value(xml_attr_node(a));
     if (!v) return false;
@@ -811,6 +891,18 @@ static void xp3_ser_element(Xp3Ser *w, const XMQNode *e, bool indent, size_t lev
     w->depth--;
 }
 
+static const char xp3_ser_raw_mark[] = "raw";
+
+void xp3_ser_set_raw(XMQNode *text)
+{
+    xml_node_set_user_data(text, (void*)xp3_ser_raw_mark);
+}
+
+bool xp3_ser_is_raw(const XMQNode *text)
+{
+    return xml_node_user_data(text) == (const void*)xp3_ser_raw_mark;
+}
+
 static void xp3_ser_node(Xp3Ser *w, const XMQNode *n, bool indent, size_t level, bool html_raw, bool in_cdata)
 {
     bool html = w->p->method == XP3_SER_HTML;
@@ -831,7 +923,8 @@ static void xp3_ser_node(Xp3Ser *w, const XMQNode *n, bool indent, size_t level,
         // the xml method.
         const XMQNode *parent = xml_node_parent(n);
         bool island = html && parent && xml_node_kind(parent) == XML_DOM_ELEMENT && !xp3_ser_html_element(w, parent);
-        if (in_cdata) xp3_ser_cdata(w, t);
+        if (xp3_ser_is_raw(n)) xp3_ser_raw(w, t, "a text");
+        else if (in_cdata) xp3_ser_cdata(w, t);
         else xp3_ser_escaped(w, t, html_raw ? XP3_ESC_NONE : html && !island ? XP3_ESC_HTML_TEXT : XP3_ESC_TEXT);
         free(t);
         break;
@@ -931,14 +1024,14 @@ static void xp3_ser_seq_node(Xp3SerSeq *s, const XMQNode *n)
     {
         for (const XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c)) xp3_ser_seq_node(s, c);
     }
-    else if (xp3_ser_is_textlike(n))
+    else if (xp3_ser_is_textlike(n) && !xp3_ser_is_raw(n))
     {
         char *t = xp3_ser_text_of(n);
         if (!t) s->oom = true;
         else xp3_ser_seq_text(s, t);
         free(t);
     }
-    else if (k == XML_DOM_ELEMENT || k == XML_DOM_COMMENT || k == XML_DOM_PI)
+    else if (k == XML_DOM_ELEMENT || k == XML_DOM_COMMENT || k == XML_DOM_PI || xp3_ser_is_textlike(n))
     {
         xp3_ser_seq_flush(s);
         xp3_ser_seq_push(s, n, NULL);

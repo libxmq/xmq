@@ -1389,9 +1389,29 @@ final class Cli
         return c.xslt != null;
     }
 
+    /** Whether the stylesheet has the version 2.0 or later, like xmq_xslt_is_later in the C version. */
+    static boolean isLaterXslt(XmlDocument src)
+    {
+        final String xsl = "http://www.w3.org/1999/XSL/Transform";
+        XmlNode root = src.firstChild();
+        while (root != null && !(root instanceof XmlElement)) root = root.next();
+        if (root == null) return false;
+        boolean is_xsl = xsl.equals(org.libxmq.imp.xml.XmlDomApi.nodeNsUri(root));
+        if (is_xsl && root.name().equals("package")) return true;
+        org.libxmq.imp.xml.XmlAttr version = org.libxmq.imp.xml.XmlDomApi.nodeGetAttr(root, "version", is_xsl ? null : xsl);
+        if (version == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([0-9]+)").matcher(version.value());
+        return m.find() && new java.math.BigInteger(m.group(1)).compareTo(java.math.BigInteger.TWO) >= 0;
+    }
+
     /** Like xmqCompileXslt(stylesheet, NULL) in the C version. */
     static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt(XmlDocument src)
     {
+        if (isLaterXslt(src))
+        {
+            System.err.print("XSLT 2.0 and later is not supported by the java version, only 1.0 and 1.1\n");
+            return null;
+        }
         // A copy of the stylesheet, the compiler changes it.
         XmlDocument dom = new XmlDocument();
         if (src.version() != null) dom.setVersion(src.version());

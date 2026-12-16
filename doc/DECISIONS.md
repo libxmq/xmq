@@ -675,3 +675,9 @@ The interpreter `IXMLAnalyzer` already gives the same trees as C for all 30823 e
 A table (`XSLT30_ELEMENTS`) has the attributes and the content of every element, so the checks and later the Java port
 share it. The compiler stops at the first static error. Where the W3C suite differs from the specification the suite
 wins, eg `use-accumulators` with `for-each-item`. `tests/xslt30/static.txt` has the cases for both languages.
+
+## D134 2026-12-16 The limits and choices of the XSLT 3.0 engine
+
+Templates and functions nest to 2500 levels, or to 7/8 of the stack, then comes XPDY0130. An instruction of version 1.0
+in a later stylesheet is the error XTDE0160, since there is no 1.0 compatibility. Nodes of different trees are ordered
+by when the trees were made, so `generate-id()` is the same in every run. A json or adaptive result is a document with text.

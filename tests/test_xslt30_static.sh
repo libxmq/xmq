@@ -2,7 +2,8 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Compile the stylesheets of tests/xslt30/static.txt with the XSLT 3.0 compiler and compare
-# the static errors and the compiled forms (tests/xslt30/xslt30_static.c). After a change that
+# the static errors and the compiled forms (tests/xslt30/xslt30_static.c), then run those of
+# tests/xslt30/run.txt and compare the results. After a change that
 # is right, write new compiled forms with: OUTPUT_DIR/xslt30_static --update tests/xslt30/static.txt
 #
 # Usage: tests/test_xslt30_static.sh BUILD_DIR OUTPUT_DIR
@@ -18,4 +19,7 @@ fi
 
 mkdir -p "$OUTPUT"
 cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/xslt30_static" tests/xslt30/xslt30_static.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
-"$OUTPUT/xslt30_static" tests/xslt30/static.txt
+RC=0
+"$OUTPUT/xslt30_static" tests/xslt30/static.txt || RC=1
+"$OUTPUT/xslt30_static" tests/xslt30/run.txt || RC=1
+exit $RC

@@ -1,9 +1,9 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
-/* Run the cases of static.txt, which describes its format, with the XSLT 3.0 compiler. Prints
-   the cases that fail, and with --update the file with the dumps that came out.
+/* Run the cases of static.txt and run.txt, which describe their format, with the XSLT 3.0 engine.
+   Prints the cases that fail, and with --update the file with the dumps that came out.
 
-     xslt30_static [--update] static.txt */
+     xslt30_static [--update] static.txt|run.txt */
 
 #include"xmq.h"
 #include"parts/xmq_internals.h"
@@ -144,6 +144,12 @@ static void dump(FILE *f, const Xslt30Stylesheet *s)
     }
 }
 
+static void on_message(void *user_data, const char *xml, bool terminate)
+{
+    (void)terminate;
+    fprintf((FILE*)user_data, "[%s] ", xml);
+}
+
 // The cases //////////////////////////////////////////////////////////////////////////////
 
 static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
@@ -171,6 +177,43 @@ static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
     return s;
 }
 
+/** The result of the stylesheet for the document of the last source line as text on one line:
+    the messages in [], then the result, or the error code. */
+static char *run(const char *body, const char *source)
+{
+    char *out = NULL;
+    size_t size = 0;
+    FILE *f = open_memstream(&out, &size);
+    Xslt30Error error;
+    Xslt30Stylesheet *s = compile(body, &error);
+    XmlDom *dom = source ? parse(source, "file:///test/source") : NULL;
+    Xslt30Start start;
+    memset(&start, 0, sizeof(start));
+    start.source = dom ? xml_dom_document(dom) : NULL;
+    if (!dom)
+    {
+        start.template_uri = "http://www.w3.org/1999/XSL/Transform";
+        start.template_name = "initial-template";
+    }
+    start.on_message = on_message;
+    start.user_data = f;
+    start.assertions = true;
+    Xslt30Run *r = s ? xml_xslt30_run(s, &start, &error) : NULL;
+    char *text = r ? xml_xslt30_serialize(r, &error) : NULL;
+    if (!text) fprintf(f, "%s", error.not_implemented ? "not implemented" : error.code);
+    for (const char *p = text ? text : ""; *p; p++)
+    {
+        if (*p == '\n') fputs("\\n", f);
+        else fputc(*p, f);
+    }
+    free(text);
+    if (r) xml_xslt30_run_free(r);
+    xml_xslt30_free(s);
+    if (dom) xml_dom_free(dom);
+    fclose(f);
+    return out;
+}
+
 int main(int argc, char **argv)
 {
     bool update = argc > 2 && !strcmp(argv[1], "--update");
@@ -180,7 +223,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "Usage: xslt30_static [--update] static.txt\n");
         return 2;
     }
-    char *line = NULL, *expected = NULL, *got = NULL, *name = NULL;
+    char *line = NULL, *expected = NULL, *got = NULL, *name = NULL, *source = NULL;
     size_t cap = 0, expected_size = 0, got_size = 0, passed = 0, failed = 0;
     FILE *want = NULL;
     for (;;)
@@ -241,6 +284,22 @@ int main(int argc, char **argv)
             }
             xml_xslt30_free(s);
         }
+        else if (!strcmp(f[0], "source") && f[1])
+        {
+            free(source);
+            source = strcmp(f[1], "none") ? strdup(f[1]) : NULL;
+        }
+        else if (!strcmp(f[0], "run") && f[3])
+        {
+            char *s = run(f[3], source);
+            if (!strcmp(s, f[2])) passed++;
+            else
+            {
+                failed++;
+                if (!update) printf("ERR: %s\nexpected %s\ngot      %s\n", f[1], f[2], s);
+            }
+            free(s);
+        }
         else if (!strcmp(f[0], "dump") && f[2])
         {
             Xslt30Error error;
@@ -260,10 +319,11 @@ int main(int argc, char **argv)
         }
     }
     free(line);
+    free(source);
     fclose(in);
     if (update) return 0;
-    if (failed) printf("XSLT 3.0 static cases passed: %zu failed: %zu\n", passed, failed);
-    else printf("OK: xslt30 static (%zu)\n", passed);
+    if (failed) printf("XSLT 3.0 cases of %s passed: %zu failed: %zu\n", argv[argc-1], passed, failed);
+    else printf("OK: xslt30 %s (%zu)\n", strrchr(argv[argc-1], '/') ? strrchr(argv[argc-1], '/') + 1 : argv[argc-1], passed);
     return failed ? 1 : 0;
 }
 

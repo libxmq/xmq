@@ -200,20 +200,6 @@ static void x30_method(Xslt30Compiler *c, const XMQNode *node, const Xslt30Stati
     a->num_names = 1;
 }
 
-/** The pattern is parsed as an expression, the rules that only patterns have are not checked. */
-static Xp3Expr *x30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
-{
-    Xp3Error error;
-    c->in_pattern = true;
-    c->pattern_error = NULL;
-    Xp3Expr *e = xp3_compile(text, &st->xpath, &error);
-    c->in_pattern = false;
-    xp3_expr_free(e);
-    if (c->pattern_error) xml_xslt30_raise(c, node, c->pattern_error, "the function cannot be called in the pattern \"%.200s\"", text);
-    if (!e && !strcmp(error.code, "XPST0003")) xml_xslt30_raise(c, node, "XTSE0340", "%s in the pattern \"%.200s\"", error.message, text);
-    return xml_xslt30_expr(c, node, st, text, false);
-}
-
 static bool x30_is_one_char(const char *s)
 {
     if (!*s) return false;
@@ -274,7 +260,7 @@ static void x30_value(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static
         // The pattern of xsl:accumulator-rule does not see $value.
         Xslt30Local *scope = c->scope;
         if (xml_xslt30_is_element(node, "accumulator-rule")) c->scope = NULL;
-        a->expr = x30_pattern(c, node, st, s);
+        a->expr = xml_xslt30_pattern(c, node, st, s);
         c->scope = scope;
         break;
     }
@@ -1172,6 +1158,7 @@ static void x30_register(Xslt30Compiler *c, Xslt30Declaration *d)
         if (st->version > 3.0) return;
         xml_xslt30_raise(c, node, "XTSE0010", op < 0 ? "there is no xsl:%s in XSLT 3.0" : "xsl:%s is not a declaration", xml_node_name(node));
     }
+    if (op == XSLT30_EXPOSE && !is_root) xml_xslt30_raise(c, node, "", "xsl:expose");
     Xslt30Component *k = d->component;
     if (!k)
     {
@@ -1326,6 +1313,8 @@ static void x30_merge(Xslt30Compiler *c, Xslt30Component *first)
     }
 }
 
+static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k);
+
 /** The characters of a decimal format must be different. */
 static void x30_check_decimal_format(Xslt30Compiler *c, const Xslt30Merged *m)
 {
@@ -1345,6 +1334,133 @@ static void x30_check_decimal_format(Xslt30Compiler *c, const Xslt30Merged *m)
             if (strcmp(values[i], values[k])) continue;
             xml_xslt30_raise(c, NULL, "XTSE1300", "%s and %s of the decimal format are the same character", chars[k].name, chars[i].name);
         }
+    }
+}
+
+static uint32_t x30_format_char(const Xslt30Merged *m, const char *name, uint32_t absent)
+{
+    const Xslt30Attr *a = m->attrs;
+    while (a && strcmp(a->name, name)) a = a->next;
+    const char *s = a ? a->text : NULL;
+    return s ? xml_xslt30_next_char(&s) : absent;
+}
+
+/** The decimal formats are compiled before the expressions, which refer to them. */
+static void x30_decimal_formats(Xslt30Compiler *c)
+{
+    size_t n = 0;
+    for (Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->kind != XSLT30_C_DECIMAL_FORMAT) continue;
+        x30_compile_component(c, k);
+        n++;
+    }
+    for (Xslt30Component *k = c->s->first; k; k = k->next) if (k->kind == XSLT30_C_DECIMAL_FORMAT) x30_merge(c, k);
+    c->at = NULL;
+    Xp3NamedDecimalFormat *f = (Xp3NamedDecimalFormat*)xml_xslt30_alloc(c, (n + 1) * sizeof(Xp3NamedDecimalFormat));
+    n = 0;
+    for (const Xslt30Merged *m = c->s->merged; m; m = m->next)
+    {
+        if (m->kind != XSLT30_C_DECIMAL_FORMAT) continue;
+        x30_check_decimal_format(c, m);
+        Xp3DecimalFormat *d = &f[n].format;
+        f[n].uri = m->name.uri;
+        f[n++].local = m->name.local;
+        xp3_decimal_format_default(d);
+        d->decimal_separator = x30_format_char(m, "decimal-separator", d->decimal_separator);
+        d->grouping_separator = x30_format_char(m, "grouping-separator", d->grouping_separator);
+        d->exponent_separator = x30_format_char(m, "exponent-separator", d->exponent_separator);
+        d->minus_sign = x30_format_char(m, "minus-sign", d->minus_sign);
+        d->percent = x30_format_char(m, "percent", d->percent);
+        d->per_mille = x30_format_char(m, "per-mille", d->per_mille);
+        d->zero_digit = x30_format_char(m, "zero-digit", d->zero_digit);
+        d->digit = x30_format_char(m, "digit", d->digit);
+        d->pattern_separator = x30_format_char(m, "pattern-separator", d->pattern_separator);
+        for (const Xslt30Attr *a = m->attrs; a; a = a->next)
+        {
+            if (!strcmp(a->name, "infinity")) d->infinity = a->text;
+            if (!strcmp(a->name, "NaN")) d->nan = a->text;
+        }
+        if (xp3_digit_zero(d->zero_digit) != d->zero_digit) xml_xslt30_raise(c, NULL, "XTSE1295", "the zero-digit of a decimal format is not a zero");
+    }
+    c->s->formats = f;
+    c->s->num_formats = n;
+}
+
+// The rules of the modes /////////////////////////////////////////////////////////////////
+
+static int x30_compare_rules(const void *a, const void *b)
+{
+    const Xslt30Rule *x = (const Xslt30Rule*)a, *y = (const Xslt30Rule*)b;
+    if (x->component->precedence != y->component->precedence) return x->component->precedence > y->component->precedence ? -1 : 1;
+    if (x->priority != y->priority) return x->priority > y->priority ? -1 : 1;
+    if (x->component != y->component) return x->component->position > y->component->position ? -1 : 1;
+    return x->alternative > y->alternative ? -1 : x->alternative < y->alternative;
+}
+
+static void x30_add_mode(Xslt30Compiler *c, Xslt30Name name)
+{
+    if (!name.local) name.local = "#unnamed";
+    Xslt30Mode **end = &c->s->modes;
+    for (; *end; end = &(*end)->next) if (xml_xslt30_same_name((*end)->name, name)) return;
+    Xslt30Mode *m = (Xslt30Mode*)xml_xslt30_alloc(c, sizeof(Xslt30Mode));
+    m->name = name;
+    for (const Xslt30Merged *d = c->s->merged; d; d = d->next)
+    {
+        Xslt30Name n = d->name;
+        if (!n.local) n.local = "#unnamed";
+        if (d->kind == XSLT30_C_MODE && xml_xslt30_same_name(n, name)) m->decl = d;
+    }
+    *end = m;
+}
+
+/** The modes of the template, its default mode when it has no attribute mode. */
+static const Xslt30Name *x30_template_modes(const Xslt30Component *k, size_t *n)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(k->decl, "mode");
+    *n = a ? a->num_names : 1;
+    return a ? a->names : &k->decl->st->default_mode;
+}
+
+static void x30_make_modes(Xslt30Compiler *c)
+{
+    static const Xslt30Name unnamed = { NULL, "#unnamed" }, all = { NULL, "#all" };
+    x30_add_mode(c, unnamed);
+    x30_add_mode(c, all);
+    for (const Xslt30Merged *m = c->s->merged; m; m = m->next) if (m->kind == XSLT30_C_MODE) x30_add_mode(c, m->name);
+    size_t num = 0, n;
+    for (const Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        const Xslt30Attr *match = k->kind == XSLT30_C_TEMPLATE ? xml_xslt30_attr(k->decl, "match") : NULL;
+        if (!match) continue;
+        const Xslt30Name *names = x30_template_modes(k, &n);
+        for (size_t i = 0; i < n; i++) x30_add_mode(c, names[i]);
+        num += xp3_pattern_size(match->expr);
+    }
+    for (Xslt30Mode *m = c->s->modes; m; m = m->next)
+    {
+        m->rules = (Xslt30Rule*)xml_xslt30_alloc(c, (num + 1) * sizeof(Xslt30Rule));
+        for (Xslt30Component *k = c->s->first; k; k = k->next)
+        {
+            const Xslt30Attr *match = k->kind == XSLT30_C_TEMPLATE ? xml_xslt30_attr(k->decl, "match") : NULL;
+            if (!match) continue;
+            const Xslt30Name *names = x30_template_modes(k, &n);
+            bool in = false;
+            for (size_t i = 0; i < n && !in; i++) in = !strcmp(names[i].local, "#all") || xml_xslt30_same_name(names[i], m->name);
+            if (!in) continue;
+            const Xslt30Attr *priority = xml_xslt30_attr(k->decl, "priority");
+            size_t size = xp3_pattern_size(match->expr);
+            for (size_t i = 0; i < (priority ? 1 : size); i++)
+            {
+                Xslt30Rule *r = &m->rules[m->num_rules++];
+                r->component = k;
+                r->pattern = match->expr;
+                r->alternative = i;
+                r->num_alternatives = priority ? size : 1;
+                r->priority = priority ? strtod(priority->text, NULL) : xp3_pattern_priority(match->expr, i);
+            }
+        }
+        qsort(m->rules, m->num_rules, sizeof(Xslt30Rule), x30_compare_rules);
     }
 }
 
@@ -1371,7 +1487,7 @@ static void x30_simplified(Xslt30Compiler *c, Xslt30Component *k)
     Xslt30Instr *t = x30_new_instr(c, k->node, XSLT30_TEMPLATE, NULL);
     k->decl = t;
     Xslt30Attr *a = x30_new_attr(c, t, "match", XSLT30_V_PATTERN, "/");
-    a->expr = x30_pattern(c, k->node, t->st, a->text);
+    a->expr = xml_xslt30_pattern(c, k->node, t->st, a->text);
     x30_element(c, k->node, t);
 }
 
@@ -1464,17 +1580,18 @@ static void x30_compile_all(Xslt30Compiler *c)
     for (Xslt30Declaration *d = c->first; d; d = d->next) x30_register(c, d);
     x30_override(c);
     for (Xslt30Component *k = c->s->first; k; k = k->next) if (xml_xslt30_is_element(k->node, "namespace-alias")) x30_namespace_alias(c, k);
-    for (Xslt30Component *k = c->s->first; k; k = k->next) x30_compile_component(c, k);
+    x30_decimal_formats(c);
+    for (Xslt30Component *k = c->s->first; k; k = k->next) if (k->kind != XSLT30_C_DECIMAL_FORMAT) x30_compile_component(c, k);
     for (Xslt30Component *k = c->s->first; k; k = k->next)
     {
-        if (k->kind == XSLT30_C_MODE || k->kind == XSLT30_C_OUTPUT || k->kind == XSLT30_C_DECIMAL_FORMAT) x30_merge(c, k);
+        if (k->kind == XSLT30_C_MODE || k->kind == XSLT30_C_OUTPUT) x30_merge(c, k);
         if (k->kind == XSLT30_C_KEY) x30_check_key(c, k);
         if (k->decl->op == XSLT30_GLOBAL_CONTEXT_ITEM) x30_check_context_item(c, k);
         x30_check_pairs(c, k);
     }
     for (Xslt30Component *k = c->s->first; k; k = k->next) x30_check_tree(c, k->decl);
     c->at = NULL;
-    for (const Xslt30Merged *m = c->s->merged; m; m = m->next) if (m->kind == XSLT30_C_DECIMAL_FORMAT) x30_check_decimal_format(c, m);
+    x30_make_modes(c);
     for (const Xslt30Component *k = c->s->first; k; k = k->next)
     {
         if (k->overridden) continue;
@@ -1525,7 +1642,7 @@ Xslt30Stylesheet *xml_xslt30_compile(XmlDom *dom, const Xslt30Settings *settings
         xml_xslt30_read_modules(c, dom);
         x30_compile_all(c);
         // The user data of the nodes is only for the compiler, and the callbacks too.
-        memset(&s->names, 0, sizeof(s->names));
+        xml_xslt30_finish_names(c);
         free(c);
         return s;
     }

@@ -446,7 +446,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Expand the references to all entities declared in the doctype, like substitute-entity.\nCharacter references, undeclared and external entities are kept.",
       NULL, 0, NULL, 0 },
     { "transform", NULL, "transform", false, false, false, "Transform with an xslt or xslq stylesheet.",
-      "Transform the document with the xsl transform (XSLT 1.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
+      "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
       xmq_cli_args_transform, 1, xmq_cli_opts_transform, 2 },
     { "xsl", NULL, "transform", false, true, false, "Transform with a stylesheet of the library, eg :xsl:data/table-to-html.",
       NULL,
@@ -880,7 +880,7 @@ static const char *xmq_cli_registry =
     "    }\n"
     "\n"
     "    command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {\n"
-    "        text = '''Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
+    "        text = '''Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\n"
     "                  transform, eg :xsl:data/table-to-web.'''\n"
     "        argument(name=stylesheet type=file)\n"
     "        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')\n"

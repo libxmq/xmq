@@ -53,7 +53,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // #define XMQ_NO_HTML          No html parsing and printing (also not the xslt html output method),
 //                              htmq and render-html are xmq and are not affected.
 // #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3), nor XSLT 3.0.
-// #define XMQ_NO_XSLT30        No XSLT 3.0 (the compiler of stylesheets, they do not run yet).
+// #define XMQ_NO_XSLT30        No XSLT 3.0, only stylesheets of version 1.0 and 1.1 can be used.
 
 // The functions that create something or parse return an XMQStatus that must be checked, the
 // compiler warns when it is dropped. The result is given through an out-parameter, see doc/C_API.md.
@@ -2201,9 +2201,10 @@ char *xmqLinePrintf(XMQLineConfig *lc, const char *element_name, ...);
 char *xmqLineVPrintf(XMQLineConfig *lc, const char *element_name, va_list ap);
 
 /////////////////////////////////////////////////////////////////////////////////////
-// XSLT 1.0
+// XSLT
 
-/** A compiled XSLT 1.0 stylesheet. */
+/** A compiled XSLT stylesheet. The version attribute of the stylesheet chooses the engine:
+    XSLT 1.0 for 1.0 and 1.1, XSLT 3.0 for 2.0 and later. */
 typedef struct XMQXslt XMQXslt;
 
 /** Load the document at uri for xsl:import, xsl:include and document(), return NULL if it
@@ -2249,6 +2250,7 @@ XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *sett
    @param xslt The compiled stylesheet.
    @param name The parameter name.
    @param value The value.
+   A name in a namespace is written {uri}local.
    @param is_xpath If true the value is an xpath expression (like --param), otherwise a string (like --stringparam).
 */
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
@@ -2269,6 +2271,8 @@ XMQ_NODISCARD XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result
 /**
    Serialize a result of xmqTransform as the xsl:output of the stylesheet asks for (method,
    encoding, indent, doctype, xml declaration), like libxslt xsltSaveResultToString.
+   The result of a stylesheet of version 2.0 or later with the method json or adaptive is
+   a document with the serialized text, since a map or an array is not a tree.
 
    @param xslt The compiled stylesheet.
    @param result The result of xmqTransform.

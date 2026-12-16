@@ -1603,7 +1603,13 @@ static bool xp3_fmt_put_marker(Xp3FmtBuf *b, const Xp3DateTime *v, Xp3DateKind k
         xp3_fmt_put_component(b, v->hour % 12 == 0 ? 12 : v->hour % 12, m, &def);
         return true;
     case 'P':
-        if (by_name) xp3_fmt_put_name(b, v->hour < 12 ? "am" : "pm", NULL, m, lcase);
+        if (by_name)
+        {
+            bool dots = m->min_width >= 4;
+            Xp3FmtMarker mm = *m;
+            mm.min_width = 0;
+            xp3_fmt_put_name(b, v->hour < 12 ? (dots ? "a.m." : "am") : (dots ? "p.m." : "pm"), NULL, &mm, lcase);
+        }
         else xp3_fmt_put_component(b, v->hour < 12 ? 0 : 1, m, &def);
         return true;
     case 'm':

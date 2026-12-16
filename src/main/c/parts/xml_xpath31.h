@@ -66,6 +66,14 @@
 #include<stddef.h>
 #include<stdint.h>
 
+// The functions that evaluate one kind of expression are not inlined in the recursive one,
+// whose frame would then have the buffers of them all.
+#if defined(__GNUC__) || defined(__clang__)
+#define XP3_OUTLINE __attribute__((noinline))
+#else
+#define XP3_OUTLINE
+#endif
+
 /** An error of an XPath 3.1 expression. */
 typedef struct Xp3Error
 {
@@ -269,6 +277,8 @@ typedef struct Xp3Host
     const Xp3Value *(*variable)(void *data, size_t id, Xp3Error *error);
     const Xp3Value *(*call)(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
                             const Xp3ContextItem *context, Xp3Error *error);
+    /** A document was read by fn:doc, the host may change it. NULL when it is not needed. */
+    void (*loaded)(void *data, XMQNode *document);
 } Xp3Host;
 
 /** Compile the expression. The compiled expression refers to the settings, which must live
@@ -276,6 +286,9 @@ typedef struct Xp3Host
 Xp3Expr *xp3_compile(const char *expr, const Xp3Settings *settings, Xp3Error *error);
 /** Compile a sequence type, eg element(a)*, for xp3_value_convert and Xp3HostFunction. */
 Xp3Expr *xp3_compile_type(const char *type, const Xp3Settings *settings, Xp3Error *error);
+/** Compile a pattern of XSLT 3.0. A text that is an expression but not a pattern is the error
+    XTSE0340. */
+Xp3Expr *xp3_compile_pattern(const char *pattern, const Xp3Settings *settings, Xp3Error *error);
 void xp3_expr_free(Xp3Expr *e);
 
 /** A context, host may be NULL. The settings and the host must live as long as the context. */
@@ -288,8 +301,17 @@ const Xp3Value *xp3_run(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *conte
 /** Evaluate the effective boolean value of the expression, returns false on an error. */
 bool xp3_run_boolean(Xp3Ctx *c, const Xp3Expr *e, const Xp3ContextItem *context, bool *result, Xp3Error *error);
 
+/** The number of alternatives of the pattern, a | b has two, and the default priority of one. */
+size_t xp3_pattern_size(const Xp3Expr *p);
+double xp3_pattern_priority(const Xp3Expr *p, size_t i);
+/** Whether item index of the value matches the alternative i. Returns false and fills in error
+    when the evaluation of a predicate fails. */
+bool xp3_pattern_match(Xp3Ctx *c, const Xp3Expr *p, size_t i, const Xp3Value *v, size_t index, bool *matches, Xp3Error *error);
+
 /** Begin a scope: the values made from now on are freed by the xp3_scope_leave that matches. */
 bool xp3_scope_enter(Xp3Ctx *c);
+/** The nesting of scopes, to leave those that are open after an error. */
+size_t xp3_scope_level(const Xp3Ctx *c);
 /** End the scope. The value v (may be NULL) is moved to the scope around it. */
 const Xp3Value *xp3_scope_leave(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** The same value, for as long as the context lives. */
@@ -297,6 +319,70 @@ const Xp3Value *xp3_value_keep(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** Convert the value to the type with the function conversion rules. Returns NULL and the error
     XPTY0004 for a value that does not match, the message begins with "the " and what. */
 const Xp3Value *xp3_value_convert(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type, const char *what, Xp3Error *error);
+
+/** The atomized value. */
+const Xp3Value *xp3_value_atomize(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+
+/** The value with the members of the arrays instead of the arrays. */
+const Xp3Value *xp3_value_flatten(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+
+typedef enum Xp3SortKind
+{
+    XP3_SORT_ANY,      // The atomic values as they are, untyped as a string.
+    XP3_SORT_TEXT,
+    XP3_SORT_NUMBER,
+} Xp3SortKind;
+
+typedef struct Xp3SortKey
+{
+    Xp3SortKind kind;
+    bool descending;
+    const char *collation; // An absolute URI, NULL for the codepoint collation.
+} Xp3SortKey;
+
+/** The stable order of n things by their keys, values[i * num_keys + k] is key k of number i.
+    A key of more than one item is the error XTTE1020. */
+bool xp3_sort_values(Xp3Ctx *c, const Xp3SortKey *keys, size_t num_keys, const Xp3Value *const *values, size_t n,
+                     size_t *order, Xp3Error *error);
+
+/** The document that new nodes without a parent are made in, they live as long as the context
+    when xp3_ctx_own has been called for them. */
+XmlDom *xp3_ctx_dom(Xp3Ctx *c);
+bool xp3_ctx_own(Xp3Ctx *c, XMQNode *root);
+/** The context frees the document. */
+bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom);
+/** The document node that fn:doc gives for the URI. */
+XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error);
+
+/** The value as text as fn:serialize writes it, to be freed by the caller. The parameters are an
+    expression that gives a map, and it sees the predeclared prefixes. */
+char *xp3_value_serialize(Xp3Ctx *c, const Xp3Value *v, const char *params, Xp3Error *error);
+
+/** The base URI of a node, NULL for none. It lives as long as the current scope. */
+const char *xp3_ctx_base_uri(Xp3Ctx *c, XMQNode *n, Xp3Error *error);
+bool xp3_value_add_uri(Xp3Ctx *c, Xp3Value *v, const char *uri);
+/** Whether the values have the same items: the same nodes, and atomic values of the same type
+    that are equal. Functions, maps and arrays are never the same. */
+bool xp3_value_identical(Xp3Ctx *c, const Xp3Value *a, const Xp3Value *b);
+uint64_t xp3_value_hash(const Xp3Value *v);
+
+/** Limit the nesting by the stack that is used from here on to seven eighths of its size. The
+    calls of host functions do it themselves, a host that nests in other ways too begins with it. */
+void xp3_ctx_limit_stack(Xp3Ctx *c);
+bool xp3_ctx_has_stack(const Xp3Ctx *c);
+/** Whether the host function being called was called through a function item, the context
+    item is then the one where the item was made. */
+bool xp3_ctx_dynamic_call(const Xp3Ctx *c);
+/** The nodes in document order without duplicates. */
+const Xp3Value *xp3_value_in_order(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
+/** Whether the value matches the type as it is, without a conversion. */
+bool xp3_value_instance(Xp3Ctx *c, const Xp3Value *v, const Xp3Expr *type);
+/** The nodes made in c come after those of the other context in document order, and they get
+    other ids of fn:generate-id. */
+void xp3_ctx_number_after(Xp3Ctx *c, const Xp3Ctx *other);
+
+/** Memory that lives as long as the current scope, zeroed. NULL when there is none. */
+void *xp3_ctx_alloc(Xp3Ctx *c, size_t size);
 
 /** An empty value, add items to it before it is used, in the scope it was made in. They
     return NULL or false when there is no memory. */
@@ -315,6 +401,8 @@ size_t xp3_value_size(const Xp3Value *v);
 XMQNode *xp3_value_node(const Xp3Value *v, size_t i);
 /** The type of item i as in xp3_result_type. */
 const char *xp3_value_type(const Xp3Value *v, size_t i);
+/** The name in item i when it is an xs:QName, else false. The uri is NULL for no namespace. */
+bool xp3_value_qname(const Xp3Value *v, size_t i, const char **uri, const char **local);
 /** The string value of item i, to be freed by the caller. A map, an array or a function has
     none (FOTY0014). */
 char *xp3_value_string(Xp3Ctx *c, const Xp3Value *v, size_t i, Xp3Error *error);

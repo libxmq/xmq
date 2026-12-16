@@ -90,6 +90,10 @@ const char *xp3_ser_char_map(const Xp3SerParams *p, uint32_t ch);
 bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t error_size);
 /** Serialize the items. Returns a string allocated with malloc, or NULL with the error code
     (eg SEPM0004, or XPDY0130 when out of memory) and a message. */
+/** Mark a text node as output without escaping (disable-output-escaping of XSLT). */
+void xp3_ser_set_raw(XMQNode *text);
+bool xp3_ser_is_raw(const XMQNode *text);
+
 char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t num_items, char code[16],
                         char *error, size_t error_size);
 

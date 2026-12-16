@@ -215,6 +215,9 @@ const char *xml_node_content(const XMQNode *node);
 void xml_node_set_content(XMQNode *node, const char *content);
 /** Append to the content of a leaf node (text/cdata/comment/pi). */
 void xml_node_append_content(XMQNode *node, const char *content, size_t len);
+/** The same for many small additions: len is the length of the content and cap the size of its
+    memory, as the last call left them (first the length, and the length plus one). */
+void xml_node_grow_content(XMQNode *node, const char *content, size_t n, size_t *len, size_t *cap);
 /** The XPath string-value of the node: the text of the descendant text/cdata nodes, entity references
     contribute nothing. Always malloced, never NULL. */
 char *xml_node_string_value(const XMQNode *node);

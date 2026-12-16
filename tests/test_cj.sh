@@ -105,6 +105,8 @@ do
     for x in "$d"/*.xsl
     do
         b=$(basename "$x" .xsl)
+        # Java has no XSLT 3.0 engine yet, C uses it for the versions 2.0 and later.
+        grep -qzE '<xsl:(stylesheet|transform)[^>]*version="([2-9]|[1-9][0-9])' "$x" && continue
         [ -f "$d/$b.xml" ] && echo "$k $b $d :to-xml" >> "$XSLT_CASES" && echo "$k $b $d :to-html" >> "$XSLT_CASES"
     done
 done

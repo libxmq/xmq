@@ -11,6 +11,10 @@
                              attributes, static variables, xsl:include and xsl:import
      xml_xslt30_compile.c    makes the instructions and declarations and reports the static
                              errors
+     xml_xslt30_tree.c       makes the nodes of the results: the rules for sequences that become
+                             content, and for namespaces
+     xml_xslt30_run.c        runs a stylesheet: template rules, variables, instructions, sorting
+     xml_xslt30_output.c     serializes a result with xsl:output and xsl:character-map
 
    A compiled stylesheet is a list of declarations, each a tree of instructions (Xslt30Instr)
    with the attributes compiled: expressions, value templates, names and choices. It never
@@ -18,7 +22,8 @@
    awareness (the static errors XTSE1650 and XTSE1660).
 
    Not done yet: packages that use other packages (xsl:use-package), the rules for patterns
-   that the grammar of XPath does not have, and running the stylesheet. */
+   that the grammar of XPath does not have, and many instructions, which are then the error "not
+   implemented". */
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"
@@ -329,6 +334,25 @@ typedef struct Xslt30Merged
     struct Xslt30Merged *next;
 } Xslt30Merged;
 
+/** A template rule. A template without a priority is a rule for every alternative of its pattern. */
+typedef struct Xslt30Rule
+{
+    Xslt30Component *component;
+    const Xp3Expr *pattern;
+    size_t alternative, num_alternatives;  // The first alternative and how many.
+    double priority;
+} Xslt30Rule;
+
+/** The rules of a mode, the one to prefer first. */
+typedef struct Xslt30Mode
+{
+    Xslt30Name name;           // local is #unnamed, or #all for the modes that are only referred to.
+    const Xslt30Merged *decl;  // NULL when it is not declared.
+    Xslt30Rule *rules;
+    size_t num_rules;
+    struct Xslt30Mode *next;
+} Xslt30Mode;
+
 typedef struct Xslt30Alias
 {
     const char *from, *to;     // Namespace names, "" for none.
@@ -351,8 +375,13 @@ typedef struct Xslt30Stylesheet
     Xslt30Component **globals; // The global variables, see XSLT30_IS_GLOBAL.
     size_t num_globals, cap_globals;
     Xslt30Merged *merged;
+    Xslt30Mode *modes;
+    Xp3NamedDecimalFormat *formats;
+    size_t num_formats;
+    Xp3HostFunction *system_functions;
     Xslt30Alias *aliases;
     Xslt30Name default_mode;   // Of the principal module.
+    bool is_package;           // Without visibility a component is private.
 } Xslt30Stylesheet;
 
 typedef struct Xslt30Error
@@ -455,7 +484,6 @@ typedef struct Xslt30Compiler
     Xslt30Local *scope;
     Xslt30Component *component;           // The declaration that is being compiled.
     Xp3Settings *plain;                   // Settings where xs, fn... are predeclared.
-    Xp3HostFunction *system_functions;
     const Xp3Expr **types;                // The types of the system functions, when they are used.
 } Xslt30Compiler;
 
@@ -493,6 +521,9 @@ bool xml_xslt30_same_name(Xslt30Name a, Xslt30Name b);
 const char *xml_xslt30_prefix(const Xslt30Static *st, const char *prefix);
 /** Compile an expression and keep it in the stylesheet. */
 Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, bool type);
+Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text);
+/** The code point at s, which is moved after it. The text is valid UTF-8. */
+uint32_t xml_xslt30_next_char(const char **s);
 /** Split and compile a value template. Returns the number of parts. */
 size_t xml_xslt30_template(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, const Xslt30Part **parts);
 /** The static context of the element, made from the one of its parent. */
@@ -507,14 +538,172 @@ const char *xml_xslt30_resolve(Xslt30Compiler *c, const XMQNode *node, const cha
 void xml_xslt30_add_global(Xslt30Compiler *c, Xslt30Component *g);
 /** Set the callbacks that expressions use to find variables and functions. */
 void xml_xslt30_set_names(Xslt30Compiler *c);
+/** Replace the callbacks with one for fn:function-lookup when the stylesheet runs. */
+void xml_xslt30_finish_names(Xslt30Compiler *c);
+/** The function of XSLT with the id (below XSLT30_FIRST_FUNCTION), and its name. */
+const char *xml_xslt30_function_name(size_t id);
+/** Call one that only depends on the static context, c->static_st. found is false for another. */
+const Xp3Value *xml_xslt30_static_call(Xslt30Compiler *c, size_t id, const Xp3Value *const *args, size_t num_args, bool *found, Xp3Error *error);
 
-#ifndef XMQ_NO_XPATH31
+// Running a stylesheet ///////////////////////////////////////////////////////////////////
+
+/** A value that the caller gives, an expression without a context item. */
+typedef struct Xslt30Param
+{
+    const char *uri, *local;   // uri is NULL for no namespace.
+    const char *select;
+    bool tunnel;
+} Xslt30Param;
+
+/** How to run the stylesheet. Zero it with memset before filling in the parts that are used.
+    Without a template, a mode or a function it starts with the document in the default mode, or
+    when there is none with the template xsl:initial-template. */
+typedef struct Xslt30Start
+{
+    /** The source document (or another node), NULL for none. It is not changed. */
+    XMQNode *source;
+    const char *select;                // The global context item in the source, NULL for the source.
+    const char *match_select;          // The items for the initial mode, NULL for the source.
+    const char *mode_uri, *mode;       // The mode can also be #default and #unnamed.
+    const char *template_uri, *template_name;
+    const char *function_uri, *function;
+    const char *const *args;           // Expressions, the arguments of the function.
+    size_t num_args;
+    const Xslt30Param *params;         // Of the stylesheet,
+    size_t num_params;
+    const Xslt30Param *template_params;   // and of the initial template or the initial mode.
+    size_t num_template_params;
+    /** The result is the sequence as it is, not a document. */
+    bool raw;
+    const char *base_output_uri;
+    /** The namespaces of the expressions above, and the documents that fn:doc can read. */
+    Xp3Settings xpath;
+    /** The content of an xsl:message as xml. */
+    void (*on_message)(void *user_data, const char *xml, bool terminate);
+    void (*on_warning)(void *user_data, const char *text);
+    void *user_data;
+    bool assertions;                   // xsl:assert is evaluated.
+} Xslt30Start;
+
+typedef struct Xslt30Run Xslt30Run;
+struct Xslt30Call;
+
+/** Run the stylesheet, which can be used by several runs at the same time. Returns NULL and fills
+    in the error. The result lives until the run is freed, the stylesheet must live as long. */
+Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, Xslt30Error *error);
+void xml_xslt30_run_free(Xslt30Run *r);
+/** The result, one document node unless the result is raw or the output has build-tree="no". */
+const Xp3Value *xml_xslt30_result(const Xslt30Run *r);
+Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r);
+/** The result as text (UTF-8) as xsl:output says, to be freed by the caller, or NULL and the error. */
+char *xml_xslt30_serialize(Xslt30Run *r, Xslt30Error *error);
+/** The same for a document that was a result, maybe changed since. */
+char *xml_xslt30_serialize_document(const Xslt30Stylesheet *s, XMQNode *document, Xslt30Error *error);
+/** The method of xsl:output for the result: xml, html, xhtml, text, json or adaptive. */
+const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v);
+
+// Shared by the parts that run a stylesheet //////////////////////////////////////////////
+
+/** A parameter given to a template. */
+typedef struct Xslt30Arg
+{
+    Xslt30Name name;
+    const Xp3Value *value;
+    bool tunnel;
+    struct Xslt30Arg *next;
+} Xslt30Arg;
+
+/** Where the results of instructions go: into the content of a node, or at the end of a sequence. */
+typedef struct Xslt30Out
+{
+    XMQNode *parent;           // An element or a document node, NULL for a sequence.
+    Xp3Value *seq;
+    bool after_atomic;         // The last item was an atomic value, the next one gets a space before it.
+    bool no_inherit;           // The children do not inherit the namespaces of the parent.
+    bool is_final;             // A part of the final result, where output escaping can be disabled.
+} Xslt30Out;
+
+/** The dynamic context. It is copied to save and restore it. */
+typedef struct Xslt30State
+{
+    Xp3ContextItem focus;      // value is NULL when there is no context item.
+    const Xp3Value **slots;    // The values of the local variables.
+    const Xslt30Mode *mode;    // The current mode,
+    const Xslt30Rule *rule;    // and the current template rule, NULL for none.
+    const Xslt30Arg *tunnel;
+    size_t depth;              // The nesting of templates, functions and variables.
+    bool no_output_uri;        // The current output URI is absent.
+} Xslt30State;
+
+struct Xslt30Run
+{
+    const Xslt30Stylesheet *s;
+    const Xslt30Start *start;
+    /** For the functions shared with the compiler: the memory, the errors and the position. */
+    Xslt30Compiler c;
+    Xslt30Stylesheet own;      // The memory of c.
+    Xslt30Error error;
+    Xp3Error xp_error;         // Of the last expression, here and not in every frame of the stack.
+    Xslt30Error inner;         // The error of a callback with its position, until it is raised again.
+    Xp3Ctx *ctx;
+    Xp3Settings settings;
+    Xp3Host host;
+    Xslt30State d;
+    Xp3ContextItem current;    // The context item of the whole expression, for current().
+    Xp3ContextItem global;     // The global context item.
+    const Xp3Value **globals;
+    bool *evaluating;          // The global variables that are being evaluated.
+    XMQNode *tail;             // The last text node that text was added to,
+    size_t tail_len, tail_cap; // the length of its text and the size of the memory.
+    const char *last_base;     // The last base URI given to a copy.
+    /** The calls of the functions that are remembered, by their hash. */
+    struct Xslt30Call **calls;
+    size_t num_calls, num_buckets;
+    const Xp3Value *result;
+};
+
+/** Memory that lives as long as the current scope of the evaluator. */
+void *xml_xslt30_temp(Xslt30Run *r, size_t size);
+/** Raise an error at the current instruction. */
+#define XSLT30_FAIL(r, ...) xml_xslt30_raise(&(r)->c, NULL, __VA_ARGS__)
+
+/** Content of the parent, or for NULL the end of the sequence. */
+Xslt30Out xml_xslt30_out(XMQNode *parent, Xp3Value *seq);
+/** Add an item of a sequence. */
+void xml_xslt30_add_item(Xslt30Run *r, Xslt30Out *o, const Xp3Value *v, size_t i);
+void xml_xslt30_add_value(Xslt30Run *r, Xslt30Out *o, const Xp3Value *v);
+void xml_xslt30_add_text(Xslt30Run *r, Xslt30Out *o, const char *text);
+/** Text of disable-output-escaping="yes", in the final result it is written as it is. */
+void xml_xslt30_add_raw_text(Xslt30Run *r, Xslt30Out *o, const char *text);
+void xml_xslt30_add_comment(Xslt30Run *r, Xslt30Out *o, const char *text);
+void xml_xslt30_add_pi(Xslt30Run *r, Xslt30Out *o, const char *target, const char *text);
+/** Add an element, its content is made by adding to the new output. */
+Xslt30Out xml_xslt30_add_element(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name);
+Xslt30Out xml_xslt30_add_document(Xslt30Run *r, Xslt30Out *o);
+void xml_xslt30_add_attribute(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name, const char *value);
+/** Add a namespace node, prefix is "" for the default namespace. */
+void xml_xslt30_add_namespace(Xslt30Run *r, Xslt30Out *o, const char *prefix, const char *uri);
+/** Declare a namespace that a literal or copied element has, when it is not in scope. */
+void xml_xslt30_declare(XMQNode *element, const char *prefix, const char *uri);
+/** Declare the namespaces in scope for the element from on the element to. */
+void xml_xslt30_copy_namespaces(XMQNode *to, const XMQNode *from);
+/** The new node has the base URI of the source, when it has no parent. */
+void xml_xslt30_copy_base(Xslt30Run *r, XMQNode *to, const XMQNode *from);
+/** Add a deep copy of the node. */
+void xml_xslt30_add_copy(Xslt30Run *r, Xslt30Out *o, const XMQNode *node, bool copy_namespaces);
+/** The string of a sequence as the content of a text node or an attribute, in temporary memory. */
+const char *xml_xslt30_join(Xslt30Run *r, const Xp3Value *v, const char *separator);
+
+#if !defined(XMQ_NO_XPATH31) && !defined(XMQ_NO_LIBXSLT)
 #ifndef XMQ_NO_XSLT30
 #define XML_XSLT30_MODULE
 // Every part has its own name, which the script that builds dist/xmq.c looks for.
 #define XML_XSLT30_ELEMENTS_MODULE
 #define XML_XSLT30_MODULE_MODULE
 #define XML_XSLT30_COMPILE_MODULE
+#define XML_XSLT30_TREE_MODULE
+#define XML_XSLT30_RUN_MODULE
+#define XML_XSLT30_OUTPUT_MODULE
 #endif
 #endif
 

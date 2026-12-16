@@ -1073,3 +1073,29 @@ The serialization of XPath 3.1 results in `xml_xpath31.c` uses functions of the 
 ```sh
 make test_excluded    # ERR: excluded build no_html (c) does not build, the same for no_json
 ```
+
+## XSLT 3.0: what is missing in the core
+
+The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
+W3C suite are in `tests/xslt30/known_failures.txt`.
+
+- Instructions and functions that are not written give "not implemented", eg `xsl:for-each-group`, `xsl:number`,
+  `xsl:analyze-string`, `key()`, `xsl:result-document`, `xsl:try`, `xsl:map` and `xsl:use-package`.
+- A module of version 1.0 that is imported by a 3.0 stylesheet is the error XTDE0160 when it is used.
+- A local variable is evaluated at once, also when nothing uses it, so an error in it is always reported.
+- A function that is converted to a type such as `function(xs:integer) as xs:integer` is not wrapped, so a wrong argument
+  is not an error: `for $f as function(xs:integer) as item() in ...` then `$f('a')`.
+- `generate-id()` and the order of nodes count the nodes before a node, which is linear in its position.
+- The nodes of temporary trees are freed when the transform ends, not before.
+- `xmqj` refuses stylesheets of version 2.0 and later. `tests/test_cj.sh` skips them.
+
+## A transform that fails has the exit code 0
+
+`xmq in.xml :transform a.xslq` prints the error and then an empty result, and the exit code is 0, also with
+`xsl:message(terminate=yes)`. So it was for XSLT 1.0, in C (`cmd_transform` in xmq-cli.c) and in Java. Repro:
+
+```sh
+printf 'xsl:stylesheet(version=1.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(match=/){xsl:message(terminate=yes)=stop}}' > t.xslq
+echo '<a/>' > in.xml
+xmq in.xml :transform t.xslq; echo $?
+```

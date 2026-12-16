@@ -383,7 +383,7 @@ final class XMQCliCommands
             new Option[] {
             }),
         new Command("transform", null, "transform", false, false, false, "Transform with an xslt or xslq stylesheet.",
-            "Transform the document with the xsl transform (XSLT 1.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
+            "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
             new Argument[] { new Argument("stylesheet", "file", false), },
             new Option[] {
                 new Option("param", null, null, "NAME=VALUE", false, "Set the parameter to the XPath expression VALUE."),
@@ -834,7 +834,7 @@ final class XMQCliCommands
         + "    }\n"
         + "\n"
         + "    command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {\n"
-        + "        text = '''Transform the document with the xsl transform (XSLT 1.0), a file or a library\n"
+        + "        text = '''Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\n"
         + "                  transform, eg :xsl:data/table-to-web.'''\n"
         + "        argument(name=stylesheet type=file)\n"
         + "        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')\n"

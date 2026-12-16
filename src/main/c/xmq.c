@@ -40,6 +40,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<stdio.h>
 #include<string.h>
 #include<time.h>
+#if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
+#include<sys/resource.h>
+#endif
 
 // If we are concatening a single source file dist/xmq.dc then add the define BUILDING_DIST_XMQ
 //#define BUILDING_DIST_XMQ
@@ -2695,6 +2698,9 @@ const char *xmqFeatures()
 #endif
 #ifndef XMQ_NO_XPATH31
         " xpath31"
+#endif
+#ifdef XML_XSLT30_MODULE
+        " xslt30"
 #endif
         ;
 }
@@ -8174,13 +8180,17 @@ static void xmq_set_doc_error(XMQDoc *doq, MemBuffer *mb)
 #endif
 
 /////////////////////////////////////////////////////////////////////////////////////
-// XSLT 1.0, the native port of libxslt (parts/xml_libxslt1_*).
+// XSLT: the native port of libxslt for version 1.0 (parts/xml_libxslt1_*), and the engine
+// for XSLT 3.0 (parts/xml_xslt30_*) for the versions 2.0 and later.
 
 #ifndef XMQ_NO_LIBXSLT
 
 struct XMQXslt
 {
     XmlLibxslt1Stylesheet *style;
+#ifdef XML_XSLT30_MODULE
+    Xslt30Stylesheet *style30; // One of style and style30 is set.
+#endif
     XMQXsltSettings settings;
     MemBuffer *messages;      // The messages of the current compilation or transformation.
     char **params;            // name, xpath value pairs, NULL terminated.
@@ -8241,6 +8251,210 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
 }
 
 
+/** Free the messages, or keep them as the error of the document when it failed. */
+static void xmq_xslt_end_messages(XMQXslt *x, XMQDoc *failed)
+{
+    if (failed) xmq_set_doc_error(failed, x->messages);
+    else free_membuffer_and_free_content(x->messages);
+    x->messages = NULL;
+}
+
+/** Whether the stylesheet has the version 2.0 or later. */
+static bool xmq_xslt_is_later(XmlDom *dom)
+{
+    XMQNode *root = xml_dom_root_element(dom);
+    if (!root) return false;
+    const char *xsl = "http://www.w3.org/1999/XSL/Transform";
+    const char *uri = xml_node_ns_uri(root);
+    bool is_xsl = uri && !strcmp(uri, xsl);
+    if (is_xsl && !strcmp(xml_node_name(root), "package")) return true;
+    XMQAttr *a = xml_node_get_attr(root, "version", is_xsl ? NULL : xsl);
+    const char *version = a ? xml_attr_simple_value(a) : NULL;
+    return version && strtod(version, NULL) >= 2;
+}
+
+#ifdef XML_XSLT30_MODULE
+
+static void xmq_xslt30_error(XMQXslt *x, const Xslt30Error *e)
+{
+    char where[600] = "", text[1400];
+    if (e->uri[0] && e->line) snprintf(where, sizeof(where), "%s:%d: ", e->uri, e->line);
+    else if (e->uri[0]) snprintf(where, sizeof(where), "%s: ", e->uri);
+    if (e->not_implemented) snprintf(text, sizeof(text), "%snot implemented: %s\n", where, e->message);
+    else snprintf(text, sizeof(text), "%serror %s: %s\n", where, e->code, e->message);
+    xmq_xslt_message(x, text);
+}
+
+static void xmq_xslt30_message(void *user_data, const char *xml, bool terminate)
+{
+    (void)terminate;
+    XMQXslt *x = (XMQXslt*)user_data;
+    char *line = (char*)malloc(strlen(xml) + 2);
+    if (!line) return;
+    strcpy(line, xml);
+    strcat(line, "\n");
+    xmq_xslt_message(x, line);
+    free(line);
+}
+
+static void xmq_xslt30_warning(void *user_data, const char *text)
+{
+    char *s = (char*)malloc(strlen(text) + 10);
+    if (!s) return;
+    strcpy(s, "warning: ");
+    strcat(s, text);
+    xmq_xslt30_message(user_data, s, false);
+    free(s);
+}
+
+/** A module from the loader of the settings. */
+static XmlDom *xmq_xslt30_loader(void *user_data, const char *uri)
+{
+    return xmq_xslt_loader(user_data, uri, XML_LIBXSLT1_LOAD_STYLESHEET);
+}
+
+static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
+{
+    Xslt30Settings xs;
+    memset(&xs, 0, sizeof(xs));
+    if (x->settings.loader)
+    {
+        xs.loader = xmq_xslt30_loader;
+        xs.loader_user_data = x;
+    }
+    Xslt30Error error;
+    x->messages = new_membuffer();
+    x->style30 = xml_xslt30_compile(dom, &xs, &error);
+    if (!x->style30) xmq_xslt30_error(x, &error);
+    xmq_xslt_end_messages(x, x->style30 ? NULL : stylesheet);
+    return x->style30 != NULL;
+}
+
+/** Copy the nodes of the result, with the marks of the text that is not escaped. */
+static void xmq_xslt30_copy_result(XmlDom *dom, XMQNode *to, XMQNode *document)
+{
+    for (XMQNode *n = xml_node_first_child(document); n; n = xml_node_next(n))
+    {
+        XMQNode *copy = xml_node_copy(dom, n, true);
+        if (!copy) continue;
+        xml_node_append_child(to, copy);
+        XMQNode *a = n, *b = copy;
+        while (a)
+        {
+            if (xp3_ser_is_raw(a))
+            {
+                xp3_ser_set_raw(b);
+                // The name that the other serializers look for, as in a result of XSLT 1.0.
+                xml_node_set_name(b, "textnoenc");
+            }
+            if (xml_node_kind(a) == XML_DOM_ELEMENT && xml_node_first_child(a))
+            {
+                a = xml_node_first_child(a);
+                b = xml_node_first_child(b);
+                continue;
+            }
+            while (a != n && !xml_node_next(a))
+            {
+                a = xml_node_parent(a);
+                b = xml_node_parent(b);
+            }
+            if (a == n) break;
+            a = xml_node_next(a);
+            b = xml_node_next(b);
+        }
+    }
+}
+
+static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQContentType *ct)
+{
+    Xslt30Start start;
+    memset(&start, 0, sizeof(start));
+    start.source = xml_dom_document(source);
+    start.on_message = xmq_xslt30_message;
+    start.on_warning = xmq_xslt30_warning;
+    start.user_data = x;
+    Xslt30Param *params = (Xslt30Param*)calloc(x->num_params + 1, sizeof(Xslt30Param));
+    char **uris = (char**)calloc(x->num_params + 1, sizeof(char*));
+    for (size_t i = 0; params && uris && i < x->num_params; i++)
+    {
+        const char *name = x->params[2 * i];
+        const char *close = *name == '{' ? strchr(name, '}') : NULL;
+        if (close && close > name + 1) uris[i] = strndup(name + 1, (size_t)(close - name - 1));
+        params[i].uri = uris[i];
+        params[i].local = close ? close + 1 : name;
+        params[i].select = x->params[2 * i + 1];
+        start.num_params++;
+    }
+    start.params = params;
+    // The documents of the source have a base url, which can be a file name.
+    const char *base = xmq_doc_base_url(doc, source);
+    char *old_url = xml_dom_url(source) ? strdup(xml_dom_url(source)) : NULL;
+    if (base) xml_dom_set_url(source, base);
+
+    XmlDom *res = NULL;
+    Xslt30Error error;
+    x->messages = new_membuffer();
+    Xslt30Run *r = xml_xslt30_run(x->style30, &start, &error);
+    if (r)
+    {
+        const Xp3Value *v = xml_xslt30_result(r);
+        const char *method = xml_xslt30_method(x->style30, v);
+        XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+        *ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : !strcmp(method, "xml") || !strcmp(method, "xhtml") ? XMQ_CONTENT_XML : XMQ_CONTENT_TEXT;
+        if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
+        {
+            res = xml_dom_new();
+            if (res) xmq_xslt30_copy_result(res, xml_dom_document(res), document);
+        }
+        else
+        {
+            char *text = xml_xslt30_serialize(r, &error);
+            if (text)
+            {
+                res = xml_dom_new();
+                if (res && *text) xml_node_append_child(xml_dom_document(res), xml_node_new_text(res, text));
+                *ct = XMQ_CONTENT_TEXT;
+            }
+            free(text);
+        }
+        xml_xslt30_run_free(r);
+    }
+    if (!res) xmq_xslt30_error(x, &error);
+    xml_dom_set_url(source, old_url);
+    free(old_url);
+    for (size_t i = 0; uris && i < x->num_params; i++) free(uris[i]);
+    free(uris);
+    free(params);
+    xmq_xslt_end_messages(x, res ? NULL : doc);
+    return res;
+}
+
+static char *xmq_save_xslt30_result(XMQXslt *x, XMQDoc *result, size_t *len)
+{
+    XMQNode *document = xml_dom_document(xmq_get_dom(result));
+    const char *method = xml_xslt30_method(x->style30, NULL);
+    char *s = NULL;
+    if (!strcmp(method, "json") || !strcmp(method, "adaptive"))
+    {
+        s = xml_node_string_value(document);
+    }
+    else
+    {
+        Xslt30Error error;
+        s = xml_xslt30_serialize_document(x->style30, document, &error);
+        if (!s)
+        {
+            x->messages = new_membuffer();
+            xmq_xslt30_error(x, &error);
+            xmq_xslt_end_messages(x, result);
+        }
+    }
+    if (len) *len = s ? strlen(s) : 0;
+    return s;
+}
+
+#endif
+
 XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt **xslt)
 {
     if (!xslt) return XMQ_ERROR_BAD_VALUE;
@@ -8250,6 +8464,24 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
     XMQXslt *x = (XMQXslt*)calloc(1, sizeof(XMQXslt));
     if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
+    if (xmq_xslt_is_later(src))
+    {
+#ifdef XML_XSLT30_MODULE
+        const char *url = xmq_doc_base_url(stylesheet, src);
+        if (url && !xml_dom_url(src)) xml_dom_set_url(src, url);
+        if (xmq_compile_xslt30(x, stylesheet, src))
+        {
+            *xslt = x;
+            return XMQ_OK;
+        }
+        free(x);
+        return XMQ_ERROR_XSLT_COMPILE;
+#else
+        free(x);
+        xmq_set_doc_error_excluded(stylesheet, "xslt30", "XMQ_NO_XSLT30");
+        return XMQ_ERROR_EXCLUDED_FROM_BUILD;
+#endif
+    }
     // A copy of the stylesheet, the compiler changes it.
     XmlDom *dom = xml_dom_new();
     if (xml_dom_version(src)) xml_dom_set_version(dom, xml_dom_version(src));
@@ -8349,17 +8581,25 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
     *result = NULL;
     XmlDom *source = doc ? xmq_get_dom(doc) : NULL;
     if (!xslt || !source) return XMQ_ERROR_XSLT_TRANSFORM;
-    xslt->messages = new_membuffer();
-    int type = XML_LIBXSLT1_OUTPUT_XML;
-    XmlDom *res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
+    XMQContentType ct = XMQ_CONTENT_XML;
+    XmlDom *res = NULL;
+#ifdef XML_XSLT30_MODULE
+    if (xslt->style30)
+    {
+        res = xmq_transform_xslt30(xslt, doc, source, &ct);
+        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+    }
+#endif
     if (!res)
     {
-        xmq_set_doc_error(doc, xslt->messages);
-        xslt->messages = NULL;
-        return XMQ_ERROR_XSLT_TRANSFORM;
+        xslt->messages = new_membuffer();
+        int type = XML_LIBXSLT1_OUTPUT_XML;
+        res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
+        xmq_xslt_end_messages(xslt, res ? NULL : doc);
+        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+        ct = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
+             type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
     }
-    free_membuffer_and_free_content(xslt->messages);
-    xslt->messages = NULL;
     XMQDoc *rd = xmq_new_doc();
     if (!rd)
     {
@@ -8369,8 +8609,7 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
     XmlDom *old = xmq_get_dom(rd);
     xmq_set_dom(rd, res);
     if (old) xml_dom_free(old);
-    rd->original_content_type_ = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
-                                 type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
+    rd->original_content_type_ = ct;
     *result = rd;
     return XMQ_OK;
 }
@@ -8378,6 +8617,9 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len)
 {
     if (!xslt || !result) return NULL;
+#ifdef XML_XSLT30_MODULE
+    if (xslt->style30) return xmq_save_xslt30_result(xslt, result, len);
+#endif
     XmlDom *dom = xmq_get_dom(result);
     XMQContentType ct = result->original_content_type_;
     int type = ct == XMQ_CONTENT_HTML ? XML_LIBXSLT1_OUTPUT_HTML : ct == XMQ_CONTENT_TEXT ? XML_LIBXSLT1_OUTPUT_TEXT : XML_LIBXSLT1_OUTPUT_XML;
@@ -8387,7 +8629,10 @@ char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len)
 void xmqFreeXslt(XMQXslt *xslt)
 {
     if (!xslt) return;
-    xml_libxslt1_stylesheet_free(xslt->style);
+    if (xslt->style) xml_libxslt1_stylesheet_free(xslt->style);
+#ifdef XML_XSLT30_MODULE
+    xml_xslt30_free(xslt->style30);
+#endif
     for (size_t i = 0; i < 2 * xslt->num_params; i++) free(xslt->params[i]);
     free(xslt->params);
     if (xslt->messages) free_membuffer_and_free_content(xslt->messages);
@@ -8662,6 +8907,9 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/xml_xslt30_elements.c"
 #include"parts/xml_xslt30_module.c"
 #include"parts/xml_xslt30_compile.c"
+#include"parts/xml_xslt30_tree.c"
+#include"parts/xml_xslt30_run.c"
+#include"parts/xml_xslt30_output.c"
 #include"parts/xml_uri.c"
 #include"parts/xml_unicode.c"
 #include"parts/xml_regexp.c"

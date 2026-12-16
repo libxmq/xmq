@@ -1,2 +1,390 @@
 # The cases of the sets in test_sets.txt that do not pass yet: "set case", grouped by a
 # comment with the reason. Remove a line when its case passes.
+
+# Needs a schema aware processor.
+mode mode-1438
+mode mode-1439
+json-to-xml json-to-xml-typed-010
+
+# The external DTD and the external entities are not read.
+use-when use-when-0136
+include include-0101
+base-uri base-uri-051
+base-uri base-uri-051a
+base-uri base-uri-051b
+id id-003
+id id-035
+id id-036
+resolve-uri resolve-uri-021
+attribute attribute-0501
+whitespace whitespace-011
+select select-6101
+
+# The source document is made by an expression, which the jobs of the harness do not have.
+id id-043
+
+# A function item is not wrapped when it is converted to the type of a function, so the wrong type of an
+# argument is found later or never.
+higher-order-functions higher-order-functions-060
+higher-order-functions higher-order-functions-066
+
+# A global variable is evaluated when it is used, but a local one at once, also when nothing uses it.
+param param-0301
+
+# The code was an error of XSLT 2.0 that 3.0 does not have, or the case expects one of several errors.
+error error-0600a
+error error-1660c
+extension-functions extension-functions-0105
+
+# Other errors: the namespace URI is not checked to be an xs:anyURI, a document that does not exist is
+# FODC0002 also without a base URI, and abstract components are checked by later packages.
+error error-0905a
+error error-1160a
+error error-1162a
+error error-1162b
+error error-3080a
+
+# The regular expression has a range that XPath 3.1 allows, Saxon accepts them too.
+regex-syntax regex-syntax-0056
+regex-syntax regex-syntax-0086
+regex-syntax regex-syntax-0102
+
+# The answer depends on the processor: the properties of the system, the types of XSD 1.1, xs:error.
+system-property system-property-012
+system-property system-property-014a
+type-available type-available-0151
+function function-1901
+
+# The serialization is written in another way that the specification allows, or the character of the name
+# cannot be written in the encoding.
+character-map character-map-017
+output output-0102c
+output output-0103c
+normalize-unicode normalize-unicode-011
+normalize-unicode normalize-unicode-013
+normalize-unicode normalize-unicode-015
+
+# The expected format of the timezone GMT-14 does not follow from the specification, see the comment in the case.
+format-date format-date-017
+
+# A fragment identifier in the URI of a collection is not used.
+collection collection-004
+
+# The harness writes the namespace axis of an assertion in another way, where name() does not work.
+namespace namespace-4302
+
+# The harness does not convert a static parameter to the type that the job gives.
+static static-013c
+
+# Not implemented yet: the attribute parameter-document of xsl:output.
+output output-0720
+output output-0721
+
+# Not implemented yet: the function accumulator-after.
+mode mode-1106a
+mode mode-1106b
+mode mode-1106c
+mode mode-1106d
+mode mode-1106e
+mode mode-1107a
+mode mode-1107b
+mode mode-1107c
+mode mode-1511
+mode mode-1512
+mode mode-1513
+mode mode-1514
+error error-3340d
+error error-3340e
+error error-3340f
+error error-3360b
+error error-3360c
+
+# Not implemented yet: the function accumulator-before.
+error error-3340a
+error error-3340b
+error error-3340c
+error error-3360a
+error error-3380a
+error error-3400a
+
+# Not implemented yet: the function current-group.
+error error-1061a
+
+# Not implemented yet: the function current-grouping-key.
+error error-1071a
+
+# Not implemented yet: the function current-merge-group.
+error error-3480a
+
+# Not implemented yet: the function current-merge-key.
+error error-3510a
+
+# Not implemented yet: the function key.
+match match-081a
+match match-105
+select select-4501
+select select-4601
+select select-5001
+select select-5401
+import import-1301
+expression expression-1101
+expression expression-3101
+expression expression-3201
+expression expression-3901
+id id-023
+position position-0401
+position position-1301
+position position-1302
+position position-1303
+position position-1304
+position position-1305
+position position-1306
+position position-1307
+position position-1308
+position position-1309
+position position-1310
+position position-1311
+position position-1312
+position position-1313
+position position-1314
+position position-1315
+position position-1316
+position position-1317
+position position-1318
+position position-1319
+position position-1320
+position position-1502
+position position-1503
+position position-1507
+position position-1508
+position position-3501
+bug bug-3701
+bug bug-4401
+bug bug-4501
+error error-0640a
+error error-0640e-2
+error error-0640f
+error error-0640g
+error error-1260a
+error error-1260b
+error error-1260c
+error error-1260e
+error error-1260f
+error error-1270a
+error error-1270b
+error error-1270c
+type type-0169
+type type-0170
+type type-0171
+type type-0172
+type type-0173
+type type-0501
+
+# Not implemented yet: the function unparsed-entity-public-id.
+error error-1380a
+error error-1380b
+
+# Not implemented yet: the function unparsed-entity-uri.
+error error-1370a
+error error-1370b
+
+# Not implemented yet: the namespace axis.
+match match-069
+static static-030
+accessor accessor-057
+accessor accessor-064
+
+# Not implemented yet: xsl:analyze-string.
+avt avt-0501
+avt avt-0601
+normalize-unicode normalize-unicode-008
+bug bug-1203
+error error-1140a
+error error-1145a
+error error-XPTY0020b
+regex regex-017
+regex regex-018
+regex regex-027
+regex regex-028
+regex regex-090
+regex regex-091
+whitespace whitespace-001
+
+# Not implemented yet: xsl:evaluate.
+system-property system-property-022
+error error-0640i
+error error-0640j
+error error-3160a
+error error-3170a
+error error-3210a
+
+# Not implemented yet: xsl:expose.
+error error-3010a
+error error-3020a
+forwards forwards-011
+
+# Not implemented yet: xsl:for-each-group.
+avt avt-0401
+disable-output-escaping doe-0409
+match match-134
+match match-135
+version version-028
+version version-029
+version version-030
+variable variable-0110
+higher-order-functions higher-order-functions-076
+id id-018
+id id-019
+id id-020
+id id-021
+id id-022
+position position-4105
+message message-0403
+error error-1071b
+error error-1100a
+error error-1100b
+error error-1110a
+
+# Not implemented yet: xsl:fork.
+disable-output-escaping doe-0801
+disable-output-escaping doe-0803
+
+# Not implemented yet: xsl:map.
+output output-0701
+output output-0702
+output output-0704
+output output-0705
+output output-0706
+output output-0706a
+output output-0708
+output output-0710
+output output-0711
+output output-0712
+higher-order-functions higher-order-functions-071
+higher-order-functions higher-order-functions-072
+error error-3365a
+error error-3368a
+error error-3375a
+
+# Not implemented yet: xsl:map-entry.
+output output-0707
+
+# Not implemented yet: xsl:merge.
+position position-0103
+error error-2210a
+error error-2220a
+error error-2230a
+error error-3490a
+
+# Not implemented yet: xsl:number.
+avt avt-0801
+match match-061
+match match-062
+id id-024
+call-template call-template-1401
+bug bug-4301
+bug bug-6401
+embedded-stylesheet embedded-stylesheet-012
+embedded-stylesheet embedded-stylesheet-013
+error error-0980a
+error error-0990a
+error error-1000a
+error error-1260d
+namespace namespace-5901
+namespace namespace-5902
+namespace namespace-5903
+
+# Not implemented yet: xsl:on-empty.
+seqtor seqtor-101
+
+# Not implemented yet: xsl:result-document.
+mode mode-1801
+mode mode-1802
+character-map character-map-015
+character-map character-map-016
+character-map character-map-018
+output output-0132
+output output-0133
+output output-0135
+output output-0174
+output output-0175
+output output-0304
+output output-0307
+output output-0308
+output output-0313
+output output-0722
+normalize-unicode normalize-unicode-016
+normalize-unicode normalize-unicode-017
+position position-2201
+message message-0011
+error error-0290a
+error error-0610d
+error error-1460a
+error error-1460b
+error error-1460c
+error error-1460d
+error error-1480a
+error error-1480b
+error error-1490a
+error error-1490b
+error error-1490c
+error error-1500a
+whitespace whitespace-003
+
+# Not implemented yet: xsl:source-document.
+error error-3362a
+error error-3362b
+error error-3410a
+
+# Not implemented yet: xsl:try.
+disable-output-escaping doe-0190
+disable-output-escaping doe-0191
+match match-082b
+mode mode-1425
+mode mode-1426
+higher-order-functions higher-order-functions-067
+unparsed-text-lines unparsed-text-lines-004
+call-template call-template-0110
+message message-0501
+error error-0640m
+error error-0640n
+error error-3530a
+
+# Not implemented yet: xsl:use-package.
+package-version package-version-101
+package-version package-version-102
+package-version package-version-103
+package-version package-version-104
+global-context-item glob-cxt-item-009
+global-context-item glob-cxt-item-010
+collection collection-006
+document document-2401
+document document-2402
+next-match next-match-036
+next-match next-match-037
+next-match next-match-040
+error error-3000a
+error error-3030a
+error error-3040a
+error error-3050a
+error error-3051a
+error error-3051b
+error error-3052a
+error error-3055a
+error error-3058a
+error error-3060a
+error error-3070a
+error error-3440a
+error error-3440b
+error error-3440c
+error error-3440d
+error error-3460a
+
+# Not implemented yet: xsl:where-populated.
+lre lre-019
+lre lre-104
+lre lre-105
+lre lre-106
+lre lre-107
+lre lre-108
+lre lre-109

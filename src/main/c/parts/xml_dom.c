@@ -846,6 +846,19 @@ void xml_node_append_content(XMQNode *node, const char *content, size_t len)
     node->content = n;
 }
 
+void xml_node_grow_content(XMQNode *node, const char *content, size_t n, size_t *len, size_t *cap)
+{
+    assert(!xml_node_has_child_content(node));
+    if (*len + n + 1 > *cap)
+    {
+        *cap = 2 * (*len + n) + 16;
+        node->content = (char*)realloc(node->content, *cap);
+    }
+    memcpy(node->content + *len, content, n);
+    *len += n;
+    node->content[*len] = 0;
+}
+
 /** A character reference node (&#10; &#x41;) as utf8, returns the length, 0 if not a valid character reference. */
 static size_t xml_char_ref_utf8(const char *name, char *out)
 {

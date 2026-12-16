@@ -1,0 +1,80 @@
+# Stylesheets for tests/test_xslt30_static.sh that are run: the results of the XSLT 3.0 engine.
+# C and later Java run the same file.
+#
+#   module NAME BODY           a module that the next case can include and import
+#   param NAME EXPR            a static parameter of the next case
+#   source BODY                the source document of the cases that follow, or none, then the
+#                              template xsl:initial-template is called
+#   run NAME EXPECTED BODY     EXPECTED is the messages in [], and the serialized result with
+#                              newlines as \n, or an error code
+#
+# The fields are separated by tabs. The bodies are written as in static.txt. Assertions are on.
+source	=doc(id=1){a(n=1)=x a(n=2)=y b{a(n=3)=z}}
+
+# Template rules.
+run	builtin	xyz	xsl:output(omit-xml-declaration=yes) 
+run	priority	<o>specific z</o>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){o(xsl:exclude-result-prefixes='xs f e'){xsl:apply-templates(select='//a[@n=3]')}} xsl:template(match=a){'general'} xsl:template(match='b/a'){'specific ' xsl:value-of(select=.)}
+run	conflict	XTDE0540	xsl:output(omit-xml-declaration=yes) xsl:mode(on-multiple-match=fail) xsl:template(match=a){'1'} xsl:template(match=a){'2'}
+run	last_wins	22z	xsl:output(omit-xml-declaration=yes) xsl:template(match='doc/a'){'1'} xsl:template(match='doc/a'){'2'}
+run	shallow_copy	<doc id="1"><a n="1">x</a><a n="2">y</a><b/></doc>	xsl:output(omit-xml-declaration=yes) xsl:mode(on-no-match=shallow-copy) xsl:template(match='b/a')
+run	shallow_skip		xsl:output(omit-xml-declaration=yes) xsl:mode(on-no-match=shallow-skip)
+run	deep_skip		xsl:output(omit-xml-declaration=yes) xsl:mode(on-no-match=deep-skip)
+run	text_only_copy	xyz	xsl:output(omit-xml-declaration=yes) xsl:mode(on-no-match=text-only-copy)
+run	on_no_match_fail	XTDE0555	xsl:output(omit-xml-declaration=yes) xsl:mode(on-no-match=fail)
+run	modes	[x][y]z	xsl:output(omit-xml-declaration=yes) xsl:template(match=a){'[' xsl:apply-templates(mode=m) ']'} xsl:template(match='b/a'){xsl:apply-templates} xsl:template(match='text()' mode=m){xsl:value-of(select=.)}
+run	next_match	<p><q>x</q></p><p><q>y</q></p><p><q>z</q></p>	xsl:output(omit-xml-declaration=yes) xsl:template(match=a priority=2){p(xsl:exclude-result-prefixes='xs f e'){xsl:next-match}} xsl:template(match=a priority=1){q(xsl:exclude-result-prefixes='xs f e'){xsl:next-match}}
+module	base	xsl:template(match=a){'base '}
+run	apply_imports	over base over base over base 	xsl:output(omit-xml-declaration=yes) xsl:import(href=base) xsl:template(match=a){'over ' xsl:apply-imports}
+run	atomic_items	1:2:3:	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:apply-templates(select='1 to 3')} xsl:template(match='.[. instance of xs:integer]'){xsl:value-of(select="concat(., ':')")}
+
+# Parameters and variables.
+run	param_default	5-7	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:call-template(name=t) '-' xsl:call-template(name=t){xsl:with-param(name=p select=7)}} xsl:template(name=t){xsl:param(name=p select=5) xsl:value-of(select='$p')}
+run	param_required	XTDE0700	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:apply-templates} xsl:template(match=doc){xsl:param(name=p required=yes)}
+run	tunnel	9	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:apply-templates(select=doc){xsl:with-param(name=p select=9 tunnel=yes)}} xsl:template(match=doc){xsl:apply-templates(select='b/a')} xsl:template(match=a){xsl:param(name=p tunnel=yes) xsl:value-of(select='$p')}
+run	as_converts	3.5	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=v as=xs:double){xsl:text=3.5} xsl:value-of(select='$v')}
+run	as_fails	XTTE0570	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=v as=xs:integer select="'a'") xsl:value-of(select='$v')}
+run	global_order	3	xsl:output(omit-xml-declaration=yes) xsl:variable(name=a select='$b+1') xsl:variable(name=b select=2) xsl:template(match=/){xsl:value-of(select='$a')}
+run	circular	XTDE0640	xsl:output(omit-xml-declaration=yes) xsl:variable(name=a select='$b') xsl:variable(name=b select='$a') xsl:template(match=/){xsl:value-of(select='$a')}
+run	temporary_tree	2 true	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=t){p q} xsl:value-of(select='count($t/*), $t instance of document-node()')}
+
+# Functions.
+run	function	120	xsl:output(omit-xml-declaration=yes) xsl:function(name=f:fac as=xs:integer){xsl:param(name=n as=xs:integer) xsl:sequence(select='if ($n le 1) then 1 else $n * f:fac($n - 1)')} xsl:template(match=/){xsl:value-of(select='f:fac(5)')}
+run	function_item	2 4 6	xsl:output(omit-xml-declaration=yes) xsl:function(name=f:two){xsl:param(name=n) xsl:sequence(select='$n * 2')} xsl:template(match=/){xsl:value-of(select='for-each(1 to 3, f:two#1)')}
+run	function_no_context	XPDY0002	xsl:output(omit-xml-declaration=yes) xsl:function(name=f:a){xsl:sequence(select=a)} xsl:template(match=/){xsl:value-of(select='f:a()')}
+run	endless_recursion	XPDY0130	xsl:output(omit-xml-declaration=yes) xsl:function(name=f:a){xsl:param(name=n) xsl:sequence(select='1 + f:a($n + 1)')} xsl:template(match=/){xsl:value-of(select='f:a(1)')}
+
+# Instructions.
+run	choose	two	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:choose{xsl:when(test='1=2'){'one'} xsl:when(test='//a'){'two'} xsl:otherwise{'three'}}}
+run	sort	zyx10 9 1	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select='//a'){xsl:sort(select=. order=descending) xsl:value-of(select=.)} ' ' xsl:variable(name=s as='item()*'){xsl:perform-sort(select='9,10,1'){xsl:sort(select='-.')}} xsl:value-of(select='$s')}
+run	sort_types	XTDE1030	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:for-each(select="1,'a'"){xsl:sort(select=.)}}
+run	separator	x, y, z	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:value-of(select='//a' separator=', ')}
+run	text_template	n=3	xsl:output(omit-xml-declaration=yes) xsl:template(match=/ expand-text=yes){'n={count(//a)}'}
+run	message	[<m>hi</m>] ok	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:message{m(xsl:exclude-result-prefixes='xs f e')=hi} 'ok'}
+run	terminate	[stop] XTMM9000	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:message(terminate=yes){'stop'}}
+run	assert	[] XTMM9001	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:assert(test='1=2')}
+run	not_yet	not implemented	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:number}
+
+# Nodes and namespaces.
+run	constructors	<e x="1 2"><!--c--><?p i?></e>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:element(name=e){xsl:attribute(name=x select='1,2') xsl:comment{'c'} xsl:processing-instruction(name=p){'i'}}}
+run	late_attribute	XTDE0410	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:element(name=e){'text' xsl:attribute(name=x)}}
+run	atomic_content	<e>1 2<x/>3</e>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:element(name=e){xsl:sequence(select='1,2') xsl:element(name=x) xsl:sequence(select=3)}}
+run	fixup	<e xmlns:p_1="http://q" xmlns:p="http://p" p:x="1" p_1:x="2"/>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:element(name=e){xsl:attribute(name=p:x namespace=http://p){'1'} xsl:attribute(name=p:x namespace=http://q){'2'}}}
+run	literal_namespaces	<o xmlns:e="http://e" xmlns:f="http://f" xmlns:xs="http://www.w3.org/2001/XMLSchema"/>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){o}
+run	copy_of	<a n="1">x</a>	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:copy-of(select='(//a)[1]')}
+run	where_parentless	<a n="1">x</a>0	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:variable(name=v as='element()'){xsl:copy-of(select='(//a)[1]')} xsl:sequence(select='$v') xsl:value-of(select='count($v/..)')}
+
+# Output.
+run	declaration	<?xml version="1.0" encoding="UTF-8"?><o/>	xsl:template(match=/){o(xsl:exclude-result-prefixes='xs f e')}
+run	html	<p>a<br>b</p>	xsl:output(method=html indent=no) xsl:template(match=/){p(xsl:exclude-result-prefixes='xs f e'){'a' br 'b'}}
+run	text	a<b	xsl:output(method=text) xsl:template(match=/){o{'a<b'}}
+run	json	{"n":["x","y","z"]}	xsl:output(method=json) xsl:template(match=/){xsl:sequence(select="map{'n': array{//a/string()}}")}
+run	character_map	a<nbsp/>b	xsl:output(omit-xml-declaration=yes) xsl:character-map(name=m){xsl:output-character(character='*' string='<nbsp/>')} xsl:output(use-character-maps=m) xsl:template(match=/){'a*b'}
+run	raw_text	<b>&lt;	xsl:output(omit-xml-declaration=yes) xsl:template(match=/){xsl:text(disable-output-escaping=yes){'<b>'} '<'}
+run	cdata	<o><![CDATA[a<b]]></o>	xsl:output(omit-xml-declaration=yes) xsl:output(cdata-section-elements=o) xsl:template(match=/){o(xsl:exclude-result-prefixes='xs f e'){'a<b'}}
+source	=doc{'  ' a{' '} '  '}
+run	strip_space	<doc><a/></doc>	xsl:output(omit-xml-declaration=yes) xsl:strip-space(elements=*) xsl:template(match=/){xsl:copy-of(select='.')}
+
+# Without a source document.
+source	none
+run	initial_template	<o/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template){o(xsl:exclude-result-prefixes='xs f e')}
+run	no_context_item	XPDY0002	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template){xsl:value-of(select=.)}

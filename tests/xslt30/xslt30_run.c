@@ -8,14 +8,14 @@
    Each case runs in its own process with a time limit, so a crash or a hang is one line
    of the output and the other cases go on.
 
-   The XSLT 3.0 engine (xml_xslt30.h) can only compile a stylesheet yet, so a static error is
-   written, and a stylesheet without one is notimpl. A stylesheet with version 1.0 or 1.1 is
-   run with the XSLT 1.0 engine through the public api, the ways to start a transform that
-   XSLT 1.0 does not have are notimpl. */
+   A stylesheet with version 1.0 or 1.1 is run with the XSLT 1.0 engine through the public api,
+   the ways to start a transform that XSLT 1.0 does not have are notimpl. The others are run
+   with the XSLT 3.0 engine (xml_xslt30.h). */
 
 #include"xmq.h"
 #include"parts/xmq_internals.h"
 #include"parts/xml_dom.h"
+#include"parts/xml_parser.h"
 #include"parts/xml_xpath31.h"
 #include"parts/xml_xslt30.h"
 
@@ -131,40 +131,272 @@ static char *tree_as_xml(XMQDoc *doc)
     return s;
 }
 
-/** Compile a stylesheet of version 2.0 or 3.0. */
-static void compile30(const Job *j, XMQDoc *xsl, FILE *out)
+/** Split Q{uri}local, the uri is NULL for other names. */
+static const char *split_name(char *name, const char **uri)
 {
+    char *close = strncmp(name, "Q{", 2) ? NULL : strchr(name, '}');
+    *uri = close ? name + 2 : NULL;
+    if (!close) return name;
+    *close = 0;
+    return close + 1;
+}
+
+static void on_message30(void *user_data, const char *xml, bool terminate)
+{
+    (void)terminate;
+    out_line((FILE*)user_data, "message", xml, NULL);
+}
+
+static void on_warning30(void *user_data, const char *text)
+{
+    out_line((FILE*)user_data, "warning", text, NULL);
+}
+
+static void write_error30(FILE *out, const Xslt30Error *error)
+{
+    char msg[1200];
+    if (error->not_implemented)
+    {
+        out_line(out, "notimpl", error->message, NULL);
+        return;
+    }
+    snprintf(msg, sizeof(msg), "%s:%d: %s", error->uri, error->line, error->message);
+    out_line(out, "error", error->code, msg);
+}
+
+static void write_items(Xslt30Run *r, FILE *out)
+{
+    const Xp3Value *v = xml_xslt30_result(r);
+    Xp3Ctx *c = xml_xslt30_ctx(r);
+    Xp3Error e;
+    for (size_t i = 0; i < xp3_value_size(v); i++)
+    {
+        XMQNode *n = xp3_value_node(v, i);
+        const char *type = xp3_value_type(v, i);
+        char *s;
+        if (n && (xml_node_kind(n) == XML_DOM_ATTRIBUTE || xml_node_kind(n) == XML_DOM_NAMESPACE))
+        {
+            type = "attribute";
+            s = xml_node_string_value(n);
+        }
+        else if (n)
+        {
+            Xp3Value *one = xp3_value_new(c);
+            xp3_value_add_item(c, one, v, i);
+            type = xml_node_kind(n) == XML_DOM_DOCUMENT ? "document" : "node";
+            s = xp3_value_serialize(c, one, "map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() }", &e);
+        }
+        else if (strchr(type, '('))
+        {
+            type = "function";
+            s = NULL;
+        }
+        else if (!strcmp(type, "xs:QName"))
+        {
+            const char *uri, *local;
+            xp3_value_qname(v, i, &uri, &local);
+            s = (char*)malloc(strlen(uri ? uri : "") + strlen(local) + 4);
+            sprintf(s, "Q{%s}%s", uri ? uri : "", local);
+        }
+        else s = xp3_value_string(c, v, i, &e);
+        out_line(out, "item", type, s ? s : "");
+        free(s);
+    }
+}
+
+/** Parse a text as xml, NULL when an error was written. The api does not read a text as xml when its
+    outermost element is html. */
+static XMQDoc *parse_xml(const char *text, size_t n, const char *url, FILE *out)
+{
+    XMQDoc *doc = NULL;
+    XmlParseSettings ps;
+    XmlParseError pe;
+    xml_parse_settings_default(&ps);
+    memset(&pe, 0, sizeof(pe));
+    XmlDom *dom = text ? xml_parse_buffer(text, text + n, &ps, &pe) : NULL;
+    if (!dom || xmqNewDoc(&doc) != XMQ_OK)
+    {
+        out_line(out, "error", "NONE", pe.short_message ? pe.short_message : "the file cannot be read");
+        return NULL;
+    }
+    xmq_set_dom(doc, dom);
+    xml_dom_set_url(dom, url);
+    return doc;
+}
+
+static XMQDoc *read_xml(const char *path, FILE *out)
+{
+    FILE *f = fopen(path, "rb");
+    char *buf = NULL;
+    size_t n = 0, cap = 0;
+    while (f && !feof(f) && !ferror(f))
+    {
+        if (n + 65536 > cap) buf = (char*)realloc(buf, cap = 2 * cap + 65536);
+        n += fread(buf + n, 1, 65536, f);
+    }
+    if (f) fclose(f);
+    XMQDoc *doc = parse_xml(buf, n, path, out);
+    free(buf);
+    return doc;
+}
+
+/** Run a job with a stylesheet of version 2.0 or 3.0. The process ends after it, so nothing is
+    freed, except when the memory is checked. */
+static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
+{
+    size_t n = j->n + 1;
     Xslt30Settings settings;
+    Xslt30Start start;
     memset(&settings, 0, sizeof(settings));
-    Xslt30StaticParam *params = (Xslt30StaticParam*)calloc(j->n + 1, sizeof(Xslt30StaticParam));
+    memset(&start, 0, sizeof(start));
+    Xslt30StaticParam *statics = (Xslt30StaticParam*)calloc(n, sizeof(Xslt30StaticParam));
+    Xslt30Param *params = (Xslt30Param*)calloc(n, sizeof(Xslt30Param)), *tparams = (Xslt30Param*)calloc(n, sizeof(Xslt30Param));
+    const char **args = (const char**)calloc(n, sizeof(char*));
+    Xp3Resource *resources = (Xp3Resource*)calloc(n, sizeof(Xp3Resource)), *items = (Xp3Resource*)calloc(n, sizeof(Xp3Resource));
+    Xp3Collection *collections = (Xp3Collection*)calloc(n, sizeof(Xp3Collection));
+    XmlXPathNamespace *namespaces = (XmlXPathNamespace*)calloc(n, sizeof(XmlXPathNamespace));
+    size_t num_items = 0;
+    Xp3Settings *x = &start.xpath;
+    x->base_uri = first(j, "base");
+    settings.static_params = statics;
+    start.params = params;
+    start.template_params = tparams;
+    start.args = args;
+    x->resources = resources;
+    x->collections = collections;
+    x->namespaces = namespaces;
     for (size_t i = 0; i < j->n; i++)
     {
         char **f = j->lines[i].f;
-        if (strcmp(f[0], "static") || !f[1] || !f[2]) continue;
-        Xslt30StaticParam *p = &params[settings.num_static_params++];
-        p->local = f[1];
-        p->select = f[2];
-        char *close = strncmp(f[1], "Q{", 2) ? NULL : strchr(f[1], '}');
-        if (!close) continue;
-        *close = 0;
-        p->uri = f[1] + 2;
-        p->local = close + 1;
+        const char *key = f[0];
+        if (!f[1]) continue;
+        if (!strcmp(key, "static") && f[2])
+        {
+            Xslt30StaticParam *p = &statics[settings.num_static_params++];
+            p->local = split_name(f[1], &p->uri);
+            p->select = f[2];
+        }
+        else if (!strcmp(key, "param") && f[2])
+        {
+            Xslt30Param *p = &params[start.num_params++];
+            p->local = split_name(f[1], &p->uri);
+            p->select = f[2];
+        }
+        else if ((!strcmp(key, "tparam") || !strcmp(key, "ttunnel")) && f[2])
+        {
+            Xslt30Param *p = &tparams[start.num_template_params++];
+            p->local = split_name(f[1], &p->uri);
+            p->select = f[2];
+            p->tunnel = key[1] == 't';
+        }
+        else if (!strcmp(key, "arg")) args[start.num_args++] = f[1];
+        else if (!strcmp(key, "template")) start.template_name = split_name(f[1], &start.template_uri);
+        else if (!strcmp(key, "mode")) start.mode = split_name(f[1], &start.mode_uri);
+        else if (!strcmp(key, "function")) start.function = split_name(f[1], &start.function_uri);
+        else if (!strcmp(key, "ns") && f[2])
+        {
+            namespaces[x->num_namespaces].prefix = f[1];
+            namespaces[x->num_namespaces++].uri = f[2];
+        }
+        else if ((!strcmp(key, "document") || !strcmp(key, "resource")) && f[2])
+        {
+            resources[x->num_resources].uri = f[1];
+            resources[x->num_resources++].file = f[2];
+        }
+        else if (!strcmp(key, "collection"))
+        {
+            collections[x->num_collections].uri = f[1];
+            collections[x->num_collections++].items = &items[num_items];
+        }
+        else if (!strcmp(key, "item") && f[2])
+        {
+            items[num_items].uri = f[1];
+            items[num_items++].file = f[2];
+            collections[x->num_collections - 1].num_items++;
+        }
     }
-    settings.static_params = params;
-    // The relative uris of the stylesheet are resolved with its path.
-    xml_dom_set_url(xmq_get_dom(xsl), first(j, "stylesheet"));
+    const char *output = first(j, "output");
+    start.base_output_uri = !output || !strcmp(output, "#absent") ? NULL : output;
+    start.select = first(j, "select");
+    start.match_select = first(j, "match");
+    start.raw = first(j, "raw") != NULL;
+    start.assertions = first(j, "assertions") != NULL;
+    start.on_message = on_message30;
+    start.on_warning = on_warning30;
+    start.user_data = out;
+    if (source) start.source = xml_dom_document(xmq_get_dom(source));
+
     Xslt30Error error;
     Xslt30Stylesheet *s = xml_xslt30_compile(xmq_get_dom(xsl), &settings, &error);
-    if (s) out_line(out, "notimpl", "run", NULL);
-    else if (error.not_implemented) out_line(out, "notimpl", error.message, NULL);
+    Xslt30Run *r = s ? xml_xslt30_run(s, &start, &error) : NULL;
+    if (!r) write_error30(out, &error);
+    else if (start.raw) write_items(r, out);
+    else if (first(j, "serialize"))
+    {
+        char *text = xml_xslt30_serialize(r, &error);
+        if (text) out_line(out, "text", text, NULL);
+        else write_error30(out, &error);
+        free(text);
+    }
     else
     {
-        char msg[1200];
-        snprintf(msg, sizeof(msg), "%s:%d: %s", error.uri, error.line, error.message);
-        out_line(out, "error", error.code, msg);
+        Xp3Error e;
+        char *text = xp3_value_serialize(xml_xslt30_ctx(r), xml_xslt30_result(r), "map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() }", &e);
+        out_line(out, "tree", text ? text : e.message, NULL);
+        free(text);
     }
+    xml_xslt30_run_free(r);
     xml_xslt30_free(s);
+    free(statics);
     free(params);
+    free(tparams);
+    free(args);
+    free(resources);
+    free(items);
+    free(collections);
+    free(namespaces);
+}
+
+/** The stylesheet that the xml-stylesheet instruction of the source names. */
+static XMQDoc *embedded_stylesheet(XMQDoc *source, FILE *out)
+{
+    static const char find[] = "(//processing-instruction('xml-stylesheet') ! parse-xml('<a ' || . || '/>')/a[not(@alternate = 'yes')]/@href) ! "
+                               "(if (starts-with(., '#')) then string(.) else string(resolve-uri(., base-uri($d))))";
+    Xp3Variable d = { NULL, "d", NULL, xml_dom_document(xmq_get_dom(source)) };
+    Xp3Settings settings;
+    memset(&settings, 0, sizeof(settings));
+    settings.variables = &d;
+    settings.num_variables = 1;
+    Xp3Error e;
+    Xp3Result *r = xp3_evaluate(find, d.node, &settings, &e);
+    if (!r || xp3_result_size(r) != 1)
+    {
+        out_line(out, "notimpl", r ? "several embedded stylesheets" : e.message, NULL);
+        return NULL;
+    }
+    const char *href = xp3_result_string(r, 0);
+    if (!href) return NULL;
+    if (*href != '#') return read_xml(strncmp(href, "file://", 7) ? href : href + 7, out);
+    Xp3Variable vars[2] = { d, { NULL, "id", href + 1, NULL } };
+    char id[300];
+    snprintf(id, sizeof(id), "'%.250s'", href + 1);
+    vars[1].select = id;
+    settings.variables = vars;
+    settings.num_variables = 2;
+    r = xp3_evaluate("//*[@id = $id or @xml:id = $id]", d.node, &settings, &e);
+    XMQNode *n = r && xp3_result_size(r) == 1 ? xp3_result_node(r, 0) : NULL;
+    XMQDoc *doc = NULL;
+    if (!n || xmqNewDoc(&doc) != XMQ_OK)
+    {
+        out_line(out, "notimpl", "the embedded stylesheet was not found", NULL);
+        return NULL;
+    }
+    XmlDom *dom = xmq_get_dom(doc);
+    xml_dom_set_url(dom, xml_dom_url(xmq_get_dom(source)));
+    XMQNode *copy = xml_node_copy(dom, n, true);
+    xml_node_append_child(xml_dom_document(dom), copy);
+    xml_node_reconcile_ns(copy);
+    return doc;
 }
 
 /** Run the job in this process. */
@@ -172,28 +404,29 @@ static void run_job(const Job *j, FILE *out)
 {
     static const char *unsupported[] =
     {
-        "embedded", "package", "static", "select", "template", "mode", "function", "raw", "collection", NULL
+        "package", "static", "select", "template", "mode", "function", "raw", "collection", NULL
     };
-    const char *stylesheet = first(j, "stylesheet");
+    const char *stylesheet = first(j, "stylesheet"), *path = first(j, "source"), *text = first(j, "sourcetext"), *base = first(j, "base");
     XMQDoc *xsl = NULL, *doc = NULL;
-    if (xmqNewDoc(&xsl) != XMQ_OK || xmqNewDoc(&doc) != XMQ_OK) return;
-    if (stylesheet)
+    if (path && !(doc = read_xml(path, out))) return;
+    if (text)
     {
-        if (xmqParseFileWithType(xsl, stylesheet, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
-        {
-            out_line(out, "error", "NONE", xmqDocError(xsl));
-            return;
-        }
-        XMQNode *root = xml_dom_root_element(xmq_get_dom(xsl));
-        XMQAttr *a = root ? xml_node_get_attr(root, "version", NULL) : NULL;
-        if (root && !a) a = xml_node_get_attr(root, "version", "http://www.w3.org/1999/XSL/Transform");
-        char *version = a ? xml_node_string_value(xml_attr_node(a)) : NULL;
-        if (!version || strncmp(version, "1.", 2))
-        {
-            compile30(j, xsl, out);
-            return;
-        }
-        free(version);
+        char url[4096];
+        snprintf(url, sizeof(url), "%sinline.xml", base ? base : "");
+        if (!(doc = parse_xml(text, strlen(text), url, out))) return;
+    }
+    xsl = stylesheet ? read_xml(stylesheet, out) : doc ? embedded_stylesheet(doc, out) : NULL;
+    if (!xsl) return;
+    XMQNode *root = xml_dom_root_element(xmq_get_dom(xsl));
+    XMQAttr *a = root ? xml_node_get_attr(root, "version", NULL) : NULL;
+    if (root && !a) a = xml_node_get_attr(root, "version", "http://www.w3.org/1999/XSL/Transform");
+    char *version = a ? xml_node_string_value(xml_attr_node(a)) : NULL;
+    bool is_old = version && !strncmp(version, "1.", 2);
+    free(version);
+    if (!is_old)
+    {
+        run30(j, xsl, doc, out);
+        return;
     }
     for (size_t i = 0; unsupported[i]; i++)
     {
@@ -201,8 +434,7 @@ static void run_job(const Job *j, FILE *out)
         out_line(out, "notimpl", unsupported[i], NULL);
         return;
     }
-    const char *source = first(j, "source"), *text = first(j, "sourcetext");
-    if (!source && !text)
+    if (!doc)
     {
         out_line(out, "notimpl", "no source document", NULL);
         return;
@@ -224,13 +456,6 @@ static void run_job(const Job *j, FILE *out)
     {
         const char *const *f = (const char *const*)j->lines[i].f;
         if (!strcmp(f[0], "param") && f[1] && f[2]) xmqSetXsltParam(xslt, strncmp(f[1], "Q{}", 3) ? f[1] : f[1] + 3, f[2], true);
-    }
-    XMQStatus ok = source ? xmqParseFileWithType(doc, source, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE)
-                          : xmqParseBufferWithType(doc, text, NULL, NULL, XMQ_CONTENT_XML, XMQ_FLAG_TRIM_NONE);
-    if (ok != XMQ_OK)
-    {
-        out_line(out, "error", "NONE", xmqDocError(doc));
-        return;
     }
     XMQDoc *result = NULL;
     if (xmqTransform(xslt, doc, &result) != XMQ_OK)

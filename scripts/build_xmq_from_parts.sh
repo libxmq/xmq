@@ -170,6 +170,9 @@ do_part xml_xslt30
 do_part xml_xslt30_elements
 do_part xml_xslt30_module
 do_part xml_xslt30_compile
+do_part xml_xslt30_tree
+do_part xml_xslt30_run
+do_part xml_xslt30_output
 do_part xml_uri
 do_part xml_unicode
 do_part xml_regexp

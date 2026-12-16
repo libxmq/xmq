@@ -523,3 +523,9 @@ the square of the number (16000 took 49 s). The entries keep the order that they
 
 Stylesheets of version 2.0 and 3.0 can be compiled (`xml_xslt30_*`, D133), with static errors, `use-when`, shadow
 attributes, static variables, includes and imports. They do not run yet, `:transform` still uses the 1.0 engine.
+
+## 2026-12-16: stylesheets of XSLT 3.0
+
+`:transform` and `xmqCompileXslt` run stylesheets of version 2.0 and later with the new engine (`xslt30` in
+`--features`), only in C (D134). The core works: patterns, modes, variables, functions, sorting and output. Grouping,
+keys, numbering, regular expressions, maps, packages and more outputs say that they are not implemented.

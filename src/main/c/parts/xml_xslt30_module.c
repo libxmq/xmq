@@ -227,8 +227,7 @@ static bool x30_is_name_char(uint32_t cp, bool first)
                       (cp >= 0x300 && cp <= 0x36f) || cp == 0x203f || cp == 0x2040);
 }
 
-/** The code point at s, which is moved after it. The text is valid UTF-8. */
-static uint32_t x30_next_char(const char **s)
+uint32_t xml_xslt30_next_char(const char **s)
 {
     const unsigned char *p = (const unsigned char*)*s;
     uint32_t cp = *p++;
@@ -246,7 +245,7 @@ bool xml_xslt30_is_ncname(const char *s, size_t n)
     while (p < s + n)
     {
         bool first = p == s;
-        if (!x30_is_name_char(x30_next_char(&p), first)) return false;
+        if (!x30_is_name_char(xml_xslt30_next_char(&p), first)) return false;
     }
     return n > 0;
 }
@@ -308,13 +307,36 @@ static Xp3Expr *x30_keep_expr(Xslt30Compiler *c, Xp3Expr *e)
 Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, bool type)
 {
     Xp3Error error;
-    Xp3Expr *e = type ? xp3_compile_type(text, &st->xpath, &error) : xp3_compile(text, &st->xpath, &error);
+    Xp3Settings settings = st->xpath;
+    settings.decimal_formats = c->s->formats;
+    settings.num_decimal_formats = c->s->num_formats;
+    Xp3Expr *e = type ? xp3_compile_type(text, &settings, &error) : xp3_compile(text, &settings, &error);
     if (!e)
     {
         xml_xslt30_raise(c, node, error.not_implemented ? "" : error.code, "%s in %s \"%.200s\"", error.message,
                          type ? "the type" : "the expression", text);
     }
     return x30_keep_expr(c, e);
+}
+
+Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
+{
+    Xp3Error error;
+    Xp3Settings settings = st->xpath;
+    settings.decimal_formats = c->s->formats;
+    settings.num_decimal_formats = c->s->num_formats;
+    c->in_pattern = true;
+    c->pattern_error = NULL;
+    Xp3Expr *e = xp3_compile_pattern(text, &settings, &error);
+    c->in_pattern = false;
+    if (e) x30_keep_expr(c, e);
+    if (c->pattern_error) xml_xslt30_raise(c, node, c->pattern_error, "the function cannot be called in the pattern \"%.200s\"", text);
+    if (!e)
+    {
+        const char *code = error.not_implemented ? "" : strcmp(error.code, "XPST0003") ? error.code : "XTSE0340";
+        xml_xslt30_raise(c, node, code, "%s in the pattern \"%.200s\"", error.message, text);
+    }
+    return e;
 }
 
 /** The end of the comment of XPath that starts at s, or the end of the text. */
@@ -670,7 +692,7 @@ static const Xp3HostFunction *x30_system_function(Xslt30Compiler *c, const char 
         if (f->arity != arity || strcmp(f->name, local)) continue;
         if (c->is_static && f->kind == X30_F_NOT_STATIC) return NULL;
         if (c->in_pattern && f->pattern_error) c->pattern_error = f->pattern_error;
-        Xp3HostFunction *h = &c->system_functions[i];
+        Xp3HostFunction *h = &c->s->system_functions[i];
         if (!h->param_types)
         {
             const Xp3Expr **params = (const Xp3Expr**)xml_xslt30_alloc(c, 3 * sizeof(Xp3Expr*));
@@ -872,6 +894,41 @@ static const Xp3Value *x30_static_call(void *data, size_t id, const Xp3Value *co
     return x30_static_function((Xslt30Compiler*)data, x30_functions[id].kind, args, num_args, error);
 }
 
+static const Xp3HostFunction *x30_find_at_run_time(void *data, const char *uri, const char *local, size_t arity)
+{
+    const Xslt30Stylesheet *s = (const Xslt30Stylesheet*)data;
+    if (!uri) return NULL;
+    for (size_t i = 0; !strcmp(uri, X30_FN_NS) && i < X30_NUM_FUNCTIONS; i++)
+    {
+        if (x30_functions[i].arity == arity && !strcmp(x30_functions[i].name, local)) return &s->system_functions[i];
+    }
+    Xslt30Name name = { uri, local };
+    for (const Xslt30Component *f = s->first; f; f = f->next)
+    {
+        if (f->kind == XSLT30_C_FUNCTION && !f->overridden && f->arity == arity && xml_xslt30_same_name(f->name, name)) return &f->function;
+    }
+    return NULL;
+}
+
+void xml_xslt30_finish_names(Xslt30Compiler *c)
+{
+    for (size_t i = 0; i < X30_NUM_FUNCTIONS; i++) x30_system_function(c, x30_functions[i].name, x30_functions[i].arity);
+    c->s->names.data = c->s;
+    c->s->names.find_variable = NULL;
+    c->s->names.find_function = x30_find_at_run_time;
+}
+
+const char *xml_xslt30_function_name(size_t id)
+{
+    return x30_functions[id].name;
+}
+
+const Xp3Value *xml_xslt30_static_call(Xslt30Compiler *c, size_t id, const Xp3Value *const *args, size_t num_args, bool *found, Xp3Error *error)
+{
+    *found = x30_functions[id].kind != X30_F_NOT_STATIC;
+    return *found ? x30_static_function(c, x30_functions[id].kind, args, num_args, error) : NULL;
+}
+
 void xml_xslt30_set_names(Xslt30Compiler *c)
 {
     c->s->names.data = c;
@@ -880,7 +937,7 @@ void xml_xslt30_set_names(Xslt30Compiler *c)
     c->host.data = c;
     c->host.variable = x30_static_value;
     c->host.call = x30_static_call;
-    c->system_functions = (Xp3HostFunction*)xml_xslt30_alloc(c, X30_NUM_FUNCTIONS * sizeof(Xp3HostFunction));
+    c->s->system_functions = (Xp3HostFunction*)xml_xslt30_alloc(c, X30_NUM_FUNCTIONS * sizeof(Xp3HostFunction));
     c->plain = (Xp3Settings*)xml_xslt30_alloc(c, sizeof(Xp3Settings));
     c->types = (const Xp3Expr**)xml_xslt30_alloc(c, X30_NUM_FUNCTIONS * 4 * sizeof(Xp3Expr*));
 }
@@ -1150,7 +1207,8 @@ static void x30_static_declaration(Xslt30Compiler *c, Xslt30Declaration *d)
         if (!value)
         {
             // A parameter without a value whose type does not allow that is implicitly required.
-            const char *code = param ? "XTTE0590" : select ? "XTTE0570" : "XTDE0700";
+            // For the value of xsl:param itself the W3C suite has XTDE0050.
+            const char *code = param ? "XTTE0590" : select ? (is_param ? "XTDE0050" : "XTTE0570") : "XTDE0700";
             if (!strcmp(error.code, "XPTY0004")) snprintf(error.code, sizeof(error.code), "%s", code);
             xml_xslt30_raise_error(c, node, &error);
         }
@@ -1381,7 +1439,7 @@ static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module
     if (!is_included)
     {
         const char *declared = is_package ? xml_xslt30_dom_attr(c, root, "declared-modes", NULL) : NULL;
-        c->is_package = is_package;
+        c->is_package = c->s->is_package = is_package;
         c->declared_modes = is_package && (!declared || xml_xslt30_bool(xml_xslt30_trim(c, declared)) != 0);
         c->s->default_mode = st->default_mode;
     }
