@@ -642,3 +642,13 @@ when a not operator stopped the parse. Both C and the LL(*) parser of Java check
 
 A rule never contains itself over the same input, an alternative that can only do that is dropped. The parse is
 ambiguous only if it meets such a loop, not since the grammar has one (`s = a | "x". a = a | "y".`).
+
+## D128 2026-12-16 XSLT 3.0 is a new engine on the XPath 3.1 evaluator
+
+C first (`xml_xslt30_*`), written with the later port to Java (`xslt30`) in mind. No streaming, no schema awareness.
+`:transform` and `xmqCompileXslt` choose by the version of the stylesheet: 1.x the libxslt port, 2.0 and 3.0 this one.
+
+## D129 2026-12-16 The memory and the maps of the XSLT 3.0 engine
+
+An arena per transform and a temporary one per expression, whose result is copied out. Maps become persistent hash
+tries that keep the order of their entries. `XMQ_NO_XSLT30` leaves the engine out of the library.
