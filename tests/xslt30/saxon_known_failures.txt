@@ -1,0 +1,164 @@
+# The cases of the W3C XSLT 3.0 suite that do not pass with Saxon-HE 13.1, see
+# tests/test_saxon_xslt.sh.
+
+# The suite does not say that the case needs a schema aware processor (xsl:import-schema).
+json-to-xml json-to-xml-typed-010
+source-document stream-107
+source-document stream-108
+source-document stream-109
+source-document non-stream-107
+source-document non-stream-108
+source-document non-stream-109
+si-fork si-fork-001
+si-fork si-fork-002
+si-fork si-fork-003
+si-fork si-fork-004
+si-fork si-fork-005
+si-fork si-fork-006
+si-fork si-fork-007
+si-fork si-fork-008
+si-fork si-fork-009
+si-map si-map-001
+si-map si-map-002
+si-map si-map-003
+si-map si-map-004
+si-map si-map-005
+si-map si-map-006
+si-map si-map-007
+si-map si-map-008
+si-map si-map-009
+
+# Regex classes with the characters of Unicode 6.0, Saxon has a later version.
+regex-classes regex-classes-001
+regex-classes regex-classes-003
+regex-classes regex-classes-004
+regex-classes regex-classes-006
+regex-classes regex-classes-007
+regex-classes regex-classes-008
+regex-classes regex-classes-009
+regex-classes regex-classes-011
+regex-classes regex-classes-012
+regex-classes regex-classes-013
+regex-classes regex-classes-014
+regex-classes regex-classes-015
+regex-classes regex-classes-016
+regex-classes regex-classes-017
+regex-classes regex-classes-018
+regex-classes regex-classes-019
+regex-classes regex-classes-020
+regex-classes regex-classes-022
+regex-classes regex-classes-023
+regex-classes regex-classes-024
+regex-classes regex-classes-026
+regex-classes regex-classes-027
+regex-classes regex-classes-028
+regex-classes regex-classes-029
+regex-classes regex-classes-030
+regex-classes regex-classes-031
+regex-classes regex-classes-032
+regex-classes regex-classes-033
+regex-classes regex-classes-036
+
+# Digits and number words that Saxon-HE does not have.
+number number-2506
+number number-5079
+number number-5080
+number number-5081
+number number-5082
+number number-5091
+number number-5092
+number number-5093
+number number-5094
+number number-5097
+number number-5098
+
+# Another error code than the suite has.
+as as-1602
+static static-017
+validation validation-0104
+expose expose-904
+expose expose-909
+expose expose-910
+expose expose-911
+expose expose-912b
+expose expose-913
+expose expose-917
+expose expose-927
+function function-1018
+function function-2105
+global-context-item glob-cxt-item-002
+package package-021err
+package package-022err
+package package-200
+variable variable-0115
+extension-functions extension-functions-0105
+key key-092
+transform transform-007
+evaluate evaluate-048
+iterate iterate-006
+iterate iterate-023
+iterate iterate-024
+sequence sequence-0132
+collations collations-1006
+error error-0170b
+error error-0190b
+error error-0550a
+error error-0550b
+error error-0550e
+error error-0550f
+error error-1660b
+error error-1660c
+error error-1660e
+si-fork si-fork-814
+sx-MapExpr sx-MapExpr-007
+
+# Saxon crashes.
+expose expose-914
+try try-021
+
+# The harness: the namespace axis in an assertion, an invalid namespace uri that the checker
+# can not parse, the base uri of a result document, the packages of fn:transform.
+transform transform-005
+transform transform-006
+attribute attribute-0601
+result-document result-document-0102
+seqtor seqtor-038a
+seqtor seqtor-038b
+seqtor seqtor-038c
+seqtor seqtor-038d
+seqtor seqtor-038e
+namespace namespace-3202
+namespace namespace-4302
+
+# The case is for a processor without 1.0 compatibility, or without XSD 1.1 types, which
+# Saxon has and libxmq has not, or for one without another optional feature.
+version version-031
+system-property system-property-012
+system-property system-property-019a
+type-available type-available-0151
+error error-0160a
+error error-0905a
+initial-template initial-template-081
+
+# Needs streaming, Saxon-HE ignores streamable="yes".
+mode mode-1506
+merge merge-079
+merge merge-097s
+merge merge-097sf
+error error-0730a
+
+# Saxon-HE 13.1 differs from the suite, the suite decides.
+static static-032
+accumulator accumulator-061
+evaluate evaluate-046
+for-each-group for-each-group-068
+sort sort-079
+error error-3155a
+regex-syntax regex-syntax-0056
+regex-syntax regex-syntax-0086
+regex-syntax regex-syntax-0102
+sf-reverse sf-reverse-001
+si-element si-element-258
+si-on-non-empty si-on-non-empty-044
+si-LRE si-lre-258
+su-shallow-descent su-shallow-descent-901

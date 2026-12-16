@@ -1,0 +1,2 @@
+# The cases of the sets in test_sets.txt that do not pass yet: "set case", grouped by a
+# comment with the reason. Remove a line when its case passes.

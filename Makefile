@@ -602,6 +602,16 @@ test_qt3: release
 test_saxon: release
 	@for x in $(TESTDIRS); do ./tests/test_saxon.sh $${x}release $${x}release/test_output/saxon || exit 1 ; done
 
+# The W3C XSLT 3.0 test suite, needs 3rdparty/fetch_and_build.sh xslt30tests, optional dev
+# test.
+test_xslt30: release
+	@for x in $(TESTDIRS); do ./tests/test_xslt30.sh $${x}release $${x}release/test_output/xslt30 || exit 1 ; done
+
+# The same suite with Saxon-HE, needs also Saxon-HE 13.1 in ~/.m2 and a JDK. Compares with
+# the results of test_xslt30 when that has been run, optional dev test.
+test_saxon_xslt: release
+	@for x in $(TESTDIRS); do ./tests/test_saxon_xslt.sh $${x}release $${x}release/test_output/saxon_xslt $${x}release/test_output/xslt30 || exit 1 ; done
+
 # The Unicode normalization forms of select3 against NormalizationTest.txt, needs
 # 3rdparty/fetch_and_build.sh ucd, optional dev test.
 test_normalization:

@@ -1,0 +1,2 @@
+# The test sets of the W3C XSLT 3.0 suite that must pass in make test_xslt30, one name per
+# line, except for the cases of known_failures.txt. None yet: the engine is not written.

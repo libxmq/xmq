@@ -7,6 +7,7 @@ then
     echo "fetch_and_build.sh libxslt      (only for the differential tests, make testdiff)"
     echo "fetch_and_build.sh rail         (the railroad diagrams of doc/xmq.tex, needs bison and flex)"
     echo "fetch_and_build.sh qt3tests     (the W3C XPath and XQuery test suite, for XPath 3.1)"
+    echo "fetch_and_build.sh xslt30tests  (the W3C XSLT 3.0 test suite)"
     echo "fetch_and_build.sh qtspecs      (the F&O 3.1 function catalog, for scripts/generate_xml_xpath31_signatures.py)"
     echo "fetch_and_build.sh ucd          (the Unicode 15.1 data and DUCET, for the normalize and collation generators)"
     exit 0
@@ -118,6 +119,18 @@ then
         echo Fetching qt3tests
         echo
         git clone --depth 1 https://github.com/w3c/qt3tests.git || exit 1
+    fi
+    exit 0
+fi
+
+if [ "$1" = "xslt30tests" ]
+then
+    # The W3C test suite of XSLT 3.0, only test data, nothing to build.
+    if [ ! -d xslt30tests ]; then
+        echo
+        echo Fetching xslt30tests
+        echo
+        git clone --depth 1 https://github.com/w3c/xslt30-test.git xslt30tests || exit 1
     fi
     exit 0
 fi

@@ -652,3 +652,9 @@ C first (`xml_xslt30_*`), written with the later port to Java (`xslt30`) in mind
 
 An arena per transform and a temporary one per expression, whose result is copied out. Maps become persistent hash
 tries that keep the order of their entries. `XMQ_NO_XSLT30` leaves the engine out of the library.
+
+## D130 2026-12-16 The W3C XSLT 3.0 suite is the test of the XSLT 3.0 engine
+
+`tests/xslt30/xslt30_suite.c` writes the jobs and checks the output, an engine is a small program between them: libxmq
+in C, later Java, and Saxon-HE to test the harness. Skipped: schema awareness, exactly XSLT 2.0, 1.0 compatibility, the
+namespace axis, XML 1.1, the tables of Unicode 9.0, and errors of streaming. Other streaming cases run in memory.

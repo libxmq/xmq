@@ -1,0 +1,36 @@
+# The cases of the W3C XSLT 3.0 suite whose expected xml has other whitespace than the
+# result, since it is indented, or not, only to be read. Found with Saxon-HE, where nothing
+# else differs. See xslt30_suite.c.
+as as-1303
+as as-1304
+accumulator accumulator-054
+attribute-set attribute-set-1508
+attribute-set attribute-set-1509
+function function-1701
+use-package use-package-170
+use-package use-package-171
+use-package use-package-172
+use-package use-package-173
+for-each-group for-each-group-085
+merge merge-040
+merge merge-041
+merge merge-062
+merge merge-063
+on-non-empty on-non-empty-004
+on-non-empty on-non-empty-005
+source-document stream-210
+sf-snapshot sf-snapshot-0201
+sf-snapshot sf-snapshot-0202
+sf-snapshot sf-snapshot-0203
+sf-snapshot sf-snapshot-0204
+sf-snapshot sf-snapshot-0205
+sf-snapshot sf-snapshot-0206
+sf-snapshot sf-snapshot-0207
+sf-snapshot sf-snapshot-0208
+sf-snapshot sf-snapshot-0209
+si-copy-of si-copy-of-801
+si-for-each si-for-each-807
+si-merge si-merge-002
+si-merge si-merge-003
+su-absorbing su-absorbing-201
+su-absorbing su-absorbing-204
