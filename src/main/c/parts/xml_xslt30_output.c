@@ -118,7 +118,8 @@ static const Xslt30Merged *x30_unnamed_output(const Xslt30Stylesheet *s)
 const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v)
 {
     const Xslt30Attr *a = x30_output_attr(x30_unnamed_output(s), "method");
-    return a && a->word >= 0 ? x30_methods[a->word] : x30_default_method(v);
+    if (a && a->word >= 0) return x30_methods[a->word];
+    return v ? x30_default_method(v) : "xml";
 }
 
 static bool x30_options(const Xslt30Stylesheet *s, const Xp3Value *v, Xslt30Text *t, Xslt30Error *error)

@@ -3392,7 +3392,8 @@ Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r);
 char *xml_xslt30_serialize(Xslt30Run *r, Xslt30Error *error);
 /** The same for a document that was a result, maybe changed since. */
 char *xml_xslt30_serialize_document(const Xslt30Stylesheet *s, XMQNode *document, Xslt30Error *error);
-/** The method of xsl:output for the result: xml, html, xhtml, text, json or adaptive. */
+/** The method of xsl:output for the result: xml, html, xhtml, text, json or adaptive. Without
+    a method in the stylesheet it depends on the result, with NULL for the result it is xml. */
 const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v);
 
 // Shared by the parts that run a stylesheet //////////////////////////////////////////////
@@ -111919,7 +111920,8 @@ static const Xslt30Merged *x30_unnamed_output(const Xslt30Stylesheet *s)
 const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v)
 {
     const Xslt30Attr *a = x30_output_attr(x30_unnamed_output(s), "method");
-    return a && a->word >= 0 ? x30_methods[a->word] : x30_default_method(v);
+    if (a && a->word >= 0) return x30_methods[a->word];
+    return v ? x30_default_method(v) : "xml";
 }
 
 static bool x30_options(const Xslt30Stylesheet *s, const Xp3Value *v, Xslt30Text *t, Xslt30Error *error)
