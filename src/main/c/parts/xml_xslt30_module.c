@@ -14,7 +14,7 @@
 #include"xml_uri.h"
 #endif
 
-#ifdef XML_XSLT30_MODULE
+#ifdef XML_XSLT30_MODULE_MODULE
 
 #include<stdarg.h>
 #include<stdint.h>
@@ -1456,4 +1456,4 @@ void xml_xslt30_read_modules(Xslt30Compiler *c, XmlDom *dom)
     level->precedence = ++c->last_precedence;
 }
 
-#endif // XML_XSLT30_MODULE
+#endif // XML_XSLT30_MODULE_MODULE

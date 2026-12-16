@@ -3151,6 +3151,10 @@ void xml_xslt30_set_names(Xslt30Compiler *c);
 #ifndef XMQ_NO_XPATH31
 #ifndef XMQ_NO_XSLT30
 #define XML_XSLT30_MODULE
+// Every part has its own name, which the script that builds dist/xmq.c looks for.
+#define XML_XSLT30_ELEMENTS_MODULE
+#define XML_XSLT30_MODULE_MODULE
+#define XML_XSLT30_COMPILE_MODULE
 #endif
 #endif
 
@@ -102379,12 +102383,3129 @@ void xp3_result_free(Xp3Result *r)
 
 // PART C XML_XSLT30_ELEMENTS_C ////////////////////////////////////////
 
+#ifdef XML_XSLT30_ELEMENTS_MODULE
+
+#include<stdio.h>
+#include<string.h>
+
+static const Xslt30Element x30_elements[] =
+{
+#define X(op, name, kind, attrs, content) { name, kind, attrs, content },
+    XSLT30_ELEMENTS
+#undef X
+};
+
+/** The names of the types in the table, every other type is a list of words. */
+static const struct { const char *name; Xslt30ValueKind kind; } x30_types[] =
+{
+    { "string", XSLT30_V_STRING },
+    { "bool", XSLT30_V_BOOL },
+    { "maybe", XSLT30_V_MAYBE },
+    { "boolomit", XSLT30_V_BOOLOMIT },
+    { "typed", XSLT30_V_TYPED },
+    { "expr", XSLT30_V_EXPR },
+    { "pattern", XSLT30_V_PATTERN },
+    { "type", XSLT30_V_TYPE },
+    { "itemtype", XSLT30_V_ITEMTYPE },
+    { "qname", XSLT30_V_QNAME },
+    { "qnames", XSLT30_V_QNAMES },
+    { "ncname", XSLT30_V_NCNAME },
+    { "mode", XSLT30_V_MODE },
+    { "modes", XSLT30_V_MODES },
+    { "method", XSLT30_V_METHOD },
+    { "prefix", XSLT30_V_PREFIX },
+    { "token", XSLT30_V_TOKEN },
+    { "tokens", XSLT30_V_TOKENS },
+    { "nametests", XSLT30_V_NAMETESTS },
+    { "accumulators", XSLT30_V_ACCUMULATORS },
+    { "version", XSLT30_V_VERSION },
+    { "integers", XSLT30_V_INTEGERS },
+    { "language", XSLT30_V_LANGUAGE },
+    { "char", XSLT30_V_CHAR },
+    { "decimal", XSLT30_V_DECIMAL },
+    { "uri", XSLT30_V_URI },
+    { "schematype", XSLT30_V_SCHEMATYPE },
+    { "validation", XSLT30_V_VALIDATION },
+};
+
+static const char *const x30_standard_attrs[] =
+{
+    "default-collation", "default-mode", "default-validation", "exclude-result-prefixes", "expand-text",
+    "extension-element-prefixes", "use-when", "version", "xpath-default-namespace",
+};
+
+int xml_xslt30_find_element(const char *local)
+{
+    for (int i = 0; i < XSLT30_NUM_ELEMENTS; i++) if (!strcmp(x30_elements[i].name, local)) return i;
+    return -1;
+}
+
+const Xslt30Element *xml_xslt30_element(int op)
+{
+    return op >= 0 && op < XSLT30_NUM_ELEMENTS ? &x30_elements[op] : NULL;
+}
+
+/** Read "type" "type!" or "{type}" up to the next space. */
+static void x30_attr_type(const char *t, Xslt30AttrType *type)
+{
+    size_t n = strcspn(t, " ");
+    memset(type, 0, sizeof(*type));
+    if (n && t[n-1] == '!')
+    {
+        type->required = true;
+        n--;
+    }
+    if (n > 1 && t[0] == '{')
+    {
+        type->is_template = true;
+        t++;
+        n -= 2;
+    }
+    type->kind = XSLT30_V_WORD;
+    type->words = t;
+    type->words_len = n;
+    for (size_t i = 0; i < sizeof(x30_types) / sizeof(x30_types[0]); i++)
+    {
+        if (strlen(x30_types[i].name) == n && !strncmp(x30_types[i].name, t, n)) type->kind = x30_types[i].kind;
+    }
+}
+
+bool xml_xslt30_find_attr(const Xslt30Element *e, const char *name, Xslt30AttrType *type)
+{
+    size_t n = strlen(name);
+    const char *p = e->attrs;
+    while (*p)
+    {
+        size_t len = strcspn(p, ":");
+        if (len == n && !strncmp(p, name, n))
+        {
+            x30_attr_type(p + len + 1, type);
+            return true;
+        }
+        p += strcspn(p, " ");
+        while (*p == ' ') p++;
+    }
+    return false;
+}
+
+bool xml_xslt30_next_required(const char **p, char *name, size_t size)
+{
+    while (**p)
+    {
+        const char *start = *p;
+        size_t len = strcspn(start, " ");
+        *p += len;
+        while (**p == ' ') (*p)++;
+        if (start[len-1] != '!') continue;
+        snprintf(name, size, "%.*s", (int)strcspn(start, ":"), start);
+        return true;
+    }
+    return false;
+}
+
+bool xml_xslt30_is_standard_attr(const char *name)
+{
+    for (size_t i = 0; i < sizeof(x30_standard_attrs) / sizeof(x30_standard_attrs[0]); i++)
+    {
+        if (!strcmp(x30_standard_attrs[i], name)) return true;
+    }
+    return false;
+}
+
+#endif // XML_XSLT30_ELEMENTS_MODULE
 
 // PART C XML_XSLT30_MODULE_C ////////////////////////////////////////
 
+#ifdef XML_XSLT30_MODULE_MODULE
+
+#include<stdarg.h>
+#include<stdint.h>
+#include<stdio.h>
+#include<stdlib.h>
+#include<string.h>
+#include<unistd.h>
+
+#define X30_XML_NS "http://www.w3.org/XML/1998/namespace"
+#define X30_FN_NS "http://www.w3.org/2005/xpath-functions"
+#define X30_CODEPOINT "http://www.w3.org/2005/xpath-functions/collation/codepoint"
+#define X30_BLOCK_SIZE (size_t)32768
+// More nested elements than this is an error, the same limit in C and Java.
+#define X30_MAX_DEPTH 1000
+// Included and imported modules inside each other.
+#define X30_MAX_MODULES 100
+
+// Memory and errors //////////////////////////////////////////////////////////////////////
+
+typedef struct X30Block
+{
+    struct X30Block *next;
+    union { long double d; void *p; long long i; } align;
+} X30Block;
+
+void *xml_xslt30_alloc(Xslt30Compiler *c, size_t size)
+{
+    Xslt30Arena *a = &c->s->arena;
+    size = (size + 15) & ~(size_t)15;
+    if (!a->blocks || size > a->size - a->used)
+    {
+        size_t n = size > X30_BLOCK_SIZE ? size : X30_BLOCK_SIZE;
+        X30Block *b = (X30Block*)malloc(sizeof(X30Block) + n);
+        if (!b) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+        b->next = (X30Block*)a->blocks;
+        a->blocks = b;
+        a->size = n;
+        a->used = 0;
+    }
+    void *p = (char*)a->blocks + sizeof(X30Block) + a->used;
+    a->used += size;
+    memset(p, 0, size);
+    return p;
+}
+
+const char *xml_xslt30_strndup(Xslt30Compiler *c, const char *s, size_t n)
+{
+    char *t = (char*)xml_xslt30_alloc(c, n + 1);
+    memcpy(t, s, n);
+    return t;
+}
+
+const char *xml_xslt30_strdup(Xslt30Compiler *c, const char *s)
+{
+    return xml_xslt30_strndup(c, s, strlen(s));
+}
+
+static const char *x30_module_uri(const XMQNode *node)
+{
+    const char *uri = node ? xml_dom_url(xml_node_dom(node)) : NULL;
+    return uri ? uri : "";
+}
+
+void xml_xslt30_raise(Xslt30Compiler *c, const XMQNode *node, const char *code, const char *format, ...)
+{
+    Xslt30Error *e = c->error;
+    memset(e, 0, sizeof(*e));
+    snprintf(e->code, sizeof(e->code), "%s", code);
+    e->not_implemented = !code[0];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(e->message, sizeof(e->message), format, args);
+    va_end(args);
+    if (node)
+    {
+        snprintf(e->uri, sizeof(e->uri), "%s", x30_module_uri(node));
+        e->line = xml_node_line(node);
+    }
+    else if (c->at)
+    {
+        snprintf(e->uri, sizeof(e->uri), "%s", c->at->uri ? c->at->uri : "");
+        e->line = c->at->line;
+    }
+    longjmp(c->jump, 1);
+}
+
+void xml_xslt30_raise_error(Xslt30Compiler *c, const XMQNode *node, const Xp3Error *e)
+{
+    xml_xslt30_raise(c, node, e->not_implemented ? "" : e->code, "%s", e->message);
+}
+
+// Elements and texts /////////////////////////////////////////////////////////////////////
+
+bool xml_xslt30_is_xsl(const XMQNode *node)
+{
+    const char *uri = xml_node_kind(node) == XML_DOM_ELEMENT ? xml_node_ns_uri(node) : NULL;
+    return uri && !strcmp(uri, XSLT30_NS);
+}
+
+bool xml_xslt30_is_element(const XMQNode *node, const char *local)
+{
+    return node && xml_xslt30_is_xsl(node) && !strcmp(xml_node_name(node), local);
+}
+
+static bool x30_is_text(const XMQNode *node)
+{
+    XmlNodeKind k = xml_node_kind(node);
+    return k == XML_DOM_TEXT || k == XML_DOM_CDATA;
+}
+
+static const char *x30_attr_value(Xslt30Compiler *c, XMQAttr *a)
+{
+    char *v = xml_node_string_value(xml_attr_node(a));
+    const char *r = xml_xslt30_strdup(c, v ? v : "");
+    free(v);
+    return r;
+}
+
+const char *xml_xslt30_dom_attr(Xslt30Compiler *c, const XMQNode *node, const char *name, const char *uri)
+{
+    XMQAttr *a = xml_node_get_attr(node, name, uri);
+    return a ? x30_attr_value(c, a) : NULL;
+}
+
+static bool x30_is_space(char ch)
+{
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
+}
+
+static bool x30_is_blank(const char *s)
+{
+    while (x30_is_space(*s)) s++;
+    return !*s;
+}
+
+const char *xml_xslt30_token(Xslt30Compiler *c, const char **p)
+{
+    const char *s = *p;
+    while (x30_is_space(*s)) s++;
+    const char *start = s;
+    while (*s && !x30_is_space(*s)) s++;
+    *p = s;
+    return s > start ? xml_xslt30_strndup(c, start, (size_t)(s - start)) : NULL;
+}
+
+const char *xml_xslt30_trim(Xslt30Compiler *c, const char *s)
+{
+    while (x30_is_space(*s)) s++;
+    size_t n = strlen(s);
+    while (n && x30_is_space(s[n-1])) n--;
+    return s[n] ? xml_xslt30_strndup(c, s, n) : s;
+}
+
+int xml_xslt30_bool(const char *s)
+{
+    if (!strcmp(s, "yes") || !strcmp(s, "true") || !strcmp(s, "1")) return 1;
+    if (!strcmp(s, "no") || !strcmp(s, "false") || !strcmp(s, "0")) return 0;
+    return -1;
+}
+
+bool xml_xslt30_is_reserved(const char *uri)
+{
+    static const char *const reserved[] =
+    {
+        XSLT30_NS, "http://www.w3.org/2005/xpath-functions", "http://www.w3.org/2005/xpath-functions/math",
+        "http://www.w3.org/2005/xpath-functions/map", "http://www.w3.org/2005/xpath-functions/array",
+        "http://www.w3.org/XML/1998/namespace", "http://www.w3.org/2001/XMLSchema",
+        "http://www.w3.org/2001/XMLSchema-instance", "http://www.w3.org/2005/xqt-errors", "http://www.w3.org/2000/xmlns/",
+    };
+    for (size_t i = 0; uri && i < sizeof(reserved) / sizeof(reserved[0]); i++) if (!strcmp(reserved[i], uri)) return true;
+    return false;
+}
+
+// Names //////////////////////////////////////////////////////////////////////////////////
+
+static bool x30_same(const char *a, const char *b)
+{
+    return a == b || (a && b && !strcmp(a, b));
+}
+
+bool xml_xslt30_same_name(Xslt30Name a, Xslt30Name b)
+{
+    return x30_same(a.local, b.local) && x30_same(a.uri, b.uri);
+}
+
+const char *xml_xslt30_prefix(const Xslt30Static *st, const char *prefix)
+{
+    for (size_t i = 0; i < st->xpath.num_namespaces; i++)
+    {
+        if (!strcmp(st->xpath.namespaces[i].prefix, prefix)) return st->xpath.namespaces[i].uri;
+    }
+    return !strcmp(prefix, "xml") ? X30_XML_NS : NULL;
+}
+
+/** The characters that a name can begin with (XML 1.0, fifth edition) without the colon. */
+static const struct { uint32_t from, to; } x30_name_start[] =
+{
+    { 'A', 'Z' }, { '_', '_' }, { 'a', 'z' }, { 0xc0, 0xd6 }, { 0xd8, 0xf6 }, { 0xf8, 0x2ff }, { 0x370, 0x37d },
+    { 0x37f, 0x1fff }, { 0x200c, 0x200d }, { 0x2070, 0x218f }, { 0x2c00, 0x2fef }, { 0x3001, 0xd7ff },
+    { 0xf900, 0xfdcf }, { 0xfdf0, 0xfffd }, { 0x10000, 0xeffff },
+};
+
+static bool x30_is_name_char(uint32_t cp, bool first)
+{
+    for (size_t i = 0; i < sizeof(x30_name_start) / sizeof(x30_name_start[0]); i++)
+    {
+        if (cp >= x30_name_start[i].from && cp <= x30_name_start[i].to) return true;
+    }
+    return !first && ((cp >= '0' && cp <= '9') || cp == '-' || cp == '.' || cp == 0xb7 ||
+                      (cp >= 0x300 && cp <= 0x36f) || cp == 0x203f || cp == 0x2040);
+}
+
+/** The code point at s, which is moved after it. The text is valid UTF-8. */
+static uint32_t x30_next_char(const char **s)
+{
+    const unsigned char *p = (const unsigned char*)*s;
+    uint32_t cp = *p++;
+    if (cp >= 0xf0) cp &= 0x07;
+    else if (cp >= 0xe0) cp &= 0x0f;
+    else if (cp >= 0xc0) cp &= 0x1f;
+    while ((*p & 0xc0) == 0x80) cp = cp << 6 | (*p++ & 0x3f);
+    *s = (const char*)p;
+    return cp;
+}
+
+bool xml_xslt30_is_ncname(const char *s, size_t n)
+{
+    const char *p = s;
+    while (p < s + n)
+    {
+        bool first = p == s;
+        if (!x30_is_name_char(x30_next_char(&p), first)) return false;
+    }
+    return n > 0;
+}
+
+Xslt30Name xml_xslt30_name(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *s)
+{
+    Xslt30Name name = { NULL, NULL };
+    s = xml_xslt30_trim(c, s);
+    const char *code = c->name_code ? c->name_code : "XTSE0020";
+    if (!strncmp(s, "Q{", 2))
+    {
+        const char *close = strchr(s, '}');
+        if (!close || !xml_xslt30_is_ncname(close + 1, strlen(close + 1)) || memchr(s + 2, '{', (size_t)(close - s - 2)))
+        {
+            xml_xslt30_raise(c, node, code, "\"%s\" is not a name", s);
+        }
+        const char *uri = xml_xslt30_trim(c, xml_xslt30_strndup(c, s + 2, (size_t)(close - s - 2)));
+        name.uri = *uri ? uri : NULL;
+        name.local = xml_xslt30_strdup(c, close + 1);
+        return name;
+    }
+    const char *colon = strchr(s, ':');
+    const char *local = colon ? colon + 1 : s;
+    if (!xml_xslt30_is_ncname(local, strlen(local)) || (colon && !xml_xslt30_is_ncname(s, (size_t)(colon - s))))
+    {
+        xml_xslt30_raise(c, node, code, "\"%s\" is not a name", s);
+    }
+    if (colon)
+    {
+        const char *prefix = xml_xslt30_strndup(c, s, (size_t)(colon - s));
+        name.uri = xml_xslt30_prefix(st, prefix);
+        if (!name.uri) xml_xslt30_raise(c, node, "XTSE0280", "the prefix %s of %s is not declared", prefix, s);
+    }
+    name.local = xml_xslt30_strdup(c, local);
+    return name;
+}
+
+// Expressions and value templates ////////////////////////////////////////////////////////
+
+static Xp3Expr *x30_keep_expr(Xslt30Compiler *c, Xp3Expr *e)
+{
+    Xslt30Stylesheet *s = c->s;
+    if (s->num_exprs == s->cap_exprs)
+    {
+        size_t cap = s->cap_exprs ? 2 * s->cap_exprs : 64;
+        Xp3Expr **exprs = (Xp3Expr**)realloc(s->exprs, cap * sizeof(Xp3Expr*));
+        if (!exprs)
+        {
+            xp3_expr_free(e);
+            xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+        }
+        s->exprs = exprs;
+        s->cap_exprs = cap;
+    }
+    s->exprs[s->num_exprs++] = e;
+    return e;
+}
+
+Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, bool type)
+{
+    Xp3Error error;
+    Xp3Expr *e = type ? xp3_compile_type(text, &st->xpath, &error) : xp3_compile(text, &st->xpath, &error);
+    if (!e)
+    {
+        xml_xslt30_raise(c, node, error.not_implemented ? "" : error.code, "%s in %s \"%.200s\"", error.message,
+                         type ? "the type" : "the expression", text);
+    }
+    return x30_keep_expr(c, e);
+}
+
+/** The end of the comment of XPath that starts at s, or the end of the text. */
+static const char *x30_skip_comment(const char *s)
+{
+    int depth = 0;
+    do
+    {
+        if (s[0] == '(' && s[1] == ':') { depth++; s += 2; }
+        else if (s[0] == ':' && s[1] == ')') { depth--; s += 2; }
+        else s++;
+    }
+    while (depth && *s);
+    return s;
+}
+
+/** The } that ends the expression at s, NULL when there is none. Strings, comments and
+    brackets inside the expression are skipped. Blank is set when there is no expression. */
+static const char *x30_expression_end(const char *s, bool *blank)
+{
+    int depth = 0;
+    *blank = true;
+    while (*s)
+    {
+        if (*s == '(' && s[1] == ':')
+        {
+            s = x30_skip_comment(s);
+            continue;
+        }
+        if (*s == '}' && depth == 0) return s;
+        if (!x30_is_space(*s)) *blank = false;
+        if (*s == '"' || *s == '\'')
+        {
+            s = strchr(s + 1, *s);
+            if (!s) return NULL;
+        }
+        else if (*s == 'Q' && s[1] == '{')
+        {
+            // The namespace name of Q{uri}local can have quotes.
+            s = strchr(s, '}');
+            if (!s) return NULL;
+        }
+        else if (*s == '{') depth++;
+        else if (*s == '}') depth--;
+        s++;
+    }
+    return NULL;
+}
+
+size_t xml_xslt30_template(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, const Xslt30Part **parts)
+{
+    // There are at most two parts per {.
+    size_t max = 1, n = 0, len = 0;
+    for (const char *p = text; *p; p++) if (*p == '{') max += 2;
+    Xslt30Part *out = (Xslt30Part*)xml_xslt30_alloc(c, max * sizeof(Xslt30Part));
+    char *fixed = (char*)xml_xslt30_alloc(c, strlen(text) + 1);
+    for (const char *p = text; ; p++)
+    {
+        bool expression = *p == '{' && p[1] != '{';
+        if ((!*p || expression) && len)
+        {
+            fixed[len] = 0;
+            out[n++].text = fixed;
+            fixed += len + 1;
+            len = 0;
+        }
+        if (!*p) break;
+        if (expression)
+        {
+            bool blank;
+            const char *end = x30_expression_end(p + 1, &blank);
+            if (!end) xml_xslt30_raise(c, node, "XTSE0350", "there is no } after the { in \"%.200s\"", text);
+            if (!blank) out[n++].expr = xml_xslt30_expr(c, node, st, xml_xslt30_strndup(c, p + 1, (size_t)(end - p - 1)), false);
+            p = end;
+            continue;
+        }
+        if (*p == '}' && p[1] != '}') xml_xslt30_raise(c, node, "XTSE0370", "a } outside of an expression must be written }} in \"%.200s\"", text);
+        fixed[len++] = *p;
+        if (*p == '{' || *p == '}') p++;
+    }
+    *parts = out;
+    return n;
+}
+
+// The static context /////////////////////////////////////////////////////////////////////
+
+const char *xml_xslt30_resolve(Xslt30Compiler *c, const XMQNode *node, const char *uri, const char *base)
+{
+    char *out = NULL;
+    if (xml_uri_build_safe(uri, base && *base ? base : NULL, &out) || !out)
+    {
+        free(out);
+        xml_xslt30_raise(c, node, "XTSE0020", "\"%s\" is not a uri", uri);
+    }
+    const char *r = xml_xslt30_strdup(c, out);
+    free(out);
+    return r;
+}
+
+bool xml_xslt30_is_collation(Xslt30Compiler *c, const char *uri)
+{
+    for (size_t i = 0; i < c->settings->num_collation_aliases; i++)
+    {
+        if (!strcmp(c->settings->collation_aliases[i].uri, uri)) return true;
+    }
+    Xp3Collation collation;
+    char error[256];
+    return xp3_collation_parse(uri, &collation, error, sizeof(error));
+}
+
+/** Add the namespaces that the element declares, an inner declaration replaces an outer one. */
+static void x30_add_namespaces(Xslt30Compiler *c, const XMQNode *node, Xslt30Static *st)
+{
+    size_t n = st->xpath.num_namespaces, num = 0;
+    for (XmlNs *ns = xml_node_first_ns_decl(node); ns; ns = xml_ns_next_decl(ns)) num++;
+    XmlXPathNamespace *all = (XmlXPathNamespace*)xml_xslt30_alloc(c, (n + num) * sizeof(XmlXPathNamespace));
+    if (n) memcpy(all, st->xpath.namespaces, n * sizeof(XmlXPathNamespace));
+    for (XmlNs *ns = xml_node_first_ns_decl(node); ns; ns = xml_ns_next_decl(ns))
+    {
+        const char *prefix = xml_ns_prefix(ns), *uri = xml_ns_uri(ns);
+        uri = xml_xslt30_strdup(c, uri ? uri : "");
+        if (!prefix || !*prefix)
+        {
+            st->default_ns = *uri ? uri : NULL;
+            continue;
+        }
+        size_t i = 0;
+        while (i < n && strcmp(all[i].prefix, prefix)) i++;
+        all[i].prefix = xml_xslt30_strdup(c, prefix);
+        all[i].uri = uri;
+        if (i == n) n++;
+    }
+    st->xpath.namespaces = all;
+    st->xpath.num_namespaces = n;
+}
+
+static bool x30_has_uri(const char *const *list, size_t n, const char *uri)
+{
+    for (size_t i = 0; i < n; i++) if (!strcmp(list[i], uri)) return true;
+    return false;
+}
+
+/** Add the namespaces of a list of prefixes to a list that is copied first. */
+static void x30_add_prefixes(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *prefixes,
+                             bool exclude, const char ***list, size_t *num)
+{
+    const char *p = prefixes, *t;
+    size_t max = *num + st->xpath.num_namespaces + 1;
+    for (const char *q = prefixes; *q; q++) max++;
+    const char **all = (const char**)xml_xslt30_alloc(c, max * sizeof(const char*));
+    if (*num) memcpy(all, *list, *num * sizeof(const char*));
+    size_t n = *num;
+    bool is_first = true;
+    while ((t = xml_xslt30_token(c, &p)))
+    {
+        if (exclude && !strcmp(t, "#all"))
+        {
+            if (!is_first || !x30_is_blank(p)) xml_xslt30_raise(c, node, "XTSE0020", "#all must be alone in exclude-result-prefixes");
+            for (size_t i = 0; i < st->xpath.num_namespaces; i++) all[n++] = st->xpath.namespaces[i].uri;
+            if (st->default_ns) all[n++] = st->default_ns;
+            break;
+        }
+        is_first = false;
+        const char *uri;
+        if (!strcmp(t, "#default"))
+        {
+            uri = st->default_ns;
+            if (!uri) xml_xslt30_raise(c, node, exclude ? "XTSE0809" : "XTSE1430", "there is no default namespace for #default");
+        }
+        else uri = xml_xslt30_prefix(st, t);
+        if (!uri) xml_xslt30_raise(c, node, exclude ? "XTSE0808" : "XTSE1430", "the prefix %s is not declared", t);
+        if (!exclude && xml_xslt30_is_reserved(uri))
+        {
+            xml_xslt30_raise(c, node, "XTSE0085", "the namespace %s is not for extension elements", uri);
+        }
+        if (!x30_has_uri(all, n, uri)) all[n++] = uri;
+    }
+    *list = all;
+    *num = n;
+}
+
+const Xslt30Static *xml_xslt30_static(Xslt30Compiler *c, XMQNode *node, const Xslt30Static *parent)
+{
+    const char *ns = xml_xslt30_is_xsl(node) ? NULL : XSLT30_NS;
+    bool same = parent != NULL && !xml_node_first_ns_decl(node);
+    for (XMQAttr *a = xml_node_first_attr(node); a && same; a = xml_attr_next(a))
+    {
+        const char *uri = xml_node_ns_uri(xml_attr_node(a));
+        if (uri && !*uri) uri = NULL;
+        if (x30_same(uri, ns) && xml_xslt30_is_standard_attr(xml_attr_name(a))) same = false;
+        else if (uri && !strcmp(uri, X30_XML_NS) && !strcmp(xml_attr_name(a), "base")) same = false;
+    }
+    if (same) return parent;
+
+    Xslt30Static *st = (Xslt30Static*)xml_xslt30_alloc(c, sizeof(Xslt30Static));
+    if (parent) *st = *parent;
+    else
+    {
+        st->xpath.no_predeclared = true;
+        st->xpath.names = &c->s->names;
+        st->xpath.collation_aliases = c->settings->collation_aliases;
+        st->xpath.num_collation_aliases = c->settings->num_collation_aliases;
+        st->xpath.base_uri = xml_xslt30_strdup(c, x30_module_uri(node));
+        st->default_mode.local = "#unnamed";
+        st->version = 3.0;
+    }
+    x30_add_namespaces(c, node, st);
+
+    const char *v = xml_xslt30_dom_attr(c, node, "base", X30_XML_NS);
+    if (v) st->xpath.base_uri = xml_xslt30_resolve(c, node, v, st->xpath.base_uri);
+    if ((v = xml_xslt30_dom_attr(c, node, "version", ns)) && !xml_xslt30_is_element(node, "output"))
+    {
+        v = xml_xslt30_trim(c, v);
+        Xp3Dec d;
+        if (xp3_dec_parse(v, strlen(v), false, &d) != XP3_DEC_OK) xml_xslt30_raise(c, node, "XTSE0110", "the version \"%s\" is not a decimal number", v);
+        st->version = xp3_dec_to_double(d);
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "xpath-default-namespace", ns))) st->xpath.default_element_namespace = v;
+    if ((v = xml_xslt30_dom_attr(c, node, "expand-text", ns)))
+    {
+        int b = xml_xslt30_bool(xml_xslt30_trim(c, v));
+        if (b < 0) xml_xslt30_raise(c, node, "XTSE0020", "expand-text=\"%s\" must be yes or no", v);
+        st->expand_text = b == 1;
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "default-mode", ns)))
+    {
+        v = xml_xslt30_trim(c, v);
+        st->default_mode.uri = NULL;
+        if (!strcmp(v, "#unnamed")) st->default_mode.local = "#unnamed";
+        else st->default_mode = xml_xslt30_name(c, node, st, v);
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "default-collation", ns)))
+    {
+        const char *p = v, *t;
+        bool found = false;
+        while (!found && (t = xml_xslt30_token(c, &p)))
+        {
+            t = xml_xslt30_resolve(c, node, t, st->xpath.base_uri);
+            if (!xml_xslt30_is_collation(c, t)) continue;
+            st->xpath.default_collation = t;
+            found = true;
+        }
+        if (!found) xml_xslt30_raise(c, node, "XTSE0125", "there is no collation in default-collation=\"%s\" that is supported", v);
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "default-validation", ns)))
+    {
+        v = xml_xslt30_trim(c, v);
+        if (!strcmp(v, "strict") || !strcmp(v, "lax")) xml_xslt30_raise(c, node, "XTSE1660", "default-validation=\"%s\" needs a schema aware processor", v);
+        if (strcmp(v, "preserve") && strcmp(v, "strip")) xml_xslt30_raise(c, node, "XTSE0020", "default-validation=\"%s\" must be preserve or strip", v);
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "extension-element-prefixes", ns)))
+    {
+        x30_add_prefixes(c, node, st, v, false, &st->extensions, &st->num_extensions);
+    }
+    if ((v = xml_xslt30_dom_attr(c, node, "exclude-result-prefixes", ns)))
+    {
+        x30_add_prefixes(c, node, st, v, true, &st->excluded, &st->num_excluded);
+    }
+    return st;
+}
+
+// The functions of static expressions ////////////////////////////////////////////////////
+
+enum
+{
+    X30_F_SYSTEM_PROPERTY, X30_F_AVAILABLE_SYSTEM_PROPERTIES, X30_F_ELEMENT_AVAILABLE, X30_F_FUNCTION_AVAILABLE,
+    X30_F_TYPE_AVAILABLE, X30_F_NOT_STATIC,
+};
+
+/** The functions that XSLT adds to those of XPath. The kinds before X30_F_NOT_STATIC can be
+    called in a static expression. A function with an error code must not be called in a
+    pattern. */
+struct Xslt30SystemFunction
+{
+    const char *name;
+    size_t arity;
+    const char *result;
+    const char *params[3];
+    const char *pattern_error;
+    int kind;
+};
+
+static const Xslt30SystemFunction x30_functions[] =
+{
+    { "system-property", 1, "xs:string", { "xs:string" }, NULL, X30_F_SYSTEM_PROPERTY },
+    { "available-system-properties", 0, "xs:QName*", { NULL }, NULL, X30_F_AVAILABLE_SYSTEM_PROPERTIES },
+    { "element-available", 1, "xs:boolean", { "xs:string" }, NULL, X30_F_ELEMENT_AVAILABLE },
+    { "function-available", 1, "xs:boolean", { "xs:string" }, NULL, X30_F_FUNCTION_AVAILABLE },
+    { "function-available", 2, "xs:boolean", { "xs:string", "xs:integer" }, NULL, X30_F_FUNCTION_AVAILABLE },
+    { "type-available", 1, "xs:boolean", { "xs:string" }, NULL, X30_F_TYPE_AVAILABLE },
+    { "accumulator-after", 1, "item()*", { "xs:string" }, NULL, X30_F_NOT_STATIC },
+    { "accumulator-before", 1, "item()*", { "xs:string" }, NULL, X30_F_NOT_STATIC },
+    { "copy-of", 0, "item()*", { NULL }, NULL, X30_F_NOT_STATIC },
+    { "copy-of", 1, "item()*", { "item()*" }, NULL, X30_F_NOT_STATIC },
+    { "current", 0, "item()", { NULL }, NULL, X30_F_NOT_STATIC },
+    { "current-group", 0, "item()*", { NULL }, "XTSE1060", X30_F_NOT_STATIC },
+    { "current-grouping-key", 0, "xs:anyAtomicType*", { NULL }, "XTSE1070", X30_F_NOT_STATIC },
+    { "current-merge-group", 0, "item()*", { NULL }, "XTSE3470", X30_F_NOT_STATIC },
+    { "current-merge-group", 1, "item()*", { "xs:string" }, "XTSE3470", X30_F_NOT_STATIC },
+    { "current-merge-key", 0, "xs:anyAtomicType*", { NULL }, "XTSE3500", X30_F_NOT_STATIC },
+    { "current-output-uri", 0, "xs:anyURI?", { NULL }, NULL, X30_F_NOT_STATIC },
+    { "document", 1, "node()*", { "item()*" }, NULL, X30_F_NOT_STATIC },
+    { "document", 2, "node()*", { "item()*", "node()" }, NULL, X30_F_NOT_STATIC },
+    { "key", 2, "node()*", { "xs:string", "xs:anyAtomicType*" }, NULL, X30_F_NOT_STATIC },
+    { "key", 3, "node()*", { "xs:string", "xs:anyAtomicType*", "node()" }, NULL, X30_F_NOT_STATIC },
+    { "regex-group", 1, "xs:string", { "xs:integer" }, NULL, X30_F_NOT_STATIC },
+    { "snapshot", 0, "item()*", { NULL }, NULL, X30_F_NOT_STATIC },
+    { "snapshot", 1, "item()*", { "item()*" }, NULL, X30_F_NOT_STATIC },
+    { "stream-available", 1, "xs:boolean", { "xs:string?" }, NULL, X30_F_NOT_STATIC },
+    { "unparsed-entity-public-id", 1, "xs:string", { "xs:string" }, NULL, X30_F_NOT_STATIC },
+    { "unparsed-entity-public-id", 2, "xs:string", { "xs:string", "node()" }, NULL, X30_F_NOT_STATIC },
+    { "unparsed-entity-uri", 1, "xs:anyURI", { "xs:string" }, NULL, X30_F_NOT_STATIC },
+    { "unparsed-entity-uri", 2, "xs:anyURI", { "xs:string", "node()" }, NULL, X30_F_NOT_STATIC },
+};
+
+#define X30_NUM_FUNCTIONS (sizeof(x30_functions) / sizeof(x30_functions[0]))
+
+static const struct { const char *name, *value; } x30_properties[] =
+{
+    { "version", "3.0" },
+    { "vendor", "libxmq" },
+    { "vendor-url", "https://libxmq.org" },
+    { "product-name", "libxmq" },
+    { "product-version", "3.0" },
+    { "is-schema-aware", "no" },
+    { "supports-serialization", "yes" },
+    { "supports-backwards-compatibility", "no" },
+    { "supports-namespace-axis", "no" },
+    { "supports-streaming", "no" },
+    { "supports-dynamic-evaluation", "no" },
+    { "supports-higher-order-functions", "yes" },
+    { "xpath-version", "3.1" },
+    { "xsd-version", "1.0" },
+};
+
+#define X30_NUM_PROPERTIES (sizeof(x30_properties) / sizeof(x30_properties[0]))
+
+/** Compile a type of a function once, NULL is item()*. */
+static const Xp3Expr *x30_function_type(Xslt30Compiler *c, size_t index, const char *text)
+{
+    if (c->types[index]) return c->types[index];
+    Xp3Error e;
+    Xp3Expr *t = xp3_compile_type(text, c->plain, &e);
+    if (t) c->types[index] = x30_keep_expr(c, t);
+    return t;
+}
+
+static const Xp3HostFunction *x30_system_function(Xslt30Compiler *c, const char *local, size_t arity)
+{
+    for (size_t i = 0; i < X30_NUM_FUNCTIONS; i++)
+    {
+        const Xslt30SystemFunction *f = &x30_functions[i];
+        if (f->arity != arity || strcmp(f->name, local)) continue;
+        if (c->is_static && f->kind == X30_F_NOT_STATIC) return NULL;
+        if (c->in_pattern && f->pattern_error) c->pattern_error = f->pattern_error;
+        Xp3HostFunction *h = &c->system_functions[i];
+        if (!h->param_types)
+        {
+            const Xp3Expr **params = (const Xp3Expr**)xml_xslt30_alloc(c, 3 * sizeof(Xp3Expr*));
+            for (size_t p = 0; p < f->arity; p++) params[p] = x30_function_type(c, i * 4 + p, f->params[p]);
+            h->id = i;
+            h->param_types = params;
+            h->result_type = x30_function_type(c, i * 4 + 3, f->result);
+        }
+        return h;
+    }
+    return NULL;
+}
+
+/** A lexical QName or Q{uri}local given as a string to a function, with code as the error. */
+static bool x30_runtime_name(Xslt30Compiler *c, const char *s, const char *default_uri, const char *code,
+                             Xslt30Name *name, Xp3Error *error)
+{
+    s = xml_xslt30_trim(c, s);
+    const char *brace = !strncmp(s, "Q{", 2) ? strchr(s, '}') : NULL;
+    const char *colon = brace ? brace : strchr(s, ':');
+    const char *local = colon ? colon + 1 : s;
+    bool ok = xml_xslt30_is_ncname(local, strlen(local)) && (!colon || brace || xml_xslt30_is_ncname(s, (size_t)(colon - s)));
+    name->uri = default_uri;
+    name->local = local;
+    if (ok && brace) name->uri = xml_xslt30_strndup(c, s + 2, (size_t)(brace - s - 2));
+    else if (ok && colon)
+    {
+        name->uri = xml_xslt30_prefix(c->static_st, xml_xslt30_strndup(c, s, (size_t)(colon - s)));
+        ok = name->uri != NULL;
+    }
+    if (name->uri && !*name->uri) name->uri = NULL;
+    if (ok) return true;
+    snprintf(error->code, sizeof(error->code), "%s", code);
+    snprintf(error->message, sizeof(error->message), "\"%.100s\" is not a name with a declared prefix", s);
+    return false;
+}
+
+/** Whether Q{uri}local#arity is a function, or (type) Q{uri}local a type. */
+static bool x30_compiles(Xslt30Compiler *c, Xslt30Name name, const char *before, const char *after, bool type)
+{
+    size_t size = strlen(name.uri ? name.uri : "") + strlen(name.local) + strlen(before) + strlen(after) + 8;
+    char *text = (char*)xml_xslt30_alloc(c, size);
+    snprintf(text, size, "%sQ{%s}%s%s", before, name.uri ? name.uri : "", name.local, after);
+    Xp3Error e;
+    Xp3Expr *x = type ? xp3_compile_type(text, &c->static_st->xpath, &e) : xp3_compile(text, &c->static_st->xpath, &e);
+    xp3_expr_free(x);
+    return x != NULL;
+}
+
+/** The functions of XSLT that only depend on the static context, c->static_st. */
+static const Xp3Value *x30_static_function(Xslt30Compiler *c, int kind, const Xp3Value *const *args, size_t num_args, Xp3Error *error)
+{
+    Xp3Ctx *ctx = c->s->ctx;
+    Xp3Value *out = xp3_value_new(ctx);
+    if (kind == X30_F_AVAILABLE_SYSTEM_PROPERTIES)
+    {
+        size_t size = X30_NUM_PROPERTIES * 120 + 8;
+        char *text = (char*)xml_xslt30_alloc(c, size), *p = text;
+        for (size_t i = 0; i < X30_NUM_PROPERTIES; i++)
+        {
+            p += snprintf(p, size - (size_t)(p - text), "%sfn:QName('%s', 'xsl:%s')", i ? ", " : "", XSLT30_NS, x30_properties[i].name);
+        }
+        Xp3Expr *e = xp3_compile(text, c->plain, error);
+        if (!e) return NULL;
+        const Xp3Value *names = xp3_run(ctx, e, NULL, error);
+        xp3_expr_free(e);
+        return names;
+    }
+    char *arg = xp3_value_string(ctx, args[0], 0, error);
+    if (!arg) return NULL;
+    const char *s = xml_xslt30_strdup(c, arg);
+    free(arg);
+    Xslt30Name name;
+    switch (kind)
+    {
+    case X30_F_SYSTEM_PROPERTY:
+    {
+        if (!x30_runtime_name(c, s, NULL, "XTDE1390", &name, error)) return NULL;
+        const char *value = "";
+        for (size_t i = 0; name.uri && !strcmp(name.uri, XSLT30_NS) && i < X30_NUM_PROPERTIES; i++)
+        {
+            if (!strcmp(x30_properties[i].name, name.local)) value = x30_properties[i].value;
+        }
+        xp3_value_add_string(ctx, out, value);
+        break;
+    }
+    case X30_F_ELEMENT_AVAILABLE:
+        if (!x30_runtime_name(c, s, c->static_st->default_ns, "XTDE1440", &name, error)) return NULL;
+        xp3_value_add_boolean(ctx, out, name.uri && !strcmp(name.uri, XSLT30_NS) && xml_xslt30_find_element(name.local) >= 0 &&
+                              strcmp(name.local, "import-schema"));
+        break;
+    case X30_F_TYPE_AVAILABLE:
+        if (!x30_runtime_name(c, s, c->static_st->xpath.default_element_namespace, "XTDE1428", &name, error)) return NULL;
+        xp3_value_add_boolean(ctx, out, x30_compiles(c, name, "", "", true) || x30_compiles(c, name, "element(*, ", ")", true));
+        break;
+    default:
+    {
+        if (!x30_runtime_name(c, s, X30_FN_NS, "XTDE1400", &name, error)) return NULL;
+        bool found = false;
+        char arity[32];
+        if (num_args > 1)
+        {
+            char *n = xp3_value_string(ctx, args[1], 0, error);
+            if (!n) return NULL;
+            snprintf(arity, sizeof(arity), "#%s", n);
+            free(n);
+            found = arity[1] != '-' && x30_compiles(c, name, "", arity, false);
+        }
+        else
+        {
+            for (int n = 0; n <= 10 && !found; n++)
+            {
+                snprintf(arity, sizeof(arity), "#%d", n);
+                found = x30_compiles(c, name, "", arity, false);
+            }
+        }
+        xp3_value_add_boolean(ctx, out, found);
+        break;
+    }
+    }
+    return out;
+}
+
+// The variables and functions of the expressions /////////////////////////////////////////
+
+/** Whether a is a level around b. */
+static bool x30_is_outer_level(const Xslt30Level *a, const Xslt30Level *b)
+{
+    for (b = b->parent; b; b = b->parent) if (a == b) return true;
+    return false;
+}
+
+/** The static variable with the name that has the highest precedence of those read so far. */
+static Xslt30Declaration *x30_static_variable(Xslt30Compiler *c, Xslt30Name name)
+{
+    Xslt30Declaration *best = NULL;
+    for (Xslt30Declaration *d = c->first; d; d = d->next)
+    {
+        if (!d->component || !xml_xslt30_same_name(d->component->name, name)) continue;
+        if (!best || !x30_is_outer_level(best->level, d->level)) best = d;
+    }
+    return best;
+}
+
+static bool x30_find_variable(void *data, const char *uri, const char *local, size_t *id)
+{
+    Xslt30Compiler *c = (Xslt30Compiler*)data;
+    Xslt30Name name = { uri, local };
+    const Xslt30Component *found = NULL;
+    if (c->is_static)
+    {
+        Xslt30Declaration *d = x30_static_variable(c, name);
+        found = d ? d->component : NULL;
+    }
+    else
+    {
+        for (Xslt30Local *l = c->scope; l; l = l->outer)
+        {
+            if (!xml_xslt30_same_name(l->name, name)) continue;
+            *id = l->slot << 1;
+            return true;
+        }
+    }
+    // A global variable is not in scope in its own declaration.
+    for (size_t i = c->s->num_globals; i > 0; i--)
+    {
+        const Xslt30Component *g = c->s->globals[i-1];
+        if (found ? g != found : c->is_static || g->overridden || g == c->component || !xml_xslt30_same_name(g->name, name)) continue;
+        *id = (i - 1) << 1 | 1;
+        return true;
+    }
+    return false;
+}
+
+static const Xp3HostFunction *x30_find_function(void *data, const char *uri, const char *local, size_t arity)
+{
+    Xslt30Compiler *c = (Xslt30Compiler*)data;
+    if (!uri) return NULL;
+    if (!strcmp(uri, X30_FN_NS)) return x30_system_function(c, local, arity);
+    if (c->is_static) return NULL;
+    Xslt30Name name = { uri, local };
+    for (const Xslt30Component *f = c->s->first; f; f = f->next)
+    {
+        if (f->kind == XSLT30_C_FUNCTION && !f->overridden && f->arity == arity && xml_xslt30_same_name(f->name, name)) return &f->function;
+    }
+    return NULL;
+}
+
+static const Xp3Value *x30_static_value(void *data, size_t id, Xp3Error *error)
+{
+    (void)error;
+    return ((Xslt30Compiler*)data)->s->globals[XSLT30_ID_INDEX(id)]->value;
+}
+
+static const Xp3Value *x30_static_call(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
+                                       const Xp3ContextItem *context, Xp3Error *error)
+{
+    (void)context;
+    return x30_static_function((Xslt30Compiler*)data, x30_functions[id].kind, args, num_args, error);
+}
+
+void xml_xslt30_set_names(Xslt30Compiler *c)
+{
+    c->s->names.data = c;
+    c->s->names.find_variable = x30_find_variable;
+    c->s->names.find_function = x30_find_function;
+    c->host.data = c;
+    c->host.variable = x30_static_value;
+    c->host.call = x30_static_call;
+    c->system_functions = (Xp3HostFunction*)xml_xslt30_alloc(c, X30_NUM_FUNCTIONS * sizeof(Xp3HostFunction));
+    c->plain = (Xp3Settings*)xml_xslt30_alloc(c, sizeof(Xp3Settings));
+    c->types = (const Xp3Expr**)xml_xslt30_alloc(c, X30_NUM_FUNCTIONS * 4 * sizeof(Xp3Expr*));
+}
+
+// Static expressions /////////////////////////////////////////////////////////////////////
+
+static const Xp3Value *x30_run_static(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const Xp3Expr *e)
+{
+    Xp3Error error;
+    c->static_st = st;
+    const Xp3Value *v = xp3_run(c->s->ctx, e, NULL, &error);
+    if (!v) xml_xslt30_raise_error(c, node, &error);
+    return v;
+}
+
+/** The value of a shadow attribute. */
+static const char *x30_shadow_value(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
+{
+    const Xslt30Part *parts;
+    size_t n = xml_xslt30_template(c, node, st, text, &parts);
+    char *value = NULL;
+    size_t len = 0;
+    for (size_t i = 0; i < n; i++)
+    {
+        const Xp3Value *v = parts[i].expr ? x30_run_static(c, node, st, parts[i].expr) : NULL;
+        size_t num = v ? xp3_value_size(v) : 1;
+        for (size_t k = 0; k < num; k++)
+        {
+            Xp3Error error;
+            char *s = v ? xp3_value_string(c->s->ctx, v, k, &error) : strdup(parts[i].text);
+            size_t sn = s ? strlen(s) : 0;
+            char *more = s ? (char*)realloc(value, len + sn + 2) : NULL;
+            if (!more)
+            {
+                free(value);
+                free(s);
+                if (!s && v) xml_xslt30_raise_error(c, node, &error);
+                xml_xslt30_raise(c, node, "XTDE0000", "out of memory");
+            }
+            value = more;
+            if (k) value[len++] = ' ';
+            memcpy(value + len, s, sn + 1);
+            len += sn;
+            free(s);
+        }
+    }
+    const char *r = xml_xslt30_strdup(c, value ? value : "");
+    free(value);
+    return r;
+}
+
+/** Replace the shadow attributes _name of an XSLT element with the attributes name. */
+static void x30_shadow_attributes(Xslt30Compiler *c, XMQNode *node, const Xslt30Static *parent)
+{
+    size_t n = 0;
+    for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+    {
+        if (!xml_node_ns(xml_attr_node(a)) && xml_attr_name(a)[0] == '_' && xml_attr_name(a)[1]) n++;
+    }
+    if (!n) return;
+    const char **names = (const char**)xml_xslt30_alloc(c, n * sizeof(const char*));
+    const char **values = (const char**)xml_xslt30_alloc(c, n * sizeof(const char*));
+    size_t i = 0;
+    for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+    {
+        if (xml_node_ns(xml_attr_node(a)) || xml_attr_name(a)[0] != '_' || !xml_attr_name(a)[1]) continue;
+        names[i] = xml_xslt30_strdup(c, xml_attr_name(a));
+        values[i++] = x30_attr_value(c, a);
+    }
+    for (i = 0; i < n; i++)
+    {
+        xml_node_remove_attr(node, names[i], NULL);
+        xml_node_remove_attr(node, names[i] + 1, NULL);
+    }
+    const Xslt30Static *st = xml_xslt30_static(c, node, parent);
+    for (i = 0; i < n; i++) xml_node_set_attr(node, names[i] + 1, NULL, x30_shadow_value(c, node, st, values[i]));
+}
+
+/** Whether use-when excludes the element. */
+static bool x30_is_excluded(Xslt30Compiler *c, XMQNode *node, const Xslt30Static *st)
+{
+    const char *text = xml_xslt30_dom_attr(c, node, "use-when", xml_xslt30_is_xsl(node) ? NULL : XSLT30_NS);
+    if (!text) return false;
+    // Static expressions do not use the default collation.
+    Xslt30Static *plain = (Xslt30Static*)xml_xslt30_alloc(c, sizeof(Xslt30Static));
+    *plain = *st;
+    plain->xpath.default_collation = NULL;
+    Xp3Expr *e = xml_xslt30_expr(c, node, plain, text, false);
+    Xp3Error error;
+    bool result = false;
+    c->static_st = st;
+    if (!xp3_run_boolean(c->s->ctx, e, NULL, &result, &error)) xml_xslt30_raise_error(c, node, &error);
+    return !result;
+}
+
+/** Evaluate the shadow attributes and use-when of the element. Its static context becomes the
+    user data of the node. Returns false when the element is excluded. */
+static bool x30_prepare(Xslt30Compiler *c, XMQNode *node, const Xslt30Static *parent)
+{
+    if (xml_xslt30_is_xsl(node)) x30_shadow_attributes(c, node, parent);
+    const Xslt30Static *st = xml_xslt30_static(c, node, parent);
+    xml_node_set_user_data(node, (void*)st);
+    return !x30_is_excluded(c, node, st);
+}
+
+static void x30_drop(XMQNode *node)
+{
+    xml_node_unlink(node);
+    xml_node_free(node);
+}
+
+static void x30_prepare_children(Xslt30Compiler *c, XMQNode *node, int depth)
+{
+    if (depth > X30_MAX_DEPTH) xml_xslt30_raise(c, node, "XTDE0000", "the elements of the stylesheet are nested too deep");
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(node);
+    XMQNode *next;
+    for (XMQNode *n = xml_node_first_child(node); n; n = next)
+    {
+        next = xml_node_next(n);
+        if (xml_node_kind(n) != XML_DOM_ELEMENT) continue;
+        if (x30_prepare(c, n, st)) x30_prepare_children(c, n, depth + 1);
+        else x30_drop(n);
+    }
+}
+
+// Whitespace /////////////////////////////////////////////////////////////////////////////
+
+static bool x30_is_one_of(const XMQNode *node, const char *const *names)
+{
+    for (; node && *names; names++) if (xml_xslt30_is_element(node, *names)) return true;
+    return false;
+}
+
+/** Remove the comments and processing instructions and the whitespace text nodes that are not
+    part of the stylesheet, and merge the text nodes. */
+static void x30_strip(Xslt30Compiler *c, XMQNode *node, bool preserve, int depth)
+{
+    static const char *const never[] =
+    {
+        "accumulator", "analyze-string", "apply-imports", "apply-templates", "attribute-set", "call-template", "character-map",
+        "choose", "evaluate", "fork", "merge", "merge-source", "mode", "next-iteration", "next-match", "override", "package",
+        "stylesheet", "transform", "use-package", NULL
+    };
+    static const char *const before[] = { "param", "sort", "context-item", "on-completion", NULL };
+
+    if (depth > X30_MAX_DEPTH) xml_xslt30_raise(c, node, "XTDE0000", "the elements of the stylesheet are nested too deep");
+    if (xml_node_kind(node) == XML_DOM_ELEMENT)
+    {
+        const char *space = xml_xslt30_dom_attr(c, node, "space", X30_XML_NS);
+        if (space && !strcmp(space, "preserve")) preserve = true;
+        if (space && !strcmp(space, "default")) preserve = false;
+    }
+    XMQNode *next;
+    for (XMQNode *n = xml_node_first_child(node); n; n = next)
+    {
+        next = xml_node_next(n);
+        if (xml_node_kind(n) == XML_DOM_ELEMENT) continue;
+        XMQNode *prev = xml_node_prev(n);
+        bool merge = x30_is_text(n) && prev && x30_is_text(prev);
+        if (x30_is_text(n) && !merge) continue;
+        if (merge) xml_node_append_content(prev, xml_node_content(n), strlen(xml_node_content(n)));
+        x30_drop(n);
+    }
+    bool is_text = xml_xslt30_is_element(node, "text");
+    bool is_never = x30_is_one_of(node, never);
+    for (XMQNode *n = xml_node_first_child(node); n; n = next)
+    {
+        next = xml_node_next(n);
+        if (xml_node_kind(n) == XML_DOM_ELEMENT)
+        {
+            x30_strip(c, n, preserve, depth + 1);
+            continue;
+        }
+        const char *text = xml_node_content(n);
+        if (!text || !*text) x30_drop(n);
+        else if (!is_text && x30_is_blank(text) &&
+                 (!preserve || is_never || x30_is_one_of(next, before) || xml_xslt30_is_element(xml_node_prev(n), "catch"))) x30_drop(n);
+    }
+}
+
+// Static variables ///////////////////////////////////////////////////////////////////////
+
+/** Whether two values have the same items. */
+static bool x30_identical(Xslt30Compiler *c, const Xp3Value *a, const Xp3Value *b)
+{
+    if (xp3_value_size(a) != xp3_value_size(b)) return false;
+    for (size_t i = 0; i < xp3_value_size(a); i++)
+    {
+        if (strcmp(xp3_value_type(a, i), xp3_value_type(b, i)) || xp3_value_node(a, i) != xp3_value_node(b, i)) return false;
+        if (xp3_value_node(a, i)) continue;
+        char *s = xp3_value_string(c->s->ctx, a, i, NULL), *t = xp3_value_string(c->s->ctx, b, i, NULL);
+        bool same = s && t && !strcmp(s, t);
+        free(s);
+        free(t);
+        if (!same) return false;
+    }
+    return true;
+}
+
+static const Xslt30StaticParam *x30_find_param(Xslt30Compiler *c, Xslt30Name name)
+{
+    for (size_t i = 0; i < c->settings->num_static_params; i++)
+    {
+        const Xslt30StaticParam *p = &c->settings->static_params[i];
+        Xslt30Name n = { p->uri && *p->uri ? p->uri : NULL, p->local };
+        if (xml_xslt30_same_name(n, name)) return p;
+    }
+    return NULL;
+}
+
+void xml_xslt30_add_global(Xslt30Compiler *c, Xslt30Component *g)
+{
+    Xslt30Stylesheet *s = c->s;
+    if (s->num_globals == s->cap_globals)
+    {
+        size_t cap = s->cap_globals ? 2 * s->cap_globals : 32;
+        Xslt30Component **all = (Xslt30Component**)xml_xslt30_alloc(c, cap * sizeof(Xslt30Component*));
+        if (s->num_globals) memcpy(all, s->globals, s->num_globals * sizeof(Xslt30Component*));
+        s->globals = all;
+        s->cap_globals = cap;
+    }
+    s->globals[s->num_globals++] = g;
+}
+
+/** Evaluate a static variable or parameter. */
+static void x30_static_declaration(Xslt30Compiler *c, Xslt30Declaration *d)
+{
+    XMQNode *node = d->node;
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(node);
+    bool is_param = xml_xslt30_is_element(node, "param");
+    const char *name = xml_xslt30_dom_attr(c, node, "name", NULL);
+    const char *select = xml_xslt30_dom_attr(c, node, "select", NULL);
+    const char *as = xml_xslt30_dom_attr(c, node, "as", NULL);
+    const char *required = xml_xslt30_dom_attr(c, node, "required", NULL);
+    const char *visibility = xml_xslt30_dom_attr(c, node, "visibility", NULL);
+    if (!name) xml_xslt30_raise(c, node, "XTSE0010", "xsl:%s must have the attribute name", xml_node_name(node));
+    Xslt30Component *v = (Xslt30Component*)xml_xslt30_alloc(c, sizeof(Xslt30Component));
+    v->kind = XSLT30_C_VARIABLE;
+    v->name = xml_xslt30_name(c, node, st, name);
+    v->node = node;
+    if (xml_node_first_child(node)) xml_xslt30_raise(c, node, select ? "XTSE0620" : "XTSE0010", "the static variable $%s must be empty", name);
+    if (!is_param && !select) xml_xslt30_raise(c, node, "XTSE0010", "the static variable $%s must have the attribute select", name);
+    if (!is_param && visibility && strcmp(xml_xslt30_trim(c, visibility), "private"))
+    {
+        xml_xslt30_raise(c, node, "XTSE0020", "the visibility of the static variable $%s must be private", name);
+    }
+    bool is_required = is_param && required && xml_xslt30_bool(xml_xslt30_trim(c, required)) == 1;
+    if (is_required && select) xml_xslt30_raise(c, node, "XTSE0010", "the required parameter $%s must not have the attribute select", name);
+
+    const Xslt30StaticParam *param = is_param ? x30_find_param(c, v->name) : NULL;
+    const Xp3Value *value;
+    if (param) value = x30_run_static(c, node, st, xml_xslt30_expr(c, node, st, param->select, false));
+    else if (is_required) xml_xslt30_raise(c, node, "XTDE0050", "the static parameter $%s must have a value", name);
+    else if (select) value = x30_run_static(c, node, st, xml_xslt30_expr(c, node, st, select, false));
+    else
+    {
+        // An empty sequence with a type, else an empty string.
+        Xp3Value *empty = xp3_value_new(c->s->ctx);
+        if (empty && !as) xp3_value_add_string(c->s->ctx, empty, "");
+        value = empty;
+    }
+    Xp3Error error;
+    if (value && as)
+    {
+        c->is_static = true;
+        value = xp3_value_convert(c->s->ctx, value, xml_xslt30_expr(c, node, st, as, true), "value of the variable", &error);
+        if (!value)
+        {
+            // A parameter without a value whose type does not allow that is implicitly required.
+            const char *code = param ? "XTTE0590" : select ? "XTTE0570" : "XTDE0700";
+            if (!strcmp(error.code, "XPTY0004")) snprintf(error.code, sizeof(error.code), "%s", code);
+            xml_xslt30_raise_error(c, node, &error);
+        }
+    }
+    if (!value) xml_xslt30_raise(c, node, "XTDE0000", "out of memory");
+    v->value = value;
+
+    Xslt30Declaration *before = x30_static_variable(c, v->name);
+    if (before && before->level != d->level && !x30_is_outer_level(before->level, d->level))
+    {
+        // The earlier one has a lower precedence.
+        if (xml_xslt30_is_element(before->node, "param") != is_param || !x30_identical(c, before->component->value, value))
+        {
+            xml_xslt30_raise(c, node, "XTSE3450", "the static variable $%s had another value in an imported module", name);
+        }
+    }
+    d->component = v;
+    xml_xslt30_add_global(c, v);
+}
+
+// Modules ////////////////////////////////////////////////////////////////////////////////
+
+/** The uri of the module made absolute, a path becomes a file: uri. */
+static const char *x30_absolute_uri(Xslt30Compiler *c, const char *url)
+{
+    size_t scheme = strcspn(url, ":/?#");
+    if (url[scheme] == ':' && scheme > 0) return url;
+    char cwd[4096];
+    if (*url == '/') cwd[0] = 0;
+    else if (!getcwd(cwd, sizeof(cwd))) return url;
+    size_t n = strlen(cwd) + strlen(url) + 2;
+    char *path = (char*)xml_xslt30_alloc(c, n);
+    snprintf(path, n, "%s%s%s", cwd, *url == '/' ? "" : "/", url);
+    char *escaped = xml_uri_escape_str(path, "/:@!$&'()*+,;=-._~");
+    if (!escaped) return url;
+    n = strlen(escaped) + 8;
+    char *uri = (char*)xml_xslt30_alloc(c, n);
+    snprintf(uri, n, "file://%s", escaped);
+    free(escaped);
+    return xml_xslt30_resolve(c, NULL, uri, NULL);
+}
+
+/** Read a whole file, NUL terminated. */
+static char *x30_read_file(const char *file, size_t *len)
+{
+    FILE *f = fopen(file, "rb");
+    if (!f) return NULL;
+    size_t n = 0, cap = 65536;
+    char *buf = (char*)malloc(cap + 1);
+    while (buf)
+    {
+        size_t got = fread(buf + n, 1, cap - n, f);
+        n += got;
+        if (got == 0) break;
+        if (n < cap) continue;
+        cap *= 2;
+        char *more = (char*)realloc(buf, cap + 1);
+        if (!more) free(buf);
+        buf = more;
+    }
+    fclose(f);
+    if (!buf) return NULL;
+    buf[n] = 0;
+    *len = n;
+    return buf;
+}
+
+/** Read a local file, xml or xmq. A file that begins with < is xml, also when its outermost
+    element is html. */
+static XmlDom *x30_load_file(const char *uri, char *message, size_t size)
+{
+    snprintf(message, size, "it is not a file");
+    if (strncmp(uri, "file:", 5)) return NULL;
+    const char *path = uri + 5;
+    if (!strncmp(path, "//localhost/", 12)) path += 11;
+    else if (!strncmp(path, "///", 3)) path += 2;
+    char *file = xml_uri_unescape_string(path, -1, NULL);
+    size_t len = 0;
+    char *buf = file ? x30_read_file(file, &len) : NULL;
+    free(file);
+    snprintf(message, size, "there is no such file");
+    if (!buf) return NULL;
+    XmlDom *dom = NULL;
+    const char *p = buf;
+    if (!strncmp(p, "\xef\xbb\xbf", 3)) p += 3;
+    while (x30_is_space(*p)) p++;
+    // The bytes fe and ff begin a file in UTF-16, which is xml too.
+    if (*p == '<' || (unsigned char)*p >= 0xfe)
+    {
+        XmlParseSettings ps;
+        XmlParseError pe;
+        xml_parse_settings_default(&ps);
+        memset(&pe, 0, sizeof(pe));
+        dom = xml_parse_buffer(buf, buf + len, &ps, &pe);
+        if (!dom) snprintf(message, size, "%s", pe.short_message ? pe.short_message : "it is not xml");
+        xml_parse_error_free(&pe);
+    }
+    else
+    {
+        XMQDoc *doc = NULL;
+        if (xmqNewDoc(&doc) == XMQ_OK)
+        {
+            if (xmqParseBufferWithType(doc, buf, buf + len, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) == XMQ_OK)
+            {
+                dom = xmq_get_dom(doc);
+                xmq_set_dom(doc, NULL);
+            }
+            else snprintf(message, size, "%s", xmqDocError(doc) ? xmqDocError(doc) : "it is not xmq");
+            xmqFreeDoc(doc);
+        }
+    }
+    free(buf);
+    return dom;
+}
+
+/** Keep the document with the stylesheet, and prepare it. */
+static void x30_own_dom(Xslt30Compiler *c, XmlDom *dom, const char *uri)
+{
+    XmlDom **doms = (XmlDom**)realloc(c->s->doms, (c->s->num_doms + 1) * sizeof(XmlDom*));
+    if (!doms)
+    {
+        xml_dom_free(dom);
+        xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+    }
+    c->s->doms = doms;
+    doms[c->s->num_doms++] = dom;
+    xml_dom_set_url(dom, uri);
+    XmlParseSettings ps;
+    xml_parse_settings_default(&ps);
+    XmlParseError pe;
+    memset(&pe, 0, sizeof(pe));
+    bool ok = xml_expand_entities(dom, NULL, NULL, 1 << 20, &ps, &pe);
+    xml_parse_error_free(&pe);
+    if (!ok) xml_xslt30_raise(c, xml_dom_root_element(dom), "XTSE0165", "the entities of %s cannot be expanded", uri);
+    x30_strip(c, xml_dom_document(dom), false, 0);
+}
+
+static XMQNode *x30_find_id(Xslt30Compiler *c, XMQNode *node, const char *id)
+{
+    const char *v = xml_xslt30_dom_attr(c, node, "id", X30_XML_NS);
+    if (!v) v = xml_xslt30_dom_attr(c, node, "id", NULL);
+    if (v && !strcmp(xml_xslt30_trim(c, v), id)) return node;
+    for (XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n))
+    {
+        XMQNode *found = xml_node_kind(n) == XML_DOM_ELEMENT ? x30_find_id(c, n, id) : NULL;
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module *module, Xslt30Level *level, int depth);
+
+/** Follow the xsl:include or xsl:import. */
+static void x30_follow(Xslt30Compiler *c, XMQNode *node, const Xslt30Module *module, Xslt30Level *level, int depth)
+{
+    bool is_import = xml_xslt30_is_element(node, "import");
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(node);
+    const char *href = xml_xslt30_dom_attr(c, node, "href", NULL);
+    if (!href) xml_xslt30_raise(c, node, "XTSE0010", "xsl:%s must have the attribute href", xml_node_name(node));
+    if (xml_node_first_child(node)) xml_xslt30_raise(c, node, "XTSE0260", "xsl:%s must be empty", xml_node_name(node));
+    const char *uri = xml_xslt30_resolve(c, node, xml_xslt30_trim(c, href), st->xpath.base_uri);
+    for (const Xslt30Module *m = module; m; m = m->parent)
+    {
+        if (!strcmp(m->uri, uri)) xml_xslt30_raise(c, node, is_import ? "XTSE0210" : "XTSE0180", "the module %s %ss itself", uri, xml_node_name(node));
+    }
+    if (depth > X30_MAX_MODULES) xml_xslt30_raise(c, node, "XTSE0165", "the modules are nested too deep");
+    const char *hash = strchr(uri, '#');
+    const char *file = hash ? xml_xslt30_strndup(c, uri, (size_t)(hash - uri)) : uri;
+    char message[256] = "it cannot be read";
+    XmlDom *dom = c->settings->loader ? c->settings->loader(c->settings->loader_user_data, file)
+                                      : x30_load_file(file, message, sizeof(message));
+    if (!dom) xml_xslt30_raise(c, node, "XTSE0165", "the module %s cannot be read: %s", file, message);
+    x30_own_dom(c, dom, file);
+    XMQNode *root = xml_dom_root_element(dom);
+    if (root && hash && hash[1]) root = x30_find_id(c, root, hash + 1);
+    if (!root) xml_xslt30_raise(c, node, "XTSE0165", "there is no stylesheet %s", uri);
+    Xslt30Module *m = (Xslt30Module*)xml_xslt30_alloc(c, sizeof(Xslt30Module));
+    m->uri = uri;
+    m->parent = module;
+    if (!is_import)
+    {
+        x30_read_module(c, root, m, level, depth + 1);
+        return;
+    }
+    Xslt30Level *l = (Xslt30Level*)xml_xslt30_alloc(c, sizeof(Xslt30Level));
+    l->parent = level;
+    l->first_precedence = c->last_precedence + 1;
+    x30_read_module(c, root, m, l, depth + 1);
+    l->precedence = ++c->last_precedence;
+}
+
+static Xslt30Declaration *x30_declare(Xslt30Compiler *c, XMQNode *node, const Xslt30Level *level, bool is_root)
+{
+    Xslt30Declaration *d = (Xslt30Declaration*)xml_xslt30_alloc(c, sizeof(Xslt30Declaration));
+    d->node = node;
+    d->level = level;
+    d->is_root = is_root;
+    return d;
+}
+
+static void x30_add_declaration(Xslt30Compiler *c, Xslt30Declaration *d)
+{
+    if (c->last) c->last->next = d;
+    else c->first = d;
+    c->last = d;
+}
+
+static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module *module, Xslt30Level *level, int depth)
+{
+    bool is_package = xml_xslt30_is_element(root, "package");
+    bool is_included = module->parent != NULL;
+    if (!xml_xslt30_is_element(root, "stylesheet") && !xml_xslt30_is_element(root, "transform") && !is_package)
+    {
+        if (xml_xslt30_is_xsl(root) || !xml_node_get_attr(root, "version", XSLT30_NS))
+        {
+            xml_xslt30_raise(c, root, is_included && !xml_xslt30_is_xsl(root) ? "XTSE0165" : "XTSE0150",
+                             "%s is not a stylesheet and has no attribute xsl:version", xml_node_name(root));
+        }
+        // A simplified stylesheet, the element is the content of a template with match="/".
+        if (!x30_prepare(c, root, NULL)) return;
+        x30_prepare_children(c, root, 1);
+        x30_add_declaration(c, x30_declare(c, root, level, true));
+        return;
+    }
+    if (is_package && is_included) xml_xslt30_raise(c, root, "XTSE0165", "a package cannot be included or imported");
+    bool is_empty = !x30_prepare(c, root, NULL);
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(root);
+    if (!is_included)
+    {
+        const char *declared = is_package ? xml_xslt30_dom_attr(c, root, "declared-modes", NULL) : NULL;
+        c->is_package = is_package;
+        c->declared_modes = is_package && (!declared || xml_xslt30_bool(xml_xslt30_trim(c, declared)) != 0);
+        c->s->default_mode = st->default_mode;
+    }
+    // The declaration of the root element is for the check of its attributes.
+    x30_add_declaration(c, x30_declare(c, root, level, true));
+    if (is_empty) return;
+    XMQNode *next;
+    for (XMQNode *n = xml_node_first_child(root); n; n = next)
+    {
+        next = xml_node_next(n);
+        if (xml_node_kind(n) != XML_DOM_ELEMENT)
+        {
+            xml_xslt30_raise(c, root, "XTSE0120", "xsl:%s must not have text in it", xml_node_name(root));
+        }
+        if (!xml_node_ns_uri(n) || !*xml_node_ns_uri(n))
+        {
+            if (!x30_prepare(c, n, st)) continue;
+            xml_xslt30_raise(c, n, "XTSE0130", "the top level element %s must have a namespace", xml_node_name(n));
+        }
+        // A declaration of a later version is ignored.
+        if (xml_xslt30_is_xsl(n) && xml_xslt30_find_element(xml_node_name(n)) < 0 && xml_xslt30_static(c, n, st)->version > 3.0) continue;
+        if (!x30_prepare(c, n, st))
+        {
+            x30_drop(n);
+            continue;
+        }
+        // Other namespaces are user defined data.
+        if (!xml_xslt30_is_xsl(n)) continue;
+        x30_prepare_children(c, n, 2);
+        if (xml_xslt30_is_element(n, "use-package")) xml_xslt30_raise(c, n, "", "xsl:use-package");
+        Xslt30Declaration *d = x30_declare(c, n, level, false);
+        if (xml_xslt30_is_element(n, "variable") || xml_xslt30_is_element(n, "param"))
+        {
+            const char *is_static = xml_xslt30_dom_attr(c, n, "static", NULL);
+            if (is_static && xml_xslt30_bool(xml_xslt30_trim(c, is_static)) == 1) x30_static_declaration(c, d);
+        }
+        x30_add_declaration(c, d);
+        if (xml_xslt30_is_element(n, "include") || xml_xslt30_is_element(n, "import")) x30_follow(c, n, module, level, depth);
+    }
+}
+
+void xml_xslt30_read_modules(Xslt30Compiler *c, XmlDom *dom)
+{
+    // The document is changed, so make a copy.
+    XmlDom *copy = xml_dom_new();
+    if (!copy) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+    const char *url = xml_dom_url(dom);
+    // The entities are declared in the dtd, which is a child of the document.
+    for (XMQNode *n = xml_node_first_child(xml_dom_document(dom)); n; n = xml_node_next(n))
+    {
+        XMQNode *m = xml_node_copy(copy, n, true);
+        if (m) xml_node_append_child(xml_dom_document(copy), m);
+    }
+    for (XMQNode *n = xml_node_first_child(xml_dom_document(copy)); n; n = xml_node_next(n))
+    {
+        if (xml_node_kind(n) == XML_DOM_ELEMENT) xml_node_reconcile_ns(n);
+    }
+    const char *uri = x30_absolute_uri(c, url && *url ? url : "stylesheet");
+    const char *hash = strchr(uri, '#');
+    x30_own_dom(c, copy, hash ? xml_xslt30_strndup(c, uri, (size_t)(hash - uri)) : uri);
+    XMQNode *root = xml_dom_root_element(copy);
+    if (root && hash && hash[1]) root = x30_find_id(c, root, hash + 1);
+    if (!root) xml_xslt30_raise(c, NULL, "XTSE0165", "there is no stylesheet %s", uri);
+
+    Xslt30Module *module = (Xslt30Module*)xml_xslt30_alloc(c, sizeof(Xslt30Module));
+    module->uri = uri;
+    Xslt30Level *level = (Xslt30Level*)xml_xslt30_alloc(c, sizeof(Xslt30Level));
+    level->first_precedence = 1;
+    c->is_static = true;
+    x30_read_module(c, root, module, level, 0);
+    c->is_static = false;
+    level->precedence = ++c->last_precedence;
+}
+
+#endif // XML_XSLT30_MODULE_MODULE
 
 // PART C XML_XSLT30_COMPILE_C ////////////////////////////////////////
 
+#ifdef XML_XSLT30_COMPILE_MODULE
+
+#include<stdint.h>
+#include<stdio.h>
+#include<stdlib.h>
+#include<string.h>
+
+const Xslt30Attr *xml_xslt30_attr(const Xslt30Instr *i, const char *name)
+{
+    for (const Xslt30Attr *a = i->attrs; a; a = a->next) if (!a->qname.local && !strcmp(a->name, name)) return a;
+    return NULL;
+}
+
+static bool x30_has_name(const Xslt30Attr *a, Xslt30Name name)
+{
+    for (size_t n = 0; a && n < a->num_names; n++) if (xml_xslt30_same_name(a->names[n], name)) return true;
+    return false;
+}
+
+static bool x30_word_is(const Xslt30Instr *i, const char *name, int word)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(i, name);
+    return a && !a->parts && a->word == word;
+}
+
+// Attributes /////////////////////////////////////////////////////////////////////////////
+
+/** The number of the word in a list separated by |, or -1. */
+static int x30_find_word(const char *words, size_t len, const char *s)
+{
+    size_t n = strlen(s), start = 0;
+    int num = 0;
+    for (size_t i = 0; i <= len; i++)
+    {
+        if (i < len && words[i] != '|') continue;
+        if (i - start == n && !strncmp(words + start, s, n)) return num;
+        start = i + 1;
+        num++;
+    }
+    return -1;
+}
+
+static void x30_bad_value(Xslt30Compiler *c, const XMQNode *node, const char *name, const char *value, const char *expected)
+{
+    xml_xslt30_raise(c, node, "XTSE0020", "the attribute %s=\"%.100s\" must be %s", name, value, expected);
+}
+
+/** The name of a NameTest, the uri or local that can be anything is *. An unprefixed name has the
+    default namespace for elements when there is one. */
+static Xslt30Name x30_name_test(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *t, bool is_element)
+{
+    Xslt30Name n = { "*", "*" };
+    size_t len = strlen(t);
+    if (!strcmp(t, "*")) return n;
+    if (!strncmp(t, "*:", 2))
+    {
+        n.local = xml_xslt30_name(c, node, st, t + 2).local;
+        return n;
+    }
+    bool any = t[len-1] == '*' && len > 1 && (t[len-2] == ':' || t[len-2] == '}');
+    if (any)
+    {
+        // Read prefix:x or Q{uri}x.
+        char *s = (char*)xml_xslt30_strdup(c, t);
+        s[len-1] = 'x';
+        n.uri = xml_xslt30_name(c, node, st, s).uri;
+        return n;
+    }
+    n = xml_xslt30_name(c, node, st, t);
+    if (!n.uri && is_element && strncmp(t, "Q{", 2)) n.uri = st->xpath.default_element_namespace;
+    if (n.uri && !*n.uri) n.uri = NULL;
+    return n;
+}
+
+/** Whether s is digits separated by dots and then a - and a name. */
+static bool x30_is_version(Xslt30Compiler *c, const char *s)
+{
+    for (;;)
+    {
+        size_t n = strspn(s, "0123456789");
+        if (!n) return false;
+        s += n;
+        if (*s != '.') break;
+        s++;
+    }
+    if (!*s) return true;
+    if (*s != '-' || !s[1]) return false;
+    // After the - a name that can begin with a digit or a dot.
+    size_t n = strlen(s) + 1;
+    char *name = (char*)xml_xslt30_alloc(c, n + 1);
+    snprintf(name, n + 1, "x%s", s + 1);
+    return xml_xslt30_is_ncname(name, strlen(name));
+}
+
+static bool x30_is_language(const char *s)
+{
+    for (size_t part = 0; ; part++)
+    {
+        size_t n = strspn(s, part ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        if (n < 1 || n > 8) return false;
+        s += n;
+        if (!*s) return true;
+        if (*s++ != '-') return false;
+    }
+}
+
+static bool x30_is_integer(const char *s)
+{
+    if (*s == '-' || *s == '+') s++;
+    return *s && !s[strspn(s, "0123456789")];
+}
+
+/** The names of a list, for a mode also the words that begin with #. */
+static void x30_names(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, Xslt30Attr *a)
+{
+    const char *p = a->text, *t;
+    size_t max = 0;
+    while (xml_xslt30_token(c, &p)) max++;
+    Xslt30Name *names = (Xslt30Name*)xml_xslt30_alloc(c, (max + 1) * sizeof(Xslt30Name));
+    p = a->text;
+    while ((t = xml_xslt30_token(c, &p)))
+    {
+        Xslt30Name n = { NULL, t };
+        if (a->kind == XSLT30_V_MODE || a->kind == XSLT30_V_MODES)
+        {
+            const char *code = a->kind == XSLT30_V_MODE ? "XTSE0020" : "XTSE0550";
+            if (!strcmp(t, "#default")) n = st->default_mode;
+            else if (!strcmp(t, "#all") ? a->kind == XSLT30_V_MODE : !strcmp(t, "#current") ? a->kind == XSLT30_V_MODES
+                     : *t == '#' && strcmp(t, "#unnamed"))
+            {
+                xml_xslt30_raise(c, node, code, "the mode %s is not allowed here", t);
+            }
+            else if (*t != '#')
+            {
+                c->name_code = code;
+                n = xml_xslt30_name(c, node, st, t);
+            }
+            if (a->kind == XSLT30_V_MODES && !strcmp(t, "#all") && max > 1) xml_xslt30_raise(c, node, code, "the mode #all must be alone");
+            for (size_t i = 0; i < a->num_names; i++)
+            {
+                if (xml_xslt30_same_name(names[i], n)) xml_xslt30_raise(c, node, code, "the mode %s is there twice", t);
+            }
+        }
+        else if (a->kind == XSLT30_V_ACCUMULATORS)
+        {
+            c->name_code = "XTSE3300";
+            if (strcmp(t, "#all")) n = xml_xslt30_name(c, node, st, t);
+            else if (max > 1) xml_xslt30_raise(c, node, "XTSE3300", "#all must be alone in use-accumulators");
+            for (size_t i = 0; i < a->num_names; i++)
+            {
+                if (xml_xslt30_same_name(names[i], n)) xml_xslt30_raise(c, node, "XTSE3300", "the accumulator %s is there twice", t);
+            }
+        }
+        else if (a->kind == XSLT30_V_NAMETESTS) n = x30_name_test(c, node, st, t, strcmp(a->name, "errors") != 0);
+        else if (*t == '#' && !strcmp(t, "#default"))
+        {
+            // For cdata-section-elements and the like, an unprefixed name there has the default namespace.
+            n.uri = st->default_ns;
+        }
+        else
+        {
+            if (!strcmp(a->name, "use-attribute-sets")) c->name_code = "XTSE0710";
+            n = xml_xslt30_name(c, node, st, t);
+            if (!n.uri && strncmp(t, "Q{", 2) && (!strcmp(a->name, "cdata-section-elements") || !strcmp(a->name, "suppress-indentation")))
+            {
+                n.uri = st->default_ns;
+            }
+        }
+        names[a->num_names++] = n;
+        c->name_code = NULL;
+    }
+    if (!max && a->kind == XSLT30_V_MODES) xml_xslt30_raise(c, node, "XTSE0550", "the attribute mode has no names");
+    if (max != 1 && (a->kind == XSLT30_V_MODE || a->kind == XSLT30_V_QNAME)) x30_bad_value(c, node, a->name, a->text, "a name");
+    a->names = names;
+}
+
+static void x30_method(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, Xslt30Attr *a)
+{
+    static const char words[] = "xml|html|xhtml|text|json|adaptive";
+    a->word = x30_find_word(words, sizeof(words) - 1, a->text);
+    if (a->word >= 0) return;
+    if (!strchr(a->text, ':') && strncmp(a->text, "Q{", 2)) xml_xslt30_raise(c, node, "XTSE1570", "there is no output method \"%s\"", a->text);
+    Xslt30Name *n = (Xslt30Name*)xml_xslt30_alloc(c, sizeof(Xslt30Name));
+    c->name_code = "XTSE1570";
+    *n = xml_xslt30_name(c, node, st, a->text);
+    c->name_code = NULL;
+    if (!n->uri) xml_xslt30_raise(c, node, "XTSE1570", "there is no output method \"%s\"", a->text);
+    a->names = n;
+    a->num_names = 1;
+}
+
+/** The pattern is parsed as an expression, the rules that only patterns have are not checked. */
+static Xp3Expr *x30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
+{
+    Xp3Error error;
+    c->in_pattern = true;
+    c->pattern_error = NULL;
+    Xp3Expr *e = xp3_compile(text, &st->xpath, &error);
+    c->in_pattern = false;
+    xp3_expr_free(e);
+    if (c->pattern_error) xml_xslt30_raise(c, node, c->pattern_error, "the function cannot be called in the pattern \"%.200s\"", text);
+    if (!e && !strcmp(error.code, "XPST0003")) xml_xslt30_raise(c, node, "XTSE0340", "%s in the pattern \"%.200s\"", error.message, text);
+    return xml_xslt30_expr(c, node, st, text, false);
+}
+
+static bool x30_is_one_char(const char *s)
+{
+    if (!*s) return false;
+    for (s++; ((unsigned char)*s & 0xc0) == 0x80; s++);
+    return !*s;
+}
+
+/** Compile the value of an attribute. */
+static void x30_value(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const Xslt30AttrType *type, Xslt30Attr *a)
+{
+    a->word = -1;
+    if (type->is_template)
+    {
+        size_t n = xml_xslt30_template(c, node, st, a->text, &a->parts);
+        bool fixed = n == 0 || (n == 1 && !a->parts[0].expr);
+        if (!fixed)
+        {
+            a->num_parts = n;
+            return;
+        }
+        a->text = n ? a->parts[0].text : "";
+        a->parts = NULL;
+        // An invalid name here is a dynamic error, XTDE0820 and others.
+        if (a->kind == XSLT30_V_QNAME || a->kind == XSLT30_V_QNAMES || a->kind == XSLT30_V_METHOD) return;
+    }
+    Xslt30ValueKind k = a->kind;
+    bool keep = k == XSLT30_V_STRING || k == XSLT30_V_CHAR || k == XSLT30_V_EXPR || k == XSLT30_V_PATTERN;
+    if (!keep) a->text = xml_xslt30_trim(c, a->text);
+    const char *s = a->text, *p = s, *t;
+    switch (k)
+    {
+    case XSLT30_V_STRING: case XSLT30_V_URI: case XSLT30_V_TOKENS:
+        break;
+    case XSLT30_V_WORD:
+        a->word = x30_find_word(type->words, type->words_len, s);
+        if (a->word < 0)
+        {
+            char words[200];
+            snprintf(words, sizeof(words), "one of %.*s", (int)type->words_len, type->words);
+            x30_bad_value(c, node, a->name, s, words);
+        }
+        break;
+    case XSLT30_V_BOOL: case XSLT30_V_MAYBE: case XSLT30_V_BOOLOMIT: case XSLT30_V_TYPED:
+        a->word = xml_xslt30_bool(s);
+        if (k == XSLT30_V_MAYBE && !strcmp(s, "maybe")) a->word = 2;
+        if (k == XSLT30_V_BOOLOMIT && !strcmp(s, "omit")) a->word = 2;
+        if (k == XSLT30_V_TYPED && !strcmp(s, "strict")) a->word = 2;
+        if (k == XSLT30_V_TYPED && !strcmp(s, "lax")) a->word = 3;
+        if (k == XSLT30_V_TYPED && !strcmp(s, "unspecified")) a->word = 4;
+        if (a->word < 0) x30_bad_value(c, node, a->name, s, "yes or no");
+        if (k == XSLT30_V_TYPED && (a->word == 1 || a->word == 2)) xml_xslt30_raise(c, node, "XTSE1660", "typed=\"%s\" needs a schema aware processor", s);
+        break;
+    case XSLT30_V_EXPR:
+        a->expr = xml_xslt30_expr(c, node, st, s, false);
+        break;
+    case XSLT30_V_PATTERN:
+    {
+        // The pattern of xsl:accumulator-rule does not see $value.
+        Xslt30Local *scope = c->scope;
+        if (xml_xslt30_is_element(node, "accumulator-rule")) c->scope = NULL;
+        a->expr = x30_pattern(c, node, st, s);
+        c->scope = scope;
+        break;
+    }
+    case XSLT30_V_TYPE: case XSLT30_V_ITEMTYPE:
+        a->expr = xml_xslt30_expr(c, node, st, s, true);
+        if (k == XSLT30_V_ITEMTYPE && *s && strchr("?*+", s[strlen(s)-1])) x30_bad_value(c, node, a->name, s, "an item type");
+        break;
+    case XSLT30_V_INTEGERS:
+        while ((t = xml_xslt30_token(c, &p))) if (!x30_is_integer(t)) x30_bad_value(c, node, a->name, s, "integers");
+        break;
+    case XSLT30_V_LANGUAGE:
+        if (*s && !x30_is_language(s)) x30_bad_value(c, node, a->name, s, "a language code");
+        break;
+    case XSLT30_V_VERSION:
+        if (!x30_is_version(c, s)) x30_bad_value(c, node, a->name, s, "numbers with dots between and perhaps -name after them");
+        break;
+    case XSLT30_V_NAMETESTS: case XSLT30_V_ACCUMULATORS:
+    case XSLT30_V_QNAME: case XSLT30_V_QNAMES: case XSLT30_V_MODE: case XSLT30_V_MODES:
+        x30_names(c, node, st, a);
+        break;
+    case XSLT30_V_NCNAME:
+        if (strchr(s, ':') || !strncmp(s, "Q{", 2)) x30_bad_value(c, node, a->name, s, "a name without a prefix");
+        xml_xslt30_name(c, node, st, s);
+        break;
+    case XSLT30_V_METHOD:
+        x30_method(c, node, st, a);
+        break;
+    case XSLT30_V_PREFIX:
+        if (strcmp(s, "#default"))
+        {
+            if (strchr(s, ':') || !*s) x30_bad_value(c, node, a->name, s, "a prefix or #default");
+            if (!xml_xslt30_prefix(st, s)) xml_xslt30_raise(c, node, "XTSE0812", "the prefix %s is not declared", s);
+        }
+        break;
+    case XSLT30_V_TOKEN:
+        if (!*s || strpbrk(s, " \t\r\n")) x30_bad_value(c, node, a->name, s, "one word");
+        break;
+    case XSLT30_V_CHAR:
+        if (!x30_is_one_char(s)) x30_bad_value(c, node, a->name, s, "one character");
+        break;
+    case XSLT30_V_DECIMAL:
+    {
+        Xp3Dec d;
+        if (xp3_dec_parse(s, strlen(s), false, &d) == XP3_DEC_OK) break;
+        if (!strcmp(a->name, "priority")) xml_xslt30_raise(c, node, "XTSE0530", "the priority \"%s\" is not a decimal number", s);
+        x30_bad_value(c, node, a->name, s, "a decimal number");
+        break;
+    }
+    case XSLT30_V_SCHEMATYPE:
+        xml_xslt30_name(c, node, st, s);
+        xml_xslt30_raise(c, node, "XTSE1660", "the attribute type needs a schema aware processor");
+        break;
+    case XSLT30_V_VALIDATION:
+    {
+        static const char words[] = "strip|preserve|lax|strict";
+        a->word = x30_find_word(words, sizeof(words) - 1, s);
+        if (a->word < 0) x30_bad_value(c, node, a->name, s, "strip, preserve, lax or strict");
+        if (a->word == 3) xml_xslt30_raise(c, node, "XTSE1660", "validation=\"strict\" needs a schema aware processor");
+        break;
+    }
+    }
+}
+
+static Xslt30Attr *x30_new_attr(Xslt30Compiler *c, Xslt30Instr *i, const char *name, Xslt30ValueKind kind, const char *text)
+{
+    Xslt30Attr *a = (Xslt30Attr*)xml_xslt30_alloc(c, sizeof(Xslt30Attr));
+    a->name = xml_xslt30_strdup(c, name);
+    a->kind = kind;
+    a->text = text;
+    a->word = -1;
+    Xslt30Attr **end = &i->attrs;
+    while (*end) end = &(*end)->next;
+    *end = a;
+    return a;
+}
+
+static const char *x30_attr_text(Xslt30Compiler *c, XMQAttr *a)
+{
+    char *v = xml_node_string_value(xml_attr_node(a));
+    const char *r = xml_xslt30_strdup(c, v ? v : "");
+    free(v);
+    return r;
+}
+
+static const char *x30_attr_uri(XMQAttr *a)
+{
+    const char *uri = xml_node_ns_uri(xml_attr_node(a));
+    return uri && *uri ? uri : NULL;
+}
+
+/** The type and the validation of a node cannot both be given. */
+static void x30_check_validation(Xslt30Compiler *c, const XMQNode *node, const char *ns)
+{
+    if (xml_node_get_attr(node, "type", ns) && xml_node_get_attr(node, "validation", ns))
+    {
+        xml_xslt30_raise(c, node, "XTSE1505", "the attributes type and validation cannot both be used");
+    }
+}
+
+/** Check and compile the attributes of an element of XSLT. */
+static void x30_attributes(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *i)
+{
+    const Xslt30Element *e = xml_xslt30_element(i->op);
+    const char *p = e->attrs;
+    char name[64];
+    bool later = i->st->version > 3.0;
+    Xslt30AttrType type;
+    for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+    {
+        const char *uri = x30_attr_uri(a);
+        if (uri && strcmp(uri, XSLT30_NS)) continue;
+        if (uri || (!xml_xslt30_is_standard_attr(xml_attr_name(a)) && !xml_xslt30_find_attr(e, xml_attr_name(a), &type)))
+        {
+            if (!later) xml_xslt30_raise(c, node, "XTSE0090", "xsl:%s cannot have the attribute %s%s", e->name, uri ? "xsl:" : "", xml_attr_name(a));
+        }
+    }
+    if (xml_xslt30_find_attr(e, "type", &type) && type.kind == XSLT30_V_SCHEMATYPE && xml_node_get_attr(node, "type", NULL) &&
+        !xml_node_get_attr(node, "validation", NULL))
+    {
+        xml_xslt30_raise(c, node, "XTSE1660", "the attribute type needs a schema aware processor");
+    }
+    while (xml_xslt30_next_required(&p, name, sizeof(name)))
+    {
+        if (!xml_node_get_attr(node, name, NULL)) xml_xslt30_raise(c, node, "XTSE0010", "xsl:%s must have the attribute %s", e->name, name);
+    }
+    x30_check_validation(c, node, NULL);
+    for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+    {
+        if (x30_attr_uri(a) || !xml_xslt30_find_attr(e, xml_attr_name(a), &type)) continue;
+        Xslt30Attr *x = x30_new_attr(c, i, xml_attr_name(a), type.kind, x30_attr_text(c, a));
+        x30_value(c, node, i->st, &type, x);
+    }
+}
+
+// The content of an element //////////////////////////////////////////////////////////////
+
+static bool x30_is_blank_text(const char *s)
+{
+    return !s[strspn(s, " \t\r\n")];
+}
+
+/** Whether the node can be in a sequence constructor. */
+static bool x30_is_constructor(const XMQNode *n)
+{
+    if (!xml_xslt30_is_xsl(n)) return true;
+    int op = xml_xslt30_find_element(xml_node_name(n));
+    if (op < 0)
+    {
+        const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(n);
+        return st && st->version > 3.0;
+    }
+    char kind = xml_xslt30_element(op)->kind;
+    return kind == 'I' || kind == 'B';
+}
+
+/** Whether the node is one of the names in a(b|c)... up to len. */
+static bool x30_is_part(const XMQNode *n, const char *part, size_t len)
+{
+    if (len == 3 && !strncmp(part, "seq", 3)) return x30_is_constructor(n);
+    if (!xml_xslt30_is_xsl(n)) return false;
+    return x30_find_word(part, len, xml_node_name(n)) >= 0;
+}
+
+/** Check the children with the content of the table, see XSLT30_ELEMENTS. */
+static void x30_check_content(Xslt30Compiler *c, const XMQNode *node, const Xslt30Element *e)
+{
+    const XMQNode *n = xml_node_first_child(node);
+    const char *p = e->content;
+    if (!strcmp(p, "any") || !strcmp(p, "decls")) return;
+    if (!*p)
+    {
+        if (n) xml_xslt30_raise(c, node, "XTSE0260", "xsl:%s must be empty", e->name);
+        return;
+    }
+    if (!strcmp(p, "text"))
+    {
+        for (; n; n = xml_node_next(n))
+        {
+            if (xml_node_kind(n) == XML_DOM_ELEMENT) xml_xslt30_raise(c, n, "XTSE0010", "xsl:%s can only have text in it", e->name);
+        }
+        return;
+    }
+    while (*p)
+    {
+        size_t len = strcspn(p, " "), inner = len;
+        char repeat = strchr("?*+", p[len-1]) ? p[len-1] : 0;
+        const char *part = p;
+        if (repeat) inner--;
+        if (*part == '(')
+        {
+            part++;
+            inner -= 2;
+        }
+        bool many = repeat == '*' || repeat == '+' || (inner == 3 && !strncmp(part, "seq", 3));
+        size_t count = 0;
+        while (n && (many || !count) && x30_is_part(n, part, inner))
+        {
+            n = xml_node_next(n);
+            count++;
+        }
+        if (!count && (repeat == '+' || (!repeat && !many)))
+        {
+            xml_xslt30_raise(c, node, "XTSE0010", "xsl:%s must have xsl:%.*s in it", e->name, (int)inner, part);
+        }
+        p += len;
+        while (*p == ' ') p++;
+    }
+    if (!n) return;
+    if (xml_node_kind(n) == XML_DOM_ELEMENT)
+    {
+        bool is_xsl = xml_xslt30_is_xsl(n);
+        bool known = !is_xsl || xml_xslt30_find_element(xml_node_name(n)) >= 0;
+        const char *code = xml_xslt30_is_element(n, "include") ? "XTSE0170" : xml_xslt30_is_element(n, "import") ? "XTSE0190" : "XTSE0010";
+        xml_xslt30_raise(c, n, code, known ? "%s%s is not allowed here in xsl:%s" : "there is no %s%s in XSLT 3.0, in xsl:%s",
+                         is_xsl ? "xsl:" : "", xml_node_name(n), e->name);
+    }
+    xml_xslt30_raise(c, node, "XTSE0010", "text is not allowed here in xsl:%s", e->name);
+}
+
+/** The errors of an element that has both an expression and a content. */
+static void x30_check_select(Xslt30Compiler *c, const XMQNode *node, const Xslt30Instr *i)
+{
+    const char *code = NULL;
+    const char *name = "select";
+    bool fallback = false, is_try = false;
+    switch (i->op)
+    {
+    case XSLT30_VARIABLE: case XSLT30_PARAM: case XSLT30_WITH_PARAM: code = "XTSE0620"; break;
+    case XSLT30_ATTRIBUTE: code = "XTSE0840"; break;
+    case XSLT30_VALUE_OF: code = "XTSE0870"; break;
+    case XSLT30_PROCESSING_INSTRUCTION: code = "XTSE0880"; break;
+    case XSLT30_NAMESPACE: code = "XTSE0910"; fallback = true; break;
+    case XSLT30_COMMENT: code = "XTSE0940"; break;
+    case XSLT30_SORT: code = "XTSE1015"; break;
+    case XSLT30_PERFORM_SORT: code = "XTSE1040"; fallback = true; break;
+    case XSLT30_KEY: code = "XTSE1205"; name = "use"; break;
+    case XSLT30_BREAK: case XSLT30_ON_COMPLETION: code = "XTSE3125"; break;
+    case XSLT30_TRY: code = "XTSE3140"; is_try = fallback = true; break;
+    case XSLT30_CATCH: code = "XTSE3150"; break;
+    case XSLT30_SEQUENCE: case XSLT30_ON_EMPTY: case XSLT30_ON_NON_EMPTY: code = "XTSE3185"; fallback = true; break;
+    case XSLT30_MERGE_KEY: code = "XTSE3200"; break;
+    case XSLT30_MAP_ENTRY: code = "XTSE3280"; fallback = true; break;
+    case XSLT30_ACCUMULATOR_RULE: code = "XTSE0010"; break;
+    default: return;
+    }
+    bool content = false;
+    for (const XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n))
+    {
+        if (fallback && xml_xslt30_is_element(n, "fallback")) continue;
+        if (is_try && xml_xslt30_is_element(n, "catch")) continue;
+        if (i->op == XSLT30_PERFORM_SORT && xml_xslt30_is_element(n, "sort")) continue;
+        content = true;
+    }
+    bool select = xml_xslt30_attr(i, name) != NULL;
+    if (content && select) xml_xslt30_raise(c, node, code, "xsl:%s cannot have both the attribute %s and a content", xml_node_name(node), name);
+    if (!content && !select && (i->op == XSLT30_KEY || i->op == XSLT30_NAMESPACE))
+    {
+        xml_xslt30_raise(c, node, code, "xsl:%s must have the attribute %s or a content", xml_node_name(node), name);
+    }
+}
+
+// Instructions ///////////////////////////////////////////////////////////////////////////
+
+static Xslt30Instr *x30_element(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *parent);
+
+static Xslt30Instr *x30_new_instr(Xslt30Compiler *c, const XMQNode *node, Xslt30Op op, Xslt30Instr *parent)
+{
+    Xslt30Instr *i = (Xslt30Instr*)xml_xslt30_alloc(c, sizeof(Xslt30Instr));
+    i->op = op;
+    const XMQNode *e = node;
+    while (e && xml_node_kind(e) != XML_DOM_ELEMENT) e = xml_node_parent(e);
+    i->st = (const Xslt30Static*)xml_node_user_data(e);
+    i->uri = xml_dom_url(xml_node_dom(node));
+    i->line = xml_node_line(node);
+    i->parent = parent;
+    if (parent)
+    {
+        if (parent->last) parent->last->next = i;
+        else parent->first = i;
+        parent->last = i;
+    }
+    return i;
+}
+
+/** Put a local variable in scope, it gets the next slot of the declaration. */
+static size_t x30_bind(Xslt30Compiler *c, Xslt30Name name)
+{
+    Xslt30Local *l = (Xslt30Local*)xml_xslt30_alloc(c, sizeof(Xslt30Local));
+    l->name = name;
+    l->slot = c->component->num_slots++;
+    l->outer = c->scope;
+    c->scope = l;
+    return l->slot;
+}
+
+/** Text, or a text value template. */
+static void x30_text(Xslt30Compiler *c, const XMQNode *node, Xslt30Instr *i, const char *text)
+{
+    i->text = xml_xslt30_strdup(c, text);
+    if (!i->st->expand_text) return;
+    const Xslt30Part *parts;
+    size_t n = xml_xslt30_template(c, node, i->st, i->text, &parts);
+    if (n == 0) i->text = "";
+    else if (n == 1 && !parts[0].expr) i->text = parts[0].text;
+    else
+    {
+        i->text = NULL;
+        i->parts = parts;
+        i->num_parts = n;
+    }
+}
+
+static void x30_children(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *i)
+{
+    Xslt30Local *scope = c->scope;
+    for (XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n))
+    {
+        // The variables of xsl:try are not in scope in its xsl:catch.
+        if (i->op == XSLT30_TRY && xml_xslt30_is_element(n, "catch")) c->scope = scope;
+        if (xml_node_kind(n) == XML_DOM_ELEMENT) x30_element(c, n, i);
+        else x30_text(c, node, x30_new_instr(c, n, XSLT30_LITERAL_TEXT, i), xml_node_content(n));
+    }
+    c->scope = scope;
+}
+
+static const Xslt30Alias *x30_find_alias(Xslt30Compiler *c, const char *uri)
+{
+    for (const Xslt30Alias *a = c->s->aliases; a; a = a->next) if (!strcmp(a->from, uri ? uri : "")) return a;
+    return NULL;
+}
+
+static bool x30_is_in(const char *const *list, size_t n, const char *uri)
+{
+    for (size_t i = 0; i < n; i++) if (!strcmp(list[i], uri)) return true;
+    return false;
+}
+
+static void x30_add_result_namespace(Xslt30Compiler *c, const Xslt30Static *st, XmlXPathNamespace *all, size_t *num, const char *prefix, const char *uri)
+{
+    const Xslt30Alias *a = x30_find_alias(c, uri);
+    if (a)
+    {
+        if (!*a->to) return;
+        prefix = a->prefix;
+        uri = a->to;
+    }
+    else if (!strcmp(uri, XSLT30_NS) || x30_is_in(st->excluded, st->num_excluded, uri) ||
+             x30_is_in(st->extensions, st->num_extensions, uri)) return;
+    for (size_t i = 0; i < *num; i++) if (!strcmp(all[i].prefix, prefix)) return;
+    all[*num].prefix = prefix;
+    all[*num].uri = uri;
+    (*num)++;
+}
+
+static void x30_literal_element(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *i)
+{
+    static const struct { const char *name; Xslt30ValueKind kind; } own[] =
+    {
+        { "inherit-namespaces", XSLT30_V_BOOL }, { "type", XSLT30_V_SCHEMATYPE },
+        { "use-attribute-sets", XSLT30_V_QNAMES }, { "validation", XSLT30_V_VALIDATION },
+    };
+    const Xslt30Static *st = i->st;
+    const char *uri = xml_node_ns_uri(node);
+    const char *prefix = xml_node_ns_prefix(node);
+    i->name.local = xml_xslt30_strdup(c, xml_node_name(node));
+    i->name.uri = uri && *uri ? xml_xslt30_strdup(c, uri) : NULL;
+    i->prefix = prefix ? xml_xslt30_strdup(c, prefix) : "";
+    const Xslt30Alias *alias = x30_find_alias(c, uri);
+    if (alias)
+    {
+        i->name.uri = *alias->to ? alias->to : NULL;
+        i->prefix = alias->prefix;
+    }
+    x30_check_validation(c, node, XSLT30_NS);
+    for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+    {
+        const char *name = xml_attr_name(a);
+        uri = x30_attr_uri(a);
+        Xslt30AttrType type;
+        memset(&type, 0, sizeof(type));
+        if (uri && !strcmp(uri, XSLT30_NS))
+        {
+            if (xml_xslt30_is_standard_attr(name)) continue;
+            size_t k = 0, num = sizeof(own) / sizeof(own[0]);
+            while (k < num && strcmp(own[k].name, name)) k++;
+            if (k == num)
+            {
+                if (st->version > 3.0) continue;
+                xml_xslt30_raise(c, node, "XTSE0805", "there is no attribute xsl:%s for a literal result element", name);
+            }
+            type.kind = own[k].kind;
+            x30_value(c, node, st, &type, x30_new_attr(c, i, name, type.kind, x30_attr_text(c, a)));
+            continue;
+        }
+        Xslt30Attr *x = x30_new_attr(c, i, name, XSLT30_V_STRING, x30_attr_text(c, a));
+        prefix = xml_node_ns_prefix(xml_attr_node(a));
+        x->qname.local = x->name;
+        x->qname.uri = uri ? xml_xslt30_strdup(c, uri) : NULL;
+        alias = uri ? x30_find_alias(c, uri) : NULL;
+        if (alias)
+        {
+            x->qname.uri = *alias->to ? alias->to : NULL;
+            prefix = alias->prefix;
+        }
+        if (prefix && *prefix && x->qname.uri)
+        {
+            size_t size = strlen(prefix) + strlen(name) + 2;
+            char *q = (char*)xml_xslt30_alloc(c, size);
+            snprintf(q, size, "%s:%s", prefix, name);
+            x->name = q;
+        }
+        type.is_template = true;
+        x30_value(c, node, st, &type, x);
+    }
+    XmlXPathNamespace *all = (XmlXPathNamespace*)xml_xslt30_alloc(c, (st->xpath.num_namespaces + 1) * sizeof(XmlXPathNamespace));
+    if (st->default_ns) x30_add_result_namespace(c, st, all, &i->num_namespaces, "", st->default_ns);
+    for (size_t n = 0; n < st->xpath.num_namespaces; n++)
+    {
+        const XmlXPathNamespace *ns = &st->xpath.namespaces[n];
+        if (strcmp(ns->prefix, "xml")) x30_add_result_namespace(c, st, all, &i->num_namespaces, ns->prefix, ns->uri);
+    }
+    i->namespaces = all;
+}
+
+/** The name of the declaration, variable or parameter, which must not be reserved. */
+static Xslt30Name x30_declared_name(Xslt30Compiler *c, const XMQNode *node, const Xslt30Instr *i)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(i, "name");
+    Xslt30Name n = { NULL, NULL };
+    if (!a || !a->num_names || i->op == XSLT30_CALL_TEMPLATE) return n;
+    n = a->names[0];
+    if (xml_xslt30_is_reserved(n.uri) && !(i->op == XSLT30_TEMPLATE && !strcmp(n.uri, XSLT30_NS) && !strcmp(n.local, "initial-template")))
+    {
+        xml_xslt30_raise(c, node, "XTSE0080", "the namespace of the name %s is reserved", a->text);
+    }
+    return n;
+}
+
+/** Whether a type allows the empty sequence. */
+static bool x30_allows_empty(const Xslt30Attr *as)
+{
+    size_t n = as ? strlen(as->text) : 0;
+    return !n || as->text[n-1] == '?' || as->text[n-1] == '*' || !strncmp(as->text, "empty-sequence", 14);
+}
+
+/** The rules for xsl:param, and for the attributes that only a global variable can have. */
+static void x30_check_variable(Xslt30Compiler *c, const XMQNode *node, const Xslt30Instr *i)
+{
+    const Xslt30Instr *p = i->parent;
+    bool has_value = xml_xslt30_attr(i, "select") || xml_node_first_child(node);
+    if (p && x30_word_is(i, "static", 1)) xml_xslt30_raise(c, node, "XTSE0020", "only a global variable can be static");
+    if (p && xml_xslt30_attr(i, "visibility")) xml_xslt30_raise(c, node, "XTSE0020", "only a global variable can have a visibility");
+    if (!p && x30_word_is(i, "visibility", 3) && has_value) xml_xslt30_raise(c, node, "XTSE0620", "an abstract variable must not have a value");
+    if (i->op != XSLT30_PARAM) return;
+    bool in_function = p && p->op == XSLT30_FUNCTION;
+    if (x30_word_is(i, "tunnel", 1) && !(p && p->op == XSLT30_TEMPLATE))
+    {
+        xml_xslt30_raise(c, node, "XTSE0020", "only a parameter of a template can be a tunnel parameter");
+    }
+    if (in_function)
+    {
+        if (has_value) xml_xslt30_raise(c, node, "XTSE0760", "a parameter of a function cannot have a default value");
+        if (x30_word_is(i, "required", 0)) xml_xslt30_raise(c, node, "XTSE0020", "a parameter of a function is always required");
+        return;
+    }
+    bool required = x30_word_is(i, "required", 1);
+    if (required && has_value) xml_xslt30_raise(c, node, "XTSE0010", "a required parameter cannot have a default value");
+    if (p && p->op == XSLT30_ITERATE)
+    {
+        if (required) xml_xslt30_raise(c, node, "XTSE0020", "a parameter of xsl:iterate cannot be required");
+        if (!has_value && !x30_allows_empty(xml_xslt30_attr(i, "as")))
+        {
+            xml_xslt30_raise(c, node, "XTSE3520", "the parameter of xsl:iterate must have a value");
+        }
+    }
+}
+
+/** Two sibling xsl:param or xsl:with-param must have different names. */
+static void x30_check_siblings(Xslt30Compiler *c, const XMQNode *node, const Xslt30Instr *i, const char *code)
+{
+    for (const Xslt30Instr *s = i->parent ? i->parent->first : NULL; s && s != i; s = s->next)
+    {
+        if (s->op == i->op && xml_xslt30_same_name(s->name, i->name)) xml_xslt30_raise(c, node, code, "there are two parameters %s", i->name.local);
+    }
+}
+
+/** The rules of single instructions that the table does not have. */
+static void x30_check_element(Xslt30Compiler *c, const XMQNode *node, const Xslt30Instr *i)
+{
+    switch (i->op)
+    {
+    case XSLT30_TEMPLATE:
+    {
+        bool match = xml_xslt30_attr(i, "match") != NULL, name = xml_xslt30_attr(i, "name") != NULL;
+        if (!match && !name) xml_xslt30_raise(c, node, "XTSE0500", "xsl:template must have the attribute match or name");
+        if (!match && (xml_xslt30_attr(i, "mode") || xml_xslt30_attr(i, "priority")))
+        {
+            xml_xslt30_raise(c, node, "XTSE0500", "xsl:template without match cannot have the attributes mode and priority");
+        }
+        if (!name && xml_xslt30_attr(i, "visibility")) xml_xslt30_raise(c, node, "XTSE0500", "xsl:template without name cannot have the attribute visibility");
+        break;
+    }
+    case XSLT30_FUNCTION:
+    {
+        if (!i->name.uri) xml_xslt30_raise(c, node, "XTSE0740", "the name of the function %s must have a namespace", i->name.local);
+        const Xslt30Attr *a = xml_xslt30_attr(i, "override"), *b = xml_xslt30_attr(i, "override-extension-function");
+        if (a && b && a->word != b->word) xml_xslt30_raise(c, node, "XTSE0020", "override and override-extension-function must be the same");
+        const Xslt30Attr *s = xml_xslt30_attr(i, "streamability");
+        static const char words[] = "unclassified|absorbing|inspection|filter|shallow-descent|deep-descent|ascent";
+        if (!s) break;
+        int w = x30_find_word(words, sizeof(words) - 1, s->text);
+        if (w < 0 && !strchr(s->text, ':') && strncmp(s->text, "Q{", 2)) x30_bad_value(c, node, "streamability", s->text, "one of the categories of XSLT");
+        if (w != 0 && !xml_xslt30_is_element(xml_node_first_child(node), "param"))
+        {
+            xml_xslt30_raise(c, node, "XTSE3155", "a function without parameters has no streamability");
+        }
+        break;
+    }
+    case XSLT30_CONTEXT_ITEM: case XSLT30_GLOBAL_CONTEXT_ITEM:
+        if (xml_xslt30_attr(i, "as") && x30_word_is(i, "use", 2))
+        {
+            xml_xslt30_raise(c, node, i->op == XSLT30_CONTEXT_ITEM ? "XTSE3088" : "XTSE3089", "an absent context item has no type");
+        }
+        if (i->op == XSLT30_CONTEXT_ITEM && x30_word_is(i, "use", 2) && !xml_xslt30_attr(i->parent, "name"))
+        {
+            xml_xslt30_raise(c, node, "XTSE0020", "a template without a name always has a context item");
+        }
+        break;
+    case XSLT30_MODE:
+        if (!xml_xslt30_attr(i, "name") && xml_xslt30_attr(i, "visibility") && !x30_word_is(i, "visibility", 1))
+        {
+            xml_xslt30_raise(c, node, "XTSE0020", "the unnamed mode must be private");
+        }
+        break;
+    case XSLT30_NUMBER:
+        if (xml_xslt30_attr(i, "value") && (xml_xslt30_attr(i, "select") || xml_xslt30_attr(i, "level") ||
+                                           xml_xslt30_attr(i, "count") || xml_xslt30_attr(i, "from")))
+        {
+            xml_xslt30_raise(c, node, "XTSE0975", "xsl:number with value cannot have select, level, count and from");
+        }
+        break;
+    case XSLT30_SORT:
+        if (xml_xslt30_attr(i, "stable") && i->parent->first != i) xml_xslt30_raise(c, node, "XTSE1017", "only the first xsl:sort can have the attribute stable");
+        break;
+    case XSLT30_FOR_EACH_GROUP:
+    {
+        int by = xml_xslt30_attr(i, "group-by") != NULL, adjacent = xml_xslt30_attr(i, "group-adjacent") != NULL;
+        int n = by + adjacent + (xml_xslt30_attr(i, "group-starting-with") != NULL) + (xml_xslt30_attr(i, "group-ending-with") != NULL);
+        if (n != 1)
+        {
+            xml_xslt30_raise(c, node, "XTSE1080", "xsl:for-each-group must have one of group-by, group-adjacent, group-starting-with and group-ending-with");
+        }
+        if (!by && !adjacent && (xml_xslt30_attr(i, "collation") || xml_xslt30_attr(i, "composite")))
+        {
+            xml_xslt30_raise(c, node, "XTSE1090", "collation and composite need group-by or group-adjacent");
+        }
+        break;
+    }
+    case XSLT30_ANALYZE_STRING:
+        if (!xml_xslt30_is_element(xml_node_first_child(node), "matching-substring") &&
+            !xml_xslt30_is_element(xml_node_first_child(node), "non-matching-substring"))
+        {
+            xml_xslt30_raise(c, node, "XTSE1130", "xsl:analyze-string must have xsl:matching-substring or xsl:non-matching-substring in it");
+        }
+        break;
+    case XSLT30_MERGE_SOURCE:
+    {
+        bool item = xml_xslt30_attr(i, "for-each-item") != NULL, source = xml_xslt30_attr(i, "for-each-source") != NULL;
+        // The specification does not allow use-accumulators with for-each-item, the suite does.
+        if ((item && (source || x30_word_is(i, "streamable", 1))) || (!item && !source && xml_xslt30_attr(i, "use-accumulators")))
+        {
+            xml_xslt30_raise(c, node, "XTSE3195", "for-each-item cannot be used with for-each-source and streamable, and use-accumulators needs one of them");
+        }
+        break;
+    }
+    case XSLT30_DECIMAL_FORMAT:
+    {
+        const Xslt30Attr *z = xml_xslt30_attr(i, "zero-digit");
+        if (!z) break;
+        // The code point of the one character.
+        const unsigned char *s = (const unsigned char*)z->text;
+        uint32_t cp = *s < 0x80 ? *s : *s < 0xe0 ? *s & 0x1f : *s < 0xf0 ? *s & 0x0f : *s & 0x07;
+        for (s++; *s; s++) cp = cp << 6 | (*s & 0x3f);
+        if (xp3_digit_zero(cp) != cp) xml_xslt30_raise(c, node, "XTSE1295", "the zero-digit \"%s\" is not a zero", z->text);
+        break;
+    }
+    case XSLT30_KEY:
+    {
+        Xslt30Attr *a = (Xslt30Attr*)xml_xslt30_attr(i, "collation");
+        if (!a) break;
+        a->text = xml_xslt30_resolve(c, node, a->text, i->st->xpath.base_uri);
+        if (!xml_xslt30_is_collation(c, a->text)) xml_xslt30_raise(c, node, "XTSE1210", "the collation %s is not supported", a->text);
+        break;
+    }
+    case XSLT30_IMPORT_SCHEMA:
+        xml_xslt30_raise(c, node, "XTSE1650", "xsl:import-schema needs a schema aware processor");
+        break;
+    default:
+        break;
+    }
+}
+
+/** Make the instruction of an element with its children. */
+static Xslt30Instr *x30_element(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *parent)
+{
+    static const char err_ns[] = "http://www.w3.org/2005/xqt-errors";
+    static const char *const err_vars[] = { "code", "description", "value", "module", "line-number", "column-number" };
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(node);
+    if (!xml_xslt30_is_xsl(node) && !x30_is_in(st->extensions, st->num_extensions, xml_node_ns_uri(node) ? xml_node_ns_uri(node) : ""))
+    {
+        Xslt30Instr *i = x30_new_instr(c, node, XSLT30_LITERAL_ELEMENT, parent);
+        x30_literal_element(c, node, i);
+        // Checks that the children can be in a sequence constructor.
+        for (const XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n))
+        {
+            if (!x30_is_constructor(n))
+            {
+                bool known = xml_xslt30_find_element(xml_node_name(n)) >= 0;
+                xml_xslt30_raise(c, n, "XTSE0010", known ? "xsl:%s is not allowed here" : "there is no xsl:%s in XSLT 3.0", xml_node_name(n));
+            }
+        }
+        x30_children(c, node, i);
+        return i;
+    }
+    int op = xml_xslt30_is_xsl(node) ? xml_xslt30_find_element(xml_node_name(node)) : -1;
+    if (op < 0)
+    {
+        Xslt30Instr *i = x30_new_instr(c, node, XSLT30_UNKNOWN, parent);
+        i->name.local = xml_xslt30_strdup(c, xml_node_name(node));
+        i->name.uri = xml_xslt30_strdup(c, xml_node_ns_uri(node));
+        for (XMQNode *n = xml_node_first_child(node); n; n = xml_node_next(n)) if (xml_xslt30_is_element(n, "fallback")) x30_element(c, n, i);
+        if (!i->first && xml_xslt30_is_xsl(node)) xml_xslt30_raise(c, node, "XTSE0010", "there is no xsl:%s in XSLT 3.0", xml_node_name(node));
+        return i;
+    }
+    const Xslt30Element *e = xml_xslt30_element(op);
+    Xslt30Instr *i = x30_new_instr(c, node, (Xslt30Op)op, parent);
+    Xslt30Local *scope = c->scope;
+    if (op == XSLT30_CATCH)
+    {
+        for (size_t v = 0; v < 6; v++)
+        {
+            Xslt30Name n = { err_ns, err_vars[v] };
+            size_t slot = x30_bind(c, n);
+            if (!v) i->slot = slot;
+        }
+    }
+    if (op == XSLT30_ACCUMULATOR_RULE)
+    {
+        Xslt30Name n = { NULL, "value" };
+        i->slot = x30_bind(c, n);
+    }
+    x30_attributes(c, node, i);
+    i->name = x30_declared_name(c, node, i);
+    if (!parent) c->component->decl = i;
+    // These say more than the check of the content.
+    x30_check_element(c, node, i);
+    x30_check_content(c, node, e);
+    x30_check_select(c, node, i);
+    bool is_variable = op == XSLT30_VARIABLE || op == XSLT30_PARAM;
+    if (is_variable) x30_check_variable(c, node, i);
+    if (op == XSLT30_PARAM) x30_check_siblings(c, node, i, "XTSE0580");
+    if (op == XSLT30_WITH_PARAM) x30_check_siblings(c, node, i, "XTSE0670");
+
+    if (op == XSLT30_TEXT)
+    {
+        const XMQNode *t = xml_node_first_child(node);
+        x30_text(c, node, i, t ? xml_node_content(t) : "");
+    }
+    else x30_children(c, node, i);
+
+    c->scope = scope;
+    // A variable is in scope after its own element.
+    if (is_variable && parent) i->slot = x30_bind(c, i->name);
+    return i;
+}
+
+// Checks of the whole stylesheet /////////////////////////////////////////////////////////
+
+/** Stop with an error at the instruction, the text can have one %s. */
+static void x30_fail(Xslt30Compiler *c, const Xslt30Instr *i, const char *code, const char *before, const char *arg, const char *after)
+{
+    c->at = i;
+    xml_xslt30_raise(c, NULL, code, "%s%s%s", before, arg, after);
+}
+
+static Xslt30Component *x30_find_component(Xslt30Compiler *c, Xslt30ComponentKind kind, Xslt30Name name)
+{
+    for (Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->kind == kind && !k->overridden && k->name.local && xml_xslt30_same_name(k->name, name)) return k;
+    }
+    return NULL;
+}
+
+/** The child xsl:param (or xsl:with-param) with the name that is not a tunnel parameter. */
+static const Xslt30Instr *x30_find_param_instr(const Xslt30Instr *i, Xslt30Op op, Xslt30Name name)
+{
+    for (const Xslt30Instr *p = i->first; p; p = p->next)
+    {
+        if (p->op == op && !x30_word_is(p, "tunnel", 1) && xml_xslt30_same_name(p->name, name)) return p;
+    }
+    return NULL;
+}
+
+static void x30_check_call(Xslt30Compiler *c, Xslt30Instr *i)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(i, "name");
+    i->target = x30_find_component(c, XSLT30_C_TEMPLATE, a->names[0]);
+    if (!i->target) x30_fail(c, i, "XTSE0650", "there is no template with the name ", a->text, "");
+    const Xslt30Instr *t = i->target->decl;
+    for (const Xslt30Instr *w = i->first; w; w = w->next)
+    {
+        if (w->op != XSLT30_WITH_PARAM || x30_word_is(w, "tunnel", 1)) continue;
+        if (!x30_find_param_instr(t, XSLT30_PARAM, w->name)) x30_fail(c, w, "XTSE0680", "the template has no parameter ", w->name.local, "");
+    }
+    for (const Xslt30Instr *p = t->first; p; p = p->next)
+    {
+        if (p->op != XSLT30_PARAM || !x30_word_is(p, "required", 1) || x30_word_is(p, "tunnel", 1)) continue;
+        if (!x30_find_param_instr(i, XSLT30_WITH_PARAM, p->name)) x30_fail(c, i, "XTSE0690", "the parameter ", p->name.local, " of the template is required");
+    }
+}
+
+/** Find the xsl:iterate of an xsl:break or xsl:next-iteration, which must be in a tail position. */
+static const Xslt30Instr *x30_tail_iterate(Xslt30Compiler *c, const Xslt30Instr *i)
+{
+    const char *name = xml_xslt30_element(i->op)->name;
+    for (const Xslt30Instr *s = i; s; s = s->parent)
+    {
+        if (s != i && s->op == XSLT30_ITERATE) return s;
+        bool is_branch = s->op == XSLT30_WHEN || s->op == XSLT30_OTHERWISE || s->op == XSLT30_CATCH;
+        if (s != i && !is_branch && s->op != XSLT30_IF && s->op != XSLT30_CHOOSE && s->op != XSLT30_TRY) break;
+        for (const Xslt30Instr *n = is_branch ? NULL : s->next; n; n = n->next)
+        {
+            if (n->op != XSLT30_FALLBACK && n->op != XSLT30_CATCH) x30_fail(c, i, "XTSE3120", "xsl:", name, " must be the last instruction in xsl:iterate");
+        }
+    }
+    const Xslt30Instr *outer = i;
+    while (outer && outer->op != XSLT30_ITERATE) outer = outer->parent;
+    x30_fail(c, i, outer ? "XTSE3120" : "XTSE0010", "xsl:", name, outer ? " is not in a tail position of xsl:iterate" : " is not in xsl:iterate");
+    return NULL;
+}
+
+static void x30_check_merge(Xslt30Compiler *c, const Xslt30Instr *i)
+{
+    size_t keys = 0;
+    for (const Xslt30Instr *s = i->first; s; s = s->next)
+    {
+        if (s->op != XSLT30_MERGE_SOURCE) continue;
+        size_t n = 0;
+        for (const Xslt30Instr *k = s->first; k; k = k->next) n += k->op == XSLT30_MERGE_KEY;
+        if (s != i->first && n != keys) x30_fail(c, s, "XTSE2200", "every xsl:merge-source must have the same number of xsl:merge-key", "", "");
+        keys = n;
+        const Xslt30Attr *a = xml_xslt30_attr(s, "name");
+        for (const Xslt30Instr *t = i->first; a && t != s; t = t->next)
+        {
+            const Xslt30Attr *b = xml_xslt30_attr(t, "name");
+            if (b && !strcmp(a->text, b->text)) x30_fail(c, s, "XTSE3190", "there are two xsl:merge-source with the name ", a->text, "");
+        }
+    }
+}
+
+static void x30_check_mode_declared(Xslt30Compiler *c, const Xslt30Instr *i, Xslt30Name mode)
+{
+    if (!c->declared_modes || !strcmp(mode.local, "#all") || !strcmp(mode.local, "#current")) return;
+    for (const Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->kind != XSLT30_C_MODE) continue;
+        if (k->name.local ? xml_xslt30_same_name(k->name, mode) : !strcmp(mode.local, "#unnamed")) return;
+    }
+    x30_fail(c, i, "XTSE3085", "the mode ", mode.local, " is not declared");
+}
+
+static void x30_check_modes(Xslt30Compiler *c, const Xslt30Instr *i)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(i, "mode");
+    if (!a) x30_check_mode_declared(c, i, i->st->default_mode);
+    for (size_t n = 0; a && n < a->num_names; n++) x30_check_mode_declared(c, i, a->names[n]);
+}
+
+static void x30_check_names(Xslt30Compiler *c, const Xslt30Instr *i, const char *attr, Xslt30ComponentKind kind, const char *code, const char *message)
+{
+    const Xslt30Attr *a = xml_xslt30_attr(i, attr);
+    for (size_t n = 0; a && n < a->num_names; n++)
+    {
+        if (!strcmp(a->names[n].local, "#all")) continue;
+        if (!x30_find_component(c, kind, a->names[n])) x30_fail(c, i, code, message, a->names[n].local, "");
+    }
+}
+
+/** In a sequence constructor xsl:on-empty is the last, and there is only one. */
+static void x30_check_on_empty(Xslt30Compiler *c, const Xslt30Instr *i)
+{
+    for (const Xslt30Instr *n = i->next; n; n = n->next)
+    {
+        if (n->op == XSLT30_FALLBACK || n->op == XSLT30_CATCH) continue;
+        if (n->op == XSLT30_LITERAL_TEXT && n->text && x30_is_blank_text(n->text)) continue;
+        x30_fail(c, i, "XTSE0010", "xsl:on-empty must be last", "", "");
+    }
+}
+
+static void x30_check_tree(Xslt30Compiler *c, Xslt30Instr *i)
+{
+    // An error of the checks is at this element.
+    c->at = i;
+    switch (i->op)
+    {
+    case XSLT30_CALL_TEMPLATE: x30_check_call(c, i); break;
+    case XSLT30_APPLY_TEMPLATES: x30_check_modes(c, i); break;
+    case XSLT30_TEMPLATE: if (xml_xslt30_attr(i, "match")) x30_check_modes(c, i); break;
+    case XSLT30_MERGE: x30_check_merge(c, i); break;
+    case XSLT30_ON_EMPTY: x30_check_on_empty(c, i); break;
+    case XSLT30_BREAK: x30_tail_iterate(c, i); break;
+    case XSLT30_NEXT_ITERATION:
+    {
+        const Xslt30Instr *iterate = x30_tail_iterate(c, i);
+        for (const Xslt30Instr *w = i->first; w; w = w->next)
+        {
+            if (w->op == XSLT30_WITH_PARAM && !x30_find_param_instr(iterate, XSLT30_PARAM, w->name))
+            {
+                x30_fail(c, w, "XTSE3130", "the xsl:iterate has no parameter ", w->name.local, "");
+            }
+        }
+        break;
+    }
+    case XSLT30_FORK:
+    {
+        size_t groups = 0, others = 0;
+        for (const Xslt30Instr *n = i->first; n; n = n->next)
+        {
+            groups += n->op == XSLT30_FOR_EACH_GROUP;
+            others += n->op == XSLT30_SEQUENCE;
+        }
+        if (groups > 1 || (groups && others)) x30_fail(c, i, "XTSE0010", "xsl:fork has one xsl:for-each-group or only xsl:sequence in it", "", "");
+        break;
+    }
+    default:
+        break;
+    }
+    x30_check_names(c, i, "use-attribute-sets", XSLT30_C_ATTRIBUTE_SET, "XTSE0710", "there is no attribute set ");
+    x30_check_names(c, i, "use-accumulators", XSLT30_C_ACCUMULATOR, "XTSE3300", "there is no accumulator ");
+    x30_check_names(c, i, "use-character-maps", XSLT30_C_CHARACTER_MAP, "XTSE1590", "there is no character map ");
+    for (Xslt30Instr *n = i->first; n; n = n->next) x30_check_tree(c, n);
+}
+
+/** Whether the attribute sets or character maps that from uses lead to the name. */
+static bool x30_is_circular(Xslt30Compiler *c, const Xslt30Component *from, Xslt30Name name, const char *attr, size_t depth)
+{
+    if (depth > c->s->num_components) return false;
+    for (const Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->kind != from->kind || k->overridden || !xml_xslt30_same_name(k->name, from->name)) continue;
+        const Xslt30Attr *a = xml_xslt30_attr(k->decl, attr);
+        for (size_t n = 0; a && n < a->num_names; n++)
+        {
+            if (xml_xslt30_same_name(a->names[n], name)) return true;
+            const Xslt30Component *next = x30_find_component(c, from->kind, a->names[n]);
+            if (next && x30_is_circular(c, next, name, attr, depth + 1)) return true;
+        }
+    }
+    return false;
+}
+
+// Declarations ///////////////////////////////////////////////////////////////////////////
+
+static Xslt30ComponentKind x30_component_kind(int op)
+{
+    switch (op)
+    {
+    case XSLT30_TEMPLATE: return XSLT30_C_TEMPLATE;
+    case XSLT30_FUNCTION: return XSLT30_C_FUNCTION;
+    case XSLT30_VARIABLE: case XSLT30_PARAM: return XSLT30_C_VARIABLE;
+    case XSLT30_ATTRIBUTE_SET: return XSLT30_C_ATTRIBUTE_SET;
+    case XSLT30_KEY: return XSLT30_C_KEY;
+    case XSLT30_ACCUMULATOR: return XSLT30_C_ACCUMULATOR;
+    case XSLT30_CHARACTER_MAP: return XSLT30_C_CHARACTER_MAP;
+    case XSLT30_MODE: return XSLT30_C_MODE;
+    case XSLT30_OUTPUT: return XSLT30_C_OUTPUT;
+    case XSLT30_DECIMAL_FORMAT: return XSLT30_C_DECIMAL_FORMAT;
+    default: return XSLT30_C_OTHER;
+    }
+}
+
+/** Make the component of a declaration with its name, the rest comes later. */
+static void x30_register(Xslt30Compiler *c, Xslt30Declaration *d)
+{
+    XMQNode *node = d->node;
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(node);
+    bool simplified = !xml_xslt30_is_xsl(node);
+    int op = simplified ? XSLT30_TEMPLATE : xml_xslt30_find_element(xml_node_name(node));
+    bool is_root = d->is_root;
+    char kind = op < 0 ? '-' : xml_xslt30_element(op)->kind;
+    if (!is_root && !simplified && kind != 'D' && kind != 'B' && !(c->is_package && op == XSLT30_EXPOSE))
+    {
+        // A declaration of a later version is ignored.
+        if (st->version > 3.0) return;
+        xml_xslt30_raise(c, node, "XTSE0010", op < 0 ? "there is no xsl:%s in XSLT 3.0" : "xsl:%s is not a declaration", xml_node_name(node));
+    }
+    Xslt30Component *k = d->component;
+    if (!k)
+    {
+        k = (Xslt30Component*)xml_xslt30_alloc(c, sizeof(Xslt30Component));
+        k->kind = x30_component_kind(op);
+        const char *name = simplified ? NULL : xml_xslt30_dom_attr(c, node, "name", NULL);
+        if (name && k->kind != XSLT30_C_OTHER) k->name = xml_xslt30_name(c, node, st, name);
+        else if (!name && (kind == 'B' || op == XSLT30_PARAM || op == XSLT30_FUNCTION))
+        {
+            xml_xslt30_raise(c, node, "XTSE0010", "xsl:%s must have the attribute name", xml_node_name(node));
+        }
+        if (k->kind == XSLT30_C_VARIABLE) xml_xslt30_add_global(c, k);
+        for (XMQNode *n = xml_node_first_child(node); op == XSLT30_FUNCTION && n; n = xml_node_next(n)) k->arity += xml_xslt30_is_element(n, "param");
+    }
+    k->node = node;
+    k->precedence = d->level->precedence;
+    k->first_precedence = d->level->first_precedence;
+    k->position = c->s->num_components++;
+    k->function.id = XSLT30_FIRST_FUNCTION + k->position;
+    if (c->s->last) c->s->last->next = k;
+    else c->s->first = k;
+    c->s->last = k;
+}
+
+/** Find the declarations that others with the same name override. */
+static void x30_override(Xslt30Compiler *c)
+{
+    for (Xslt30Component *a = c->s->first; a; a = a->next)
+    {
+        const char *code = a->kind == XSLT30_C_TEMPLATE ? "XTSE0660" : a->kind == XSLT30_C_FUNCTION ? "XTSE0770"
+            : a->kind == XSLT30_C_VARIABLE ? "XTSE0630" : a->kind == XSLT30_C_CHARACTER_MAP ? "XTSE1580"
+            : a->kind == XSLT30_C_ACCUMULATOR ? "XTSE3350" : NULL;
+        if (!code || !a->name.local) continue;
+        const Xslt30Component *same = NULL;
+        for (const Xslt30Component *b = c->s->first; b; b = b->next)
+        {
+            if (b == a || b->kind != a->kind || b->arity != a->arity || !xml_xslt30_same_name(a->name, b->name)) continue;
+            if (b->precedence > a->precedence) a->overridden = true;
+            if (b->precedence == a->precedence && b->position < a->position) same = b;
+        }
+        if (same && !a->overridden) xml_xslt30_raise(c, a->node, code, "xsl:%s %s is declared twice", xml_node_name(a->node), a->name.local);
+    }
+}
+
+static const char *x30_alias_uri(Xslt30Compiler *c, const Xslt30Component *k, const char *attr)
+{
+    const Xslt30Static *st = (const Xslt30Static*)xml_node_user_data(k->node);
+    const char *prefix = xml_xslt30_dom_attr(c, k->node, attr, NULL);
+    if (!prefix) xml_xslt30_raise(c, k->node, "XTSE0010", "xsl:namespace-alias must have the attribute %s", attr);
+    prefix = xml_xslt30_trim(c, prefix);
+    const char *uri = !strcmp(prefix, "#default") ? (st->default_ns ? st->default_ns : "") : xml_xslt30_prefix(st, prefix);
+    if (!uri) xml_xslt30_raise(c, k->node, "XTSE0812", "the prefix %s is not declared", prefix);
+    return uri;
+}
+
+static void x30_namespace_alias(Xslt30Compiler *c, const Xslt30Component *k)
+{
+    const char *from = x30_alias_uri(c, k, "stylesheet-prefix"), *to = x30_alias_uri(c, k, "result-prefix");
+    const char *prefix = xml_xslt30_trim(c, xml_xslt30_dom_attr(c, k->node, "result-prefix", NULL));
+    Xslt30Alias *a = c->s->aliases;
+    while (a && strcmp(a->from, from)) a = a->next;
+    if (a)
+    {
+        // Conflicts are only errors when no other declaration has a higher precedence.
+        if (a->precedence > k->precedence) return;
+        if (a->precedence == k->precedence && strcmp(a->to, to))
+        {
+            for (const Xslt30Component *b = k->next; b; b = b->next)
+            {
+                if (xml_xslt30_is_element(b->node, "namespace-alias") && b->precedence > k->precedence &&
+                    !strcmp(x30_alias_uri(c, b, "stylesheet-prefix"), from)) return;
+            }
+            xml_xslt30_raise(c, k->node, "XTSE0810", "there are two aliases for the namespace %s", from);
+        }
+    }
+    else
+    {
+        a = (Xslt30Alias*)xml_xslt30_alloc(c, sizeof(Xslt30Alias));
+        a->from = from;
+        a->next = c->s->aliases;
+        c->s->aliases = a;
+    }
+    a->to = to;
+    a->prefix = strcmp(prefix, "#default") ? prefix : "";
+    a->precedence = k->precedence;
+}
+
+/** Merge the attributes of the declarations of the same mode, output or decimal format. */
+static void x30_merge(Xslt30Compiler *c, Xslt30Component *first)
+{
+    const char *code = first->kind == XSLT30_C_MODE ? "XTSE0545" : first->kind == XSLT30_C_OUTPUT ? "XTSE1560" : "XTSE1290";
+    for (const Xslt30Merged *m = c->s->merged; m; m = m->next)
+    {
+        if (m->kind == first->kind && xml_xslt30_same_name(m->name, first->name)) return;
+    }
+    Xslt30Merged *m = (Xslt30Merged*)xml_xslt30_alloc(c, sizeof(Xslt30Merged));
+    m->kind = first->kind;
+    m->name = first->name;
+    m->next = c->s->merged;
+    c->s->merged = m;
+    for (const Xslt30Component *k = first; k; k = k->next)
+    {
+        if (k->kind != first->kind || !xml_xslt30_same_name(k->name, first->name)) continue;
+        for (const Xslt30Attr *a = k->decl->attrs; a; a = a->next)
+        {
+            if (!strcmp(a->name, "name")) continue;
+            bool is_list = !strcmp(a->name, "cdata-section-elements") || !strcmp(a->name, "suppress-indentation") ||
+                           !strcmp(a->name, "use-character-maps");
+            const Xslt30Attr *best = a;
+            int precedence = k->precedence;
+            bool conflict = false;
+            size_t num = 0;
+            for (const Xslt30Component *o = first; o; o = o->next)
+            {
+                if (o->kind != first->kind || !xml_xslt30_same_name(o->name, first->name)) continue;
+                const Xslt30Attr *b = xml_xslt30_attr(o->decl, a->name);
+                if (!b) continue;
+                num += b->num_names;
+                if (o->precedence > precedence)
+                {
+                    best = b;
+                    precedence = o->precedence;
+                    conflict = false;
+                }
+                else if (o->precedence == precedence && b != best && b->word == best->word)
+                {
+                    bool same = b->num_names == best->num_names && (b->num_names || b->word >= 0 || !strcmp(b->text, best->text));
+                    for (size_t n = 0; same && n < b->num_names; n++) same = x30_has_name(best, b->names[n]);
+                    if (!same) conflict = true;
+                }
+                else if (o->precedence == precedence && b->word != best->word) conflict = true;
+            }
+            if (conflict && !is_list) xml_xslt30_raise(c, k->node, code, "the attribute %s of xsl:%s has two values", a->name, xml_node_name(k->node));
+            Xslt30Attr **end = &m->attrs;
+            while (*end && strcmp((*end)->name, a->name)) end = &(*end)->next;
+            if (*end) continue;
+            Xslt30Attr *x = (Xslt30Attr*)xml_xslt30_alloc(c, sizeof(Xslt30Attr));
+            *x = *best;
+            x->next = NULL;
+            *end = x;
+            if (!is_list) continue;
+            // The names of all declarations.
+            Xslt30Name *names = (Xslt30Name*)xml_xslt30_alloc(c, (num + 1) * sizeof(Xslt30Name));
+            x->num_names = 0;
+            for (const Xslt30Component *o = first; o; o = o->next)
+            {
+                const Xslt30Attr *b = o->kind == first->kind && xml_xslt30_same_name(o->name, first->name) ? xml_xslt30_attr(o->decl, a->name) : NULL;
+                for (size_t n = 0; b && n < b->num_names; n++) names[x->num_names++] = b->names[n];
+            }
+            x->names = names;
+        }
+    }
+}
+
+/** The characters of a decimal format must be different. */
+static void x30_check_decimal_format(Xslt30Compiler *c, const Xslt30Merged *m)
+{
+    static const struct { const char *name, *value; } chars[] =
+    {
+        { "decimal-separator", "." }, { "grouping-separator", "," }, { "percent", "%" }, { "per-mille", "\xe2\x80\xb0" },
+        { "zero-digit", "0" }, { "digit", "#" }, { "pattern-separator", ";" }, { "exponent-separator", "e" },
+    };
+    const char *values[8];
+    for (size_t i = 0; i < 8; i++)
+    {
+        const Xslt30Attr *a = m->attrs;
+        while (a && strcmp(a->name, chars[i].name)) a = a->next;
+        values[i] = a ? a->text : chars[i].value;
+        for (size_t k = 0; k < i; k++)
+        {
+            if (strcmp(values[i], values[k])) continue;
+            xml_xslt30_raise(c, NULL, "XTSE1300", "%s and %s of the decimal format are the same character", chars[k].name, chars[i].name);
+        }
+    }
+}
+
+/** The declarations of the same key must agree on the collation and composite. */
+static void x30_check_key(Xslt30Compiler *c, const Xslt30Component *k)
+{
+    for (const Xslt30Component *o = c->s->first; o != k; o = o->next)
+    {
+        if (o->kind != XSLT30_C_KEY || !xml_xslt30_same_name(o->name, k->name)) continue;
+        const Xslt30Attr *a = xml_xslt30_attr(o->decl, "collation"), *b = xml_xslt30_attr(k->decl, "collation");
+        const char *s = a ? a->text : o->decl->st->xpath.default_collation, *t = b ? b->text : k->decl->st->xpath.default_collation;
+        static const char codepoint[] = "http://www.w3.org/2005/xpath-functions/collation/codepoint";
+        if (strcmp(s ? s : codepoint, t ? t : codepoint)) xml_xslt30_raise(c, k->node, "XTSE1220", "the key %s has two collations", k->name.local);
+        if (x30_word_is(o->decl, "composite", 1) != x30_word_is(k->decl, "composite", 1))
+        {
+            xml_xslt30_raise(c, k->node, "XTSE1222", "the key %s must always or never be composite", k->name.local);
+        }
+    }
+}
+
+/** A simplified stylesheet: the element in a template with match="/". */
+static void x30_simplified(Xslt30Compiler *c, Xslt30Component *k)
+{
+    Xslt30Instr *t = x30_new_instr(c, k->node, XSLT30_TEMPLATE, NULL);
+    k->decl = t;
+    Xslt30Attr *a = x30_new_attr(c, t, "match", XSLT30_V_PATTERN, "/");
+    a->expr = x30_pattern(c, k->node, t->st, a->text);
+    x30_element(c, k->node, t);
+}
+
+static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k)
+{
+    c->component = k;
+    c->scope = NULL;
+    if (!xml_xslt30_is_xsl(k->node))
+    {
+        x30_simplified(c, k);
+        return;
+    }
+    int op = xml_xslt30_find_element(xml_node_name(k->node));
+    if (op == XSLT30_STYLESHEET || op == XSLT30_TRANSFORM || op == XSLT30_PACKAGE)
+    {
+        k->decl = x30_new_instr(c, k->node, (Xslt30Op)op, NULL);
+        if (!xml_node_get_attr(k->node, "version", NULL)) xml_xslt30_raise(c, k->node, "XTSE0010", "xsl:%s must have the attribute version", xml_node_name(k->node));
+        x30_attributes(c, k->node, k->decl);
+        return;
+    }
+    x30_element(c, k->node, NULL);
+    if (op != XSLT30_FUNCTION) return;
+    const Xp3Expr **types = (const Xp3Expr**)xml_xslt30_alloc(c, (k->arity + 1) * sizeof(Xp3Expr*));
+    size_t n = 0;
+    for (const Xslt30Instr *p = k->decl->first; p && n < k->arity; p = p->next)
+    {
+        const Xslt30Attr *as = xml_xslt30_attr(p, "as");
+        if (p->op == XSLT30_PARAM) types[n++] = as ? as->expr : NULL;
+    }
+    const Xslt30Attr *as = xml_xslt30_attr(k->decl, "as");
+    k->function.param_types = types;
+    k->function.result_type = as ? as->expr : NULL;
+}
+
+static bool x30_same_but_spaces(const char *a, const char *b)
+{
+    for (;;)
+    {
+        a += strspn(a, " \t\r\n");
+        b += strspn(b, " \t\r\n");
+        if (*a != *b) return false;
+        if (!*a) return true;
+        a++;
+        b++;
+    }
+}
+
+/** The same element in xsl:strip-space and xsl:preserve-space with the same precedence, and
+    modules that both strip and preserve the type annotations. */
+static void x30_check_pairs(Xslt30Compiler *c, const Xslt30Component *k)
+{
+    for (const Xslt30Component *o = c->s->first; o != k; o = o->next)
+    {
+        const Xslt30Attr *a = xml_xslt30_attr(o->decl, "input-type-annotations"), *b = xml_xslt30_attr(k->decl, "input-type-annotations");
+        if (a && b && a->word != b->word && a->word != 2 && b->word != 2)
+        {
+            xml_xslt30_raise(c, k->node, "XTSE0265", "input-type-annotations is strip in one module and preserve in another");
+        }
+        if (o->precedence != k->precedence || !((o->decl->op == XSLT30_STRIP_SPACE && k->decl->op == XSLT30_PRESERVE_SPACE) ||
+                                                (o->decl->op == XSLT30_PRESERVE_SPACE && k->decl->op == XSLT30_STRIP_SPACE))) continue;
+        a = xml_xslt30_attr(o->decl, "elements");
+        b = xml_xslt30_attr(k->decl, "elements");
+        for (size_t n = 0; n < a->num_names; n++)
+        {
+            if (x30_has_name(b, a->names[n])) xml_xslt30_raise(c, k->node, "XTSE0270", "the space of %s is both stripped and preserved", a->names[n].local);
+        }
+    }
+}
+
+/** The global context item: at most one per module, and they must agree. */
+static void x30_check_context_item(Xslt30Compiler *c, const Xslt30Component *k)
+{
+    for (const Xslt30Component *o = c->s->first; o != k; o = o->next)
+    {
+        if (!o->decl || o->decl->op != XSLT30_GLOBAL_CONTEXT_ITEM) continue;
+        // The text of a type can have other spaces, so compare without them.
+        bool same = xml_node_dom(o->node) != xml_node_dom(k->node);
+        static const char *const names[] = { "as", "use" };
+        for (size_t n = 0; same && n < 2; n++)
+        {
+            const Xslt30Attr *a = xml_xslt30_attr(o->decl, names[n]), *b = xml_xslt30_attr(k->decl, names[n]);
+            same = a && b ? x30_same_but_spaces(a->text, b->text) : a == b;
+        }
+        if (!same) xml_xslt30_raise(c, k->node, "XTSE3087", "xsl:global-context-item is declared twice");
+    }
+}
+
+static void x30_compile_all(Xslt30Compiler *c)
+{
+    for (Xslt30Declaration *d = c->first; d; d = d->next) x30_register(c, d);
+    x30_override(c);
+    for (Xslt30Component *k = c->s->first; k; k = k->next) if (xml_xslt30_is_element(k->node, "namespace-alias")) x30_namespace_alias(c, k);
+    for (Xslt30Component *k = c->s->first; k; k = k->next) x30_compile_component(c, k);
+    for (Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->kind == XSLT30_C_MODE || k->kind == XSLT30_C_OUTPUT || k->kind == XSLT30_C_DECIMAL_FORMAT) x30_merge(c, k);
+        if (k->kind == XSLT30_C_KEY) x30_check_key(c, k);
+        if (k->decl->op == XSLT30_GLOBAL_CONTEXT_ITEM) x30_check_context_item(c, k);
+        x30_check_pairs(c, k);
+    }
+    for (Xslt30Component *k = c->s->first; k; k = k->next) x30_check_tree(c, k->decl);
+    c->at = NULL;
+    for (const Xslt30Merged *m = c->s->merged; m; m = m->next) if (m->kind == XSLT30_C_DECIMAL_FORMAT) x30_check_decimal_format(c, m);
+    for (const Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        if (k->overridden) continue;
+        if (k->kind == XSLT30_C_ATTRIBUTE_SET && x30_is_circular(c, k, k->name, "use-attribute-sets", 0))
+        {
+            xml_xslt30_raise(c, k->node, "XTSE0720", "the attribute set %s uses itself", k->name.local);
+        }
+        const Xslt30Attr *sets = k->kind == XSLT30_C_ATTRIBUTE_SET && x30_word_is(k->decl, "streamable", 1) ? xml_xslt30_attr(k->decl, "use-attribute-sets") : NULL;
+        for (size_t n = 0; sets && n < sets->num_names; n++)
+        {
+            const Xslt30Component *o = x30_find_component(c, XSLT30_C_ATTRIBUTE_SET, sets->names[n]);
+            if (!x30_word_is(o->decl, "streamable", 1)) xml_xslt30_raise(c, k->node, "XTSE0730", "the attribute set %s is not streamable", o->name.local);
+        }
+        if (k->kind == XSLT30_C_CHARACTER_MAP && x30_is_circular(c, k, k->name, "use-character-maps", 0))
+        {
+            xml_xslt30_raise(c, k->node, "XTSE1600", "the character map %s uses itself", k->name.local);
+        }
+    }
+}
+
+// The api ////////////////////////////////////////////////////////////////////////////////
+
+Xslt30Stylesheet *xml_xslt30_compile(XmlDom *dom, const Xslt30Settings *settings, Xslt30Error *error)
+{
+    Xslt30Error dummy;
+    Xslt30Settings none;
+    memset(&none, 0, sizeof(none));
+    if (!error) error = &dummy;
+    memset(error, 0, sizeof(*error));
+    Xslt30Compiler *c = (Xslt30Compiler*)calloc(1, sizeof(Xslt30Compiler));
+    Xslt30Stylesheet *s = (Xslt30Stylesheet*)calloc(1, sizeof(Xslt30Stylesheet));
+    if (!c || !s)
+    {
+        free(c);
+        free(s);
+        snprintf(error->code, sizeof(error->code), "XTDE0000");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+        return NULL;
+    }
+    c->s = s;
+    c->settings = settings ? settings : &none;
+    c->error = error;
+    if (setjmp(c->jump) == 0)
+    {
+        xml_xslt30_set_names(c);
+        s->ctx = xp3_ctx_new(c->plain, &c->host);
+        if (!s->ctx) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+        xml_xslt30_read_modules(c, dom);
+        x30_compile_all(c);
+        // The user data of the nodes is only for the compiler, and the callbacks too.
+        memset(&s->names, 0, sizeof(s->names));
+        free(c);
+        return s;
+    }
+    xml_xslt30_free(c->s);
+    free(c);
+    return NULL;
+}
+
+void xml_xslt30_free(Xslt30Stylesheet *s)
+{
+    if (!s) return;
+    xp3_ctx_free(s->ctx);
+    for (size_t i = 0; i < s->num_exprs; i++) xp3_expr_free(s->exprs[i]);
+    free(s->exprs);
+    for (size_t i = 0; i < s->num_doms; i++) xml_dom_free(s->doms[i]);
+    free(s->doms);
+    void *b = s->arena.blocks;
+    while (b)
+    {
+        void *next = *(void**)b;
+        free(b);
+        b = next;
+    }
+    free(s);
+}
+
+#endif // XML_XSLT30_COMPILE_MODULE
 
 // PART C XML_URI_C ////////////////////////////////////////
 

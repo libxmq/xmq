@@ -511,6 +511,10 @@ void xml_xslt30_set_names(Xslt30Compiler *c);
 #ifndef XMQ_NO_XPATH31
 #ifndef XMQ_NO_XSLT30
 #define XML_XSLT30_MODULE
+// Every part has its own name, which the script that builds dist/xmq.c looks for.
+#define XML_XSLT30_ELEMENTS_MODULE
+#define XML_XSLT30_MODULE_MODULE
+#define XML_XSLT30_COMPILE_MODULE
 #endif
 #endif
 

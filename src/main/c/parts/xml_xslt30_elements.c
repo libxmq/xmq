@@ -6,7 +6,7 @@
 #include"xml_xslt30.h"
 #endif
 
-#ifdef XML_XSLT30_MODULE
+#ifdef XML_XSLT30_ELEMENTS_MODULE
 
 #include<stdio.h>
 #include<string.h>
@@ -135,4 +135,4 @@ bool xml_xslt30_is_standard_attr(const char *name)
     return false;
 }
 
-#endif // XML_XSLT30_MODULE
+#endif // XML_XSLT30_ELEMENTS_MODULE

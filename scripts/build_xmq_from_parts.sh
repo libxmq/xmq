@@ -44,6 +44,12 @@ do_part() {
     if [ -f "${PARTS}/${PART}.c" ]
     then
         $SED -n "/ifdef ${PART_UC}_MODULE/,/endif \/\/ ${PART_UC}_MODULE/p" ${PARTS}/${PART}.c >> ${ROOT}/parts_${PART}_c
+        # yaep_structs.c is blank, the others must have a guard with their own name.
+        if grep -q "^#ifdef .*_MODULE" ${PARTS}/${PART}.c && ! grep -q "^#ifdef ${PART_UC}_MODULE" ${ROOT}/parts_${PART}_c
+        then
+            echo "ERR: ${PART}.c has no #ifdef ${PART_UC}_MODULE, the part would be empty" >&2
+            exit 1
+        fi
     fi
     echo >> ${ROOT}/parts_${PART}_c
     $SED -e "/\/${PART}\.c/{" -e "r ${ROOT}/parts_${PART}_c" -e 'd' -e '}' ${ROOT}/tmp > ${ROOT}/xmq-in-progress

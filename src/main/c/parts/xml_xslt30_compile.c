@@ -9,7 +9,7 @@
 #include"xml_xslt30.h"
 #endif
 
-#ifdef XML_XSLT30_MODULE
+#ifdef XML_XSLT30_COMPILE_MODULE
 
 #include<stdint.h>
 #include<stdio.h>
@@ -1552,4 +1552,4 @@ void xml_xslt30_free(Xslt30Stylesheet *s)
     free(s);
 }
 
-#endif // XML_XSLT30_MODULE
+#endif // XML_XSLT30_COMPILE_MODULE
