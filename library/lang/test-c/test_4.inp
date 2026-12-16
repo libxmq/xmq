@@ -1,0 +1,44 @@
+/* The scopes of the names decide if T * p; is a declaration, see c.xslq. */
+typedef int T, U;
+int x;
+void blocks(void)
+{
+    T *p;
+    x * a;
+    int T;
+    T * a;
+    { typedef int x; x *q; T * a; }
+    x * a;
+}
+void parameters(T *U, int n)
+{
+    U * a;
+    T *p;
+    a = (T)(n);
+    a = (blocks)(n);
+    for (T *r; a; ) { r * a; }
+}
+int (*returns_function(int T))(int U)
+{
+    T * a;
+    U *p;
+    return sizeof(T[0]) + sizeof(U[0]);
+}
+struct S { int T; };
+void declarators(void)
+{
+    T *p;
+    T *T = 0, *q = T;
+    T * a;
+}
+void enumerators(void)
+{
+    T *p;
+    enum { T } e;
+    T * a;
+}
+void unknown(void)
+{
+    __builtin_va_list *p;
+    not_declared *q;
+}

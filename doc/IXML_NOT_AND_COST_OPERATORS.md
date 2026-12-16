@@ -228,6 +228,7 @@ block(xmlns:xmq = https://libxmq.org/ns) {
   grammar with `%error`. An ambiguous `=*` rule inside an attribute is a dynamic error.
 
 `library/lang/c.ixml` uses `=*` for the four places where C needs the typedef names.
+`library/lang/c.xslq` (XSLT 3.0) keeps the right reading, it follows the names and their scopes.
 
 To find the rules to mark, parse samples with `--ixml-all-parses`. It shows every ambiguity
 in this way, with the name of the rule. An ambiguity that is a mistake in the grammar often

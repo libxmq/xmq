@@ -1,0 +1,144 @@
+/* v2a Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
+   Fredrik Öhrström (c) 2026 spdx: MIT
+
+   C is not context free, T * p; is a declaration if T is a typedef name, else an
+   expression. The grammar keeps both readings (=*): the element has the attribute
+   xmq:ambiguous and one child with xmq:alternative for each reading. This stylesheet
+   knows which names are typedef names at every point of the program, with the scopes of C,
+   and keeps the right reading. The result has no xmq attributes, it is the tree that the
+   grammar had given if there was a single reading:
+
+     typedef int T;
+     void f(int x) { T * p; }            declares p
+     void g(int T, int p) { T * p; }     is a multiplication
+
+   A name is declared from the end of its declarator, so in T *T = 0, *p = T; the last T is
+   the variable. A block, a for loop and a parameter list have a scope of their own, the
+   parameters of a function are also known in its body. Enumerators are names too, the
+   members of a struct and the labels are not, they have their own name spaces.
+
+   A name that is not declared in the source, eg since it has not been preprocessed, is
+   a typedef name in T * p; but not in (T)(x) and sizeof(T[0]).
+
+   This is an XSLT 3.0 stylesheet, the names are in an accumulator.
+
+     xmq ixml:lang/c foo.i           (uses this cleanup automatically)
+     xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq */
+xsl:stylesheet(version   = 3.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xs  = http://www.w3.org/2001/XMLSchema
+               xmlns:map = http://www.w3.org/2005/xpath-functions/map
+               xmlns:xmq = https://libxmq.org/ns
+               xmlns:c   = https://libxmq.org/c
+               exclude-result-prefixes = 'xs map xmq c')
+{
+    xsl:mode(on-no-match      = shallow-copy
+             use-accumulators = scopes)
+    // The names of the compiler, that no source declares.
+    xsl:variable(name   = builtin
+                 as     = 'map(xs:string, xs:boolean)'
+                 select = "map:merge(('__builtin_va_list', '_Float16', '_Float32', '_Float64', '_Float128',
+                                      '_Float32x', '_Float64x', '__float128') ! map:entry(., true()))")
+    /* The open scopes, the innermost first. Each is a map with all names that are visible in
+       it: true for a typedef name, false for a variable, function, parameter or enumerator.
+       The maps share what they have in common, so to open a scope costs nothing. */
+    xsl:accumulator(name          = scopes
+                    as            = 'map(xs:string, xs:boolean)+'
+                    initial-value = $builtin)
+    {
+        xsl:accumulator-rule(match  = 'compound_statement|iteration_statement|function_suffix'
+                             select = 'head($value), $value')
+        xsl:accumulator-rule(match  = 'compound_statement|iteration_statement|function_suffix'
+                             phase  = end
+                             select = 'tail($value)')
+        // The body of a function knows the parameters.
+        xsl:accumulator-rule(match  = function_definition/compound_statement
+                             select = "c:declare(head($value), c:parameters(../declarator), false()), $value")
+        // A reading has a scope that only remains if it is the right one.
+        xsl:accumulator-rule(match  = '*[@xmq:alternative]'
+                             select = 'head($value), $value')
+        xsl:accumulator-rule(match  = '*[@xmq:alternative]'
+                             phase  = end
+                             select = 'if (. is c:reading(.., $value[2])) then (head($value), subsequence($value, 3)) else tail($value)')
+        xsl:accumulator-rule(match  = 'init_declarator/declarator|parameter_declaration/declarator|function_definition/declarator'
+                             phase  = end
+                             select = 'c:declare(head($value), c:name(.), c:is-typedef(.)), tail($value)')
+        xsl:accumulator-rule(match  = enumerator
+                             phase  = end
+                             select = 'c:declare(head($value), c:name(.), false()), tail($value)')
+    }
+    xsl:function(name = c:declare
+                 as   = 'map(xs:string, xs:boolean)')
+    {
+        xsl:param(name = scope
+                  as   = 'map(xs:string, xs:boolean)')
+        xsl:param(name = names
+                  as   = xs:string*)
+        xsl:param(name = typedef
+                  as   = xs:boolean)
+        xsl:sequence(select = 'fold-left($names, $scope, function($s, $n) { map:put($s, $n, $typedef) })')
+    }
+    // The name comes first in a declarator, also in (*f[3])(int x).
+    xsl:function(name = c:name
+                 as   = xs:string?)
+    {
+        xsl:param(name = declarator
+                  as   = 'element()')
+        xsl:sequence(select = '$declarator/descendant::IDENTIFIER[1]/string(text()[1])')
+    }
+    xsl:function(name = c:is-typedef
+                 as   = xs:boolean)
+    {
+        xsl:param(name = declarator
+                  as   = 'element(declarator)')
+        xsl:sequence(select = 'exists($declarator/parent::init_declarator/ancestor::declaration[1]/declaration_specifiers/storage_class_specifier/TYPEDEF)')
+    }
+    // The names of the parameters, for int (*f(int a))(int b) it is a.
+    xsl:function(name = c:parameters
+                 as   = xs:string*)
+    {
+        xsl:param(name = declarator
+                  as   = 'element(declarator)')
+        xsl:sequence(select = "($declarator//function_suffix)[1]/parameter_type_list/parameter_list/parameter_declaration/declarator/c:name(.)")
+    }
+    // The reading with a type is right if the type is the name of a typedef.
+    xsl:function(name = c:reading
+                 as   = 'element()')
+    {
+        xsl:param(name = ambiguous
+                  as   = 'element()')
+        xsl:param(name = scope
+                  as   = 'map(xs:string, xs:boolean)')
+        xsl:variable(name   = readings
+                     select = '$ambiguous/*[@xmq:alternative]')
+        xsl:variable(name   = typed
+                     select = '$readings[declaration_specifiers|lone_type_name|complex_type_name][1]')
+        xsl:variable(name   = type
+                     select = '$typed/(declaration_specifiers|lone_type_name|complex_type_name)/type_identifier/IDENTIFIER/string(text()[1])')
+        xsl:variable(name   = is-type
+                     select = 'empty($type) or ($scope($type), exists($typed/self::declaration))[1]')
+        xsl:sequence(select = '(if ($is-type) then $typed else (), $readings except $typed, $typed)[1]')
+    }
+    xsl:template(match = '*[@xmq:ambiguous]')
+    {
+        xsl:variable(name   = reading
+                     select = "c:reading(., head(accumulator-before('scopes')))")
+        xsl:choose {
+            xsl:when(test = @xmq:hidden)
+            {
+                xsl:apply-templates(select = $reading)
+            }
+            xsl:otherwise {
+                xsl:copy {
+                    xsl:apply-templates(select = '@*, $reading')
+                }
+            }
+        }
+    }
+    // A hidden node only has its content in the result.
+    xsl:template(match = '*[@xmq:hidden][not(@xmq:ambiguous)]')
+    {
+        xsl:apply-templates
+    }
+    xsl:template(match = '@xmq:*')
+}

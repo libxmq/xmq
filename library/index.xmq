@@ -1,5 +1,5 @@
 // The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-15T20:41:58Z)
+library(created = 2026-12-16T21:45:38Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -180,7 +180,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixml2html.ixml
          size        = 4630
          sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
@@ -191,7 +191,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixml2html_v1.ixml
          size        = 4630
          sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
@@ -240,7 +240,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixml2html_v1e.ixml
          size        = 4630
          sha256      = 40d5229dc932250061ac7f36990c9b5a9fb1e635b6169ada77707634369f6326
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
@@ -265,7 +265,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixmlnotcost.ixml
          size        = 3245
          sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -279,7 +279,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixmlnotcost_v1.ixml
          size        = 3245
          sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -345,7 +345,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = core/ixmlnotcost_v1e.ixml
          size        = 3245
          sha256      = 0e58df4bd9f28b5cc40ce47f2ff411f57b61866a480d2501df718818bcca076a
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1e
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
@@ -1593,9 +1593,9 @@ library(created = 2026-12-15T20:41:58Z)
                             xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
                             xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c.ixml
-         size        = 21096
-         sha256      = 59cd8ffd57930129fb66c3c8700390ba03cfefebbb276dfa4a2f05badac3c439
-         mtime       = 2026-12-15T12:29:16Z
+         size        = 21152
+         sha256      = c021e6cb64fa8c47c64fb29ea777c909e26d4a5ce766a1fa57aacdfcc4cd0cc1
+         mtime       = 2026-12-16T21:45:02Z
          version     = 2a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1650,8 +1650,9 @@ library(created = 2026-12-15T20:41:58Z)
                         an expression depending on whether x is a typedef name. The grammar does not
                         know the typedef names, so the rules below have a controlled ambiguity (=*).
                         Where the source has several readings, the element gets the attribute
-                        xmq:ambiguous and a child with xmq:alternative for each reading, for a later
-                        transform to choose from, see doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq:
+                        xmq:ambiguous and a child with xmq:alternative for each reading, see
+                        doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq. The transform lang/c.xslq keeps
+                        the right one, it follows the typedef names and their scopes:
                           - block_item        T * p;  is a declaration or a statement.
                           - for_init          The same for the first part of a for loop.
                           - cast_expression   (T)(x)  is a cast or a call of (T).
@@ -1668,6 +1669,38 @@ library(created = 2026-12-15T20:41:58Z)
 
                         Version 1 (lang/c_v1) chooses one reading with costs (=<) and skips what does
                         not parse with %error. It is slower and needs more memory.')
+    file(path        = lang/c.xslq
+         size        = 7353
+         sha256      = ee4145a05879c729b242bee490b79ad8460ce88e47bb0c9aff797df528a6dff4
+         mtime       = 2026-12-16T21:45:02Z
+         version     = 2a
+         summary     = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.'
+         description = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        C is not context free, T * p; is a declaration if T is a typedef name, else an
+                        expression. The grammar keeps both readings (=*): the element has the attribute
+                        xmq:ambiguous and one child with xmq:alternative for each reading. This stylesheet
+                        knows which names are typedef names at every point of the program, with the scopes of C,
+                        and keeps the right reading. The result has no xmq attributes, it is the tree that the
+                        grammar had given if there was a single reading:
+
+                          typedef int T;
+                          void f(int x) { T * p; }            declares p
+                          void g(int T, int p) { T * p; }     is a multiplication
+
+                        A name is declared from the end of its declarator, so in T *T = 0, *p = T; the last T is
+                        the variable. A block, a for loop and a parameter list have a scope of their own, the
+                        parameters of a function are also known in its body. Enumerators are names too, the
+                        members of a struct and the labels are not, they have their own name spaces.
+
+                        A name that is not declared in the source, eg since it has not been preprocessed, is
+                        a typedef name in T * p; but not in (T)(x) and sizeof(T[0]).
+
+                        This is an XSLT 3.0 stylesheet, the names are in an accumulator.
+
+                          xmq ixml:lang/c foo.i           (uses this cleanup automatically)
+                          xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/c_v1.ixml
          size        = 20912
          sha256      = 4a9a9e693455be50a71f2feb00c29970074d26cc88b69adb4e3eb59dce259f89
@@ -1995,9 +2028,9 @@ library(created = 2026-12-15T20:41:58Z)
                         between external declarations and between the items of a block. The skipped text
                         is the element xmq:error, eg x = (1; in a block.')
     file(path        = lang/c_v2.ixml
-         size        = 21096
-         sha256      = 59cd8ffd57930129fb66c3c8700390ba03cfefebbb276dfa4a2f05badac3c439
-         mtime       = 2026-12-15T12:29:16Z
+         size        = 21152
+         sha256      = c021e6cb64fa8c47c64fb29ea777c909e26d4a5ce766a1fa57aacdfcc4cd0cc1
+         mtime       = 2026-12-16T21:45:02Z
          version     = 2a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -2052,8 +2085,9 @@ library(created = 2026-12-15T20:41:58Z)
                         an expression depending on whether x is a typedef name. The grammar does not
                         know the typedef names, so the rules below have a controlled ambiguity (=*).
                         Where the source has several readings, the element gets the attribute
-                        xmq:ambiguous and a child with xmq:alternative for each reading, for a later
-                        transform to choose from, see doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq:
+                        xmq:ambiguous and a child with xmq:alternative for each reading, see
+                        doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq. The transform lang/c.xslq keeps
+                        the right one, it follows the typedef names and their scopes:
                           - block_item        T * p;  is a declaration or a statement.
                           - for_init          The same for the first part of a for loop.
                           - cast_expression   (T)(x)  is a cast or a call of (T).
@@ -2070,10 +2104,42 @@ library(created = 2026-12-15T20:41:58Z)
 
                         Version 1 (lang/c_v1) chooses one reading with costs (=<) and skips what does
                         not parse with %error. It is slower and needs more memory.')
+    file(path        = lang/c_v2.xslq
+         size        = 7353
+         sha256      = ee4145a05879c729b242bee490b79ad8460ce88e47bb0c9aff797df528a6dff4
+         mtime       = 2026-12-16T21:45:02Z
+         version     = 2a
+         summary     = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.'
+         description = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        C is not context free, T * p; is a declaration if T is a typedef name, else an
+                        expression. The grammar keeps both readings (=*): the element has the attribute
+                        xmq:ambiguous and one child with xmq:alternative for each reading. This stylesheet
+                        knows which names are typedef names at every point of the program, with the scopes of C,
+                        and keeps the right reading. The result has no xmq attributes, it is the tree that the
+                        grammar had given if there was a single reading:
+
+                          typedef int T;
+                          void f(int x) { T * p; }            declares p
+                          void g(int T, int p) { T * p; }     is a multiplication
+
+                        A name is declared from the end of its declarator, so in T *T = 0, *p = T; the last T is
+                        the variable. A block, a for loop and a parameter list have a scope of their own, the
+                        parameters of a function are also known in its body. Enumerators are names too, the
+                        members of a struct and the labels are not, they have their own name spaces.
+
+                        A name that is not declared in the source, eg since it has not been preprocessed, is
+                        a typedef name in T * p; but not in (T)(x) and sizeof(T[0]).
+
+                        This is an XSLT 3.0 stylesheet, the names are in an accumulator.
+
+                          xmq ixml:lang/c foo.i           (uses this cleanup automatically)
+                          xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/c_v2a.ixml
-         size        = 21096
-         sha256      = 59cd8ffd57930129fb66c3c8700390ba03cfefebbb276dfa4a2f05badac3c439
-         mtime       = 2026-12-15T12:29:16Z
+         size        = 21152
+         sha256      = c021e6cb64fa8c47c64fb29ea777c909e26d4a5ce766a1fa57aacdfcc4cd0cc1
+         mtime       = 2026-12-16T21:45:02Z
          version     = 2a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -2128,8 +2194,9 @@ library(created = 2026-12-15T20:41:58Z)
                         an expression depending on whether x is a typedef name. The grammar does not
                         know the typedef names, so the rules below have a controlled ambiguity (=*).
                         Where the source has several readings, the element gets the attribute
-                        xmq:ambiguous and a child with xmq:alternative for each reading, for a later
-                        transform to choose from, see doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq:
+                        xmq:ambiguous and a child with xmq:alternative for each reading, see
+                        doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq. The transform lang/c.xslq keeps
+                        the right one, it follows the typedef names and their scopes:
                           - block_item        T * p;  is a declaration or a statement.
                           - for_init          The same for the first part of a for loop.
                           - cast_expression   (T)(x)  is a cast or a call of (T).
@@ -2146,10 +2213,42 @@ library(created = 2026-12-15T20:41:58Z)
 
                         Version 1 (lang/c_v1) chooses one reading with costs (=<) and skips what does
                         not parse with %error. It is slower and needs more memory.')
+    file(path        = lang/c_v2a.xslq
+         size        = 7353
+         sha256      = ee4145a05879c729b242bee490b79ad8460ce88e47bb0c9aff797df528a6dff4
+         mtime       = 2026-12-16T21:45:02Z
+         version     = 2a
+         summary     = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.'
+         description = 'Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
+                        Fredrik Öhrström (c) 2026 spdx: MIT
+
+                        C is not context free, T * p; is a declaration if T is a typedef name, else an
+                        expression. The grammar keeps both readings (=*): the element has the attribute
+                        xmq:ambiguous and one child with xmq:alternative for each reading. This stylesheet
+                        knows which names are typedef names at every point of the program, with the scopes of C,
+                        and keeps the right reading. The result has no xmq attributes, it is the tree that the
+                        grammar had given if there was a single reading:
+
+                          typedef int T;
+                          void f(int x) { T * p; }            declares p
+                          void g(int T, int p) { T * p; }     is a multiplication
+
+                        A name is declared from the end of its declarator, so in T *T = 0, *p = T; the last T is
+                        the variable. A block, a for loop and a parameter list have a scope of their own, the
+                        parameters of a function are also known in its body. Enumerators are names too, the
+                        members of a struct and the labels are not, they have their own name spaces.
+
+                        A name that is not declared in the source, eg since it has not been preprocessed, is
+                        a typedef name in T * p; but not in (T)(x) and sizeof(T[0]).
+
+                        This is an XSLT 3.0 stylesheet, the names are in an accumulator.
+
+                          xmq ixml:lang/c foo.i           (uses this cleanup automatically)
+                          xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/hilit-to-html.xslq
          size        = 8480
          sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -2180,7 +2279,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-html_v1.xslq
          size        = 8480
          sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -2242,7 +2341,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-html_v1b.xslq
          size        = 8480
          sha256      = 390753c76d512ec7f9faddb8770d920c01687681e2a4a07935715d428c3f5e6d
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -2273,7 +2372,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-terminal.xslq
          size        = 4024
          sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -2292,7 +2391,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-terminal_v1.xslq
          size        = 4024
          sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -2330,7 +2429,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-terminal_v1b.xslq
          size        = 4024
          sha256      = 07e7d08d25f303ece1681e3eb441fa3cc6661314843ab499bd8ccfd766dcfcb8
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -2349,7 +2448,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-tex.xslq
          size        = 6951
          sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -2366,7 +2465,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-tex_v1.xslq
          size        = 6951
          sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -2400,7 +2499,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/hilit-to-tex_v1b.xslq
          size        = 6951
          sha256      = d21d2a5a515500cbf8da3e1187f29a83fe1a7daed59dcf1af9d2296902a3e2d9
-         mtime       = 2026-12-15T12:03:24Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1b
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -2417,7 +2516,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/ixml-hilit.ixml
          size        = 4557
          sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
-         mtime       = 2026-12-15T20:41:58Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1c
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -2453,7 +2552,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/ixml-hilit_v1.ixml
          size        = 4557
          sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
-         mtime       = 2026-12-15T20:41:58Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1c
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -2557,7 +2656,7 @@ library(created = 2026-12-15T20:41:58Z)
     file(path        = lang/ixml-hilit_v1c.ixml
          size        = 4557
          sha256      = e489985b62526c9519f1d78ce161265906c37446c6bd9527b61384671d620004
-         mtime       = 2026-12-15T20:41:58Z
+         mtime       = 2026-12-15T21:10:29Z
          version     = 1c
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -6065,7 +6164,7 @@ library(created = 2026-12-15T20:41:58Z)
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcommands.xmq
-         size        = 31168
-         sha256      = 6d1fe5d820d67015f8337a9a5abbb8ae91d1efa156fc3e587b4062697a867f7a
-         mtime       = 2026-12-12T08:00:28Z)
+         size        = 31175
+         sha256      = 21f1c4aa1282a4a074dfa420859b17e6adc0d3f6db0e5160e5caeafaca85e24c
+         mtime       = 2026-12-16T20:05:32Z)
 }

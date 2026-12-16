@@ -370,8 +370,7 @@ why yaep must build the whole forest before it can choose. The alternatives disc
 - **Packed ambiguity** (`=*` on a rule, implemented, see the controlled ambiguity in
   doc/IXML_NOT_AND_COST_OPERATORS.md; used by c.ixml from v2a). An ambiguity at a `=*`
   rule is not an error: all its derivations over the span are kept, and a later transform
-  chooses, eg with a symbol table of typedef names (XSLT 3.0 accumulators or `xsl:iterate`
-  with maps make the scopes easy). In c.ixml it is on `-block_item`,
+  chooses, eg `c.xslq` with the scopes of the typedef names in an XSLT 3.0 accumulator. In c.ixml it is on `-block_item`,
   `-for_init`, `cast_expression` and `unary_expression`. In yaep it is a flag on the
   nonterminal (`packed_p`), tested in `step_nonterminal`. In markup-blitz two merging
   threads that differ only in the alternative of a `=*` rule become one, with a packed event

@@ -539,3 +539,8 @@ keys use a hash table, also with a collation. `format-integer` has more sequence
 
 `xsl:iterate`, `xsl:try`, `xsl:map`, `xsl:merge`, accumulators, `xsl:where-populated`, `xsl:on-empty` and more (C only).
 A test of a map against a type such as `map(xs:string, xs:integer)` no longer looks at every entry.
+
+## 2026-12-16: lang/c keeps the right reading
+
+`library/lang/c.xslq` follows the typedef names and their scopes, so `xmq ixml:lang/c` has a tree without
+`xmq:ambiguous`. It is the first XSLT 3.0 stylesheet of the library, so it needs the C version with `xslt30`.

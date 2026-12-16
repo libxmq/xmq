@@ -50,8 +50,9 @@ C is not context free, since x * y; is either a declaration or
 an expression depending on whether x is a typedef name. The grammar does not
 know the typedef names, so the rules below have a controlled ambiguity (=*).
 Where the source has several readings, the element gets the attribute
-xmq:ambiguous and a child with xmq:alternative for each reading, for a later
-transform to choose from, see doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq:
+xmq:ambiguous and a child with xmq:alternative for each reading, see
+doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq. The transform lang/c.xslq keeps
+the right one, it follows the typedef names and their scopes:
   - block_item        T * p;  is a declaration or a statement.
   - for_init          The same for the first part of a for loop.
   - cast_expression   (T)(x)  is a cast or a call of (T).

@@ -1,0 +1,763 @@
+translation_unit(xmlns:xmq = https://libxmq.org/ns)
+{
+    comment = ' The scopes of the names decide if T * p; is a declaration, see c.xslq. '
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                storage_class_specifier {
+                    TYPEDEF = typedef
+                }
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = T
+                    }
+                }
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = U
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            init_declarator_list {
+                init_declarator {
+                    declarator {
+                        IDENTIFIER = x
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    VOID = void
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = blocks
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        VOID = void
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = T
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = x
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        type_specifier_basic {
+                            INT = int
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                IDENTIFIER = T
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = T
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+                statement {
+                    compound_statement {
+                        declaration {
+                            declaration_specifiers {
+                                storage_class_specifier {
+                                    TYPEDEF = typedef
+                                }
+                                type_specifier_basic {
+                                    INT = int
+                                }
+                            }
+                            init_declarator_list {
+                                init_declarator {
+                                    declarator {
+                                        IDENTIFIER = x
+                                    }
+                                }
+                            }
+                        }
+                        declaration {
+                            declaration_specifiers {
+                                type_identifier {
+                                    IDENTIFIER = x
+                                }
+                            }
+                            init_declarator_list {
+                                init_declarator {
+                                    declarator {
+                                        pointer {
+                                            ASTERISK = *
+                                        }
+                                        direct_declarator {
+                                            IDENTIFIER = q
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        statement {
+                            expression_statement {
+                                expression {
+                                    multiplicative_expression {
+                                        IDENTIFIER = T
+                                    }
+                                    ASTERISK = *
+                                    cast_expression {
+                                        IDENTIFIER = a
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = x
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    VOID = void
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = parameters
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_identifier {
+                                        IDENTIFIER = T
+                                    }
+                                }
+                                declarator {
+                                    pointer {
+                                        ASTERISK = *
+                                    }
+                                    direct_declarator {
+                                        IDENTIFIER = U
+                                    }
+                                }
+                            }
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        INT = int
+                                    }
+                                }
+                                declarator {
+                                    IDENTIFIER = n
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = U
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = T
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            IDENTIFIER = a
+                            assignment_operator {
+                                EQUAL_SIGN = '='
+                            }
+                            assignment_expression {
+                                lone_type_name {
+                                    type_identifier {
+                                        IDENTIFIER = T
+                                    }
+                                }
+                                cast_expression {
+                                    expression {
+                                        IDENTIFIER = n
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            IDENTIFIER = a
+                            assignment_operator {
+                                EQUAL_SIGN = '='
+                            }
+                            assignment_expression {
+                                postfix_expression {
+                                    expression {
+                                        IDENTIFIER = blocks
+                                    }
+                                }
+                                argument_expression_list {
+                                    assignment_expression {
+                                        IDENTIFIER = n
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    iteration_statement {
+                        FOR = for
+                        declaration {
+                            declaration_specifiers {
+                                type_identifier {
+                                    IDENTIFIER = T
+                                }
+                            }
+                            init_declarator_list {
+                                init_declarator {
+                                    declarator {
+                                        pointer {
+                                            ASTERISK = *
+                                        }
+                                        direct_declarator {
+                                            IDENTIFIER = r
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        expression {
+                            IDENTIFIER = a
+                        }
+                        statement {
+                            compound_statement {
+                                statement {
+                                    expression_statement {
+                                        expression {
+                                            multiplicative_expression {
+                                                IDENTIFIER = r
+                                            }
+                                            ASTERISK = *
+                                            cast_expression {
+                                                IDENTIFIER = a
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    INT = int
+                }
+            }
+            declarator {
+                pointer {
+                    ASTERISK = *
+                }
+                direct_declarator {
+                    direct_declarator {
+                        IDENTIFIER = returns_function
+                    }
+                    function_suffix {
+                        parameter_type_list {
+                            parameter_list {
+                                parameter_declaration {
+                                    declaration_specifiers {
+                                        type_specifier_basic {
+                                            INT = int
+                                        }
+                                    }
+                                    declarator {
+                                        IDENTIFIER = T
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        INT = int
+                                    }
+                                }
+                                declarator {
+                                    IDENTIFIER = U
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = T
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = U
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    jump_statement {
+                        RETURN = return
+                        expression {
+                            additive_expression {
+                                SIZEOF = sizeof
+                                unary_expression {
+                                    expression {
+                                        postfix_expression {
+                                            IDENTIFIER = T
+                                        }
+                                        expression {
+                                            CONSTANT = 0
+                                        }
+                                    }
+                                }
+                            }
+                            PLUS = +
+                            multiplicative_expression {
+                                SIZEOF = sizeof
+                                complex_type_name {
+                                    type_identifier {
+                                        IDENTIFIER = U
+                                    }
+                                    abstract_declarator {
+                                        direct_abstract_declarator {
+                                            array_suffix {
+                                                assignment_expression {
+                                                    CONSTANT = 0
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        declaration {
+            declaration_specifiers {
+                struct_or_union_specifier {
+                    struct_or_union {
+                        STRUCT = struct
+                    }
+                    IDENTIFIER = S
+                    struct_declaration {
+                        specifier_qualifier_list {
+                            type_specifier_basic {
+                                INT = int
+                            }
+                        }
+                        struct_declarator_list {
+                            struct_declarator {
+                                declarator {
+                                    IDENTIFIER = T
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    VOID = void
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = declarators
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        VOID = void
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = T
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = T
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = T
+                                }
+                            }
+                            EQUAL_SIGN = '='
+                            initializer {
+                                assignment_expression {
+                                    CONSTANT = 0
+                                }
+                            }
+                        }
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = q
+                                }
+                            }
+                            EQUAL_SIGN = '='
+                            initializer {
+                                assignment_expression {
+                                    IDENTIFIER = T
+                                }
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = T
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    VOID = void
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = enumerators
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        VOID = void
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = T
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        enum_specifier {
+                            ENUM = enum
+                            enumerator_list {
+                                enumerator {
+                                    IDENTIFIER = T
+                                }
+                            }
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                IDENTIFIER = e
+                            }
+                        }
+                    }
+                }
+                statement {
+                    expression_statement {
+                        expression {
+                            multiplicative_expression {
+                                IDENTIFIER = T
+                            }
+                            ASTERISK = *
+                            cast_expression {
+                                IDENTIFIER = a
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    external_declaration {
+        function_definition {
+            declaration_specifiers {
+                type_specifier_basic {
+                    VOID = void
+                }
+            }
+            declarator {
+                direct_declarator {
+                    IDENTIFIER = unknown
+                }
+                function_suffix {
+                    parameter_type_list {
+                        parameter_list {
+                            parameter_declaration {
+                                declaration_specifiers {
+                                    type_specifier_basic {
+                                        VOID = void
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            compound_statement {
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = __builtin_va_list
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = p
+                                }
+                            }
+                        }
+                    }
+                }
+                declaration {
+                    declaration_specifiers {
+                        type_identifier {
+                            IDENTIFIER = not_declared
+                        }
+                    }
+                    init_declarator_list {
+                        init_declarator {
+                            declarator {
+                                pointer {
+                                    ASTERISK = *
+                                }
+                                direct_declarator {
+                                    IDENTIFIER = q
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
