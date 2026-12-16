@@ -60,9 +60,14 @@ typedef unsigned long int terminal_bitset_t;
 #define YAEP_MAX_ERROR_MESSAGE_LENGTH 200
 #endif
 
-/* As of Unicode 16 there are 155_063 allocated unicode code points.
-   Lets pick 200_000 as the max, it shrinks to max-min code point anyway.*/
-#define MAX_SYMB_CODE_TRANS_VECT_SIZE 200000
+/* The terminals are found by their code, a unicode code point, in a table of pages. */
+#define CODE_PAGE_BITS 8
+#define CODE_PAGE_SIZE (1 << CODE_PAGE_BITS)
+#define MAX_TERMINAL_CODE 0x10ffff
+#define NUM_CODE_PAGES ((MAX_TERMINAL_CODE >> CODE_PAGE_BITS) + 1)
+
+/* The code of the end marker, it is not a code point. */
+#define END_MARKER_CODE -1
 
 /* The initial length of array(in tokens) in which input tokens are placed.*/
 #ifndef NUM_INITIAL_YAEP_INIT_TOKENS
@@ -244,16 +249,14 @@ struct YaepSymbolStorage
     vlo_t terminals_vlo;
     vlo_t nonterminals_vlo;
 
-    /* The following are tables to find terminal by its code and symbol by
-       its representation.*/
+    /* Find a symbol by its name. */
     hash_table_t map_repr_to_symb;        /* key is `repr'*/
-    hash_table_t map_code_to_symb;        /* key is `code'*/
 
-    /* If terminal symbol codes are not spared(in this case the member
-       value is not NULL, we use translation vector instead of hash table. */
-    YaepSymbol **symb_code_trans_vect;
-    int symb_code_trans_vect_start;
-    int symb_code_trans_vect_end;
+    /* Find a terminal by its code: code_pages[code >> 8][code & 0xff]. A page is NULL if
+       no terminal has its codes. The class terminals and the end marker are not here,
+       their codes are not code points. */
+    YaepSymbol **code_pages[NUM_CODE_PAGES];
+    int num_code_pages_used;
 };
 
 /* The following container for the abstract data.*/

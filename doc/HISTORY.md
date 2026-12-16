@@ -489,3 +489,7 @@ markup-blitz has `=*` too (its branch fix-crash) and gives the same trees as xmq
 
 `ixml_add_grammar_to_yaep` adds the terminals and rules directly and yaep reads the utf8 input itself (D123),
 like the Java Earley parser. Trees, traces and messages are unchanged.
+
+## 2026-12-16: one lookup from code point to terminal in yaep
+
+A two level table, like in Java, replaces the array and the hash table (D124). Output and speed are unchanged.

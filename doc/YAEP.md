@@ -94,10 +94,10 @@ decodes the input once:
 
 Every charset of the grammar is one terminal of yaep, a class terminal
 (`is_class`), named after the charset, eg `[L]` or `~[-#78]` (the mark is part of
-the name, see `generate_charset_rule_name`). `ixml_to_yaep_read_terminal` gives yaep
+the name, see `generate_charset_rule_name`). `ixml_add_terminals_to_yaep` gives yaep
 the character terminals first and then the charsets, with codes from 0x110000 up, so
 they never collide with a code point. A class is never an input token, so it is left
-out of `symb_code_trans_vect`.
+out of `code_pages`.
 
 After all terminals are read, `set_terminal_classes` (`yaep.c`) asks
 `ixml_class_has_code` (a range test or `category_has_code` per part, negated for
@@ -130,15 +130,10 @@ input N is a few hundred, not a million.
 
 Before the parse `read_input` (`src/main/c/parts/yaep.c`) decodes every UTF-8 character
 of the input, its code point is the token code. yaep maps the code to
-its terminal with `symb_find_by_code` (`src/main/c/parts/yaep_symbols.c`):
-
-- normally through `symb_code_trans_vect`, an array indexed by `code - min_code`,
-  built by `symb_finish_adding_terms`. Its size is the range of the codes, max-min,
-  not the number of terminals.
-- if the codes are too far apart, more than `MAX_SYMB_CODE_TRANS_VECT_SIZE` (200000),
-  eg an input with `a` (0x61) and a tag character (0xe0001), the array is not built
-  and the terminal is found in the hash table `map_code_to_symb`. (This used to be an
-  assert that aborted the parse, see `tests/ixml_parse_066_far_apart_code_points.test`.)
+its terminal with `symb_find_by_code` (`src/main/c/parts/yaep_symbols.c`), that looks in the table
+`code_pages[code >> 8][code & 0xff]`. A page is allocated when its first terminal is added,
+so code points far apart, eg `a` (0x61) and a tag character (0xe0001), cost one page each.
+The Java `Tokens` has the same table.
 
 ## Only the new characters are scanned
 
@@ -287,10 +282,6 @@ than xmqj (0.50 s), before the class terminals:
   core_symb_to_predcomps tables (`yaep_cspc.c`) rebuilt from scratch. When no code
   point is new the grammar is unchanged and all of it could be kept. When a code point is
   new only its terminal and its class memberships are added.
-- **The translation from code point to terminal** (`symb_code_trans_vect`) is an array
-  over the range of the code points, or a hash lookup when they are too far apart. A
-  two level table (plane, then offset) mapping directly to the dense `term_id` would be
-  fast and small for any input.
 - **`used_unicodes` is 1 MB per grammar**, a byte per code point. A bitset (136 KB), or a
   hash set of the used code points, is enough.
 - **The UTF-8 check and the scan read the input twice.** `ixml_reject_invalid_utf8` and

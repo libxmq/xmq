@@ -7473,9 +7473,14 @@ typedef unsigned long int terminal_bitset_t;
 #define YAEP_MAX_ERROR_MESSAGE_LENGTH 200
 #endif
 
-/* As of Unicode 16 there are 155_063 allocated unicode code points.
-   Lets pick 200_000 as the max, it shrinks to max-min code point anyway.*/
-#define MAX_SYMB_CODE_TRANS_VECT_SIZE 200000
+/* The terminals are found by their code, a unicode code point, in a table of pages. */
+#define CODE_PAGE_BITS 8
+#define CODE_PAGE_SIZE (1 << CODE_PAGE_BITS)
+#define MAX_TERMINAL_CODE 0x10ffff
+#define NUM_CODE_PAGES ((MAX_TERMINAL_CODE >> CODE_PAGE_BITS) + 1)
+
+/* The code of the end marker, it is not a code point. */
+#define END_MARKER_CODE -1
 
 /* The initial length of array(in tokens) in which input tokens are placed.*/
 #ifndef NUM_INITIAL_YAEP_INIT_TOKENS
@@ -7657,16 +7662,14 @@ struct YaepSymbolStorage
     vlo_t terminals_vlo;
     vlo_t nonterminals_vlo;
 
-    /* The following are tables to find terminal by its code and symbol by
-       its representation.*/
+    /* Find a symbol by its name. */
     hash_table_t map_repr_to_symb;        /* key is `repr'*/
-    hash_table_t map_code_to_symb;        /* key is `code'*/
 
-    /* If terminal symbol codes are not spared(in this case the member
-       value is not NULL, we use translation vector instead of hash table. */
-    YaepSymbol **symb_code_trans_vect;
-    int symb_code_trans_vect_start;
-    int symb_code_trans_vect_end;
+    /* Find a terminal by its code: code_pages[code >> 8][code & 0xff]. A page is NULL if
+       no terminal has its codes. The class terminals and the end marker are not here,
+       their codes are not code points. */
+    YaepSymbol **code_pages[NUM_CODE_PAGES];
+    int num_code_pages_used;
 };
 
 /* The following container for the abstract data.*/
@@ -8302,8 +8305,6 @@ void yaep_trace(YaepParseState *ps, const char *format, ...);
 
 unsigned symb_repr_hash(hash_table_entry_t s);
 bool symb_repr_eq(hash_table_entry_t s1, hash_table_entry_t s2);
-unsigned symb_code_hash(hash_table_entry_t s);
-bool symb_code_eq(hash_table_entry_t s1, hash_table_entry_t s2);
 YaepSymbolStorage *symbolstorage_create(YaepGrammar *grammar);
 
 /* Return symbol(or NULL if it does not exist) whose representation is REPR.*/
@@ -8333,7 +8334,6 @@ YaepSymbol *term_get(YaepParseState *ps, int n);
 /* The following function return N-th symbol(if any) or NULL otherwise. */
 YaepSymbol *nonterm_get(YaepParseState *ps, int n);
 
-void symb_finish_adding_terms(YaepParseState *ps);
 
 /* Free memory for symbols. */
 void symb_empty(YaepParseState *ps, YaepSymbolStorage *symbs);
@@ -164171,25 +164171,6 @@ bool symb_repr_eq(hash_table_entry_t s1, hash_table_entry_t s2)
     return !strcmp(sym1->repr, sym2->repr);
 }
 
-unsigned symb_code_hash(hash_table_entry_t s)
-{
-    YaepSymbol *sym = (YaepSymbol*)s;
-
-    assert(sym->is_terminal);
-
-    return sym->u.terminal.code;
-}
-
-bool symb_code_eq(hash_table_entry_t s1, hash_table_entry_t s2)
-{
-    YaepSymbol *sym1 = (YaepSymbol*)s1;
-    YaepSymbol *sym2 = (YaepSymbol*)s2;
-
-    assert(sym1->is_terminal && sym2->is_terminal);
-
-    return sym1->u.terminal.code == sym2->u.terminal.code;
-}
-
 YaepSymbolStorage *symbolstorage_create(YaepGrammar *grammar)
 {
     void*mem;
@@ -164202,8 +164183,8 @@ YaepSymbolStorage *symbolstorage_create(YaepGrammar *grammar)
     VLO_CREATE(result->terminals_vlo, grammar->alloc, 512);
     VLO_CREATE(result->nonterminals_vlo, grammar->alloc, 512);
     result->map_repr_to_symb = create_hash_table(grammar->alloc, 300, symb_repr_hash, symb_repr_eq);
-    result->map_code_to_symb = create_hash_table(grammar->alloc, 200, symb_code_hash, symb_code_eq);
-    result->symb_code_trans_vect = NULL;
+    memset(result->code_pages, 0, sizeof(result->code_pages));
+    result->num_code_pages_used = 0;
     result->num_nonterminals = 0;
     result->num_terminals = 0;
 
@@ -164220,29 +164201,47 @@ YaepSymbol *symb_find_by_repr(YaepParseState *ps, const char*repr)
     return r;
 }
 
-/* Return symbol(or NULL if it does not exist) which is terminal with CODE. */
+/* Return the terminal with the code, a code point or END_MARKER_CODE, or NULL if there is none.
+   A class terminal is never found. */
 YaepSymbol *symb_find_by_code(YaepParseState *ps, int code)
 {
-    YaepSymbol symb;
+    YaepGrammar *g = ps->run.grammar;
 
-    if (ps->run.grammar->symbs_ptr->symb_code_trans_vect != NULL)
+    if (code == END_MARKER_CODE) return g->end_marker;
+    if (code < 0 || code > MAX_TERMINAL_CODE) return NULL;
+
+    YaepSymbol **page = g->symbs_ptr->code_pages[code >> CODE_PAGE_BITS];
+    return page == NULL ? NULL : page[code & (CODE_PAGE_SIZE - 1)];
+}
+
+/* Make it possible to find the terminal by its code. */
+static void add_to_code_pages(YaepParseState *ps, YaepSymbol *symb)
+{
+    int code = symb->u.terminal.code;
+    if (code < 0 || code > MAX_TERMINAL_CODE) return; // The end marker or a class terminal.
+
+    YaepSymbolStorage *symbs = ps->run.grammar->symbs_ptr;
+    YaepSymbol ***page = &symbs->code_pages[code >> CODE_PAGE_BITS];
+    if (*page == NULL)
     {
-        if ((code < ps->run.grammar->symbs_ptr->symb_code_trans_vect_start) ||(code >= ps->run.grammar->symbs_ptr->symb_code_trans_vect_end))
-        {
-            return NULL;
-        }
-        else
-        {
-            YaepSymbol *r = ps->run.grammar->symbs_ptr->symb_code_trans_vect[code - ps->run.grammar->symbs_ptr->symb_code_trans_vect_start];
-            return r;
-        }
+        size_t size = CODE_PAGE_SIZE * sizeof(YaepSymbol*);
+        *page = (YaepSymbol**)yaep_malloc(ps->run.grammar->alloc, size);
+        memset(*page, 0, size);
+        symbs->num_code_pages_used++;
     }
+    assert((*page)[code & (CODE_PAGE_SIZE - 1)] == NULL);
+    (*page)[code & (CODE_PAGE_SIZE - 1)] = symb;
+}
 
-    symb.is_terminal = true;
-    symb.u.terminal.code = code;
-    YaepSymbol*r =(YaepSymbol*)*find_hash_table_entry(ps->run.grammar->symbs_ptr->map_code_to_symb, &symb, false);
-
-    return r;
+static void free_code_pages(YaepParseState *ps, YaepSymbolStorage *symbs)
+{
+    for (int i = 0; i < NUM_CODE_PAGES && symbs->num_code_pages_used > 0; i++)
+    {
+        if (symbs->code_pages[i] == NULL) continue;
+        yaep_free(ps->run.grammar->alloc, symbs->code_pages[i]);
+        symbs->code_pages[i] = NULL;
+        symbs->num_code_pages_used--;
+    }
 }
 
 YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id)
@@ -164256,7 +164255,7 @@ YaepSymbol *symb_find_by_term_id(YaepParseState *ps, int term_id)
 YaepSymbol *symb_add_terminal(YaepParseState *ps, const char*name, int code)
 {
     YaepSymbol symb, *result;
-    hash_table_entry_t *repr_entry, *code_entry;
+    hash_table_entry_t *repr_entry;
 
     memset(&symb, 0, sizeof(symb));
 
@@ -164278,8 +164277,6 @@ YaepSymbol *symb_add_terminal(YaepParseState *ps, const char*name, int code)
     symb.is_not_operator = false;
     repr_entry = find_hash_table_entry(ps->run.grammar->symbs_ptr->map_repr_to_symb, &symb, true);
     assert(*repr_entry == NULL);
-    code_entry = find_hash_table_entry(ps->run.grammar->symbs_ptr->map_code_to_symb, &symb, true);
-    assert(*code_entry == NULL);
     OS_TOP_ADD_STRING(ps->run.grammar->symbs_ptr->symbs_os, name);
     symb.repr =(char*) OS_TOP_BEGIN(ps->run.grammar->symbs_ptr->symbs_os);
     OS_TOP_FINISH(ps->run.grammar->symbs_ptr->symbs_os);
@@ -164287,7 +164284,7 @@ YaepSymbol *symb_add_terminal(YaepParseState *ps, const char*name, int code)
     result =(YaepSymbol*) OS_TOP_BEGIN(ps->run.grammar->symbs_ptr->symbs_os);
     OS_TOP_FINISH(ps->run.grammar->symbs_ptr->symbs_os);
    *repr_entry =(hash_table_entry_t) result;
-   *code_entry =(hash_table_entry_t) result;
+    add_to_code_pages(ps, result);
     VLO_ADD_MEMORY(ps->run.grammar->symbs_ptr->symbs_vlo, &result, sizeof(YaepSymbol*));
     VLO_ADD_MEMORY(ps->run.grammar->symbs_ptr->terminals_vlo, &result, sizeof(YaepSymbol*));
 
@@ -164374,67 +164371,13 @@ YaepSymbol *nonterm_get(YaepParseState *ps, int n)
     return symb;
 }
 
-void symb_finish_adding_terms(YaepParseState *ps)
-{
-    int i, max_code, min_code;
-    YaepSymbol *symb;
-    void *mem;
-
-    // A class terminal is never an input token, so it is left out of the translation vector
-    // (its code, eg #110000 for an ixml charset, would make the vector too large).
-    bool first = true;
-    for (min_code = max_code = i = 0;(symb = term_get(ps, i)) != NULL; i++)
-    {
-        if (symb->u.terminal.is_class) continue;
-        if (first || min_code > symb->u.terminal.code) min_code = symb->u.terminal.code;
-        if (first || max_code < symb->u.terminal.code) max_code = symb->u.terminal.code;
-        first = false;
-    }
-    assert(i != 0);
-
-    if ((max_code - min_code) >= MAX_SYMB_CODE_TRANS_VECT_SIZE)
-    {
-        // The codes are too far apart for a translation vector, eg the input to an
-        // ixml grammar has an a (0x61) and a tag character (0xe0001). The symbols
-        // are then found with the hash table map_code_to_symb, see symb_find_by_code.
-        ps->run.grammar->symbs_ptr->symb_code_trans_vect = NULL;
-        ps->run.grammar->symbs_ptr->symb_code_trans_vect_start = 0;
-        ps->run.grammar->symbs_ptr->symb_code_trans_vect_end = 0;
-        return;
-    }
-
-    ps->run.grammar->symbs_ptr->symb_code_trans_vect_start = min_code;
-    ps->run.grammar->symbs_ptr->symb_code_trans_vect_end = max_code + 1;
-
-    size_t num_codes = max_code - min_code + 1;
-    size_t vec_size = num_codes * sizeof(YaepSymbol*);
-    mem = yaep_malloc(ps->run.grammar->alloc, vec_size);
-
-    ps->run.grammar->symbs_ptr->symb_code_trans_vect =(YaepSymbol**)mem;
-
-    memset(mem, 0, vec_size);
-    for(i = 0;(symb = term_get(ps, i)) != NULL; i++)
-    {
-        if (symb->u.terminal.is_class) continue;
-        ps->run.grammar->symbs_ptr->symb_code_trans_vect[symb->u.terminal.code - min_code] = symb;
-    }
-
-    //debug("ixml.stats=", "num_codes=%zu offset=%d size=%zu", num_codes, ps->run.grammar->symbs_ptr->symb_code_trans_vect_start, vec_size);
-}
-
 /* Free memory for symbols. */
 void symb_empty(YaepParseState *ps, YaepSymbolStorage *symbs)
 {
     if (symbs == NULL) return;
 
-    if (ps->run.grammar->symbs_ptr->symb_code_trans_vect != NULL)
-    {
-        yaep_free(ps->run.grammar->alloc, ps->run.grammar->symbs_ptr->symb_code_trans_vect);
-        ps->run.grammar->symbs_ptr->symb_code_trans_vect = NULL;
-    }
-
+    free_code_pages(ps, symbs);
     empty_hash_table(symbs->map_repr_to_symb);
-    empty_hash_table(symbs->map_code_to_symb);
     VLO_NULLIFY(symbs->nonterminals_vlo);
     VLO_NULLIFY(symbs->terminals_vlo);
     VLO_NULLIFY(symbs->symbs_vlo);
@@ -164446,13 +164389,8 @@ void symbolstorage_free(YaepParseState *ps, YaepSymbolStorage *symbs)
 {
     if (symbs == NULL) return;
 
-    if (ps->run.grammar->symbs_ptr->symb_code_trans_vect != NULL)
-    {
-        yaep_free(ps->run.grammar->alloc, ps->run.grammar->symbs_ptr->symb_code_trans_vect);
-    }
-
+    free_code_pages(ps, symbs);
     delete_hash_table(ps->run.grammar->symbs_ptr->map_repr_to_symb);
-    delete_hash_table(ps->run.grammar->symbs_ptr->map_code_to_symb);
     VLO_DELETE(ps->run.grammar->symbs_ptr->nonterminals_vlo);
     VLO_DELETE(ps->run.grammar->symbs_ptr->terminals_vlo);
     VLO_DELETE(ps->run.grammar->symbs_ptr->symbs_vlo);
@@ -167726,9 +167664,6 @@ static void check_grammar(YaepParseState *ps)
 #define AXIOM_NAME "$"
 #define END_MARKER_NAME "ω"
 
-/* It should be negative.*/
-#define END_MARKER_CODE -1
-
 /* Find the classes of every terminal that is not itself a class, and the match bitset of
    every terminal: the terminal and its classes. The classes of a terminal are those that
    class_has_code says it is a member of. */
@@ -167788,6 +167723,7 @@ int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool is_clas
     {
         yaep_error(ps, YAEP_NEGATIVE_TERM_CODE, "term `%s' has negative code", name);
     }
+    assert(is_class || code <= MAX_TERMINAL_CODE);
     if (symb_find_by_repr(ps, name) != NULL)
     {
         yaep_error(ps, YAEP_REPEATED_TERM_DECL, "repeated declaration of term `%s'", name);
@@ -167815,7 +167751,6 @@ static void add_axiom_rule(YaepParseState *ps, YaepSymbol *start)
     {
         yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", END_MARKER_NAME);
     }
-    if (symb_find_by_code(ps, END_MARKER_CODE) != NULL) abort();
     g->end_marker = symb_add_terminal(ps, END_MARKER_NAME, END_MARKER_CODE);
 
     // It has no node of its own, its translation is that of the start symbol.
@@ -167897,7 +167832,6 @@ int yaep_grammar_done(YaepParseRun *pr, bool (*class_has_code)(YaepParseRun *pr,
 
     check_grammar(ps);
 
-    symb_finish_adding_terms(ps);
     set_terminal_classes(ps, class_has_code);
 
     // Report the rules to the trace (xmq --traceixml=file).
@@ -168028,7 +167962,7 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->run.grammar->symbs_ptr->terminals_vlo);
     sum += vlo_memusage(&ps->run.grammar->symbs_ptr->nonterminals_vlo);
     sum += hash_table_memusage(ps->run.grammar->symbs_ptr->map_repr_to_symb);
-    sum += hash_table_memusage(ps->run.grammar->symbs_ptr->map_code_to_symb);
+    sum += ps->run.grammar->symbs_ptr->num_code_pages_used * CODE_PAGE_SIZE * sizeof(YaepSymbol*);
 
     // Rules, the memory usage is static during the parse.
     sum += objstack_memusage(&ps->run.grammar->rulestorage_ptr->rules_os);
@@ -168795,7 +168729,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("state_sets", (size_t)(ps->input_len + 1) * sizeof(YaepStateSet*));
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
-    STATS_TABLE("grammar.map_code_to_symb", g->symbs_ptr->map_code_to_symb);
     STATS_TABLE("cache_stateset_cores", ps->cache_stateset_cores);
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);

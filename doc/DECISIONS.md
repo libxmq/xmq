@@ -622,3 +622,8 @@ Keeping every split without costs is postponed.
 
 yaep is only the engine of ixml: the callbacks for the grammar, the tokens and the tree memory, and the
 token attributes, are removed. ixml.c adds the terminals and rules with calls, a token is an utf8 character.
+
+## D124 2026-12-16 One table from code point to terminal in yaep
+
+`code_pages[code >> 8][code & 0xff]`, like the Java `Tokens`, replaces the array over the code range and its
+hash table fallback. The class terminals and the end marker are not in it.

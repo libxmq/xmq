@@ -29,8 +29,6 @@
 
 unsigned symb_repr_hash(hash_table_entry_t s);
 bool symb_repr_eq(hash_table_entry_t s1, hash_table_entry_t s2);
-unsigned symb_code_hash(hash_table_entry_t s);
-bool symb_code_eq(hash_table_entry_t s1, hash_table_entry_t s2);
 YaepSymbolStorage *symbolstorage_create(YaepGrammar *grammar);
 
 /* Return symbol(or NULL if it does not exist) whose representation is REPR.*/
@@ -60,7 +58,6 @@ YaepSymbol *term_get(YaepParseState *ps, int n);
 /* The following function return N-th symbol(if any) or NULL otherwise. */
 YaepSymbol *nonterm_get(YaepParseState *ps, int n);
 
-void symb_finish_adding_terms(YaepParseState *ps);
 
 /* Free memory for symbols. */
 void symb_empty(YaepParseState *ps, YaepSymbolStorage *symbs);

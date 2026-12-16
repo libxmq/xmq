@@ -1384,9 +1384,6 @@ static void check_grammar(YaepParseState *ps)
 #define AXIOM_NAME "$"
 #define END_MARKER_NAME "ω"
 
-/* It should be negative.*/
-#define END_MARKER_CODE -1
-
 /* Find the classes of every terminal that is not itself a class, and the match bitset of
    every terminal: the terminal and its classes. The classes of a terminal are those that
    class_has_code says it is a member of. */
@@ -1446,6 +1443,7 @@ int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool is_clas
     {
         yaep_error(ps, YAEP_NEGATIVE_TERM_CODE, "term `%s' has negative code", name);
     }
+    assert(is_class || code <= MAX_TERMINAL_CODE);
     if (symb_find_by_repr(ps, name) != NULL)
     {
         yaep_error(ps, YAEP_REPEATED_TERM_DECL, "repeated declaration of term `%s'", name);
@@ -1473,7 +1471,6 @@ static void add_axiom_rule(YaepParseState *ps, YaepSymbol *start)
     {
         yaep_error(ps, YAEP_FIXED_NAME_USAGE, "do not use fixed name `%s'", END_MARKER_NAME);
     }
-    if (symb_find_by_code(ps, END_MARKER_CODE) != NULL) abort();
     g->end_marker = symb_add_terminal(ps, END_MARKER_NAME, END_MARKER_CODE);
 
     // It has no node of its own, its translation is that of the start symbol.
@@ -1555,7 +1552,6 @@ int yaep_grammar_done(YaepParseRun *pr, bool (*class_has_code)(YaepParseRun *pr,
 
     check_grammar(ps);
 
-    symb_finish_adding_terms(ps);
     set_terminal_classes(ps, class_has_code);
 
     // Report the rules to the trace (xmq --traceixml=file).
@@ -1686,7 +1682,7 @@ static size_t memusage(YaepParseState *ps)
     sum += vlo_memusage(&ps->run.grammar->symbs_ptr->terminals_vlo);
     sum += vlo_memusage(&ps->run.grammar->symbs_ptr->nonterminals_vlo);
     sum += hash_table_memusage(ps->run.grammar->symbs_ptr->map_repr_to_symb);
-    sum += hash_table_memusage(ps->run.grammar->symbs_ptr->map_code_to_symb);
+    sum += ps->run.grammar->symbs_ptr->num_code_pages_used * CODE_PAGE_SIZE * sizeof(YaepSymbol*);
 
     // Rules, the memory usage is static during the parse.
     sum += objstack_memusage(&ps->run.grammar->rulestorage_ptr->rules_os);
@@ -2453,7 +2449,6 @@ static void snapshot_earley_stats(YaepParseState *ps)
     STATS_PART("state_sets", (size_t)(ps->input_len + 1) * sizeof(YaepStateSet*));
 
     STATS_TABLE("grammar.map_repr_to_symb", g->symbs_ptr->map_repr_to_symb);
-    STATS_TABLE("grammar.map_code_to_symb", g->symbs_ptr->map_code_to_symb);
     STATS_TABLE("cache_stateset_cores", ps->cache_stateset_cores);
     STATS_TABLE("cache_stateset_matched_lengths", ps->cache_stateset_matched_lengths);
     STATS_TABLE("cache_stateset_core_matched_lengths", ps->cache_stateset_core_matched_lengths);
