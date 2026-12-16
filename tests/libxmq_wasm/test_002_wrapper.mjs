@@ -295,6 +295,39 @@ async function test(kind, x)
         x.xmqFreeDoc(broken);
     }
 
+    // xslt 3.0: the results of xsl:result-document.
+    {
+        const style = parse(x, `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output omit-xml-declaration="yes"/>
+  <xsl:template match="/"><main/><xsl:result-document href="a.xml"><a>å</a></xsl:result-document>
+    <xsl:result-document href="b/c.txt" method="text" encoding="iso-8859-1">å</xsl:result-document></xsl:template>
+</xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const got = [];
+        let kept = null, answer;
+        const rx = x.xmqCompileXslt(style, {
+            result_callback: (ud, uri, result, text) =>
+            {
+                kept = result;
+                got.push(ud + uri + " " + x.xmqGetString(result, "/a") + " " + [...text].join(","));
+                return answer;
+            },
+            result_user_data: "R:",
+        });
+        eq(kind + " xmqCompileXslt 3.0", rx.status, x.XMQ_OK);
+        eq(kind + " xmqSetXsltOutputDir", x.xmqSetXsltOutputDir(rx.xslt, "https://a.b/out"), x.XMQ_OK);
+        const tr = x.xmqTransform(rx.xslt, p);
+        eq(kind + " xmqTransform 3.0", tr.status, x.XMQ_OK);
+        eq(kind + " result callback", got.join(" | "),
+           "R:https://a.b/out/a.xml å 60,97,62,195,165,60,47,97,62 | R:https://a.b/out/b/c.txt null 229");
+        eq(kind + " result is freed", kept.alive, false);
+        eq(kind + " principal result", new TextDecoder().decode(x.xmqSaveXsltResult(rx.xslt, tr.doc, null)), "<main/>");
+        x.xmqFreeDoc(tr.doc);
+        answer = false;
+        eq(kind + " result callback fails", x.xmqTransform(rx.xslt, p).status, x.XMQ_ERROR_XSLT_TRANSFORM);
+        x.xmqFreeXslt(rx.xslt);
+        x.xmqFreeDoc(style);
+    }
+
     // xsd: validation messages through the settings and through xmqSetXsdMessageCallback.
     {
         const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);

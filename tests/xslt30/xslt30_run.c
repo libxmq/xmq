@@ -240,6 +240,14 @@ static XMQDoc *read_xml(const char *path, FILE *out)
     return doc;
 }
 
+/** The result as xml, or the message when it cannot be written so. */
+static char *tree30(Xslt30Run *r, const Xp3Value *v)
+{
+    Xp3Error e;
+    char *text = xp3_value_serialize(xml_xslt30_ctx(r), v, "map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() }", &e);
+    return text ? text : strdup(e.message);
+}
+
 /** Run a job with a stylesheet of version 2.0 or 3.0. The process ends after it, so nothing is
     freed, except when the memory is checked. */
 static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
@@ -333,16 +341,23 @@ static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
     else if (start.raw) write_items(r, out);
     else if (first(j, "serialize"))
     {
-        char *text = xml_xslt30_serialize(r, &error);
+        char *text = xml_xslt30_serialize(r, xml_xslt30_results(r), &error);
         if (text) out_line(out, "text", text, NULL);
         else write_error30(out, &error);
         free(text);
     }
     else
     {
-        Xp3Error e;
-        char *text = xp3_value_serialize(xml_xslt30_ctx(r), xml_xslt30_result(r), "map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() }", &e);
-        out_line(out, "tree", text ? text : e.message, NULL);
+        char *text = tree30(r, xml_xslt30_result(r));
+        out_line(out, "tree", text, NULL);
+        free(text);
+    }
+    for (const Xslt30Result *d = r ? xml_xslt30_results(r)->next : NULL; d; d = d->next)
+    {
+        bool is_text = first(j, "serialize-docs") != NULL;
+        char *text = is_text ? xml_xslt30_serialize(r, d, &error) : tree30(r, d->value);
+        if (text) out_line(out, is_text ? "doctext" : "doc", d->uri, text);
+        else write_error30(out, &error);
         free(text);
     }
     xml_xslt30_run_free(r);

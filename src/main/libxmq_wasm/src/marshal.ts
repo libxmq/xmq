@@ -319,6 +319,11 @@ export function nodeCallback(cb: XMQNodeCallback | null, user_data: unknown, doc
 export type XMQXsltLoader = (user_data: unknown, uri: string) => XMQDoc | null;
 /** Receives the messages of the stylesheet, eg xsl:message. */
 export type XMQXsltMessageCallback = (user_data: unknown, message: string) => void;
+/** Receives a result of xsl:result-document when the transform has succeeded. The uri is absolute, the
+    text is the serialized result in the encoding that the stylesheet asks for (decode it with a
+    TextDecoder). The result is only valid during the call. Return false, or throw, when the result
+    cannot be stored, then the transform fails. */
+export type XMQXsltResultCallback = (user_data: unknown, uri: string, result: XMQDoc, text: Uint8Array) => boolean | void;
 /** Load the schema document at uri, return null if it cannot be loaded. The document is given to libxmq, which frees it. */
 export type XMQXsdLoader = (user_data: unknown, uri: string) => XMQDoc | null;
 /** Receives the messages of the schema compilation and the validation. */
@@ -331,6 +336,9 @@ export interface XMQXsltSettings
     loader_user_data?: unknown;
     message_callback?: XMQXsltMessageCallback | null;
     message_user_data?: unknown;
+    /** Without it the results are written to files. */
+    result_callback?: XMQXsltResultCallback | null;
+    result_user_data?: unknown;
 }
 
 /** The settings for compiling a schema, null functions give the defaults. */
@@ -405,16 +413,41 @@ function xsltMessageCallback(cb: XMQXsltMessageCallback | null | undefined, ud: 
     }, "vii");
 }
 
-function csettings(loader: number, message: number, a: number[]): CSettings
+function xsltResultCallback(cb: XMQXsltResultCallback | null | undefined, ud: unknown): number
 {
-    const p = calloc(16, a);
+    if (cb === null || cb === undefined) return 0;
+    if (typeof cb !== "function") throw new TypeError("libxmq: the result callback is not a function");
+    return addFunction((_ud: number, uri: number, result: number, text: number, len: number) =>
+    {
+        const doc = borrowed<XMQDoc>(XMQDoc, result, null) as XMQDoc;
+        try
+        {
+            return cb(ud, jstr(uri) as string, doc, jbytes(u32(text), u32(text) + u32(len))) === false ? 0 : 1;
+        }
+        catch (e)
+        {
+            catchCallback(e);
+            return 0;
+        }
+        finally
+        {
+            // libxmq frees the result after the call.
+            disown(doc);
+        }
+    }, "iiiiii");
+}
+
+function csettings(loader: number, message: number, result: number, a: number[]): CSettings
+{
+    const p = calloc(24, a);
     poke32(p, loader);
     poke32(p + 8, message);
+    poke32(p + 16, result);
     return {
         p,
         keepWith(h: XMQHandle | null)
         {
-            const remove = () => { removeFunction(loader); removeFunction(message); };
+            const remove = () => { removeFunction(loader); removeFunction(message); removeFunction(result); };
             if (h === null) remove();
             else onFree(h, remove);
         },
@@ -429,7 +462,8 @@ export function settingsXslt(s: XMQXsltSettings | null, a: number[]): CSettings
     if (s === null || s === undefined) return NO_SETTINGS;
     const loader = s.loader ? loaderFunction(s.loader, s.loader_user_data) : 0;
     const message = xsltMessageCallback(s.message_callback, s.message_user_data);
-    return csettings(loader, message, a);
+    const result = xsltResultCallback(s.result_callback, s.result_user_data);
+    return csettings(loader, message, result, a);
 }
 
 /** struct XMQXsdSettings, its callbacks live as long as the compiled schema. @internal */
@@ -438,5 +472,5 @@ export function settingsXsd(s: XMQXsdSettings | null, a: number[]): CSettings
     if (s === null || s === undefined) return NO_SETTINGS;
     const loader = s.loader ? loaderFunction(s.loader, s.loader_user_data) : 0;
     const message = xsdMessageCallback(s.message_callback ?? null, s.message_user_data);
-    return csettings(loader, message, a);
+    return csettings(loader, message, 0, a);
 }

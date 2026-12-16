@@ -231,7 +231,11 @@ static void x30_value(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static
     const char *s = a->text, *p = s, *t;
     switch (k)
     {
-    case XSLT30_V_STRING: case XSLT30_V_URI: case XSLT30_V_TOKENS:
+    case XSLT30_V_URI:
+        // The merged attributes of xsl:output do not know where they were.
+        if (!type->is_template && !strcmp(a->name, "parameter-document")) a->text = xml_xslt30_resolve(c, node, s, st->xpath.base_uri);
+        break;
+    case XSLT30_V_STRING: case XSLT30_V_TOKENS:
         break;
     case XSLT30_V_WORD:
         a->word = x30_find_word(type->words, type->words_len, s);

@@ -805,6 +805,7 @@ typedef struct
     bool any_whitespace;   // The case is listed in WHITESPACE.
     Xp3Result *tree;       // The parsed tree, when it is needed.
     bool tree_done;
+    const char *uri;       // Of a result document, else NULL.
 } Subject;
 
 /** Set the verdict and return false. */
@@ -888,6 +889,7 @@ static XMQNode *subject_tree(Subject *s, Verdict *v)
         }
         Xp3Error err;
         s->tree = parse_fragment(xml, &err);
+        if (s->tree && s->uri) xml_dom_set_url(xml_node_dom(xp3_result_node(s->tree, 0)), s->uri);
     }
     if (!s->tree)
     {
@@ -1324,7 +1326,7 @@ static bool check_result_document(XMQNode *a, Subject *s, Verdict *v)
         if ((strcmp(l->key, "doc") && !is_text) || !l->a || !l->b) continue;
         size_t n = strlen(l->a), m = strlen(uri);
         if (n < m || strcmp(l->a + n - m, uri) || (n > m && l->a[n-m-1] != '/' && uri[0] != '/')) continue;
-        Subject d = { s->c, s->dir, is_text ? NULL : l->b, is_text ? l->b : NULL, false, s->any_whitespace, NULL, false };
+        Subject d = { s->c, s->dir, is_text ? NULL : l->b, is_text ? l->b : NULL, false, s->any_whitespace, NULL, false, l->a };
         return check_children(a, &d, v);
     }
     return verdict(v, "FAIL", "there is no result document %s", uri);

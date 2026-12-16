@@ -2214,9 +2214,17 @@ typedef XMQDoc *(*XMQXsltLoader)(void *user_data, const char *uri);
 /** Receives the messages of compilation and transformation (errors, warnings, xsl:message). */
 typedef void (*XMQXsltMessageCallback)(void *user_data, const char *message);
 
+/** Receives a result of xsl:result-document. The uri is absolute, the href is resolved against the
+    output directory, see xmqSetXsltOutputDir. The text is the result serialized as the stylesheet
+    asks for, in the encoding it asks for (so it can contain zeros), len is its length in bytes. The
+    result and the text are only valid during the call. Return false when the result cannot be stored,
+    then the transform fails. */
+typedef bool (*XMQXsltResultCallback)(void *user_data, const char *uri, XMQDoc *result, const char *text, size_t len);
+
 /**
-    The settings for compiling a stylesheet, how to load imported files and where
-    the messages go.
+    The settings for compiling a stylesheet, how to load imported files, where
+    the messages go and where the results of xsl:result-document go. Zero it before
+    filling in the parts that are used.
 */
 struct XMQXsltSettings
 {
@@ -2226,6 +2234,11 @@ struct XMQXsltSettings
     /** NULL prints the messages on stderr (like libxslt). */
     XMQXsltMessageCallback message_callback;
     void *message_user_data;
+    /** Called for every result of xsl:result-document when the whole transform has succeeded, in
+        the order of the stylesheet. NULL writes them to files and makes the directories that are
+        missing. Only for XSLT 3.0, xsl:document of XSLT 1.1 always writes its file. */
+    XMQXsltResultCallback result_callback;
+    void *result_user_data;
 };
 typedef struct XMQXsltSettings XMQXsltSettings;
 
@@ -2256,9 +2269,23 @@ XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *sett
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
 
 /**
+   Set the directory that the href of xsl:result-document is relative to. An href can still
+   lead outside it. The directory is made when a file is written there.
+
+   @param xslt The compiled stylesheet, of version 2.0 or later.
+   @param dir The directory, relative to the current directory, or a uri like https://example.com/out
+              for a result callback. NULL for the current directory, which is the default.
+   @return XMQ_OK, or XMQ_ERROR_BAD_VALUE if xslt is NULL or has the version 1.0.
+*/
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir);
+
+/**
    Apply the stylesheet to a document. Whitespace may be stripped from the document by xsl:strip-space.
    The result gets the xsl:output method as its original content type (XMQ_CONTENT_XML,
    XMQ_CONTENT_HTML or XMQ_CONTENT_TEXT).
+   The results of xsl:result-document are written to files, or given to the result callback, when
+   the transform has succeeded. A transform that fails writes nothing, but when a file cannot be
+   written then those before it have been.
 
    @param xslt The compiled stylesheet.
    @param doc The document to transform.

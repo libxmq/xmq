@@ -205,6 +205,7 @@ struct XMQCliCommand
     XMQDoc *xslt_doq; // The xmq document loaded to generate the xslt.
     XMQXslt *xslt; // The xslt transform to be used (the native xslt 1.0).
     HashMap *xslt_params; // Parameters to the xslt transform.
+    const char *output_dir; // Where xsl:result-document writes its files, NULL for the current directory.
 
     const char *xsd_name; // Name of xsd file.
     XMQDoc *xsd_doq; // The xmq document loaded to generate the xsd.
@@ -1390,6 +1391,11 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         if (!strncmp(arg, "--stringparam=", 14) || !strncmp(arg, "--param=", 8))
         {
             return parse_param_option(command, arg, false);
+        }
+        if (!strncmp(arg, "--output-dir=", 13) && arg[13])
+        {
+            command->output_dir = arg + 13;
+            return true;
         }
         if (!is_option && command->xslt == NULL)
         {
@@ -3479,6 +3485,12 @@ bool cmd_transform(XMQCliCommand *command)
             verbose_("xmq=", "param %s %s", key, val);
         }
         hashmap_free_iterator(i);
+    }
+
+    if (command->output_dir && xmqSetXsltOutputDir(command->xslt, command->output_dir) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: --output-dir needs a stylesheet of version 2.0 or later\n");
+        exit(1);
     }
 
     verbose_("xmq=", "applying stylesheet");

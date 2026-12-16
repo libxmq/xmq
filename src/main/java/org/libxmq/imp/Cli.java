@@ -78,6 +78,8 @@ final class Cli
         // transform: the compiled stylesheet and the --stringparam/--param values (xpath expressions).
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
+        // Where xsl:result-document writes its files, which only XSLT 3.0 has.
+        String output_dir;
         // validate: the compiled xsd, its file name and --silent.
         Validate xsd;
         String xsd_name;
@@ -503,6 +505,11 @@ final class Cli
                 val = q + val + q;
             }
             c.xslt_params.put(key, val);
+            return;
+        }
+        if (c.name.equals("transform") && name.equals("output-dir") && value != null && !value.isEmpty())
+        {
+            c.output_dir = value;
             return;
         }
         if (c.name.equals("tokenize") && name.equals("type") && value != null)
@@ -1466,8 +1473,9 @@ final class Cli
     }
 
     /** Like cmd_transform in the C version. */
-    XmlDocument transform(XmlDocument doc, Command c, String source)
+    XmlDocument transform(XmlDocument doc, Command c, String source) throws Exit
     {
+        if (c.output_dir != null) throw fail("xmq: --output-dir needs a stylesheet of version 2.0 or later");
         String[] params = new String[2 * c.xslt_params.size()];
         int k = 0;
         for (var e : c.xslt_params.entrySet())

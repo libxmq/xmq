@@ -31,6 +31,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include<assert.h>
 #include<ctype.h>
+#include<errno.h>
 #include<float.h>
 #include<limits.h>
 #include<math.h>
@@ -39,7 +40,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<stdint.h>
 #include<stdio.h>
 #include<string.h>
+#include<sys/stat.h>
 #include<time.h>
+#include<unistd.h>
 #if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
 #include<sys/resource.h>
 #endif
@@ -2513,6 +2516,8 @@ void xmqFreeDoc(XMQDoc *doq)
     }
     free(doq->ixml_completions_);
     doq->ixml_completions_ = NULL;
+    free(doq->xslt_encoding_);
+    free(doq->xslt_options_);
 
     debug("xmq=", "freeing xmq doc");
     free(doq);
@@ -8195,6 +8200,7 @@ struct XMQXslt
     MemBuffer *messages;      // The messages of the current compilation or transformation.
     char **params;            // name, xpath value pairs, NULL terminated.
     size_t num_params;
+    char *output_dir;         // Of xsl:result-document, NULL for the current directory.
 };
 
 static void xmq_xslt_message(void *user_data, const char *message)
@@ -8257,6 +8263,22 @@ static void xmq_xslt_end_messages(XMQXslt *x, XMQDoc *failed)
     if (failed) xmq_set_doc_error(failed, x->messages);
     else free_membuffer_and_free_content(x->messages);
     x->messages = NULL;
+}
+
+/** A document with the dom, which is freed when there is no memory. */
+static XMQDoc *xmq_xslt_result(XmlDom *dom, XMQContentType ct)
+{
+    XMQDoc *rd = dom ? xmq_new_doc() : NULL;
+    if (!rd)
+    {
+        xml_dom_free(dom);
+        return NULL;
+    }
+    XmlDom *old = xmq_get_dom(rd);
+    xmq_set_dom(rd, dom);
+    if (old) xml_dom_free(old);
+    rd->original_content_type_ = ct;
+    return rd;
 }
 
 /** Whether the stylesheet has the version 2.0 or later. */
@@ -8365,7 +8387,198 @@ static void xmq_xslt30_copy_result(XmlDom *dom, XMQNode *to, XMQNode *document)
     }
 }
 
-static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQContentType *ct)
+/** The result as a document, or NULL and the error. */
+static XMQDoc *xmq_xslt30_result_doc(Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error)
+{
+    const char *method = xml_xslt30_method(result);
+    const Xp3Value *v = result->value;
+    XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+    char *text = NULL;
+    XmlDom *dom = NULL;
+    XMQContentType ct = XMQ_CONTENT_TEXT;
+    memset(error, 0, sizeof(*error));
+    if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
+    {
+        if (strcmp(method, "text")) ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : XMQ_CONTENT_XML;
+        dom = xml_dom_new();
+        if (dom) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
+    }
+    else
+    {
+        // A map or an array is not a tree.
+        text = xml_xslt30_serialize(r, result, error);
+        if (!text) return NULL;
+        dom = xml_dom_new();
+        if (dom && *text) xml_node_append_child(xml_dom_document(dom), xml_node_new_text(dom, text));
+    }
+    XMQDoc *rd = xmq_xslt_result(dom, ct);
+    if (rd)
+    {
+        rd->xslt_encoding_ = strdup(xml_xslt30_encoding(result));
+        if (!text) rd->xslt_options_ = xml_xslt30_options(r, result, error);
+        if (!text && !rd->xslt_options_)
+        {
+            xmqFreeDoc(rd);
+            rd = NULL;
+        }
+    }
+    free(text);
+    return rd;
+}
+
+/** The output directory as a file: uri that ends with a slash, or the uri that was given. */
+static char *xmq_xslt30_output_uri(const char *dir)
+{
+    MemBuffer *mb = new_membuffer();
+    if (!dir) dir = "";
+    const char *colon = strstr(dir, "://");
+    if (colon && strcspn(dir, "/") == (size_t)(colon + 1 - dir)) membuffer_append(mb, dir);
+    else
+    {
+        MemBuffer *path = new_membuffer();
+        char cwd[4096];
+        if (*dir != '/' && !(isalpha((unsigned char)*dir) && dir[1] == ':') && getcwd(cwd, sizeof(cwd)))
+        {
+            membuffer_append(path, cwd);
+            membuffer_append(path, "/");
+        }
+        membuffer_append(path, dir);
+        membuffer_append_null(path);
+        char *p = free_membuffer_but_return_trimmed_content(path);
+#ifdef PLATFORM_WINAPI
+        for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
+#endif
+        char *escaped = xml_uri_escape_str(p, "/:@!$&'()*+,;=-._~");
+        membuffer_append(mb, *p == '/' ? "file://" : "file:///");
+        membuffer_append(mb, escaped ? escaped : "");
+        free(escaped);
+        free(p);
+    }
+    membuffer_append(mb, "/");
+    membuffer_append_null(mb);
+    char *uri = free_membuffer_but_return_trimmed_content(mb);
+    for (size_t n = strlen(uri); n > 1 && uri[n-2] == '/' && uri[n-1] == '/'; n--) uri[n-1] = 0;
+    // Without . and .. in the path.
+    char *clean = NULL;
+    if (xml_uri_build_safe("./", uri, &clean) || !clean) return uri;
+    free(uri);
+    return clean;
+}
+
+/** The file of a file: uri, NULL when it is not one. To be freed by the caller. */
+static char *xmq_xslt30_file(const char *uri)
+{
+    if (strncmp(uri, "file:", 5)) return NULL;
+    uri += 5;
+    if (!strncmp(uri, "//localhost/", 12)) uri += 11;
+    else if (!strncmp(uri, "//", 2)) uri += 2;
+    if (*uri != '/' || uri[strcspn(uri, "?#")] || uri[strlen(uri) - 1] == '/') return NULL;
+#ifdef PLATFORM_WINAPI
+    if (isalpha((unsigned char)uri[1]) && uri[2] == ':') uri++;
+#endif
+    return xml_uri_unescape_string(uri, -1, NULL);
+}
+
+/** Write the file and make the directories that are missing. Returns false when it failed, see errno. */
+static bool xmq_xslt30_write(char *file, const char *text, size_t len)
+{
+    for (char *p = strchr(file + 1, '/'); p; p = strchr(p + 1, '/'))
+    {
+        *p = 0;
+#ifdef PLATFORM_WINAPI
+        int rc = mkdir(file);
+#else
+        int rc = mkdir(file, 0777);
+#endif
+        // A directory above can exist although it cannot be written, then fopen tells what is wrong.
+        (void)rc;
+        *p = '/';
+    }
+    FILE *f = fopen(file, "wb");
+    if (!f) return false;
+    bool ok = fwrite(text, 1, len, f) == len;
+    int failed = errno;
+    if (fclose(f)) return false;
+    errno = failed;
+    return ok;
+}
+
+/** A result of xsl:result-document, when it has been serialized. */
+typedef struct
+{
+    XMQDoc *doc;
+    char *text;
+    size_t len;
+    char *file;
+} XMQXslt30Output;
+
+/** Serialize the results after the first one and store them. Nothing is stored when one cannot be
+    serialized. Returns false after a message. */
+static bool xmq_xslt30_store(XMQXslt *x, Xslt30Run *r, const Xslt30Result *first)
+{
+    size_t n = 0, i = 0;
+    for (const Xslt30Result *d = first; d; d = d->next) n++;
+    if (!n) return true;
+    XMQXslt30Output *out = (XMQXslt30Output*)calloc(n, sizeof(XMQXslt30Output));
+    bool ok = out != NULL;
+    for (const Xslt30Result *d = first; d && ok; d = d->next, i++)
+    {
+        Xslt30Error error;
+        char *text = xml_xslt30_serialize(r, d, &error);
+        if (text) out[i].text = xml_xslt30_encode(text, xml_xslt30_encoding(d), &out[i].len);
+        if (text && x->settings.result_callback) out[i].doc = xmq_xslt30_result_doc(r, d, &error);
+        free(text);
+        if (!out[i].text || (x->settings.result_callback && !out[i].doc))
+        {
+            if (d->at && d->at->uri && !error.uri[0])
+            {
+                snprintf(error.uri, sizeof(error.uri), "%s", d->at->uri);
+                error.line = d->at->line;
+            }
+            xmq_xslt30_error(x, &error);
+            ok = false;
+        }
+        else if (!x->settings.result_callback && !(out[i].file = xmq_xslt30_file(d->uri)))
+        {
+            xmq_xslt_message(x, "error: cannot write ");
+            xmq_xslt_message(x, d->uri);
+            xmq_xslt_message(x, ", it is not the uri of a file\n");
+            ok = false;
+        }
+    }
+    i = 0;
+    for (const Xslt30Result *d = first; d && ok; d = d->next, i++)
+    {
+        errno = 0;
+        ok = x->settings.result_callback
+            ? x->settings.result_callback(x->settings.result_user_data, d->uri, out[i].doc, out[i].text, out[i].len)
+            : xmq_xslt30_write(out[i].file, out[i].text, out[i].len);
+        if (ok) continue;
+        MemBuffer *mb = new_membuffer();
+        membuffer_append(mb, "error: cannot write ");
+        membuffer_append(mb, out[i].file ? out[i].file : d->uri);
+        if (errno)
+        {
+            membuffer_append(mb, ": ");
+            membuffer_append(mb, strerror(errno));
+        }
+        membuffer_append(mb, "\n");
+        membuffer_append_null(mb);
+        char *message = free_membuffer_but_return_trimmed_content(mb);
+        xmq_xslt_message(x, message);
+        free(message);
+    }
+    for (i = 0; out && i < n; i++)
+    {
+        xmqFreeDoc(out[i].doc);
+        free(out[i].text);
+        free(out[i].file);
+    }
+    free(out);
+    return ok;
+}
+
+static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
 {
     Xslt30Start start;
     memset(&start, 0, sizeof(start));
@@ -8391,35 +8604,27 @@ static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQ
     char *old_url = xml_dom_url(source) ? strdup(xml_dom_url(source)) : NULL;
     if (base) xml_dom_set_url(source, base);
 
-    XmlDom *res = NULL;
+    char *output_uri = xmq_xslt30_output_uri(x->output_dir);
+    start.base_output_uri = output_uri;
+
+    XMQDoc *res = NULL;
     Xslt30Error error;
     x->messages = new_membuffer();
     Xslt30Run *r = xml_xslt30_run(x->style30, &start, &error);
     if (r)
     {
-        const Xp3Value *v = xml_xslt30_result(r);
-        const char *method = xml_xslt30_method(x->style30, v);
-        XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
-        *ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : !strcmp(method, "xml") || !strcmp(method, "xhtml") ? XMQ_CONTENT_XML : XMQ_CONTENT_TEXT;
-        if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
+        const Xslt30Result *results = xml_xslt30_results(r);
+        res = xmq_xslt30_result_doc(r, results, &error);
+        if (!res) xmq_xslt30_error(x, &error);
+        else if (!xmq_xslt30_store(x, r, results->next))
         {
-            res = xml_dom_new();
-            if (res) xmq_xslt30_copy_result(res, xml_dom_document(res), document);
-        }
-        else
-        {
-            char *text = xml_xslt30_serialize(r, &error);
-            if (text)
-            {
-                res = xml_dom_new();
-                if (res && *text) xml_node_append_child(xml_dom_document(res), xml_node_new_text(res, text));
-                *ct = XMQ_CONTENT_TEXT;
-            }
-            free(text);
+            xmqFreeDoc(res);
+            res = NULL;
         }
         xml_xslt30_run_free(r);
     }
-    if (!res) xmq_xslt30_error(x, &error);
+    else xmq_xslt30_error(x, &error);
+    free(output_uri);
     xml_dom_set_url(source, old_url);
     free(old_url);
     for (size_t i = 0; uris && i < x->num_params; i++) free(uris[i]);
@@ -8432,24 +8637,28 @@ static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQ
 static char *xmq_save_xslt30_result(XMQXslt *x, XMQDoc *result, size_t *len)
 {
     XMQNode *document = xml_dom_document(xmq_get_dom(result));
-    const char *method = xml_xslt30_method(x->style30, NULL);
-    char *s = NULL;
-    if (!strcmp(method, "json") || !strcmp(method, "adaptive"))
+    size_t n = 0;
+    char *text = NULL, *s = NULL;
+    Xslt30Error error;
+    memset(&error, 0, sizeof(error));
+    if (result->xslt_encoding_ && !result->xslt_options_)
     {
-        s = xml_node_string_value(document);
+        text = xml_node_string_value(document);
     }
     else
     {
-        Xslt30Error error;
-        s = xml_xslt30_serialize_document(x->style30, document, &error);
-        if (!s)
-        {
-            x->messages = new_membuffer();
-            xmq_xslt30_error(x, &error);
-            xmq_xslt_end_messages(x, result);
-        }
+        const char *options = result->xslt_options_ ? result->xslt_options_ : "map { 'omit-xml-declaration': false() }";
+        text = xml_xslt30_serialize_document(options, document, &error);
     }
-    if (len) *len = s ? strlen(s) : 0;
+    if (text) s = xml_xslt30_encode(text, result->xslt_encoding_ ? result->xslt_encoding_ : "UTF-8", &n);
+    free(text);
+    if (!s)
+    {
+        x->messages = new_membuffer();
+        xmq_xslt30_error(x, &error);
+        xmq_xslt_end_messages(x, result);
+    }
+    if (len) *len = n;
     return s;
 }
 
@@ -8575,42 +8784,35 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
     xslt->params[2 * xslt->num_params] = NULL;
 }
 
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)
+{
+    if (!xslt || xslt->style) return XMQ_ERROR_BAD_VALUE;
+    free(xslt->output_dir);
+    xslt->output_dir = dir && *dir ? strdup(dir) : NULL;
+    return XMQ_OK;
+}
+
 XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 {
     if (!result) return XMQ_ERROR_BAD_VALUE;
     *result = NULL;
     XmlDom *source = doc ? xmq_get_dom(doc) : NULL;
     if (!xslt || !source) return XMQ_ERROR_XSLT_TRANSFORM;
-    XMQContentType ct = XMQ_CONTENT_XML;
-    XmlDom *res = NULL;
 #ifdef XML_XSLT30_MODULE
     if (xslt->style30)
     {
-        res = xmq_transform_xslt30(xslt, doc, source, &ct);
-        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+        *result = xmq_transform_xslt30(xslt, doc, source);
+        return *result ? XMQ_OK : XMQ_ERROR_XSLT_TRANSFORM;
     }
 #endif
-    if (!res)
-    {
-        xslt->messages = new_membuffer();
-        int type = XML_LIBXSLT1_OUTPUT_XML;
-        res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
-        xmq_xslt_end_messages(xslt, res ? NULL : doc);
-        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
-        ct = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
-             type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
-    }
-    XMQDoc *rd = xmq_new_doc();
-    if (!rd)
-    {
-        xml_dom_free(res);
-        return XMQ_ERROR_OOM;
-    }
-    XmlDom *old = xmq_get_dom(rd);
-    xmq_set_dom(rd, res);
-    if (old) xml_dom_free(old);
-    rd->original_content_type_ = ct;
-    *result = rd;
+    xslt->messages = new_membuffer();
+    int type = XML_LIBXSLT1_OUTPUT_XML;
+    XmlDom *res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
+    xmq_xslt_end_messages(xslt, res ? NULL : doc);
+    if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+    *result = xmq_xslt_result(res, type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
+                                   type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML);
+    if (!*result) return XMQ_ERROR_OOM;
     return XMQ_OK;
 }
 
@@ -8635,6 +8837,7 @@ void xmqFreeXslt(XMQXslt *xslt)
 #endif
     for (size_t i = 0; i < 2 * xslt->num_params; i++) free(xslt->params[i]);
     free(xslt->params);
+    free(xslt->output_dir);
     if (xslt->messages) free_membuffer_and_free_content(xslt->messages);
     free(xslt);
 }
@@ -8652,6 +8855,12 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
 {
     (void)xslt; (void)name; (void)value; (void)is_xpath;
+}
+
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)
+{
+    (void)xslt; (void)dir;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
 }
 
 XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)

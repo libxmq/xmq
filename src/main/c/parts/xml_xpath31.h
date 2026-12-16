@@ -393,6 +393,10 @@ bool xp3_ctx_own(Xp3Ctx *c, XMQNode *root);
 bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom);
 /** The document node that fn:doc gives for the URI. */
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error);
+/** Whether fn:doc or the function above has read the document of the absolute URI. */
+bool xp3_ctx_has_read(const Xp3Ctx *c, const char *uri);
+/** Check an output:serialization-parameters element, false and the error when it is not valid. */
+bool xp3_ctx_check_parameters(Xp3Ctx *c, XMQNode *element, Xp3Error *error);
 
 /** The value as text as fn:serialize writes it, to be freed by the caller. The parameters are an
     expression that gives a map, and it sees the predeclared prefixes. */

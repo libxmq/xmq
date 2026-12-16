@@ -149,6 +149,7 @@ void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     // The result is added to the content when there has been no error, so nothing is undone.
     Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
     all.is_final = o->is_final;
+    Xslt30Result *results = r->results;
     Xslt30Saved saved;
     xml_xslt30_save(r, &saved);
     if (setjmp(r->c.jump) == 0)
@@ -159,6 +160,7 @@ void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         return;
     }
     xml_xslt30_restore(r, &saved);
+    r->results = results;
     const Xp3ErrorInfo *info = r->c.error->info;
     const Xslt30Instr *c = NULL;
     if (x30_is_caught(r->c.error)) c = x30_find_catch(i, info ? info->uri : X30_ERROR_NS, info ? info->local : r->c.error->code);

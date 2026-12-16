@@ -94,6 +94,7 @@ regex
 regex-classes
 regex-syntax
 resolve-uri
+result-document
 root
 select
 seqtor
@@ -154,6 +155,7 @@ si-next-match
 si-on-empty
 si-on-non-empty
 si-perform-sort
+si-result-document
 si-try
 si-value-of
 si-where-populated

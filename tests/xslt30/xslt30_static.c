@@ -177,6 +177,11 @@ static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
     return s;
 }
 
+static void write_error(FILE *f, const Xslt30Error *error)
+{
+    fprintf(f, "%s", error->not_implemented ? "not implemented" : error->code);
+}
+
 /** The result of the stylesheet for the document of the last source line as text on one line:
     the messages in [], then the result, or the error code. */
 static char *run(const char *body, const char *source)
@@ -199,14 +204,20 @@ static char *run(const char *body, const char *source)
     start.user_data = f;
     start.assertions = true;
     Xslt30Run *r = s ? xml_xslt30_run(s, &start, &error) : NULL;
-    char *text = r ? xml_xslt30_serialize(r, &error) : NULL;
-    if (!text) fprintf(f, "%s", error.not_implemented ? "not implemented" : error.code);
-    for (const char *p = text ? text : ""; *p; p++)
+    if (!r) write_error(f, &error);
+    // The results of xsl:result-document come after the principal one, with their uri.
+    for (const Xslt30Result *d = r ? xml_xslt30_results(r) : NULL; d; d = d->next)
     {
-        if (*p == '\n') fputs("\\n", f);
-        else fputc(*p, f);
+        if (d != xml_xslt30_results(r)) fprintf(f, " {%s}", d->uri);
+        char *text = xml_xslt30_serialize(r, d, &error);
+        if (!text) write_error(f, &error);
+        for (const char *p = text ? text : ""; *p; p++)
+        {
+            if (*p == '\n') fputs("\\n", f);
+            else fputc(*p, f);
+        }
+        free(text);
     }
-    free(text);
     if (r) xml_xslt30_run_free(r);
     xml_xslt30_free(s);
     if (dom) xml_dom_free(dom);

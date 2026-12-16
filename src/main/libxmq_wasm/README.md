@@ -212,6 +212,8 @@ const { status, xslt } = xmqCompileXslt(stylesheetDoc, {
     // xsl:import, xsl:include and document(): return a parsed document, or null.
     loader: (user_data, uri) => loadDoc(uri),   // your function
     message_callback: (user_data, message) => console.log(message),
+    // xsl:result-document of XSLT 3.0: text is an Uint8Array. Without it files are written.
+    result_callback: (user_data, uri, result, text) => console.log(uri, new TextDecoder().decode(text)),
 });
 xmqSetXsltParam(xslt, "title", "Cars", false);
 const result = xmqTransform(xslt, doc);
@@ -226,7 +228,7 @@ console.log(xmqValidate(xsd, doc) === XMQ_OK);
 In node the functions of xmq.h that read and write files work on the real files, as in
 C: `xmqParseFile`, `xmqParseFileWithType`, `xmqTokenizeFile`, the default loaders of
 xslt (`xsl:import`, `xsl:include`, `document()`) and xsd (`xs:include`, `xs:import`),
-and `xsl:document`. `xmqInit` mounts the file system of the host into the wasm module,
+`xsl:document` and `xsl:result-document`. `xmqInit` mounts the file system of the host into the wasm module,
 and a relative path is relative to `process.cwd()` at the time of the call.
 
 ```js

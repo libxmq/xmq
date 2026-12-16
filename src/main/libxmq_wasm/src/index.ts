@@ -21,7 +21,7 @@ export type { XMQOut } from "./runtime.js";
 export { NS_NONE, NS_PARENT, NS_HERE, NS_ANCESTOR } from "./marshal.js";
 export type {
     XMQNS, XMQAddAttr, XMQAttrList, XMQContentMark, XMQWrite, XMQWriter, XMQNodeCallback,
-    XMQXsltLoader, XMQXsltMessageCallback, XMQXsdLoader, XMQXsdMessageCallback,
+    XMQXsltLoader, XMQXsltMessageCallback, XMQXsltResultCallback, XMQXsdLoader, XMQXsdMessageCallback,
     XMQXsltSettings, XMQXsdSettings,
 } from "./marshal.js";
 export * from "./types.js";

@@ -544,3 +544,8 @@ A test of a map against a type such as `map(xs:string, xs:integer)` no longer lo
 
 `library/lang/c.xslq` follows the typedef names and their scopes, so `xmq ixml:lang/c` has a tree without
 `xmq:ambiguous`. It is the first XSLT 3.0 stylesheet of the library, so it needs the C version with `xslt30`.
+
+## 2026-12-16: more than one output in XSLT 3.0
+
+`xsl:result-document` writes files below the current directory or `:transform --output-dir=DIR`, when the transform has
+succeeded. The C API can get the results with a `result_callback`. `parameter-document` works too (C only).

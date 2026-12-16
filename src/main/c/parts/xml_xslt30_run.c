@@ -218,6 +218,8 @@ static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, co
 {
     const Xslt30Attr *select = xml_xslt30_attr(i, "select"), *as = xml_xslt30_attr(i, "as");
     const Xp3Value *v;
+    bool was_temporary = r->d.is_temporary;
+    r->d.is_temporary = true;
     xml_xslt30_enter(r);
     if (select) v = xml_xslt30_eval(r, select->expr);
     else if (as) v = xml_xslt30_content(r, i);
@@ -233,7 +235,9 @@ static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, co
     char what[200];
     snprintf(what, sizeof(what), "value of %s %.150s", i->op == XSLT30_VARIABLE ? "the variable" : "the parameter", i->name.local);
     r->c.at = i;
-    return xml_xslt30_leave(r, xml_xslt30_convert(r, v, as, what, code));
+    v = xml_xslt30_leave(r, xml_xslt30_convert(r, v, as, what, code));
+    r->d.is_temporary = was_temporary;
+    return v;
 }
 
 static bool x30_allows_nothing(Xslt30Run *r, const Xslt30Attr *as)
@@ -640,7 +644,14 @@ void xml_xslt30_sort_key(Xslt30Run *r, const Xslt30Instr *i, Xp3SortKey *key)
 const Xp3Value *xml_xslt30_sort_value(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, size_t x)
 {
     r->c.at = i;
-    if (xml_xslt30_attr(i, "select") || i->first) return xml_xslt30_select_or_content(r, i);
+    if (xml_xslt30_attr(i, "select") || i->first)
+    {
+        bool was_temporary = r->d.is_temporary;
+        r->d.is_temporary = true;
+        const Xp3Value *key = xml_xslt30_select_or_content(r, i);
+        r->d.is_temporary = was_temporary;
+        return key;
+    }
     Xp3Value *one = xml_xslt30_new_value(r);
     xp3_value_add_item(r->ctx, one, v, x);
     return one;
@@ -1066,6 +1077,9 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     case XSLT30_SOURCE_DOCUMENT:
         xml_xslt30_source_document(r, i, o);
         return;
+    case XSLT30_RESULT_DOCUMENT:
+        xml_xslt30_result_document(r, i);
+        return;
     case XSLT30_MERGE:
         xml_xslt30_merge(r, i, o);
         return;
@@ -1389,7 +1403,8 @@ XP3_OUTLINE static const Xp3Value *x30_call_system(Xslt30Run *r, size_t id, cons
     }
     if (!strcmp(name, "current-output-uri"))
     {
-        if (r->start->base_output_uri && !r->d.no_output_uri) xp3_value_add_uri(r->ctx, out, r->start->base_output_uri);
+        const char *uri = r->d.output_uri ? r->d.output_uri : r->start->base_output_uri;
+        if (uri && !r->d.no_output_uri) xp3_value_add_uri(r->ctx, out, uri);
         return out;
     }
     if (!strcmp(name, "document"))
@@ -1677,16 +1692,10 @@ static void x30_start(Xslt30Run *r)
     r->c.at = NULL;
     if (start->match_select) selection = x30_given(r, start->match_select, r->global.value);
 
-    const Xslt30Merged *output = r->s->merged;
-    while (output && (output->kind != XSLT30_C_OUTPUT || output->name.local)) output = output->next;
-    int method = output ? x30_word(output->attrs, "method", 0) : 0;
-    bool build_tree = output ? x30_word(output->attrs, "build-tree", method != 4 && method != 5) == 1 : true;
-    const Xslt30Attr *separator = output ? output->attrs : NULL;
-    while (separator && strcmp(separator->name, "item-separator")) separator = separator->next;
-    if (separator && !strcmp(separator->text, "#absent")) separator = NULL;
-    Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r)), o = all;
-    if (!start->raw && build_tree && !separator) o = xml_xslt30_add_document(r, &all);
-    o.is_final = o.parent != NULL;
+    const Xslt30Merged *output = start->raw ? NULL : xml_xslt30_principal_output(r);
+    Xslt30Building b;
+    xml_xslt30_open_result(r, output, start->raw, &b);
+    Xslt30Out *o = &b.out;
 
     r->d.tunnel = x30_given_params(r, true);
     const Xslt30Arg *args = x30_given_params(r, false);
@@ -1707,7 +1716,7 @@ static void x30_start(Xslt30Run *r)
             values[i] = type ? xp3_value_convert(r->ctx, v, type, "argument", &error) : v;
             if (!values[i]) xml_xslt30_rethrow(r, &error);
         }
-        xml_xslt30_add_value(r, &o, x30_call_function(r, k, values, start->num_args));
+        xml_xslt30_add_value(r, o, x30_call_function(r, k, values, start->num_args));
     }
     else if (start->template_name || (!start->mode && !selection))
     {
@@ -1718,7 +1727,7 @@ static void x30_start(Xslt30Run *r)
         while (k && (k->kind != XSLT30_C_TEMPLATE || k->overridden || !k->name.local || !xml_xslt30_same_name(k->name, name))) k = k->next;
         if (!k) XSLT30_FAIL(r, "XTDE0040", "there is no template %s", name.local);
         if (!x30_is_visible(r, k->decl->attrs)) XSLT30_FAIL(r, "XTDE0040", "the template %s is not public", name.local);
-        x30_run_template(r, k, args, &o);
+        x30_run_template(r, k, args, o);
     }
     else
     {
@@ -1733,23 +1742,9 @@ static void x30_start(Xslt30Run *r)
             while (n && xml_node_parent(n)) n = xml_node_parent(n);
             if (n) xml_xslt30_table_set(r, &r->applicable, n, use ? use : &xml_xslt30_no_accumulators);
         }
-        x30_apply(r, selection, mode, args, &o);
+        x30_apply(r, selection, mode, args, o);
     }
-    if (!start->raw && build_tree && separator)
-    {
-        // The separator is between all items, also nodes.
-        const Xp3Value *items = all.seq;
-        all.seq = xml_xslt30_new_value(r);
-        o = xml_xslt30_add_document(r, &all);
-        o.is_final = true;
-        for (size_t i = 0; i < xp3_value_size(items); i++)
-        {
-            if (i) xml_xslt30_add_text(r, &o, separator->text);
-            xml_xslt30_add_item(r, &o, items, i);
-        }
-    }
-    r->result = xp3_value_keep(r->ctx, all.seq, &error);
-    if (!r->result) xml_xslt30_rethrow(r, &error);
+    xml_xslt30_finish_results(r, output, xml_xslt30_close_result(r, &b));
 }
 
 Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, Xslt30Error *error)
@@ -1818,7 +1813,12 @@ void xml_xslt30_run_free(Xslt30Run *r)
 
 const Xp3Value *xml_xslt30_result(const Xslt30Run *r)
 {
-    return r->result;
+    return r->results->value;
+}
+
+const Xslt30Result *xml_xslt30_results(const Xslt30Run *r)
+{
+    return r->results;
 }
 
 Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r)

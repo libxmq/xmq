@@ -730,6 +730,7 @@ bool xml_xslt30_runtime_name(Xslt30Compiler *c, const char *s, const char *defau
     }
     if (name->uri && !*name->uri) name->uri = NULL;
     if (ok) return true;
+    memset(error, 0, sizeof(*error));
     snprintf(error->code, sizeof(error->code), "%s", code);
     snprintf(error->message, sizeof(error->message), "\"%.100s\" is not a name with a declared prefix", s);
     return false;

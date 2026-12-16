@@ -8,10 +8,7 @@ output output-0712
 
 # The method adaptive raises the errors of the xml method for a node.
 output output-0707
-
-# The parameter document of xsl:output is not read (a map needs the method json from it).
-output output-0706
-output output-0706a
+result-document result-document-1407
 
 # The visibility of the components is not checked when a package is run on its own.
 accumulator accumulator-038
@@ -193,10 +190,6 @@ shadow shadow-004
 initial-template initial-template-080
 initial-template initial-template-081
 
-# Not implemented yet: the attribute parameter-document of xsl:output.
-output output-0720
-output output-0721
-
 # Not implemented yet: the function unparsed-entity-public-id.
 error error-1380a
 error error-1380b
@@ -268,58 +261,11 @@ error error-3010a
 error error-3020a
 forwards forwards-011
 
-# Not implemented yet: xsl:result-document.
-mode mode-1801
-mode mode-1802
-streamable streamable-134
-character-map character-map-015
-character-map character-map-016
-character-map character-map-018
-output output-0132
-output output-0133
-output output-0135
-output output-0174
-output output-0175
-output output-0304
-output output-0307
-output output-0308
-output output-0313
-output output-0722
-current-output-uri current-output-uri-003
-current-output-uri current-output-uri-004
-normalize-unicode normalize-unicode-016
-normalize-unicode normalize-unicode-017
-position position-2201
-unparsed-text unparsed-text-2001
+# The file would be read from the network.
 unparsed-text unparsed-text-2003
-message message-0011
-source-document stream-210
-try try-020
-try try-021
+
+# An error in xsl:try also undoes the results of xsl:result-document that were finished before it.
 try try-022
-try try-023
-try try-024
-error error-0290a
-error error-0610d
-error error-1460a
-error error-1460b
-error error-1460c
-error error-1460d
-error error-1480a
-error error-1480b
-error error-1490a
-error error-1490b
-error error-1490c
-error error-1500a
-whitespace whitespace-003
-si-for-each si-for-each-807
-si-for-each-group si-group-032
-si-for-each-group si-group-039
-si-for-each-group si-group-204
-si-for-each-group si-group-205
-si-fork si-fork-103
-si-fork si-fork-119
-si-fork si-fork-802
 
 # Not implemented yet: xsl:use-package.
 package-version package-version-101

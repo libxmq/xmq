@@ -86,6 +86,7 @@ ings in this Software without prior written authorization from him.
 
 #include<assert.h>
 #include<ctype.h>
+#include<errno.h>
 #include<float.h>
 #include<limits.h>
 #include<math.h>
@@ -94,7 +95,9 @@ ings in this Software without prior written authorization from him.
 #include<stdint.h>
 #include<stdio.h>
 #include<string.h>
+#include<sys/stat.h>
 #include<time.h>
+#include<unistd.h>
 #if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
 #include<sys/resource.h>
 #endif
@@ -2722,6 +2725,10 @@ bool xp3_ctx_own(Xp3Ctx *c, XMQNode *root);
 bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom);
 /** The document node that fn:doc gives for the URI. */
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error);
+/** Whether fn:doc or the function above has read the document of the absolute URI. */
+bool xp3_ctx_has_read(const Xp3Ctx *c, const char *uri);
+/** Check an output:serialization-parameters element, false and the error when it is not valid. */
+bool xp3_ctx_check_parameters(Xp3Ctx *c, XMQNode *element, Xp3Error *error);
 
 /** The value as text as fn:serialize writes it, to be freed by the caller. The parameters are an
     expression that gives a map, and it sees the predeclared prefixes. */
@@ -3385,16 +3392,39 @@ struct Xslt30Call;
     in the error. The result lives until the run is freed, the stylesheet must live as long. */
 Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, Xslt30Error *error);
 void xml_xslt30_run_free(Xslt30Run *r);
-/** The result, one document node unless the result is raw or the output has build-tree="no". */
+/** The principal result, one document node unless the result is raw or the output has
+    build-tree="no". */
 const Xp3Value *xml_xslt30_result(const Xslt30Run *r);
 Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r);
-/** The result as text (UTF-8) as xsl:output says, to be freed by the caller, or NULL and the error. */
-char *xml_xslt30_serialize(Xslt30Run *r, Xslt30Error *error);
-/** The same for a document that was a result, maybe changed since. */
-char *xml_xslt30_serialize_document(const Xslt30Stylesheet *s, XMQNode *document, Xslt30Error *error);
-/** The method of xsl:output for the result: xml, html, xhtml, text, json or adaptive. Without
-    a method in the stylesheet it depends on the result, with NULL for the result it is xml. */
-const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v);
+
+/** A result: the principal one, or one of xsl:result-document. */
+typedef struct Xslt30Result
+{
+    const char *uri;           // Absolute when the base output URI is, NULL for that one when it is absent.
+    const Xp3Value *value;
+    const Xslt30Merged *output;    // Its serialization parameters, NULL when there are none.
+    const Xslt30Instr *at;     // The xsl:result-document, NULL for the result of the initial template.
+    const struct Xslt30Result *next;
+} Xslt30Result;
+
+/** The results, the principal one is first and the others are in the order they were started. An
+    xsl:result-document without href gives the principal result, when there is no other. */
+const Xslt30Result *xml_xslt30_results(const Xslt30Run *r);
+/** The output method: xml, html, xhtml, text, json or adaptive. Without a method in the stylesheet
+    it depends on the result. */
+const char *xml_xslt30_method(const Xslt30Result *result);
+/** The encoding that the result is to be written with. */
+const char *xml_xslt30_encoding(const Xslt30Result *result);
+/** The serialization parameters as the text of a map for fn:serialize, to be freed by the caller, or
+    NULL and the error. */
+char *xml_xslt30_options(const Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error);
+/** The result as text (UTF-8), to be freed by the caller, or NULL and the error. */
+char *xml_xslt30_serialize(Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error);
+/** The same for a copy of the result, with the text from xml_xslt30_options. */
+char *xml_xslt30_serialize_document(const char *options, XMQNode *document, Xslt30Error *error);
+/** The serialized text in the encoding, to be freed by the caller. UTF-16 and UTF-32 without a byte
+    order in the name begin with a byte order mark and are little endian. */
+char *xml_xslt30_encode(const char *text, const char *encoding, size_t *len);
 
 // Shared by the parts that run a stylesheet //////////////////////////////////////////////
 
@@ -3427,12 +3457,17 @@ typedef struct Xslt30State
     const Xslt30Arg *tunnel;
     size_t depth;              // The nesting of templates, functions and variables.
     bool no_output_uri;        // The current output URI is absent.
+    bool is_temporary;         // In a variable, a parameter or a sort key. See XSLT30_IS_TEMPORARY.
+    const char *output_uri;    // Of the xsl:result-document around, NULL for the base output URI.
     const Xp3Value *group, *group_key;   // Of xsl:for-each-group, NULL when they are absent.
     const Xp3Value *captured;  // The strings of regex-group(0), regex-group(1)...
     const struct Xslt30MergeGroup *merge;   // Of xsl:merge-action, NULL when it is absent.
     struct Xslt30Iteration *iteration;      // Of the xsl:iterate around.
     bool copy_accumulators;    // The copies being made are added to Xslt30Run.copied.
 } Xslt30State;
+
+/** The temporary output state, where xsl:result-document is an error. */
+#define XSLT30_IS_TEMPORARY(d) ((d).is_temporary || (d).no_output_uri)
 
 /** A table from pointers to pointers, for what is known about the nodes. Its order is never used. */
 typedef struct Xslt30Table
@@ -3479,8 +3514,26 @@ struct Xslt30Run
     struct Xslt30Reading *readings;   // The documents of xsl:source-document and xsl:merge-source.
     const Xp3Expr *string_type;       // xs:string? and
     const Xp3Expr *strings_type;      // xs:string*, when they have been used.
-    const Xp3Value *result;
+    Xslt30Result *results;            // While it runs those of xsl:result-document, the last one first.
 };
+
+/** A result that is being made. */
+typedef struct Xslt30Building
+{
+    Xslt30Out out;             // Where to add its content.
+    Xslt30Out all;
+    bool build_tree;
+    const char *separator;     // The item separator, NULL when it is absent.
+} Xslt30Building;
+
+/** Make a result: add its content to b->out between open and close, which gives its value. */
+void xml_xslt30_open_result(Xslt30Run *r, const Xslt30Merged *output, bool raw, Xslt30Building *b);
+const Xp3Value *xml_xslt30_close_result(Xslt30Run *r, Xslt30Building *b);
+/** The parameters of the unnamed xsl:output, with those of its parameter-document. */
+const Xslt30Merged *xml_xslt30_principal_output(Xslt30Run *r);
+void xml_xslt30_result_document(Xslt30Run *r, const Xslt30Instr *i);
+/** Put the principal result first and the others in their order, when the transform is done. */
+void xml_xslt30_finish_results(Xslt30Run *r, const Xslt30Merged *output, const Xp3Value *v);
 
 /** The state when an error is caught. */
 typedef struct Xslt30Saved
@@ -9621,6 +9674,8 @@ struct XMQDoc
     XMQParseState *xmq_parse_state_; // The parse state used to parse the ixml grammar.
     XMQDoc *ixml_trace_; // The trace of the last ixml parse (XMQ_FLAG_IXML_TRACE), see xmqTakeIXMLTrace.
     char *ixml_completions_; // What could follow the input of the last ixml parse (XMQ_FLAG_IXML_COMPLETE).
+    char *xslt_encoding_; // The encoding of a result of an XSLT 3.0 stylesheet, see xmqSaveXsltResult,
+    char *xslt_options_; // and how to serialize it. NULL when the document is the serialized text.
 };
 
 #ifdef __cplusplus
@@ -12592,6 +12647,8 @@ void xmqFreeDoc(XMQDoc *doq)
     }
     free(doq->ixml_completions_);
     doq->ixml_completions_ = NULL;
+    free(doq->xslt_encoding_);
+    free(doq->xslt_options_);
 
     debug("xmq=", "freeing xmq doc");
     free(doq);
@@ -18274,6 +18331,7 @@ struct XMQXslt
     MemBuffer *messages;      // The messages of the current compilation or transformation.
     char **params;            // name, xpath value pairs, NULL terminated.
     size_t num_params;
+    char *output_dir;         // Of xsl:result-document, NULL for the current directory.
 };
 
 static void xmq_xslt_message(void *user_data, const char *message)
@@ -18336,6 +18394,22 @@ static void xmq_xslt_end_messages(XMQXslt *x, XMQDoc *failed)
     if (failed) xmq_set_doc_error(failed, x->messages);
     else free_membuffer_and_free_content(x->messages);
     x->messages = NULL;
+}
+
+/** A document with the dom, which is freed when there is no memory. */
+static XMQDoc *xmq_xslt_result(XmlDom *dom, XMQContentType ct)
+{
+    XMQDoc *rd = dom ? xmq_new_doc() : NULL;
+    if (!rd)
+    {
+        xml_dom_free(dom);
+        return NULL;
+    }
+    XmlDom *old = xmq_get_dom(rd);
+    xmq_set_dom(rd, dom);
+    if (old) xml_dom_free(old);
+    rd->original_content_type_ = ct;
+    return rd;
 }
 
 /** Whether the stylesheet has the version 2.0 or later. */
@@ -18444,7 +18518,198 @@ static void xmq_xslt30_copy_result(XmlDom *dom, XMQNode *to, XMQNode *document)
     }
 }
 
-static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQContentType *ct)
+/** The result as a document, or NULL and the error. */
+static XMQDoc *xmq_xslt30_result_doc(Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error)
+{
+    const char *method = xml_xslt30_method(result);
+    const Xp3Value *v = result->value;
+    XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+    char *text = NULL;
+    XmlDom *dom = NULL;
+    XMQContentType ct = XMQ_CONTENT_TEXT;
+    memset(error, 0, sizeof(*error));
+    if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
+    {
+        if (strcmp(method, "text")) ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : XMQ_CONTENT_XML;
+        dom = xml_dom_new();
+        if (dom) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
+    }
+    else
+    {
+        // A map or an array is not a tree.
+        text = xml_xslt30_serialize(r, result, error);
+        if (!text) return NULL;
+        dom = xml_dom_new();
+        if (dom && *text) xml_node_append_child(xml_dom_document(dom), xml_node_new_text(dom, text));
+    }
+    XMQDoc *rd = xmq_xslt_result(dom, ct);
+    if (rd)
+    {
+        rd->xslt_encoding_ = strdup(xml_xslt30_encoding(result));
+        if (!text) rd->xslt_options_ = xml_xslt30_options(r, result, error);
+        if (!text && !rd->xslt_options_)
+        {
+            xmqFreeDoc(rd);
+            rd = NULL;
+        }
+    }
+    free(text);
+    return rd;
+}
+
+/** The output directory as a file: uri that ends with a slash, or the uri that was given. */
+static char *xmq_xslt30_output_uri(const char *dir)
+{
+    MemBuffer *mb = new_membuffer();
+    if (!dir) dir = "";
+    const char *colon = strstr(dir, "://");
+    if (colon && strcspn(dir, "/") == (size_t)(colon + 1 - dir)) membuffer_append(mb, dir);
+    else
+    {
+        MemBuffer *path = new_membuffer();
+        char cwd[4096];
+        if (*dir != '/' && !(isalpha((unsigned char)*dir) && dir[1] == ':') && getcwd(cwd, sizeof(cwd)))
+        {
+            membuffer_append(path, cwd);
+            membuffer_append(path, "/");
+        }
+        membuffer_append(path, dir);
+        membuffer_append_null(path);
+        char *p = free_membuffer_but_return_trimmed_content(path);
+#ifdef PLATFORM_WINAPI
+        for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
+#endif
+        char *escaped = xml_uri_escape_str(p, "/:@!$&'()*+,;=-._~");
+        membuffer_append(mb, *p == '/' ? "file://" : "file:///");
+        membuffer_append(mb, escaped ? escaped : "");
+        free(escaped);
+        free(p);
+    }
+    membuffer_append(mb, "/");
+    membuffer_append_null(mb);
+    char *uri = free_membuffer_but_return_trimmed_content(mb);
+    for (size_t n = strlen(uri); n > 1 && uri[n-2] == '/' && uri[n-1] == '/'; n--) uri[n-1] = 0;
+    // Without . and .. in the path.
+    char *clean = NULL;
+    if (xml_uri_build_safe("./", uri, &clean) || !clean) return uri;
+    free(uri);
+    return clean;
+}
+
+/** The file of a file: uri, NULL when it is not one. To be freed by the caller. */
+static char *xmq_xslt30_file(const char *uri)
+{
+    if (strncmp(uri, "file:", 5)) return NULL;
+    uri += 5;
+    if (!strncmp(uri, "//localhost/", 12)) uri += 11;
+    else if (!strncmp(uri, "//", 2)) uri += 2;
+    if (*uri != '/' || uri[strcspn(uri, "?#")] || uri[strlen(uri) - 1] == '/') return NULL;
+#ifdef PLATFORM_WINAPI
+    if (isalpha((unsigned char)uri[1]) && uri[2] == ':') uri++;
+#endif
+    return xml_uri_unescape_string(uri, -1, NULL);
+}
+
+/** Write the file and make the directories that are missing. Returns false when it failed, see errno. */
+static bool xmq_xslt30_write(char *file, const char *text, size_t len)
+{
+    for (char *p = strchr(file + 1, '/'); p; p = strchr(p + 1, '/'))
+    {
+        *p = 0;
+#ifdef PLATFORM_WINAPI
+        int rc = mkdir(file);
+#else
+        int rc = mkdir(file, 0777);
+#endif
+        // A directory above can exist although it cannot be written, then fopen tells what is wrong.
+        (void)rc;
+        *p = '/';
+    }
+    FILE *f = fopen(file, "wb");
+    if (!f) return false;
+    bool ok = fwrite(text, 1, len, f) == len;
+    int failed = errno;
+    if (fclose(f)) return false;
+    errno = failed;
+    return ok;
+}
+
+/** A result of xsl:result-document, when it has been serialized. */
+typedef struct
+{
+    XMQDoc *doc;
+    char *text;
+    size_t len;
+    char *file;
+} XMQXslt30Output;
+
+/** Serialize the results after the first one and store them. Nothing is stored when one cannot be
+    serialized. Returns false after a message. */
+static bool xmq_xslt30_store(XMQXslt *x, Xslt30Run *r, const Xslt30Result *first)
+{
+    size_t n = 0, i = 0;
+    for (const Xslt30Result *d = first; d; d = d->next) n++;
+    if (!n) return true;
+    XMQXslt30Output *out = (XMQXslt30Output*)calloc(n, sizeof(XMQXslt30Output));
+    bool ok = out != NULL;
+    for (const Xslt30Result *d = first; d && ok; d = d->next, i++)
+    {
+        Xslt30Error error;
+        char *text = xml_xslt30_serialize(r, d, &error);
+        if (text) out[i].text = xml_xslt30_encode(text, xml_xslt30_encoding(d), &out[i].len);
+        if (text && x->settings.result_callback) out[i].doc = xmq_xslt30_result_doc(r, d, &error);
+        free(text);
+        if (!out[i].text || (x->settings.result_callback && !out[i].doc))
+        {
+            if (d->at && d->at->uri && !error.uri[0])
+            {
+                snprintf(error.uri, sizeof(error.uri), "%s", d->at->uri);
+                error.line = d->at->line;
+            }
+            xmq_xslt30_error(x, &error);
+            ok = false;
+        }
+        else if (!x->settings.result_callback && !(out[i].file = xmq_xslt30_file(d->uri)))
+        {
+            xmq_xslt_message(x, "error: cannot write ");
+            xmq_xslt_message(x, d->uri);
+            xmq_xslt_message(x, ", it is not the uri of a file\n");
+            ok = false;
+        }
+    }
+    i = 0;
+    for (const Xslt30Result *d = first; d && ok; d = d->next, i++)
+    {
+        errno = 0;
+        ok = x->settings.result_callback
+            ? x->settings.result_callback(x->settings.result_user_data, d->uri, out[i].doc, out[i].text, out[i].len)
+            : xmq_xslt30_write(out[i].file, out[i].text, out[i].len);
+        if (ok) continue;
+        MemBuffer *mb = new_membuffer();
+        membuffer_append(mb, "error: cannot write ");
+        membuffer_append(mb, out[i].file ? out[i].file : d->uri);
+        if (errno)
+        {
+            membuffer_append(mb, ": ");
+            membuffer_append(mb, strerror(errno));
+        }
+        membuffer_append(mb, "\n");
+        membuffer_append_null(mb);
+        char *message = free_membuffer_but_return_trimmed_content(mb);
+        xmq_xslt_message(x, message);
+        free(message);
+    }
+    for (i = 0; out && i < n; i++)
+    {
+        xmqFreeDoc(out[i].doc);
+        free(out[i].text);
+        free(out[i].file);
+    }
+    free(out);
+    return ok;
+}
+
+static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
 {
     Xslt30Start start;
     memset(&start, 0, sizeof(start));
@@ -18470,35 +18735,27 @@ static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQ
     char *old_url = xml_dom_url(source) ? strdup(xml_dom_url(source)) : NULL;
     if (base) xml_dom_set_url(source, base);
 
-    XmlDom *res = NULL;
+    char *output_uri = xmq_xslt30_output_uri(x->output_dir);
+    start.base_output_uri = output_uri;
+
+    XMQDoc *res = NULL;
     Xslt30Error error;
     x->messages = new_membuffer();
     Xslt30Run *r = xml_xslt30_run(x->style30, &start, &error);
     if (r)
     {
-        const Xp3Value *v = xml_xslt30_result(r);
-        const char *method = xml_xslt30_method(x->style30, v);
-        XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
-        *ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : !strcmp(method, "xml") || !strcmp(method, "xhtml") ? XMQ_CONTENT_XML : XMQ_CONTENT_TEXT;
-        if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
+        const Xslt30Result *results = xml_xslt30_results(r);
+        res = xmq_xslt30_result_doc(r, results, &error);
+        if (!res) xmq_xslt30_error(x, &error);
+        else if (!xmq_xslt30_store(x, r, results->next))
         {
-            res = xml_dom_new();
-            if (res) xmq_xslt30_copy_result(res, xml_dom_document(res), document);
-        }
-        else
-        {
-            char *text = xml_xslt30_serialize(r, &error);
-            if (text)
-            {
-                res = xml_dom_new();
-                if (res && *text) xml_node_append_child(xml_dom_document(res), xml_node_new_text(res, text));
-                *ct = XMQ_CONTENT_TEXT;
-            }
-            free(text);
+            xmqFreeDoc(res);
+            res = NULL;
         }
         xml_xslt30_run_free(r);
     }
-    if (!res) xmq_xslt30_error(x, &error);
+    else xmq_xslt30_error(x, &error);
+    free(output_uri);
     xml_dom_set_url(source, old_url);
     free(old_url);
     for (size_t i = 0; uris && i < x->num_params; i++) free(uris[i]);
@@ -18511,24 +18768,28 @@ static XmlDom *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source, XMQ
 static char *xmq_save_xslt30_result(XMQXslt *x, XMQDoc *result, size_t *len)
 {
     XMQNode *document = xml_dom_document(xmq_get_dom(result));
-    const char *method = xml_xslt30_method(x->style30, NULL);
-    char *s = NULL;
-    if (!strcmp(method, "json") || !strcmp(method, "adaptive"))
+    size_t n = 0;
+    char *text = NULL, *s = NULL;
+    Xslt30Error error;
+    memset(&error, 0, sizeof(error));
+    if (result->xslt_encoding_ && !result->xslt_options_)
     {
-        s = xml_node_string_value(document);
+        text = xml_node_string_value(document);
     }
     else
     {
-        Xslt30Error error;
-        s = xml_xslt30_serialize_document(x->style30, document, &error);
-        if (!s)
-        {
-            x->messages = new_membuffer();
-            xmq_xslt30_error(x, &error);
-            xmq_xslt_end_messages(x, result);
-        }
+        const char *options = result->xslt_options_ ? result->xslt_options_ : "map { 'omit-xml-declaration': false() }";
+        text = xml_xslt30_serialize_document(options, document, &error);
     }
-    if (len) *len = s ? strlen(s) : 0;
+    if (text) s = xml_xslt30_encode(text, result->xslt_encoding_ ? result->xslt_encoding_ : "UTF-8", &n);
+    free(text);
+    if (!s)
+    {
+        x->messages = new_membuffer();
+        xmq_xslt30_error(x, &error);
+        xmq_xslt_end_messages(x, result);
+    }
+    if (len) *len = n;
     return s;
 }
 
@@ -18654,42 +18915,35 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
     xslt->params[2 * xslt->num_params] = NULL;
 }
 
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)
+{
+    if (!xslt || xslt->style) return XMQ_ERROR_BAD_VALUE;
+    free(xslt->output_dir);
+    xslt->output_dir = dir && *dir ? strdup(dir) : NULL;
+    return XMQ_OK;
+}
+
 XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 {
     if (!result) return XMQ_ERROR_BAD_VALUE;
     *result = NULL;
     XmlDom *source = doc ? xmq_get_dom(doc) : NULL;
     if (!xslt || !source) return XMQ_ERROR_XSLT_TRANSFORM;
-    XMQContentType ct = XMQ_CONTENT_XML;
-    XmlDom *res = NULL;
 #ifdef XML_XSLT30_MODULE
     if (xslt->style30)
     {
-        res = xmq_transform_xslt30(xslt, doc, source, &ct);
-        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+        *result = xmq_transform_xslt30(xslt, doc, source);
+        return *result ? XMQ_OK : XMQ_ERROR_XSLT_TRANSFORM;
     }
 #endif
-    if (!res)
-    {
-        xslt->messages = new_membuffer();
-        int type = XML_LIBXSLT1_OUTPUT_XML;
-        res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
-        xmq_xslt_end_messages(xslt, res ? NULL : doc);
-        if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
-        ct = type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
-             type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML;
-    }
-    XMQDoc *rd = xmq_new_doc();
-    if (!rd)
-    {
-        xml_dom_free(res);
-        return XMQ_ERROR_OOM;
-    }
-    XmlDom *old = xmq_get_dom(rd);
-    xmq_set_dom(rd, res);
-    if (old) xml_dom_free(old);
-    rd->original_content_type_ = ct;
-    *result = rd;
+    xslt->messages = new_membuffer();
+    int type = XML_LIBXSLT1_OUTPUT_XML;
+    XmlDom *res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
+    xmq_xslt_end_messages(xslt, res ? NULL : doc);
+    if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
+    *result = xmq_xslt_result(res, type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
+                                   type == XML_LIBXSLT1_OUTPUT_TEXT ? XMQ_CONTENT_TEXT : XMQ_CONTENT_XML);
+    if (!*result) return XMQ_ERROR_OOM;
     return XMQ_OK;
 }
 
@@ -18714,6 +18968,7 @@ void xmqFreeXslt(XMQXslt *xslt)
 #endif
     for (size_t i = 0; i < 2 * xslt->num_params; i++) free(xslt->params[i]);
     free(xslt->params);
+    free(xslt->output_dir);
     if (xslt->messages) free_membuffer_and_free_content(xslt->messages);
     free(xslt);
 }
@@ -18731,6 +18986,12 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
 {
     (void)xslt; (void)name; (void)value; (void)is_xpath;
+}
+
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)
+{
+    (void)xslt; (void)dir;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
 }
 
 XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
@@ -101897,7 +102158,6 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 #undef XP3_DUP_RETAIN
 #undef XP3_SER_JSON
 #undef XP3_SER_ADAPTIVE
-#undef XP3_OUTPUT_NS
 
 XP3_OUTLINE static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
@@ -104199,6 +104459,34 @@ char *xp3_value_serialize(Xp3Ctx *c, const Xp3Value *v, const char *params, Xp3E
     return s;
 }
 
+bool xp3_ctx_check_parameters(Xp3Ctx *c, XMQNode *element, Xp3Error *error)
+{
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    const char *uri = xml_node_ns_uri(element);
+    if (strcmp(xml_node_name(element), "serialization-parameters") || !uri || strcmp(uri, XP3_OUTPUT_NS))
+    {
+        xp3_raise(c, "SEPM0017", "the element %s is not output:serialization-parameters", xml_node_name(element));
+    }
+    Xp3SerOptions o;
+    memset(&o, 0, sizeof(o));
+    xp3_ser_defaults(&o.ser);
+    xp3_ser_params_from_element(c, &o, element);
+    xp3_leave(c, &en);
+    return true;
+}
+
+bool xp3_ctx_has_read(const Xp3Ctx *c, const char *uri)
+{
+    for (size_t i = 0; i < c->num_loaded; i++) if (xp3_same_file(c->loaded[i].uri, uri)) return true;
+    return false;
+}
+
 // One evaluation of a text //////////////////////////////////////////////////////////////
 
 /** The result of the value, which takes over the nodes made by the evaluation. */
@@ -104393,6 +104681,7 @@ void xp3_result_free(Xp3Result *r)
     free(r);
 }
 
+#undef XP3_OUTPUT_NS
 #undef XP3_BLOCK_SIZE
 #undef XP3_EXPR_BLOCK_SIZE
 #undef XP3_MAX_DEPTH
@@ -105265,6 +105554,7 @@ bool xml_xslt30_runtime_name(Xslt30Compiler *c, const char *s, const char *defau
     }
     if (name->uri && !*name->uri) name->uri = NULL;
     if (ok) return true;
+    memset(error, 0, sizeof(*error));
     snprintf(error->code, sizeof(error->code), "%s", code);
     snprintf(error->message, sizeof(error->message), "\"%.100s\" is not a name with a declared prefix", s);
     return false;
@@ -106280,7 +106570,11 @@ static void x30_value(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static
     const char *s = a->text, *p = s, *t;
     switch (k)
     {
-    case XSLT30_V_STRING: case XSLT30_V_URI: case XSLT30_V_TOKENS:
+    case XSLT30_V_URI:
+        // The merged attributes of xsl:output do not know where they were.
+        if (!type->is_template && !strcmp(a->name, "parameter-document")) a->text = xml_xslt30_resolve(c, node, s, st->xpath.base_uri);
+        break;
+    case XSLT30_V_STRING: case XSLT30_V_TOKENS:
         break;
     case XSLT30_V_WORD:
         a->word = x30_find_word(type->words, type->words_len, s);
@@ -108509,6 +108803,8 @@ static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, co
 {
     const Xslt30Attr *select = xml_xslt30_attr(i, "select"), *as = xml_xslt30_attr(i, "as");
     const Xp3Value *v;
+    bool was_temporary = r->d.is_temporary;
+    r->d.is_temporary = true;
     xml_xslt30_enter(r);
     if (select) v = xml_xslt30_eval(r, select->expr);
     else if (as) v = xml_xslt30_content(r, i);
@@ -108524,7 +108820,9 @@ static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, co
     char what[200];
     snprintf(what, sizeof(what), "value of %s %.150s", i->op == XSLT30_VARIABLE ? "the variable" : "the parameter", i->name.local);
     r->c.at = i;
-    return xml_xslt30_leave(r, xml_xslt30_convert(r, v, as, what, code));
+    v = xml_xslt30_leave(r, xml_xslt30_convert(r, v, as, what, code));
+    r->d.is_temporary = was_temporary;
+    return v;
 }
 
 static bool x30_allows_nothing(Xslt30Run *r, const Xslt30Attr *as)
@@ -108931,7 +109229,14 @@ void xml_xslt30_sort_key(Xslt30Run *r, const Xslt30Instr *i, Xp3SortKey *key)
 const Xp3Value *xml_xslt30_sort_value(Xslt30Run *r, const Xslt30Instr *i, const Xp3Value *v, size_t x)
 {
     r->c.at = i;
-    if (xml_xslt30_attr(i, "select") || i->first) return xml_xslt30_select_or_content(r, i);
+    if (xml_xslt30_attr(i, "select") || i->first)
+    {
+        bool was_temporary = r->d.is_temporary;
+        r->d.is_temporary = true;
+        const Xp3Value *key = xml_xslt30_select_or_content(r, i);
+        r->d.is_temporary = was_temporary;
+        return key;
+    }
     Xp3Value *one = xml_xslt30_new_value(r);
     xp3_value_add_item(r->ctx, one, v, x);
     return one;
@@ -109357,6 +109662,9 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     case XSLT30_SOURCE_DOCUMENT:
         xml_xslt30_source_document(r, i, o);
         return;
+    case XSLT30_RESULT_DOCUMENT:
+        xml_xslt30_result_document(r, i);
+        return;
     case XSLT30_MERGE:
         xml_xslt30_merge(r, i, o);
         return;
@@ -109680,7 +109988,8 @@ XP3_OUTLINE static const Xp3Value *x30_call_system(Xslt30Run *r, size_t id, cons
     }
     if (!strcmp(name, "current-output-uri"))
     {
-        if (r->start->base_output_uri && !r->d.no_output_uri) xp3_value_add_uri(r->ctx, out, r->start->base_output_uri);
+        const char *uri = r->d.output_uri ? r->d.output_uri : r->start->base_output_uri;
+        if (uri && !r->d.no_output_uri) xp3_value_add_uri(r->ctx, out, uri);
         return out;
     }
     if (!strcmp(name, "document"))
@@ -109968,16 +110277,10 @@ static void x30_start(Xslt30Run *r)
     r->c.at = NULL;
     if (start->match_select) selection = x30_given(r, start->match_select, r->global.value);
 
-    const Xslt30Merged *output = r->s->merged;
-    while (output && (output->kind != XSLT30_C_OUTPUT || output->name.local)) output = output->next;
-    int method = output ? x30_word(output->attrs, "method", 0) : 0;
-    bool build_tree = output ? x30_word(output->attrs, "build-tree", method != 4 && method != 5) == 1 : true;
-    const Xslt30Attr *separator = output ? output->attrs : NULL;
-    while (separator && strcmp(separator->name, "item-separator")) separator = separator->next;
-    if (separator && !strcmp(separator->text, "#absent")) separator = NULL;
-    Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r)), o = all;
-    if (!start->raw && build_tree && !separator) o = xml_xslt30_add_document(r, &all);
-    o.is_final = o.parent != NULL;
+    const Xslt30Merged *output = start->raw ? NULL : xml_xslt30_principal_output(r);
+    Xslt30Building b;
+    xml_xslt30_open_result(r, output, start->raw, &b);
+    Xslt30Out *o = &b.out;
 
     r->d.tunnel = x30_given_params(r, true);
     const Xslt30Arg *args = x30_given_params(r, false);
@@ -109998,7 +110301,7 @@ static void x30_start(Xslt30Run *r)
             values[i] = type ? xp3_value_convert(r->ctx, v, type, "argument", &error) : v;
             if (!values[i]) xml_xslt30_rethrow(r, &error);
         }
-        xml_xslt30_add_value(r, &o, x30_call_function(r, k, values, start->num_args));
+        xml_xslt30_add_value(r, o, x30_call_function(r, k, values, start->num_args));
     }
     else if (start->template_name || (!start->mode && !selection))
     {
@@ -110009,7 +110312,7 @@ static void x30_start(Xslt30Run *r)
         while (k && (k->kind != XSLT30_C_TEMPLATE || k->overridden || !k->name.local || !xml_xslt30_same_name(k->name, name))) k = k->next;
         if (!k) XSLT30_FAIL(r, "XTDE0040", "there is no template %s", name.local);
         if (!x30_is_visible(r, k->decl->attrs)) XSLT30_FAIL(r, "XTDE0040", "the template %s is not public", name.local);
-        x30_run_template(r, k, args, &o);
+        x30_run_template(r, k, args, o);
     }
     else
     {
@@ -110024,23 +110327,9 @@ static void x30_start(Xslt30Run *r)
             while (n && xml_node_parent(n)) n = xml_node_parent(n);
             if (n) xml_xslt30_table_set(r, &r->applicable, n, use ? use : &xml_xslt30_no_accumulators);
         }
-        x30_apply(r, selection, mode, args, &o);
+        x30_apply(r, selection, mode, args, o);
     }
-    if (!start->raw && build_tree && separator)
-    {
-        // The separator is between all items, also nodes.
-        const Xp3Value *items = all.seq;
-        all.seq = xml_xslt30_new_value(r);
-        o = xml_xslt30_add_document(r, &all);
-        o.is_final = true;
-        for (size_t i = 0; i < xp3_value_size(items); i++)
-        {
-            if (i) xml_xslt30_add_text(r, &o, separator->text);
-            xml_xslt30_add_item(r, &o, items, i);
-        }
-    }
-    r->result = xp3_value_keep(r->ctx, all.seq, &error);
-    if (!r->result) xml_xslt30_rethrow(r, &error);
+    xml_xslt30_finish_results(r, output, xml_xslt30_close_result(r, &b));
 }
 
 Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, Xslt30Error *error)
@@ -110109,7 +110398,12 @@ void xml_xslt30_run_free(Xslt30Run *r)
 
 const Xp3Value *xml_xslt30_result(const Xslt30Run *r)
 {
-    return r->result;
+    return r->results->value;
+}
+
+const Xslt30Result *xml_xslt30_results(const Xslt30Run *r)
+{
+    return r->results;
 }
 
 Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r)
@@ -111135,6 +111429,7 @@ void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     // The result is added to the content when there has been no error, so nothing is undone.
     Xslt30Out all = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
     all.is_final = o->is_final;
+    Xslt30Result *results = r->results;
     Xslt30Saved saved;
     xml_xslt30_save(r, &saved);
     if (setjmp(r->c.jump) == 0)
@@ -111145,6 +111440,7 @@ void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         return;
     }
     xml_xslt30_restore(r, &saved);
+    r->results = results;
     const Xp3ErrorInfo *info = r->c.error->info;
     const Xslt30Instr *c = NULL;
     if (x30_is_caught(r->c.error)) c = x30_find_catch(i, info ? info->uri : X30_ERROR_NS, info ? info->local : r->c.error->code);
@@ -111812,8 +112108,14 @@ const Xp3Value *xml_xslt30_accumulator(Xslt30Run *r, const Xp3Value *name, bool 
 
 #ifdef XML_XSLT30_OUTPUT_MODULE
 
-/* The result is written by the serializer of fn:serialize. The attributes of xsl:output become
-   the text of a map with its parameters, so there is one place that checks them. */
+/* The results of a transform: how xsl:output and xsl:result-document (XSLT 3.0 section 25 and
+   26) make and serialize them. They are written by the serializer of fn:serialize. Its parameters
+   become the text of a map, so there is one place that checks them.
+
+   Nothing is written here. The results are kept until the transform has succeeded, then the caller
+   gets them all. So xsl:try can undo a result, and a transform that fails leaves no files. */
+
+#define X30_OUTPUT_NS "http://www.w3.org/2010/xslt-xquery-serialization"
 
 typedef struct
 {
@@ -111917,23 +112219,33 @@ static const Xslt30Merged *x30_unnamed_output(const Xslt30Stylesheet *s)
     return m;
 }
 
-const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v)
+const char *xml_xslt30_method(const Xslt30Result *result)
 {
-    const Xslt30Attr *a = x30_output_attr(x30_unnamed_output(s), "method");
-    if (a && a->word >= 0) return x30_methods[a->word];
-    return v ? x30_default_method(v) : "xml";
+    const Xslt30Attr *a = x30_output_attr(result->output, "method");
+    return a && a->word >= 0 ? x30_methods[a->word] : x30_default_method(result->value);
 }
 
-static bool x30_options(const Xslt30Stylesheet *s, const Xp3Value *v, Xslt30Text *t, Xslt30Error *error)
+const char *xml_xslt30_encoding(const Xslt30Result *result)
 {
-    const Xslt30Merged *m = x30_unnamed_output(s);
+    const Xslt30Attr *a = x30_output_attr(result->output, "encoding");
+    return a && *a->text ? a->text : "UTF-8";
+}
+
+char *xml_xslt30_options(const Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error)
+{
+    const Xslt30Merged *m = result->output;
     const Xslt30Attr *a = x30_output_attr(m, "method");
-    const char *method = xml_xslt30_method(s, v);
+    const char *method = xml_xslt30_method(result);
+    Xslt30Error dummy;
+    if (!error) error = &dummy;
+    memset(error, 0, sizeof(*error));
+    Xslt30Text text, *t = &text;
+    memset(&text, 0, sizeof(text));
     if (a && a->word < 0)
     {
         error->not_implemented = true;
         snprintf(error->message, sizeof(error->message), "the output method %s", a->text);
-        return false;
+        return NULL;
     }
     x30_put(t, "map { 'method': ");
     x30_put_string(t, method);
@@ -111948,23 +112260,18 @@ static bool x30_options(const Xslt30Stylesheet *s, const Xp3Value *v, Xslt30Text
     if (!x30_output_attr(m, "indent")) x30_put(t, !strcmp(method, "html") || !strcmp(method, "xhtml") ? ", 'indent': true()" : ", 'indent': false()");
     for (a = m ? m->attrs : NULL; a; a = a->next)
     {
-        if (!strcmp(a->name, "method") || !strcmp(a->name, "build-tree")) continue;
-        if (!strcmp(a->name, "parameter-document"))
-        {
-            error->not_implemented = true;
-            snprintf(error->message, sizeof(error->message), "the attribute parameter-document of xsl:output");
-            return false;
-        }
+        if (!strcmp(a->name, "method") || !strcmp(a->name, "build-tree") || !strcmp(a->name, "parameter-document")) continue;
         if (!strcmp(a->name, "item-separator") && !strcmp(a->text, "#absent")) continue;
         if (a->kind == XSLT30_V_BOOLOMIT && a->word == 2) continue;
         x30_put(t, ", '");
         x30_put(t, a->name);
         x30_put(t, "': ");
-        if (!strcmp(a->name, "use-character-maps"))
+        if (a->kind == XSLT30_V_EXPR) x30_put(t, a->text);
+        else if (!strcmp(a->name, "use-character-maps"))
         {
             // The last one wins for a character that is there twice.
             x30_put(t, "map:merge((");
-            x30_put_characters(t, s, a);
+            x30_put_characters(t, r->s, a);
             x30_put(t, "), map { 'duplicates': 'use-last' })");
         }
         else if (a->kind == XSLT30_V_BOOL || a->kind == XSLT30_V_BOOLOMIT) x30_put(t, a->word ? "true()" : "false()");
@@ -111986,47 +112293,435 @@ static bool x30_options(const Xslt30Stylesheet *s, const Xp3Value *v, Xslt30Text
         else x30_put_string(t, a->text);
     }
     x30_put(t, " }");
-    if (t->failed) snprintf(error->message, sizeof(error->message), "out of memory");
-    return !t->failed;
+    if (!t->failed) return t->s;
+    snprintf(error->code, sizeof(error->code), "XTDE0000");
+    snprintf(error->message, sizeof(error->message), "out of memory");
+    free(t->s);
+    return NULL;
 }
 
-static char *x30_serialize(const Xslt30Stylesheet *sheet, Xp3Ctx *ctx, const Xp3Value *v, Xslt30Error *error)
+static char *x30_serialize(const char *options, Xp3Ctx *ctx, const Xp3Value *v, Xslt30Error *error)
 {
-    Xslt30Error dummy;
-    if (!error) error = &dummy;
+    Xp3Error e;
+    char *s = xp3_value_serialize(ctx, v, options, &e);
+    if (s || !error) return s;
     memset(error, 0, sizeof(*error));
-    Xslt30Text options;
-    memset(&options, 0, sizeof(options));
-    char *s = NULL;
-    if (x30_options(sheet, v, &options, error))
-    {
-        Xp3Error e;
-        s = xp3_value_serialize(ctx, v, options.s, &e);
-        if (!s)
-        {
-            memcpy(error->code, e.code, sizeof(error->code));
-            snprintf(error->message, sizeof(error->message), "%s", e.message);
-            error->not_implemented = e.not_implemented;
-        }
-    }
-    free(options.s);
+    memcpy(error->code, e.code, sizeof(error->code));
+    snprintf(error->message, sizeof(error->message), "%s", e.message);
+    error->not_implemented = e.not_implemented;
+    return NULL;
+}
+
+char *xml_xslt30_serialize(Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error)
+{
+    char *options = xml_xslt30_options(r, result, error);
+    char *s = options ? x30_serialize(options, r->ctx, result->value, error) : NULL;
+    free(options);
     return s;
 }
 
-char *xml_xslt30_serialize(Xslt30Run *r, Xslt30Error *error)
-{
-    return x30_serialize(r->s, r->ctx, r->result, error);
-}
-
-char *xml_xslt30_serialize_document(const Xslt30Stylesheet *s, XMQNode *document, Xslt30Error *error)
+char *xml_xslt30_serialize_document(const char *options, XMQNode *document, Xslt30Error *error)
 {
     Xp3Settings settings;
     memset(&settings, 0, sizeof(settings));
     Xp3Ctx *ctx = xp3_ctx_new(&settings, NULL);
     Xp3Value *v = ctx ? xp3_value_new(ctx) : NULL;
-    char *out = v && xp3_value_add_node(ctx, v, document) ? x30_serialize(s, ctx, v, error) : NULL;
+    char *out = v && xp3_value_add_node(ctx, v, document) ? x30_serialize(options, ctx, v, error) : NULL;
     xp3_ctx_free(ctx);
     return out;
+}
+
+/** Append n bytes of u. */
+static char *x30_put_unit(char *p, uint32_t u, int n, bool big)
+{
+    for (int i = 0; i < n; i++) *p++ = (char)(u >> 8 * (big ? n - 1 - i : i));
+    return p;
+}
+
+char *xml_xslt30_encode(const char *text, const char *encoding, size_t *len)
+{
+    *len = 0;
+    size_t n = strlen(text);
+    // No character needs more than four bytes, and there can be a byte order mark.
+    char *out = (char*)malloc(4 * n + 5), *p = out;
+    if (!out) return NULL;
+    uint32_t max = xp3_ser_encoding_max(encoding);
+    int width = strstr(encoding, "16") ? 2 : strstr(encoding, "32") ? 4 : 1;
+    if (max == 0x10FFFF && width == 1)
+    {
+        memcpy(out, text, n + 1);
+        *len = n;
+        return out;
+    }
+    if (max != 0x10FFFF) width = 1;
+    size_t end = strlen(encoding);
+    bool big = end > 2 && !strcasecmp(encoding + end - 2, "be"), little = end > 2 && !strcasecmp(encoding + end - 2, "le");
+    if (width > 1 && !big && !little && *text && strncmp(text, "\xEF\xBB\xBF", 3)) p = x30_put_unit(p, 0xFEFF, width, false);
+    while (*text)
+    {
+        uint32_t c = xml_xslt30_next_char(&text);
+        if (width == 2 && c >= 0x10000)
+        {
+            p = x30_put_unit(p, 0xD800 | ((c - 0x10000) >> 10), 2, big);
+            c = 0xDC00 | ((c - 0x10000) & 0x3FF);
+        }
+        p = x30_put_unit(p, c, width, big);
+    }
+    *p = 0;
+    *len = (size_t)(p - out);
+    return out;
+}
+
+// The serialization parameters ///////////////////////////////////////////////////////////
+
+/** The definition with the name, NULL when there is none. */
+static const Xslt30Merged *x30_named_output(const Xslt30Run *r, Xslt30Name name)
+{
+    const Xslt30Merged *m = r->s->merged;
+    while (m && (m->kind != XSLT30_C_OUTPUT || !m->name.local || !xml_xslt30_same_name(m->name, name))) m = m->next;
+    return m;
+}
+
+static void x30_bad_parameter(Xslt30Run *r, const Xslt30Attr *a, const char *expected)
+{
+    XSLT30_FAIL(r, "XTDE0030", "the value \"%.100s\" of the attribute %s is not %s", a->text, a->name, expected);
+}
+
+/** The names of a->text. Their prefixes are declared by the element of a parameter document, or
+    when that is NULL by the instruction. */
+static void x30_parameter_names(Xslt30Run *r, const Xslt30Instr *i, const XMQNode *element, Xslt30Attr *a, bool use_default)
+{
+    const char *p = a->text, *t;
+    size_t max = strlen(p) / 2 + 1, n = 0;
+    Xslt30Name *names = (Xslt30Name*)xml_xslt30_alloc(&r->c, max * sizeof(Xslt30Name));
+    while ((t = xml_xslt30_token(&r->c, &p)))
+    {
+        const char *colon = element ? strchr(t, ':') : NULL;
+        if (element && strncmp(t, "Q{", 2))
+        {
+            XmlNs *ns = colon || use_default ? xml_ns_lookup_prefix(element, colon ? xml_xslt30_strndup(&r->c, t, (size_t)(colon - t)) : NULL) : NULL;
+            const char *uri = ns ? xml_ns_uri(ns) : NULL;
+            names[n].uri = uri && *uri ? xml_xslt30_strdup(&r->c, uri) : NULL;
+            names[n++].local = colon ? colon + 1 : t;
+            continue;
+        }
+        Xp3Error error;
+        const Xslt30Static *before = r->c.static_st;
+        r->c.static_st = i->st;
+        bool ok = xml_xslt30_runtime_name(&r->c, t, use_default ? i->st->default_ns : NULL, "XTDE0030", &names[n++], &error);
+        r->c.static_st = before;
+        if (!ok) x30_bad_parameter(r, a, "a name with a declared prefix");
+    }
+    a->names = names;
+    a->num_names = n;
+}
+
+/** Set a parameter of m from a text that is known when the stylesheet runs. */
+static void x30_set_parameter(Xslt30Run *r, Xslt30Merged *m, const Xslt30Instr *i, const XMQNode *element, const char *name, const char *text)
+{
+    Xslt30AttrType type;
+    if (!xml_xslt30_find_attr(xml_xslt30_element(XSLT30_OUTPUT), name, &type)) return;
+    Xslt30Attr *a = (Xslt30Attr*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Attr));
+    a->name = xml_xslt30_strdup(&r->c, name);
+    a->kind = type.kind;
+    a->text = type.kind == XSLT30_V_STRING ? text : xml_xslt30_trim(&r->c, text);
+    a->word = -1;
+    const Xslt30Attr *old = x30_output_attr(m, name);
+    switch (type.kind)
+    {
+    case XSLT30_V_BOOL: case XSLT30_V_BOOLOMIT:
+        a->word = type.kind == XSLT30_V_BOOLOMIT && !strcmp(a->text, "omit") ? 2 : xml_xslt30_bool(a->text);
+        if (a->word < 0) x30_bad_parameter(r, a, "yes or no");
+        break;
+    case XSLT30_V_METHOD:
+        for (int k = 0; k < 6; k++) if (!strcmp(a->text, x30_methods[k])) a->word = k;
+        if (a->word >= 0) break;
+        x30_parameter_names(r, i, element, a, false);
+        if (a->num_names != 1 || !a->names[0].uri) x30_bad_parameter(r, a, "an output method");
+        break;
+    case XSLT30_V_DECIMAL:
+    {
+        Xp3Dec d;
+        if (xp3_dec_parse(a->text, strlen(a->text), false, &d) != XP3_DEC_OK) x30_bad_parameter(r, a, "a decimal number");
+        break;
+    }
+    case XSLT30_V_QNAMES:
+        x30_parameter_names(r, i, element, a, true);
+        if (element || !old) break;
+        // Both those of xsl:output and of xsl:result-document.
+        {
+            Xslt30Name *names = (Xslt30Name*)xml_xslt30_alloc(&r->c, (a->num_names + old->num_names + 1) * sizeof(Xslt30Name));
+            for (size_t k = 0; k < old->num_names; k++) names[k] = old->names[k];
+            for (size_t k = 0; k < a->num_names; k++) names[old->num_names + k] = a->names[k];
+            a->names = names;
+            a->num_names += old->num_names;
+        }
+        break;
+    default:
+        break;
+    }
+    Xslt30Attr **end = &m->attrs;
+    while (*end && *end != old) end = &(*end)->next;
+    a->next = *end ? (*end)->next : NULL;
+    *end = a;
+}
+
+/** The character maps of a parameter document replace the others. */
+static void x30_set_characters(Xslt30Run *r, Xslt30Merged *m, const XMQNode *element)
+{
+    Xslt30Text t;
+    memset(&t, 0, sizeof(t));
+    x30_put(&t, "map { ");
+    bool is_first = true;
+    for (XMQNode *n = xml_node_first_child(element); n; n = xml_node_next(n))
+    {
+        if (xml_node_kind(n) != XML_DOM_ELEMENT) continue;
+        char *ch = xml_node_string_value(xml_attr_node(xml_node_get_attr(n, "character", NULL)));
+        char *to = xml_node_string_value(xml_attr_node(xml_node_get_attr(n, "map-string", NULL)));
+        if (!is_first) x30_put(&t, ", ");
+        is_first = false;
+        x30_put_string(&t, ch ? ch : "");
+        x30_put(&t, ": ");
+        x30_put_string(&t, to ? to : "");
+        free(ch);
+        free(to);
+    }
+    x30_put(&t, " }");
+    x30_set_parameter(r, m, NULL, element, "use-character-maps", "");
+    Xslt30Attr *a = m->attrs;
+    while (strcmp(a->name, "use-character-maps")) a = a->next;
+    a->kind = XSLT30_V_EXPR;
+    a->text = xml_xslt30_strdup(&r->c, t.s ? t.s : "map { }");
+    free(t.s);
+}
+
+/** Set the parameters that the document of the attribute parameter-document has. When there is no
+    such document the attribute is ignored. */
+static void x30_parameter_document(Xslt30Run *r, Xslt30Merged *m, const char *base)
+{
+    const Xslt30Attr *a = x30_output_attr(m, "parameter-document");
+    if (!a) return;
+    Xp3Error error;
+    XMQNode *n = xp3_ctx_document(r->ctx, a->text, base, &error);
+    if (!n)
+    {
+        // The same code is used for a file that is not there.
+        if (strstr(error.message, "not well-formed")) xml_xslt30_rethrow(r, &error);
+        return;
+    }
+    n = xml_node_first_child(n);
+    while (n && xml_node_kind(n) != XML_DOM_ELEMENT) n = xml_node_next(n);
+    if (!xp3_ctx_check_parameters(r->ctx, n, &error)) xml_xslt30_rethrow(r, &error);
+    for (n = xml_node_first_child(n); n; n = xml_node_next(n))
+    {
+        const char *uri = xml_node_kind(n) == XML_DOM_ELEMENT ? xml_node_ns_uri(n) : NULL;
+        if (!uri || strcmp(uri, X30_OUTPUT_NS)) continue;
+        if (!strcmp(xml_node_name(n), "use-character-maps"))
+        {
+            x30_set_characters(r, m, n);
+            continue;
+        }
+        char *value = xml_node_string_value(xml_attr_node(xml_node_get_attr(n, "value", NULL)));
+        const char *text = xml_xslt30_strdup(&r->c, value ? value : "");
+        free(value);
+        x30_set_parameter(r, m, NULL, n, xml_node_name(n), text);
+    }
+}
+
+/** A copy of the definition that can be changed. */
+static Xslt30Merged *x30_copy_output(Xslt30Run *r, const Xslt30Merged *from)
+{
+    Xslt30Merged *m = (Xslt30Merged*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Merged));
+    m->kind = XSLT30_C_OUTPUT;
+    Xslt30Attr **end = &m->attrs;
+    for (const Xslt30Attr *a = from ? from->attrs : NULL; a; a = a->next)
+    {
+        *end = (Xslt30Attr*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Attr));
+        **end = *a;
+        (*end)->next = NULL;
+        end = &(*end)->next;
+    }
+    return m;
+}
+
+const Xslt30Merged *xml_xslt30_principal_output(Xslt30Run *r)
+{
+    const Xslt30Merged *m = x30_unnamed_output(r->s);
+    if (!x30_output_attr(m, "parameter-document")) return m;
+    Xslt30Merged *copy = x30_copy_output(r, m);
+    x30_parameter_document(r, copy, NULL);
+    return copy;
+}
+
+// Making the results /////////////////////////////////////////////////////////////////////
+
+void xml_xslt30_open_result(Xslt30Run *r, const Xslt30Merged *output, bool raw, Xslt30Building *b)
+{
+    const Xslt30Attr *a = x30_output_attr(output, "method");
+    bool is_tree = !a || (strcmp(a->text, "json") && strcmp(a->text, "adaptive"));
+    a = x30_output_attr(output, "build-tree");
+    b->build_tree = !raw && (a ? a->word == 1 : is_tree);
+    a = x30_output_attr(output, "item-separator");
+    b->separator = a && strcmp(a->text, "#absent") ? a->text : NULL;
+    b->all = xml_xslt30_out(NULL, xml_xslt30_new_value(r));
+    b->out = b->build_tree && !b->separator ? xml_xslt30_add_document(r, &b->all) : b->all;
+    b->out.is_final = b->out.parent != NULL;
+}
+
+const Xp3Value *xml_xslt30_close_result(Xslt30Run *r, Xslt30Building *b)
+{
+    if (b->build_tree && b->separator)
+    {
+        // The separator is between all items, also nodes.
+        const Xp3Value *items = b->all.seq;
+        b->all.seq = xml_xslt30_new_value(r);
+        Xslt30Out o = xml_xslt30_add_document(r, &b->all);
+        o.is_final = true;
+        for (size_t i = 0; i < xp3_value_size(items); i++)
+        {
+            if (i) xml_xslt30_add_text(r, &o, b->separator);
+            xml_xslt30_add_item(r, &o, items, i);
+        }
+    }
+    Xp3Error error;
+    const Xp3Value *v = xp3_value_keep(r->ctx, b->all.seq, &error);
+    if (!v) xml_xslt30_rethrow(r, &error);
+    return v;
+}
+
+static bool x30_same_output_uri(const char *a, const char *b)
+{
+    return a && b ? !strcmp(a, b) : a == b;
+}
+
+static void x30_check_not_read(Xslt30Run *r, const char *uri)
+{
+    if (uri && xp3_ctx_has_read(r->ctx, uri)) XSLT30_FAIL(r, "XTDE1500", "the document %s is both read and written", uri);
+}
+
+/** The URI of the attribute href. Characters that a URI cannot have, eg a space, are escaped. */
+static const char *x30_output_uri(Xslt30Run *r, const char *href)
+{
+    const char *base = r->start->base_output_uri;
+    if (!*href) return base;
+    char *uri = NULL;
+    if (xml_uri_build_safe(href, base, &uri) || !uri)
+    {
+        free(uri);
+        uri = NULL;
+        char *escaped = xml_uri_escape_str(href, ":/.?,#@!$&()*+;=~'");
+        if (escaped && xml_uri_build_safe(escaped, base, &uri))
+        {
+            free(uri);
+            uri = NULL;
+        }
+        free(escaped);
+        if (!uri) XSLT30_FAIL(r, "XTDE0030", "\"%.200s\" is not a uri", href);
+    }
+    const char *s = xml_xslt30_strdup(&r->c, uri);
+    free(uri);
+    return s;
+}
+
+void xml_xslt30_result_document(Xslt30Run *r, const Xslt30Instr *i)
+{
+    if (XSLT30_IS_TEMPORARY(r->d)) XSLT30_FAIL(r, "XTDE1480", "xsl:result-document is not allowed in a variable, a function or a sort key");
+    Xslt30State before = r->d;
+    xml_xslt30_enter(r);
+
+    const char *format = xml_xslt30_avt_word(r, i, "format", NULL);
+    const Xslt30Merged *from = x30_unnamed_output(r->s);
+    if (format)
+    {
+        Xslt30Name name;
+        Xp3Error error;
+        const Xslt30Static *st = r->c.static_st;
+        r->c.static_st = i->st;
+        bool ok = xml_xslt30_runtime_name(&r->c, format, NULL, "XTDE1460", &name, &error);
+        r->c.static_st = st;
+        if (!ok) xml_xslt30_rethrow(r, &error);
+        from = x30_named_output(r, name);
+        if (!from) XSLT30_FAIL(r, "XTDE1460", "there is no output definition %.100s", format);
+    }
+    Xslt30Merged *output = x30_copy_output(r, from);
+    for (const Xslt30Attr *a = i->attrs; a; a = a->next)
+    {
+        if (!strcmp(a->name, "use-character-maps"))
+        {
+            const Xslt30Attr *old = x30_output_attr(output, a->name);
+            size_t num = old ? old->num_names : 0;
+            x30_set_parameter(r, output, i, NULL, a->name, "");
+            Xslt30Attr *x = output->attrs;
+            while (strcmp(x->name, a->name)) x = x->next;
+            // The last map wins.
+            Xslt30Name *names = (Xslt30Name*)xml_xslt30_alloc(&r->c, (num + a->num_names + 1) * sizeof(Xslt30Name));
+            for (size_t k = 0; k < num; k++) names[k] = old->names[k];
+            for (size_t k = 0; k < a->num_names; k++) names[num + k] = a->names[k];
+            x->names = names;
+            x->num_names = num + a->num_names;
+            continue;
+        }
+        const char *name = !strcmp(a->name, "output-version") ? "version" : a->name;
+        // The names that are not serialization parameters are ignored.
+        x30_set_parameter(r, output, i, NULL, name, xml_xslt30_strdup(&r->c, xml_xslt30_avt(r, i, a->name, "")));
+    }
+    x30_parameter_document(r, output, i->st->xpath.base_uri);
+
+    Xslt30Result *result = (Xslt30Result*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Result));
+    result->uri = x30_output_uri(r, xml_xslt30_avt_word(r, i, "href", ""));
+    result->output = output;
+    result->at = i;
+    result->next = r->results;
+    for (const Xslt30Result *o = r->results; o; o = o->next)
+    {
+        if (x30_same_output_uri(o->uri, result->uri)) XSLT30_FAIL(r, "XTDE1490", "there are two results for %s", result->uri ? result->uri : "the principal output");
+    }
+    x30_check_not_read(r, result->uri);
+    r->results = result;
+    r->d.output_uri = result->uri;
+
+    Xslt30Building b;
+    xml_xslt30_open_result(r, output, false, &b);
+    if (b.out.parent && result->uri) xml_node_set_user_data(b.out.parent, (void*)result->uri);
+    xml_xslt30_sequence(r, i->first, &b.out);
+    r->c.at = i;
+    result->value = xml_xslt30_close_result(r, &b);
+    xml_xslt30_leave(r, NULL);
+    r->d = before;
+}
+
+/** Whether there is nothing in the result, so that there is no result tree for it. */
+static bool x30_is_nothing(const Xp3Value *v)
+{
+    size_t n = xp3_value_size(v);
+    const XMQNode *d = n == 1 ? xp3_value_node(v, 0) : NULL;
+    return !n || (d && xml_node_kind(d) == XML_DOM_DOCUMENT && !xml_node_first_child(d));
+}
+
+void xml_xslt30_finish_results(Xslt30Run *r, const Xslt30Merged *output, const Xp3Value *v)
+{
+    Xslt30Result *principal = (Xslt30Result*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Result));
+    principal->uri = r->start->base_output_uri;
+    principal->output = output;
+    principal->value = v;
+    const Xslt30Result *others = NULL;
+    for (Xslt30Result *o = r->results, *next; o; o = next)
+    {
+        next = (Xslt30Result*)o->next;
+        r->c.at = o->at;
+        x30_check_not_read(r, o->uri);
+        if (x30_same_output_uri(o->uri, principal->uri))
+        {
+            if (!x30_is_nothing(v)) XSLT30_FAIL(r, "XTDE1490", "xsl:result-document gives the principal output, and there is also a result outside it");
+            principal = o;
+            continue;
+        }
+        o->next = others;
+        others = o;
+    }
+    r->c.at = NULL;
+    principal->next = others;
+    r->results = principal;
 }
 
 #endif // XML_XSLT30_OUTPUT_MODULE

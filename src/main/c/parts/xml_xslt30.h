@@ -600,16 +600,39 @@ struct Xslt30Call;
     in the error. The result lives until the run is freed, the stylesheet must live as long. */
 Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, Xslt30Error *error);
 void xml_xslt30_run_free(Xslt30Run *r);
-/** The result, one document node unless the result is raw or the output has build-tree="no". */
+/** The principal result, one document node unless the result is raw or the output has
+    build-tree="no". */
 const Xp3Value *xml_xslt30_result(const Xslt30Run *r);
 Xp3Ctx *xml_xslt30_ctx(const Xslt30Run *r);
-/** The result as text (UTF-8) as xsl:output says, to be freed by the caller, or NULL and the error. */
-char *xml_xslt30_serialize(Xslt30Run *r, Xslt30Error *error);
-/** The same for a document that was a result, maybe changed since. */
-char *xml_xslt30_serialize_document(const Xslt30Stylesheet *s, XMQNode *document, Xslt30Error *error);
-/** The method of xsl:output for the result: xml, html, xhtml, text, json or adaptive. Without
-    a method in the stylesheet it depends on the result, with NULL for the result it is xml. */
-const char *xml_xslt30_method(const Xslt30Stylesheet *s, const Xp3Value *v);
+
+/** A result: the principal one, or one of xsl:result-document. */
+typedef struct Xslt30Result
+{
+    const char *uri;           // Absolute when the base output URI is, NULL for that one when it is absent.
+    const Xp3Value *value;
+    const Xslt30Merged *output;    // Its serialization parameters, NULL when there are none.
+    const Xslt30Instr *at;     // The xsl:result-document, NULL for the result of the initial template.
+    const struct Xslt30Result *next;
+} Xslt30Result;
+
+/** The results, the principal one is first and the others are in the order they were started. An
+    xsl:result-document without href gives the principal result, when there is no other. */
+const Xslt30Result *xml_xslt30_results(const Xslt30Run *r);
+/** The output method: xml, html, xhtml, text, json or adaptive. Without a method in the stylesheet
+    it depends on the result. */
+const char *xml_xslt30_method(const Xslt30Result *result);
+/** The encoding that the result is to be written with. */
+const char *xml_xslt30_encoding(const Xslt30Result *result);
+/** The serialization parameters as the text of a map for fn:serialize, to be freed by the caller, or
+    NULL and the error. */
+char *xml_xslt30_options(const Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error);
+/** The result as text (UTF-8), to be freed by the caller, or NULL and the error. */
+char *xml_xslt30_serialize(Xslt30Run *r, const Xslt30Result *result, Xslt30Error *error);
+/** The same for a copy of the result, with the text from xml_xslt30_options. */
+char *xml_xslt30_serialize_document(const char *options, XMQNode *document, Xslt30Error *error);
+/** The serialized text in the encoding, to be freed by the caller. UTF-16 and UTF-32 without a byte
+    order in the name begin with a byte order mark and are little endian. */
+char *xml_xslt30_encode(const char *text, const char *encoding, size_t *len);
 
 // Shared by the parts that run a stylesheet //////////////////////////////////////////////
 
@@ -642,12 +665,17 @@ typedef struct Xslt30State
     const Xslt30Arg *tunnel;
     size_t depth;              // The nesting of templates, functions and variables.
     bool no_output_uri;        // The current output URI is absent.
+    bool is_temporary;         // In a variable, a parameter or a sort key. See XSLT30_IS_TEMPORARY.
+    const char *output_uri;    // Of the xsl:result-document around, NULL for the base output URI.
     const Xp3Value *group, *group_key;   // Of xsl:for-each-group, NULL when they are absent.
     const Xp3Value *captured;  // The strings of regex-group(0), regex-group(1)...
     const struct Xslt30MergeGroup *merge;   // Of xsl:merge-action, NULL when it is absent.
     struct Xslt30Iteration *iteration;      // Of the xsl:iterate around.
     bool copy_accumulators;    // The copies being made are added to Xslt30Run.copied.
 } Xslt30State;
+
+/** The temporary output state, where xsl:result-document is an error. */
+#define XSLT30_IS_TEMPORARY(d) ((d).is_temporary || (d).no_output_uri)
 
 /** A table from pointers to pointers, for what is known about the nodes. Its order is never used. */
 typedef struct Xslt30Table
@@ -694,8 +722,26 @@ struct Xslt30Run
     struct Xslt30Reading *readings;   // The documents of xsl:source-document and xsl:merge-source.
     const Xp3Expr *string_type;       // xs:string? and
     const Xp3Expr *strings_type;      // xs:string*, when they have been used.
-    const Xp3Value *result;
+    Xslt30Result *results;            // While it runs those of xsl:result-document, the last one first.
 };
+
+/** A result that is being made. */
+typedef struct Xslt30Building
+{
+    Xslt30Out out;             // Where to add its content.
+    Xslt30Out all;
+    bool build_tree;
+    const char *separator;     // The item separator, NULL when it is absent.
+} Xslt30Building;
+
+/** Make a result: add its content to b->out between open and close, which gives its value. */
+void xml_xslt30_open_result(Xslt30Run *r, const Xslt30Merged *output, bool raw, Xslt30Building *b);
+const Xp3Value *xml_xslt30_close_result(Xslt30Run *r, Xslt30Building *b);
+/** The parameters of the unnamed xsl:output, with those of its parameter-document. */
+const Xslt30Merged *xml_xslt30_principal_output(Xslt30Run *r);
+void xml_xslt30_result_document(Xslt30Run *r, const Xslt30Instr *i);
+/** Put the principal result first and the others in their order, when the transform is done. */
+void xml_xslt30_finish_results(Xslt30Run *r, const Xslt30Merged *output, const Xp3Value *v);
 
 /** The state when an error is caught. */
 typedef struct Xslt30Saved

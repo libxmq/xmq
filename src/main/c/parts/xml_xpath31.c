@@ -9954,7 +9954,6 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 #undef XP3_DUP_RETAIN
 #undef XP3_SER_JSON
 #undef XP3_SER_ADAPTIVE
-#undef XP3_OUTPUT_NS
 
 XP3_OUTLINE static Xp3Seq xp3_eval_call(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
@@ -12256,6 +12255,34 @@ char *xp3_value_serialize(Xp3Ctx *c, const Xp3Value *v, const char *params, Xp3E
     return s;
 }
 
+bool xp3_ctx_check_parameters(Xp3Ctx *c, XMQNode *element, Xp3Error *error)
+{
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    const char *uri = xml_node_ns_uri(element);
+    if (strcmp(xml_node_name(element), "serialization-parameters") || !uri || strcmp(uri, XP3_OUTPUT_NS))
+    {
+        xp3_raise(c, "SEPM0017", "the element %s is not output:serialization-parameters", xml_node_name(element));
+    }
+    Xp3SerOptions o;
+    memset(&o, 0, sizeof(o));
+    xp3_ser_defaults(&o.ser);
+    xp3_ser_params_from_element(c, &o, element);
+    xp3_leave(c, &en);
+    return true;
+}
+
+bool xp3_ctx_has_read(const Xp3Ctx *c, const char *uri)
+{
+    for (size_t i = 0; i < c->num_loaded; i++) if (xp3_same_file(c->loaded[i].uri, uri)) return true;
+    return false;
+}
+
 // One evaluation of a text //////////////////////////////////////////////////////////////
 
 /** The result of the value, which takes over the nodes made by the evaluation. */
@@ -12450,6 +12477,7 @@ void xp3_result_free(Xp3Result *r)
     free(r);
 }
 
+#undef XP3_OUTPUT_NS
 #undef XP3_BLOCK_SIZE
 #undef XP3_EXPR_BLOCK_SIZE
 #undef XP3_MAX_DEPTH

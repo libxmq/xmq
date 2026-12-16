@@ -692,3 +692,9 @@ on it is used. `xsl:source-document` gives the document of `doc()`, or a copy of
 
 A map has the common type of its keys and values and the limits of the length of its values, updated by every new entry.
 A test of its type is then constant, when these answer it. It looks at all entries when they do not.
+
+## D137 2026-12-16 Where xsl:result-document writes
+
+Relative to the current directory like `xsl:document`, or to `--output-dir=DIR`, also outside of it. Directories are made.
+The files are written when the transform has succeeded, an error in `xsl:try` undoes its results. In the C API a
+`result_callback` in `XMQXsltSettings` gets the uri, the document and the text instead.
