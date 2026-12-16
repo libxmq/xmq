@@ -75,6 +75,16 @@ $(shell echo "$(VERSION)" > build/VERSION)
 # A plain make builds the release, make all builds everything.
 .DEFAULT_GOAL:=release
 
+# make test RUN=name runs the tests in build/name with a copy of the tests and the binaries, see
+# scripts/run_tests_in_copy.sh. A plain make RUN=name is make test RUN=name.
+ifneq ($(RUN),)
+    .DEFAULT_GOAL:=test
+    RUN_GOALS:=test test_release testd test_debug testa test_asan linux64 arm32 osx64
+    ifneq ($(filter-out $(RUN_GOALS),$(MAKECMDGOALS)),)
+        $(error RUN=$(RUN) works only for test, testd and testa)
+    endif
+endif
+
 # Everything that can be built, one after the other since they share build/ (with -j the
 # prerequisites would run at the same time): the C release (xmq, libxmq.a, libxmq.so,
 # testinternals), the amalgamation dist/ (libxmq_wasm compiles dist/xmq.c), the Java xmqj
@@ -148,6 +158,9 @@ Test:
                       test_xmq_grammar and test_examples.   FILTER=pattern selects tests.
   testd, test_debug   The tests with the debug build.
   testa, test_asan    The tests with the asan build.
+                      With RUN=name (test, testd and testa) a copy of the tests and the binaries
+                      is run in build/name, so that you can edit and build meanwhile. The report
+                      is in build/name/run.log. The tests that compile the library are skipped.
   testv, test_valgrind  The tests with the debug build under valgrind.
   teste, test_eclipse The tests with the eclipse cproject build.
   test_wine_32        The tests with the 32 bit windows build, run with wine. Configure it first
@@ -268,10 +281,15 @@ endif
 # (eg x86_64-w64-mingw32 or i686-w64-mingw32), they are built but not tested.
 TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
 
+# In a copy made for make test RUN=name (XMQ_TEST_COPY) the binaries are already there.
+ifeq ($(XMQ_TEST_COPY),)
 release:
 	@echo Building release for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
+else
+release debug asan: ;
+endif
 
 # Only the C command line xmq, or only the C library libxmq.a and libxmq.so, of the release.
 xmq:
@@ -281,6 +299,7 @@ xmq:
 libxmq:
 	@for x in $(BUILDDIRS); do echo; echo Bulding libxmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_libxmq ; done
 
+ifeq ($(XMQ_TEST_COPY),)
 debug:
 	@echo Building debug for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug ; done
@@ -290,6 +309,7 @@ asan:
 	@echo Building asan for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x asan ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
+endif
 
 # build/xmq runs the latest built xmq (release, debug or asan) with the library of the
 # source tree, eg build/xmq ixml:data/csv foo.csv, see scripts/build_xmq.sh.
@@ -677,13 +697,30 @@ define run_tests
 $(if $(FILTER),$(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1,if [ ! -f $${$(1)}$(2)/testinternals ]; then echo "Run make first. $${$(1)}$(2)/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/testinternals $(SILENCER) || exit 1; if [ ! -f $${$(1)}$(2)/parts/testinternals ]; then echo "Run make first. $${$(1)}$(2)/parts/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/parts/testinternals $(SILENCER) || exit 1; $(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1)
 endef
 
+# With RUN=name the tests run in a copy, where this makefile is run again without RUN.
+run_in_copy=@MAKE="$(MAKE)" ./scripts/run_tests_in_copy.sh "$(RUN)" $(1) "$(FILTER)" $(TESTDIRS)
+
+ifneq ($(RUN),)
+test_release: release
+	$(call run_in_copy,release)
+
+test_debug: debug
+	$(call run_in_copy,debug)
+
+test_asan: asan
+	$(call run_in_copy,asan)
+else
 test_release: release
 	@echo "Running release tests"
 	@for x in $(TESTDIRS); do $(call run_tests,x,release); done
 ifeq ($(FILTER),)
+ifeq ($(XMQ_TEST_COPY),)
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
 	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
+else
+	@echo "SKIP: libxml2 suite, libxslt suite and fuzz regressions (they compile the library, not run in a copy)"
+endif
 	@for x in $(TESTDIRS); do ./tests/test_regex_xsd.sh $${x}release $${x}release/test_output/regex_xsd || exit 1 ; done
 	@$(MAKE) --no-print-directory test_xmq_grammar
 	@$(MAKE) --no-print-directory test_examples
@@ -701,6 +738,7 @@ test_asan: asan
 	@echo "Running asan tests"
 	@if [ "$$(cat /proc/sys/kernel/randomize_va_space)" != "0" ] && [ -z "$(NO_ASLR)" ]; then echo "Please disable address randomization for libasan to work! make disable_address_randomization"; exit 1; fi
 	@for x in $(TESTDIRS); do $(call run_tests,x,asan); done
+endif
 
 define USE_VALGRIND
 valgrind -q --tool=memcheck --leak-check=full

@@ -398,7 +398,10 @@ then
     exit 0
 fi
 
-if [ "$CONF_MNEMONIC" = "linux64" ]
+if [ -n "$XMQ_TEST_COPY" ]
+then
+    echo "SKIP: dist example (it builds the library, not run in a copy)"
+elif [ "$CONF_MNEMONIC" = "linux64" ]
 then
     tests/test_dist.sh $SPEC
 fi

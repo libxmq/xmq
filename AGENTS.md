@@ -12,6 +12,20 @@ or not yet implemented features.
 - `make` builds `xmq`, `xmqj`, `testinternals`; binaries land in
   `build/x86_64-pc-linux-gnu/release/` (`build/default` is a symlink).
 - `make test`: C tests + libxml2/libxslt suites + fuzz regressions.
+- **Agents: prefer `make test RUN=name`** (also `testd`, `testa`, and with
+  `FILTER=pattern`). It builds, copies `tests/` and the binaries to `build/name`
+  and runs there, so the owner and other agents can edit and build meanwhile.
+  - Use a new descriptive name for each run, eg `RUN=yaep_goto_1`; an existing
+    name is refused. Remove your own `build/name` when you are done with it.
+  - Read the result at the end of `build/name/run.log`: `Result:  PASSED, 789 OK,
+    0 ERR, ...`. The exit code is not 0 when a test fails.
+  - Wait for the `Run:` line before you build or edit tests again; until then it
+    is still building and copying.
+  - `library/`, `src/`, `scripts/`, `examples/`, `doc/` and `web/` are links to
+    the source tree: do not edit them during the run if the tests use them.
+  - It skips the tests that compile the library: the dist example, the libxml2
+    and libxslt suites and the fuzz regressions. Run a plain `make test` once,
+    when nobody else builds, before you report a change of the C sources as done.
 - `make testj`: Java suite.
 - After C engine changes: `make test` + `make test_generate_parser`.
   After Java analyzer/generator changes: also `make testj` +
