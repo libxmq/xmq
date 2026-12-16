@@ -116,8 +116,28 @@ public final class IXMLAnalyzer {
         {
             expected = Earley.expectedAt(grammar.source(), input.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                                          Math.min(failed_at, input.codePointCount(0, input.length())));
+            int at = failed_at;
+            expected = withEndOfInput(expected, acceptsEndAt(input, at));
+            failed_at = at;
         }
         return failureDocument(input, failed_at, error, expected);
+    }
+
+    /** Would the input be accepted if it ended before the code point at the position, where
+     * the parse stopped? The Earley parser does not check the nots, so its answer is not used.
+     * Like accepts_end_here in the C version. */
+    private boolean acceptsEndAt(String input, int position) {
+        if (position >= input.codePointCount(0, input.length())) return false;
+        String error = run(input.substring(0, input.offsetByCodePoints(0, position)), new Element("tree"));
+        return error == null || error.startsWith("dynamic error");
+    }
+
+    /** The expected with the end of the input last, or without it. */
+    private static List<EarleyParser.Expected> withEndOfInput(List<EarleyParser.Expected> expected, boolean end) {
+        List<EarleyParser.Expected> result = new ArrayList<>();
+        for (EarleyParser.Expected e : expected) if (e.rule() != null) result.add(e);
+        if (end) result.add(new EarleyParser.Expected(null, "end of input", null));
+        return result;
     }
 
     /** The failure document of a rejected input, like in the C version:

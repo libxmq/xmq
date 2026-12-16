@@ -1,0 +1,23 @@
+START
+s = !"y" | "xy".
+INPUT
+yx
+OUTPUT
+ixml(ixml:state = failed
+     xmlns:ixml = http://invisiblexml.org/NS)
+{
+    info   = "ixml:1:1: syntax error
+              yx
+              ^
+              expected s: 'xy'
+              expected end of input"
+    line   = 1
+    column = 1
+    pos    = 1
+    expected(rule = s) = "'xy'"
+    expected = 'end of input'
+}
+END
+ARGS=
+CMDS=
+EXIT=1

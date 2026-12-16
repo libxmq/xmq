@@ -1,0 +1,21 @@
+START
+s = n+. n = ["a"-"c"], !"bc".
+INPUT
+abc
+OUTPUT
+ixml(ixml:state = failed
+     xmlns:ixml = http://invisiblexml.org/NS)
+{
+    info     = 'ixml:1:2: syntax error
+                abc
+                 ^
+                expected end of input'
+    line     = 1
+    column   = 2
+    pos      = 2
+    expected = 'end of input'
+}
+END
+ARGS=
+CMDS=
+EXIT=1

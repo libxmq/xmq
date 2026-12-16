@@ -7733,11 +7733,10 @@ struct YaepStateSetCore
     YaepStateSetCore *next_variant;
 };
 
-/* A not operator symb tested n tokens after the current token, and whether it matched. */
+/* A not operator symb tested against the next token, and whether it matched. */
 struct YaepNotCheck
 {
     YaepSymbol *symb;
-    int n;
     bool matched;
 };
 
@@ -7977,8 +7976,14 @@ struct YaepParseState
     int input_len;
     vlo_t input_vlo;
 
-    /* When parsing, the current input token is incremented from 0 to len. */
+    /* The last token read, -1 when the start set is built. The state set being built is
+       number tok_i+1 and the next token is input[tok_i+1]. After the parse tok_i is the index
+       of the last state set: input_len if the whole input was read, otherwise the token
+       where the parse stopped. */
     int tok_i;
+
+    /* The parse stopped at tok_i, but the input up to there is accepted, see accepts_end_here. */
+    bool accepts_end_p;
 
     /* The following says that variables new_set and new_core are defined
        including their members. Before new set is ready, then the access to
@@ -8104,12 +8109,9 @@ struct YaepParseState
     hash_table_t map_transition_to_coresymbvect;        /* key is elements.*/
     hash_table_t map_reduce_to_coresymbvect;        /* key is elements.*/
 
-    /* Store state sets in a growing array. Even though early parser
-       specifies a new state set per token, we can reuse a state set if
-       the matched lengths are the same. This means that the
-       state_set_k can increment fewer times than tok_i. */
+    /* One state set per input position, state_sets[0] is the start set. Positions with
+       the same core and matched lengths point to the same set. */
     YaepStateSet **state_sets;
-    int state_set_k;
 
     /* The following is number of created terminal, abstract, and
        alternative nodes. */
@@ -8338,6 +8340,8 @@ void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int set_k, Yae
 void print_rule_with_dot(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, int pos);
 void print_state_set(MemBuffer *mb, YaepParseState *ps, YaepStateSet *set, int from_i);
 void print_symbol(MemBuffer *mb, YaepSymbol *symb, bool code_p);
+// The token position to print in the trace, 0 for the start set.
+int trace_position(YaepParseState *ps);
 // Report an Earley item, a rule of the grammar or a tree step to ps->run.trace_event (if set).
 void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, bool blocked);
 void trace_rule(YaepParseState *ps, YaepRule *rule);
@@ -164503,8 +164507,7 @@ static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int
     int dotted_rule_from_i;
     if (rule_index_in_core < set_core->num_started_dotted_rules)
     {
-        // The state_set_k is the tok_i for which the state set was created.
-        // Ie, it is the to_i inside the Earley item.
+        // The state_set_k is the position of the state set, ie the to_i of the Earley item.
         // Now subtract the matched length from this to_i to get the from_i
         // which is the origin.
         dotted_rule_from_i = state_set_k - set->matched_lengths[rule_index_in_core];
@@ -164711,11 +164714,8 @@ static void push_start_state(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDot
     tb->root_state.trace_step = 0;
     ps->trace_tree_steps = 0;
 
-    // Again is state_set_k always == tok_i ????
-    assert(ps->state_set_k == ps->tok_i);
-
     YaepTreeCandidate start = { dotted_rule, 0 };
-    YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->state_set_k);
+    YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->tok_i);
     state->parent_anode_state = &tb->root_state;
     state->parent_rhs_offset = 0;
     state->anode = NULL;
@@ -165459,14 +165459,14 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     ps->n_parse_term_nodes = ps->n_parse_abstract_nodes = ps->n_parse_alt_nodes = 0;
 
     // Pick the final state set, where we completed the axiom $.
-    YaepStateSet *set = ps->state_sets[ps->state_set_k];
+    YaepStateSet *set = ps->state_sets[ps->tok_i];
     assert(ps->run.grammar->axiom != NULL);
 
     /* We have only one start dotted_rule: "$ : <start symb> eof .". */
     YaepDottedRule *dotted_rule = (set->core->dotted_rules != NULL ? set->core->dotted_rules[0] : NULL);
 
     if (dotted_rule == NULL
-        || set->matched_lengths[0] != ps->state_set_k
+        || set->matched_lengths[0] != ps->tok_i
         || dotted_rule->rule->lhs != ps->run.grammar->axiom || dotted_rule->dot_j != dotted_rule->rule->rhs_len)
     {
         // The parse did not reach the end of the input with the start rule.
@@ -165723,7 +165723,7 @@ void print_state_set(MemBuffer *mb,
     StateVars vars;
     fetch_state_vars(ps, state_set, &vars);
 
-    membuffer_printf(mb, "@%d summary s%dc%d", ps->tok_i, vars.state_id, vars.core_id);
+    membuffer_printf(mb, "@%d summary s%dc%d", trace_position(ps), vars.state_id, vars.core_id);
 
     int dotted_rule_id = 0;
     for(; dotted_rule_id < vars.num_dotted_rules; dotted_rule_id++)
@@ -165763,6 +165763,11 @@ static char *symbols_text(YaepRule *rule, int from_j, int to_j)
     return free_membuffer_but_return_trimmed_content(mb);
 }
 
+int trace_position(YaepParseState *ps)
+{
+    return ps->tok_i < 0 ? 0 : ps->tok_i;
+}
+
 void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, bool blocked)
 {
     if (!ps->run.trace_event) return;
@@ -165774,11 +165779,10 @@ void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_len
     memset(&e, 0, sizeof(e));
     e.kind = YAEP_TRACE_ITEM;
     e.id = dotted_rule->id;
-    // The item belongs to the state set being built, state_set_k+1 (0 for the start set,
-    // when state_set_k is -1): it ends there and starts matched_length tokens earlier.
+    // The item belongs to the state set being built, tok_i+1 (0 for the start set): it ends there and starts matched_length tokens earlier.
     // The same input range as print_dotted_rule.
-    e.from = ps->state_set_k+1-matched_length;
-    e.to = ps->state_set_k+1;
+    e.from = ps->tok_i+1-matched_length;
+    e.to = ps->tok_i+1;
     e.state = blocked ? "blocked" : complete ? "complete" : matched_length == 0 ? "predicted" : "partial";
     e.lhs = rule->lhs->repr;
     char *matched = symbols_text(rule, 0, dotted_rule->dot_j);
@@ -165860,14 +165864,14 @@ void trace_tree_chosen(YaepParseState *ps, int step, int parent)
 
 // Declarations ///////////////////////////////////////////////////
 
-static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n);
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb);
 
 static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core);
 static void check_predicted_dotted_rules(YaepParseState *ps, YaepStateSet *set, YaepVect *predictions);
 static void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set);
-static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n);
-static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n);
-static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n);
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb);
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb);
+static bool nullable_here(YaepParseState *ps, YaepSymbol *symb);
 static size_t memusage(YaepParseState *ps);
 static void read_input(YaepParseState *ps);
 static void set_add_dotted_rule_with_matched_length(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length);
@@ -166332,9 +166336,9 @@ static void debug_step(YaepParseState *ps, YaepDottedRule *dotted_rule, int matc
     if (!ps->run.debug) return;
 
     MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "@%d ", ps->tok_i);
+    membuffer_printf(mb, "@%d ", trace_position(ps));
 
-    print_dotted_rule(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
+    print_dotted_rule(mb, ps, ps->tok_i+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -166347,9 +166351,9 @@ static void debug_step_blocked(YaepParseState *ps, YaepDottedRule *dotted_rule, 
     if (!ps->run.debug) return;
 
     MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "@%d ", ps->tok_i);
+    membuffer_printf(mb, "@%d ", trace_position(ps));
 
-    print_dotted_rule_blocked(mb, ps, ps->state_set_k+1, dotted_rule, matched_length, parent_id);
+    print_dotted_rule_blocked(mb, ps, ps->tok_i+1, dotted_rule, matched_length, parent_id);
 
     debug_mb("ixml.pa.step=", mb);
     free_membuffer_and_free_content(mb);
@@ -166709,7 +166713,7 @@ static void allocate_state_sets(YaepParseState *ps)
     /* One state set per position, from before the first token to after the last. */
     void *mem = yaep_malloc(ps->run.grammar->alloc, sizeof(YaepStateSet*)*(ps->input_len + 1));
     ps->state_sets = (YaepStateSet**)mem;
-    ps->state_set_k = -1;
+    ps->tok_i = -1;
 }
 
 static void free_state_sets(YaepParseState *ps)
@@ -167447,8 +167451,7 @@ static void read_input(YaepParseState *ps)
    given dotted_rule. */
 static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
                                                 YaepDottedRule *dotted_rule,
-                                                int dotted_rule_parent_id,
-                                                bool only_nots)
+                                                int dotted_rule_parent_id)
 {
     YaepRule *rule = dotted_rule->rule;
 
@@ -167457,15 +167460,12 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
         if (!rule->rhs[j]) break;
         if (rule->rhs[j]->empty_p)
         {
-            if (!only_nots)
-            {
-                YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1);
-                set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id);
-            }
+            YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, rule, j+1);
+            set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id);
         }
         else if (rule->rhs[j]->is_not_operator)
         {
-            if (blocked_by_not(ps, dotted_rule, rule->rhs[j], 1-only_nots))
+            if (blocked_by_not(ps, dotted_rule, rule->rhs[j]))
             {
                 break;
             }
@@ -167475,7 +167475,7 @@ static void complete_empty_nonterminals_in_rule(YaepParseState *ps,
                 set_add_dotted_rule_with_parent(ps, new_dotted_rule, dotted_rule_parent_id);
             }
         }
-        else if (rule->rhs[j]->not_empty_p && nullable_here(ps, rule->rhs[j], 1-only_nots))
+        else if (rule->rhs[j]->not_empty_p && nullable_here(ps, rule->rhs[j]))
         {
             // A nonterminal that derives the empty string through not operators
             // that do not block here, e.g. G = 'a' | !'x'.
@@ -167495,7 +167495,7 @@ static int mmin(int a, int b)
     return b;
 }
 
-static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb, int n)
+static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, YaepSymbol *symb)
 {
     // Some empty rules encode a purpose in their names.
     // We have +"howdy" which becomes a rule |+howdy for insertions and
@@ -167509,13 +167509,13 @@ static bool blocked_by_not(YaepParseState *ps, YaepDottedRule *dotted_rule, Yaep
     if (!symb->is_not_operator) return false;
 
     // The not operator blocks if it matches the input.
-    bool is_blocked = not_operator_matches(ps, symb, n);
+    bool is_blocked = not_operator_matches(ps, symb);
 
     if (ps->run.trace)
     {
         MemBuffer *mb = new_membuffer();
-        membuffer_printf(mb, "@%d NOT operator %s %s ", ps->tok_i, symb->repr, is_blocked ? "blocked:" : "ok");
-        int from = ps->tok_i+n;
+        membuffer_printf(mb, "@%d NOT operator %s %s ", trace_position(ps), symb->repr, is_blocked ? "blocked:" : "ok");
+        int from = ps->tok_i+1;
         int to = mmin(ps->input_len, from+strlen(symb->repr));
         for (int i = from; i < to; ++i)
         {
@@ -167552,16 +167552,16 @@ static int match_not_rule(YaepParseState *ps, YaepSymbol *s, int p, int depth)
     return -1;
 }
 
-/* Does the not operator symb match the input n tokens after the current token?
+/* Does the not operator symb match the input from the next token?
    While a new core is expanded the checks are recorded, see YaepNotCheck. */
-static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb)
 {
-    bool matched = not_operator_matches_input(ps, symb, n);
+    bool matched = not_operator_matches_input(ps, symb);
     if (!ps->recording_not_checks) return matched;
     for (int i = 0; i < ps->num_recorded_not_checks; i++)
     {
         YaepNotCheck *c = &ps->recorded_not_checks[i];
-        if (c->symb == symb && c->n == n) return matched;
+        if (c->symb == symb) return matched;
     }
     if (ps->num_recorded_not_checks == ps->recorded_not_checks_size)
     {
@@ -167572,7 +167572,6 @@ static bool not_operator_matches(YaepParseState *ps, YaepSymbol *symb, int n)
     }
     YaepNotCheck *c = &ps->recorded_not_checks[ps->num_recorded_not_checks++];
     c->symb = symb;
-    c->n = n;
     c->matched = matched;
     return matched;
 }
@@ -167583,12 +167582,12 @@ static bool not_checks_match(YaepParseState *ps, YaepStateSetCore *core)
     for (int i = 0; i < core->num_not_checks; i++)
     {
         YaepNotCheck *c = &core->not_checks[i];
-        if (not_operator_matches_input(ps, c->symb, c->n) != c->matched) return false;
+        if (not_operator_matches_input(ps, c->symb) != c->matched) return false;
     }
     return true;
 }
 
-static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb)
 {
     ps->stats.not_checks++;
     assert(symb->repr[0]== '|');
@@ -167597,7 +167596,7 @@ static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int
     // a rule |!Nname that matches exactly one character (checked by ixml.c).
     assert(symb->repr[2]== 'S' || symb->repr[2]== '[' || symb->repr[2]== '~' || symb->repr[2]== 'N');
 
-    int p = ps->tok_i+n;
+    int p = ps->tok_i+1;
 
     // Nothing matches at the end of the input.
     if (p >= ps->input_len) return false;
@@ -167639,12 +167638,12 @@ static bool not_operator_matches_input(YaepParseState *ps, YaepSymbol *symb, int
 }
 
 /* Can the symbol derive the empty string at the current position, given that the
-   not operators it contains are tested against the input n tokens ahead?
+   not operators it contains are tested against the input from the next token?
    E.g. G = 'a' | !'x'. can be empty unless the next token is x. */
-static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n)
+static bool nullable_here(YaepParseState *ps, YaepSymbol *symb)
 {
     if (symb->empty_p) return true;
-    if (symb->is_not_operator) return !not_operator_matches(ps, symb, n);
+    if (symb->is_not_operator) return !not_operator_matches(ps, symb);
     if (symb->is_terminal || !symb->not_empty_p || symb->not_empty_visiting) return false;
     symb->not_empty_visiting = true;
     bool ok = false;
@@ -167653,7 +167652,7 @@ static bool nullable_here(YaepParseState *ps, YaepSymbol *symb, int n)
         ok = true;
         for (int j = 0; j < r->rhs_len && ok; j++)
         {
-            ok = nullable_here(ps, r->rhs[j], n);
+            ok = nullable_here(ps, r->rhs[j]);
         }
     }
     symb->not_empty_visiting = false;
@@ -167683,10 +167682,7 @@ static void expand_new_set(YaepParseState *ps)
          leading_rule_index++)
     {
         YaepDottedRule *dotted_rule = ps->new_dotted_rules[leading_rule_index];
-        complete_empty_nonterminals_in_rule(ps,
-                                            dotted_rule,
-                                            leading_rule_index,
-                                            false);
+        complete_empty_nonterminals_in_rule(ps, dotted_rule, leading_rule_index);
     }
 
     for (int rule_index_in_core = 0;
@@ -167726,8 +167722,7 @@ static void expand_new_set(YaepParseState *ps)
             // The non-terminal can be empty and this is a not-yet added dotted_rule.
             if (symb->empty_p && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
-                int first = 1;
-                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first))
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j]))
                 {
                     YaepDottedRule *nnnew_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     // Add new rule to be handled in next loop iteration.
@@ -167736,8 +167731,7 @@ static void expand_new_set(YaepParseState *ps)
             }
             if (symb->is_not_operator && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
-                int first = ps->new_set->id == 0 ? 0 : 1;
-                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j], first))
+                if (!blocked_by_not(ps, dotted_rule, dotted_rule->rule->rhs[dotted_rule->dot_j]))
                 {
                     YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule);
@@ -167745,8 +167739,7 @@ static void expand_new_set(YaepParseState *ps)
             }
             if (!symb->empty_p && symb->not_empty_p && rule_index_in_core >= ps->new_core->num_all_matched_lengths)
             {
-                int first = ps->new_set->id == 0 ? 0 : 1;
-                if (nullable_here(ps, symb, first))
+                if (nullable_here(ps, symb))
                 {
                     YaepDottedRule *new_dotted_rule = create_dotted_rule(ps, dotted_rule->rule, dotted_rule->dot_j+1);
                     set_add_dotted_rule_no_match_yet(ps, new_dotted_rule);
@@ -167799,10 +167792,12 @@ static void build_start_set(YaepParseState *ps)
         set_add_dotted_rule_with_matched_length(ps, new_dotted_rule, 0);
     }
 
+    // The core is only reused when the start set is built again, see accepts_end_here.
     bool core_added = convert_leading_dotted_rules_into_new_set(ps);
-    assert(core_added);
-
-    expand_new_set(ps);
+    if (core_added)
+    {
+        expand_new_set(ps);
+    }
     ps->state_sets[0] = ps->new_set;
 }
 
@@ -167836,7 +167831,7 @@ void try_eat_token(YaepParseState *ps, YaepStateSet *set,
 
     // This combo dotted_rule + matched_length did not already exist, lets add it.
     // But first test if there is a not operator that blocks.
-    if (!blocked_by_not(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j], 1))
+    if (!blocked_by_not(ps, new_dotted_rule, new_dotted_rule->rule->rhs[new_dotted_rule->dot_j]))
     {
         if (!dotted_rule_matched_length_test_and_set(ps, new_dotted_rule, matched_length))
         {
@@ -167882,12 +167877,12 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
                 if (sym->is_not_operator)
                 {
                     found_not = true;
-                    if (blocked_by_not(ps, new_dotted_rule, sym, 1)) break;
+                    if (blocked_by_not(ps, new_dotted_rule, sym)) break;
                 }
                 else if (sym->not_empty_p && !sym->empty_p)
                 {
                     found_not = true;
-                    if (!nullable_here(ps, sym, 1)) break;
+                    if (!nullable_here(ps, sym)) break;
                 }
                 else if (!sym->empty_p)
                 {
@@ -167904,7 +167899,7 @@ void check_leading_dotted_rules(YaepParseState *ps, YaepStateSet *set)
             /* All tail in new sitiation may derivate empty string so
                make reduce and add new dotted_rules. */
             int new_matched_length = ps->new_matched_lengths[i];
-            int place = ps->state_set_k + 1 - new_matched_length;
+            int place = ps->tok_i + 1 - new_matched_length;
             YaepStateSet *prev_set = ps->state_sets[place];
             YaepCoreSymbToPredComps *prev_core_symb_to_predcomps = core_symb_to_predcomps_find(ps, prev_set->core, new_dotted_rule->rule->lhs);
             if (prev_core_symb_to_predcomps == NULL)
@@ -167969,18 +167964,107 @@ static int find_scan_cspcs(YaepParseState *ps, YaepStateSetCore *core, YaepSymbo
     return n;
 }
 
+/* The most characters that the not operator, or a symbol of its rule, can match. */
+static int max_not_length(YaepParseState *ps, YaepSymbol *symb, int depth)
+{
+    if (symb->is_terminal || depth > 64) return 1;
+    if (symb->is_not_operator)
+    {
+        const char *s = symb->repr+3;
+        if (symb->repr[2] == 'S') return strlen(s); // At least as many bytes as characters.
+        YaepSymbol *rule = symb->repr[2] == 'N' ? symb_find_by_repr(ps, s) : NULL;
+        return rule != NULL ? max_not_length(ps, rule, depth+1) : 1;
+    }
+    int max = 0;
+    for (YaepRule *r = symb->u.nonterminal.rules; r != NULL; r = r->lhs_next)
+    {
+        int len = 0;
+        for (int j = 0; j < r->rhs_len; j++) len += max_not_length(ps, r->rhs[j], depth+1);
+        if (len > max) max = len;
+    }
+    return max;
+}
+
+/* The parse stopped at the current token. Would the input be accepted if it ended before
+   the token? The not operators were tested against the token, eg s = !"y". does not accept
+   y but it accepts the empty input. So the state sets that depend on the token through a
+   not operator are built again, with the end marker in place of the token. */
+static bool accepts_end_here(YaepParseState *ps)
+{
+    YaepSymbol *end_marker = ps->run.grammar->end_marker;
+    int stop = ps->tok_i;
+    if (ps->input[stop].symb == end_marker) return false;
+
+    int max_len = 0;
+    YaepSymbol *symb;
+    for (int i = 0; (symb = nonterm_get(ps, i)) != NULL; i++)
+    {
+        int len = symb->is_not_operator ? max_not_length(ps, symb, 0) : 0;
+        if (len > max_len) max_len = len;
+    }
+    // A not operator at position p can test the input up to p+max_len-1.
+    int first = stop - max_len + 1;
+    if (first < 0) first = 0;
+
+    // This is not a part of the parse: restore everything, and no tracing.
+    YaepParseRun run = ps->run;
+    ps->run.trace = ps->run.debug = false;
+    ps->run.trace_event = NULL;
+    YaepEarleyStats stats = ps->stats;
+    YaepStateSet *new_set = ps->new_set;
+    int input_len = ps->input_len;
+    YaepSymbol *token = ps->input[stop].symb;
+    int num_sets = stop - first + 1;
+    YaepStateSet **sets = NULL;
+    if (num_sets > 0)
+    {
+        sets = (YaepStateSet**)malloc(num_sets * sizeof(YaepStateSet*));
+        memcpy(sets, ps->state_sets+first, num_sets * sizeof(YaepStateSet*));
+    }
+    ps->input[stop].symb = end_marker;
+    ps->input_len = stop+1;
+
+    bool ok = true;
+    for (ps->tok_i = first-1; ok && ps->tok_i < stop; ps->tok_i++)
+    {
+        if (ps->tok_i < 0)
+        {
+            build_start_set(ps);
+            continue;
+        }
+        YaepStateSet *set = ps->state_sets[ps->tok_i];
+        ps->new_set = NULL;
+        int num_scan_cspcs = find_scan_cspcs(ps, set->core, ps->input[ps->tok_i].symb);
+        ok = num_scan_cspcs > 0;
+        if (!ok) break;
+        complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
+        ps->state_sets[ps->tok_i+1] = ps->new_set;
+    }
+    ok = ok && find_scan_cspcs(ps, ps->state_sets[stop]->core, end_marker) > 0;
+
+    if (num_sets > 0) memcpy(ps->state_sets+first, sets, num_sets * sizeof(YaepStateSet*));
+    free(sets);
+    ps->input[stop].symb = token;
+    ps->input_len = input_len;
+    ps->tok_i = stop;
+    ps->new_set = new_set;
+    ps->stats = stats;
+    ps->run = run;
+    return ok;
+}
+
 /* Report the syntax error at the current token and mark the parse as failed. */
 static void report_syntax_error(YaepParseState *ps)
 {
     ps->run.failed_p = true;
+    ps->accepts_end_p = accepts_end_here(ps);
     ps->run.syntax_error((YaepParseRun*)ps, ps->tok_i);
 }
 
 static void perform_parse(YaepParseState *ps)
 {
-    // The not operators of the start set look at the input from tok_i, which must
-    // be 0 also when the parse run is reused, eg for the %error recovery pass.
-    ps->tok_i = 0;
+    ps->tok_i = -1;
+    ps->accepts_end_p = false;
     build_start_set(ps);
 
     if (ps->run.trace)
@@ -167991,19 +168075,9 @@ static void perform_parse(YaepParseState *ps)
         free_membuffer_and_free_content(mb);
     }
 
-    ps->tok_i = 0;
-    ps->state_set_k = 0;
-
-    for(; ps->tok_i < ps->input_len; ps->tok_i++)
+    for (ps->tok_i = 0; ps->tok_i < ps->input_len; ps->tok_i++)
     {
-        // This assert is TODO! Theoretically the state_set_k could be less than tok_i
-        // assuming a state set has been reused.
-        // So far I have not seen that, so assume state_set_k == tok_i == index of input char.
-        assert(ps->tok_i == ps->state_set_k);
-
         YaepSymbol *THE_TERMINAL = ps->input[ps->tok_i].symb;
-
-        assert(ps->tok_i == ps->state_set_k);
 
         if (xmq_verbose_enabled_ && ps->tok_i % 100000 == 0)
         {
@@ -168030,7 +168104,7 @@ static void perform_parse(YaepParseState *ps)
             ps->run.at_end((YaepParseRun*)ps);
         }
 
-        YaepStateSet *set = ps->state_sets[ps->state_set_k];
+        YaepStateSet *set = ps->state_sets[ps->tok_i];
         ps->new_set = NULL;
 
         int num_scan_cspcs = find_scan_cspcs(ps, set->core, THE_TERMINAL);
@@ -168044,13 +168118,12 @@ static void perform_parse(YaepParseState *ps)
         // Do the actual predict/complete cycle.
         complete_and_predict_new_state_set(ps, set, ps->scan_cspcs, num_scan_cspcs);
 
-        ps->state_set_k++;
-        ps->state_sets[ps->state_set_k] = ps->new_set;
+        ps->state_sets[ps->tok_i+1] = ps->new_set;
 
         if (ps->run.trace)
         {
             MemBuffer *mb = new_membuffer();
-            print_state_set(mb, ps, ps->new_set, ps->state_set_k);
+            print_state_set(mb, ps, ps->new_set, ps->tok_i+1);
             debug_mb("ixml.pa.state=", mb);
             free_membuffer_and_free_content(mb);
         }
@@ -168120,7 +168193,7 @@ static void snapshot_earley_stats(YaepParseState *ps)
     // The dotted rules of the sets over all positions, and the runs of positions that repeat
     // the core (and the origins, or the shape) of the set before them.
     int run[YAEP_STATS_RUN_KINDS] = { 0, 0, 0 };
-    for (int k = 0; k <= ps->state_set_k && k <= ps->input_len; k++)
+    for (int k = 0; k <= ps->tok_i && k <= ps->input_len; k++)
     {
         YaepStateSet *set = ps->state_sets[k];
         if (set == NULL) continue;
@@ -168141,7 +168214,7 @@ static void snapshot_earley_stats(YaepParseState *ps)
             if (now != before + 1) same[1] = false;
             if (now != before + 1 && now != before) same[2] = false;
         }
-        bool last = k == ps->state_set_k || k == ps->input_len;
+        bool last = k == ps->tok_i || k == ps->input_len;
         for (int r = 0; r < YAEP_STATS_RUN_KINDS; r++)
         {
             if (same[r])
@@ -168177,7 +168250,7 @@ static void print_earley_stats(YaepParseState *ps)
 
     fprintf(f, "earley settings: %scores\n", ps->use_cores ? "+" : "-");
     fprintf(f, "earley input: tokens=%d positions_parsed=%d result=%s ambiguous=%s\n",
-            ps->input_len, ps->state_set_k, ps->run.failed_p ? "failed" : "ok", ps->run.ambiguous_p ? "yes" : "no");
+            ps->input_len, ps->tok_i, ps->run.failed_p ? "failed" : "ok", ps->run.ambiguous_p ? "yes" : "no");
     fprintf(f, "earley grammar: terminals=%d nonterminals=%d rules=%d rhs_lengths=%d terminal_bitsets=%d bitset_bytes=%d\n",
             g->symbs_ptr->num_terminals, g->symbs_ptr->num_nonterminals,
             g->rulestorage_ptr->num_rules, g->rulestorage_ptr->n_rhs_lens,
@@ -168243,10 +168316,12 @@ void yaepExpectedSymbols(YaepParseRun *pr,
                          void *data)
 {
     YaepParseState *ps = (YaepParseState*)pr;
-    if (ps->state_sets == NULL || ps->state_set_k < 0) return;
-    YaepStateSet *set = ps->state_sets[ps->state_set_k];
+    if (ps->state_sets == NULL || ps->tok_i < 0) return;
+    YaepStateSet *set = ps->state_sets[ps->tok_i];
     if (set == NULL) return;
 
+    YaepSymbol *end_marker = ps->run.grammar->end_marker;
+    bool end_reported = false;
     YaepStateSetCore *core = set->core;
     for (int i = 0; i < core->num_dotted_rules; i++)
     {
@@ -168259,10 +168334,11 @@ void yaepExpectedSymbols(YaepParseRun *pr,
         for (int j = 0; j < rest_len; j++)
         {
             YaepSymbol *s = rule->rhs[dotted_rule->dot_j + j];
-            rest[j] = (s->is_terminal && !s->u.terminal.is_class && s != ps->run.grammar->end_marker) ? s->u.terminal.code : -1;
+            rest[j] = (s->is_terminal && !s->u.terminal.is_class && s != end_marker) ? s->u.terminal.code : -1;
         }
-        if (symbol == ps->run.grammar->end_marker)
+        if (symbol == end_marker)
         {
+            end_reported = true;
             cb(data, YAEP_EXPECTED_END, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
         }
         else if (symbol->is_terminal && symbol->u.terminal.is_class)
@@ -168278,6 +168354,11 @@ void yaepExpectedSymbols(YaepParseRun *pr,
             cb(data, YAEP_EXPECTED_NONTERMINAL, rule->lhs->repr, symbol->repr, 0, rest, rest_len);
         }
         free(rest);
+    }
+    if (ps->accepts_end_p && !end_reported)
+    {
+        int rest = -1;
+        cb(data, YAEP_EXPECTED_END, ps->run.grammar->axiom->repr, end_marker->repr, 0, &rest, 1);
     }
 }
 

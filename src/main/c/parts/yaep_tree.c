@@ -239,8 +239,7 @@ static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int
     int dotted_rule_from_i;
     if (rule_index_in_core < set_core->num_started_dotted_rules)
     {
-        // The state_set_k is the tok_i for which the state set was created.
-        // Ie, it is the to_i inside the Earley item.
+        // The state_set_k is the position of the state set, ie the to_i of the Earley item.
         // Now subtract the matched length from this to_i to get the from_i
         // which is the origin.
         dotted_rule_from_i = state_set_k - set->matched_lengths[rule_index_in_core];
@@ -447,11 +446,8 @@ static void push_start_state(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDot
     tb->root_state.trace_step = 0;
     ps->trace_tree_steps = 0;
 
-    // Again is state_set_k always == tok_i ????
-    assert(ps->state_set_k == ps->tok_i);
-
     YaepTreeCandidate start = { dotted_rule, 0 };
-    YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->state_set_k);
+    YaepParseTreeBuildState *state = push_rule_state(tb, &start, ps->tok_i);
     state->parent_anode_state = &tb->root_state;
     state->parent_rhs_offset = 0;
     state->anode = NULL;
@@ -1195,14 +1191,14 @@ YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
     ps->n_parse_term_nodes = ps->n_parse_abstract_nodes = ps->n_parse_alt_nodes = 0;
 
     // Pick the final state set, where we completed the axiom $.
-    YaepStateSet *set = ps->state_sets[ps->state_set_k];
+    YaepStateSet *set = ps->state_sets[ps->tok_i];
     assert(ps->run.grammar->axiom != NULL);
 
     /* We have only one start dotted_rule: "$ : <start symb> eof .". */
     YaepDottedRule *dotted_rule = (set->core->dotted_rules != NULL ? set->core->dotted_rules[0] : NULL);
 
     if (dotted_rule == NULL
-        || set->matched_lengths[0] != ps->state_set_k
+        || set->matched_lengths[0] != ps->tok_i
         || dotted_rule->rule->lhs != ps->run.grammar->axiom || dotted_rule->dot_j != dotted_rule->rule->rhs_len)
     {
         // The parse did not reach the end of the input with the start rule.

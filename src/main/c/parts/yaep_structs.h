@@ -343,11 +343,10 @@ struct YaepStateSetCore
     YaepStateSetCore *next_variant;
 };
 
-/* A not operator symb tested n tokens after the current token, and whether it matched. */
+/* A not operator symb tested against the next token, and whether it matched. */
 struct YaepNotCheck
 {
     YaepSymbol *symb;
-    int n;
     bool matched;
 };
 
@@ -587,8 +586,14 @@ struct YaepParseState
     int input_len;
     vlo_t input_vlo;
 
-    /* When parsing, the current input token is incremented from 0 to len. */
+    /* The last token read, -1 when the start set is built. The state set being built is
+       number tok_i+1 and the next token is input[tok_i+1]. After the parse tok_i is the index
+       of the last state set: input_len if the whole input was read, otherwise the token
+       where the parse stopped. */
     int tok_i;
+
+    /* The parse stopped at tok_i, but the input up to there is accepted, see accepts_end_here. */
+    bool accepts_end_p;
 
     /* The following says that variables new_set and new_core are defined
        including their members. Before new set is ready, then the access to
@@ -714,12 +719,9 @@ struct YaepParseState
     hash_table_t map_transition_to_coresymbvect;        /* key is elements.*/
     hash_table_t map_reduce_to_coresymbvect;        /* key is elements.*/
 
-    /* Store state sets in a growing array. Even though early parser
-       specifies a new state set per token, we can reuse a state set if
-       the matched lengths are the same. This means that the
-       state_set_k can increment fewer times than tok_i. */
+    /* One state set per input position, state_sets[0] is the start set. Positions with
+       the same core and matched lengths point to the same set. */
     YaepStateSet **state_sets;
-    int state_set_k;
 
     /* The following is number of created terminal, abstract, and
        alternative nodes. */

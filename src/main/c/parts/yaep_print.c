@@ -222,7 +222,7 @@ void print_state_set(MemBuffer *mb,
     StateVars vars;
     fetch_state_vars(ps, state_set, &vars);
 
-    membuffer_printf(mb, "@%d summary s%dc%d", ps->tok_i, vars.state_id, vars.core_id);
+    membuffer_printf(mb, "@%d summary s%dc%d", trace_position(ps), vars.state_id, vars.core_id);
 
     int dotted_rule_id = 0;
     for(; dotted_rule_id < vars.num_dotted_rules; dotted_rule_id++)
@@ -262,6 +262,11 @@ static char *symbols_text(YaepRule *rule, int from_j, int to_j)
     return free_membuffer_but_return_trimmed_content(mb);
 }
 
+int trace_position(YaepParseState *ps)
+{
+    return ps->tok_i < 0 ? 0 : ps->tok_i;
+}
+
 void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, bool blocked)
 {
     if (!ps->run.trace_event) return;
@@ -273,11 +278,10 @@ void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_len
     memset(&e, 0, sizeof(e));
     e.kind = YAEP_TRACE_ITEM;
     e.id = dotted_rule->id;
-    // The item belongs to the state set being built, state_set_k+1 (0 for the start set,
-    // when state_set_k is -1): it ends there and starts matched_length tokens earlier.
+    // The item belongs to the state set being built, tok_i+1 (0 for the start set): it ends there and starts matched_length tokens earlier.
     // The same input range as print_dotted_rule.
-    e.from = ps->state_set_k+1-matched_length;
-    e.to = ps->state_set_k+1;
+    e.from = ps->tok_i+1-matched_length;
+    e.to = ps->tok_i+1;
     e.state = blocked ? "blocked" : complete ? "complete" : matched_length == 0 ? "predicted" : "partial";
     e.lhs = rule->lhs->repr;
     char *matched = symbols_text(rule, 0, dotted_rule->dot_j);

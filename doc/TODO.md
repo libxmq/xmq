@@ -1001,3 +1001,15 @@ get `": "`:
 printf 'a { b(c=1) = d }' > j.xmq
 xmq j.xmq :to-json --pretty   # ... "_c": "1", "|":"d" ...
 ```
+
+## The expected symbols after a not operator are missing in C
+
+When a not operator stops the parse, the symbols after it are not listed as expected. Java lists them:
+
+```sh
+printf 's = "a", !"y", "b".' > g.ixml; printf ay > i.txt
+xmq g.ixml i.txt    # no expected line
+xmqj g.ixml i.txt   # expected s: 'b'
+```
+
+The item after the not operator is never added to the state set (`blocked_by_not` in `yaep.c`).

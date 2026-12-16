@@ -39,6 +39,8 @@ void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int set_k, Yae
 void print_rule_with_dot(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, int pos);
 void print_state_set(MemBuffer *mb, YaepParseState *ps, YaepStateSet *set, int from_i);
 void print_symbol(MemBuffer *mb, YaepSymbol *symb, bool code_p);
+// The token position to print in the trace, 0 for the start set.
+int trace_position(YaepParseState *ps);
 // Report an Earley item, a rule of the grammar or a tree step to ps->run.trace_event (if set).
 void trace_item(YaepParseState *ps, YaepDottedRule *dotted_rule, int matched_length, bool blocked);
 void trace_rule(YaepParseState *ps, YaepRule *rule);

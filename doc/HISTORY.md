@@ -498,3 +498,8 @@ A two level table, like in Java, replaces the array and the hash table (D124). O
 
 The unused functions, the commented out code and most texts of `--trace` are removed (D125), about 700 lines.
 A text was formatted for every predicted rule also without tracing: c.ixml is about 3% faster without it.
+
+## 2026-12-16: one position counter in yaep
+
+`tok_i` replaces `state_set_k` and is -1 for the start set, so the not operators always test the next token.
+A failed parse now also lists `expected end of input` after a not operator (D126), the same in C and Java.

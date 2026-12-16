@@ -632,3 +632,8 @@ hash table fallback. The class terminals and the end marker are not in it.
 
 `--trace` keeps the rules, tokens, items, state sets and not operator checks. The texts about new and reused
 cores, sets and vectors, the old statistics and the tree builder steps are gone, use `--traceixml` for the tree.
+
+## D126 2026-12-16 The end of the input is expected if the input so far is accepted
+
+A failed ixml parse lists `expected end of input` exactly when the input before the error is accepted, also
+when a not operator stopped the parse. Both C and the LL(*) parser of Java check it by parsing to that end.
