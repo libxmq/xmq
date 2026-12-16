@@ -493,3 +493,8 @@ like the Java Earley parser. Trees, traces and messages are unchanged.
 ## 2026-12-16: one lookup from code point to terminal in yaep
 
 A two level table, like in Java, replaces the array and the hash table (D124). Output and speed are unchanged.
+
+## 2026-12-16: less tracing and dead code in yaep
+
+The unused functions, the commented out code and most texts of `--trace` are removed (D125), about 700 lines.
+A text was formatted for every predicted rule also without tracing: c.ixml is about 3% faster without it.

@@ -216,7 +216,6 @@ YaepCoreSymbToPredComps *core_symb_to_predcomps_new(YaepParseState *ps, YaepStat
     /* Create table element.*/
     OS_TOP_EXPAND(ps->core_symb_to_predcomps_os, sizeof(YaepCoreSymbToPredComps));
     core_symb_to = ((YaepCoreSymbToPredComps*) OS_TOP_BEGIN(ps->core_symb_to_predcomps_os));
-    core_symb_to->id = ps->core_symb_to_pred_comps_counter++;
     core_symb_to->core = core;
     core_symb_to->symb = symb;
     OS_TOP_FINISH(ps->core_symb_to_predcomps_os);
@@ -255,13 +254,6 @@ void core_symb_to_predcomps_add_predict(YaepParseState *ps,
                                       int rule_index_in_core)
 {
     vect_add_id(ps, &core_symb_to_predcomps->predictions, rule_index_in_core);
-
-    YaepDottedRule *dotted_rule = core_symb_to_predcomps->core->dotted_rules[rule_index_in_core];
-    yaep_trace(ps, "add prediction cspc%d[c%d %s] -> d%d",
-               core_symb_to_predcomps->id,
-               core_symb_to_predcomps->core->id,
-               core_symb_to_predcomps->symb->hr,
-               dotted_rule->id);
 }
 
 void core_symb_to_predcomps_add_complete(YaepParseState *ps,
@@ -269,14 +261,6 @@ void core_symb_to_predcomps_add_complete(YaepParseState *ps,
                                        int rule_index_in_core)
 {
     vect_add_id(ps, &core_symb_to_predcomps->completions, rule_index_in_core);
-    YaepDottedRule *dotted_rule = core_symb_to_predcomps->core->dotted_rules[rule_index_in_core];
-    yaep_trace(ps, "completed d%d store in cspc%d[c%d %s]",
-               dotted_rule->id,
-               core_symb_to_predcomps->id,
-               core_symb_to_predcomps->core->id,
-               core_symb_to_predcomps->symb->hr
-               );
-
 }
 
 /* Insert vector VEC from CORE_SYMB_TO_PREDCOMPS into table TAB.  Update

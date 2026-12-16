@@ -231,7 +231,7 @@ static YaepTreeNode *copy_anode(YaepParseState *ps,
 static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int state_set_k,
                                       YaepCoreSymbToPredComps *core_symb_to_predcomps, int i,
                                       YaepSymbol *symb, YaepRule *rule, int pos_j, int from_i,
-                                      int *out_from_i, bool trace)
+                                      int *out_from_i)
 {
     YaepStateSetCore *set_core = set->core;
     int rule_index_in_core = core_symb_to_predcomps->completions.ids[i];
@@ -261,20 +261,6 @@ static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int
     YaepCoreSymbToPredComps *check_core_symb_to_predcomps = core_symb_to_predcomps_find(ps, check_set_core, symb);
     assert(check_core_symb_to_predcomps != NULL);
     bool found = false;
-    if (trace && ps->run.debug)
-    {
-        MemBuffer *mb = new_membuffer();
-        membuffer_printf(mb, "trying (s%d,d%d) [%d-%d]  cspc%d check_cspc%d  ",
-                         state_set_k,
-                         dotted_rule->id,
-                         dotted_rule_from_i,
-                         state_set_k,
-                         core_symb_to_predcomps->id,
-                         check_core_symb_to_predcomps->id);
-        print_rule(mb, ps, dotted_rule->rule);
-        debug_mb("ixml.bt.info=", mb);
-        free_membuffer_and_free_content(mb);
-    }
     for (int j = 0; j < check_core_symb_to_predcomps->predictions.len; j++)
     {
         int rule_index_in_check_core = check_core_symb_to_predcomps->predictions.ids[j];
@@ -303,68 +289,6 @@ static YaepDottedRule *tree_candidate(YaepParseState *ps, YaepStateSet *set, int
     }
     *out_from_i = dotted_rule_from_i;
     return found ? dotted_rule : NULL;
-}
-
-/* The debug lines of the tree builder (--debug). */
-static void debug_tree_rule(YaepParseState *ps, const char *key, MemBuffer *mb, YaepRule *rule)
-{
-    print_rule(mb, ps, rule);
-    debug_mb(key, mb);
-    free_membuffer_and_free_content(mb);
-}
-
-static void debug_adding(YaepParseState *ps, YaepParseTreeBuildState *state)
-{
-    if (!ps->run.debug) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "adding (d%d,%d-%d) ", state->dotted_rule->id, state->from_i, state->state_set_k);
-    debug_tree_rule(ps, "ixml.bt.step=", mb, state->rule);
-}
-
-static void debug_push(YaepParseState *ps, YaepParseTreeBuildState *state)
-{
-    if (!ps->run.debug || state->dot_j != state->rule->rhs_len) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "push (s%d,d%d) [%d-%d]    ", state->state_set_k, state->dotted_rule->id, state->from_i, state->state_set_k);
-    debug_tree_rule(ps, "ixml.bt.info=", mb, state->rule);
-}
-
-static void debug_pop(YaepParseState *ps, YaepParseTreeBuildState *state)
-{
-    if (!ps->run.debug) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "pop ");
-    debug_tree_rule(ps, "ixml.bt.info=", mb, state->rule);
-}
-
-static void debug_add_origin(YaepParseState *ps, int from_i, YaepParseTreeBuildState *state)
-{
-    if (!ps->run.debug) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "* (f%d,d%d) add1 modified dotted_rule=", from_i, state->dotted_rule->id);
-    print_rule_with_dot(mb, ps, state->rule, state->dot_j);
-    membuffer_printf(mb, " state->from_i=%d", state->from_i);
-    debug_mb("ixml.bt.c=", mb);
-    free_membuffer_and_free_content(mb);
-}
-
-static void debug_found_translation(YaepParseState *ps, int state_set_k, YaepDottedRule *dotted_rule, int from_i)
-{
-    if (!ps->run.debug) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "* found prev. translation: state_set_k = %d, dotted_rule = ", state_set_k);
-    print_dotted_rule(mb, ps, -1, dotted_rule, -1, -1);
-    membuffer_printf(mb, ", %d\n", from_i);
-    debug_mb("ixml.bt.info=", mb);
-    free_membuffer_and_free_content(mb);
-}
-
-static void debug_add_passthrough(YaepParseState *ps, int state_set_k, int from_i, YaepRule *rule)
-{
-    if (!ps->run.debug) return;
-    MemBuffer *mb = new_membuffer();
-    membuffer_printf(mb, "* add3   state_set_k=%d   dotted_rule_from_i=%d    ", state_set_k, from_i);
-    debug_tree_rule(ps, "ixml.bt.info=", mb, rule);
 }
 
 /* Returns true if the state, or a state it is built for, processes the rule over from_i..to_i,
@@ -533,7 +457,6 @@ static void push_start_state(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDot
     state->anode = NULL;
 
     trace_tree_step(ps, state);
-    debug_adding(ps, state);
 }
 
 /* All symbols of the rule of the state are done, pop it. */
@@ -544,7 +467,6 @@ static void finish_state(YaepTreeBuilder *tb, YaepParseTreeBuildState *state)
     YaepTreeNode *parent_anode = state->parent_anode_state->anode;
     int parent_rhs_offset = state->parent_rhs_offset;
 
-    debug_pop(tb->ps, state);
     pop_state(tb);
 
     if (parent_anode != NULL && rule->trans_len == 0 && anode == NULL)
@@ -632,7 +554,7 @@ static int best_empty_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *st
     {
         int from = 0;
         YaepDottedRule *d = tree_candidate(ps, set, state->state_set_k, cspc, i, symb, state->rule, pos_j,
-                                           state->from_i, &from, false);
+                                           state->from_i, &from);
         if (d == NULL || from != state->state_set_k) continue;
         if (d->rule->empty_height < best_height)
         {
@@ -655,7 +577,7 @@ static bool next_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, 
         int i = it->i++;
         int from_i;
         YaepDottedRule *dotted_rule = tree_candidate(ps, it->set, k, it->cspc, i, symb, state->rule, pos_j,
-                                                     it->from_i, &from_i, true);
+                                                     it->from_i, &from_i);
         if (dotted_rule == NULL) continue;
         if (it->best_empty >= 0 && from_i == k && i != it->best_empty)
         {
@@ -718,7 +640,6 @@ static YaepParseTreeBuildState *state_for_origin(YaepTreeBuilder *tb, YaepParseT
     }
     VLO_EXPAND(tb->orig_states, sizeof(YaepParseTreeBuildState*));
     ((YaepParseTreeBuildState**)VLO_BOUND(tb->orig_states))[-1] = state;
-    debug_add_origin(tb->ps, from_i, state);
     return state;
 }
 
@@ -789,7 +710,6 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     {
         table_state->trace_step = child->trace_step;
     }
-    debug_adding(ps, child);
     return node;
 }
 
@@ -884,7 +804,6 @@ static void translate_node_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildStat
         pop_state(tb);
         assert(table_state->anode != NULL);
         node = reuse_translation(tb, table_state, rule, pos_j, child_place(curr, rhs_offset));
-        debug_found_translation(ps, k, cand->dotted_rule, cand->from_i);
     }
     place_translation(ps, child_place(curr, rhs_offset), node);
     if (cand->dotted_rule->rule->lhs->u.nonterminal.packed_p) mark_packed(*child_place(curr, rhs_offset));
@@ -908,7 +827,6 @@ static void translate_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *cu
         assert(child->parent_anode_state);
         child->parent_rhs_offset = curr->anode == NULL ? curr->parent_rhs_offset : rhs_offset;
         child->anode = NULL;
-        debug_add_passthrough(tb->ps, k, cand->from_i, dotted_rule->rule);
     }
     else
     {
@@ -1002,7 +920,6 @@ static void run_builder(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDottedRu
     while (!stack_empty(tb))
     {
         YaepParseTreeBuildState *state = top_state(tb);
-        debug_push(tb->ps, state);
         int pos_j = --state->dot_j;
         if (pos_j < 0)
         {
@@ -1271,7 +1188,6 @@ static void trace_chosen_nodes(YaepParseState *ps, YaepTreeNode *node, int paren
 YaepTreeNode *build_parse_tree(YaepParseState *ps, bool *ambiguous_p)
 {
     ps->loop_ambiguous_p = false;
-    yaep_debug(ps, "build_parse_tree()");
 
     // The result pointer points to the final parse tree.
     YaepTreeNode *result;

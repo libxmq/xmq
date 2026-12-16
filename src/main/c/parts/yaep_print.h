@@ -34,11 +34,8 @@
 
 #endif
 
-void print_core(MemBuffer*mb, YaepStateSetCore *c);
 void print_dotted_rule(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
 void print_dotted_rule_blocked(MemBuffer *mb, YaepParseState *ps, int set_k, YaepDottedRule *dotted_rule, int matched_length, int parent_id);
-void print_matched_lenghts(MemBuffer *mb, YaepStateSet *s);
-void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule);
 void print_rule_with_dot(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, int pos);
 void print_state_set(MemBuffer *mb, YaepParseState *ps, YaepStateSet *set, int from_i);
 void print_symbol(MemBuffer *mb, YaepSymbol *symb, bool code_p);

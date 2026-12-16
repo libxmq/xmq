@@ -283,8 +283,6 @@ struct YaepVect
 
 struct YaepCoreSymbToPredComps
 {
-    /* Unique incrementing id. Not strictly necessary but useful for debugging. */
-    int id;
 
     /* The set core. */
     YaepStateSetCore *core;
@@ -622,7 +620,6 @@ struct YaepParseState
        number of parent indexes. */
     int num_set_cores, num_set_core_start_dotted_rules;
     int num_set_matched_lengths, num_set_matched_lengths_len;
-    int num_parent_dotted_rule_ids;
 
     /* Number of state sets and their number of dotted_rules. */
     int num_sets_total, num_dotted_rules_total;
@@ -783,7 +780,6 @@ struct YaepParseState
        translations. */
     hash_table_t map_rule_orig_statesetind_to_internalstate;        /* Key is rule, origin, state_set_k.*/
 
-    int core_symb_to_pred_comps_counter;
 
     /* Jump here when error. */
     jmp_buf error_longjump_buff;

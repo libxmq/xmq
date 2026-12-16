@@ -627,3 +627,8 @@ token attributes, are removed. ixml.c adds the terminals and rules with calls, a
 
 `code_pages[code >> 8][code & 0xff]`, like the Java `Tokens`, replaces the array over the code range and its
 hash table fallback. The class terminals and the end marker are not in it.
+
+## D125 2026-12-16 --trace logs the Earley parse, not the tables of yaep
+
+`--trace` keeps the rules, tokens, items, state sets and not operator checks. The texts about new and reused
+cores, sets and vectors, the old statistics and the tree builder steps are gone, use `--traceixml` for the tree.

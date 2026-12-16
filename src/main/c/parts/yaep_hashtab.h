@@ -126,14 +126,6 @@ get_collisions (hash_table_t htab)
   return htab->collisions;
 }
 
-/* The following function returns number of searches during all work
-   with all hash tables. */
-int get_all_searches();
-/* The following function returns number of occurred collisions
-   during all work with all hash tables. */
-int get_all_collisions();
-int hash_table_collision_percentage (hash_table_t htab);
-int all_hash_table_collision_percentage (void);
 
 size_t hash_table_memusage(hash_table_t htab);
 

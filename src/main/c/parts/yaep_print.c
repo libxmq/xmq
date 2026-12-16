@@ -38,21 +38,6 @@
 
 #ifdef YAEP_PRINT_MODULE
 
-void print_core(MemBuffer*mb, YaepStateSetCore *c)
-{
-    membuffer_printf(mb, "c%d{", c->id);
-
-    for (int i = 0; i < c->num_started_dotted_rules; ++i)
-    {
-        if (i > 0) membuffer_append_char(mb, ' ');
-
-        // num_started_dotted_rules;
-        YaepDottedRule *dotted_rule = c->dotted_rules[i];
-        membuffer_printf(mb, "d%d", dotted_rule->id);
-    }
-    membuffer_printf(mb, "}");
-}
-
 /* The following function prints RULE with its translation(if TRANS_P) to file F.*/
 void rule_print(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, bool trans_p)
 {
@@ -157,19 +142,6 @@ void print_rule_with_dot(MemBuffer *mb, YaepParseState *ps, YaepRule *rule, int 
         }*/
 }
 
-void print_rule(MemBuffer *mb, YaepParseState *ps, YaepRule *rule)
-{
-    int i;
-
-    print_symbol(mb, rule->lhs, false);
-    membuffer_append(mb, " → ");
-    for(i = 0; i < rule->rhs_len; i++)
-    {
-        membuffer_append_char(mb, ' ');
-        print_symbol(mb, rule->rhs[i], false);
-    }
-}
-
 /* The following function prints the dotted_rule. */
 void print_dotted_rule(MemBuffer *mb,
                        YaepParseState *ps,
@@ -238,15 +210,6 @@ void print_dotted_rule_blocked(MemBuffer *mb,
     membuffer_append(mb, buf);
 
     print_rule_with_dot(mb, ps, dotted_rule->rule, dotted_rule->dot_j);
-}
-
-void print_matched_lenghts(MemBuffer *mb, YaepStateSet *s)
-{
-    for (int i = 0; i < s->core->num_started_dotted_rules; ++i)
-    {
-        if (i > 0) membuffer_append_char(mb, ' ');
-        membuffer_printf(mb, "%d(d%d)", s->matched_lengths[i], s->core->dotted_rules[i]->id);
-    }
 }
 
 /* The following function prints the state set with all its dotted_rules and their
