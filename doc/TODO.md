@@ -1013,3 +1013,38 @@ xmqj g.ixml i.txt   # expected s: 'b'
 ```
 
 The item after the not operator is never added to the state set (`blocked_by_not` in `yaep.c`).
+
+## The C ixml engine loses an item before a not operator
+
+A valid input is rejected when the same rule, with a not operator after a possibly empty symbol, is started at
+two positions. Java's LL(*) parser accepts it. Without `!"z"` C accepts it too.
+
+```sh
+printf 's="z",b,"q" | "zz",b,"r". b=e,!"z","x". e=|"z".' > g.ixml; printf zzxr > i.txt
+xmq g.ixml i.txt    # syntax error at r, should be <s>zz<b><e/>x</b>r</s>
+```
+
+The same fault can hide an ambiguity, or a cheaper tree: `s=b,b. b="z"|"zz"|e,!"z","x". e=|"z".` with the
+input `zzx` is ambiguous, but is not reported as that.
+
+## A rename leaks to another empty element when the grammar has a cost
+
+```sh
+printf 's=<c. c=a,b. a=. b=a>q.' > g.ixml; printf '' > i.txt
+xmq g.ixml i.txt    # <s><c><q/><b><q/></b></c></s>, the first q should be a
+```
+
+`reuse_translation` in `yaep_tree.c` finds the node built for `a>q`, and has no name to compare with.
+
+## ixml grammars with loops crash or hang the C engine
+
+A rule that can derive itself over the same input crashes when the grammar has a cost, or hangs when a not
+operator is involved:
+
+```sh
+printf 'b=<c. c="z"|b.' > g.ixml; printf z > i.txt; xmq g.ixml i.txt           # assert in step_nonterminal
+printf 's=<"q"|a. a=!"x",a|.' > g.ixml; printf '' > i.txt; xmq g.ixml i.txt    # segfault
+printf 'a=a**"z",!["y";"z"]|.' > g.ixml; printf z > i.txt; xmq g.ixml i.txt    # never ends
+```
+
+A parse with a loop should end, and be ambiguous.
