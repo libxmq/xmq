@@ -567,6 +567,10 @@ Set a numeric parameter in the transform.
 .TP
 .BR \-\-stringparam=NAME=VALUE
 Set a string parameter in the transform.
+.TP
+.BR \-\-output-dir=DIR
+Write the files of \fBxsl:result-document\fP (XSLT 3.0) below DIR instead of the current
+directory. Missing directories are made. The files are written when the transform has succeeded.
 
 .TP
 .BR ":xsl:NAME"
