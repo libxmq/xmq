@@ -58,6 +58,16 @@ void test_errors()
     check(xmqOf("library {", &doc) == XMQ_ERROR_BODY_NOT_CLOSED, "an unclosed body gives the parse error");
     check(doc != NULL, "the doc is returned on a parse error");
     check(xmqDocError(doc) != NULL, "the doc error message is set");
+    // The buffer has no source name, the message calls it buffer.
+    all_ok &= expectString(test, xmqDocError(doc), "buffer:1:10: error: body is not closed\nlibrary {\n         ^\n");
+    xmqFreeDoc(doc);
+
+    // xmqIXMLFromDoc takes a NULL error when the message is not wanted.
+    check(xmqOf("a=1", &doc) == XMQ_OK, "a=1 parses");
+    check(xmqIXMLFromDoc(doc, NULL) == NULL, "a=1 is not a grammar, without a message");
+    char *message = NULL;
+    check(xmqIXMLFromDoc(doc, &message) == NULL && message != NULL, "a=1 is not a grammar, with a message");
+    free(message);
     xmqFreeDoc(doc);
 
     // xmqOf parses the buffer as xmq, "<book/>" is xml and fails.

@@ -68,6 +68,11 @@ check "document node and a descendant" '<!--c-->
 <!--e-->
 <x/>' $OUTPUT/top.xml :select '/ | //x' :to-xml
 
+# A string result is its text, like a number or a boolean.
+check "string" "'1'" $OUTPUT/doc.xml :select 'string(/r/x)'
+check "concat" 'a2' $OUTPUT/doc.xml :select 'concat("a", /r/@b)' :to-text
+check "empty string" "''" $OUTPUT/doc.xml :select 'string(/r/z)'
+
 if [ "$FAILED" = "0" ]
 then
     echo "OK: test cmd 009 select order"

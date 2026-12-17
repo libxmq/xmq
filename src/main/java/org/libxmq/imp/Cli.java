@@ -1626,7 +1626,9 @@ final class Cli
         doc.setUrl(null);
         XmlDocument result = org.libxmq.imp.xml.libxslt1.Transform.applyStylesheet(c.xslt, doc, params.length == 0 ? null : params, null);
         doc.setUrl(url);
-        if (result == null) result = new XmlDocument();
+        // A transform that fails, eg xsl:message(terminate=yes) or a dynamic error, has printed
+        // its messages already; it stops the commands with the exit code 1.
+        if (result == null) throw new Exit(1);
         // Replace the xmq marker elements, eg xmq:entity(name=nbsp), that the
         // transform may have generated.
         XsltSupport.replaceTransformMarkers(result, source);
@@ -1737,6 +1739,12 @@ final class Cli
         if (result instanceof Boolean b)
         {
             out.appendRaw(new XmlText(b ? "1" : "0"));
+            return out;
+        }
+        if (result instanceof String str)
+        {
+            // A string, eg string(/r) or concat(...), is the text of the result.
+            out.appendRaw(new XmlText(str));
             return out;
         }
         if (!(result instanceof List<?> list)) throw fail("xmq: unknown xpath select result for " + xpath);

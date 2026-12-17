@@ -132,7 +132,8 @@ void generate_state_error_message(XMQParseState *state, XMQStatus error_nr, cons
     bool has_info = state->error_info && state->error_info[0];
     snprintf(error_msg, 2048,
              "%s:%zu:%zu: %s: %s%s%s%s%s",
-             state->source_name,
+             // A buffer without a source name, eg from xmqOf, is called buffer, like in Java.
+             state->source_name ? state->source_name : "buffer",
              line, col,
              e_or_w,
              error,

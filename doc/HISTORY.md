@@ -569,3 +569,13 @@ argument `ixml:NAME` is an error that names the new form (D140).
 
 `xsl:evaluate` compiles its target expression at run time, with `with-params`, `context-item` and `namespace-context`.
 `fn:transform` runs a stylesheet or a package from a stylesheet, from a static expression or from `:select3` (C only).
+
+## 2026-12-17: XSLT 3.0 speed and a fuzz target
+
+Template rules are indexed by name, a last xsl:call-template is a tail call and the result tree is taken over, not
+copied. The libFuzzer harness runs XSLT 3.0 stylesheets (`make run_fuzz_clang_xslt30`), seeded from the W3C suite.
+
+## 2026-12-17: five small bugs of TODO
+
+A failed transform gives the exit code 1 (C and Java), `:select` prints a string result, `xmqIXMLFromDoc` takes a NULL
+error, a buffer without a source name is called `buffer` in messages (D142), and XMQ_NO_HTML/XMQ_NO_JSON builds link.

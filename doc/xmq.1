@@ -1077,6 +1077,8 @@ $ echo \-n \(dqhello \\\\(cq\(dq | xmq \- :unquote-c
 error (parse errors, failed validation, etc.).
 The \fBvalidate\fP command exits non-zero when the document does not
 validate against the schema.
+The \fBtransform\fP command exits with status 1, without a result, when
+the transform fails, eg with \fBxsl:message(terminate=yes)\fP or a dynamic error.
 The \fB\-\-trim=exact\fP option is not implemented: xmq prints a warning
 and exits with status 1.
 The two check options have a special status scheme:

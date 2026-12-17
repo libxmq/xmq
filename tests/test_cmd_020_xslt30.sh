@@ -105,6 +105,8 @@ xmq: bad argument \"$OUTPUT/static.xslq\" for command \"transform\"" "$(run $OUT
 printf 'xsl:stylesheet(version=3.0 %s){xsl:template(match=/){xsl:message{ m{"hello"} } xsl:sequence(select="1 div 0")}}' "$X" > $OUTPUT/dynamic.xslq
 check dynamic '<m>hello</m>
 dynamic.xslq: error FOAR0001: division by zero' "$(run $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml)"
+$PROG $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml > /dev/null 2>&1
+check "dynamic exit code" 1 $?
 
 # A map is not a tree, the result is its text.
 printf 'xsl:stylesheet(version=3.0 %s){xsl:output(method=json) xsl:template(match=/){xsl:sequence(select="map{%sa%s: array{//a!number()}}")}}' "$X" "'" "'" > $OUTPUT/json.xslq

@@ -2047,7 +2047,8 @@ XMQDoc *xmqTakeIXMLTrace(XMQDoc *doc);
    or json. Parse the text with xmqParseBufferWithType(..., XMQ_CONTENT_IXML, ...).
 
    @param grammar The grammar in xml form.
-   @param error Receives an error message, that the caller frees, if NULL is returned.
+   @param error Receives an error message, that the caller frees, if NULL is returned, or NULL
+                when the message is not wanted.
    @return The ixml text, that the caller frees, or NULL if the document is not such a grammar.
 */
 char *xmqIXMLFromDoc(XMQDoc *grammar, char **error);

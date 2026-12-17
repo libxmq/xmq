@@ -720,3 +720,8 @@ The old first argument `ixml:lang/c` is removed; it is an error that names the n
 In xsl:evaluate a static error of the target expression is XTDE3160, except XPST0008, and a `with-params` entry wins
 over an xsl:with-param of the same name, as the W3C suite expects. fn:transform compiles with the modules and packages
 of the transform that calls it, and its stylesheet and results live as long as the context of the call.
+
+## D142 2026-12-17 A buffer without a source name is called buffer
+
+The messages of a buffer parsed without a source name, eg by `xmqOf` or `xmqParseBuffer`, start with `buffer:`, in C
+as in Java. libxmq-lite keeps `-`.

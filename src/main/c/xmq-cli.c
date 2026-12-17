@@ -3764,14 +3764,17 @@ bool cmd_transform(XMQCliCommand *command)
 
     verbose_("xmq=", "applying stylesheet");
     XMQDoc *rd = NULL;
-    XmlDom *result = NULL;
-    if (xmqTransform(command->xslt, command->env->doc, &rd) == XMQ_OK)
+    // A transform that fails, eg xsl:message(terminate=yes) or a dynamic error, has printed its
+    // messages already; it stops the commands with the exit code 1.
+    if (xmqTransform(command->xslt, command->env->doc, &rd) != XMQ_OK)
     {
-        // Take over the native dom of the result.
-        result = xmq_get_dom(rd);
-        xmq_set_dom(rd, NULL);
         xmqFreeDoc(rd);
+        return false;
     }
+    // Take over the native dom of the result.
+    XmlDom *result = xmq_get_dom(rd);
+    xmq_set_dom(rd, NULL);
+    xmqFreeDoc(rd);
     if (!result) result = xml_dom_new();
     XmlDom *old = xmq_get_dom(command->env->doc);
     xmq_set_dom(command->env->doc, result);
@@ -4011,6 +4014,12 @@ bool cmd_select(XMQCliCommand *command)
         snprintf(buf, 64, "%d", xml_xpath_result_boolean(objects) ? 1 : 0);
         xml_add_root_child(new_doc, xml_node_new_text(new_doc, buf));
     }
+    else if (xml_xpath_result_type(objects) == XML_XPATH_STRING)
+    {
+        // A string, eg string(/r) or concat(...), is the text of the result.
+        const char *value = xml_xpath_result_string(objects);
+        xml_add_root_child(new_doc, xml_node_new_text(new_doc, value ? value : ""));
+    }
     else if (xml_xpath_result_type(objects) == XML_XPATH_NODESET)
     {
         int size = (int)xml_xpath_result_size(objects);
@@ -4060,7 +4069,10 @@ bool cmd_select(XMQCliCommand *command)
     }
     else
     {
-        error("Unknown xpath select result type %d\n", xml_xpath_result_type(objects));
+        fprintf(stderr, "xmq: unknown xpath select result for %s\n", command->xpath);
+        xml_xpath_result_free(objects);
+        xml_dom_free(new_doc);
+        return false;
     }
 
     xml_xpath_result_free(objects);

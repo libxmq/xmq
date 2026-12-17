@@ -17832,9 +17832,12 @@ static void trace_recorder_stop(IXMLTraceRecorder *r, YaepParseRun *run, XMQDoc 
 
 char *xmqIXMLFromDoc(XMQDoc *grammar, char **error)
 {
-    *error = NULL;
-    if (!grammar) return NULL;
-    return ixml_text_from_xml_grammar(xmq_get_dom(grammar), error);
+    // error can be NULL when the caller does not want the message.
+    char *message = NULL;
+    char *text = grammar ? ixml_text_from_xml_grammar(xmq_get_dom(grammar), &message) : NULL;
+    if (error) *error = message;
+    else free(message);
+    return text;
 }
 
 char *xmqTakeIXMLCompletions(XMQDoc *doc)
@@ -18140,7 +18143,7 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 char *xmqIXMLFromDoc(XMQDoc *grammar, char **error)
 {
     (void)grammar;
-    *error = strdup("ixml is not compiled in (XMQ_NO_IXML)");
+    if (error) *error = strdup("ixml is not compiled in (XMQ_NO_IXML)");
     return NULL;
 }
 
@@ -24336,8 +24339,8 @@ void ixml_print_grammar(XMQParseState *state)
 #ifdef JSON_MODULE
 
 // The json part is excluded with XMQ_NO_JSON, except eat_json_quote that the xmq
-// parser also uses for its json style "quotes", and trim_index_suffix that the yaml
-// parser also uses.
+// parser also uses for its json style "quotes", trim_index_suffix that the yaml
+// parser also uses, and json_is_number and json_is_keyword (at the end) that XPath 3.1 uses.
 #ifndef XMQ_NO_JSON
 
 void eat_json_boolean(XMQParseState *state);
@@ -24818,82 +24821,6 @@ void parse_json_null(XMQParseState *state, const char *key_start, const char *ke
     }
 
     DO_CALLBACK(element_value_text, state, start_line, start_col, start, stop, stop);
-}
-
-bool has_number_ended(char c)
-{
-    return c == ' ' || c == '\n' || c == ',' || c == '}' || c == ']';
-}
-
-const char *is_jnumber(const char *start, const char *stop)
-{
-    if (stop == NULL) stop = start+strlen(start);
-    if (start == stop) return NULL;
-
-    bool found_e = false;
-    bool found_e_sign = false;
-    bool leading_zero = false;
-    bool last_is_digit = false;
-    bool found_dot = false;
-
-    const char *i;
-    for (i = start; i < stop; ++i)
-    {
-        char c = *i;
-
-        last_is_digit = false;
-        bool current_is_not_digit = (c < '0' || c > '9');
-
-        if (i == start)
-        {
-            if (current_is_not_digit && c != '-' ) return NULL;
-            if (c == '0') leading_zero = true;
-            if (c != '-') last_is_digit = true;
-            continue;
-        }
-
-        if (leading_zero)
-        {
-            leading_zero = false;
-            if (has_number_ended(c)) return i;
-            if (c != '.') return NULL;
-            found_dot = true;
-        }
-        else if (c == '.')
-        {
-            if (found_dot) return NULL;
-            found_dot = true;
-        }
-        else if (c == 'e' || c == 'E')
-        {
-            if (found_e) return NULL;
-            found_e = true;
-        }
-        else if (found_e && !found_e_sign)
-        {
-            if (has_number_ended(c)) return i;
-            if (current_is_not_digit && c != '-' && c != '+') return NULL;
-            if (c == '+' || c == '-')
-            {
-                found_e_sign = true;
-            }
-            else
-            {
-                last_is_digit = true;
-            }
-        }
-        else
-        {
-            found_e_sign = false;
-            if (has_number_ended(c)) return i;
-            if (current_is_not_digit) return NULL;
-            last_is_digit = true;
-        }
-    }
-
-    if (last_is_digit == false) return NULL;
-
-    return i;
 }
 
 bool is_json_boolean(XMQParseState *state)
@@ -25961,20 +25888,6 @@ XMQStatus json_print_standalone_quote(XMQPrintState *ps, XMQNode* container, XMQ
     return XMQ_OK;
 }
 
-bool json_is_number(const char *start)
-{
-    const char *stop = start+strlen(start);
-    return stop == is_jnumber(start, stop);
-}
-
-bool json_is_keyword(const char *start)
-{
-    if (!strcmp(start, "true")) return true;
-    if (!strcmp(start, "false")) return true;
-    if (!strcmp(start, "null")) return true;
-    return false;
-}
-
 void json_print_leaf_node(XMQPrintState *ps,
                           XMQNode *container,
                           XMQNode *node,
@@ -26117,6 +26030,99 @@ void collect_leading_ending_comments_doctype(XMQPrintState *ps, XMQNode* *first,
 }
 
 #endif // XMQ_NO_JSON
+
+// Kept with XMQ_NO_JSON: XPath 3.1 marks the strings that look like json numbers or keywords.
+
+bool has_number_ended(char c)
+{
+    return c == ' ' || c == '\n' || c == ',' || c == '}' || c == ']';
+}
+
+const char *is_jnumber(const char *start, const char *stop)
+{
+    if (stop == NULL) stop = start+strlen(start);
+    if (start == stop) return NULL;
+
+    bool found_e = false;
+    bool found_e_sign = false;
+    bool leading_zero = false;
+    bool last_is_digit = false;
+    bool found_dot = false;
+
+    const char *i;
+    for (i = start; i < stop; ++i)
+    {
+        char c = *i;
+
+        last_is_digit = false;
+        bool current_is_not_digit = (c < '0' || c > '9');
+
+        if (i == start)
+        {
+            if (current_is_not_digit && c != '-' ) return NULL;
+            if (c == '0') leading_zero = true;
+            if (c != '-') last_is_digit = true;
+            continue;
+        }
+
+        if (leading_zero)
+        {
+            leading_zero = false;
+            if (has_number_ended(c)) return i;
+            if (c != '.') return NULL;
+            found_dot = true;
+        }
+        else if (c == '.')
+        {
+            if (found_dot) return NULL;
+            found_dot = true;
+        }
+        else if (c == 'e' || c == 'E')
+        {
+            if (found_e) return NULL;
+            found_e = true;
+        }
+        else if (found_e && !found_e_sign)
+        {
+            if (has_number_ended(c)) return i;
+            if (current_is_not_digit && c != '-' && c != '+') return NULL;
+            if (c == '+' || c == '-')
+            {
+                found_e_sign = true;
+            }
+            else
+            {
+                last_is_digit = true;
+            }
+        }
+        else
+        {
+            found_e_sign = false;
+            if (has_number_ended(c)) return i;
+            if (current_is_not_digit) return NULL;
+            last_is_digit = true;
+        }
+    }
+
+    if (last_is_digit == false) return NULL;
+
+    return i;
+}
+
+bool json_is_number(const char *start)
+{
+    const char *stop = start+strlen(start);
+    return stop == is_jnumber(start, stop);
+}
+
+bool json_is_keyword(const char *start)
+{
+    if (!strcmp(start, "true")) return true;
+    if (!strcmp(start, "false")) return true;
+    if (!strcmp(start, "null")) return true;
+    return false;
+}
+
 #endif // JSON_MODULE
 
 // PART C YAML_C ////////////////////////////////////////
@@ -91482,6 +91488,13 @@ bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t err
             return xp3_ser_fail(&w, "SEPM0010", "undeclare-prefixes needs the xml version 1.1%s", "");
         }
     }
+#ifdef XMQ_NO_HTML
+    // The html method needs the html elements and attributes of the html part.
+    if (p->method == XP3_SER_HTML)
+    {
+        return xp3_ser_fail(&w, "SEPM0016", "the html output method was excluded when xmq was built (%s)", "XMQ_NO_HTML");
+    }
+#endif
     if (p->method == XP3_SER_HTML && (p->html_version < 1.0 || p->html_version > 5.0))
     {
         return xp3_ser_fail(&w, "SESU0013", "the html version %g is not supported", p->html_version);
@@ -91987,7 +92000,9 @@ static bool xp3_ser_is_inline(Xp3Ser *w, const XMQNode *e)
         for (const XMQNode *c = xml_node_first_child(e); c; c = xml_node_next(c)) if (xml_node_kind(c) == XML_DOM_ELEMENT) return false;
         return true;
     }
+#ifndef XMQ_NO_HTML
     if (w->p->method == XP3_SER_HTML && !xml_html_element(name)) return true; // An unknown html element is like span.
+#endif
     return xp3_ser_in_list(name, xp3_ser_html_inline);
 }
 
@@ -92098,11 +92113,13 @@ static void xp3_ser_attributes(Xp3Ser *w, const XMQNode *e, bool html_element)
         const char *value = v ? v : "";
         xp3_ser_str(w, " ");
         xp3_ser_qname(w, an, false);
+#ifndef XMQ_NO_HTML
         if (html && html_element && plain && xml_html_is_boolean_attr(name) && !strcasecmp(value, name))
         {
             free(v);
             continue;
         }
+#endif
         xp3_ser_str(w, "=\"");
         Xp3EscMode mode = html && html_element ? XP3_ESC_HTML_ATTR : XP3_ESC_ATTR;
         if (raw) mode = XP3_ESC_HTML_ATTR;
@@ -174042,7 +174059,8 @@ void generate_state_error_message(XMQParseState *state, XMQStatus error_nr, cons
     bool has_info = state->error_info && state->error_info[0];
     snprintf(error_msg, 2048,
              "%s:%zu:%zu: %s: %s%s%s%s%s",
-             state->source_name,
+             // A buffer without a source name, eg from xmqOf, is called buffer, like in Java.
+             state->source_name ? state->source_name : "buffer",
              line, col,
              e_or_w,
              error,

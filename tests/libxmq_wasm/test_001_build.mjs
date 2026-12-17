@@ -49,10 +49,9 @@ async function test(kind, create)
 
     rd = of("car {");
     check(kind + " xmqOf error status", rd.status !== 0, rd.status);
-    // The message of the native xmq. xmqOf has no source name, it is printed as (null) in
-    // C too (see doc/TODO.md).
+    // The message of the native xmq. xmqOf has no source name, the buffer is called buffer.
     const error = m.UTF8ToString(m._xmqDocError(rd.doc));
-    check(kind + " xmqOf error message", error.endsWith(":1:5: error: body is not closed\ncar {\n    ^\n"), JSON.stringify(error));
+    check(kind + " xmqOf error message", error === "buffer:1:5: error: body is not closed\ncar {\n    ^\n", JSON.stringify(error));
     m._xmqFreeDoc(rd.doc);
 }
 

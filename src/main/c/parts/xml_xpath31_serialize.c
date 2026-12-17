@@ -178,6 +178,13 @@ bool xp3_ser_check(const Xp3SerParams *p, char code[16], char *error, size_t err
             return xp3_ser_fail(&w, "SEPM0010", "undeclare-prefixes needs the xml version 1.1%s", "");
         }
     }
+#ifdef XMQ_NO_HTML
+    // The html method needs the html elements and attributes of the html part.
+    if (p->method == XP3_SER_HTML)
+    {
+        return xp3_ser_fail(&w, "SEPM0016", "the html output method was excluded when xmq was built (%s)", "XMQ_NO_HTML");
+    }
+#endif
     if (p->method == XP3_SER_HTML && (p->html_version < 1.0 || p->html_version > 5.0))
     {
         return xp3_ser_fail(&w, "SESU0013", "the html version %g is not supported", p->html_version);
@@ -683,7 +690,9 @@ static bool xp3_ser_is_inline(Xp3Ser *w, const XMQNode *e)
         for (const XMQNode *c = xml_node_first_child(e); c; c = xml_node_next(c)) if (xml_node_kind(c) == XML_DOM_ELEMENT) return false;
         return true;
     }
+#ifndef XMQ_NO_HTML
     if (w->p->method == XP3_SER_HTML && !xml_html_element(name)) return true; // An unknown html element is like span.
+#endif
     return xp3_ser_in_list(name, xp3_ser_html_inline);
 }
 
@@ -794,11 +803,13 @@ static void xp3_ser_attributes(Xp3Ser *w, const XMQNode *e, bool html_element)
         const char *value = v ? v : "";
         xp3_ser_str(w, " ");
         xp3_ser_qname(w, an, false);
+#ifndef XMQ_NO_HTML
         if (html && html_element && plain && xml_html_is_boolean_attr(name) && !strcasecmp(value, name))
         {
             free(v);
             continue;
         }
+#endif
         xp3_ser_str(w, "=\"");
         Xp3EscMode mode = html && html_element ? XP3_ESC_HTML_ATTR : XP3_ESC_ATTR;
         if (raw) mode = XP3_ESC_HTML_ATTR;

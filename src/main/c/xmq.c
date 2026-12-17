@@ -7477,9 +7477,12 @@ static void trace_recorder_stop(IXMLTraceRecorder *r, YaepParseRun *run, XMQDoc 
 
 char *xmqIXMLFromDoc(XMQDoc *grammar, char **error)
 {
-    *error = NULL;
-    if (!grammar) return NULL;
-    return ixml_text_from_xml_grammar(xmq_get_dom(grammar), error);
+    // error can be NULL when the caller does not want the message.
+    char *message = NULL;
+    char *text = grammar ? ixml_text_from_xml_grammar(xmq_get_dom(grammar), &message) : NULL;
+    if (error) *error = message;
+    else free(message);
+    return text;
 }
 
 char *xmqTakeIXMLCompletions(XMQDoc *doc)
@@ -7785,7 +7788,7 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 char *xmqIXMLFromDoc(XMQDoc *grammar, char **error)
 {
     (void)grammar;
-    *error = strdup("ixml is not compiled in (XMQ_NO_IXML)");
+    if (error) *error = strdup("ixml is not compiled in (XMQ_NO_IXML)");
     return NULL;
 }
 

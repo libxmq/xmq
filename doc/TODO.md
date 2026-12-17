@@ -2,20 +2,6 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
-## An error message of xmqOf starts with (null)
-
-`xmqOf` parses without a source name, and the error message prints the missing name
-with `%s`, which is undefined behaviour in C; glibc and emscripten print `(null)`:
-
-```c
-XMQDoc *doc = NULL;
-if (xmqOf("car {", &doc) != XMQ_OK) printf("%s", xmqDocError(doc));   // (null):1:5: error: ...
-```
-
-A document without a source name should get a name for the messages, eg `-` like
-libxmq-lite (or no prefix), in C first, then Java. `tests/libxmq_wasm/test_001_build.mjs`
-checks only the text after the name.
-
 ## The offsets of an ixml xmq:error element
 
 An `xmq:error` from `%error` recovery (D97) does not say where in the source it is, and
@@ -33,16 +19,6 @@ C and Java. To decide (a DECISIONS entry next to D97): characters (what the engi
 bytes or UTF-16 units, line and column too, and whether errors separated only by text that
 the grammar skips (eg `ws`) should merge. Every expected output with `xmq:error` changes.
 
-## XMQ_NO_JSON and XMQ_NO_HTML builds do not link
-
-The XPath 3.1 part calls functions of excluded parts: `json_is_number` and
-`json_is_keyword` (json.c) in `xml_xpath31.c`, and `xml_html_element` and
-`xml_html_is_boolean_attr` (html) in its serializer `xp3_ser_attributes`.
-
-```sh
-make test_excluded   # ERR: excluded build no_html (c) ... no_json (c) does not build
-```
-
 ## xmqLineDoc ends with a newline
 
 The doc of `xmqLineDoc` says "a compact single line xmq string, without any newlines",
@@ -57,12 +33,6 @@ if (xmqOf("a { b = 1 }", &doc) == XMQ_OK && xmqNewLineConfig(&lc) == XMQ_OK)
 
 Either drop the final newline (`xmqSetFinalNewline(settings, false)` in xmqLineDoc) or
 change the doc. `tests/libxmq_wasm/test_002_wrapper.mjs` expects the newline for now.
-
-## xmqIXMLFromDoc crashes when error is NULL
-
-`xmqIXMLFromDoc(grammar, NULL)` writes `*error = NULL` first, so a caller that does not
-want the message crashes. Check `error` before writing it, like the other out parameters.
-The wasm wrapper always passes a place for the message.
 
 ## The implicit root is lost after a comment or a quote
 
@@ -149,17 +119,6 @@ xmq ns.xmq :to-xml    # <r xmlns:q="urn:other"><a><q:x/></a><q:y/></r>
 Expected `<r xmlns:q="urn:q"><a xmlns:q="urn:other"><q:x/></a><q:y/></r>`. Probably the
 same cause as the default namespace that is used by the following siblings (above): the
 parser keeps the namespaces in its state, not per element.
-
-## xmq :select of a string prints an unformatted message
-
-```sh
-printf 'r = 1\n' | xmq --xmq - :select 'string(/r)'
-# (Unknown xpath select result type %d) (log) Unknown xpath select result type 4
-```
-
-`cmd_select` in `src/main/c/xmq-cli.c` handles node sets, numbers and booleans (`count(/r)`
-gives `'1'`) but not strings, and `error()` (xmqLineVPrintf) does not fill in `%d`. A
-string result should print the value, or give a clear error.
 
 ## A processing instruction with a compound value is parsed wrongly
 
@@ -540,27 +499,6 @@ the rule, but the reader of the xml form (`ixml.c`) ignores them, so the parse i
 echo 's = r. r =* a | b. a = "x". b = "x".' > g.ixml; printf x > x.txt
 xmq :ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
 xmq g.ixml x.txt; xmq --ixml=g.xml x.txt
-```
-
-## A not operator in a repetition crashes a grammar with costs
-
-A repetition of something empty gives a loop in the parses, and `prune_to_minimal`
-(`yaep_tree.c`) follows it until the stack is full. It needs a cost in any rule, or
-`--ixml-all-parses`. The Java Earley parser gives `s = x`.
-
-```sh
-echo 's = "x", (!"y")+. q =< "q".' > g.ixml; printf x > x.txt
-xmq g.ixml x.txt      # segmentation fault
-```
-
-## An empty element at the end is lost in C
-
-When an empty rule matches twice, and the rule also has a non-empty alternative, the C
-parser can lose the second one. The Java Earley parser and markup-blitz keep it.
-
-```sh
-echo 's = d, "x", "x", d. d = e, e. e = "xx"?.' > g.ixml; printf xx > x.txt
-xmq g.ixml x.txt      # s { d { e e } 'xx' }, expected s { d { e e } 'xx' d { e e } }
 ```
 
 ## Fuzz the ixml grammar parser longer
@@ -1068,16 +1006,6 @@ The xml parser never loads external entities, so an included part is missing in 
 <!DOCTYPE xsl:stylesheet [ <!ENTITY child SYSTEM "child.ent"> ]>
 ```
 
-## The library does not link with XMQ_NO_HTML or XMQ_NO_JSON alone
-
-The serialization of XPath 3.1 results in `xml_xpath31.c` uses functions of the excluded parts:
-`xp3_ser_is_inline` and `xp3_ser_attributes` need `xml_html_element` and `xml_html_is_boolean_attr`,
-`xp3_result_json_item` needs `json_is_number` and `json_is_keyword`. It links when XPath 3.1 is excluded too.
-
-```sh
-make test_excluded    # ERR: excluded build no_html (c) does not build, the same for no_json
-```
-
 ## XSLT 3.0: what is missing in the core
 
 The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
@@ -1111,14 +1039,3 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
   which is FOXT0002 "there is no package urn:p".
 - `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
   the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
-
-## A transform that fails has the exit code 0
-
-`xmq in.xml :transform a.xslq` prints the error and then an empty result, and the exit code is 0, also with
-`xsl:message(terminate=yes)`. So it was for XSLT 1.0, in C (`cmd_transform` in xmq-cli.c) and in Java. Repro:
-
-```sh
-printf 'xsl:stylesheet(version=1.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(match=/){xsl:message(terminate=yes)=stop}}' > t.xslq
-echo '<a/>' > in.xml
-xmq in.xml :transform t.xslq; echo $?
-```
