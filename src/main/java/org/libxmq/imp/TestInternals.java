@@ -28,10 +28,25 @@ public class TestInternals
         test_quotes();
         test_deep_dom();
         test_doc_edit();
+        test_xpath31_values();
         if (!all_ok_) System.exit(1);
     }
 
     private static boolean all_ok_ = true;
+
+    /** The values of XPath 3.1 (casts, number printing, decimals) against the cases of C. */
+    private static void test_xpath31_values()
+    {
+        try
+        {
+            int failed = org.libxmq.imp.xml.xpath31.XPath31Test.run(java.nio.file.Path.of("tests/xpath31_values.txt"));
+            expect(Integer.toString(failed), "0", "failed xpath31 values");
+        }
+        catch (java.io.IOException e)
+        {
+            expect(e.toString(), "", "reading tests/xpath31_values.txt");
+        }
+    }
 
     private static void expect(String got, String expected, String what)
     {

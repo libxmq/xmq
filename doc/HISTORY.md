@@ -594,3 +594,8 @@ Java as `XPath31Parser` (D143); it gives the same trees as the C parser on the 3
 
 A parse that meets a loop of the grammar is no longer ambiguous when the rules of the loop cost more than 0, since
 going round it is never the cheapest tree (D127), as in markup-blitz.
+
+## 2026-12-17: the values of XPath 3.1 in Java
+
+The atomic types, casts, `xs:decimal`, the printing of doubles and dates and durations are ported to Java
+(`XPath31`, `XPath31Decimal`, `XPath31DateTime`), checked against 12881 cases written by C (`tests/xpath31_values.txt`).
