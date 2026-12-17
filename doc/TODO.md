@@ -663,6 +663,34 @@ root, and `--unwrap` refuses a root with attributes, so the block is kept as pla
 Decide whether --unwrap drops the ixml: attributes of the root (C and Java). Until then the
 FAQ build (scripts/build_web.sh) does not use --ixml-recover.
 
+## Controlled ambiguity (=*) in the LL(*) parsers
+
+The analyzer and the generated C and Java parsers refuse a grammar with a `=*` rule (D120), so `lang/c.ixml` can only
+be parsed with the Earley engine:
+
+```sh
+xmqj generate-parser --java library/lang/c.ixml --class=C   # the rule unary_expression is a controlled ambiguity (=*) ...
+xmqj analyze library/lang/c.ixml                            # the same
+```
+
+With `=*` replaced by `=` the grammar is LL(*) (57 run-time decisions), and the generated parser takes the first
+reading of `T *p;` (a declaration), where `xmq library/lang/c.ixml` keeps both in `block_item(xmq:ambiguous)`.
+
+Only the decision of a `=*` rule needs new work, the other decisions and grammars without `=*` stay as they are:
+- `IXMLGrammar.refuseControlledAmbiguity` goes; the decision of a `=*` rule is always predicted at run time.
+- A prediction that returns the set of alternatives instead of one: the exact LL simulation advances all
+  configurations one position at a time, so alternatives whose configurations become equal (except the predicted
+  alternative) have returned from the rule at the same position and are all kept. If groups with different ends
+  survive, it is an ordinary ambiguity and the first group wins (D122). The same code in `IXMLRuntime` (Java),
+  `IXMLRuntimeC` (C) and `IXMLLookahead` (the interpreter).
+- The generated C and Java code of a `=*` rule: the element with `xmq:ambiguous`, then for each predicted alternative
+  reset the position and the return stack and parse it into its alternative element (`xmq:alternative`, `xmq:hidden`
+  on the top node of a hidden one, `xmq:_` with `xmq:position` for an unnamed one), all ending at the same position.
+- Check the trees against the Earley engine and markup-blitz on the `lang/c` tests and C sources.
+
+An ordinary ambiguity outside `=*` stays resolved by cost and then the first alternative, without
+`ixml:state="ambiguous"`, since LL(*) never follows the reading it drops.
+
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the
