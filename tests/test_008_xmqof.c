@@ -59,7 +59,7 @@ void test_errors()
     check(doc != NULL, "the doc is returned on a parse error");
     check(xmqDocError(doc) != NULL, "the doc error message is set");
     // The buffer has no source name, the message calls it buffer.
-    all_ok &= expectString(test, xmqDocError(doc), "buffer:1:10: error: body is not closed\nlibrary {\n         ^\n");
+    all_ok &= expectString(test, xmqDocError(doc), "buffer:1:9: error: body is not closed\nlibrary {\n        ^\n");
     xmqFreeDoc(doc);
 
     // xmqIXMLFromDoc takes a NULL error when the message is not wanted.
