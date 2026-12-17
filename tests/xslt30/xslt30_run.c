@@ -340,6 +340,7 @@ static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
     start.on_message = on_message30;
     start.on_warning = on_warning30;
     start.user_data = out;
+    start.compile = &settings;
     if (source) start.source = xml_dom_document(xmq_get_dom(source));
 
     Xslt30Error error;

@@ -267,7 +267,7 @@ const Xslt30Arg *xml_xslt30_args(Xslt30Run *r, const Xslt30Instr *i, const Xslt3
         r->c.at = p;
         Xslt30Arg *a = (Xslt30Arg*)xml_xslt30_temp(r, sizeof(Xslt30Arg));
         a->name = p->name;
-        a->value = x30_variable_value(r, p, "XTTE0570");
+        a->value = x30_variable_value(r, p, i->op == XSLT30_EVALUATE ? "XTTE0590" : "XTTE0570");
         a->tunnel = x30_word(p->attrs, "tunnel", 0) == 1;
         a->next = a->tunnel ? (Xslt30Arg*)*tunnel : (Xslt30Arg*)args;
         if (a->tunnel) *tunnel = a;
@@ -334,7 +334,8 @@ static const Xp3Value *x30_global(Xslt30Run *r, size_t index)
         memset(&st, 0, sizeof(st));
         st.xpath = r->start->xpath;
         memset(&r->d.focus, 0, sizeof(r->d.focus));
-        v = xml_xslt30_convert(r, xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false)), as, "value of the parameter", "XTTE0590");
+        const Xp3Value *given = p->value ? p->value : xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false));
+        v = xml_xslt30_convert(r, given, as, "value of the parameter", "XTTE0590");
     }
     if (!v)
     {
@@ -1093,6 +1094,9 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     case XSLT30_MERGE:
         xml_xslt30_merge(r, i, o);
         return;
+    case XSLT30_EVALUATE:
+        xml_xslt30_evaluate(r, i, o);
+        return;
     case XSLT30_FORK:
         // The branches run one after the other.
         xml_xslt30_sequence(r, i->first, o);
@@ -1504,6 +1508,7 @@ static const Xp3Value *x30_on_call(void *data, size_t id, const Xp3Value *const 
         }
         else
         {
+            if (id == XSLT30_UNAVAILABLE_FUNCTION) XSLT30_FAIL(r, "XTDE3160", "the functions of XSLT cannot be called in xsl:evaluate");
             // copy-of() and snapshot() take the context item of the call itself.
             bool dynamic = xp3_ctx_dynamic_call(r->ctx);
             if (dynamic || xp3_ctx_in_inline_function(r->ctx))
@@ -1647,7 +1652,7 @@ static const Xslt30Arg *x30_given_params(Xslt30Run *r, bool tunnel)
         Xslt30Arg *a = (Xslt30Arg*)xml_xslt30_temp(r, sizeof(Xslt30Arg));
         a->name.uri = p->uri && *p->uri ? p->uri : NULL;
         a->name.local = p->local;
-        a->value = x30_given(r, p->select, NULL);
+        a->value = p->value ? p->value : x30_given(r, p->select, NULL);
         a->tunnel = tunnel;
         a->next = (Xslt30Arg*)args;
         args = a;
@@ -1717,6 +1722,12 @@ static void x30_start(Xslt30Run *r)
             else memset(&r->global, 0, sizeof(r->global));
         }
     }
+    if (start->global_value)
+    {
+        Xp3ContextItem global = { start->global_value, 0, 1, 1 };
+        if (xp3_value_size(start->global_value) == 1) r->global = global;
+        else memset(&r->global, 0, sizeof(r->global));
+    }
     const Xp3Value *selection = r->global.value;
     x30_check_global_context(r);
     for (size_t i = 0; i < r->s->num_globals; i++)
@@ -1735,7 +1746,8 @@ static void x30_start(Xslt30Run *r)
         if (!given) XSLT30_FAIL(r, "XTDE0050", "the parameter %s has no value", g->name.local);
     }
     r->c.at = NULL;
-    if (start->match_select) selection = x30_given(r, start->match_select, r->global.value);
+    if (start->has_match_value) selection = start->match_value;
+    else if (start->match_select) selection = x30_given(r, start->match_select, r->global.value);
 
     const Xslt30Merged *output = start->raw ? NULL : xml_xslt30_principal_output(r);
     Xslt30Building b;
@@ -1756,7 +1768,7 @@ static void x30_start(Xslt30Run *r)
         if (!x30_is_visible(v)) XSLT30_FAIL(r, "XTDE0041", "the function %s is not public", name.local);
         for (size_t i = 0; i < start->num_args; i++)
         {
-            const Xp3Value *v = x30_given(r, start->args[i], NULL);
+            const Xp3Value *v = start->arg_values ? start->arg_values[i] : x30_given(r, start->args[i], NULL);
             const Xp3Expr *type = k->function.param_types[i];
             values[i] = type ? xp3_value_convert(r->ctx, v, type, "argument", &error) : v;
             if (!values[i]) xml_xslt30_rethrow(r, &error);
@@ -1808,6 +1820,14 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->c.error = &r->error;
         for (const Xslt30Component *k = s->first; k; k = k->next) if (k->kind == XSLT30_C_ACCUMULATOR) r->has_accumulators = true;
         r->settings = start->xpath;
+        // fn:transform compiles with the settings of the start, and starts like this run.
+        r->transformer.settings = start->compile;
+        r->transformer.start = start;
+        if (!r->settings.transform)
+        {
+            r->settings.transform = xml_xslt30_fn_transform;
+            r->settings.transform_data = &r->transformer;
+        }
         r->host.data = r;
         r->host.variable = x30_on_variable;
         r->host.call = x30_on_call;
@@ -1836,6 +1856,25 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
     error->info = NULL;
     xml_xslt30_run_free(r);
     return NULL;
+}
+
+bool xml_xslt30_own_expr(Xslt30Run *r, Xp3Expr *e)
+{
+    Xslt30Stylesheet *s = &r->own;
+    if (s->num_exprs == s->cap_exprs)
+    {
+        size_t cap = s->cap_exprs ? 2 * s->cap_exprs : 16;
+        Xp3Expr **exprs = (Xp3Expr**)realloc(s->exprs, cap * sizeof(Xp3Expr*));
+        if (!exprs)
+        {
+            xp3_expr_free(e);
+            return false;
+        }
+        s->exprs = exprs;
+        s->cap_exprs = cap;
+    }
+    s->exprs[s->num_exprs++] = e;
+    return true;
 }
 
 void xml_xslt30_run_free(Xslt30Run *r)

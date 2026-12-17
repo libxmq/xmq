@@ -2,6 +2,7 @@
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_xslt30.h"
+#include"xml_uri.h"
 #endif
 
 #include<stdio.h>
@@ -14,7 +15,7 @@
 
 /* The instructions that decide what runs and what is kept: xsl:iterate (XSLT 3.0 section 8.2),
    xsl:try (8.3), xsl:where-populated, xsl:on-empty and xsl:on-non-empty (8.4), xsl:map (21.3)
-   and xsl:source-document (18.1). */
+   xsl:source-document (18.1) and xsl:evaluate (10.4). */
 
 // Iterate ////////////////////////////////////////////////////////////////////////////////
 
@@ -327,6 +328,276 @@ void xml_xslt30_source_document(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o
     xml_xslt30_sequence(r, i->first, o);
     if (o->parent) xml_xslt30_leave(r, NULL);
     r->d = before;
+}
+
+
+// Evaluate ///////////////////////////////////////////////////////////////////////////////
+
+/** A target expression of xsl:evaluate that is compiled. The result of an evaluation can be a
+    function that refers to the expression, so it lives as long as the run. */
+typedef struct Xslt30Evaluated
+{
+    const Xslt30Instr *instr;
+    const char *key;         // The text, the base URI, the namespaces and the names of the parameters.
+    const Xp3Expr *expr;
+    struct Xslt30Evaluated *next;
+} Xslt30Evaluated;
+
+/** The parameters of an evaluation, the target expression sees them as its only variables. */
+typedef struct
+{
+    const Xslt30Package *package;
+    const Xslt30Name *names;
+    size_t num;
+    bool compiling;
+    Xp3Names host;
+} X30EvaluateNames;
+
+static bool x30_evaluate_variable(void *data, const char *uri, const char *local, size_t *id)
+{
+    const X30EvaluateNames *n = (const X30EvaluateNames*)data;
+    Xslt30Name name = { uri, local };
+    for (size_t k = 0; k < n->num; k++)
+    {
+        if (!xml_xslt30_same_name(n->names[k], name)) continue;
+        // A slot of the frame that the evaluation gets.
+        *id = k << 1;
+        return true;
+    }
+    return false;
+}
+
+static const Xp3HostFunction *x30_evaluate_function(void *data, const char *uri, const char *local, size_t arity)
+{
+    const X30EvaluateNames *n = (const X30EvaluateNames*)data;
+    return xml_xslt30_evaluate_function(n->package, uri, local, arity, n->compiling);
+}
+
+/** Add the text to the key. */
+static char *x30_key_add(Xslt30Run *r, char *key, size_t *len, const char *text)
+{
+    size_t n = text ? strlen(text) : 0;
+    char *k = (char*)xml_xslt30_temp(r, *len + n + 2);
+    memcpy(k, key, *len);
+    if (n) memcpy(k + *len, text, n);
+    k[*len + n] = '\1';
+    k[*len + n + 1] = 0;
+    *len += n + 1;
+    return k;
+}
+
+/** The namespaces in scope of the node of the attribute namespace-context, the default one sets
+    the default element namespace. */
+static XmlXPathNamespace *x30_node_namespaces(Xslt30Run *r, const XMQNode *node, size_t *num, const char **default_ns)
+{
+    size_t cap = 8;
+    XmlXPathNamespace *all = (XmlXPathNamespace*)xml_xslt30_temp(r, cap * sizeof(XmlXPathNamespace));
+    *num = 0;
+    *default_ns = NULL;
+    bool seen_default = false;
+    const XMQNode *e = node;
+    while (e && xml_node_kind(e) != XML_DOM_ELEMENT) e = xml_node_parent(e);
+    for (; e && xml_node_kind(e) == XML_DOM_ELEMENT; e = xml_node_parent(e))
+    {
+        for (XmlNs *ns = xml_node_first_ns_decl(e); ns; ns = xml_ns_next_decl(ns))
+        {
+            const char *prefix = xml_ns_prefix(ns), *uri = xml_ns_uri(ns);
+            if (!prefix)
+            {
+                if (!seen_default) *default_ns = uri && *uri ? uri : NULL;
+                seen_default = true;
+                continue;
+            }
+            size_t k = 0;
+            while (k < *num && strcmp(all[k].prefix, prefix)) k++;
+            if (k < *num || !uri || !*uri) continue;
+            if (*num == cap)
+            {
+                XmlXPathNamespace *more = (XmlXPathNamespace*)xml_xslt30_temp(r, 2 * cap * sizeof(XmlXPathNamespace));
+                memcpy(more, all, cap * sizeof(XmlXPathNamespace));
+                all = more;
+                cap *= 2;
+            }
+            all[*num].prefix = prefix;
+            all[*num].uri = uri;
+            (*num)++;
+        }
+    }
+    return all;
+}
+
+/** The parameters of the attribute with-params, a map with xs:QName keys, and of the children
+    xsl:with-param. A name in both has the value in the map, as in the W3C suite. */
+static size_t x30_evaluate_params(Xslt30Run *r, const Xslt30Instr *i, Xslt30Name **names, const Xp3Value ***values)
+{
+    const Xslt30Attr *with = xml_xslt30_attr(i, "with-params");
+    const Xp3Value *map = with ? xml_xslt30_eval(r, with->expr) : NULL;
+    size_t in_map = 0;
+    if (map)
+    {
+        if (xp3_value_size(map) != 1 || xp3_value_map_size(map, 0) == SIZE_MAX)
+        {
+            XSLT30_FAIL(r, "XTTE3165", "the value of with-params is not a map");
+        }
+        in_map = xp3_value_map_size(map, 0);
+    }
+    const Xslt30Arg *tunnel = NULL, *args = xml_xslt30_args(r, i, &tunnel);
+    size_t cap = in_map;
+    for (const Xslt30Arg *a = args; a; a = a->next) cap++;
+    *names = (Xslt30Name*)xml_xslt30_temp(r, (cap + 1) * sizeof(Xslt30Name));
+    *values = (const Xp3Value**)xml_xslt30_temp(r, (cap + 1) * sizeof(Xp3Value*));
+    size_t n = 0;
+    for (size_t k = 0; k < in_map; k++)
+    {
+        const Xp3Value *key, *value;
+        if (!xp3_value_map_entry(r->ctx, map, 0, k, &key, &value, &r->xp_error)) xml_xslt30_rethrow(r, &r->xp_error);
+        Xslt30Name name = { NULL, NULL };
+        if (xp3_value_size(key) != 1 || !xp3_value_qname(key, 0, &name.uri, &name.local))
+        {
+            XSLT30_FAIL(r, "XTTE3165", "a key of the map of with-params is not an xs:QName");
+        }
+        if (name.uri && !*name.uri) name.uri = NULL;
+        (*names)[n] = name;
+        (*values)[n++] = value;
+    }
+    for (const Xslt30Arg *a = args; a; a = a->next)
+    {
+        size_t j = 0;
+        while (j < n && !xml_xslt30_same_name((*names)[j], a->name)) j++;
+        if (j < n) continue;
+        (*names)[n] = a->name;
+        (*values)[n++] = a->value;
+    }
+    return n;
+}
+
+void xml_xslt30_evaluate(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
+{
+    const Xslt30Static *st = i->st;
+    const char *text = xml_xslt30_join(r, xml_xslt30_eval(r, xml_xslt30_attr(i, "xpath")->expr), "");
+    // The attribute schema-aware must be a boolean, there are no schema types to import.
+    xml_xslt30_avt_bool(r, i, "schema-aware", false);
+
+    Xp3Settings settings = st->xpath;
+    settings.decimal_formats = st->package ? st->package->formats : NULL;
+    settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
+    const char *base = xml_xslt30_avt(r, i, "base-uri", NULL);
+    if (base)
+    {
+        char *uri = NULL;
+        if (xml_uri_build_safe(base, st->xpath.base_uri, &uri) || !uri)
+        {
+            free(uri);
+            XSLT30_FAIL(r, "XTDE3160", "the base-uri \"%.200s\" is not a URI", base);
+        }
+        settings.base_uri = xml_xslt30_strdup(&r->c, uri);
+        free(uri);
+    }
+    const Xslt30Attr *nsc = xml_xslt30_attr(i, "namespace-context");
+    if (nsc)
+    {
+        const Xp3Value *v = xml_xslt30_eval(r, nsc->expr);
+        const XMQNode *node = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+        if (!node) XSLT30_FAIL(r, "XTTE3170", "the namespace-context is not a single node");
+        XmlXPathNamespace *all = x30_node_namespaces(r, node, &settings.num_namespaces, &settings.default_element_namespace);
+        settings.namespaces = all;
+    }
+
+    // The context item: absent, or one item.
+    Xp3ContextItem focus;
+    memset(&focus, 0, sizeof(focus));
+    const Xslt30Attr *ci = xml_xslt30_attr(i, "context-item");
+    if (ci)
+    {
+        const Xp3Value *v = xml_xslt30_eval(r, ci->expr);
+        if (xp3_value_size(v) > 1) XSLT30_FAIL(r, "XTTE3210", "the context-item is a sequence of %zu items", xp3_value_size(v));
+        if (xp3_value_size(v) == 1)
+        {
+            focus.value = v;
+            focus.pos = focus.size = 1;
+        }
+    }
+
+    Xslt30Name *names;
+    const Xp3Value **values;
+    size_t num = x30_evaluate_params(r, i, &names, &values);
+
+    // The same text with the same static context is compiled once.
+    size_t len = 0;
+    char *key = x30_key_add(r, (char*)"", &len, text);
+    key = x30_key_add(r, key, &len, settings.base_uri);
+    key = x30_key_add(r, key, &len, settings.default_element_namespace);
+    for (size_t k = 0; nsc && k < settings.num_namespaces; k++)
+    {
+        key = x30_key_add(r, key, &len, settings.namespaces[k].prefix);
+        key = x30_key_add(r, key, &len, settings.namespaces[k].uri);
+    }
+    for (size_t k = 0; k < num; k++)
+    {
+        key = x30_key_add(r, key, &len, names[k].uri);
+        key = x30_key_add(r, key, &len, names[k].local);
+    }
+    Xslt30Evaluated *e = r->evaluated;
+    while (e && (e->instr != i || strcmp(e->key, key))) e = e->next;
+    if (!e)
+    {
+        // fn:function-lookup uses the names while the expression is evaluated, so they live as
+        // long as the run.
+        X30EvaluateNames *en = (X30EvaluateNames*)xml_xslt30_alloc(&r->c, sizeof(X30EvaluateNames));
+        Xslt30Name *kept = (Xslt30Name*)xml_xslt30_alloc(&r->c, (num + 1) * sizeof(Xslt30Name));
+        for (size_t k = 0; k < num; k++)
+        {
+            kept[k].uri = names[k].uri ? xml_xslt30_strdup(&r->c, names[k].uri) : NULL;
+            kept[k].local = xml_xslt30_strdup(&r->c, names[k].local);
+        }
+        en->package = st->package;
+        en->names = kept;
+        en->num = num;
+        en->compiling = true;
+        en->host.data = en;
+        en->host.find_variable = x30_evaluate_variable;
+        en->host.find_function = x30_evaluate_function;
+        settings.names = &en->host;
+        // The compiled expression keeps the namespaces of the namespace-context node, which can go.
+        if (nsc)
+        {
+            XmlXPathNamespace *ns = (XmlXPathNamespace*)xml_xslt30_alloc(&r->c, (settings.num_namespaces + 1) * sizeof(XmlXPathNamespace));
+            for (size_t k = 0; k < settings.num_namespaces; k++)
+            {
+                ns[k].prefix = xml_xslt30_strdup(&r->c, settings.namespaces[k].prefix);
+                ns[k].uri = xml_xslt30_strdup(&r->c, settings.namespaces[k].uri);
+            }
+            settings.namespaces = ns;
+            if (settings.default_element_namespace) settings.default_element_namespace = xml_xslt30_strdup(&r->c, settings.default_element_namespace);
+        }
+        Xp3Error error;
+        Xp3Expr *expr = xp3_compile(text, &settings, &error);
+        en->compiling = false;
+        if (!expr)
+        {
+            // An undeclared variable keeps its code, as in the W3C suite, the other static errors
+            // are XTDE3160.
+            const char *code = error.not_implemented ? "" : !strcmp(error.code, "XPST0008") ? "XPST0008" : "XTDE3160";
+            XSLT30_FAIL(r, code, "%s in the target expression \"%.200s\" of xsl:evaluate", error.message, text);
+        }
+        if (!xml_xslt30_own_expr(r, expr)) XSLT30_FAIL(r, "XTDE0000", "out of memory");
+        e = (Xslt30Evaluated*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Evaluated));
+        e->instr = i;
+        e->key = xml_xslt30_strdup(&r->c, key);
+        e->expr = expr;
+        e->next = r->evaluated;
+        r->evaluated = e;
+    }
+
+    // The parameters are the slots of a new frame, and the target expression has its own focus.
+    Xslt30State before = r->d;
+    r->d.slots = values;
+    r->d.focus = focus;
+    const Xp3Value *v = xml_xslt30_eval(r, e->expr);
+    r->d = before;
+    r->c.at = i;
+    v = xml_xslt30_convert(r, v, xml_xslt30_attr(i, "as"), "result of xsl:evaluate", "XTTE0780");
+    xml_xslt30_add_value(r, o, v);
 }
 
 #endif // XML_XSLT30_CONTROL_MODULE

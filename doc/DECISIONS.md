@@ -714,3 +714,9 @@ a package, an xsl:include/xsl:import href and in doc()/document(). The same in J
 
 `xmq :ixml:lang/c file.c` is the same as `xmq :parse --ixml=ixml:lang/c file.c`, with the parse options.
 The old first argument `ixml:lang/c` is removed; it is an error that names the new form.
+
+## D141 2026-12-17 xsl:evaluate and fn:transform
+
+In xsl:evaluate a static error of the target expression is XTDE3160, except XPST0008, and a `with-params` entry wins
+over an xsl:with-param of the same name, as the W3C suite expects. fn:transform compiles with the modules and packages
+of the transform that calls it, and its stylesheet and results live as long as the context of the call.

@@ -28,6 +28,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/ixml.h"
 #include"parts/xml.h"
 #include"parts/xml_xpath31.h"
+#include"parts/xml_xslt30.h"
 #include"parts/xml_uri.h"
 #include"parts/xmq_internals.h"
 #include"parts/yaep.h"
@@ -4119,6 +4120,8 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     settings.maps_as_elements = maps_as_elements;
     settings.default_collation = command->env->default_collation;
     settings.default_element_namespace = cli_default_element_namespace(command, doc);
+    // fn:transform reads the stylesheets from files.
+    settings.transform = xml_xslt30_fn_transform;
 
     // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
     // (D89), NAME is local or prefix:local with a prefix declared on the root element.

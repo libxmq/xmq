@@ -209,6 +209,44 @@ static XMQNode *x30p_root(XmlDom *dom)
     return root && xml_xslt30_is_element(root, "package") ? root : NULL;
 }
 
+/** The attribute of the root without the whitespace around it, in buf, NULL when it is not there. */
+static const char *x30p_trimmed(const XMQNode *root, const char *name, char *buf, size_t size)
+{
+    XMQAttr *a = xml_node_get_attr(root, name, NULL);
+    const char *v = a ? xml_attr_simple_value(a) : NULL;
+    if (!v) return NULL;
+    while (x30p_is_space(*v)) v++;
+    size_t len = strlen(v);
+    while (len && x30p_is_space(v[len - 1])) len--;
+    if (len >= size) len = size - 1;
+    memcpy(buf, v, len);
+    buf[len] = 0;
+    return buf;
+}
+
+XmlDom *xml_xslt30_package_by_name(XmlDom *const *packages, size_t num, const char *name, const char *range, bool *bad_range)
+{
+    XmlDom *best = NULL;
+    char best_version[256] = "";
+    bool ok = true;
+    (void)x30p_matches("1", range, &ok);
+    *bad_range = !ok;
+    for (size_t i = 0; i < num && ok; i++)
+    {
+        XMQNode *root = x30p_root(packages[i]);
+        char n[1024], buf[256];
+        if (!root || !x30p_trimmed(root, "name", n, sizeof(n)) || strcmp(n, name)) continue;
+        const char *v = x30p_trimmed(root, "package-version", buf, sizeof(buf));
+        if (!v) v = "1";
+        if (!xml_xslt30_is_version(v) || !x30p_matches(v, range, &ok)) continue;
+        X30pPortion pa[X30P_MAX_PORTIONS + 1], pb[X30P_MAX_PORTIONS + 1];
+        if (best && x30p_compare(pa, x30p_portions(v, strlen(v), pa, true), pb, x30p_portions(best_version, strlen(best_version), pb, true)) <= 0) continue;
+        best = packages[i];
+        snprintf(best_version, sizeof(best_version), "%s", v);
+    }
+    return best;
+}
+
 XmlDom *xml_xslt30_find_package(Xslt30Compiler *c, const XMQNode *use, const char **name, const char **version)
 {
     const char *want = xml_xslt30_dom_attr(c, use, "name", NULL);

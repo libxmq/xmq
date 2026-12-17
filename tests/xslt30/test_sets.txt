@@ -42,6 +42,7 @@ document
 element
 embedded-stylesheet
 error
+evaluate
 expand-text
 expose
 expression
@@ -199,6 +200,7 @@ sx-TreatExpr
 sx-UnionExpr
 system-property
 template
+transform
 try
 tunnel
 type

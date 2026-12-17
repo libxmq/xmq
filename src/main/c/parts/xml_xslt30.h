@@ -196,6 +196,9 @@ typedef enum Xslt30ValueKind
 /** Host functions with a smaller id are those of XSLT, from here the id is the position of
     the xsl:function plus this. */
 #define XSLT30_FIRST_FUNCTION 1000
+/** The id of a function of XSLT that is looked up by fn:function-lookup in the target expression
+    of xsl:evaluate, a call is the error XTDE3160. */
+#define XSLT30_UNAVAILABLE_FUNCTION (XSLT30_FIRST_FUNCTION - 1)
 
 /** The type of an attribute in the table. */
 typedef struct Xslt30AttrType
@@ -468,6 +471,9 @@ typedef struct Xslt30StaticParam
 {
     const char *uri, *local;   // uri is NULL for no namespace.
     const char *select;
+    /** The value, in place of select when it is not NULL (fn:transform). It must live as long as
+        the stylesheet. */
+    const Xp3Value *value;
 } Xslt30StaticParam;
 
 /** Zero the settings with memset before filling in the parts that are used. */
@@ -663,6 +669,8 @@ typedef struct Xslt30Param
 {
     const char *uri, *local;   // uri is NULL for no namespace.
     const char *select;
+    /** The value, in place of select when it is not NULL (fn:transform). */
+    const Xp3Value *value;
     bool tunnel;
 } Xslt30Param;
 
@@ -698,7 +706,34 @@ typedef struct Xslt30Start
         when it cannot. The run takes over the document. NULL reads the files. */
     XmlDom *(*loader)(void *user_data, const char *uri);
     void *loader_user_data;
+    /** Values in place of the expressions above, for fn:transform: the global context item, the
+        items for the initial mode (used when has_match_value is set, also when empty) and the
+        arguments of the initial function. They must live as long as the run. */
+    const Xp3Value *global_value;
+    const Xp3Value *match_value;
+    bool has_match_value;
+    const Xp3Value *const *arg_values;
+    /** How fn:transform compiles a stylesheet: the modules, the packages and the collations. NULL
+        for the defaults (files, no packages). */
+    const struct Xslt30Settings *compile;
 } Xslt30Start;
+
+/** The data of Xp3Settings.transform: how fn:transform compiles a stylesheet (NULL for the
+    defaults) and starts it (NULL for no messages and files for the documents). */
+typedef struct Xslt30Transformer
+{
+    const Xslt30Settings *settings;
+    const Xslt30Start *start;
+} Xslt30Transformer;
+
+/** fn:transform, the function of Xp3Settings.transform with an Xslt30Transformer as data. The
+    stylesheet and its run are freed with the context c. */
+const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *options, const char *base_uri, Xp3Error *error);
+/** The package with the name and the highest version in the range among the packages, NULL when
+    there is none. bad_range is set when the range is not a range of versions. */
+XmlDom *xml_xslt30_package_by_name(XmlDom *const *packages, size_t num, const char *name, const char *range, bool *bad_range);
+/** Read the module of a file: URI as xml or xmq, NULL and a message when it cannot. */
+XmlDom *xml_xslt30_load_file(const char *uri, char *message, size_t size);
 
 typedef struct Xslt30Run Xslt30Run;
 struct Xslt30Call;
@@ -830,6 +865,8 @@ struct Xslt30Run
     const Xp3Expr *string_type;       // xs:string? and
     const Xp3Expr *strings_type;      // xs:string*, when they have been used.
     Xslt30Result *results;            // While it runs those of xsl:result-document, the last one first.
+    struct Xslt30Evaluated *evaluated; // The target expressions of xsl:evaluate that are compiled.
+    Xslt30Transformer transformer;     // The data of fn:transform.
 };
 
 /** A result that is being made. */
@@ -932,6 +969,12 @@ void xml_xslt30_iterate(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
 void xml_xslt30_break(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
 void xml_xslt30_next_iteration(Xslt30Run *r, const Xslt30Instr *i);
 void xml_xslt30_try(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+void xml_xslt30_evaluate(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
+/** The run frees the expression at its end, false (and the expression is freed) when there is no memory. */
+bool xml_xslt30_own_expr(Xslt30Run *r, Xp3Expr *e);
+/** The functions that the target expression of xsl:evaluate can call: the stylesheet functions of
+    the package that are public or final, not those of XSLT. */
+const Xp3HostFunction *xml_xslt30_evaluate_function(const Xslt30Package *package, const char *uri, const char *local, size_t arity, bool compiling);
 void xml_xslt30_where_populated(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o);
 /** The content of an element with xsl:on-empty or xsl:on-non-empty. */
 void xml_xslt30_conditional(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o);
@@ -1000,6 +1043,7 @@ const char *xml_xslt30_join(Xslt30Run *r, const Xp3Value *v, const char *separat
 #define XML_XSLT30_MERGE_MODULE
 #define XML_XSLT30_ACCUMULATOR_MODULE
 #define XML_XSLT30_PACKAGE_MODULE
+#define XML_XSLT30_TRANSFORM_MODULE
 #endif
 #endif
 

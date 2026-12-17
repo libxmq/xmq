@@ -8607,11 +8607,18 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     start.on_message = xmq_xslt30_message;
     start.on_warning = xmq_xslt30_warning;
     start.user_data = x;
+    // fn:transform reads its stylesheets through the loader too. The packages of the settings
+    // are only kept during the compile.
+    Xslt30Settings compile;
+    memset(&compile, 0, sizeof(compile));
     if (x->settings.loader)
     {
         start.loader = xmq_xslt30_doc_loader;
         start.loader_user_data = x;
+        compile.loader = xmq_xslt30_loader;
+        compile.loader_user_data = x;
     }
+    start.compile = &compile;
     Xslt30Param *params = (Xslt30Param*)calloc(x->num_params + 1, sizeof(Xslt30Param));
     char **uris = (char**)calloc(x->num_params + 1, sizeof(char*));
     for (size_t i = 0; params && uris && i < x->num_params; i++)
@@ -9151,6 +9158,7 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/xml_xslt30_accumulator.c"
 #include"parts/xml_xslt30_output.c"
 #include"parts/xml_xslt30_package.c"
+#include"parts/xml_xslt30_transform.c"
 #include"parts/xml_uri.c"
 #include"parts/xml_unicode.c"
 #include"parts/xml_regexp.c"

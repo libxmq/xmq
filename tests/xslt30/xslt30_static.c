@@ -154,19 +154,27 @@ static void on_message(void *user_data, const char *xml, bool terminate)
 
 // The cases //////////////////////////////////////////////////////////////////////////////
 
-static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
+/** The modules and packages of the case, fn:transform compiles with them too. */
+static Xslt30Settings settings_;
+
+static Xslt30Stylesheet *compile_only(const char *body, Xslt30Error *error)
 {
-    Xslt30Settings settings;
-    memset(&settings, 0, sizeof(settings));
-    settings.loader = load;
-    settings.static_params = params_;
-    settings.num_static_params = num_params_;
-    settings.packages = packages_;
-    settings.num_packages = num_packages_;
+    memset(&settings_, 0, sizeof(settings_));
+    settings_.loader = load;
+    settings_.static_params = params_;
+    settings_.num_static_params = num_params_;
+    settings_.packages = packages_;
+    settings_.num_packages = num_packages_;
     XmlDom *dom = parse(body, "file:///test/main");
     if (!dom) exit(2);
-    Xslt30Stylesheet *s = xml_xslt30_compile(dom, &settings, error);
+    Xslt30Stylesheet *s = xml_xslt30_compile(dom, &settings_, error);
     xml_dom_free(dom);
+    return s;
+}
+
+/** Forget the modules, packages and parameters of the case. */
+static void forget(void)
+{
     for (size_t i = 0; i < num_packages_; i++) xml_dom_free(packages_[i]);
     num_packages_ = 0;
     for (size_t i = 0; i < num_modules_; i++)
@@ -180,6 +188,12 @@ static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
         free((char*)params_[i].select);
     }
     num_modules_ = num_params_ = 0;
+}
+
+static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
+{
+    Xslt30Stylesheet *s = compile_only(body, error);
+    forget();
     return s;
 }
 
@@ -196,7 +210,7 @@ static char *run(const char *body, const char *source)
     size_t size = 0;
     FILE *f = open_memstream(&out, &size);
     Xslt30Error error;
-    Xslt30Stylesheet *s = compile(body, &error);
+    Xslt30Stylesheet *s = compile_only(body, &error);
     XmlDom *dom = source ? parse(source, "file:///test/source") : NULL;
     Xslt30Start start;
     memset(&start, 0, sizeof(start));
@@ -209,6 +223,7 @@ static char *run(const char *body, const char *source)
     start.on_message = on_message;
     start.user_data = f;
     start.assertions = true;
+    start.compile = &settings_;
     Xslt30Run *r = s ? xml_xslt30_run(s, &start, &error) : NULL;
     if (!r) write_error(f, &error);
     // The results of xsl:result-document come after the principal one, with their uri.
@@ -226,6 +241,7 @@ static char *run(const char *body, const char *source)
     }
     if (r) xml_xslt30_run_free(r);
     xml_xslt30_free(s);
+    forget();
     if (dom) xml_dom_free(dom);
     fclose(f);
     return out;

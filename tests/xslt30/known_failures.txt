@@ -117,7 +117,6 @@ regex-syntax regex-syntax-0102
 
 # The answer depends on the processor: the properties of the system, the types of XSD 1.1, xs:error.
 system-property system-property-012
-system-property system-property-014a
 type-available type-available-0151
 function function-1901
 
@@ -239,18 +238,6 @@ sf-snapshot sf-snapshot-0102
 si-try si-try-006
 sx-InstanceofExpr sx-instance-of-006
 sx-TreatExpr sx-treat-006
-
-# Not implemented yet: xsl:evaluate.
-current-output-uri current-output-uri-902
-system-property system-property-022
-try try-027
-collations collations-0128
-error error-0640i
-error error-0640j
-error error-0640n
-error error-3160a
-error error-3170a
-error error-3210a
 
 # The file would be read from the network.
 unparsed-text unparsed-text-2003

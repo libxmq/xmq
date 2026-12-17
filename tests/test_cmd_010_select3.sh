@@ -41,7 +41,14 @@ echo '<r xmlns:p="urn:p"/>' > $OUTPUT/ns.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml :select3 '//x' :to-xml
 
-check "not implemented yet" 1 'xmq: select3 does not implement the function fn:transform#1 yet' \
+check "not implemented yet" 1 'xmq: select3 does not implement the function fn:load-xquery-module#1 yet' \
+      $OUTPUT/doc.xml :select3 "load-xquery-module('urn:x')" :to-xml
+
+# fn:transform runs a stylesheet of a file, relative to the current directory.
+printf '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:param name="p"/><xsl:template match="/"><n p="{$p}"><xsl:value-of select="count(//*)"/></n></xsl:template></xsl:stylesheet>' > $OUTPUT/count.xslt
+check "transform" 0 '<n p="7">2</n>' \
+      $OUTPUT/doc.xml :select3 "transform(map{'stylesheet-location':'$OUTPUT/count.xslt','source-node':/,'stylesheet-params':map{QName('','p'):7}})?output" :to-xml
+check "transform without a stylesheet" 1 'XPath error : FOXT0002 fn:transform needs one of stylesheet-location, stylesheet-node, stylesheet-text and package-name' \
       $OUTPUT/doc.xml :select3 'transform(map{})' :to-xml
 
 check "a map in the result" 0 '{"a":[1,"x"],"b c":"1"}' \
@@ -109,8 +116,8 @@ unparsed-text, parse-xml, the uri functions, the environment variables and
 random-number-generator work; documents and texts are read from local files, the
 static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC
 and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no
-tailorings); transform and load-xquery-module give "select3 does not implement ...
-yet".
+tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which
+has no xslt30); load-xquery-module gives "select3 does not implement ... yet".
 Options:
   --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.
   --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.' :help select3

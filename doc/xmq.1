@@ -385,7 +385,8 @@ UCA 15.1 and all its parameters (strength, maxVariable, alternate, backwards, ca
 caseFirst, numeric, fallback), but no tailorings: every language collates like the root.
 The built-in functions have the signatures of F&O 3.1, which a function test such as
 \fBabs#1 instance of function(xs:integer) as xs:numeric?\fP compares. The functions
-transform and load-xquery-module are reported as not implemented. An xs:decimal or xs:integer has at
+transform runs a stylesheet of XSLT 3.0, load-xquery-module is reported as not implemented. An
+xs:decimal or xs:integer has at
 most 38 digits, years have at most nine
 digits and seconds at most nine fraction digits. The implicit timezone is the local
 timezone, set by the environment variable TZ.

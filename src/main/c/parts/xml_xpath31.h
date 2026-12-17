@@ -161,6 +161,9 @@ struct Xp3Names;
     expression uses the namespaces, the decimal formats, the base URI, the collations, the
     default element namespace, no_predeclared and the names. A context uses the resources, the documents and
     the collections. Only xp3_evaluate uses the variables and maps_as_elements. */
+struct Xp3Ctx;
+struct Xp3Value;
+
 typedef struct Xp3Settings
 {
     /** Prefixes that may be used in addition to the predeclared xml, xs, fn, math, map,
@@ -208,6 +211,12 @@ typedef struct Xp3Settings
     bool no_predeclared;
     /** The variables and functions of the host, NULL for none, not used by xp3_evaluate. */
     const struct Xp3Names *names;
+    /** fn:transform: run the transformation of the options (a map, item 0 of options) and return
+        the map of its results, made in c. The static base URI is that of the call. NULL and the
+        error when it fails. Without it fn:transform is the error FOXT0004. */
+    const struct Xp3Value *(*transform)(void *data, struct Xp3Ctx *c, const struct Xp3Value *options, const char *base_uri,
+                                        struct Xp3Error *error);
+    void *transform_data;
 } Xp3Settings;
 
 typedef struct Xp3Result Xp3Result;
@@ -379,6 +388,14 @@ const Xp3Value *xp3_map_entry(Xp3Ctx *c, const Xp3Value *key, const Xp3Value *va
 const Xp3Value *xp3_map_join(Xp3Ctx *c, const Xp3Value *v, Xp3Error *error);
 /** The number of entries of the map that is item i, or SIZE_MAX when it is not a map. */
 size_t xp3_value_map_size(const Xp3Value *v, size_t i);
+/** Call the function item f (item 0) with the arguments. Returns NULL and the error when it fails. */
+const Xp3Value *xp3_value_call(Xp3Ctx *c, const Xp3Value *f, const Xp3Value *const *args, size_t num_args, Xp3Error *error);
+/** The number of members of the array that is item i, or SIZE_MAX when it is not an array. */
+size_t xp3_value_array_size(const Xp3Value *v, size_t i);
+/** Member k (from 0) of the array that is item i. */
+const Xp3Value *xp3_value_array_member(Xp3Ctx *c, const Xp3Value *v, size_t i, size_t k, Xp3Error *error);
+/** The key and the value of entry k, in the order of the map, of the map that is item i. */
+bool xp3_value_map_entry(Xp3Ctx *c, const Xp3Value *v, size_t i, size_t k, const Xp3Value **key, const Xp3Value **value, Xp3Error *error);
 
 /** Numbers for the key values of xsl:for-each-group and xsl:key, 0 for the first one added. Two
     keys are the same when fn:deep-equal says so with the collation, an untyped value is a string. */
@@ -393,6 +410,10 @@ bool xp3_keys_find(Xp3Ctx *c, Xp3KeyTable *t, const Xp3Value *v, size_t first, s
 /** The compiled regular expression, which lives as long as the context. Returns NULL and the
     error FORX0001 for the flags or FORX0002 for the pattern. */
 struct Xp3Regex *xp3_ctx_regex(Xp3Ctx *c, const char *pattern, const char *flags, Xp3Error *error);
+
+/** Call fn(data) when the context is freed, before its memory is freed. The calls are made in
+    the reverse order. False when there is no memory. */
+bool xp3_ctx_on_free(Xp3Ctx *c, void (*fn)(void *data), void *data);
 
 /** The document that new nodes without a parent are made in, they live as long as the context
     when xp3_ctx_own has been called for them. */

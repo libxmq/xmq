@@ -179,6 +179,7 @@ do_part xml_xslt30_merge
 do_part xml_xslt30_accumulator
 do_part xml_xslt30_output
 do_part xml_xslt30_package
+do_part xml_xslt30_transform
 do_part xml_uri
 do_part xml_unicode
 do_part xml_regexp

@@ -417,7 +417,7 @@ typedef enum
     // Documents and the environment, xp3_eval_doc_function.
     XP3_FN_DOC, XP3_FN_DOC_AVAILABLE, XP3_FN_DOCUMENT_URI, XP3_FN_BASE_URI, XP3_FN_STATIC_BASE_URI,
     XP3_FN_RESOLVE_URI, XP3_FN_PARSE_XML, XP3_FN_PARSE_XML_FRAGMENT, XP3_FN_UNPARSED_TEXT,
-    XP3_FN_UNPARSED_TEXT_LINES, XP3_FN_UNPARSED_TEXT_AVAILABLE, XP3_FN_COLLECTION, XP3_FN_URI_COLLECTION,
+    XP3_FN_UNPARSED_TEXT_LINES, XP3_FN_UNPARSED_TEXT_AVAILABLE, XP3_FN_TRANSFORM, XP3_FN_COLLECTION, XP3_FN_URI_COLLECTION,
     XP3_FN_ENVIRONMENT_VARIABLE, XP3_FN_AVAILABLE_ENVIRONMENT_VARIABLES, XP3_FN_DEFAULT_LANGUAGE,
     XP3_FN_RANDOM_NUMBER_GENERATOR,
 } Xp3Function;
@@ -529,6 +529,9 @@ typedef struct Xp3Fn
     bool *bound;
     size_t num_args;
     uint64_t random_state; // XP3_FI_RANDOM: the state of the generator.
+    /** The host where it was made: its calls of host functions go there, also when another
+        context calls it, eg a function from the result of fn:transform. */
+    const struct Xp3Host *host;
     int level;
     struct Xp3Fn *copy;
 } Xp3Fn;
@@ -624,6 +627,8 @@ struct Xp3Ctx
     Xp3Arena lasting;   // The arena at level 0.
     Xp3Block *spare;    // A block for the arena of the next evaluation.
     const Xp3Host *host;
+    // What xp3_ctx_on_free asked to be done when the context is freed, the last one first.
+    struct Xp3OnFree *on_free;
     // The regular expressions compiled so far.
     struct Xp3CompiledRegex *regexes;
     size_t num_regexes, cap_regexes;
@@ -643,6 +648,9 @@ struct Xp3Ctx
     // The resources of json-doc, the documents that the evaluations read or made and the
     // parsed JSON texts, which are freed at the end of the evaluation that parsed them.
     const Xp3Resource *resources;
+    // fn:transform of the settings.
+    const Xp3Value *(*transform)(void *data, Xp3Ctx *c, const Xp3Value *options, const char *base_uri, Xp3Error *error);
+    void *transform_data;
     size_t num_resources;
     XmlDom **docs;
     size_t num_docs, cap_docs;
@@ -2389,7 +2397,7 @@ static const Xp3FunctionInfo xp3_fn_functions[] =
     { "timezone-from-time", "1", XP3_FN_TIMEZONE_FROM_TIME },
     { "tokenize", "123", XP3_FN_TOKENIZE },
     { "trace", "12", XP3_FN_TRACE },
-    { "transform", "1", XP3_FN_NONE },
+    { "transform", "1", XP3_FN_TRANSFORM },
     { "translate", "3", XP3_FN_TRANSLATE },
     { "true", "0", XP3_FN_TRUE },
     { "unordered", "1", XP3_FN_UNORDERED },
@@ -6123,6 +6131,7 @@ static Xp3Fn *xp3_new_fn(Xp3Ctx *c)
     Xp3Fn *fn = (Xp3Fn*)xp3_alloc(c, sizeof(Xp3Fn));
     fn->level = c->arena->level;
     fn->st = c->st;
+    fn->host = c->host;
     return fn;
 }
 
@@ -6547,7 +6556,9 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
     {
         Xp3Fn *fn = fi.v.fn;
         const Xp3Static *st_before = c->st;
+        const Xp3Host *host_before = c->host;
         c->st = fn->st;
+        if (fn->host) c->host = fn->host;
         c->collation = c->st->default_collation;
         switch (fn->kind)
         {
@@ -6599,6 +6610,7 @@ static Xp3Seq xp3_call_function(Xp3Ctx *c, Xp3Item fi, Xp3Seq *args, size_t n)
             break;
         }
         c->st = st_before;
+        c->host = host_before;
         c->collation = c->st->default_collation;
     }
     c->depth--;
@@ -9785,6 +9797,9 @@ extern char **environ;
 #define XP3_ENVIRON environ
 #endif
 
+XP3_OUTLINE static Xp3Seq xp3_from_host(Xp3Ctx *c, const Xp3Value *v, const Xp3Error *e);
+static Xp3Value *xp3_to_host(Xp3Ctx *c, Xp3Seq s);
+
 static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     char msg[300];
@@ -9900,6 +9915,19 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             else if (*s) s++;
         }
         return r;
+    }
+    case XP3_FN_TRANSFORM:
+    {
+        Xp3Seq options = xp3_eval(c, a->kids[0], f);
+        if (options.n != 1 || options.it[0].t != XP3_MAP) xp3_raise(c, "XPTY0004", "the options of fn:transform are not a map%s", "");
+        if (!c->transform) xp3_raise(c, "FOXT0004", "fn:transform is not available here%s", "");
+        Xp3Error *e = &c->host_error;
+        memset(e, 0, sizeof(*e));
+        // The transformation evaluates expressions in contexts of its own.
+        size_t depth = c->depth;
+        const Xp3Value *v = c->transform(c->transform_data, c, xp3_to_host(c, options), c->st->base_uri, e);
+        c->depth = depth;
+        return xp3_from_host(c, v, e);
     }
     case XP3_FN_COLLECTION:
     case XP3_FN_URI_COLLECTION:
@@ -10398,6 +10426,8 @@ struct Xp3Result
     size_t num_roots;
     XmlDom **docs;
     size_t num_docs;
+    // What the context was to do when it was freed: the result can have nodes of fn:transform.
+    struct Xp3OnFree *on_free;
 };
 
 /** The implicit timezone of the environment and the current dateTime. */
@@ -10710,6 +10740,7 @@ typedef struct
     Xp3Error *error;
     Xp3Arena *arena;
     const Xp3Static *st;
+    const Xp3Host *host;
     const Xp3Collation *collation;
     size_t depth;
     Xp3Seq *vars;
@@ -10727,6 +10758,7 @@ static void xp3_enter(Xp3Ctx *c, Xp3Entry *en, const Xp3Static *st, Xp3Error *er
     en->error = c->error;
     en->arena = c->arena;
     en->st = c->st;
+    en->host = c->host;
     en->collation = c->collation;
     en->depth = c->depth;
     en->vars = c->vars;
@@ -10786,6 +10818,7 @@ static void xp3_leave(Xp3Ctx *c, Xp3Entry *en)
     c->error = en->error;
     c->arena = en->arena;
     c->st = en->st;
+    c->host = en->host;
     c->collation = en->collation;
     c->depth = en->depth;
     c->vars = en->vars;
@@ -11031,6 +11064,8 @@ Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
     {
         c->resources = settings->resources;
         c->num_resources = settings->num_resources;
+        c->transform = settings->transform;
+        c->transform_data = settings->transform_data;
         c->documents = settings->documents;
         c->num_documents = settings->num_documents;
         c->collections = settings->collections;
@@ -11040,9 +11075,40 @@ Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
     return c;
 }
 
+typedef struct Xp3OnFree
+{
+    void (*fn)(void *data);
+    void *data;
+    struct Xp3OnFree *next;
+} Xp3OnFree;
+
+bool xp3_ctx_on_free(Xp3Ctx *c, void (*fn)(void *data), void *data)
+{
+    Xp3OnFree *f = (Xp3OnFree*)malloc(sizeof(Xp3OnFree));
+    if (!f) return false;
+    f->fn = fn;
+    f->data = data;
+    f->next = c->on_free;
+    c->on_free = f;
+    return true;
+}
+
+static void xp3_run_on_free(Xp3OnFree **list)
+{
+    while (*list)
+    {
+        Xp3OnFree *f = *list;
+        *list = f->next;
+        f->fn(f->data);
+        free(f);
+    }
+}
+
 void xp3_ctx_free(Xp3Ctx *c)
 {
     if (!c) return;
+    // Before the memory of the context, a value can still be used by them.
+    xp3_run_on_free(&c->on_free);
     while (c->arena != &c->lasting) xp3_scope_leave(c, NULL, NULL);
     xp3_free_regexes(c);
     xp3_free_constructed(c->roots, c->num_roots, c->constructed, c->docs, c->num_docs);
@@ -11804,6 +11870,72 @@ size_t xp3_value_map_size(const Xp3Value *v, size_t i)
     return v->s.it[i].t == XP3_MAP ? v->s.it[i].v.map->n : SIZE_MAX;
 }
 
+const Xp3Value *xp3_value_call(Xp3Ctx *c, const Xp3Value *f, const Xp3Value *const *args, size_t num_args, Xp3Error *error)
+{
+    // The call has the static context of the function, around it an empty one.
+    Xp3Static none;
+    memset(&none, 0, sizeof(none));
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, &none, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    if (f->s.n != 1) xp3_raise(c, "XPTY0004", "a call needs one function item, not %zu items", f->s.n);
+    Xp3Seq *a = (Xp3Seq*)xp3_alloc(c, (num_args ? num_args : 1) * sizeof(Xp3Seq));
+    for (size_t i = 0; i < num_args; i++)
+    {
+        a[i] = args[i]->s;
+        a[i].cap = a[i].n;
+    }
+    const Xp3Value *r = xp3_copy_value(c, en.temp.below, xp3_call_function(c, f->s.it[0], a, num_args));
+    xp3_leave(c, &en);
+    return r;
+}
+
+size_t xp3_value_array_size(const Xp3Value *v, size_t i)
+{
+    return v->s.it[i].t == XP3_ARRAY ? v->s.it[i].v.arr->n : SIZE_MAX;
+}
+
+const Xp3Value *xp3_value_array_member(Xp3Ctx *c, const Xp3Value *v, size_t i, size_t k, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return NULL;
+    }
+    const Xp3Value *r = xp3_copy_value(c, en.temp.below, v->s.it[i].v.arr->m[k]);
+    xp3_leave(c, &en);
+    return r;
+}
+
+bool xp3_value_map_entry(Xp3Ctx *c, const Xp3Value *v, size_t i, size_t k, const Xp3Value **key, const Xp3Value **value, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    Xp3Map *m = v->s.it[i].v.map;
+    Xp3MapEntry **es = xp3_map_entries(c, m);
+    *key = xp3_copy_value(c, en.temp.below, xp3_seq1(c, es[k]->key));
+    *value = xp3_copy_value(c, en.temp.below, es[k]->value);
+    xp3_leave(c, &en);
+    return true;
+}
+
 /* A table of key values. The keys are hashed so that those which are equal have the same hash. An
    xs:decimal that is compared with an xs:float is cast to it, so with a float among the keys all
    numbers are hashed as floats. */
@@ -12457,6 +12589,11 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
         const Xp3Value *v = ok ? xp3_run(c, exprs[num], &at, error) : NULL;
         if (v) result = xp3_make_result(c, v, settings->maps_as_elements, error);
     }
+    if (result)
+    {
+        result->on_free = c->on_free;
+        c->on_free = NULL;
+    }
     if (exprs) for (size_t i = 0; i <= num; i++) xp3_expr_free(exprs[i]);
     error->info = NULL;
     xp3_ctx_free(c);
@@ -12491,6 +12628,7 @@ void xp3_result_free(Xp3Result *r)
     for (size_t i = 0; i < r->size; i++) free(r->items[i].string);
     free(r->items);
     xp3_free_constructed(r->roots, r->num_roots, r->constructed, r->docs, r->num_docs);
+    xp3_run_on_free(&r->on_free);
     free(r);
 }
 

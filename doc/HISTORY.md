@@ -564,3 +564,8 @@ package, include/import href and in doc()/document(), in C and Java (1.0). The X
 
 `xmq :ixml:data/csv data.csv` is `xmq :parse --ixml=ixml:data/csv data.csv`, with the parse options. The old first
 argument `ixml:NAME` is an error that names the new form (D140).
+
+## 2026-12-17: xsl:evaluate and fn:transform
+
+`xsl:evaluate` compiles its target expression at run time, with `with-params`, `context-item` and `namespace-context`.
+`fn:transform` runs a stylesheet or a package from a stylesheet, from a static expression or from `:select3` (C only).

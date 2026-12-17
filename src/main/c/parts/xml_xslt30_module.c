@@ -675,7 +675,7 @@ static const struct { const char *name, *value; } x30_properties[] =
     { "supports-backwards-compatibility", "no" },
     { "supports-namespace-axis", "no" },
     { "supports-streaming", "no" },
-    { "supports-dynamic-evaluation", "no" },
+    { "supports-dynamic-evaluation", "yes" },
     { "supports-higher-order-functions", "yes" },
     { "xpath-version", "3.1" },
     { "xsd-version", "1.0" },
@@ -920,6 +920,31 @@ static const Xp3HostFunction *x30_find_at_run_time(void *data, const char *uri, 
     {
         if (f->kind != XSLT30_C_FUNCTION || f->package != package || f->overridden || f->arity != arity) continue;
         if (xml_xslt30_same_name(f->name, name)) return f->visibility != XSLT30_VIS_ABSTRACT ? &f->function : NULL;
+    }
+    return NULL;
+}
+
+const Xp3HostFunction *xml_xslt30_evaluate_function(const Xslt30Package *package, const char *uri, const char *local, size_t arity, bool compiling)
+{
+    // The functions of XSLT, eg current() and document(), are not there: a call of one is a static
+    // error, and fn:function-lookup gives a function that fails.
+    static const Xp3HostFunction unavailable = { XSLT30_UNAVAILABLE_FUNCTION, NULL, NULL };
+    if (!uri) return NULL;
+    if (!strcmp(uri, X30_FN_NS))
+    {
+        if (compiling) return NULL;
+        for (size_t i = 0; i < X30_NUM_FUNCTIONS; i++)
+        {
+            if (x30_functions[i].arity == arity && !strcmp(x30_functions[i].name, local)) return &unavailable;
+        }
+        return NULL;
+    }
+    Xslt30Name name = { uri, local };
+    for (const Xslt30Component *f = package->s->first; f; f = f->next)
+    {
+        if (f->kind != XSLT30_C_FUNCTION || f->package != package || f->overridden || f->arity != arity) continue;
+        if (!xml_xslt30_same_name(f->name, name)) continue;
+        return f->visibility == XSLT30_VIS_PUBLIC || f->visibility == XSLT30_VIS_FINAL ? &f->function : NULL;
     }
     return NULL;
 }
@@ -1229,7 +1254,8 @@ static void x30_static_declaration(Xslt30Compiler *c, Xslt30Declaration *d)
 
     const Xslt30StaticParam *param = is_param ? x30_find_param(c, v->name) : NULL;
     const Xp3Value *value;
-    if (param) value = x30_run_static(c, node, st, xml_xslt30_expr(c, node, st, param->select, false));
+    if (param && param->value) value = param->value;
+    else if (param) value = x30_run_static(c, node, st, xml_xslt30_expr(c, node, st, param->select, false));
     else if (is_required) xml_xslt30_raise(c, node, "XTDE0050", "the static parameter $%s must have a value", name);
     else if (select) value = x30_run_static(c, node, st, xml_xslt30_expr(c, node, st, select, false));
     else
@@ -1318,6 +1344,13 @@ static char *x30_read_file(const char *file, size_t *len)
 
 /** Read a local file, xml or xmq. A file that begins with < is xml, also when its outermost
     element is html. */
+static XmlDom *x30_load_file(const char *uri, char *message, size_t size);
+
+XmlDom *xml_xslt30_load_file(const char *uri, char *message, size_t size)
+{
+    return x30_load_file(uri, message, size);
+}
+
 static XmlDom *x30_load_file(const char *uri, char *message, size_t size)
 {
     snprintf(message, size, "it is not a file");

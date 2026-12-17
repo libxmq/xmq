@@ -1737,12 +1737,21 @@ Xslt30Stylesheet *xml_xslt30_compile(XmlDom *dom, const Xslt30Settings *settings
     if (setjmp(c->jump) == 0)
     {
         xml_xslt30_set_names(c);
-        s->ctx = xp3_ctx_new(c->plain, &c->host);
+        // fn:transform in a static expression compiles with the same settings.
+        Xslt30Transformer *transformer = (Xslt30Transformer*)xml_xslt30_alloc(c, sizeof(Xslt30Transformer));
+        transformer->settings = settings;
+        transformer->start = NULL;
+        Xp3Settings with = *c->plain;
+        with.transform = xml_xslt30_fn_transform;
+        with.transform_data = transformer;
+        s->ctx = xp3_ctx_new(&with, &c->host);
         if (!s->ctx) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
         xml_xslt30_read_modules(c, dom);
         x30_compile_all(c);
         // The user data of the nodes is only for the compiler, and the callbacks too.
         xml_xslt30_finish_names(c);
+        // The settings of the caller are not kept after the compile.
+        transformer->settings = NULL;
         free(c);
         return s;
     }

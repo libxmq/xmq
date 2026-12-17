@@ -1083,8 +1083,8 @@ make test_excluded    # ERR: excluded build no_html (c) does not build, the same
 The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
 W3C suite are in `tests/xslt30/known_failures.txt`.
 
-- Instructions and functions that are not written give "not implemented": `xsl:evaluate`, `unparsed-entity-uri()` and
-  the namespace axis.
+- Instructions and functions that are not written give "not implemented": `unparsed-entity-uri()` and the namespace
+  axis.
 - `xsl:use-package` takes the highest version that matches among the packages given (`--package`, or
   `XMQXsltSettings.packages`); nothing else is searched. The W3C cases that ask for the lowest version are skipped.
 - `document('b.xml#id')` with a fragment identifier is the error FODC0005, it should give the element with the id. The
@@ -1104,6 +1104,13 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - `xsl:merge-key` and `xsl:sort` do not know the order of a language (`lang="sv"`), only that of the collation.
 - The nodes of temporary trees are freed when the transform ends, not before.
 - `xmqj` refuses stylesheets of version 2.0 and later. `tests/test_cj.sh` skips them.
+- `fn:transform` in `:transform` or the C API cannot find a package by `package-name`: the packages of
+  `--package` and `XMQXsltSettings.packages` are only kept during the compile. In `:select3` there are no packages
+  at all. Repro, with `p.xslq` a package named `urn:p`:
+  `xmq in.xml :transform --package=p.xslq t.xslq` where `t.xslq` calls `transform(map{'package-name':'urn:p'})`,
+  which is FOXT0002 "there is no package urn:p".
+- `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
+  the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
 
 ## A transform that fails has the exit code 0
 

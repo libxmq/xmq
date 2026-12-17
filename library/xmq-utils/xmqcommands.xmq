@@ -354,8 +354,8 @@ commands {
                   random-number-generator work; documents and texts are read from local files, the
                   static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC
                   and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no
-                  tailorings); transform and load-xquery-module give "select3 does not implement ...
-                  yet".'''
+                  tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which
+                  has no xslt30); load-xquery-module gives "select3 does not implement ... yet".'''
         argument(name=xpath type=xpath)
         option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')
         option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')

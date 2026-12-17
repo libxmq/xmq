@@ -7,10 +7,6 @@ fn-function-lookup fn-function-lookup-761
 fn-function-lookup fn-function-lookup-762
 fn-function-lookup fn-function-lookup-764
 
-# Functions not implemented yet: fn:transform.
-fn-function-lookup fn-function-lookup-765
-fn-function-lookup fn-function-lookup-766b
-
 # An xs:decimal of select3 has at most 38 digits (decision D80), the literal of 49 digits is rounded.
 fn-format-number numberformat63
 
