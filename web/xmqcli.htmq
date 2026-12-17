@@ -140,7 +140,19 @@ html(lang = en)
                                                    xmq todos.json :transform todos.xslq :to-html > list.html
 
                                                    # Apply an xslq transform to generate plain text, ie keep only the text nodes.
-                                                   xmq todos.json :transform todosframed.xslq :to-text > list.txt'''
+                                                   xmq todos.json :transform todosframed.xslq :to-text > list.txt
+
+                                                   # Keep parsed documents by name with --as=NAME and refer to them with xmq:NAME: as the
+                                                   # stylesheet, as a package, in xsl:include/xsl:import and in doc()/document().
+                                                   # Here main.xslq has xsl:include(href=xmq:common) and reads doc('xmq:cities').
+                                                   xmq :parse common.xslq --as=common :parse cities.xml --as=cities :parse people.xml :transform main.xslq :to-xml
+
+                                                   # XSLT 3.0 packages (xml, xmq or json) and the stylesheet itself can be named documents too.
+                                                   xmq :parse greet.xml --as=greet :parse format.json --as=format :parse main.xslq --as=main \
+                                                       :parse people.csv --ixml=ixml:data/csv :transform --package=xmq:greet --package=xmq:format xmq:main :to-xml
+
+                                                   # :use NAME makes a named document the current one again, the commands after it change it.
+                                                   xmq :parse cities.xml --as=cities :parse people.xml :use cities :delete '//city[2]' :to-xmq'''
                             } }
                         }
                     }
