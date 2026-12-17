@@ -20,7 +20,7 @@
 //     comments of a token with text, eg a name, are after its element. A jsdoc (/** ... */)
 //     stays a jsdoc element, eg the first child of the function it documents.
 //
-//   xmq ixml:lang/typescript foo.ts           (uses this cleanup automatically)
+//   xmq :ixml:lang/typescript foo.ts           (uses this cleanup automatically)
 //   xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq
 
 xsl:stylesheet(version   = 1.0

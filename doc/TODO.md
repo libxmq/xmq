@@ -463,7 +463,7 @@ without ambiguity. Not done yet:
 
 - **Slow on large inputs:** `<vector>` (26k lines) takes 100 s and `<string>` (32k lines)
   120 s, the time grows faster than the size (`<utility>`, 6.7k lines, 21 s). Try
-  `echo '#include <string>' | g++ -std=c++20 -E -x c++ - > s.ii; time xmq ixml:lang/c++ s.ii`.
+  `echo '#include <string>' | g++ -std=c++20 -E -x c++ - > s.ii; time xmq :ixml:lang/c++ s.ii`.
 - **Other headers are not tested,** eg `<map>`, `<memory>`, `<iostream>`, `<algorithm>`.
 - **Literals:** raw strings work only without a delimiter, `R"(...)"` but not
   `R"x(...)x"`, since the end must repeat the delimiter. User defined literals work for
@@ -481,7 +481,7 @@ without ambiguity. Not done yet:
   string, which goes wrong when the raw string contains a quote. Lower case type names
   (`std::string`) are names, since the grammar cannot know they are types.
 - **c-hilit does not accept line markers** of the preprocessor output, eg `# 0 "foo.c"`
-  (`xmq ixml:lang/c-hilit` on any `gcc -E` output fails at 1:3); c++-hilit accepts them.
+  (`xmq :ixml:lang/c-hilit` on any `gcc -E` output fails at 1:3); c++-hilit accepts them.
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
 
@@ -501,7 +501,7 @@ The lang/*-hilit grammars find tokens, they are not exact parsers of their langu
   part that is not a rule an error up to the next dot, so `a = 'b` swallows the next rule:
 
 ```sh
-printf "foo = 'ab\nc = d.\n" > g.ixml; xmq ixml:lang/ixml-hilit g.ixml
+printf "foo = 'ab\nc = d.\n" > g.ixml; xmq :ixml:lang/ixml-hilit g.ixml
 ```
 
 - **A reserved word at the very end of the input** is ambiguous in c-, c++-, java- and
@@ -538,7 +538,7 @@ the rule, but the reader of the xml form (`ixml.c`) ignores them, so the parse i
 
 ```
 echo 's = r. r =* a | b. a = "x". b = "x".' > g.ixml; printf x > x.txt
-xmq ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
+xmq :ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
 xmq g.ixml x.txt; xmq --ixml=g.xml x.txt
 ```
 
@@ -663,7 +663,7 @@ Other limitations of the windows builds:
 
 ## Windows: download the library without curl.exe
 
-The grammar library (`xmq ixml:data/csv ...`, `check-library`, the library refresh) is
+The grammar library (`xmq :ixml:data/csv ...`, `check-library`, the library refresh) is
 downloaded by `curl_fetch` in `src/main/c/xmq-cli.c`, which runs
 `curl -s --fail [-R] --create-dirs -o "file" "url"` with `system`. On windows this needs
 `curl.exe` on the path, which windows 10 (1803) and later has, but older windows and wine
@@ -718,7 +718,7 @@ With `--ixml-recover` a parse that recovered with `%error` gets `ixml:state=reco
 root, and `--unwrap` refuses a root with attributes, so the block is kept as plain text:
 
     printf '```xmq\na { b = 1\n```\n' > u.md
-    xmq ixml:lang/markdown u.md :parse --ixml=ixml:lang/xmq-hilit --ixml-recover \
+    xmq :ixml:lang/markdown u.md :parse --ixml=ixml:lang/xmq-hilit --ixml-recover \
         --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
     # xmq: :parse --select kept code: --unwrap would lose the attributes of the generated root
 

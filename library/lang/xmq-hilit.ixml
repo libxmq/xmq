@@ -32,8 +32,8 @@
   that the prefix is bound to. An embedded xml fragment is a value. Render it with
   lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text }
 
 xmq = ws, (-node, ws)*.
 

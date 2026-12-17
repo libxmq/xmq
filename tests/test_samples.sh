@@ -12,7 +12,7 @@ fi
 
 mkdir -p $OUTPUT/samples_output
 
-$PROG ixml:data/csv tests/samples/plumbing_products.csv :xsl:data/table-to-web :to-html > $OUTPUT/samples_output/plumbing_products.html
+$PROG :ixml:data/csv tests/samples/plumbing_products.csv :xsl:data/table-to-web :to-html > $OUTPUT/samples_output/plumbing_products.html
 
 COUNT=$($PROG $OUTPUT/samples_output/plumbing_products.html :select 'count(//td)' :to-text)
 

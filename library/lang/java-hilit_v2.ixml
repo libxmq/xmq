@@ -28,8 +28,8 @@
   The element names are the shared ones of the highlighting grammars, so
   render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-html :to-html > Foo.html
-    xmq ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-html :to-html > Foo.html
+    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text }
 
 java = item*.
 

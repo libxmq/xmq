@@ -54,7 +54,7 @@ html(lang = en)
                         a(href = library.html) = 'library'
                         ' of ixml grammars, for csv, configuration files, programming languages and '
                         'more, and of the xslq transforms that clean up their trees. Use one with eg '
-                        code = 'xmq ixml:data/csv data.csv'
+                        code = 'xmq :ixml:data/csv data.csv'
                         '.'
                     }
                     div(class = buttons)
@@ -700,7 +700,7 @@ html(lang = en)
                     pre(class = cook) = '''xmq time.ixml time.txt
                                            xmq time.ixml time.txt :to-xml
                                            xmq time.ixml time.txt :to-json
-                                           xmq ixml:data/csv data.csv :to-json'''
+                                           xmq :ixml:data/csv data.csv :to-json'''
                     p {
                         code = 'ixml:data/csv'
                         ' is a grammar from the '

@@ -559,3 +559,8 @@ The packages are given with `:transform --package=FILE|DIR` (xml, xmq or json), 
 
 `:parse FILE --as=NAME` keeps a document, `:use NAME` makes it current, and `xmq:NAME` refers to it as stylesheet,
 package, include/import href and in doc()/document(), in C and Java (1.0). The XSLT 3.0 loader also serves doc().
+
+## 2026-12-17: library grammars are a command
+
+`xmq :ixml:data/csv data.csv` is `xmq :parse --ixml=ixml:data/csv data.csv`, with the parse options. The old first
+argument `ixml:NAME` is an error that names the new form (D140).

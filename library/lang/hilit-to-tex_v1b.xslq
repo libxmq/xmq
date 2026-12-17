@@ -1,7 +1,7 @@
 // v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
+//   xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
 //   pdflatex foo.tex
 //
 // The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.

@@ -95,7 +95,7 @@ commands {
                   A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the
                   latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.
                   A published version only changes in its comments, for example:
-                    xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text
+                    xmq :ixml:data/csv data.csv :xsl:work/report_v2 :to-text
                   uses the latest csv grammar and the latest version 2 of the report.'''
     }
     command(name=describe-library category=library input=none help='Describe a grammar or transform of the library.') {
@@ -125,6 +125,14 @@ commands {
                   doc(). A name starts with a letter, followed by letters, digits, - and _.
                   Example: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml
                                :transform xmq:main'''
+        argument(name=file type=file optional=true)
+    }
+    command(name=ixml category=parse resource=required help='Parse with a grammar of the library, eg :ixml:data/csv data.csv.') {
+        text = '''Parse the file, stdin (-) or the content with the ixml grammar NAME of the library, the
+                  same as :parse --ixml=ixml:NAME. It takes the options of :parse, eg --as=NAME or
+                  --lines, and the cleanup transform of the grammar in the library is applied after it,
+                  like for --ixml=ixml:NAME.
+                  Example: xmq :ixml:data/csv data.csv :to-json'''
         argument(name=file type=file optional=true)
     }
     command(name=use category=parse help='Make the document that was parsed with --as=NAME the current one.') {

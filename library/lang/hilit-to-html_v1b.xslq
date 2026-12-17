@@ -1,8 +1,8 @@
 // v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
-//   xmq ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
+//   xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+//   xmq :ixml:lang/markdown faq.md :parse --ixml=ixml:lang/xmq-hilit
 //       --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
 //       :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html
 //

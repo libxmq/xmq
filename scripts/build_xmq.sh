@@ -3,7 +3,7 @@
 #
 # Installed as build/xmq by make release, debug and asan. It runs the most recently
 # built xmq (build/<host>/release, debug or asan) with the library of this source
-# tree, so that eg build/xmq ixml:data/csv foo.csv uses library/data/csv.ixml of the
+# tree, so that eg build/xmq :ixml:data/csv foo.csv uses library/data/csv.ixml of the
 # source and not a downloaded or installed one.
 #
 #   XMQ_LIBRARY      <source>/library, used before ~/.local/share/xmq/library

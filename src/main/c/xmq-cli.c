@@ -2768,7 +2768,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "                :add-root Course \\\n"
            "                :transform --stringparam=title=Welcome cols.xslq :to-text\n"
            "  xmq work.xml :validate --silent work.xsd :no-output\n"
-           "  xmq ixml:data/csv data.csv :xsl:data/table-to-web :browse\n"
+           "  xmq :ixml:data/csv data.csv :xsl:data/table-to-web :browse\n"
         );
 
     exit(0);
@@ -7120,7 +7120,7 @@ static const XMQCliOptionDef *cli_find_option(const XMQCliOptionDef *opts, size_
 static bool cli_is_grammar(const char *s)
 {
     size_t len = strlen(s);
-    return is_ixml_cmd(s) != NULL || (len > 5 && !strcmp(s + len - 5, ".ixml"));
+    return len > 5 && !strcmp(s + len - 5, ".ixml");
 }
 
 // A hint when an argument is the name of a command, ie the old syntax without colon.
@@ -7255,13 +7255,22 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
     else
     {
         // The input file, or a grammar and the input file. With content (-i) only a grammar.
+        // A library grammar is the command :ixml:NAME (D140), not an argument.
+        for (size_t i = 0; i < num_args; i++)
+        {
+            if (is_ixml_cmd(args[i].value))
+            {
+                fprintf(stderr, "xmq: a library grammar is a command, write :%s instead of %s\n", args[i].value, args[i].value);
+                goto fail;
+            }
+        }
         size_t max = has_content ? 1 : 2;
         if (num_args > max || (num_args == max && !cli_is_grammar(args[0].value)))
         {
             // The hint is for the first argument that is a command name.
             for (size_t i = 0; i < num_args && !hint[0]; i++) cli_colon_hint(args[i].value, hint, sizeof(hint));
             if (num_args > max) fprintf(stderr, "xmq: too many input files: %s%s\n", args[max].value, hint);
-            else fprintf(stderr, "xmq: %s is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given%s\n",
+            else fprintf(stderr, "xmq: %s is not an ixml grammar (.ixml), only one input file can be given%s\n",
                          args[0].value, hint);
             goto fail;
         }
@@ -7311,6 +7320,17 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             fprintf(stderr, "xmq: :%s tokenizes the first input, it cannot come after a second :parse\n", def->name);
             goto fail;
         }
+        // :ixml:NAME is :parse --ixml=ixml:NAME (D140).
+        const char *library_grammar = NULL;
+        if (!strcmp(def->name, "ixml"))
+        {
+            size_t len = strlen(resource) + 6;
+            char *g = (char*)malloc(len);
+            snprintf(g, len, "ixml:%s", resource);
+            library_grammar = cli_keep(g);
+            def = cli_command_def("parse");
+            resource = NULL;
+        }
         bool is_parse = !strcmp(def->name, "parse");
         // The options of :parse are the parse options.
         const XMQCliOptionDef *options = is_parse ? xmq_cli_parse_options : def->options;
@@ -7318,6 +7338,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         bool later_parse = cli_category_is(def, "parse") && plan->num_cmds > 0;
         CliCmd *c = cli_add_cmd(plan, plan->num_cmds, def->name, def);
         c->resource = resource;
+        if (library_grammar) cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, false, "ixml", library_grammar);
         size_t nargs = 0;
         size_t num_content = 0;
         CliSelectOptions sel = {};
@@ -7356,6 +7377,11 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
                 goto fail;
             }
             if (!cli_check_value(o, shown, value)) goto fail;
+            if (library_grammar && !strcmp(o->name, "ixml"))
+            {
+                fprintf(stderr, "xmq: :%s already gives the grammar, it takes no %s\n", library_grammar, shown);
+                goto fail;
+            }
             if (is_parse && !strcmp(o->name, "content")) num_content++;
             if (is_parse && cli_is_select_option(o->name))
             {

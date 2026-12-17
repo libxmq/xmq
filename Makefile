@@ -312,7 +312,7 @@ asan:
 endif
 
 # build/xmq runs the latest built xmq (release, debug or asan) with the library of the
-# source tree, eg build/xmq ixml:data/csv foo.csv, see scripts/build_xmq.sh.
+# source tree, eg build/xmq :ixml:data/csv foo.csv, see scripts/build_xmq.sh.
 build/xmq: scripts/build_xmq.sh
 	@mkdir -p build
 	@cp scripts/build_xmq.sh build/xmq

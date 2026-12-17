@@ -113,7 +113,7 @@ like any other xml, xmq or json document. For example, make the xml form of a
 grammar and use it:
 .br
 .RS
-\fBxmq ixml:core/ixml mygrammar.ixml :to-xml > mygrammar.xml\fP
+\fBxmq :ixml:core/ixml mygrammar.ixml :to-xml > mygrammar.xml\fP
 .br
 \fBxmq input.txt \-\-ixml=mygrammar.xml :to-json\fP
 .RE
@@ -510,6 +510,15 @@ given once, and \fB\-\-as\fP cannot be used with \fB\-\-lines\fP.  For example
 where main.xslq has xsl:include(href=xmq:common).
 
 .TP
+.BR ":ixml:NAME" " [options] file|\-|\-\-content=TEXT"
+Parse with the ixml grammar NAME of the library, the same as
+\fB:parse \-\-ixml=ixml:NAME\fP: it takes the options of \fB:parse\fP, eg
+\fB\-\-as=NAME\fP or \fB\-\-lines\fP, and the cleanup transform of the grammar
+in the library is applied after it.  For example
+\fBxmq :ixml:data/csv data.csv :to-json\fP.  The library grammar is a
+command, \fBxmq ixml:data/csv data.csv\fP is an error.
+
+.TP
 .BR ":use" " NAME"
 Make the document that was parsed with \fB\-\-as=NAME\fP the current
 document.  The commands after it change that document.
@@ -699,7 +708,7 @@ the latest version, \fBixml:data/csv_v2\fP the latest 2.x and
 script can lock a major version:
 
 .nf
-    xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text > report.txt
+    xmq :ixml:data/csv data.csv :xsl:work/report_v2 :to-text > report.txt
 .fi
 
 .TP
@@ -1035,7 +1044,7 @@ Use an invisible xml grammar:
 .RS
 .nf
 $ xmq input.txt \-\-ixml=mygrammar.ixml :to-json
-$ xmq ixml:data/csv input.csv :xsl:data/table-to-web :br
+$ xmq :ixml:data/csv input.csv :xsl:data/table-to-web :br
 $ xmq input.txt \-\-ixml=mygrammar.xml :to-json
 .fi
 .RE

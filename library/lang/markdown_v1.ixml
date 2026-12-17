@@ -1,8 +1,8 @@
 { v1a Parse markdown, a subset of CommonMark, into html elements.
   by Fredrik Öhrström spdx: MIT
 
-  xmq ixml:lang/markdown README.md :to-html                                the html, a div
-  xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+  xmq :ixml:lang/markdown README.md :to-html                                the html, a div
+  xmq :ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
 
   The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
   p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and

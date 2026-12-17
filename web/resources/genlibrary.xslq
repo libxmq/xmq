@@ -1,6 +1,6 @@
 // Generate library.html from the library index library/index.xmq, see scripts/build_web.sh
 // One row per name, where name.ixml and name.xslq are grouped together, since
-// xmq ixml:name input parses with name.ixml and then applies name.xslq.
+// xmq :ixml:name input parses with name.ixml and then applies name.xslq.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
 {
@@ -52,7 +52,7 @@ xsl:stylesheet(version   = 1.0
                                 '.'
                             }
                             p(class = cmd) {
-                                span(class = code) = 'xmq ixml:data/csv table.csv :to-json'
+                                span(class = code) = 'xmq :ixml:data/csv table.csv :to-json'
                             }
                             p(class = cmd) {
                                 span(class = code) = 'xmq :list-library'

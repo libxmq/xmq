@@ -32,8 +32,8 @@
   are those of c-hilit, the shared ones of the highlighting grammars, so
   render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text }
 
 cpp = item*.
 

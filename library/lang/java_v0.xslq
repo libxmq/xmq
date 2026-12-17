@@ -20,7 +20,7 @@
 //     the comments of a token with text, eg a name, are after its element. A javadoc
 //     (/** ... */) stays a javadoc element, eg the first child of the method it documents.
 //
-//   xmq ixml:lang/java Foo.java           (uses this cleanup automatically)
+//   xmq :ixml:lang/java Foo.java           (uses this cleanup automatically)
 //   xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq
 
 xsl:stylesheet(version   = 1.0

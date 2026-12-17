@@ -22,7 +22,7 @@
 
    This is an XSLT 3.0 stylesheet, the names are in an accumulator.
 
-     xmq ixml:lang/c foo.i           (uses this cleanup automatically)
+     xmq :ixml:lang/c foo.i           (uses this cleanup automatically)
      xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq */
 xsl:stylesheet(version   = 3.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform

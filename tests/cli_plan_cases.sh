@@ -2,7 +2,7 @@
 # Print the actual values for new cases with: tests/test_cli_plan.sh "" "" --print
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = pom.xml\n    }\n    command(name = select)\n    {\n        arg = \'//a\'\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = print)\n}\nrc=0' pom.xml :select //a :to-json -p
 plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = trim\n               value = none)\n        option(name  = ixml\n               value = foo.ixml)\n        arg = foo.input\n    }\n    command(name = select)\n    {\n        arg = \'//a\'\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = print)\n}\nrc=0' --trim=none foo.ixml foo.input :select //a :to-json -p
-plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = data.csv\n    }\n    command(name     = xsl\n            resource = data/table-to-web)\n    command(name = to-html)\n    command(name = print)\n}\nrc=0' ixml:data/csv data.csv :xsl:data/table-to-web :to-html
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = data.csv\n    }\n    command(name     = xsl\n            resource = data/table-to-web)\n    command(name = to-html)\n    command(name = print)\n}\nrc=0' :ixml:data/csv data.csv :xsl:data/table-to-web :to-html
 plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = a=2)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -i a=2
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = -\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -
 plan $'xmq {\n    command(name = parse)\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0'
@@ -32,7 +32,7 @@ plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n 
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = select3)\n    {\n        arg = $v\n        option(name  = param\n               value = v=1)\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :select3 \$v --param=v=1
 plan $'xmq {\n    option(name = check-cli)\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-xml)\n    command(name = print)\n}\nrc=0' --check-cli data.xml :to-xml
 plan $'xmq: too many input files: //a, a command starts with a colon, eg :select\nrc=1' data.xml select //a
-plan $'xmq: data.xml is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given, a command starts with a colon, eg :to-json\nrc=1' data.xml to-json
+plan $'xmq: data.xml is not an ixml grammar (.ixml), only one input file can be given, a command starts with a colon, eg :to-json\nrc=1' data.xml to-json
 plan $'xmq: too many input files: c\nrc=1' a b c
 plan $'xmq: too many input files: c\nrc=1' a.ixml b c
 plan $'xmq: unknown command :selec\nrc=1' data.xml :selec //a
@@ -63,7 +63,7 @@ plan $'xmq {\n    command(name = parse)\n    {\n        arg = -\n    }\n    comm
 plan $'xmq {\n    command(name = parse)\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :parse
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = a.xml\n    }\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = g.ixml)\n        arg = b.txt\n    }\n    command(name = to-json)\n    command(name = print)\n}\nrc=0' a.xml :parse --ixml=g.ixml b.txt :to-json
 plan $'xmq {\n    command(name = parse)\n    {\n        option(name = lines)\n        arg = a.xmq\n    }\n    command(name = parse)\n    {\n        arg = b.xmq\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' --lines a.xmq :parse b.xmq
-plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = a.csv\n    }\n    command(name = parse)\n    {\n        arg = b.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' ixml:data/csv a.csv :parse b.xml
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        arg = a.csv\n    }\n    command(name = parse)\n    {\n        arg = b.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :ixml:data/csv a.csv :parse b.xml
 plan $'xmq: --trim=none must come after :parse\nrc=1' --trim=none :parse a.xml
 plan $'xmq: --lines can only be given to the first parse\nrc=1' a.xml :parse --lines b.xml
 plan $'xmq: too many arguments for :parse: b.xml\nrc=1' :parse a.xml b.xml
@@ -78,3 +78,8 @@ plan $'xmq: --trim=none cannot be used with :commands\nrc=1' --trim=none :comman
 plan $'xmq {\n    command(name = complete)\n    {\n        option(name  = line\n               value = \'xmq :to\')\n        option(name  = point\n               value = 10)\n    }\n}\nrc=0' :complete --line=xmq\ :to --point=10
 plan $'xmq: :complete reads no input\nrc=1' a.xml :complete --line=x
 plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = content\n               value = a=1)\n    }\n    command(name = parse)\n    {\n        arg = b.xml\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -i a=1 :parse b.xml
+# A library grammar is the command :ixml:NAME (D140), the old first argument is an error.
+plan $'xmq: a library grammar is a command, write :ixml:data/csv instead of ixml:data/csv\nrc=1' ixml:data/csv data.csv
+plan $'xmq: a library grammar is a command, write :ixml:data/csv instead of ixml:data/csv\nrc=1' ixml:data/csv
+plan $'xmq: :ixml:data/csv already gives the grammar, it takes no --ixml=g.ixml\nrc=1' :ixml:data/csv --ixml=g.ixml data.csv
+plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        option(name  = as\n               value = t)\n        arg = a.csv\n    }\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/tsv)\n        arg = b.tsv\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :ixml:data/csv --as=t a.csv :ixml:data/tsv b.tsv

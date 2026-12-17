@@ -131,7 +131,7 @@ grep -q 'is not the one in the library index' "$OUTPUT/badsha.err" || fail "no m
 
 # The refreshed files are used for ixml: names before the installed library.
 printf 'a,b\n1,2\n' > "$OUTPUT/in.csv"
-"$PROG" --verbose ixml:data/csv "$OUTPUT/in.csv" :to-xmq 2>&1 > /dev/null | grep -q "$CACHE/data/csv.ixml" || fail "ixml:data/csv does not use the refreshed file"
+"$PROG" --verbose :ixml:data/csv "$OUTPUT/in.csv" :to-xmq 2>&1 > /dev/null | grep -q "$CACHE/data/csv.ixml" || fail "ixml:data/csv does not use the refreshed file"
 
 # The versions of a grammar and its description, with the date of the index.
 "$PROG" :list-library > "$OUTPUT/list.txt" || fail "list-library failed"
@@ -148,6 +148,6 @@ grep -q '^Versions of ixml:data/csv: v1ab$' "$OUTPUT/describe.txt" || fail "desc
 "$PROG" :describe-library ixml:data/nothing > /dev/null 2>&1 && fail "describe-library of a missing name exits 0"
 
 # A major version name is used like any library name.
-"$PROG" ixml:data/csv_v1 "$OUTPUT/in.csv" :to-xmq | grep -q 'td = 1' || fail "ixml:data/csv_v1 does not parse"
+"$PROG" :ixml:data/csv_v1 "$OUTPUT/in.csv" :to-xmq | grep -q 'td = 1' || fail "ixml:data/csv_v1 does not parse"
 
 echo "OK: library refresh"

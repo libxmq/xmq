@@ -26,8 +26,8 @@
   rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
   %error. Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
-    xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
+    xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text }
 
 ixml = s, prolog?, (-rule, s | -bad, s)*, -tail?.
 

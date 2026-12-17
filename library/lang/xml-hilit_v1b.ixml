@@ -27,8 +27,8 @@
   than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
   doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
 
 xml = item*.
 

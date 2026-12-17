@@ -105,6 +105,9 @@ static const XMQCliArgumentDef xmq_cli_args_describe_library[] = {
 static const XMQCliArgumentDef xmq_cli_args_parse[] = {
     { "file", "file", true },
 };
+static const XMQCliArgumentDef xmq_cli_args_ixml[] = {
+    { "file", "file", true },
+};
 static const XMQCliArgumentDef xmq_cli_args_use[] = {
     { "name", "name", false },
 };
@@ -338,7 +341,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Download the library files (ixml grammars and xsl transforms) that are new on\nhttps://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.\nFiles there are used before the library installed with xmq (share/xmq/library), so\nafter make install the library can be refreshed without reinstalling.",
       NULL, 0, NULL, 0 },
     { "list-library", NULL, "library", true, false, false, "List the grammars and transforms of the library.",
-      "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n(or the installed library index, if libxmq.org cannot be reached) with their versions:\n  ixml:data/csv   v2abcd v1abc\nA version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\nlatest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\nA published version only changes in its comments, for example:\n  xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text\nuses the latest csv grammar and the latest version 2 of the report.",
+      "List the ixml grammars and xsl transforms in the library on https://libxmq.org/library\n(or the installed library index, if libxmq.org cannot be reached) with their versions:\n  ixml:data/csv   v2abcd v1abc\nA version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\nlatest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\nA published version only changes in its comments, for example:\n  xmq :ixml:data/csv data.csv :xsl:work/report_v2 :to-text\nuses the latest csv grammar and the latest version 2 of the report.",
       NULL, 0, NULL, 0 },
     { "describe-library", NULL, "library", true, false, false, "Describe a grammar or transform of the library.",
       "Print the description (the first comment) of a library grammar or transform and its\nversions, for example: xmq :describe-library ixml:data/csv",
@@ -346,6 +349,9 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
     { "parse", NULL, "parse", false, false, false, "Parse a file, stdin (-) or --content, the result replaces the document.",
       "Parse the file, stdin (-) or the content, the result replaces the document. Without a\nfile or content stdin is parsed. The options are those before the first command, eg\n--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\nbe given to the first parse.\nExample: xmq :parse --trim=none --xml page.xml :select //a\n\nWith --select=XPATH the text of every selected element is parsed instead, each on its\nown, and the result replaces the element (--replace, the default) or its content\n(--replace-content, with --unwrap the children of the generated root). The elements\nare selected once and must not contain each other. --on-error says what happens\nwhen the text of an element cannot be parsed: fail (the default, nothing changes),\nkeep the element as it is, or remove it.\nExample: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content\n\nWith --as=NAME the document is kept with the name, it is not replaced by a later\nparse. :use NAME makes it current again, and xmq:NAME refers to it as the stylesheet\nof :transform, in --package=, in xsl:include and xsl:import, and in document() and\ndoc(). A name starts with a letter, followed by letters, digits, - and _.\nExample: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml\n             :transform xmq:main",
       xmq_cli_args_parse, 1, NULL, 0 },
+    { "ixml", NULL, "parse", false, true, false, "Parse with a grammar of the library, eg :ixml:data/csv data.csv.",
+      "Parse the file, stdin (-) or the content with the ixml grammar NAME of the library, the\nsame as :parse --ixml=ixml:NAME. It takes the options of :parse, eg --as=NAME or\n--lines, and the cleanup transform of the grammar in the library is applied after it,\nlike for --ixml=ixml:NAME.\nExample: xmq :ixml:data/csv data.csv :to-json",
+      xmq_cli_args_ixml, 1, NULL, 0 },
     { "use", NULL, "parse", false, false, false, "Make the document that was parsed with --as=NAME the current one.",
       "The document kept with :parse --as=NAME becomes the current document, the commands\nthat follow work on it and change it. The current document before it is dropped,\nunless it has a name too.\nExample: xmq :parse a.xml --as=a :parse b.xml --as=b :use a :to-json",
       xmq_cli_args_use, 1, NULL, 0 },
@@ -476,7 +482,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Replace the document, whose text content is a quoted C string literal, with the\nunquoted string.",
       NULL, 0, NULL, 0 },
 };
-#define XMQ_CLI_NUM_COMMANDS 49
+#define XMQ_CLI_NUM_COMMANDS 50
 
 // The registry as written, the document of :commands.
 static const char *xmq_cli_registry =
@@ -577,7 +583,7 @@ static const char *xmq_cli_registry =
     "                  A version is a major number and a minor letter, v2c is 2.3.0. ixml:data/csv is the\n"
     "                  latest version, ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c.\n"
     "                  A published version only changes in its comments, for example:\n"
-    "                    xmq ixml:data/csv data.csv :xsl:work/report_v2 :to-text\n"
+    "                    xmq :ixml:data/csv data.csv :xsl:work/report_v2 :to-text\n"
     "                  uses the latest csv grammar and the latest version 2 of the report.'''\n"
     "    }\n"
     "    command(name=describe-library category=library input=none help='Describe a grammar or transform of the library.') {\n"
@@ -607,6 +613,14 @@ static const char *xmq_cli_registry =
     "                  doc(). A name starts with a letter, followed by letters, digits, - and _.\n"
     "                  Example: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml\n"
     "                               :transform xmq:main'''\n"
+    "        argument(name=file type=file optional=true)\n"
+    "    }\n"
+    "    command(name=ixml category=parse resource=required help='Parse with a grammar of the library, eg :ixml:data/csv data.csv.') {\n"
+    "        text = '''Parse the file, stdin (-) or the content with the ixml grammar NAME of the library, the\n"
+    "                  same as :parse --ixml=ixml:NAME. It takes the options of :parse, eg --as=NAME or\n"
+    "                  --lines, and the cleanup transform of the grammar in the library is applied after it,\n"
+    "                  like for --ixml=ixml:NAME.\n"
+    "                  Example: xmq :ixml:data/csv data.csv :to-json'''\n"
     "        argument(name=file type=file optional=true)\n"
     "    }\n"
     "    command(name=use category=parse help='Make the document that was parsed with --as=NAME the current one.') {\n"

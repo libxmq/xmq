@@ -128,7 +128,7 @@ final class CliNormalize
 
     static boolean isGrammar(String s)
     {
-        return s.startsWith("ixml:") || (s.length() > 5 && s.endsWith(".ixml"));
+        return s.length() > 5 && s.endsWith(".ixml");
     }
 
     /** A hint when an argument is the name of a command, ie the old syntax without colon. */
@@ -224,6 +224,11 @@ final class CliNormalize
         else
         {
             // The input file, or a grammar and the input file. With content (-i) only a grammar.
+            // A library grammar is the command :ixml:NAME (D140), not an argument.
+            for (String a : args)
+            {
+                if (a.startsWith("ixml:")) throw new Bad("xmq: a library grammar is a command, write :" + a + " instead of " + a);
+            }
             int max = has_content ? 1 : 2;
             if (args.size() > max || (args.size() == max && !isGrammar(args.get(0))))
             {
@@ -231,7 +236,7 @@ final class CliNormalize
                 String hint = "";
                 for (int i = 0; i < args.size() && hint.isEmpty(); i++) hint = colonHint(args.get(i));
                 if (args.size() > max) throw new Bad("xmq: too many input files: " + args.get(max) + hint);
-                throw new Bad("xmq: " + args.get(0) + " is not an ixml grammar (.ixml or ixml:NAME), only one input file can be given" + hint);
+                throw new Bad("xmq: " + args.get(0) + " is not an ixml grammar (.ixml), only one input file can be given" + hint);
             }
             int file = 0;
             if (args.size() == max)
@@ -263,12 +268,21 @@ final class CliNormalize
             {
                 throw new Bad("xmq: :" + def.name() + " tokenizes the first input, it cannot come after a second :parse");
             }
+            // :ixml:NAME is :parse --ixml=ixml:NAME (D140).
+            String library_grammar = null;
+            if (def.name().equals("ixml"))
+            {
+                library_grammar = "ixml:" + resource;
+                def = findCommand("parse");
+                resource = null;
+            }
             boolean is_parse = def.name().equals("parse");
             // The options of :parse are the parse options.
             Option[] options = is_parse ? XMQCliCommands.PARSE : def.options();
             boolean later_parse = categoryIs(def, "parse") && !cmds.isEmpty();
             Cmd c = new Cmd(def.name(), def);
             c.resource = resource;
+            if (library_grammar != null) c.parts.add(new Part(false, "ixml", library_grammar));
             cmds.add(c);
             int nargs = 0;
             int num_content = 0;
@@ -299,6 +313,10 @@ final class CliNormalize
                     throw new Bad("xmq: unknown option " + shown + " for :" + def.name());
                 }
                 checkValue(o, shown, value);
+                if (library_grammar != null && o.name().equals("ixml"))
+                {
+                    throw new Bad("xmq: :" + library_grammar + " already gives the grammar, it takes no " + shown);
+                }
                 if (is_parse && o.name().equals("content")) num_content++;
                 if (is_parse && isSelectOption(o.name()))
                 {

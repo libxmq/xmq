@@ -59,7 +59,7 @@ xmq csv.ixml input.txt
 
 # Parse any input with a downloadable ixml grammar from https://libxmq.org
 # and apply a downloadable xsl transform
-xmq ixml:data/csv myfile.csv :xsl:data/table-to-web :to-html :br
+xmq :ixml:data/csv myfile.csv :xsl:data/table-to-web :to-html :br
 
 # Use the built in pager (pa) to scroll up and down.
 xmq pom.xml :pa
@@ -192,7 +192,7 @@ Check out [https://invisiblexml.org/](https://invisiblexml.org/) for more inform
 The grammar can also be given in xml form, ie the grammar parsed with the ixml grammar.
 Use `--ixml=` with a grammar file ending in .xml, .xmq or .json:
 ```
-xmq ixml:core/ixml dates.ixml :to-xml > dates.xml
+xmq :ixml:core/ixml dates.ixml :to-xml > dates.xml
 xmq --ixml=dates.xml -i '22 November 2024'
 ```
 gives the same date as above. The xml form looks like this:

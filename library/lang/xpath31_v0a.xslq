@@ -8,7 +8,7 @@
 // so 1 is IntegerLiteral = 1 and 1 + 2 is AdditiveExpr { IntegerLiteral = 1 op = +
 // IntegerLiteral = 2 }. The other elements are copied.
 //
-//   xmq ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
+//   xmq :ixml:lang/xpath31 expr.txt          (uses this cleanup automatically)
 //   xmq library/lang/xpath31.ixml expr.txt :transform library/lang/xpath31.xslq
 
 xsl:stylesheet(version   = 1.0

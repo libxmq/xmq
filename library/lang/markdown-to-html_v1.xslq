@@ -1,7 +1,7 @@
 // v1a Render markdown, parsed with lang/markdown, as a web page.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
-//   xmq ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
+//   xmq :ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html > README.html
 //
 // The headings get an id made from their text (lower case letters, digits and -), so a
 // heading can be linked to, and an autolink (a with class autolink) gets its url as href.
