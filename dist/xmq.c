@@ -104559,7 +104559,8 @@ bool xp3_keys_find(Xp3Ctx *c, Xp3KeyTable *t, const Xp3Value *v, size_t first, s
     }
     c->collation = t->collation;
     Xp3Seq s = v->s;
-    s.it += first;
+    // An empty key has no items, and no pointer to them.
+    if (s.it) s.it += first;
     s.n = n;
     *number = xp3_table_find(c, t, s, add);
     xp3_leave(c, &en);

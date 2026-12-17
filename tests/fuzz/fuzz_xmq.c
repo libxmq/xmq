@@ -9,6 +9,11 @@
 // NUL as an ixml grammar and what follows the NUL as content with that grammar.
 // \007 evaluates the rest up to the first NUL as an XPath 3.1 expression (select3) on the
 // xml document that follows the NUL, or on a fixed document when there is no NUL.
+// \010 compiles the rest up to the first NUL as an XSLT 3.0 stylesheet (xml) and runs it on the
+// xml document that follows the NUL, or calls xsl:initial-template when there is no NUL. Every
+// result is serialized. Modules and documents are not read: the loader has none. A stylesheet
+// can loop for ever (a tail call, xsl:iterate) or make a huge result, so a timeout or an out of
+// memory of the fuzzer is not always a bug of the engine.
 // Built with -DFUZZ_CONTENT_TYPE=n the type is fixed and the whole input is parsed.
 // A successful parse is printed back as xmq, xml and json.
 //
@@ -22,6 +27,8 @@
 #include"xmq.h"
 #include"parts/xml_dom.h"
 #include"parts/xml_xpath31.h"
+#include"parts/xml_xslt30.h"
+#include"parts/xml_parser.h"
 #include"parts/xmq_internals.h"
 
 #include<stddef.h>
@@ -38,6 +45,7 @@ static const XMQContentType types[] = {
     XMQ_CONTENT_IXML,
     XMQ_CONTENT_IXML, // Grammar NUL content.
     XMQ_CONTENT_XML,  // XPath 3.1 expression NUL xml document.
+    XMQ_CONTENT_XML,  // XSLT 3.0 stylesheet NUL xml document.
 };
 
 // The document of an expression without one: elements, attributes, text, a namespace, a
@@ -93,6 +101,86 @@ static int parse_select3(const uint8_t *data, size_t size)
 }
 #endif
 
+#if !defined(XMQ_NO_XPATH31) && !defined(XMQ_NO_LIBXSLT) && !defined(XMQ_NO_XSLT30)
+#define FUZZ_XSLT30
+// No module, package or document can be read.
+static XmlDom *load_nothing(void *user_data, const char *uri)
+{
+    (void)user_data;
+    (void)uri;
+    return NULL;
+}
+
+static void ignore_message(void *user_data, const char *xml, bool terminate)
+{
+    (void)user_data;
+    (void)xml;
+    (void)terminate;
+}
+
+static void ignore_warning(void *user_data, const char *message)
+{
+    (void)user_data;
+    (void)message;
+}
+
+// Parse xml from a buffer of exactly its size.
+static XmlDom *parse_xml_exact(const uint8_t *data, size_t len)
+{
+    char *b = (char*)malloc(len ? len : 1);
+    if (len) memcpy(b, data, len);
+    XmlParseSettings ps;
+    XmlParseError pe;
+    xml_parse_settings_default(&ps);
+    memset(&pe, 0, sizeof(pe));
+    XmlDom *dom = xml_parse_buffer(b, b + len, &ps, &pe);
+    xml_parse_error_free(&pe);
+    free(b);
+    return dom;
+}
+
+// Compile the stylesheet before the first NUL and run it on the document after it, or call
+// xsl:initial-template, then serialize every result.
+static int run_xslt30(const uint8_t *data, size_t size)
+{
+    const uint8_t *nul = (const uint8_t*)memchr(data, 0, size);
+    size_t slen = nul ? (size_t)(nul - data) : size;
+    XmlDom *style = parse_xml_exact(data, slen);
+    if (!style) return 0;
+    XmlDom *source = nul ? parse_xml_exact(nul + 1, size - slen - 1) : NULL;
+    Xslt30Settings settings;
+    memset(&settings, 0, sizeof(settings));
+    settings.loader = load_nothing;
+    Xslt30Error error;
+    Xslt30Stylesheet *s = xml_xslt30_compile(style, &settings, &error);
+    if (s && (!nul || source))
+    {
+        Xslt30Start start;
+        memset(&start, 0, sizeof(start));
+        start.loader = load_nothing;
+        start.compile = &settings;
+        start.on_message = ignore_message;
+        start.on_warning = ignore_warning;
+        if (source) start.source = xml_dom_document(source);
+        else
+        {
+            start.template_uri = "http://www.w3.org/1999/XSL/Transform";
+            start.template_name = "initial-template";
+        }
+        Xslt30Run *r = xml_xslt30_run(s, &start, &error);
+        for (const Xslt30Result *d = r ? xml_xslt30_results(r) : NULL; d; d = d->next)
+        {
+            free(xml_xslt30_serialize(r, d, &error));
+        }
+        xml_xslt30_run_free(r);
+    }
+    xml_xslt30_free(s);
+    if (source) xml_dom_free(source);
+    xml_dom_free(style);
+    return 0;
+}
+#endif
+
 static void print_as(XMQDoc *doc, XMQContentType format)
 {
     XMQOutputSettings *os = NULL;
@@ -144,6 +232,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (size < 1) return 0;
 #endif
 
+#if defined(FUZZ_CONTENT_TYPE) && FUZZ_CONTENT_TYPE == 8 && defined(FUZZ_XSLT30)
+    // Built for XSLT 3.0 (make run_fuzz_clang_xslt30): a stylesheet [NUL source].
+    return run_xslt30(data, size);
+#endif
 #if defined(FUZZ_CONTENT_TYPE) && FUZZ_CONTENT_TYPE == 7
     // Built for select3 (make run_fuzz_clang_select3): the whole input is the expression.
     return parse_select3(data, size);
@@ -164,6 +256,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (type == 6) return parse_with_ixml(data + skip, size - skip);
 #ifndef XMQ_NO_XPATH31
     if (type == 7) return parse_select3(data + skip, size - skip);
+#endif
+#ifdef FUZZ_XSLT30
+    if (type == 8) return run_xslt30(data + skip, size - skip);
 #endif
 #endif
     size_t len = size - skip;

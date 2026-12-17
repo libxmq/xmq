@@ -22,5 +22,6 @@ fuzz_testcases/clang/
 fuzz_testcases/select3/
 fuzz_testcases/ixml/
 fuzz_testcases/ixmlparse/
+fuzz_testcases/xslt30/
 dist/example_selection
 dist/example_selection_xmq.o

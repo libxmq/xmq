@@ -195,7 +195,7 @@ Fuzz:
   build_fuzz_clang, run_fuzz_clang    libFuzzer + ASan/UBSan over all parsers and printers.
   build_fuzz_clang_<type>, run_fuzz_clang_<type>
                       Only one parser, <type> is xmq, xml, html, json, yaml, ixml (grammars),
-                      ixmlparse (grammar NUL content) or select3.
+                      ixmlparse (grammar NUL content), select3 or xslt30 (stylesheet NUL source).
   extract_fuzz_clang_seeds  Create the seeds in fuzz_testcases/clang.
   afl_prepared        Download and unpack AFL++ and clang into AFLplusplus/.
   build_fuzz          Build xmq for AFL++.
@@ -374,6 +374,7 @@ extract_fuzz_clang_seeds:
 	@for f in fuzz_testcases/yaml/*; do { printf '\004'; cat $$f; } > fuzz_testcases/clang/yaml_$$(basename $$f); done
 	@./tests/fuzz/extract_ixml_seeds.py grammar fuzz_testcases/clang '\005' > /dev/null
 	@./tests/fuzz/extract_ixml_seeds.py parse fuzz_testcases/clang '\006' > /dev/null
+	@./tests/fuzz/extract_xslt30_seeds.py fuzz_testcases/clang '\010' > /dev/null
 	@echo "Extracted $$(ls fuzz_testcases/clang | wc -l) seeds into fuzz_testcases/clang"
 
 # New inputs go into fuzz_findings_clang/corpus, crashes into fuzz_findings_clang.
@@ -385,7 +386,7 @@ run_fuzz_clang: build_fuzz_clang
 # Fuzz only one parser, eg make run_fuzz_clang_xmq or run_fuzz_clang_json: the harness is
 # built with the content type fixed (0 xmq, 1 xml, 2 html, 3 json, 4 yaml, 5 ixml, an ixml
 # grammar, 6 ixmlparse, a grammar NUL content, 7 select3, an XPath 3.1 expression on a fixed
-# document), the inputs are
+# document, 8 xslt30, a stylesheet NUL a source document), the inputs are
 # plain files of that type (seeds fuzz_testcases/<type> or FUZZ_SEEDS_<type>), findings go into
 # fuzz_findings_clang_<type>. Add the type byte (eg \003 for json) first when adding a
 # finding to tests/fuzz/regressions.txt.
@@ -397,10 +398,12 @@ FUZZ_TYPE_yaml:=4
 FUZZ_TYPE_ixml:=5
 FUZZ_TYPE_ixmlparse:=6
 FUZZ_TYPE_select3:=7
+FUZZ_TYPE_xslt30:=8
 # The seeds, fuzz_testcases/<type> unless the test suite has better ones.
 FUZZ_SEEDS_xml:=tests/libxml2/test
 FUZZ_SEEDS_html:=tests/libxml2/test/HTML
 FUZZ_SEEDS_select3:=fuzz_testcases/select3
+FUZZ_SEEDS_xslt30:=fuzz_testcases/xslt30
 FUZZ_SEEDS_ixml:=fuzz_testcases/ixml
 FUZZ_SEEDS_ixmlparse:=fuzz_testcases/ixmlparse
 
@@ -412,6 +415,12 @@ fuzz_testcases/select3:
 	@./tests/fuzz/extract_select3_seeds.py fuzz_testcases/select3
 
 run_fuzz_clang_select3: fuzz_testcases/select3
+
+# The xslt30 seeds are the stylesheets and source documents of the W3C XSLT 3.0 suite.
+fuzz_testcases/xslt30:
+	@./tests/fuzz/extract_xslt30_seeds.py fuzz_testcases/xslt30
+
+run_fuzz_clang_xslt30: fuzz_testcases/xslt30
 
 # The ixml seeds are the grammars (and contents) of tests/ixml_*.test, of the library and of
 # the ixml community suite.
