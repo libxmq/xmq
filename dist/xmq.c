@@ -179472,6 +179472,21 @@ static bool rule_is_being_built(YaepParseTreeBuildState *state, YaepParseTreeBui
     return false;
 }
 
+/* The cost of going round the loop once more, when rule_is_being_built found the rule: the sum
+   of the costs of the rules from the state up to the state that processes the rule, since a tree
+   that goes round the loop again repeats all of them. */
+static int loop_cost(YaepParseTreeBuildState *state, YaepParseTreeBuildState *root,
+                     YaepRule *rule, int from_i, int to_i)
+{
+    int cost = 0;
+    for (; state != root; state = state->parent_anode_state)
+    {
+        cost += state->rule->anode_cost;
+        if (state->rule == rule && state->from_i == from_i && state->to_i == to_i) break;
+    }
+    return cost;
+}
+
 #define MAX_LOOP_CONTEXT 16
 
 /* A set of rules, sorted by address. */
@@ -179775,7 +179790,12 @@ static bool next_candidate(YaepTreeBuilder *tb, YaepParseTreeBuildState *state, 
             // A nonterminal that derives itself without consuming input: the
             // input has infinitely many trees. Do not repeat a rule over the same
             // input that is already being built, that is going round the loop.
-            ps->loop_ambiguous_p = true;
+            // With costs, a loop that costs more than 0 is never the cheapest tree,
+            // so it does not make the parse ambiguous (D127).
+            if (!ps->run.cost_p || loop_cost(state, &tb->root_state, dotted_rule->rule, from_i, k) == 0)
+            {
+                ps->loop_ambiguous_p = true;
+            }
             it->loop_skipped = true;
             continue;
         }

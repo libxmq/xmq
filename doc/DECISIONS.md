@@ -640,7 +640,8 @@ when a not operator stopped the parse. Both C and the LL(*) parser of Java check
 ## D127 2026-12-16 Loops in an ixml grammar
 
 A rule never contains itself over the same input, an alternative that can only do that is dropped. The parse is
-ambiguous only if it meets such a loop, not since the grammar has one (`s = a | "x". a = a | "y".`).
+ambiguous only if it meets such a loop, not since the grammar has one (`s = a | "x". a = a | "y".`), and not if the
+rules of the loop cost more than 0, since going round it is never the cheapest tree (`b =< c. c = "z" | b.`).
 
 ## D128 2026-12-16 XSLT 3.0 is a new engine on the XPath 3.1 evaluator
 

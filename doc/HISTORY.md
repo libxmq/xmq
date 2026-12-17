@@ -589,3 +589,8 @@ error, a buffer without a source name is called `buffer` in messages (D142), and
 
 The generated Java parsers predict at run time like the C ones (`IXMLRuntime`), so `lang/xpath31` is generated for
 Java as `XPath31Parser` (D143); it gives the same trees as the C parser on the 30736 QT3 expressions.
+
+## 2026-12-17: a loop with a cost is not ambiguous
+
+A parse that meets a loop of the grammar is no longer ambiguous when the rules of the loop cost more than 0, since
+going round it is never the cheapest tree (D127), as in markup-blitz.

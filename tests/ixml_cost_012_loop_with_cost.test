@@ -3,9 +3,7 @@ b =< c. c = "z" | b.
 INPUT
 z
 OUTPUT
-b(ixml:state = ambiguous
-  xmlns:ixml = http://invisiblexml.org/NS)
-{
+b {
     c = z
 }
 END
