@@ -634,52 +634,71 @@ static bool %1$s_fail_dynamic(%1$s_Parser *p, const char *message)
         b.append(ind).append("p->dyn_ctx = dyn_saved; }\n");
     }
 
+    /**
+     * The ATN tables of the adaptive prediction (see IXMLRuntimeC and IXMLRuntime), shared with
+     * IXMLGenerateJava. Rules are numbered as in the analysis, setId gives the id of a character set.
+     */
+    static final class Atn
+    {
+        final int start;
+        final List<Integer> alt0 = new ArrayList<>(), term0 = new ArrayList<>(), kind = new ArrayList<>(), arg = new ArrayList<>();
+        final List<Integer> site0 = new ArrayList<>(), sites = new ArrayList<>(), pred0 = new ArrayList<>(), predsets = new ArrayList<>();
+        final List<Integer> cost = new ArrayList<>();
+
+        Atn(IXMLAnalyzer analyzer, java.util.function.ToIntFunction<BitSet> setId)
+        {
+            IXMLGrammar grammar = analyzer.grammar();
+            IXMLLookahead la = analyzer.lookahead();
+            start = la.start;
+            int nrules = la.names.length;
+            // The predicates in the order of IXMLLookahead.preds (rule, alt, term order).
+            Map<Integer, List<BitSet>> pred_bits = new TreeMap<>();
+            for (int ri = 0; ri < nrules; ri++)
+            {
+                Rule rule = grammar.rules.get(la.names[ri]);
+                alt0.add(term0.size());
+                cost.add(la.costs[ri]);
+                for (int a = 0; a < la.alts[ri].length; a++)
+                {
+                    term0.add(kind.size());
+                    for (int t = 0; t < la.alts[ri][a].length; t++)
+                    {
+                        Term term = la.alts[ri][a][t];
+                        if (term.chars != null) { kind.add(0); arg.add(setId.applyAsInt(term.chars)); }
+                        else if (term.ref != null) { kind.add(1); arg.add(la.index.get(term.ref)); }
+                        else if (term.not != null)
+                        {
+                            kind.add(2);
+                            arg.add(la.pred_ids[ri][a][t]);
+                            pred_bits.put(la.pred_ids[ri][a][t], term.not);
+                        }
+                        else { kind.add(3); arg.add(0); }
+                    }
+                }
+                site0.add(sites.size() / 3);
+                for (int[] s : la.call_sites[ri]) { sites.add(s[0]); sites.add(s[1]); sites.add(s[2]); }
+                if (rule == null) throw new IllegalStateException("No rule " + la.names[ri]);
+            }
+            alt0.add(term0.size());
+            term0.add(kind.size());
+            site0.add(sites.size() / 3);
+            for (int pi = 0; pi < la.preds.size(); pi++)
+            {
+                pred0.add(predsets.size());
+                for (BitSet bs : pred_bits.getOrDefault(pi, List.of())) predsets.add(setId.applyAsInt(bs));
+            }
+            pred0.add(predsets.size());
+        }
+    }
+
     /** The ATN tables and the runtime of the adaptive prediction, see IXMLRuntimeC. */
     void genAtn(StringBuilder b)
     {
         String P = prefix;
+        Atn atn = new Atn(analyzer, this::setId);
+        List<Integer> alt0 = atn.alt0, term0 = atn.term0, kind = atn.kind, arg = atn.arg, cost = atn.cost;
+        List<Integer> site0 = atn.site0, sites = atn.sites, pred0 = atn.pred0, predsets = atn.predsets;
         IXMLLookahead la = analyzer.lookahead();
-        int nrules = la.names.length;
-        List<Integer> alt0 = new ArrayList<>(), term0 = new ArrayList<>(), kind = new ArrayList<>(), arg = new ArrayList<>();
-        List<Integer> site0 = new ArrayList<>(), sites = new ArrayList<>(), pred0 = new ArrayList<>(), predsets = new ArrayList<>();
-        List<Integer> cost = new ArrayList<>();
-        // The predicates in the order of IXMLLookahead.preds (rule, alt, term order).
-        Map<Integer, List<BitSet>> pred_bits = new TreeMap<>();
-        for (int ri = 0; ri < nrules; ri++)
-        {
-            Rule rule = grammar.rules.get(la.names[ri]);
-            alt0.add(term0.size());
-            cost.add(la.costs[ri]);
-            for (int a = 0; a < la.alts[ri].length; a++)
-            {
-                term0.add(kind.size());
-                for (int t = 0; t < la.alts[ri][a].length; t++)
-                {
-                    Term term = la.alts[ri][a][t];
-                    if (term.chars != null) { kind.add(0); arg.add(setId(term.chars)); }
-                    else if (term.ref != null) { kind.add(1); arg.add(la.index.get(term.ref)); }
-                    else if (term.not != null)
-                    {
-                        kind.add(2);
-                        arg.add(la.pred_ids[ri][a][t]);
-                        pred_bits.put(la.pred_ids[ri][a][t], term.not);
-                    }
-                    else { kind.add(3); arg.add(0); }
-                }
-            }
-            site0.add(sites.size() / 3);
-            for (int[] s : la.call_sites[ri]) { sites.add(s[0]); sites.add(s[1]); sites.add(s[2]); }
-            if (rule == null) throw new IllegalStateException("No rule " + la.names[ri]);
-        }
-        alt0.add(term0.size());
-        term0.add(kind.size());
-        site0.add(sites.size() / 3);
-        for (int pi = 0; pi < la.preds.size(); pi++)
-        {
-            pred0.add(predsets.size());
-            for (BitSet bs : pred_bits.getOrDefault(pi, List.of())) predsets.add(setId(bs));
-        }
-        pred0.add(predsets.size());
 
         b.append("// The ATN of the grammar, used by the adaptive prediction. Rules are numbered as in\n");
         b.append("// the analysis, the alternatives of rule r are alt0[r]..alt0[r+1]-1 and the terms of\n");

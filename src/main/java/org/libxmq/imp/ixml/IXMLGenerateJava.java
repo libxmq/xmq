@@ -11,7 +11,8 @@ import org.libxmq.imp.ixml.IXMLGrammar.Term;
  * The same top down parser as IXMLGenerateC: every rule is a method, every
  * decision is predicted by its lookahead DFA, there is no backtracking and
  * the ixml parse tree (an org.libxmq.imp.xml.XmlDocument) is built while
- * parsing.
+ * parsing. A decision without a static DFA is predicted at runtime by
+ * IXMLRuntime from the ATN tables of the grammar, like in the C parser.
  *
  * Java limits a method (also the static initializer) to 64 KiB of byte
  * code, so the character sets and the DFAs are stored as string constants,
@@ -52,12 +53,6 @@ public final class IXMLGenerateJava
     public static String generate(String source, String pkg, String cls, String source_name)
     {
         IXMLAnalyzer a = IXMLAnalyzer.compile(source);
-        if (!a.dynamic().isEmpty())
-        {
-            throw new IllegalArgumentException("the grammar needs runtime prediction (no static lookahead for "
-                                               + String.join(", ", a.dynamic().keySet())
-                                               + "), which the Java generator does not support yet");
-        }
         return new IXMLGenerateJava(a, pkg, cls, source_name).run();
     }
 
@@ -186,6 +181,9 @@ public final class IXMLGenerateJava
         {
             if (ids.containsKey(e.getKey())) genDfa(dfas, e.getKey(), e.getValue());
         }
+        // The ATN, before the sets are written, since it adds the sets of the predicates.
+        StringBuilder atn = new StringBuilder();
+        if (!analyzer.dynamic().isEmpty()) genAtn(atn);
 
         header();
         out.append("    // Character sets: sorted inclusive code point ranges, and an ascii bitmap.\n");
@@ -207,6 +205,7 @@ public final class IXMLGenerateJava
             out.append("    private static final long[] A").append(i).append(" = { ").append(a0).append("L, ").append(a1).append("L };\n");
         }
         out.append('\n');
+        out.append(atn);
         out.append(dfas);
         out.append(rules);
         footer();
@@ -440,6 +439,66 @@ public final class %1$s
         b.append("    private static final int[][] D").append(ruleId(name)).append(" = dfa(").append(chunks(data.toString())).append(");\n\n");
     }
 
+    static final String RUNTIME = "org.libxmq.imp.ixml.IXMLRuntime";
+
+    /** The ATN tables and the runtime of the adaptive prediction, see IXMLGenerateC.genAtn. */
+    void genAtn(StringBuilder b)
+    {
+        IXMLGenerateC.Atn atn = new IXMLGenerateC.Atn(analyzer, this::setId);
+        b.append("    // The ATN of the grammar, used by the adaptive prediction (IXMLRuntime) of the\n");
+        b.append("    // decisions without a static lookahead dfa.\n");
+        String[] names = { "ALT0", "TERM0", "KIND", "ARG", "COST", "SITE0", "SITES", "PRED0", "PREDSETS" };
+        List<List<Integer>> tables = List.of(atn.alt0, atn.term0, atn.kind, atn.arg, atn.cost, atn.site0, atn.sites,
+                                             atn.pred0, atn.predsets);
+        for (int i = 0; i < names.length; i++)
+        {
+            StringBuilder data = new StringBuilder();
+            for (int v : tables.get(i))
+            {
+                if (data.length() > 0) data.append(',');
+                data.append(Integer.toString(v, 36));
+            }
+            b.append("    private static final int[] ATN_").append(names[i]).append(" = ints(").append(chunks(data.toString())).append(");\n");
+        }
+        // The runtime needs all character sets, the ones of the rules are known by now.
+        b.append("    private static final ").append(RUNTIME).append(" RT = new ").append(RUNTIME).append("(").append(atn.start)
+         .append(", ATN_ALT0, ATN_TERM0, ATN_KIND, ATN_ARG, ATN_COST, ATN_SITE0, ATN_SITES, ATN_PRED0, ATN_PREDSETS,\n");
+        b.append("        new int[][] {");
+        for (int i = 0; i < set_list.size(); i++) b.append(i % 16 == 0 ? "\n            " : " ").append('S').append(i).append(',');
+        b.append("\n        },\n        new long[][] {");
+        for (int i = 0; i < set_list.size(); i++) b.append(i % 16 == 0 ? "\n            " : " ").append('A').append(i).append(',');
+        b.append("\n        });\n");
+        b.append("    // The return stack of the adaptive prediction, null is empty.\n");
+        b.append("    private ").append(RUNTIME).append(".Stack dyn;\n\n");
+    }
+
+    /**
+     * With adaptive prediction, a call that is not the last term of its alternative
+     * pushes its return position (the term after the call), like IXMLGenerateC.pushCtx.
+     */
+    void pushCtx(StringBuilder b, Rule r, int alt, int i, boolean last, String ind)
+    {
+        if (analyzer.dynamic().isEmpty() || last) return;
+        b.append(ind).append("{ ").append(RUNTIME).append(".Stack dyn_saved = dyn; dyn = RT.push(")
+         .append(analyzer.lookahead().index.get(r.name)).append(", ").append(alt).append(", ").append(i + 1).append(", dyn);\n");
+    }
+
+    void popCtx(StringBuilder b, boolean last, String ind)
+    {
+        if (analyzer.dynamic().isEmpty() || last) return;
+        b.append(ind).append("dyn = dyn_saved; }\n");
+    }
+
+    /** The prediction of a decision: its dfa, or the runtime when it has none. */
+    String predictCall(String name)
+    {
+        if (analyzer.dynamic().containsKey(name))
+        {
+            return "RT.predict(" + analyzer.lookahead().index.get(name) + ", dyn, in, n, pos)";
+        }
+        return "predict(D" + ruleId(name) + ")";
+    }
+
     void genRule(StringBuilder b, String name)
     {
         Rule r = grammar.rules.get(name);
@@ -472,12 +531,12 @@ public final class %1$s
         }
         else if (r.alternatives.size() == 1)
         {
-            loops = genAlt(body, r, r.alternatives.get(0), "            ");
+            loops = genAlt(body, r, 0, r.alternatives.get(0), "            ");
         }
         else
         {
             loops = false;
-            body.append("            switch (predict(D").append(id).append("))\n            {\n");
+            body.append("            switch (").append(predictCall(name)).append(")\n            {\n");
             for (int a = 0; a < r.alternatives.size(); a++)
             {
                 body.append("            case ").append(a).append(":\n            {\n");
@@ -487,7 +546,7 @@ public final class %1$s
                     body.append("                if (lr_e != null) { flush(); wrap(lr_e, lr_c, lr_t, lr_a, ")
                         .append(jstring(r.lr_wrap.get(a))).append("); }\n");
                 }
-                loops |= genAlt(body, r, r.alternatives.get(a), "                ");
+                loops |= genAlt(body, r, a, r.alternatives.get(a), "                ");
                 body.append("            }\n");
             }
             body.append("            default:\n                ").append(fail(r, null)).append("\n            }\n");
@@ -556,7 +615,7 @@ public final class %1$s
     }
 
     /** Generate the code for one alternative. Returns true if it loops back to start. */
-    boolean genAlt(StringBuilder b, Rule r, List<Term> terms, String ind)
+    boolean genAlt(StringBuilder b, Rule r, int alt, List<Term> terms, String ind)
     {
         for (int i = 0; i < terms.size(); i++)
         {
@@ -587,11 +646,14 @@ public final class %1$s
                     {
                         b.append(ind).append("lr_elem = lr_e; lr_children = lr_c; lr_text_len = lr_t; lr_attrs = lr_a;\n");
                     }
+                    pushCtx(b, r, alt, i, last, ind);
                     b.append(ind).append("if (!").append(fn).append("(elem, attr)) return false; // ").append(comment(t.ref)).append('\n');
+                    popCtx(b, last, ind);
                 }
                 else if (m.equals("@"))
                 {
                     String an = jstring(elementName(t, callee));
+                    pushCtx(b, r, alt, i, last, ind);
                     b.append(ind).append("if (attr != null) { if (!").append(fn).append("(elem, attr)) return false; }\n");
                     b.append(ind).append("else\n").append(ind).append("{\n");
                     b.append(ind).append("    StringBuilder v = new StringBuilder();\n");
@@ -600,12 +662,15 @@ public final class %1$s
                      .append("return failDynamic(").append(jstring("dynamic error D02: the attribute " + elementName(t, callee) + " occurs more than once on an element")).append(");\n");
                     b.append(ind).append("    if (elem != null) elem.setAttribute(").append(an).append(", v.toString());\n");
                     b.append(ind).append("}\n");
+                    popCtx(b, last, ind);
                 }
                 else
                 {
                     String en = jstring(elementName(t, callee));
+                    pushCtx(b, r, alt, i, last, ind);
                     b.append(ind).append("if (attr != null) { if (!").append(fn).append("(elem, attr)) return false; }\n");
                     b.append(ind).append("else if (!").append(fn).append("(element(elem, ").append(en).append("), null)) return false;\n");
+                    popCtx(b, last, ind);
                 }
             }
             else if (t.not != null)

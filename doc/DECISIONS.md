@@ -1,9 +1,8 @@
 # Decisions
 
-Design decisions and important changes (eg a performance problem or a change of
-behaviour, in particular in code forked from libxml2 and libxslt), so that they are not
-reopened. Each has the date it was made and is at most three lines. See doc/HISTORY.md
-for why.
+Decisions made by Fredrik.
+Each has the date it was made and is at most three lines.
+See doc/HISTORY.md for more details.
 
 ## D1 2019-09-02 The basic syntax of xmq
 
@@ -725,3 +724,8 @@ of the transform that calls it, and its stylesheet and results live as long as t
 
 The messages of a buffer parsed without a source name, eg by `xmqOf` or `xmqParseBuffer`, start with `buffer:`, in C
 as in Java. libxmq-lite keeps `-`.
+
+## D143 2026-12-17 The Java port of XPath 3.1
+
+The package is `org.libxmq.imp.xml.xpath31`, one class per C part (`XPath31`, `XPath31Regex`...). The scripts that
+write the Unicode tables also write them for Java as string literals. A Java QT3 runner compares with C by `diff`.

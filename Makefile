@@ -565,6 +565,10 @@ generate_parsers: build/xmqj
 	build/xmqj generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliParser.java.tmp src/main/java/org/libxmq/imp/XMQCliParser.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliParser.java"
+	@mkdir -p src/main/java/org/libxmq/imp/xml/xpath31
+	build/xmqj generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp
+	mv src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java
+	@echo "Generated src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java"
 	build/xmqj generate-cli-commands --c library/xmq-utils/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
 	mv src/main/c/xmq-cli-commands.h.tmp src/main/c/xmq-cli-commands.h
 	@echo "Generated src/main/c/xmq-cli-commands.h"

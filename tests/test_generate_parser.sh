@@ -60,13 +60,8 @@ compare()
     then
         cls=P_$name
         mkdir -p "$OUTPUT/java_parsers"
-        if ! "$XMQJ" generate-parser --java "$g" --class=$cls > "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jerr" \
-           && grep -q "runtime prediction" "$OUTPUT/$name.jerr"
-        then
-            # The Java generator does not support runtime prediction yet.
-            [ -n "$VERBOSE" ] && echo "SKIP java (runtime prediction): $g"
-            cls=""
-        elif [ ! -s "$OUTPUT/java_parsers/$cls.java" ] \
+        "$XMQJ" generate-parser --java "$g" --class=$cls > "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jerr"
+        if [ ! -s "$OUTPUT/java_parsers/$cls.java" ] \
            || ! javac -nowarn -d "$OUTPUT/java_parsers" -cp "$JAR" "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jcerr"
         then
             echo "FAIL: generate or compile java $g"
@@ -169,7 +164,15 @@ else
     echo "FAIL: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
-# The committed XPath 3.1 parser part must be what the generator produces.
+# The committed XPath 3.1 parsers must be what the generator produces.
+if "$XMQJ" generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > "$OUTPUT/XPath31Parser.java" \
+   && cmp -s "$OUTPUT/XPath31Parser.java" src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java
+then
+    passed=$((passed+1))
+else
+    echo "FAIL: src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    failed=$((failed+1))
+fi
 if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
    && cmp -s "$OUTPUT/xml_xpath31_parser.c" src/main/c/parts/xml_xpath31_parser.c
 then

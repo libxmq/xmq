@@ -584,3 +584,8 @@ copied. The libFuzzer harness runs XSLT 3.0 stylesheets (`make run_fuzz_clang_xs
 
 A failed transform gives the exit code 1 (C and Java), `:select` prints a string result, `xmqIXMLFromDoc` takes a NULL
 error, a buffer without a source name is called `buffer` in messages (D142), and XMQ_NO_HTML/XMQ_NO_JSON builds link.
+
+## 2026-12-17: generated Java parsers predict at run time
+
+The generated Java parsers predict at run time like the C ones (`IXMLRuntime`), so `lang/xpath31` is generated for
+Java as `XPath31Parser` (D143); it gives the same trees as the C parser on the 30736 QT3 expressions.
