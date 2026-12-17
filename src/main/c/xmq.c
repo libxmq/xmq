@@ -8344,9 +8344,24 @@ static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
         xs.loader = xmq_xslt30_loader;
         xs.loader_user_data = x;
     }
+    // The packages are found by their names, their urls are for their xsl:include.
+    XmlDom **packages = x->settings.num_packages ? (XmlDom**)calloc(x->settings.num_packages, sizeof(XmlDom*)) : NULL;
+    for (size_t i = 0; packages && i < x->settings.num_packages; i++)
+    {
+        XMQDoc *p = x->settings.packages[i];
+        XmlDom *d = p ? xmq_get_dom(p) : NULL;
+        const char *url = d ? xmq_doc_base_url(p, d) : NULL;
+        if (url && !xml_dom_url(d)) xml_dom_set_url(d, url);
+        packages[xs.num_packages++] = d;
+    }
+    xs.packages = packages;
     Xslt30Error error;
     x->messages = new_membuffer();
     x->style30 = xml_xslt30_compile(dom, &xs, &error);
+    free(packages);
+    // The documents of the caller are not used afterwards.
+    x->settings.packages = NULL;
+    x->settings.num_packages = 0;
     if (!x->style30) xmq_xslt30_error(x, &error);
     xmq_xslt_end_messages(x, x->style30 ? NULL : stylesheet);
     return x->style30 != NULL;
@@ -9124,6 +9139,7 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/xml_xslt30_merge.c"
 #include"parts/xml_xslt30_accumulator.c"
 #include"parts/xml_xslt30_output.c"
+#include"parts/xml_xslt30_package.c"
 #include"parts/xml_uri.c"
 #include"parts/xml_unicode.c"
 #include"parts/xml_regexp.c"

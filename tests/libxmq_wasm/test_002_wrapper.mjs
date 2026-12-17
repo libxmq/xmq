@@ -328,6 +328,30 @@ async function test(kind, x)
         x.xmqFreeDoc(style);
     }
 
+    // xslt 3.0: the packages of xsl:use-package, parsed from xmq and json, stay owned by the caller.
+    {
+        const style = parse(x, `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:g="urn:g" exclude-result-prefixes="g">
+  <xsl:output omit-xml-declaration="yes"/><xsl:use-package name="urn:g" package-version="1.*"/>
+  <xsl:template match="/"><r><xsl:value-of select="g:hi()"/></r></xsl:template>
+</xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const one = parse(x, "xsl:package(name=urn:g package-version=1.0 version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:g=urn:g)"
+                          + "{xsl:function(name=g:hi visibility=public){xsl:sequence(select=\"'one'\")}}", x.XMQ_CONTENT_XMQ);
+        const two = parse(x, JSON.stringify({ "_": "xsl:package", "_name": "urn:g", "_package-version": "1.1", "_version": "3.0",
+                                              "_xmlns:xsl": "http://www.w3.org/1999/XSL/Transform", "_xmlns:g": "urn:g",
+                                              "xsl:function": { "_name": "g:hi", "_visibility": "public", "xsl:sequence": { "_select": "'two'" } } }),
+                          x.XMQ_CONTENT_JSON);
+        const rx = x.xmqCompileXslt(style, { packages: [one, two] });
+        eq(kind + " xmqCompileXslt packages", rx.status, x.XMQ_OK);
+        eq(kind + " packages stay", one.alive && two.alive, true);
+        x.xmqFreeDoc(one);
+        x.xmqFreeDoc(two);
+        const tr = x.xmqTransform(rx.xslt, p);
+        eq(kind + " package result", new TextDecoder().decode(x.xmqSaveXsltResult(rx.xslt, tr.doc, null)), "<r>two</r>");
+        x.xmqFreeDoc(tr.doc);
+        x.xmqFreeXslt(rx.xslt);
+        x.xmqFreeDoc(style);
+    }
+
     // xsd: validation messages through the settings and through xmqSetXsdMessageCallback.
     {
         const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);

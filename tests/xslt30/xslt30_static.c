@@ -35,6 +35,8 @@ static Module modules_[MAX_MODULES];
 static size_t num_modules_;
 static Xslt30StaticParam params_[MAX_MODULES];
 static size_t num_params_;
+static XmlDom *packages_[MAX_MODULES];
+static size_t num_packages_;
 
 /** The document of a body, see static.txt. */
 static XmlDom *parse(const char *body, const char *uri)
@@ -159,10 +161,14 @@ static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
     settings.loader = load;
     settings.static_params = params_;
     settings.num_static_params = num_params_;
+    settings.packages = packages_;
+    settings.num_packages = num_packages_;
     XmlDom *dom = parse(body, "file:///test/main");
     if (!dom) exit(2);
     Xslt30Stylesheet *s = xml_xslt30_compile(dom, &settings, error);
     xml_dom_free(dom);
+    for (size_t i = 0; i < num_packages_; i++) xml_dom_free(packages_[i]);
+    num_packages_ = 0;
     for (size_t i = 0; i < num_modules_; i++)
     {
         free(modules_[i].name);
@@ -276,6 +282,13 @@ int main(int argc, char **argv)
         {
             modules_[num_modules_].name = strdup(f[1]);
             modules_[num_modules_++].body = strdup(f[2]);
+        }
+        else if (!strcmp(f[0], "package") && f[2] && num_packages_ < MAX_MODULES)
+        {
+            char uri[256];
+            snprintf(uri, sizeof(uri), "file:///test/%s", f[1]);
+            packages_[num_packages_] = parse(f[2], uri);
+            if (!packages_[num_packages_++]) exit(2);
         }
         else if (!strcmp(f[0], "param") && f[2] && num_params_ < MAX_MODULES)
         {

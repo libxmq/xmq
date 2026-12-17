@@ -314,8 +314,9 @@ Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Sta
 {
     Xp3Error error;
     Xp3Settings settings = st->xpath;
-    settings.decimal_formats = c->s->formats;
-    settings.num_decimal_formats = c->s->num_formats;
+    // The static context of a value given to the transform has no package.
+    settings.decimal_formats = st->package ? st->package->formats : NULL;
+    settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
     Xp3Expr *e = type ? xp3_compile_type(text, &settings, &error) : xp3_compile(text, &settings, &error);
     if (!e)
     {
@@ -329,8 +330,9 @@ Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30
 {
     Xp3Error error;
     Xp3Settings settings = st->xpath;
-    settings.decimal_formats = c->s->formats;
-    settings.num_decimal_formats = c->s->num_formats;
+    // The static context of a value given to the transform has no package.
+    settings.decimal_formats = st->package ? st->package->formats : NULL;
+    settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
     c->in_pattern = true;
     c->pattern_error = NULL;
     Xp3Expr *e = xp3_compile_pattern(text, &settings, &error);
@@ -541,8 +543,9 @@ const Xslt30Static *xml_xslt30_static(Xslt30Compiler *c, XMQNode *node, const Xs
     if (parent) *st = *parent;
     else
     {
+        st->package = c->package;
         st->xpath.no_predeclared = true;
-        st->xpath.names = &c->s->names;
+        st->xpath.names = &c->package->names;
         st->xpath.collation_aliases = c->settings->collation_aliases;
         st->xpath.num_collation_aliases = c->settings->num_collation_aliases;
         st->xpath.base_uri = xml_xslt30_strdup(c, x30_module_uri(node));
@@ -838,6 +841,7 @@ static Xslt30Declaration *x30_static_variable(Xslt30Compiler *c, Xslt30Name name
     for (Xslt30Declaration *d = c->first; d; d = d->next)
     {
         if (!d->component || !xml_xslt30_same_name(d->component->name, name)) continue;
+        if (((const Xslt30Static*)xml_node_user_data(d->node))->package != c->package) continue;
         if (!best || !x30_is_outer_level(best->level, d->level)) best = d;
     }
     return best;
@@ -845,46 +849,47 @@ static Xslt30Declaration *x30_static_variable(Xslt30Compiler *c, Xslt30Name name
 
 static bool x30_find_variable(void *data, const char *uri, const char *local, size_t *id)
 {
-    Xslt30Compiler *c = (Xslt30Compiler*)data;
+    const Xslt30Package *package = (const Xslt30Package*)data;
+    Xslt30Compiler *c = (Xslt30Compiler*)package->compiler;
     Xslt30Name name = { uri, local };
-    const Xslt30Component *found = NULL;
     if (c->is_static)
     {
         Xslt30Declaration *d = x30_static_variable(c, name);
-        found = d ? d->component : NULL;
-    }
-    else
-    {
-        for (Xslt30Local *l = c->scope; l; l = l->outer)
-        {
-            if (!xml_xslt30_same_name(l->name, name)) continue;
-            *id = l->slot << 1;
-            return true;
-        }
-    }
-    // A global variable is not in scope in its own declaration.
-    for (size_t i = c->s->num_globals; i > 0; i--)
-    {
-        const Xslt30Component *g = c->s->globals[i-1];
-        if (found ? g != found : c->is_static || g->overridden || g == c->component || !xml_xslt30_same_name(g->name, name)) continue;
-        *id = (i - 1) << 1 | 1;
+        if (!d) return false;
+        *id = d->component->global << 1 | 1;
         return true;
     }
-    return false;
+    for (Xslt30Local *l = c->scope; l; l = l->outer)
+    {
+        if (!xml_xslt30_same_name(l->name, name)) continue;
+        *id = l->slot << 1;
+        return true;
+    }
+    const Xslt30Component *g;
+    if (uri && !strcmp(uri, XSLT30_NS) && !strcmp(local, "original")) g = xml_xslt30_original(c, NULL, XSLT30_C_VARIABLE);
+    else g = xml_xslt30_bind(c->s, package, XSLT30_C_VARIABLE, name, 0);
+    // A global variable is not in scope in its own declaration.
+    if (!g || g == c->component) return false;
+    *id = g->global << 1 | 1;
+    return true;
 }
 
 static const Xp3HostFunction *x30_find_function(void *data, const char *uri, const char *local, size_t arity)
 {
-    Xslt30Compiler *c = (Xslt30Compiler*)data;
+    const Xslt30Package *package = (const Xslt30Package*)data;
+    Xslt30Compiler *c = (Xslt30Compiler*)package->compiler;
     if (!uri) return NULL;
     if (!strcmp(uri, X30_FN_NS)) return x30_system_function(c, local, arity);
     if (c->is_static) return NULL;
     Xslt30Name name = { uri, local };
-    for (const Xslt30Component *f = c->s->first; f; f = f->next)
+    const Xslt30Component *f;
+    if (!strcmp(uri, XSLT30_NS) && !strcmp(local, "original"))
     {
-        if (f->kind == XSLT30_C_FUNCTION && !f->overridden && f->arity == arity && xml_xslt30_same_name(f->name, name)) return &f->function;
+        f = xml_xslt30_original(c, NULL, XSLT30_C_FUNCTION);
+        if (f->arity != arity) return NULL;
     }
-    return NULL;
+    else f = xml_xslt30_bind(c->s, package, XSLT30_C_FUNCTION, name, arity);
+    return f ? &f->function : NULL;
 }
 
 static const Xp3Value *x30_static_value(void *data, size_t id, Xp3Error *error)
@@ -902,16 +907,19 @@ static const Xp3Value *x30_static_call(void *data, size_t id, const Xp3Value *co
 
 static const Xp3HostFunction *x30_find_at_run_time(void *data, const char *uri, const char *local, size_t arity)
 {
-    const Xslt30Stylesheet *s = (const Xslt30Stylesheet*)data;
+    const Xslt30Package *package = (const Xslt30Package*)data;
+    const Xslt30Stylesheet *s = package->s;
     if (!uri) return NULL;
     for (size_t i = 0; !strcmp(uri, X30_FN_NS) && i < X30_NUM_FUNCTIONS; i++)
     {
         if (x30_functions[i].arity == arity && !strcmp(x30_functions[i].name, local)) return &s->system_functions[i];
     }
+    // Only the components of the package itself, an abstract one is not there.
     Xslt30Name name = { uri, local };
     for (const Xslt30Component *f = s->first; f; f = f->next)
     {
-        if (f->kind == XSLT30_C_FUNCTION && !f->overridden && f->arity == arity && xml_xslt30_same_name(f->name, name)) return &f->function;
+        if (f->kind != XSLT30_C_FUNCTION || f->package != package || f->overridden || f->arity != arity) continue;
+        if (xml_xslt30_same_name(f->name, name)) return f->visibility != XSLT30_VIS_ABSTRACT ? &f->function : NULL;
     }
     return NULL;
 }
@@ -919,9 +927,37 @@ static const Xp3HostFunction *x30_find_at_run_time(void *data, const char *uri, 
 void xml_xslt30_finish_names(Xslt30Compiler *c)
 {
     for (size_t i = 0; i < X30_NUM_FUNCTIONS; i++) x30_system_function(c, x30_functions[i].name, x30_functions[i].arity);
-    c->s->names.data = c->s;
-    c->s->names.find_variable = NULL;
-    c->s->names.find_function = x30_find_at_run_time;
+    for (Xslt30Package *p = c->s->top; p; p = p->next)
+    {
+        p->names.find_variable = NULL;
+        p->names.find_function = x30_find_at_run_time;
+        p->compiler = NULL;
+    }
+}
+
+/** Make a package, it comes after the packages that are already there. */
+static Xslt30Package *x30_new_package(Xslt30Compiler *c, Xslt30Package *user, const XMQNode *use)
+{
+    Xslt30Package *p = (Xslt30Package*)xml_xslt30_alloc(c, sizeof(Xslt30Package));
+    p->user = user;
+    p->use = use;
+    p->version = "1";
+    p->default_mode.local = "#unnamed";
+    p->s = c->s;
+    p->compiler = c;
+    p->names.data = p;
+    p->names.find_variable = x30_find_variable;
+    p->names.find_function = x30_find_function;
+    Xslt30Package **end = &c->s->top;
+    while (*end) end = &(*end)->next;
+    *end = p;
+    if (user)
+    {
+        Xslt30Package **u = &user->first_used;
+        while (*u) u = &(*u)->next_used;
+        *u = p;
+    }
+    return p;
 }
 
 const char *xml_xslt30_function_name(size_t id)
@@ -937,9 +973,6 @@ const Xp3Value *xml_xslt30_static_call(Xslt30Compiler *c, size_t id, const Xp3Va
 
 void xml_xslt30_set_names(Xslt30Compiler *c)
 {
-    c->s->names.data = c;
-    c->s->names.find_variable = x30_find_variable;
-    c->s->names.find_function = x30_find_function;
     c->host.data = c;
     c->host.variable = x30_static_value;
     c->host.call = x30_static_call;
@@ -1165,6 +1198,7 @@ void xml_xslt30_add_global(Xslt30Compiler *c, Xslt30Component *g)
         s->globals = all;
         s->cap_globals = cap;
     }
+    g->global = s->num_globals;
     s->globals[s->num_globals++] = g;
 }
 
@@ -1366,6 +1400,7 @@ static XMQNode *x30_find_id(Xslt30Compiler *c, XMQNode *node, const char *id)
 }
 
 static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module *module, Xslt30Level *level, int depth);
+static void x30_use_package(Xslt30Compiler *c, XMQNode *use, Xslt30Level *level, int depth);
 
 /** Follow the xsl:include or xsl:import. */
 static void x30_follow(Xslt30Compiler *c, XMQNode *node, const Xslt30Module *module, Xslt30Level *level, int depth)
@@ -1422,6 +1457,78 @@ static void x30_add_declaration(Xslt30Compiler *c, Xslt30Declaration *d)
     c->last = d;
 }
 
+/** A copy of the document, which the stylesheet keeps. */
+static XmlDom *x30_copy_dom(Xslt30Compiler *c, XmlDom *dom, const char *uri)
+{
+    XmlDom *copy = xml_dom_new();
+    if (!copy) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
+    // The entities are declared in the dtd, which is a child of the document.
+    for (XMQNode *n = xml_node_first_child(xml_dom_document(dom)); n; n = xml_node_next(n))
+    {
+        XMQNode *m = xml_node_copy(copy, n, true);
+        if (m) xml_node_append_child(xml_dom_document(copy), m);
+    }
+    for (XMQNode *n = xml_node_first_child(xml_dom_document(copy)); n; n = xml_node_next(n))
+    {
+        if (xml_node_kind(n) == XML_DOM_ELEMENT) xml_node_reconcile_ns(n);
+    }
+    x30_own_dom(c, copy, uri);
+    return copy;
+}
+
+/** Read the package that xsl:use-package uses, then the declarations in its xsl:override. */
+static void x30_use_package(Xslt30Compiler *c, XMQNode *use, Xslt30Level *level, int depth)
+{
+    if ((const void*)level != c->package->level)
+    {
+        xml_xslt30_raise(c, use, "XTSE3008", "xsl:use-package must be in the principal module of the package or in a module it includes");
+    }
+    if (depth > X30_MAX_MODULES) xml_xslt30_raise(c, use, "XTSE0165", "the packages are nested too deep");
+    Xslt30Expose *accepts = xml_xslt30_read_accepts(c, use);
+    const char *name, *version;
+    XmlDom *dom = xml_xslt30_find_package(c, use, &name, &version);
+    for (const Xslt30Package *p = c->package; p; p = p->user)
+    {
+        if (p->name && !strcmp(p->name, name) && !strcmp(p->version, version))
+        {
+            xml_xslt30_raise(c, use, "XTSE3005", "the package %s uses itself", name);
+        }
+    }
+    const char *url = xml_dom_url(dom);
+    const char *uri = x30_absolute_uri(c, url && *url ? url : name);
+    XmlDom *copy = x30_copy_dom(c, dom, uri);
+    Xslt30Package *user = c->package;
+    Xslt30Package *p = x30_new_package(c, user, use);
+    p->name = name;
+    p->version = version;
+    p->accepts = accepts;
+    Xslt30Module *m = (Xslt30Module*)xml_xslt30_alloc(c, sizeof(Xslt30Module));
+    m->uri = uri;
+    Xslt30Level *l = (Xslt30Level*)xml_xslt30_alloc(c, sizeof(Xslt30Level));
+    l->first_precedence = c->last_precedence + 1;
+    p->level = l;
+    c->package = p;
+    x30_read_module(c, xml_dom_root_element(copy), m, l, depth + 1);
+    l->precedence = ++c->last_precedence;
+    c->package = user;
+    // The children of xsl:override are declarations of the using package.
+    for (XMQNode *o = xml_node_first_child(use); o; o = xml_node_next(o))
+    {
+        if (!xml_xslt30_is_element(o, "override")) continue;
+        static const char *const allowed[] = { "template", "function", "variable", "param", "attribute-set", NULL };
+        for (XMQNode *n = xml_node_first_child(o); n; n = xml_node_next(n))
+        {
+            if (xml_node_kind(n) != XML_DOM_ELEMENT) continue;
+            bool ok = false;
+            for (size_t i = 0; allowed[i] && !ok; i++) ok = xml_xslt30_is_element(n, allowed[i]);
+            if (!ok) xml_xslt30_raise(c, n, "XTSE0010", "%s is not allowed in xsl:override", xml_node_name(n));
+            Xslt30Declaration *d = x30_declare(c, n, level, false);
+            d->overrides = p;
+            x30_add_declaration(c, d);
+        }
+    }
+}
+
 static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module *module, Xslt30Level *level, int depth)
 {
     bool is_package = xml_xslt30_is_element(root, "package");
@@ -1445,9 +1552,15 @@ static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module
     if (!is_included)
     {
         const char *declared = is_package ? xml_xslt30_dom_attr(c, root, "declared-modes", NULL) : NULL;
-        c->is_package = c->s->is_package = is_package;
-        c->declared_modes = is_package && (!declared || xml_xslt30_bool(xml_xslt30_trim(c, declared)) != 0);
-        c->s->default_mode = st->default_mode;
+        Xslt30Package *p = c->package;
+        p->is_explicit = is_package;
+        p->declared_modes = is_package && (!declared || xml_xslt30_bool(xml_xslt30_trim(c, declared)) != 0);
+        p->default_mode = st->default_mode;
+        if (!p->user)
+        {
+            c->s->is_package = is_package;
+            c->s->default_mode = st->default_mode;
+        }
     }
     // The declaration of the root element is for the check of its attributes.
     x30_add_declaration(c, x30_declare(c, root, level, true));
@@ -1475,7 +1588,6 @@ static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module
         // Other namespaces are user defined data.
         if (!xml_xslt30_is_xsl(n)) continue;
         x30_prepare_children(c, n, 2);
-        if (xml_xslt30_is_element(n, "use-package")) xml_xslt30_raise(c, n, "", "xsl:use-package");
         Xslt30Declaration *d = x30_declare(c, n, level, false);
         if (xml_xslt30_is_element(n, "variable") || xml_xslt30_is_element(n, "param"))
         {
@@ -1484,28 +1596,18 @@ static void x30_read_module(Xslt30Compiler *c, XMQNode *root, const Xslt30Module
         }
         x30_add_declaration(c, d);
         if (xml_xslt30_is_element(n, "include") || xml_xslt30_is_element(n, "import")) x30_follow(c, n, module, level, depth);
+        if (xml_xslt30_is_element(n, "use-package")) x30_use_package(c, n, level, depth);
     }
 }
 
 void xml_xslt30_read_modules(Xslt30Compiler *c, XmlDom *dom)
 {
     // The document is changed, so make a copy.
-    XmlDom *copy = xml_dom_new();
-    if (!copy) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
     const char *url = xml_dom_url(dom);
-    // The entities are declared in the dtd, which is a child of the document.
-    for (XMQNode *n = xml_node_first_child(xml_dom_document(dom)); n; n = xml_node_next(n))
-    {
-        XMQNode *m = xml_node_copy(copy, n, true);
-        if (m) xml_node_append_child(xml_dom_document(copy), m);
-    }
-    for (XMQNode *n = xml_node_first_child(xml_dom_document(copy)); n; n = xml_node_next(n))
-    {
-        if (xml_node_kind(n) == XML_DOM_ELEMENT) xml_node_reconcile_ns(n);
-    }
     const char *uri = x30_absolute_uri(c, url && *url ? url : "stylesheet");
     const char *hash = strchr(uri, '#');
-    x30_own_dom(c, copy, hash ? xml_xslt30_strndup(c, uri, (size_t)(hash - uri)) : uri);
+    c->package = x30_new_package(c, NULL, NULL);
+    XmlDom *copy = x30_copy_dom(c, dom, hash ? xml_xslt30_strndup(c, uri, (size_t)(hash - uri)) : uri);
     XMQNode *root = xml_dom_root_element(copy);
     if (root && hash && hash[1]) root = x30_find_id(c, root, hash + 1);
     if (!root) xml_xslt30_raise(c, NULL, "XTSE0165", "there is no stylesheet %s", uri);
@@ -1514,6 +1616,13 @@ void xml_xslt30_read_modules(Xslt30Compiler *c, XmlDom *dom)
     module->uri = uri;
     Xslt30Level *level = (Xslt30Level*)xml_xslt30_alloc(c, sizeof(Xslt30Level));
     level->first_precedence = 1;
+    c->package->level = level;
+    if (xml_xslt30_is_element(root, "package"))
+    {
+        const char *name = xml_xslt30_dom_attr(c, root, "name", NULL), *version = xml_xslt30_dom_attr(c, root, "package-version", NULL);
+        c->package->name = name ? xml_xslt30_trim(c, name) : NULL;
+        if (version) c->package->version = xml_xslt30_trim(c, version);
+    }
     c->is_static = true;
     x30_read_module(c, root, module, level, 0);
     c->is_static = false;

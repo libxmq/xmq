@@ -2239,6 +2239,11 @@ struct XMQXsltSettings
         missing. Only for XSLT 3.0, xsl:document of XSLT 1.1 always writes its file. */
     XMQXsltResultCallback result_callback;
     void *result_user_data;
+    /** The packages that xsl:use-package (XSLT 3.0) can use, parsed in any format. The name and
+        version are read from their xsl:package, the highest version that matches is used. The
+        documents are only read while the stylesheet is compiled. Ignored for XSLT 1.0. */
+    XMQDoc **packages;
+    size_t num_packages;
 };
 typedef struct XMQXsltSettings XMQXsltSettings;
 

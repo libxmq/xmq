@@ -549,3 +549,8 @@ A test of a map against a type such as `map(xs:string, xs:integer)` no longer lo
 
 `xsl:result-document` writes files below the current directory or `:transform --output-dir=DIR`, when the transform has
 succeeded. The C API can get the results with a `result_callback`. `parameter-document` works too (C only).
+
+## 2026-12-17: packages in XSLT 3.0
+
+`xsl:package`, `xsl:use-package`, `xsl:override`, `xsl:accept` and `xsl:expose`, with versions and abstract components.
+The packages are given with `:transform --package=FILE|DIR` (xml, xmq or json), or in `XMQXsltSettings.packages`.

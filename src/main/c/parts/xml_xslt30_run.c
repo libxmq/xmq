@@ -8,6 +8,7 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
+#include<limits.h>
 
 #ifdef XML_XSLT30_RUN_MODULE
 
@@ -174,17 +175,10 @@ static int x30_word(const Xslt30Attr *attrs, const char *name, int absent)
     return attrs ? attrs->word : absent;
 }
 
-static const Xslt30Mode *x30_find_mode(const Xslt30Run *r, Xslt30Name name)
+/** The default mode of the package. */
+static const Xslt30Mode *x30_default_mode(const Xslt30Run *r, const Xslt30Package *p)
 {
-    static const Xslt30Name all = { NULL, "#all" };
-    if (!name.local) name.local = "#unnamed";
-    const Xslt30Mode *m = r->s->modes, *other = NULL;
-    for (; m; m = m->next)
-    {
-        if (xml_xslt30_same_name(m->name, name)) return m;
-        if (xml_xslt30_same_name(m->name, all)) other = m;
-    }
-    return other;
+    return xml_xslt30_bind_mode(r->s, p, p->default_mode);
 }
 
 // Variables and parameters ///////////////////////////////////////////////////////////////
@@ -320,10 +314,11 @@ static const Xp3Value *x30_global(Xslt30Run *r, size_t index)
     const Xslt30Instr *at = r->c.at;
     memset(&r->d, 0, sizeof(r->d));
     r->d.depth = before.depth;
-    r->d.focus = r->global;
-    r->d.mode = x30_find_mode(r, r->s->default_mode);
+    if (g->package == r->s->top) r->d.focus = r->global;
+    r->d.mode = x30_default_mode(r, g->package);
     r->d.no_output_uri = true;
     r->c.at = g->decl;
+    if (g->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the variable %s is abstract", g->name.local);
     r->evaluating[index] = true;
     xml_xslt30_enter(r);
     xml_xslt30_new_frame(r, g);
@@ -399,8 +394,9 @@ void xml_xslt30_no_group(Xslt30Run *r)
 }
 
 /** The first rule for the context item from rule number i of the mode with a precedence from low
-    up to high, or NULL. */
-static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, size_t i, int low, int high)
+    up to high, or NULL. The precedences only apply to the rules of the package only, the rules
+    of others are not used, unless only is NULL. */
+static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, size_t i, int low, int high, const Xslt30Package *only)
 {
     const Xslt30State d = r->d;
     Xp3ContextItem before = r->current;
@@ -411,6 +407,7 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
     for (; i < mode->num_rules && !found; i++)
     {
         const Xslt30Rule *rule = &mode->rules[i];
+        if (only && rule->component->package != only) continue;
         if (rule->component->precedence >= low && rule->component->precedence <= high && x30_rule_matches(r, rule)) found = rule;
     }
     bool fail = mode->decl && x30_word(mode->decl->attrs, "on-multiple-match", 0) == 1;
@@ -435,6 +432,7 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
 /** Run the template in the current focus. */
 static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o)
 {
+    if (k->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the template %s is abstract", k->name.local);
     const Xslt30Instr *decl = k->decl, *at = r->c.at;
     const Xslt30Attr *as = xml_xslt30_attr(decl, "as");
     Xslt30State before = r->d;
@@ -575,7 +573,7 @@ static void x30_apply(Xslt30Run *r, const Xp3Value *v, const Xslt30Mode *mode, c
     {
         Xp3ContextItem focus = { v, i, i + 1, n };
         r->d.focus = focus;
-        x30_apply_rule(r, mode, x30_find_rule(r, mode, 0, 0, r->s->last->precedence + 1000000), args, o);
+        x30_apply_rule(r, mode, x30_find_rule(r, mode, 0, 0, INT_MAX, NULL), args, o);
         r->d = before;
     }
 }
@@ -751,30 +749,42 @@ static Xslt30Name x30_made_name(Xslt30Run *r, const Xslt30Instr *i, bool is_elem
     return name;
 }
 
-/** Add the attributes of the attribute sets that the attribute names. */
-static void x30_attribute_sets(Xslt30Run *r, const Xslt30Attr *sets, Xslt30Out *o)
+/** The attribute sets that are being added, to find a circle. */
+typedef struct X30SetChain
 {
-    for (size_t n = 0; sets && n < sets->num_names; n++)
+    const Xslt30Component *set;
+    const struct X30SetChain *outer;
+} X30SetChain;
+
+/** Add the attributes of the attribute sets that the attribute names. */
+static void x30_attribute_sets(Xslt30Run *r, const Xslt30Attr *sets, Xslt30Out *o, const X30SetChain *chain)
+{
+    for (size_t n = 0; sets && sets->targets && n < sets->num_names; n++)
     {
-        // The sets with the same name are merged, a higher precedence comes later and replaces.
+        // The sets with the same name in the package are merged, a higher precedence comes later and replaces.
+        const Xslt30Component *t = sets->targets[n];
+        if (!t) continue;
+        if (t->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the attribute set %s is abstract", t->name.local);
+        for (const X30SetChain *h = chain; h; h = h->outer) if (h->set == t) XSLT30_FAIL(r, "XTDE0640", "the attribute set %s uses itself", t->name.local);
+        X30SetChain inner = { t, chain };
         int last = -1;
         for (;;)
         {
             int next = -1;
             for (const Xslt30Component *k = r->s->first; k; k = k->next)
             {
-                bool same = k->kind == XSLT30_C_ATTRIBUTE_SET && xml_xslt30_same_name(k->name, sets->names[n]);
+                bool same = k->kind == XSLT30_C_ATTRIBUTE_SET && k->package == t->package && xml_xslt30_same_name(k->name, t->name);
                 if (same && k->precedence > last && (next < 0 || k->precedence < next)) next = k->precedence;
             }
             if (next < 0) break;
             for (const Xslt30Component *k = r->s->first; k; k = k->next)
             {
-                if (k->kind != XSLT30_C_ATTRIBUTE_SET || k->precedence != next || !xml_xslt30_same_name(k->name, sets->names[n])) continue;
+                if (k->kind != XSLT30_C_ATTRIBUTE_SET || k->precedence != next || k->package != t->package || !xml_xslt30_same_name(k->name, t->name)) continue;
                 Xslt30State before = r->d;
                 xml_xslt30_new_frame(r, k);
                 r->d.tunnel = NULL;
                 r->d.merge = NULL;
-                x30_attribute_sets(r, xml_xslt30_attr(k->decl, "use-attribute-sets"), o);
+                x30_attribute_sets(r, xml_xslt30_attr(k->decl, "use-attribute-sets"), o, &inner);
                 xml_xslt30_sequence(r, k->decl->first, o);
                 r->d = before;
             }
@@ -790,7 +800,7 @@ static void x30_run_literal_element(Xslt30Run *r, const Xslt30Instr *i, Xslt30Ou
     for (size_t n = 0; n < i->num_namespaces; n++) xml_xslt30_declare(in.parent, i->namespaces[n].prefix, i->namespaces[n].uri);
     for (const Xslt30Attr *a = i->attrs; a; a = a->next)
     {
-        if (!a->qname.local && !strcmp(a->name, "use-attribute-sets")) x30_attribute_sets(r, a, &in);
+        if (!a->qname.local && !strcmp(a->name, "use-attribute-sets")) x30_attribute_sets(r, a, &in, NULL);
     }
     r->c.at = i;
     for (const Xslt30Attr *a = i->attrs; a; a = a->next)
@@ -838,7 +848,7 @@ static void x30_copy(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         in.no_inherit = x30_word(i->attrs, "inherit-namespaces", 1) == 0;
         xml_xslt30_copy_base(r, in.parent, n);
         if (x30_word(i->attrs, "copy-namespaces", 1)) xml_xslt30_copy_namespaces(in.parent, n);
-        x30_attribute_sets(r, xml_xslt30_attr(i, "use-attribute-sets"), &in);
+        x30_attribute_sets(r, xml_xslt30_attr(i, "use-attribute-sets"), &in, NULL);
         xml_xslt30_sequence(r, i->first, &in);
     }
     else if (xml_node_kind(n) == XML_DOM_DOCUMENT)
@@ -973,9 +983,8 @@ static void x30_apply_templates(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o
         if (!n) XSLT30_FAIL(r, r->d.focus.value ? "XTTE0510" : "XTTE0510", "xsl:apply-templates without select needs a context node");
         v = x30_nodes(r, n, false);
     }
-    const Xslt30Mode *mode;
-    if (a && !strcmp(a->names[0].local, "#current") && !a->names[0].uri) mode = r->d.mode;
-    else mode = x30_find_mode(r, a ? a->names[0] : i->st->default_mode);
+    (void)a;
+    const Xslt30Mode *mode = i->mode ? i->mode : r->d.mode;
     v = x30_sorted(r, i, v);
     Xslt30State before = r->d;
     const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
@@ -995,8 +1004,9 @@ static void x30_next_match(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
     x30_before_template(r, i);
     const Xslt30Rule *next;
     int high = rule->component->precedence;
-    if (i->op == XSLT30_NEXT_MATCH) next = x30_find_rule(r, mode, (size_t)(rule - mode->rules) + 1, 0, high);
-    else next = x30_find_rule(r, mode, 0, rule->component->first_precedence, high - 1);
+    // The rules after it have a lower precedence or are in a used package.
+    if (i->op == XSLT30_NEXT_MATCH) next = x30_find_rule(r, mode, (size_t)(rule - mode->rules) + 1, 0, INT_MAX, NULL);
+    else next = x30_find_rule(r, mode, 0, rule->component->first_precedence, high - 1, rule->component->package);
     x30_apply_rule(r, mode, next, args, o);
     r->d = before;
 }
@@ -1111,7 +1121,7 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         Xslt30Name name = x30_made_name(r, i, true, &prefix);
         Xslt30Out in = xml_xslt30_add_element(r, o, prefix, name);
         in.no_inherit = x30_word(i->attrs, "inherit-namespaces", 1) == 0;
-        x30_attribute_sets(r, xml_xslt30_attr(i, "use-attribute-sets"), &in);
+        x30_attribute_sets(r, xml_xslt30_attr(i, "use-attribute-sets"), &in, NULL);
         xml_xslt30_sequence(r, i->first, &in);
         return;
     }
@@ -1200,8 +1210,9 @@ void xml_xslt30_sequence(Xslt30Run *r, const Xslt30Instr *first, Xslt30Out *o)
 /** Call an xsl:function. */
 XP3_OUTLINE static const Xp3Value *x30_call_function(Xslt30Run *r, const Xslt30Component *k, const Xp3Value *const *args, size_t num_args)
 {
+    if (k->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the function %s is abstract", k->name.local);
     memset(&r->d.focus, 0, sizeof(r->d.focus));
-    r->d.mode = x30_find_mode(r, r->s->default_mode);
+    r->d.mode = x30_default_mode(r, k->package);
     r->d.rule = NULL;
     r->d.tunnel = NULL;
     r->d.no_output_uri = true;
@@ -1518,21 +1529,22 @@ static const Xp3Value *x30_on_call(void *data, size_t id, const Xp3Value *const 
 
 // Whitespace in the source ///////////////////////////////////////////////////////////////
 
-static bool x30_strips_space(const Xslt30Stylesheet *s)
+/** Whether the package has xsl:strip-space. */
+static bool x30_strips_space(const Xslt30Stylesheet *s, const Xslt30Package *p)
 {
-    for (const Xslt30Component *k = s->first; k; k = k->next) if (k->decl->op == XSLT30_STRIP_SPACE) return true;
+    for (const Xslt30Component *k = s->first; k; k = k->next) if (k->decl->op == XSLT30_STRIP_SPACE && k->package == p) return true;
     return false;
 }
 
-/** Whether xsl:strip-space says that the space in the element is dropped. */
-static bool x30_is_stripped(const Xslt30Stylesheet *s, const XMQNode *e)
+/** Whether xsl:strip-space of the package says that the space in the element is dropped. */
+static bool x30_is_stripped(const Xslt30Stylesheet *s, const Xslt30Package *p, const XMQNode *e)
 {
     const char *uri = xml_node_ns_uri(e) ? xml_node_ns_uri(e) : "", *local = xml_node_name(e);
     int precedence = -1, specific = -1;
     bool strip = false;
     for (const Xslt30Component *k = s->first; k; k = k->next)
     {
-        if (k->decl->op != XSLT30_STRIP_SPACE && k->decl->op != XSLT30_PRESERVE_SPACE) continue;
+        if ((k->decl->op != XSLT30_STRIP_SPACE && k->decl->op != XSLT30_PRESERVE_SPACE) || k->package != p) continue;
         const Xslt30Attr *a = xml_xslt30_attr(k->decl, "elements");
         for (size_t i = 0; i < a->num_names; i++)
         {
@@ -1549,8 +1561,8 @@ static bool x30_is_stripped(const Xslt30Stylesheet *s, const XMQNode *e)
     return strip;
 }
 
-/** Drop the text nodes with only whitespace in the elements of xsl:strip-space. */
-static void x30_strip_source(const Xslt30Stylesheet *s, XMQNode *node, bool preserve)
+/** Drop the text nodes with only whitespace in the elements of xsl:strip-space of the package. */
+static void x30_strip_source(const Xslt30Stylesheet *s, const Xslt30Package *p, XMQNode *node, bool preserve)
 {
     bool strip = false;
     if (xml_node_kind(node) == XML_DOM_ELEMENT)
@@ -1559,12 +1571,12 @@ static void x30_strip_source(const Xslt30Stylesheet *s, XMQNode *node, bool pres
         const char *space = a ? xml_attr_simple_value(a) : NULL;
         if (space && !strcmp(space, "preserve")) preserve = true;
         if (space && !strcmp(space, "default")) preserve = false;
-        strip = !preserve && x30_is_stripped(s, node);
+        strip = !preserve && x30_is_stripped(s, p, node);
     }
     for (XMQNode *n = xml_node_first_child(node), *next; n; n = next)
     {
         next = xml_node_next(n);
-        if (xml_node_kind(n) == XML_DOM_ELEMENT) x30_strip_source(s, n, preserve);
+        if (xml_node_kind(n) == XML_DOM_ELEMENT) x30_strip_source(s, p, n, preserve);
         else if (strip && xml_node_is_text(n))
         {
             const char *t = xml_node_content(n);
@@ -1573,10 +1585,27 @@ static void x30_strip_source(const Xslt30Stylesheet *s, XMQNode *node, bool pres
     }
 }
 
-static void x30_on_loaded(void *data, XMQNode *document)
+/** The key of a library package without xsl:strip-space when the top package has it. */
+static const char x30_no_space = 0;
+
+/** The whitespace rules that fn:doc, fn:document and fn:collection read with: those of the
+    package of the instruction (4.3). NULL for the rules of the top package, which are also those
+    of the source document. */
+static const void *x30_on_space(void *data)
 {
     const Xslt30Run *r = (const Xslt30Run*)data;
-    if (x30_strips_space(r->s)) x30_strip_source(r->s, document, false);
+    const Xslt30Package *p = r->c.at && r->c.at->st ? r->c.at->st->package : NULL;
+    if (!p || p == r->s->top) return NULL;
+    if (x30_strips_space(r->s, p)) return p;
+    return x30_strips_space(r->s, r->s->top) ? &x30_no_space : NULL;
+}
+
+static void x30_on_loaded(void *data, XMQNode *document, const void *space)
+{
+    const Xslt30Run *r = (const Xslt30Run*)data;
+    if (space == &x30_no_space) return;
+    const Xslt30Package *p = space ? (const Xslt30Package*)space : r->s->top;
+    if (x30_strips_space(r->s, p)) x30_strip_source(r->s, p, document, false);
 }
 
 XMQNode *xml_xslt30_copy_document(Xslt30Run *r, const XMQNode *document)
@@ -1591,12 +1620,12 @@ XMQNode *xml_xslt30_copy_document(Xslt30Run *r, const XMQNode *document)
 /** The source, or a copy of its document with the whitespace stripped. */
 static XMQNode *x30_source(Xslt30Run *r, XMQNode *source)
 {
-    if (!source || !x30_strips_space(r->s)) return source;
+    if (!source || !x30_strips_space(r->s, r->s->top)) return source;
     XMQNode *root = source;
     while (xml_node_parent(root)) root = xml_node_parent(root);
     if (root != source || xml_node_kind(root) != XML_DOM_DOCUMENT) return source;
     XMQNode *copy = xml_xslt30_copy_document(r, source);
-    x30_strip_source(r->s, copy, false);
+    x30_strip_source(r->s, r->s->top, copy, false);
     return copy;
 }
 
@@ -1628,6 +1657,12 @@ static void x30_check_global_context(Xslt30Run *r)
         r->c.at = k->decl;
         int use = x30_word(k->decl->attrs, "use", 1);
         const Xslt30Attr *as = xml_xslt30_attr(k->decl, "as");
+        // Only the principal package has the global context item.
+        if (k->package != r->s->top)
+        {
+            if (use == 0) XSLT30_FAIL(r, "XTTE0590", "a used package cannot require a global context item");
+            continue;
+        }
         if (use == 0 && !r->global.value) XSLT30_FAIL(r, "XTDE3086", "the stylesheet needs a global context item");
         if (as && r->global.value && use != 2 && !xp3_value_instance(r->ctx, r->global.value, as->expr)) XSLT30_FAIL(r, "XTTE0590", "the global context item does not have the type %s", as->text);
         if (use == 2) memset(&r->global, 0, sizeof(r->global));
@@ -1635,12 +1670,10 @@ static void x30_check_global_context(Xslt30Run *r)
     r->c.at = NULL;
 }
 
-/** Whether the transform can start with the component. */
-static bool x30_is_visible(const Xslt30Run *r, const Xslt30Attr *attrs)
+/** Whether the transform can start with a component of the visibility. */
+static bool x30_is_visible(Xslt30Visibility v)
 {
-    enum { PUBLIC, PRIVATE, FINAL };
-    int visibility = x30_word(attrs, "visibility", r->s->is_package ? PRIVATE : PUBLIC);
-    return visibility == PUBLIC || visibility == FINAL;
+    return v == XSLT30_VIS_PUBLIC || v == XSLT30_VIS_FINAL;
 }
 
 static const Xslt30Mode *x30_initial_mode(Xslt30Run *r)
@@ -1648,10 +1681,14 @@ static const Xslt30Mode *x30_initial_mode(Xslt30Run *r)
     const char *given = r->start->mode;
     Xslt30Name name = { r->start->mode_uri && *r->start->mode_uri ? r->start->mode_uri : NULL, given };
     if (!given || !strcmp(given, "#default")) name = r->s->default_mode;
-    const Xslt30Mode *m = x30_find_mode(r, name);
+    const Xslt30Mode *m = xml_xslt30_bind_mode(r->s, r->s->top, name);
     if (!name.local || !strcmp(name.local, "#unnamed") || xml_xslt30_same_name(name, r->s->default_mode)) return m;
-    if (m->decl && !x30_is_visible(r, m->decl->attrs)) XSLT30_FAIL(r, "XTDE0045", "the mode %s is not public", name.local);
-    if (!xml_xslt30_same_name(m->name, name)) XSLT30_FAIL(r, "XTDE0045", "there is no mode %s", name.local);
+    Xslt30Visibility v = XSLT30_VIS_PRIVATE;
+    const Xslt30Mode *seen = xml_xslt30_seen_mode(r->s, r->s->top, name, &v);
+    if (!seen) XSLT30_FAIL(r, "XTDE0045", "there is no mode %s", name.local);
+    // A mode that is only used in the principal package can start the transform, unless xsl:expose says otherwise.
+    bool implicit = !seen->decl && seen->package == r->s->top && !xml_xslt30_is_exposed(r->s->top, XSLT30_C_MODE, name, 0);
+    if (!implicit && !x30_is_visible(v)) XSLT30_FAIL(r, "XTDE0045", "the mode %s is not public", name.local);
     return m;
 }
 
@@ -1680,6 +1717,8 @@ static void x30_start(Xslt30Run *r)
     {
         const Xslt30Component *g = r->s->globals[i];
         if (g->overridden || g->value || g->decl->op != XSLT30_PARAM || x30_word(g->decl->attrs, "required", 0) != 1) continue;
+        // A parameter that a used package overrides is not used.
+        if (xml_xslt30_bind(r->s, g->package, XSLT30_C_VARIABLE, g->name, 0) != g) continue;
         bool given = false;
         for (size_t k = 0; k < start->num_params && !given; k++)
         {
@@ -1699,16 +1738,16 @@ static void x30_start(Xslt30Run *r)
 
     r->d.tunnel = x30_given_params(r, true);
     const Xslt30Arg *args = x30_given_params(r, false);
-    r->d.mode = x30_find_mode(r, r->s->default_mode);
+    r->d.mode = x30_default_mode(r, r->s->top);
     r->d.focus = r->global;
     if (start->function)
     {
         const Xp3Value **values = (const Xp3Value**)xml_xslt30_temp(r, (start->num_args + 1) * sizeof(Xp3Value*));
         Xslt30Name name = { start->function_uri && *start->function_uri ? start->function_uri : NULL, start->function };
-        const Xslt30Component *k = r->s->first;
-        while (k && (k->kind != XSLT30_C_FUNCTION || k->overridden || k->arity != start->num_args || !xml_xslt30_same_name(k->name, name))) k = k->next;
+        Xslt30Visibility v = XSLT30_VIS_PRIVATE;
+        const Xslt30Component *k = xml_xslt30_seen(r->s, r->s->top, XSLT30_C_FUNCTION, name, start->num_args, &v);
         if (!k) XSLT30_FAIL(r, "XTDE0041", "there is no function %s with %zu parameters", name.local, start->num_args);
-        if (!x30_is_visible(r, k->decl->attrs) || x30_word(k->decl->attrs, "visibility", -1) < 0) XSLT30_FAIL(r, "XTDE0041", "the function %s is not public", name.local);
+        if (!x30_is_visible(v)) XSLT30_FAIL(r, "XTDE0041", "the function %s is not public", name.local);
         for (size_t i = 0; i < start->num_args; i++)
         {
             const Xp3Value *v = x30_given(r, start->args[i], NULL);
@@ -1723,10 +1762,10 @@ static void x30_start(Xslt30Run *r)
         static const Xslt30Name initial = { XSLT30_NS, "initial-template" };
         Xslt30Name name = { start->template_uri && *start->template_uri ? start->template_uri : NULL, start->template_name };
         if (!start->template_name) name = initial;
-        const Xslt30Component *k = r->s->first;
-        while (k && (k->kind != XSLT30_C_TEMPLATE || k->overridden || !k->name.local || !xml_xslt30_same_name(k->name, name))) k = k->next;
+        Xslt30Visibility v = XSLT30_VIS_PRIVATE;
+        const Xslt30Component *k = xml_xslt30_seen(r->s, r->s->top, XSLT30_C_TEMPLATE, name, 0, &v);
         if (!k) XSLT30_FAIL(r, "XTDE0040", "there is no template %s", name.local);
-        if (!x30_is_visible(r, k->decl->attrs)) XSLT30_FAIL(r, "XTDE0040", "the template %s is not public", name.local);
+        if (!x30_is_visible(v)) XSLT30_FAIL(r, "XTDE0040", "the template %s is not public", name.local);
         x30_run_template(r, k, args, o);
     }
     else
@@ -1767,6 +1806,7 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->host.variable = x30_on_variable;
         r->host.call = x30_on_call;
         r->host.loaded = x30_on_loaded;
+        r->host.space = x30_on_space;
         r->ctx = r->own.ctx = xp3_ctx_new(&r->settings, &r->host);
         if (r->ctx) xp3_ctx_limit_stack(r->ctx);
         if (r->ctx) xp3_ctx_number_after(r->ctx, s->ctx);

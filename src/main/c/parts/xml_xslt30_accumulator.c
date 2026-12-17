@@ -13,7 +13,7 @@
 /* Accumulators (XSLT 3.0 section 18.2). The first time that an accumulator is used for a tree,
    its rules run for all nodes of the tree and the value before and after every node is kept. */
 
-const Xslt30Attr xml_xslt30_no_accumulators = { "use-accumulators", { NULL, NULL }, XSLT30_V_ACCUMULATORS, "", 0, NULL, NULL, 0, NULL, 0, NULL };
+const Xslt30Attr xml_xslt30_no_accumulators = { "use-accumulators", { NULL, NULL }, XSLT30_V_ACCUMULATORS, "", 0, NULL, NULL, 0, NULL, 0, NULL, NULL };
 
 // Tables of nodes ////////////////////////////////////////////////////////////////////////
 
@@ -215,8 +215,9 @@ const Xp3Value *xml_xslt30_accumulator(Xslt30Run *r, const Xp3Value *name, bool 
 {
     const char *function = after ? "accumulator-after" : "accumulator-before";
     Xslt30Name which = xml_xslt30_called_name(r, name, "XTDE3340");
+    const Xslt30Package *package = r->c.static_st && r->c.static_st->package ? r->c.static_st->package : r->s->top;
     const Xslt30Component *k = r->s->first;
-    while (k && (k->kind != XSLT30_C_ACCUMULATOR || k->overridden || !xml_xslt30_same_name(k->name, which))) k = k->next;
+    while (k && (k->kind != XSLT30_C_ACCUMULATOR || k->overridden || k->package != package || !xml_xslt30_same_name(k->name, which))) k = k->next;
     if (!k) XSLT30_FAIL(r, "XTDE3340", "there is no accumulator %s", which.local);
     if (!context->value) XSLT30_FAIL(r, "XTDE3350", "%s() is called without a context item", function);
     const XMQNode *node = xp3_value_node(context->value, context->index);

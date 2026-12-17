@@ -389,6 +389,7 @@ final class XMQCliCommands
                 new Option("param", null, null, "NAME=VALUE", false, "Set the parameter to the XPath expression VALUE."),
                 new Option("stringparam", null, null, "NAME=VALUE", false, "Set the parameter to the string VALUE."),
                 new Option("output-dir", null, null, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory."),
+                new Option("package", null, null, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated."),
             }),
         new Command("xsl", null, "transform", false, true, false, "Transform with a stylesheet of the library, eg :xsl:data/table-to-html.",
             null,
@@ -841,6 +842,7 @@ final class XMQCliCommands
         + "        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')\n"
         + "        option(name=stringparam value=NAME=VALUE help='Set the parameter to the string VALUE.')\n"
         + "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')\n"
+        + "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')\n"
         + "    }\n"
         + "    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')\n"
         + "    command(name=validate category=validate help='Validate with an xsd.') {\n"

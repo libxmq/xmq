@@ -9433,11 +9433,12 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
     {
         if (!strcmp(c->documents[i].uri, uri) || !strcmp(c->documents[i].uri, href)) return c->documents[i].document;
     }
+    const void *space = c->host && c->host->space ? c->host->space(c->host->data) : NULL;
     for (size_t i = 0; i < c->num_loaded; i++)
     {
-        if (xp3_same_file(c->loaded[i].uri, uri)) return c->loaded[i].document;
+        if (xp3_same_file(c->loaded[i].uri, uri) && c->loaded[i].space == space) return c->loaded[i].document;
     }
-    if (c->context_doc)
+    if (c->context_doc && !space)
     {
         const char *url = xml_dom_url(xml_node_dom(c->context_doc));
         if (url && url[0] && (!strcmp(url, href) || !strcmp(xp3_absolute_uri(c, url), uri))) return c->context_doc;
@@ -9474,8 +9475,9 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
     }
     c->loaded[c->num_loaded].uri = xp3_strdup_in(c, &c->lasting, uri);
     c->loaded[c->num_loaded].document = xml_dom_document(dom);
+    c->loaded[c->num_loaded].space = space;
     c->num_loaded++;
-    if (c->host && c->host->loaded) c->host->loaded(c->host->data, xml_dom_document(dom));
+    if (c->host && c->host->loaded) c->host->loaded(c->host->data, xml_dom_document(dom), space);
     return xml_dom_document(dom);
 }
 
@@ -12409,7 +12411,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     Xp3Externals ext = { settings, (const Xp3Value**)calloc(num + 1, sizeof(Xp3Value*)) };
     Xp3Expr **exprs = (Xp3Expr**)calloc(num + 1, sizeof(Xp3Expr*));
     Xp3Names names = { &ext, xp3_external_find, NULL };
-    Xp3Host host = { &ext, xp3_external_value, NULL, NULL };
+    Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL };
     // The expressions of the variables see no variables.
     Xp3Settings alone = *settings, with = *settings;
     alone.names = NULL;

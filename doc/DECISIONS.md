@@ -698,3 +698,8 @@ A test of its type is then constant, when these answer it. It looks at all entri
 Relative to the current directory like `xsl:document`, or to `--output-dir=DIR`, also outside of it. Directories are made.
 The files are written when the transform has succeeded, an error in `xsl:try` undoes its results. In the C API a
 `result_callback` in `XMQXsltSettings` gets the uri, the document and the text instead.
+
+## D138 2026-12-17 Where the packages of xsl:use-package come from
+
+Only from what is given: `:transform --package=FILE` or a directory, repeated, and in the C API a list of `XMQDoc` in
+`XMQXsltSettings`. The name and version come from the package itself, which can be xml, xmq or json.

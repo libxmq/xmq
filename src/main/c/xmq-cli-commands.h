@@ -311,6 +311,7 @@ static const XMQCliOptionDef xmq_cli_opts_transform[] = {
     { "param", NULL, NULL, "NAME=VALUE", false, "Set the parameter to the XPath expression VALUE." },
     { "stringparam", NULL, NULL, "NAME=VALUE", false, "Set the parameter to the string VALUE." },
     { "output-dir", NULL, NULL, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory." },
+    { "package", NULL, NULL, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated." },
 };
 static const XMQCliArgumentDef xmq_cli_args_validate[] = {
     { "xsd", "file", false },
@@ -448,7 +449,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       NULL, 0, NULL, 0 },
     { "transform", NULL, "transform", false, false, false, "Transform with an xslt or xslq stylesheet.",
       "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
-      xmq_cli_args_transform, 1, xmq_cli_opts_transform, 3 },
+      xmq_cli_args_transform, 1, xmq_cli_opts_transform, 4 },
     { "xsl", NULL, "transform", false, true, false, "Transform with a stylesheet of the library, eg :xsl:data/table-to-html.",
       NULL,
       NULL, 0, NULL, 0 },
@@ -887,6 +888,7 @@ static const char *xmq_cli_registry =
     "        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')\n"
     "        option(name=stringparam value=NAME=VALUE help='Set the parameter to the string VALUE.')\n"
     "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')\n"
+    "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')\n"
     "    }\n"
     "    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')\n"
     "    command(name=validate category=validate help='Validate with an xsd.') {\n"

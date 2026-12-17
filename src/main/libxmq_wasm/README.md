@@ -214,6 +214,8 @@ const { status, xslt } = xmqCompileXslt(stylesheetDoc, {
     message_callback: (user_data, message) => console.log(message),
     // xsl:result-document of XSLT 3.0: text is an Uint8Array. Without it files are written.
     result_callback: (user_data, uri, result, text) => console.log(uri, new TextDecoder().decode(text)),
+    // xsl:use-package of XSLT 3.0: parsed packages, in any format. They stay yours.
+    packages: [packageDoc],
 });
 xmqSetXsltParam(xslt, "title", "Cars", false);
 const result = xmqTransform(xslt, doc);

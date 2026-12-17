@@ -1,6 +1,7 @@
 # The test sets of the W3C XSLT 3.0 suite that must pass in make test_xslt30, one name per
 # line, except for the cases of known_failures.txt. The other sets are about instructions that
 # are not written yet, they are run and counted only.
+accept
 accessor
 accumulator
 analyze-string
@@ -42,6 +43,7 @@ element
 embedded-stylesheet
 error
 expand-text
+expose
 expression
 extension-functions
 for
@@ -84,6 +86,7 @@ on-empty
 on-non-empty
 outermost
 output
+override
 package
 package-version
 param
@@ -202,6 +205,7 @@ type
 type-available
 unparsed-text
 unparsed-text-lines
+use-package
 use-when
 validation
 variable

@@ -49,6 +49,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include<sys/wait.h>
 #endif
 #include<sys/stat.h>
+#include<dirent.h>
 #include<fcntl.h>
 #include<stdlib.h>
 #ifdef __APPLE__
@@ -206,6 +207,8 @@ struct XMQCliCommand
     XMQXslt *xslt; // The xslt transform to be used (the native xslt 1.0).
     HashMap *xslt_params; // Parameters to the xslt transform.
     const char *output_dir; // Where xsl:result-document writes its files, NULL for the current directory.
+    XMQDoc **packages; // The packages of --package that xsl:use-package can use.
+    size_t num_packages;
 
     const char *xsd_name; // Name of xsd file.
     XMQDoc *xsd_doq; // The xmq document loaded to generate the xsd.
@@ -854,6 +857,10 @@ void free_cli_command(XMQCliCommand *cmd)
         xmqFreeDoc(cmd->xslt_doq);
         cmd->xslt = NULL;
     }
+    for (size_t i = 0; i < cmd->num_packages; i++) xmqFreeDoc(cmd->packages[i]);
+    free(cmd->packages);
+    cmd->packages = NULL;
+    cmd->num_packages = 0;
     if (cmd->xsd)
     {
         xmqFreeXsd(cmd->xsd);
@@ -1397,6 +1404,8 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
             command->output_dir = arg + 13;
             return true;
         }
+        // The packages are read before the stylesheet, see load_packages.
+        if (!strncmp(arg, "--package=", 10) && arg[10]) return true;
         if (!is_option && command->xslt == NULL)
         {
             // transform xsl:data/table-to-html uses the stylesheet from the library.
@@ -6397,13 +6406,135 @@ bool load_xslt(XMQCliCommand *command, const char *arg)
     command->xslt_doq = doq;
     // The messages are printed on stderr, like libxslt does.
     XMQXslt *xslt = NULL;
-    if (xmqCompileXslt(doq, NULL, &xslt) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    XMQXsltSettings settings;
+    memset(&settings, 0, sizeof(settings));
+    settings.packages = command->packages;
+    settings.num_packages = command->num_packages;
+    if (xmqCompileXslt(doq, &settings, &xslt) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
     {
         fprintf(stderr, "%s", xmqDocError(doq));
         exit(1);
     }
+    // Only a stylesheet of version 2.0 or later (the XSLT 3.0 engine) has an output dir and packages.
+    if (xslt && command->num_packages && xmqSetXsltOutputDir(xslt, NULL) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: --package needs a stylesheet of version 2.0 or later\n");
+        exit(1);
+    }
     command->xslt = xslt;
     return true;
+}
+
+/** Whether the file name has the extension of a stylesheet or of a document that xmq reads. */
+static bool is_package_file_name(const char *name)
+{
+    static const char *const extensions[] = { ".xsl", ".xslt", ".xslq", ".xml", ".xmq", ".json", NULL };
+    size_t n = strlen(name);
+    for (size_t i = 0; extensions[i]; i++)
+    {
+        size_t e = strlen(extensions[i]);
+        if (n > e && !strcmp(name + n - e, extensions[i])) return true;
+    }
+    return false;
+}
+
+/** Parse a package, a stylesheet in xml, xmq or json. */
+static XMQDoc *load_package_file(const char *file)
+{
+    XMQDoc *doq = cli_new_doc();
+    if (xmqParseFileWithType(doq, file, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
+    {
+        const char *error = xmqDocError(doq);
+        fprintf(stderr, "%s\n", error ? error : "xmq: parse error");
+        xmqFreeDoc(doq);
+        return NULL;
+    }
+    XmlDom *dom = xmq_get_dom(doq);
+    if (xmqGetOriginalContentType(doq) == XMQ_CONTENT_XMQ || xmqGetOriginalContentType(doq) == XMQ_CONTENT_HTMQ)
+    {
+        // Char entities like &#10; are replaced, as for the stylesheet.
+        XMQNode *root = xml_node_first_child(xml_dom_document(dom));
+        if (root) substitute_entity(dom, root, NULL, true);
+    }
+    return doq;
+}
+
+static bool is_package_doc(XMQDoc *doq)
+{
+    XMQNode *root = xml_dom_root_element(xmq_get_dom(doq));
+    const char *uri = root ? xml_node_ns_uri(root) : NULL;
+    return root && uri && !strcmp(uri, "http://www.w3.org/1999/XSL/Transform") && !strcmp(xml_node_name(root), "package");
+}
+
+static void add_package(XMQCliCommand *command, XMQDoc *doq)
+{
+    command->packages = (XMQDoc**)realloc(command->packages, (command->num_packages + 1) * sizeof(XMQDoc*));
+    command->packages[command->num_packages++] = doq;
+    verbose_("xmq=", "loaded package %s", xmqGetDocSourceName(doq));
+}
+
+static int compare_names(const void *a, const void *b)
+{
+    return strcmp(*(char *const*)a, *(char *const*)b);
+}
+
+/** --package=FILE or --package=DIR, a directory gives all packages in it, in the order of their
+    names. Only the files with the extensions of stylesheets and documents are read. */
+static bool load_packages(XMQCliCommand *command, const char *path)
+{
+    struct stat st;
+    if (stat(path, &st) != 0)
+    {
+        fprintf(stderr, "xmq: %s: no such file or directory\n", path);
+        return false;
+    }
+    if (!S_ISDIR(st.st_mode))
+    {
+        XMQDoc *doq = load_package_file(path);
+        if (!doq) return false;
+        if (!is_package_doc(doq))
+        {
+            fprintf(stderr, "xmq: %s is not an xsl:package\n", path);
+            xmqFreeDoc(doq);
+            return false;
+        }
+        add_package(command, doq);
+        return true;
+    }
+    DIR *dir = opendir(path);
+    if (!dir)
+    {
+        fprintf(stderr, "xmq: %s: cannot read the directory\n", path);
+        return false;
+    }
+    char **names = NULL;
+    size_t n = 0;
+    struct dirent *e;
+    while ((e = readdir(dir)) != NULL)
+    {
+        if (e->d_name[0] == '.' || !is_package_file_name(e->d_name)) continue;
+        names = (char**)realloc(names, (n + 1) * sizeof(char*));
+        size_t len = strlen(path) + strlen(e->d_name) + 2;
+        names[n] = (char*)malloc(len);
+        snprintf(names[n++], len, "%s/%s", path, e->d_name);
+    }
+    closedir(dir);
+    qsort(names, n, sizeof(char*), compare_names);
+    bool ok = true;
+    for (size_t i = 0; i < n; i++)
+    {
+        struct stat fs;
+        if (ok && stat(names[i], &fs) == 0 && S_ISREG(fs.st_mode))
+        {
+            XMQDoc *doq = load_package_file(names[i]);
+            if (!doq) ok = false;
+            else if (is_package_doc(doq)) add_package(command, doq);
+            else xmqFreeDoc(doq);
+        }
+        free(names[i]);
+    }
+    free(names);
+    return ok;
 }
 
 void add_xsl_command(XMQCliCommand *command, const char *local_file)
@@ -7282,6 +7413,13 @@ bool xmq_parse_cmd_line(int argc, const char **argv, XMQCliCommand *load_command
                 command = xsl;
             }
             continue;
+        }
+
+        // The packages are needed when the stylesheet is compiled, wherever the options are.
+        for (size_t j = 0; command->cmd == XMQ_CLI_CMD_TRANSFORM && j < c->num_parts; j++)
+        {
+            const char *arg = cli_part_string(c->parts + j);
+            if (!c->parts[j].is_arg && !strncmp(arg, "--package=", 10) && arg[10] && !load_packages(command, arg + 10)) exit(1);
         }
 
         if (!strcmp(c->name, "xsl"))

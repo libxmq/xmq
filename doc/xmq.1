@@ -571,6 +571,11 @@ Set a string parameter in the transform.
 .BR \-\-output-dir=DIR
 Write the files of \fBxsl:result-document\fP (XSLT 3.0) below DIR instead of the current
 directory. Missing directories are made. The files are written when the transform has succeeded.
+.TP
+.BR \-\-package=FILE|DIR
+A package (an \fBxsl:package\fP in xml, xmq or json) that \fBxsl:use-package\fP (XSLT 3.0)
+can use, or all packages in the directory DIR (the files ending in .xsl, .xslt, .xslq, .xml,
+.xmq or .json). The name and version of a package are read from the package. Can be repeated.
 
 .TP
 .BR ":xsl:NAME"

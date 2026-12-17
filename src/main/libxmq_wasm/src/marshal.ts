@@ -339,6 +339,8 @@ export interface XMQXsltSettings
     /** Without it the results are written to files. */
     result_callback?: XMQXsltResultCallback | null;
     result_user_data?: unknown;
+    /** The packages that xsl:use-package (XSLT 3.0) can use, they are only read by the compilation. */
+    packages?: XMQDoc[] | null;
 }
 
 /** The settings for compiling a schema, null functions give the defaults. */
@@ -437,12 +439,20 @@ function xsltResultCallback(cb: XMQXsltResultCallback | null | undefined, ud: un
     }, "iiiiii");
 }
 
-function csettings(loader: number, message: number, result: number, a: number[]): CSettings
+function csettings(loader: number, message: number, result: number, a: number[], packages: XMQDoc[] = []): CSettings
 {
-    const p = calloc(24, a);
+    const p = calloc(32, a);
     poke32(p, loader);
     poke32(p + 8, message);
     poke32(p + 16, result);
+    if (packages.length)
+    {
+        // An array of XMQDoc*, the documents stay owned by the caller.
+        const array = calloc(4 * packages.length, a);
+        packages.forEach((d, i) => poke32(array + 4 * i, ptr(d, XMQDoc, "a package")));
+        poke32(p + 24, array);
+        poke32(p + 28, packages.length);
+    }
     return {
         p,
         keepWith(h: XMQHandle | null)
@@ -463,7 +473,7 @@ export function settingsXslt(s: XMQXsltSettings | null, a: number[]): CSettings
     const loader = s.loader ? loaderFunction(s.loader, s.loader_user_data) : 0;
     const message = xsltMessageCallback(s.message_callback, s.message_user_data);
     const result = xsltResultCallback(s.result_callback, s.result_user_data);
-    return csettings(loader, message, result, a);
+    return csettings(loader, message, result, a, s.packages ?? []);
 }
 
 /** struct XMQXsdSettings, its callbacks live as long as the compiled schema. @internal */

@@ -229,9 +229,56 @@ typedef struct Xslt30Name
     const char *local;     // For a mode also #unnamed, #current and #all.
 } Xslt30Name;
 
+/** The visibility of a component, in the order of the words of the attribute visibility. */
+typedef enum Xslt30Visibility
+{
+    XSLT30_VIS_PUBLIC,
+    XSLT30_VIS_PRIVATE,
+    XSLT30_VIS_FINAL,
+    XSLT30_VIS_ABSTRACT,
+    XSLT30_VIS_HIDDEN,
+} Xslt30Visibility;
+
+/** A name of xsl:expose or xsl:accept, an element with several names gives several. */
+typedef struct Xslt30Expose
+{
+    int kind;                      // An Xslt30ComponentKind, -1 for *.
+    const char *uri, *local;       // * for any, uri is "" for no namespace.
+    long arity;                    // Of name#arity, else -1.
+    int rank;                      // 3 for a name, 2 for prefix:* or *:local, 1 for *.
+    Xslt30Visibility visibility;
+    const XMQNode *node;
+    bool used;                     // It matches a component.
+    struct Xslt30Expose *next;
+} Xslt30Expose;
+
+/** A package: the principal one, or one that another package uses. A package that is used twice
+    is read twice, its components are bound differently in each use. */
+typedef struct Xslt30Package
+{
+    const char *name;              // NULL for an unnamed package.
+    const char *version;           // The package-version, 1 when it has none.
+    struct Xslt30Package *user;    // The package with the xsl:use-package, NULL for the principal one.
+    const XMQNode *use;            // The xsl:use-package element in the user.
+    struct Xslt30Package *first_used, *next_used;  // The packages that it uses, in order.
+    const void *level;             // The stylesheet level of the principal module.
+    bool is_explicit;              // xsl:package, else xsl:stylesheet or a simplified stylesheet.
+    bool declared_modes;
+    Xslt30Name default_mode;
+    Xp3NamedDecimalFormat *formats;
+    size_t num_formats;
+    Xslt30Expose *exposes;         // Of the package, in the order of the stylesheet.
+    Xslt30Expose *accepts;         // Of the xsl:use-package in the user.
+    Xp3Names names;                // The functions and variables that its expressions see.
+    struct Xslt30Stylesheet *s;
+    void *compiler;                // While it is compiled.
+    struct Xslt30Package *next;    // All packages, a used package comes after its user.
+} Xslt30Package;
+
 /** What an element inherits: the static context of its expressions and its version. */
 typedef struct Xslt30Static
 {
+    Xslt30Package *package;
     Xp3Settings xpath;     // Also the namespaces without the default namespace.
     const char *default_ns;        // xmlns="...", NULL for none.
     Xslt30Name default_mode;
@@ -262,6 +309,8 @@ typedef struct Xslt30Attr
     const Xslt30Name *names;   // Of the kinds with names, for _METHOD when it has a namespace.
     size_t num_names;
     struct Xslt30Attr *next;
+    /** The components that the names of use-attribute-sets are bound to. */
+    const struct Xslt30Component **targets;
 } Xslt30Attr;
 
 struct Xslt30Component;
@@ -289,6 +338,8 @@ typedef struct Xslt30Instr
     size_t slot;
     /** The template of xsl:call-template. */
     struct Xslt30Component *target;
+    /** The mode of xsl:apply-templates, NULL for #current. */
+    const struct Xslt30Mode *mode;
     bool is_conditional;   // It has a child xsl:on-empty or xsl:on-non-empty.
 } Xslt30Instr;
 
@@ -318,6 +369,13 @@ typedef struct Xslt30Component
     int precedence, first_precedence;
     size_t position;           // In the order of the stylesheet tree, from 0.
     bool overridden;           // There is a declaration with the same name and higher precedence.
+    Xslt30Package *package;    // The package that declares it.
+    Xslt30Visibility visibility;   // In that package.
+    /** A component in xsl:override: the used package with the component that it overrides, and
+        that component, which xsl:original refers to. */
+    const Xslt30Package *overrides;
+    const struct Xslt30Component *original;
+    size_t global;             // The index in globals of a variable.
     XMQNode *node;
     Xslt30Instr *decl;
     size_t num_slots;          // The size of the frame of the local variables.
@@ -332,6 +390,7 @@ typedef struct Xslt30Merged
     Xslt30ComponentKind kind;  // Mode, output or decimal format.
     Xslt30Name name;           // local is NULL for the unnamed one.
     Xslt30Attr *attrs;
+    const Xslt30Package *package;
     struct Xslt30Merged *next;
 } Xslt30Merged;
 
@@ -349,6 +408,11 @@ typedef struct Xslt30Mode
 {
     Xslt30Name name;           // local is #unnamed, or #all for the modes that are only referred to.
     const Xslt30Merged *decl;  // NULL when it is not declared.
+    const Xslt30Package *package;
+    Xslt30Visibility visibility;
+    /** The mode of a used package that it adds template rules to: its rules come after these. */
+    const struct Xslt30Mode *base;
+    const Xslt30Package *overrides;
     Xslt30Rule *rules;
     size_t num_rules;
     struct Xslt30Mode *next;
@@ -359,6 +423,7 @@ typedef struct Xslt30Alias
     const char *from, *to;     // Namespace names, "" for none.
     const char *prefix;        // The result prefix, "" for the default namespace.
     int precedence;
+    const Xslt30Package *package;
     struct Xslt30Alias *next;
 } Xslt30Alias;
 
@@ -383,6 +448,7 @@ typedef struct Xslt30Stylesheet
     Xslt30Alias *aliases;
     Xslt30Name default_mode;   // Of the principal module.
     bool is_package;           // Without visibility a component is private.
+    Xslt30Package *top;        // The principal package.
 } Xslt30Stylesheet;
 
 typedef struct Xslt30Error
@@ -414,6 +480,9 @@ typedef struct Xslt30Settings
     size_t num_static_params;
     const Xp3CollationAlias *collation_aliases;
     size_t num_collation_aliases;
+    /** The packages that xsl:use-package can use, the caller owns them. */
+    XmlDom *const *packages;
+    size_t num_packages;
 } Xslt30Settings;
 
 /** Compile the stylesheet, the document node of dom is an xsl:stylesheet, an xsl:package or a
@@ -459,6 +528,7 @@ typedef struct Xslt30Declaration
     XMQNode *node;
     const Xslt30Level *level;
     bool is_root;                         // The outermost element of a module.
+    const Xslt30Package *overrides;       // Of a declaration in xsl:override.
     Xslt30Component *component;           // Of a static variable, else NULL.
     struct Xslt30Declaration *next;
 } Xslt30Declaration;
@@ -474,8 +544,7 @@ typedef struct Xslt30Compiler
     jmp_buf jump;
     int last_precedence;
     Xslt30Declaration *first, *last;
-    bool is_package;
-    bool declared_modes;
+    Xslt30Package *package;               // The package that is being read.
     /** The static expressions are being evaluated: only the static variables and functions. */
     bool is_static;
     const Xslt30Static *static_st;        // Of the static expression.
@@ -544,6 +613,40 @@ bool xml_xslt30_is_collation(Xslt30Compiler *c, const char *uri);
 const char *xml_xslt30_resolve(Xslt30Compiler *c, const XMQNode *node, const char *uri, const char *base);
 /** Add a global variable, its id is made from its number. */
 void xml_xslt30_add_global(Xslt30Compiler *c, Xslt30Component *g);
+
+// Packages ///////////////////////////////////////////////////////////////////////////////
+
+/** Whether the text is a version of a package. */
+bool xml_xslt30_is_version(const char *s);
+/** The package in the settings that xsl:use-package uses: the highest version that matches.
+    Raises XTSE3000 when there is none. */
+XmlDom *xml_xslt30_find_package(Xslt30Compiler *c, const XMQNode *use, const char **name, const char **version);
+/** Whether an xsl:expose of the package matches the component. */
+bool xml_xslt30_is_exposed(const Xslt30Package *p, Xslt30ComponentKind kind, Xslt30Name name, size_t arity);
+/** The names of the xsl:accept in the xsl:use-package. */
+Xslt30Expose *xml_xslt30_read_accepts(Xslt30Compiler *c, const XMQNode *use);
+/** Read xsl:expose and xsl:accept and set the visibility of the components, and the components
+    that the components of xsl:override override. */
+void xml_xslt30_visibilities(Xslt30Compiler *c);
+/** The checks of xsl:expose, xsl:accept and xsl:override after the modes are made. */
+void xml_xslt30_check_packages(Xslt30Compiler *c);
+/** The component that the package sees, own or accepted, and its visibility there. */
+const Xslt30Component *xml_xslt30_seen(const Xslt30Stylesheet *s, const Xslt30Package *p, Xslt30ComponentKind kind, Xslt30Name name, size_t arity, Xslt30Visibility *vis);
+const Xslt30Mode *xml_xslt30_seen_mode(const Xslt30Stylesheet *s, const Xslt30Package *p, Xslt30Name name, Xslt30Visibility *vis);
+/** The component that a reference in the package from is bound to, NULL when there is none. */
+const Xslt30Component *xml_xslt30_bind(const Xslt30Stylesheet *s, const Xslt30Package *from, Xslt30ComponentKind kind, Xslt30Name name, size_t arity);
+/** The mode that a reference in the package from is bound to. A mode that is not declared is
+    the mode #all of the package. */
+const Xslt30Mode *xml_xslt30_bind_mode(const Xslt30Stylesheet *s, const Xslt30Package *from, Xslt30Name name);
+/** Whether the package declares the mode or accepts it from a used package. */
+bool xml_xslt30_is_declared_mode(const Xslt30Stylesheet *s, const Xslt30Package *p, Xslt30Name name);
+/** The mode of the used package that a template rule in xsl:override adds rules to, and the
+    visibility that the package of the template gives it. */
+const Xslt30Mode *xml_xslt30_overridden_mode(Xslt30Compiler *c, const Xslt30Component *k, Xslt30Name name, Xslt30Visibility *vis);
+/** The visibility of a mode of its package. */
+Xslt30Visibility xml_xslt30_mode_visibility(Xslt30Compiler *c, const Xslt30Mode *m);
+/** The component that xsl:original refers to in the component that is being compiled. */
+const Xslt30Component *xml_xslt30_original(Xslt30Compiler *c, const XMQNode *node, Xslt30ComponentKind kind);
 /** Set the callbacks that expressions use to find variables and functions. */
 void xml_xslt30_set_names(Xslt30Compiler *c);
 /** Replace the callbacks with one for fn:function-lookup when the stylesheet runs. */
@@ -892,6 +995,7 @@ const char *xml_xslt30_join(Xslt30Run *r, const Xp3Value *v, const char *separat
 #define XML_XSLT30_CONTROL_MODULE
 #define XML_XSLT30_MERGE_MODULE
 #define XML_XSLT30_ACCUMULATOR_MODULE
+#define XML_XSLT30_PACKAGE_MODULE
 #endif
 #endif
 

@@ -1079,8 +1079,10 @@ make test_excluded    # ERR: excluded build no_html (c) does not build, the same
 The stylesheets of version 2.0 and later (`src/main/c/parts/xml_xslt30_*.c`) have these limitations. The cases of the
 W3C suite are in `tests/xslt30/known_failures.txt`.
 
-- Instructions and functions that are not written give "not implemented": `xsl:evaluate`, `xsl:use-package`,
-  `xsl:expose`, `unparsed-entity-uri()` and the namespace axis.
+- Instructions and functions that are not written give "not implemented": `xsl:evaluate`, `unparsed-entity-uri()` and
+  the namespace axis.
+- `xsl:use-package` takes the highest version that matches among the packages given (`--package`, or
+  `XMQXsltSettings.packages`); nothing else is searched. The W3C cases that ask for the lowest version are skipped.
 - `document('b.xml#id')` with a fragment identifier is the error FODC0005, it should give the element with the id. The
   cases `docbook-003` and `docbook-004` of the W3C suite need it.
 - `xsl:number` has only English words, and the sequences of `fn:format-integer`. With a predicate, a function or a

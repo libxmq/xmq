@@ -413,6 +413,7 @@ commands {
         option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')
         option(name=stringparam value=NAME=VALUE help='Set the parameter to the string VALUE.')
         option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')
+        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')
     }
     command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')
     command(name=validate category=validate help='Validate with an xsd.') {

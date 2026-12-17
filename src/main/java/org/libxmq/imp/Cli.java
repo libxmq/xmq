@@ -512,6 +512,13 @@ final class Cli
             c.output_dir = value;
             return;
         }
+        if (c.name.equals("transform") && name.equals("package") && value != null && !value.isEmpty())
+        {
+            // Like the C version, which reads the packages first. Packages are XSLT 3.0, which
+            // the Java version does not have.
+            if (!new java.io.File(value).exists()) throw fail("xmq: " + value + ": no such file or directory");
+            throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
+        }
         if (c.name.equals("tokenize") && name.equals("type") && value != null)
         {
             // Like the C version, an unknown type is an error.

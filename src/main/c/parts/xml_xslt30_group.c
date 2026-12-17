@@ -310,6 +310,7 @@ typedef struct
 typedef struct Xslt30KeyIndex
 {
     Xslt30Name name;
+    const Xslt30Package *package;   // Keys are private to their package.
     const XMQNode *document;
     bool building, composite;
     Xp3KeyTable *table;
@@ -358,7 +359,7 @@ static void x30_index_node(Xslt30Run *r, Xslt30KeyIndex *x, XMQNode *node)
 {
     for (const Xslt30Component *k = r->s->first; k; k = k->next)
     {
-        if (k->kind != XSLT30_C_KEY || !xml_xslt30_same_name(k->name, x->name)) continue;
+        if (k->kind != XSLT30_C_KEY || k->package != x->package || !xml_xslt30_same_name(k->name, x->name)) continue;
         const Xp3Expr *pattern = xml_xslt30_attr(k->decl, "match")->expr;
         if (xp3_pattern_excludes(pattern, node)) continue;
         xml_xslt30_enter(r);
@@ -387,19 +388,21 @@ static void x30_index_node(Xslt30Run *r, Xslt30KeyIndex *x, XMQNode *node)
 
 static Xslt30KeyIndex *x30_index(Xslt30Run *r, Xslt30Name name, XMQNode *document)
 {
+    const Xslt30Package *package = r->c.static_st && r->c.static_st->package ? r->c.static_st->package : r->s->top;
     for (Xslt30KeyIndex **p = &r->indexes; *p; p = &(*p)->next)
     {
         Xslt30KeyIndex *x = *p;
-        if (x->document != document || !xml_xslt30_same_name(x->name, name)) continue;
+        if (x->document != document || x->package != package || !xml_xslt30_same_name(x->name, name)) continue;
         if (x->building) XSLT30_FAIL(r, "XTDE0640", "the key %s needs its own value", name.local);
         return x;
     }
     const Xslt30Component *k = r->s->first;
-    while (k && (k->kind != XSLT30_C_KEY || !xml_xslt30_same_name(k->name, name))) k = k->next;
+    while (k && (k->kind != XSLT30_C_KEY || k->package != package || !xml_xslt30_same_name(k->name, name))) k = k->next;
     if (!k) XSLT30_FAIL(r, "XTDE1260", "there is no key %s", name.local);
 
     Xslt30KeyIndex *x = (Xslt30KeyIndex*)xml_xslt30_alloc(&r->c, sizeof(Xslt30KeyIndex));
     x->name = k->name;
+    x->package = package;
     x->document = document;
     x->building = true;
     x->composite = x30_is_yes(k->decl, "composite");

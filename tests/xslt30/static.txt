@@ -2,6 +2,7 @@
 # XSLT 3.0 compiler. C and later Java run the same file.
 #
 #   module NAME BODY           a module that the next case can include and import
+#   package NAME BODY          a package that the next case can use with xsl:use-package
 #   param NAME EXPR            a static parameter of the next case
 #   case NAME EXPECTED BODY    EXPECTED is an error code, or ok
 #   dump NAME BODY             the compiled form follows on lines that start with >

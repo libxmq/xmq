@@ -592,7 +592,10 @@ static void x30_children(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *i)
 
 static const Xslt30Alias *x30_find_alias(Xslt30Compiler *c, const char *uri)
 {
-    for (const Xslt30Alias *a = c->s->aliases; a; a = a->next) if (!strcmp(a->from, uri ? uri : "")) return a;
+    for (const Xslt30Alias *a = c->s->aliases; a; a = a->next)
+    {
+        if (a->package == c->component->package && !strcmp(a->from, uri ? uri : "")) return a;
+    }
     return NULL;
 }
 
@@ -602,10 +605,22 @@ static bool x30_is_in(const char *const *list, size_t n, const char *uri)
     return false;
 }
 
+/** Whether the URI is the result of an xsl:namespace-alias of the package. */
+static bool x30_is_alias_target(Xslt30Compiler *c, const char *uri)
+{
+    for (const Xslt30Alias *a = c->s->aliases; a; a = a->next)
+    {
+        if (a->package == c->component->package && *a->to && !strcmp(a->to, uri)) return true;
+    }
+    return false;
+}
+
 static void x30_add_result_namespace(Xslt30Compiler *c, const Xslt30Static *st, XmlXPathNamespace *all, size_t *num, const char *prefix, const char *uri)
 {
     const Xslt30Alias *a = x30_find_alias(c, uri);
-    if (a)
+    // A namespace of a target namespace URI is copied, also when it is excluded or itself aliased (11.1.4).
+    if (x30_is_alias_target(c, uri)) {}
+    else if (a)
     {
         if (!*a->to) return;
         prefix = a->prefix;
@@ -928,13 +943,18 @@ static Xslt30Instr *x30_element(Xslt30Compiler *c, XMQNode *node, Xslt30Instr *p
     if (is_variable) x30_check_variable(c, node, i);
     if (op == XSLT30_PARAM) x30_check_siblings(c, node, i, "XTSE0580");
     if (op == XSLT30_WITH_PARAM) x30_check_siblings(c, node, i, "XTSE0670");
+    if (op == XSLT30_APPLY_IMPORTS && c->component && c->component->overrides && xml_node_get_attr(c->component->node, "match", NULL))
+    {
+        xml_xslt30_raise(c, node, "XTSE3460", "a template rule in xsl:override cannot have xsl:apply-imports, use xsl:next-match");
+    }
 
     if (op == XSLT30_TEXT)
     {
         const XMQNode *t = xml_node_first_child(node);
         x30_text(c, node, i, t ? xml_node_content(t) : "");
     }
-    else x30_children(c, node, i);
+    // The declarations in xsl:override are components of their own.
+    else if (op != XSLT30_OVERRIDE) x30_children(c, node, i);
 
     c->scope = scope;
     // A variable is in scope after its own element.
@@ -951,13 +971,16 @@ static void x30_fail(Xslt30Compiler *c, const Xslt30Instr *i, const char *code, 
     xml_xslt30_raise(c, NULL, code, "%s%s%s", before, arg, after);
 }
 
-static Xslt30Component *x30_find_component(Xslt30Compiler *c, Xslt30ComponentKind kind, Xslt30Name name)
+static bool x30_is_original(Xslt30Name name)
 {
-    for (Xslt30Component *k = c->s->first; k; k = k->next)
-    {
-        if (k->kind == kind && !k->overridden && k->name.local && xml_xslt30_same_name(k->name, name)) return k;
-    }
-    return NULL;
+    return name.uri && !strcmp(name.uri, XSLT30_NS) && !strcmp(name.local, "original");
+}
+
+/** The component that a name in the package refers to. */
+static const Xslt30Component *x30_find_component(Xslt30Compiler *c, const Xslt30Package *from, Xslt30ComponentKind kind, Xslt30Name name)
+{
+    if (x30_is_original(name) && (kind == XSLT30_C_TEMPLATE || kind == XSLT30_C_ATTRIBUTE_SET)) return xml_xslt30_original(c, NULL, kind);
+    return xml_xslt30_bind(c->s, from, kind, name, 0);
 }
 
 /** The child xsl:param (or xsl:with-param) with the name that is not a tunnel parameter. */
@@ -973,7 +996,7 @@ static const Xslt30Instr *x30_find_param_instr(const Xslt30Instr *i, Xslt30Op op
 static void x30_check_call(Xslt30Compiler *c, Xslt30Instr *i)
 {
     const Xslt30Attr *a = xml_xslt30_attr(i, "name");
-    i->target = x30_find_component(c, XSLT30_C_TEMPLATE, a->names[0]);
+    i->target = (Xslt30Component*)x30_find_component(c, i->st->package, XSLT30_C_TEMPLATE, a->names[0]);
     if (!i->target) x30_fail(c, i, "XTSE0650", "there is no template with the name ", a->text, "");
     const Xslt30Instr *t = i->target->decl;
     for (const Xslt30Instr *w = i->first; w; w = w->next)
@@ -1029,30 +1052,36 @@ static void x30_check_merge(Xslt30Compiler *c, const Xslt30Instr *i)
 
 static void x30_check_mode_declared(Xslt30Compiler *c, const Xslt30Instr *i, Xslt30Name mode)
 {
-    if (!c->declared_modes || !strcmp(mode.local, "#all") || !strcmp(mode.local, "#current")) return;
-    for (const Xslt30Component *k = c->s->first; k; k = k->next)
-    {
-        if (k->kind != XSLT30_C_MODE) continue;
-        if (k->name.local ? xml_xslt30_same_name(k->name, mode) : !strcmp(mode.local, "#unnamed")) return;
-    }
-    x30_fail(c, i, "XTSE3085", "the mode ", mode.local, " is not declared");
+    const Xslt30Package *p = i->st->package;
+    if (!p->declared_modes || !strcmp(mode.local, "#all") || !strcmp(mode.local, "#current")) return;
+    // A template in xsl:override adds rules to a mode of the used package.
+    if (c->component && c->component->overrides) return;
+    if (!xml_xslt30_is_declared_mode(c->s, p, mode)) x30_fail(c, i, "XTSE3085", "the mode ", mode.local, " is not declared");
 }
 
-static void x30_check_modes(Xslt30Compiler *c, const Xslt30Instr *i)
+static void x30_check_modes(Xslt30Compiler *c, Xslt30Instr *i)
 {
     const Xslt30Attr *a = xml_xslt30_attr(i, "mode");
     if (!a) x30_check_mode_declared(c, i, i->st->default_mode);
     for (size_t n = 0; a && n < a->num_names; n++) x30_check_mode_declared(c, i, a->names[n]);
+    if (i->op != XSLT30_APPLY_TEMPLATES) return;
+    Xslt30Name mode = a ? a->names[0] : i->st->default_mode;
+    if (!strcmp(mode.local, "#current") && !mode.uri) return;
+    i->mode = xml_xslt30_bind_mode(c->s, i->st->package, mode);
 }
 
 static void x30_check_names(Xslt30Compiler *c, const Xslt30Instr *i, const char *attr, Xslt30ComponentKind kind, const char *code, const char *message)
 {
-    const Xslt30Attr *a = xml_xslt30_attr(i, attr);
-    for (size_t n = 0; a && n < a->num_names; n++)
+    Xslt30Attr *a = (Xslt30Attr*)xml_xslt30_attr(i, attr);
+    if (!a) return;
+    const Xslt30Component **targets = (const Xslt30Component**)xml_xslt30_alloc(c, (a->num_names + 1) * sizeof(Xslt30Component*));
+    for (size_t n = 0; n < a->num_names; n++)
     {
         if (!strcmp(a->names[n].local, "#all")) continue;
-        if (!x30_find_component(c, kind, a->names[n])) x30_fail(c, i, code, message, a->names[n].local, "");
+        targets[n] = x30_find_component(c, i->st->package, kind, a->names[n]);
+        if (!targets[n]) x30_fail(c, i, code, message, a->names[n].local, "");
     }
+    a->targets = targets;
 }
 
 /** In a sequence constructor xsl:on-empty is the last, and there is only one. */
@@ -1070,6 +1099,11 @@ static void x30_check_tree(Xslt30Compiler *c, Xslt30Instr *i)
 {
     // An error of the checks is at this element.
     c->at = i;
+    // The attribute default-mode refers to the mode.
+    if (strcmp(i->st->default_mode.local, "#unnamed") && (!i->parent || i->parent->st->default_mode.local != i->st->default_mode.local))
+    {
+        x30_check_mode_declared(c, i, i->st->default_mode);
+    }
     switch (i->op)
     {
     case XSLT30_CALL_TEMPLATE: x30_check_call(c, i); break;
@@ -1116,13 +1150,15 @@ static bool x30_is_circular(Xslt30Compiler *c, const Xslt30Component *from, Xslt
     if (depth > c->s->num_components) return false;
     for (const Xslt30Component *k = c->s->first; k; k = k->next)
     {
-        if (k->kind != from->kind || k->overridden || !xml_xslt30_same_name(k->name, from->name)) continue;
+        if (k->kind != from->kind || k->overridden || k->package != from->package || !xml_xslt30_same_name(k->name, from->name)) continue;
         const Xslt30Attr *a = xml_xslt30_attr(k->decl, attr);
         for (size_t n = 0; a && n < a->num_names; n++)
         {
             if (xml_xslt30_same_name(a->names[n], name)) return true;
-            const Xslt30Component *next = x30_find_component(c, from->kind, a->names[n]);
-            if (next && x30_is_circular(c, next, name, attr, depth + 1)) return true;
+            if (x30_is_original(a->names[n])) continue;
+            // A circle through another package is found when the transform runs.
+            const Xslt30Component *next = x30_find_component(c, k->package, from->kind, a->names[n]);
+            if (next && next->package == k->package && x30_is_circular(c, next, name, attr, depth + 1)) return true;
         }
     }
     return false;
@@ -1157,13 +1193,13 @@ static void x30_register(Xslt30Compiler *c, Xslt30Declaration *d)
     int op = simplified ? XSLT30_TEMPLATE : xml_xslt30_find_element(xml_node_name(node));
     bool is_root = d->is_root;
     char kind = op < 0 ? '-' : xml_xslt30_element(op)->kind;
-    if (!is_root && !simplified && kind != 'D' && kind != 'B' && !(c->is_package && op == XSLT30_EXPOSE))
+    bool is_expose = op == XSLT30_EXPOSE && xml_xslt30_is_element(xml_node_parent(node), "package");
+    if (!is_root && !simplified && kind != 'D' && kind != 'B' && !is_expose)
     {
         // A declaration of a later version is ignored.
         if (st->version > 3.0) return;
         xml_xslt30_raise(c, node, "XTSE0010", op < 0 ? "there is no xsl:%s in XSLT 3.0" : "xsl:%s is not a declaration", xml_node_name(node));
     }
-    if (op == XSLT30_EXPOSE && !is_root) xml_xslt30_raise(c, node, "", "xsl:expose");
     Xslt30Component *k = d->component;
     if (!k)
     {
@@ -1179,6 +1215,8 @@ static void x30_register(Xslt30Compiler *c, Xslt30Declaration *d)
         for (XMQNode *n = xml_node_first_child(node); op == XSLT30_FUNCTION && n; n = xml_node_next(n)) k->arity += xml_xslt30_is_element(n, "param");
     }
     k->node = node;
+    k->package = st->package;
+    k->overrides = d->overrides;
     k->precedence = d->level->precedence;
     k->first_precedence = d->level->first_precedence;
     k->position = c->s->num_components++;
@@ -1200,7 +1238,7 @@ static void x30_override(Xslt30Compiler *c)
         const Xslt30Component *same = NULL;
         for (const Xslt30Component *b = c->s->first; b; b = b->next)
         {
-            if (b == a || b->kind != a->kind || b->arity != a->arity || !xml_xslt30_same_name(a->name, b->name)) continue;
+            if (b == a || b->kind != a->kind || b->arity != a->arity || b->package != a->package || !xml_xslt30_same_name(a->name, b->name)) continue;
             if (b->precedence > a->precedence) a->overridden = true;
             if (b->precedence == a->precedence && b->position < a->position) same = b;
         }
@@ -1224,7 +1262,7 @@ static void x30_namespace_alias(Xslt30Compiler *c, const Xslt30Component *k)
     const char *from = x30_alias_uri(c, k, "stylesheet-prefix"), *to = x30_alias_uri(c, k, "result-prefix");
     const char *prefix = xml_xslt30_trim(c, xml_xslt30_dom_attr(c, k->node, "result-prefix", NULL));
     Xslt30Alias *a = c->s->aliases;
-    while (a && strcmp(a->from, from)) a = a->next;
+    while (a && (a->package != k->package || strcmp(a->from, from))) a = a->next;
     if (a)
     {
         // Conflicts are only errors when no other declaration has a higher precedence.
@@ -1233,7 +1271,7 @@ static void x30_namespace_alias(Xslt30Compiler *c, const Xslt30Component *k)
         {
             for (const Xslt30Component *b = k->next; b; b = b->next)
             {
-                if (xml_xslt30_is_element(b->node, "namespace-alias") && b->precedence > k->precedence &&
+                if (xml_xslt30_is_element(b->node, "namespace-alias") && b->package == k->package && b->precedence > k->precedence &&
                     !strcmp(x30_alias_uri(c, b, "stylesheet-prefix"), from)) return;
             }
             xml_xslt30_raise(c, k->node, "XTSE0810", "there are two aliases for the namespace %s", from);
@@ -1243,6 +1281,7 @@ static void x30_namespace_alias(Xslt30Compiler *c, const Xslt30Component *k)
     {
         a = (Xslt30Alias*)xml_xslt30_alloc(c, sizeof(Xslt30Alias));
         a->from = from;
+        a->package = k->package;
         a->next = c->s->aliases;
         c->s->aliases = a;
     }
@@ -1257,16 +1296,17 @@ static void x30_merge(Xslt30Compiler *c, Xslt30Component *first)
     const char *code = first->kind == XSLT30_C_MODE ? "XTSE0545" : first->kind == XSLT30_C_OUTPUT ? "XTSE1560" : "XTSE1290";
     for (const Xslt30Merged *m = c->s->merged; m; m = m->next)
     {
-        if (m->kind == first->kind && xml_xslt30_same_name(m->name, first->name)) return;
+        if (m->kind == first->kind && m->package == first->package && xml_xslt30_same_name(m->name, first->name)) return;
     }
     Xslt30Merged *m = (Xslt30Merged*)xml_xslt30_alloc(c, sizeof(Xslt30Merged));
     m->kind = first->kind;
     m->name = first->name;
+    m->package = first->package;
     m->next = c->s->merged;
     c->s->merged = m;
     for (const Xslt30Component *k = first; k; k = k->next)
     {
-        if (k->kind != first->kind || !xml_xslt30_same_name(k->name, first->name)) continue;
+        if (k->kind != first->kind || k->package != first->package || !xml_xslt30_same_name(k->name, first->name)) continue;
         for (const Xslt30Attr *a = k->decl->attrs; a; a = a->next)
         {
             if (!strcmp(a->name, "name")) continue;
@@ -1278,7 +1318,7 @@ static void x30_merge(Xslt30Compiler *c, Xslt30Component *first)
             size_t num = 0;
             for (const Xslt30Component *o = first; o; o = o->next)
             {
-                if (o->kind != first->kind || !xml_xslt30_same_name(o->name, first->name)) continue;
+                if (o->kind != first->kind || o->package != first->package || !xml_xslt30_same_name(o->name, first->name)) continue;
                 const Xslt30Attr *b = xml_xslt30_attr(o->decl, a->name);
                 if (!b) continue;
                 num += b->num_names;
@@ -1310,7 +1350,7 @@ static void x30_merge(Xslt30Compiler *c, Xslt30Component *first)
             x->num_names = 0;
             for (const Xslt30Component *o = first; o; o = o->next)
             {
-                const Xslt30Attr *b = o->kind == first->kind && xml_xslt30_same_name(o->name, first->name) ? xml_xslt30_attr(o->decl, a->name) : NULL;
+                const Xslt30Attr *b = o->kind == first->kind && o->package == first->package && xml_xslt30_same_name(o->name, first->name) ? xml_xslt30_attr(o->decl, a->name) : NULL;
                 for (size_t n = 0; b && n < b->num_names; n++) names[x->num_names++] = b->names[n];
             }
             x->names = names;
@@ -1350,6 +1390,8 @@ static uint32_t x30_format_char(const Xslt30Merged *m, const char *name, uint32_
     return s ? xml_xslt30_next_char(&s) : absent;
 }
 
+static void x30_package_formats(Xslt30Compiler *c, Xslt30Package *p, size_t n);
+
 /** The decimal formats are compiled before the expressions, which refer to them. */
 static void x30_decimal_formats(Xslt30Compiler *c)
 {
@@ -1362,11 +1404,16 @@ static void x30_decimal_formats(Xslt30Compiler *c)
     }
     for (Xslt30Component *k = c->s->first; k; k = k->next) if (k->kind == XSLT30_C_DECIMAL_FORMAT) x30_merge(c, k);
     c->at = NULL;
+    for (Xslt30Package *p = c->s->top; p; p = p->next) x30_package_formats(c, p, n);
+}
+
+static void x30_package_formats(Xslt30Compiler *c, Xslt30Package *p, size_t n)
+{
     Xp3NamedDecimalFormat *f = (Xp3NamedDecimalFormat*)xml_xslt30_alloc(c, (n + 1) * sizeof(Xp3NamedDecimalFormat));
     n = 0;
     for (const Xslt30Merged *m = c->s->merged; m; m = m->next)
     {
-        if (m->kind != XSLT30_C_DECIMAL_FORMAT) continue;
+        if (m->kind != XSLT30_C_DECIMAL_FORMAT || m->package != p) continue;
         x30_check_decimal_format(c, m);
         Xp3DecimalFormat *d = &f[n].format;
         f[n].uri = m->name.uri;
@@ -1388,8 +1435,8 @@ static void x30_decimal_formats(Xslt30Compiler *c)
         }
         if (xp3_digit_zero(d->zero_digit) != d->zero_digit) xml_xslt30_raise(c, NULL, "XTSE1295", "the zero-digit of a decimal format is not a zero");
     }
-    c->s->formats = f;
-    c->s->num_formats = n;
+    p->formats = f;
+    p->num_formats = n;
 }
 
 // The rules of the modes /////////////////////////////////////////////////////////////////
@@ -1403,20 +1450,26 @@ static int x30_compare_rules(const void *a, const void *b)
     return x->alternative > y->alternative ? -1 : x->alternative < y->alternative;
 }
 
-static void x30_add_mode(Xslt30Compiler *c, Xslt30Name name)
+static Xslt30Mode *x30_add_mode(Xslt30Compiler *c, Xslt30Package *p, Xslt30Name name, const Xslt30Package *overrides)
 {
     if (!name.local) name.local = "#unnamed";
     Xslt30Mode **end = &c->s->modes;
-    for (; *end; end = &(*end)->next) if (xml_xslt30_same_name((*end)->name, name)) return;
+    for (; *end; end = &(*end)->next)
+    {
+        if ((*end)->package == p && (*end)->overrides == overrides && xml_xslt30_same_name((*end)->name, name)) return *end;
+    }
     Xslt30Mode *m = (Xslt30Mode*)xml_xslt30_alloc(c, sizeof(Xslt30Mode));
     m->name = name;
-    for (const Xslt30Merged *d = c->s->merged; d; d = d->next)
+    m->package = p;
+    m->overrides = overrides;
+    for (const Xslt30Merged *d = c->s->merged; d && !overrides; d = d->next)
     {
         Xslt30Name n = d->name;
         if (!n.local) n.local = "#unnamed";
-        if (d->kind == XSLT30_C_MODE && xml_xslt30_same_name(n, name)) m->decl = d;
+        if (d->kind == XSLT30_C_MODE && d->package == p && xml_xslt30_same_name(n, name)) m->decl = d;
     }
     *end = m;
+    return m;
 }
 
 /** The modes of the template, its default mode when it has no attribute mode. */
@@ -1427,28 +1480,48 @@ static const Xslt30Name *x30_template_modes(const Xslt30Component *k, size_t *n)
     return a ? a->names : &k->decl->st->default_mode;
 }
 
-static void x30_make_modes(Xslt30Compiler *c)
+/** The modes of a package and their rules. A template rule in xsl:override adds a rule to a mode
+    of the used package: the package gets its own mode, whose rules come before those of the
+    mode of the used package. */
+static void x30_package_modes(Xslt30Compiler *c, Xslt30Package *p)
 {
     static const Xslt30Name unnamed = { NULL, "#unnamed" }, all = { NULL, "#all" };
-    x30_add_mode(c, unnamed);
-    x30_add_mode(c, all);
-    for (const Xslt30Merged *m = c->s->merged; m; m = m->next) if (m->kind == XSLT30_C_MODE) x30_add_mode(c, m->name);
+    x30_add_mode(c, p, unnamed, NULL);
+    x30_add_mode(c, p, all, NULL);
+    for (const Xslt30Merged *m = c->s->merged; m; m = m->next) if (m->kind == XSLT30_C_MODE && m->package == p) x30_add_mode(c, p, m->name, NULL);
     size_t num = 0, n;
     for (const Xslt30Component *k = c->s->first; k; k = k->next)
     {
-        const Xslt30Attr *match = k->kind == XSLT30_C_TEMPLATE ? xml_xslt30_attr(k->decl, "match") : NULL;
+        const Xslt30Attr *match = k->kind == XSLT30_C_TEMPLATE && k->package == p ? xml_xslt30_attr(k->decl, "match") : NULL;
         if (!match) continue;
         const Xslt30Name *names = x30_template_modes(k, &n);
-        for (size_t i = 0; i < n; i++) x30_add_mode(c, names[i]);
+        for (size_t i = 0; i < n; i++)
+        {
+            if (!k->overrides)
+            {
+                x30_add_mode(c, p, names[i], NULL);
+                continue;
+            }
+            c->at = k->decl;
+            Xslt30Visibility v;
+            const Xslt30Mode *base = xml_xslt30_overridden_mode(c, k, names[i], &v);
+            Xslt30Mode *m = x30_add_mode(c, p, names[i], k->overrides);
+            m->base = base;
+            m->decl = base->decl;
+            m->visibility = v;
+        }
         num += xp3_pattern_size(match->expr);
     }
+    c->at = NULL;
     for (Xslt30Mode *m = c->s->modes; m; m = m->next)
     {
-        m->rules = (Xslt30Rule*)xml_xslt30_alloc(c, (num + 1) * sizeof(Xslt30Rule));
+        if (m->package != p) continue;
+        if (!m->overrides) m->visibility = xml_xslt30_mode_visibility(c, m);
+        m->rules = (Xslt30Rule*)xml_xslt30_alloc(c, (num + (m->base ? m->base->num_rules : 0) + 1) * sizeof(Xslt30Rule));
         for (Xslt30Component *k = c->s->first; k; k = k->next)
         {
             const Xslt30Attr *match = k->kind == XSLT30_C_TEMPLATE ? xml_xslt30_attr(k->decl, "match") : NULL;
-            if (!match) continue;
+            if (!match || k->package != p || k->overrides != m->overrides) continue;
             const Xslt30Name *names = x30_template_modes(k, &n);
             bool in = false;
             for (size_t i = 0; i < n && !in; i++) in = !strcmp(names[i].local, "#all") || xml_xslt30_same_name(names[i], m->name);
@@ -1466,7 +1539,19 @@ static void x30_make_modes(Xslt30Compiler *c)
             }
         }
         qsort(m->rules, m->num_rules, sizeof(Xslt30Rule), x30_compare_rules);
+        for (size_t i = 0; m->base && i < m->base->num_rules; i++) m->rules[m->num_rules++] = m->base->rules[i];
     }
+}
+
+static void x30_make_modes(Xslt30Compiler *c)
+{
+    // A used package comes after its user, and its modes are made first.
+    size_t num = 0;
+    for (Xslt30Package *p = c->s->top; p; p = p->next) num++;
+    Xslt30Package **all = (Xslt30Package**)xml_xslt30_alloc(c, num * sizeof(Xslt30Package*));
+    num = 0;
+    for (Xslt30Package *p = c->s->top; p; p = p->next) all[num++] = p;
+    while (num) x30_package_modes(c, all[--num]);
 }
 
 /** The declarations of the same key must agree on the collation and composite. */
@@ -1546,6 +1631,8 @@ static void x30_check_pairs(Xslt30Compiler *c, const Xslt30Component *k)
 {
     for (const Xslt30Component *o = c->s->first; o != k; o = o->next)
     {
+        // Both errors are within one package.
+        if (o->package != k->package) continue;
         const Xslt30Attr *a = xml_xslt30_attr(o->decl, "input-type-annotations"), *b = xml_xslt30_attr(k->decl, "input-type-annotations");
         if (a && b && a->word != b->word && a->word != 2 && b->word != 2)
         {
@@ -1567,7 +1654,8 @@ static void x30_check_context_item(Xslt30Compiler *c, const Xslt30Component *k)
 {
     for (const Xslt30Component *o = c->s->first; o != k; o = o->next)
     {
-        if (!o->decl || o->decl->op != XSLT30_GLOBAL_CONTEXT_ITEM) continue;
+        // Each package has its own global context item.
+        if (!o->decl || o->decl->op != XSLT30_GLOBAL_CONTEXT_ITEM || o->package != k->package) continue;
         // The text of a type can have other spaces, so compare without them.
         bool same = xml_node_dom(o->node) != xml_node_dom(k->node);
         static const char *const names[] = { "as", "use" };
@@ -1584,6 +1672,7 @@ static void x30_compile_all(Xslt30Compiler *c)
 {
     for (Xslt30Declaration *d = c->first; d; d = d->next) x30_register(c, d);
     x30_override(c);
+    xml_xslt30_visibilities(c);
     for (Xslt30Component *k = c->s->first; k; k = k->next) if (xml_xslt30_is_element(k->node, "namespace-alias")) x30_namespace_alias(c, k);
     x30_decimal_formats(c);
     for (Xslt30Component *k = c->s->first; k; k = k->next) if (k->kind != XSLT30_C_DECIMAL_FORMAT) x30_compile_component(c, k);
@@ -1594,9 +1683,15 @@ static void x30_compile_all(Xslt30Compiler *c)
         if (k->decl->op == XSLT30_GLOBAL_CONTEXT_ITEM) x30_check_context_item(c, k);
         x30_check_pairs(c, k);
     }
-    for (Xslt30Component *k = c->s->first; k; k = k->next) x30_check_tree(c, k->decl);
-    c->at = NULL;
     x30_make_modes(c);
+    xml_xslt30_check_packages(c);
+    for (Xslt30Component *k = c->s->first; k; k = k->next)
+    {
+        c->component = k;
+        x30_check_tree(c, k->decl);
+    }
+    c->component = NULL;
+    c->at = NULL;
     for (const Xslt30Component *k = c->s->first; k; k = k->next)
     {
         if (k->overridden) continue;
@@ -1607,7 +1702,7 @@ static void x30_compile_all(Xslt30Compiler *c)
         const Xslt30Attr *sets = k->kind == XSLT30_C_ATTRIBUTE_SET && x30_word_is(k->decl, "streamable", 1) ? xml_xslt30_attr(k->decl, "use-attribute-sets") : NULL;
         for (size_t n = 0; sets && n < sets->num_names; n++)
         {
-            const Xslt30Component *o = x30_find_component(c, XSLT30_C_ATTRIBUTE_SET, sets->names[n]);
+            const Xslt30Component *o = sets->targets[n];
             if (!x30_word_is(o->decl, "streamable", 1)) xml_xslt30_raise(c, k->node, "XTSE0730", "the attribute set %s is not streamable", o->name.local);
         }
         if (k->kind == XSLT30_C_CHARACTER_MAP && x30_is_circular(c, k, k->name, "use-character-maps", 0))

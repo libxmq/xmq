@@ -68,14 +68,14 @@ static const Xslt30Attr *x30_output_attr(const Xslt30Merged *m, const char *name
 }
 
 /** Add the characters of the map and of those it uses, which come first. */
-static void x30_put_characters(Xslt30Text *t, const Xslt30Stylesheet *s, const Xslt30Attr *maps)
+static void x30_put_characters(Xslt30Text *t, const Xslt30Stylesheet *s, const Xslt30Package *p, const Xslt30Attr *maps)
 {
     for (size_t n = 0; maps && n < maps->num_names; n++)
     {
         for (const Xslt30Component *k = s->first; k; k = k->next)
         {
-            if (k->kind != XSLT30_C_CHARACTER_MAP || k->overridden || !xml_xslt30_same_name(k->name, maps->names[n])) continue;
-            x30_put_characters(t, s, xml_xslt30_attr(k->decl, "use-character-maps"));
+            if (k->kind != XSLT30_C_CHARACTER_MAP || k->overridden || k->package != p || !xml_xslt30_same_name(k->name, maps->names[n])) continue;
+            x30_put_characters(t, s, p, xml_xslt30_attr(k->decl, "use-character-maps"));
             for (const Xslt30Instr *i = k->decl->first; i; i = i->next)
             {
                 if (i->op != XSLT30_OUTPUT_CHARACTER) continue;
@@ -116,10 +116,10 @@ static const char *x30_default_method(const Xp3Value *v)
 static const char *const x30_methods[] = { "xml", "html", "xhtml", "text", "json", "adaptive" };
 
 /** The unnamed output definition, NULL when there is none. */
-static const Xslt30Merged *x30_unnamed_output(const Xslt30Stylesheet *s)
+static const Xslt30Merged *x30_unnamed_output(const Xslt30Stylesheet *s, const Xslt30Package *p)
 {
     const Xslt30Merged *m = s->merged;
-    while (m && (m->kind != XSLT30_C_OUTPUT || m->name.local)) m = m->next;
+    while (m && (m->kind != XSLT30_C_OUTPUT || m->name.local || m->package != p)) m = m->next;
     return m;
 }
 
@@ -175,7 +175,7 @@ char *xml_xslt30_options(const Xslt30Run *r, const Xslt30Result *result, Xslt30E
         {
             // The last one wins for a character that is there twice.
             x30_put(t, "map:merge((");
-            x30_put_characters(t, r->s, a);
+            x30_put_characters(t, r->s, m->package, a);
             x30_put(t, "), map { 'duplicates': 'use-last' })");
         }
         else if (a->kind == XSLT30_V_BOOL || a->kind == XSLT30_V_BOOLOMIT) x30_put(t, a->word ? "true()" : "false()");
@@ -279,10 +279,10 @@ char *xml_xslt30_encode(const char *text, const char *encoding, size_t *len)
 // The serialization parameters ///////////////////////////////////////////////////////////
 
 /** The definition with the name, NULL when there is none. */
-static const Xslt30Merged *x30_named_output(const Xslt30Run *r, Xslt30Name name)
+static const Xslt30Merged *x30_named_output(const Xslt30Run *r, const Xslt30Package *p, Xslt30Name name)
 {
     const Xslt30Merged *m = r->s->merged;
-    while (m && (m->kind != XSLT30_C_OUTPUT || !m->name.local || !xml_xslt30_same_name(m->name, name))) m = m->next;
+    while (m && (m->kind != XSLT30_C_OUTPUT || !m->name.local || m->package != p || !xml_xslt30_same_name(m->name, name))) m = m->next;
     return m;
 }
 
@@ -433,10 +433,11 @@ static void x30_parameter_document(Xslt30Run *r, Xslt30Merged *m, const char *ba
 }
 
 /** A copy of the definition that can be changed. */
-static Xslt30Merged *x30_copy_output(Xslt30Run *r, const Xslt30Merged *from)
+static Xslt30Merged *x30_copy_output(Xslt30Run *r, const Xslt30Merged *from, const Xslt30Package *p)
 {
     Xslt30Merged *m = (Xslt30Merged*)xml_xslt30_alloc(&r->c, sizeof(Xslt30Merged));
     m->kind = XSLT30_C_OUTPUT;
+    m->package = p;
     Xslt30Attr **end = &m->attrs;
     for (const Xslt30Attr *a = from ? from->attrs : NULL; a; a = a->next)
     {
@@ -450,9 +451,9 @@ static Xslt30Merged *x30_copy_output(Xslt30Run *r, const Xslt30Merged *from)
 
 const Xslt30Merged *xml_xslt30_principal_output(Xslt30Run *r)
 {
-    const Xslt30Merged *m = x30_unnamed_output(r->s);
+    const Xslt30Merged *m = x30_unnamed_output(r->s, r->s->top);
     if (!x30_output_attr(m, "parameter-document")) return m;
-    Xslt30Merged *copy = x30_copy_output(r, m);
+    Xslt30Merged *copy = x30_copy_output(r, m, r->s->top);
     x30_parameter_document(r, copy, NULL);
     return copy;
 }
@@ -534,7 +535,7 @@ void xml_xslt30_result_document(Xslt30Run *r, const Xslt30Instr *i)
     xml_xslt30_enter(r);
 
     const char *format = xml_xslt30_avt_word(r, i, "format", NULL);
-    const Xslt30Merged *from = x30_unnamed_output(r->s);
+    const Xslt30Merged *from = x30_unnamed_output(r->s, i->st->package);
     if (format)
     {
         Xslt30Name name;
@@ -544,10 +545,10 @@ void xml_xslt30_result_document(Xslt30Run *r, const Xslt30Instr *i)
         bool ok = xml_xslt30_runtime_name(&r->c, format, NULL, "XTDE1460", &name, &error);
         r->c.static_st = st;
         if (!ok) xml_xslt30_rethrow(r, &error);
-        from = x30_named_output(r, name);
+        from = x30_named_output(r, i->st->package, name);
         if (!from) XSLT30_FAIL(r, "XTDE1460", "there is no output definition %.100s", format);
     }
-    Xslt30Merged *output = x30_copy_output(r, from);
+    Xslt30Merged *output = x30_copy_output(r, from, i->st->package);
     for (const Xslt30Attr *a = i->attrs; a; a = a->next)
     {
         if (!strcmp(a->name, "use-character-maps"))

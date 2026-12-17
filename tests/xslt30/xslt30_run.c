@@ -263,7 +263,9 @@ static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
     Xp3Resource *resources = (Xp3Resource*)calloc(n, sizeof(Xp3Resource)), *items = (Xp3Resource*)calloc(n, sizeof(Xp3Resource));
     Xp3Collection *collections = (Xp3Collection*)calloc(n, sizeof(Xp3Collection));
     XmlXPathNamespace *namespaces = (XmlXPathNamespace*)calloc(n, sizeof(XmlXPathNamespace));
+    XmlDom **packages = (XmlDom**)calloc(n, sizeof(XmlDom*));
     size_t num_items = 0;
+    settings.packages = packages;
     Xp3Settings *x = &start.xpath;
     x->base_uri = first(j, "base");
     settings.static_params = statics;
@@ -298,6 +300,12 @@ static void run30(const Job *j, XMQDoc *xsl, XMQDoc *source, FILE *out)
             p->tunnel = key[1] == 't';
         }
         else if (!strcmp(key, "arg")) args[start.num_args++] = f[1];
+        else if (!strcmp(key, "package"))
+        {
+            XMQDoc *p = read_xml(f[1], out);
+            if (!p) return;
+            packages[settings.num_packages++] = xmq_get_dom(p);
+        }
         else if (!strcmp(key, "template")) start.template_name = split_name(f[1], &start.template_uri);
         else if (!strcmp(key, "mode")) start.mode = split_name(f[1], &start.mode_uri);
         else if (!strcmp(key, "function")) start.function = split_name(f[1], &start.function_uri);

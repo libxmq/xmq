@@ -10,10 +10,10 @@ output output-0712
 output output-0707
 result-document result-document-1407
 
-# The visibility of the components is not checked when a package is run on its own.
+# The initial template is private, which is XTDE0040: in an xsl:package without xsl:expose, and in
+# xsl:override, where xsl:expose does not apply (3.5.3.1). The cases expect it to run.
 accumulator accumulator-038
-package package-914d
-package package-914e
+document document-2402
 
 # The order of a language (lang="sv") is not supported, and the cases are sorted in it.
 merge merge-070
@@ -103,13 +103,12 @@ error error-0600a
 error error-1660c
 extension-functions extension-functions-0105
 
-# Other errors: the namespace URI is not checked to be an xs:anyURI, a document that does not exist is
-# FODC0002 also without a base URI, and abstract components are checked by later packages.
+# Other errors: the namespace URI is not checked to be an xs:anyURI, and a document that does not exist
+# is FODC0002 also without a base URI.
 error error-0905a
 error error-1160a
 error error-1162a
 error error-1162b
-error error-3080a
 
 # The regular expression has a range that XPath 3.1 allows, Saxon accepts them too.
 regex-syntax regex-syntax-0056
@@ -253,107 +252,21 @@ error error-3160a
 error error-3170a
 error error-3210a
 
-# Not implemented yet: xsl:expose.
-package package-001j
-package package-001j-contra
-package package-001q
-error error-3010a
-error error-3020a
-forwards forwards-011
-
 # The file would be read from the network.
 unparsed-text unparsed-text-2003
 
 # An error in xsl:try also undoes the results of xsl:result-document that were finished before it.
 try try-022
 
-# Not implemented yet: xsl:use-package.
-package-version package-version-101
-package-version package-version-102
-package-version package-version-103
-package-version package-version-104
-global-context-item glob-cxt-item-009
-global-context-item glob-cxt-item-010
-package package-016
-package package-016a
-package package-016b
-package package-016c
-package package-017
-package package-018
-package package-019
-package package-020
-package package-021
+# A function is named "me:function1#0", and xsl:accept has component="function#0", which are XTSE0020.
+# The cases expect the conflict XTSE3050 that comes after.
 package package-021err
-package package-022
 package package-022err
-package package-100
-package package-101
-package package-912
-package package-913
-package package-913a
-package package-913b
+
+# The package-version "'1.0.0'" (with the quotes) is not a range, which is XTSE0020 as in use-package-291
+# to 294. The case expects XTSE3000.
 package package-200
-collection collection-006
-document document-2401
-document document-2402
-function-lookup function-lookup-004
-function-lookup function-lookup-005
-function-lookup function-lookup-006
-xml-to-json xml-to-json-A2-001
-xml-to-json xml-to-json-A2-002
-xml-to-json xml-to-json-A2-003
-xml-to-json xml-to-json-A2-004
-xml-to-json xml-to-json-A2-005
-xml-to-json xml-to-json-A2-006
-xml-to-json xml-to-json-A2-007
-xml-to-json xml-to-json-A2-008
-xml-to-json xml-to-json-A2-009
-xml-to-json xml-to-json-A2-010
-xml-to-json xml-to-json-A2-011
-xml-to-json xml-to-json-A2-012
-xml-to-json xml-to-json-A2-013
-xml-to-json xml-to-json-A2-014
-xml-to-json xml-to-json-A2-015
-xml-to-json xml-to-json-A2-016
-xml-to-json xml-to-json-A2-017
-xml-to-json xml-to-json-A2-018
-xml-to-json xml-to-json-A2-019
-xml-to-json xml-to-json-B2-001
-xml-to-json xml-to-json-B2-002
-xml-to-json xml-to-json-B2-003
-xml-to-json xml-to-json-B2-004
-xml-to-json xml-to-json-B2-005
-xml-to-json xml-to-json-B2-006
-xml-to-json xml-to-json-B2-007
-xml-to-json xml-to-json-B2-008
-xml-to-json xml-to-json-B2-009
-xml-to-json xml-to-json-B2-010
-xml-to-json xml-to-json-B2-011
-xml-to-json xml-to-json-B2-012
-xml-to-json xml-to-json-B2-013
-xml-to-json xml-to-json-B2-014
-xml-to-json xml-to-json-B2-015
-xml-to-json xml-to-json-B2-016
-xml-to-json xml-to-json-B2-017
-xml-to-json xml-to-json-B2-018
-next-match next-match-036
-next-match next-match-037
-next-match next-match-040
-error error-3000a
-error error-3030a
-error error-3040a
-error error-3050a
-error error-3051a
-error error-3051b
-error error-3052a
+
+# A declaration in xsl:override with the name of another declaration of the package: the case expects
+# XTSE3055, override-f-020 expects XTSE0770 or XTSE3050 for the same conflict, and XTSE0660 is raised.
 error error-3055a
-error error-3058a
-error error-3060a
-error error-3070a
-error error-3440a
-error error-3440b
-error error-3440c
-error error-3440d
-error error-3460a
-su-filter su-filter-101
-su-filter su-filter-102

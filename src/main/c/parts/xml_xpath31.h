@@ -134,6 +134,7 @@ typedef struct Xp3Document
 {
     const char *uri;
     XMQNode *document;
+    const void *space;   // The whitespace rules it was read with, see Xp3Host.space.
 } Xp3Document;
 
 /** A collection of fn:collection and fn:uri-collection: the documents read from the
@@ -290,8 +291,12 @@ typedef struct Xp3Host
     const Xp3Value *(*variable)(void *data, size_t id, Xp3Error *error);
     const Xp3Value *(*call)(void *data, size_t id, const Xp3Value *const *args, size_t num_args,
                             const Xp3ContextItem *context, Xp3Error *error);
-    /** A document was read by fn:doc, the host may change it. NULL when it is not needed. */
-    void (*loaded)(void *data, XMQNode *document);
+    /** A document was read by fn:doc, the host may change it, eg strip its whitespace with the
+        rules space. NULL when it is not needed. */
+    void (*loaded)(void *data, XMQNode *document, const void *space);
+    /** The whitespace rules (of the package) that fn:doc reads a document with now. A document
+        is read once for each rules, NULL when there are no rules or when it is not needed. */
+    const void *(*space)(void *data);
 } Xp3Host;
 
 /** Compile the expression. The compiled expression refers to the settings, which must live
