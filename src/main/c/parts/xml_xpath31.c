@@ -11632,6 +11632,16 @@ static bool xp3_cannot_match(const Xp3Ast *a, XMQNode *n)
     return a->kind == XA_STEP && (!xp3_on_axis(a, n) || !xp3_test_matches((Xp3Ast*)a, n));
 }
 
+const char *xp3_pattern_name(const Xp3Expr *p, size_t i)
+{
+    const Xp3Ast *a = xp3_alternative(p->ast, i);
+    if (xp3_is_item_pattern(a)) return NULL;
+    while (a->kind == XA_PATH && !a->in_parentheses) a = a->kids[1];
+    if (a->kind != XA_STEP || a->in_parentheses || a->never) return NULL;
+    if (a->test != XP3_TEST_NAME && a->test != XP3_TEST_ELEMENT && a->test != XP3_TEST_ATTRIBUTE) return NULL;
+    return a->wildcard_local ? NULL : a->local;
+}
+
 bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n)
 {
     for (size_t i = 0; i < xp3_count_alternatives(p->ast); i++)
@@ -12186,6 +12196,13 @@ void *xp3_ctx_alloc(Xp3Ctx *c, size_t size)
     return p;
 }
 
+void *xp3_ctx_alloc_outer(Xp3Ctx *c, size_t size)
+{
+    void *p = xp3_arena_alloc(c->arena->below ? c->arena->below : c->arena, size);
+    if (p) memset(p, 0, size);
+    return p;
+}
+
 XmlDom *xp3_ctx_dom(Xp3Ctx *c)
 {
     if (!c->constructed) c->constructed = xml_dom_new();
@@ -12220,6 +12237,19 @@ bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom)
     c->docs[c->num_docs++] = dom;
     xp3_number_tree(c, xml_dom_document(dom));
     return true;
+}
+
+XmlDom *xp3_ctx_release_document(Xp3Ctx *c, const XMQNode *document)
+{
+    for (size_t i = c->num_docs; i-- > 0;)
+    {
+        if (xml_dom_document(c->docs[i]) != document) continue;
+        XmlDom *dom = c->docs[i];
+        memmove(&c->docs[i], &c->docs[i + 1], (c->num_docs - i - 1) * sizeof(XmlDom*));
+        c->num_docs--;
+        return dom;
+    }
+    return NULL;
 }
 
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error)

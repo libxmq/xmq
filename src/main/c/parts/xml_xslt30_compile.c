@@ -1441,6 +1441,99 @@ static void x30_package_formats(Xslt30Compiler *c, Xslt30Package *p, size_t n)
 
 // The rules of the modes /////////////////////////////////////////////////////////////////
 
+static size_t x30_name_hash(const char *s)
+{
+    size_t h = 2166136261u;
+    while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
+    return h;
+}
+
+const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size_t *num)
+{
+    *num = 0;
+    if (!m->index.size || !name) return NULL;
+    for (size_t h = x30_name_hash(name) & (m->index.size - 1);; h = (h + 1) & (m->index.size - 1))
+    {
+        const Xslt30RuleName *e = &m->index.names[h];
+        if (!e->name) return NULL;
+        if (!strcmp(e->name, name))
+        {
+            *num = e->num;
+            return e->rules;
+        }
+    }
+}
+
+typedef struct
+{
+    const char *name;
+    size_t rule;
+} X30NamedRule;
+
+static int x30_compare_named(const void *a, const void *b)
+{
+    const X30NamedRule *x = (const X30NamedRule*)a, *y = (const X30NamedRule*)b;
+    int d = strcmp(x->name, y->name);
+    return d ? d : x->rule < y->rule ? -1 : x->rule > y->rule;
+}
+
+/** Index the rules of the mode by the local name of the nodes they match. */
+static void x30_index_rules(Xslt30Compiler *c, Xslt30Mode *m)
+{
+    size_t cap = 0;
+    for (size_t i = 0; i < m->num_rules; i++) cap += m->rules[i].num_alternatives;
+    X30NamedRule *named = (X30NamedRule*)xml_xslt30_alloc(c, (cap + 1) * sizeof(X30NamedRule));
+    size_t *other = (size_t*)xml_xslt30_alloc(c, (m->num_rules + 1) * sizeof(size_t));
+    size_t num_named = 0, num_other = 0;
+    for (size_t i = 0; i < m->num_rules; i++)
+    {
+        const Xslt30Rule *r = &m->rules[i];
+        size_t first = num_named;
+        bool any = false;
+        for (size_t a = r->alternative; a < r->alternative + r->num_alternatives && !any; a++)
+        {
+            const char *name = xp3_pattern_name(r->pattern, a);
+            if (!name) any = true;
+            else
+            {
+                named[num_named].name = name;
+                named[num_named++].rule = i;
+            }
+        }
+        if (!any) continue;
+        // A rule that some node of any name can match is only in the other list.
+        num_named = first;
+        other[num_other++] = i;
+    }
+    qsort(named, num_named, sizeof(X30NamedRule), x30_compare_named);
+    size_t distinct = 0;
+    for (size_t i = 0; i < num_named; i++) if (!i || strcmp(named[i].name, named[i - 1].name)) distinct++;
+    size_t size = 8;
+    while (size < 2 * distinct) size *= 2;
+    m->index.names = (Xslt30RuleName*)xml_xslt30_alloc(c, size * sizeof(Xslt30RuleName));
+    memset(m->index.names, 0, size * sizeof(Xslt30RuleName));
+    size_t *rules = (size_t*)xml_xslt30_alloc(c, (num_named + 1) * sizeof(size_t));
+    size_t n = 0;
+    for (size_t i = 0; i < num_named;)
+    {
+        size_t from = n;
+        const char *name = named[i].name;
+        for (; i < num_named && !strcmp(named[i].name, name); i++)
+        {
+            // Two alternatives of one rule with the same name.
+            if (n == from || rules[n - 1] != named[i].rule) rules[n++] = named[i].rule;
+        }
+        size_t h = x30_name_hash(name) & (size - 1);
+        while (m->index.names[h].name) h = (h + 1) & (size - 1);
+        m->index.names[h].name = name;
+        m->index.names[h].rules = rules + from;
+        m->index.names[h].num = n - from;
+    }
+    m->index.size = size;
+    m->index.other = other;
+    m->index.num_other = num_other;
+}
+
 static int x30_compare_rules(const void *a, const void *b)
 {
     const Xslt30Rule *x = (const Xslt30Rule*)a, *y = (const Xslt30Rule*)b;
@@ -1540,6 +1633,7 @@ static void x30_package_modes(Xslt30Compiler *c, Xslt30Package *p)
         }
         qsort(m->rules, m->num_rules, sizeof(Xslt30Rule), x30_compare_rules);
         for (size_t i = 0; m->base && i < m->base->num_rules; i++) m->rules[m->num_rules++] = m->base->rules[i];
+        x30_index_rules(c, m);
     }
 }
 
@@ -1581,6 +1675,32 @@ static void x30_simplified(Xslt30Compiler *c, Xslt30Component *k)
     x30_element(c, k->node, t);
 }
 
+/** Mark the xsl:call-template that the instructions end with, also in the last xsl:choose or
+    xsl:if. */
+static void x30_mark_tail(const Xslt30Instr *first)
+{
+    if (!first || (first->parent && first->parent->is_conditional)) return;
+    const Xslt30Instr *last = first;
+    while (last->next) last = last->next;
+    switch (last->op)
+    {
+    case XSLT30_CALL_TEMPLATE:
+        ((Xslt30Instr*)last)->is_tail = true;
+        return;
+    case XSLT30_CHOOSE:
+        for (const Xslt30Instr *w = last->first; w; w = w->next) x30_mark_tail(w->first);
+        return;
+    case XSLT30_IF:
+        x30_mark_tail(last->first);
+        return;
+    case XSLT30_SEQUENCE:
+        if (!xml_xslt30_attr(last, "select")) x30_mark_tail(last->first);
+        return;
+    default:
+        return;
+    }
+}
+
 static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k)
 {
     c->component = k;
@@ -1599,6 +1719,8 @@ static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k)
         return;
     }
     x30_element(c, k->node, NULL);
+    // The result of a template with as is converted, so its calls are not the last thing it does.
+    if (op == XSLT30_TEMPLATE && k->decl && !xml_xslt30_attr(k->decl, "as")) x30_mark_tail(k->decl->first);
     if (op != XSLT30_FUNCTION) return;
     const Xp3Expr **types = (const Xp3Expr**)xml_xslt30_alloc(c, (k->arity + 1) * sizeof(Xp3Expr*));
     size_t n = 0;

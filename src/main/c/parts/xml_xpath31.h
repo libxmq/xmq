@@ -337,6 +337,9 @@ size_t xp3_pattern_size(const Xp3Expr *p);
 double xp3_pattern_priority(const Xp3Expr *p, size_t i);
 /** Whether a quick check of the last step shows that the node does not match any alternative. */
 bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n);
+/** The local name that a node must have to match alternative i, when its last step tests an
+    element or attribute name, else NULL. An index of template rules uses it. */
+const char *xp3_pattern_name(const Xp3Expr *p, size_t i);
 /** Whether item index of the value matches the alternative i. Returns false and fills in error
     when the evaluation of a predicate fails. */
 bool xp3_pattern_match(Xp3Ctx *c, const Xp3Expr *p, size_t i, const Xp3Value *v, size_t index, bool *matches, Xp3Error *error);
@@ -421,6 +424,9 @@ XmlDom *xp3_ctx_dom(Xp3Ctx *c);
 bool xp3_ctx_own(Xp3Ctx *c, XMQNode *root);
 /** The context frees the document. */
 bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom);
+/** Give the caller the document that the context owns (xp3_ctx_own_document) with this
+    document node, NULL when it does not own it. */
+XmlDom *xp3_ctx_release_document(Xp3Ctx *c, const XMQNode *document);
 /** The document node that fn:doc gives for the URI. */
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error);
 /** Whether fn:doc or the function above has read the document of the absolute URI. */
@@ -460,6 +466,8 @@ void xp3_ctx_number_after(Xp3Ctx *c, const Xp3Ctx *other);
 
 /** Memory that lives as long as the current scope, zeroed. NULL when there is none. */
 void *xp3_ctx_alloc(Xp3Ctx *c, size_t size);
+/** Zeroed memory in the scope around the current one, as xp3_value_outer. */
+void *xp3_ctx_alloc_outer(Xp3Ctx *c, size_t size);
 
 /** An empty value, add items to it before it is used, in the scope it was made in. They
     return NULL or false when there is no memory. */

@@ -344,6 +344,9 @@ typedef struct Xslt30Instr
     /** The mode of xsl:apply-templates, NULL for #current. */
     const struct Xslt30Mode *mode;
     bool is_conditional;   // It has a child xsl:on-empty or xsl:on-non-empty.
+    /** An xsl:call-template that is the last thing its template does: the template that runs
+        it calls the target in a loop, so a recursion does not use the stack. */
+    bool is_tail;
 } Xslt30Instr;
 
 typedef enum Xslt30ComponentKind
@@ -406,6 +409,24 @@ typedef struct Xslt30Rule
     double priority;
 } Xslt30Rule;
 
+/** The numbers of the rules of a mode, in order, that can match a node with the local name. */
+typedef struct Xslt30RuleName
+{
+    const char *name;
+    const size_t *rules;
+    size_t num;
+} Xslt30RuleName;
+
+/** The rules of a mode by the local name that their nodes must have, so that a node is only
+    tested against the rules that can match it. */
+typedef struct Xslt30RuleIndex
+{
+    Xslt30RuleName *names;     // An open hash table, size is a power of two.
+    size_t size;
+    const size_t *other;       // The rules that do not need a name.
+    size_t num_other;
+} Xslt30RuleIndex;
+
 /** The rules of a mode, the one to prefer first. */
 typedef struct Xslt30Mode
 {
@@ -418,6 +439,7 @@ typedef struct Xslt30Mode
     const Xslt30Package *overrides;
     Xslt30Rule *rules;
     size_t num_rules;
+    Xslt30RuleIndex index;
     struct Xslt30Mode *next;
 } Xslt30Mode;
 
@@ -648,6 +670,8 @@ const Xslt30Mode *xml_xslt30_bind_mode(const Xslt30Stylesheet *s, const Xslt30Pa
 bool xml_xslt30_is_declared_mode(const Xslt30Stylesheet *s, const Xslt30Package *p, Xslt30Name name);
 /** The mode of the used package that a template rule in xsl:override adds rules to, and the
     visibility that the package of the template gives it. */
+/** The numbers of the rules of the mode that can match a node with the local name, in order. */
+const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size_t *num);
 const Xslt30Mode *xml_xslt30_overridden_mode(Xslt30Compiler *c, const Xslt30Component *k, Xslt30Name name, Xslt30Visibility *vis);
 /** The visibility of a mode of its package. */
 Xslt30Visibility xml_xslt30_mode_visibility(Xslt30Compiler *c, const Xslt30Mode *m);
@@ -866,6 +890,12 @@ struct Xslt30Run
     const Xp3Expr *strings_type;      // xs:string*, when they have been used.
     Xslt30Result *results;            // While it runs those of xsl:result-document, the last one first.
     struct Xslt30Evaluated *evaluated; // The target expressions of xsl:evaluate that are compiled.
+    // The tail call that the running template is to make next (Xslt30Instr.is_tail), with its
+    // arguments and the dynamic context to call it in.
+    const struct Xslt30Component *tail_target;
+    const struct Xslt30Arg *tail_args;
+    const Xslt30Instr *tail_at;
+    Xslt30State tail_state;
     Xslt30Transformer transformer;     // The data of fn:transform.
 };
 
@@ -1011,6 +1041,10 @@ void xml_xslt30_add_pi(Xslt30Run *r, Xslt30Out *o, const char *target, const cha
 /** Add an element, its content is made by adding to the new output. */
 Xslt30Out xml_xslt30_add_element(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name);
 Xslt30Out xml_xslt30_add_document(Xslt30Run *r, Xslt30Out *o);
+/** The document of a result that is a tree made by the run, which the caller now owns, as if
+    it were copied: a text that is not escaped is named textnoenc. NULL when the result is not
+    such a tree, then it must be copied. */
+XmlDom *xml_xslt30_take_result(Xslt30Run *r, const Xslt30Result *result);
 void xml_xslt30_add_attribute(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name, const char *value);
 /** Add a namespace node, prefix is "" for the default namespace. */
 void xml_xslt30_add_namespace(Xslt30Run *r, Xslt30Out *o, const char *prefix, const char *uri);

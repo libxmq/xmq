@@ -404,13 +404,36 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
     const Xslt30Rule *found = NULL;
     r->d.no_output_uri = true;
     xml_xslt30_no_group(r);
-    // The variables in a pattern are the global ones.
-    for (; i < mode->num_rules && !found; i++)
+    // Only the rules that can match a node of its name are tried: the rules for the name and the
+    // others merged, in order.
+    const size_t *named = NULL, *other = NULL;
+    size_t num_named = 0, num_other = 0, a = 0, b = 0;
+    bool indexed = mode->index.size != 0;
+    if (indexed)
     {
-        const Xslt30Rule *rule = &mode->rules[i];
+        const XMQNode *n = r->d.focus.value ? xp3_value_node(r->d.focus.value, r->d.focus.index) : NULL;
+        XmlNodeKind k = n ? xml_node_kind(n) : XML_DOM_TEXT;
+        if (n && (k == XML_DOM_ELEMENT || k == XML_DOM_ATTRIBUTE)) named = xml_xslt30_named_rules(mode, xml_node_name(n), &num_named);
+        other = mode->index.other;
+        num_other = mode->index.num_other;
+        while (a < num_named && named[a] < i) a++;
+        while (b < num_other && other[b] < i) b++;
+    }
+    // The variables in a pattern are the global ones.
+    while (!found)
+    {
+        if (indexed)
+        {
+            if (a < num_named && (b >= num_other || named[a] < other[b])) i = named[a++];
+            else if (b < num_other) i = other[b++];
+            else break;
+        }
+        else if (i >= mode->num_rules) break;
+        const Xslt30Rule *rule = &mode->rules[i++];
         if (only && rule->component->package != only) continue;
         if (rule->component->precedence >= low && rule->component->precedence <= high && x30_rule_matches(r, rule)) found = rule;
     }
+    if (found) i = (size_t)(found - mode->rules) + 1;
     bool fail = mode->decl && x30_word(mode->decl->attrs, "on-multiple-match", 0) == 1;
     bool warn = mode->decl && r->start->on_warning && x30_word(mode->decl->attrs, "warning-on-multiple-match", 0) == 1;
     if (found && (fail || warn))
@@ -430,8 +453,53 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
     return found;
 }
 
-/** Run the template in the current focus. */
+static void x30_run_one_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o);
+
+/** A copy of the arguments up to stop in the scope around the current one. */
+static const Xslt30Arg *x30_outer_args(Xslt30Run *r, const Xslt30Arg *a, const Xslt30Arg *stop)
+{
+    if (a == stop) return stop;
+    Xslt30Arg *copy = (Xslt30Arg*)xp3_ctx_alloc_outer(r->ctx, sizeof(Xslt30Arg));
+    if (!copy) XSLT30_FAIL(r, "XTDE0000", "out of memory");
+    *copy = *a;
+    copy->value = xp3_value_outer(r->ctx, a->value, &r->xp_error);
+    if (!copy->value) xml_xslt30_rethrow(r, &r->xp_error);
+    copy->next = (Xslt30Arg*)x30_outer_args(r, a->next, stop);
+    return copy;
+}
+
+/** Run the template in the current focus, and the templates that it calls last (tail calls). */
 static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o)
+{
+    Xslt30State before = r->d;
+    const Xslt30Instr *at = r->c.at;
+    for (;;)
+    {
+        const Xslt30Arg *tunnel = r->d.tunnel;
+        x30_run_one_template(r, k, args, o);
+        if (!r->tail_target) break;
+        // The arguments are made in the scope of the template, which ends now.
+        const Xslt30Component *next = r->tail_target;
+        Xslt30State d = r->tail_state;
+        args = r->tail_args;
+        r->c.at = r->tail_at;
+        r->tail_target = NULL;
+        if (o->parent)
+        {
+            args = x30_outer_args(r, args, NULL);
+            d.tunnel = x30_outer_args(r, d.tunnel, tunnel);
+            xml_xslt30_leave(r, NULL);
+        }
+        // The same depth, the new template replaces the one that called it.
+        d.depth = before.depth;
+        r->d = d;
+        k = next;
+    }
+    r->d = before;
+    r->c.at = at;
+}
+
+static void x30_run_one_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o)
 {
     if (k->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the template %s is abstract", k->name.local);
     const Xslt30Instr *decl = k->decl, *at = r->c.at;
@@ -463,7 +531,8 @@ static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt3
         xml_xslt30_add_value(r, o, xml_xslt30_convert(r, v, as, "result of the template", "XTTE0505"));
     }
     else xml_xslt30_sequence(r, decl->first, o);
-    if (o->parent) xml_xslt30_leave(r, NULL);
+    // With a tail call x30_run_template ends the scope, after it has copied the arguments.
+    if (o->parent && !r->tail_target) xml_xslt30_leave(r, NULL);
     r->d = before;
     r->c.at = at;
 }
@@ -1112,6 +1181,16 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         Xslt30State before = r->d;
         const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
         x30_before_template(r, i);
+        if (i->is_tail)
+        {
+            // The template that runs this instruction makes the call, with this dynamic context.
+            r->tail_target = i->target;
+            r->tail_args = args;
+            r->tail_at = i;
+            r->tail_state = r->d;
+            r->d = before;
+            return;
+        }
         x30_run_template(r, i->target, args, o);
         r->d = before;
         return;

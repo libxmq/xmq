@@ -8421,8 +8421,9 @@ static XMQDoc *xmq_xslt30_result_doc(Xslt30Run *r, const Xslt30Result *result, X
     if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
     {
         if (strcmp(method, "text")) ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : XMQ_CONTENT_XML;
-        dom = xml_dom_new();
-        if (dom) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
+        // The tree that the run made is taken, a copy of any other one.
+        dom = xml_xslt30_take_result(r, result);
+        if (!dom && (dom = xml_dom_new())) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
     }
     else
     {

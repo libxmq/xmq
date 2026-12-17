@@ -2669,6 +2669,9 @@ size_t xp3_pattern_size(const Xp3Expr *p);
 double xp3_pattern_priority(const Xp3Expr *p, size_t i);
 /** Whether a quick check of the last step shows that the node does not match any alternative. */
 bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n);
+/** The local name that a node must have to match alternative i, when its last step tests an
+    element or attribute name, else NULL. An index of template rules uses it. */
+const char *xp3_pattern_name(const Xp3Expr *p, size_t i);
 /** Whether item index of the value matches the alternative i. Returns false and fills in error
     when the evaluation of a predicate fails. */
 bool xp3_pattern_match(Xp3Ctx *c, const Xp3Expr *p, size_t i, const Xp3Value *v, size_t index, bool *matches, Xp3Error *error);
@@ -2753,6 +2756,9 @@ XmlDom *xp3_ctx_dom(Xp3Ctx *c);
 bool xp3_ctx_own(Xp3Ctx *c, XMQNode *root);
 /** The context frees the document. */
 bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom);
+/** Give the caller the document that the context owns (xp3_ctx_own_document) with this
+    document node, NULL when it does not own it. */
+XmlDom *xp3_ctx_release_document(Xp3Ctx *c, const XMQNode *document);
 /** The document node that fn:doc gives for the URI. */
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error);
 /** Whether fn:doc or the function above has read the document of the absolute URI. */
@@ -2792,6 +2798,8 @@ void xp3_ctx_number_after(Xp3Ctx *c, const Xp3Ctx *other);
 
 /** Memory that lives as long as the current scope, zeroed. NULL when there is none. */
 void *xp3_ctx_alloc(Xp3Ctx *c, size_t size);
+/** Zeroed memory in the scope around the current one, as xp3_value_outer. */
+void *xp3_ctx_alloc_outer(Xp3Ctx *c, size_t size);
 
 /** An empty value, add items to it before it is used, in the scope it was made in. They
     return NULL or false when there is no memory. */
@@ -3166,6 +3174,9 @@ typedef struct Xslt30Instr
     /** The mode of xsl:apply-templates, NULL for #current. */
     const struct Xslt30Mode *mode;
     bool is_conditional;   // It has a child xsl:on-empty or xsl:on-non-empty.
+    /** An xsl:call-template that is the last thing its template does: the template that runs
+        it calls the target in a loop, so a recursion does not use the stack. */
+    bool is_tail;
 } Xslt30Instr;
 
 typedef enum Xslt30ComponentKind
@@ -3228,6 +3239,24 @@ typedef struct Xslt30Rule
     double priority;
 } Xslt30Rule;
 
+/** The numbers of the rules of a mode, in order, that can match a node with the local name. */
+typedef struct Xslt30RuleName
+{
+    const char *name;
+    const size_t *rules;
+    size_t num;
+} Xslt30RuleName;
+
+/** The rules of a mode by the local name that their nodes must have, so that a node is only
+    tested against the rules that can match it. */
+typedef struct Xslt30RuleIndex
+{
+    Xslt30RuleName *names;     // An open hash table, size is a power of two.
+    size_t size;
+    const size_t *other;       // The rules that do not need a name.
+    size_t num_other;
+} Xslt30RuleIndex;
+
 /** The rules of a mode, the one to prefer first. */
 typedef struct Xslt30Mode
 {
@@ -3240,6 +3269,7 @@ typedef struct Xslt30Mode
     const Xslt30Package *overrides;
     Xslt30Rule *rules;
     size_t num_rules;
+    Xslt30RuleIndex index;
     struct Xslt30Mode *next;
 } Xslt30Mode;
 
@@ -3470,6 +3500,8 @@ const Xslt30Mode *xml_xslt30_bind_mode(const Xslt30Stylesheet *s, const Xslt30Pa
 bool xml_xslt30_is_declared_mode(const Xslt30Stylesheet *s, const Xslt30Package *p, Xslt30Name name);
 /** The mode of the used package that a template rule in xsl:override adds rules to, and the
     visibility that the package of the template gives it. */
+/** The numbers of the rules of the mode that can match a node with the local name, in order. */
+const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size_t *num);
 const Xslt30Mode *xml_xslt30_overridden_mode(Xslt30Compiler *c, const Xslt30Component *k, Xslt30Name name, Xslt30Visibility *vis);
 /** The visibility of a mode of its package. */
 Xslt30Visibility xml_xslt30_mode_visibility(Xslt30Compiler *c, const Xslt30Mode *m);
@@ -3688,6 +3720,12 @@ struct Xslt30Run
     const Xp3Expr *strings_type;      // xs:string*, when they have been used.
     Xslt30Result *results;            // While it runs those of xsl:result-document, the last one first.
     struct Xslt30Evaluated *evaluated; // The target expressions of xsl:evaluate that are compiled.
+    // The tail call that the running template is to make next (Xslt30Instr.is_tail), with its
+    // arguments and the dynamic context to call it in.
+    const struct Xslt30Component *tail_target;
+    const struct Xslt30Arg *tail_args;
+    const Xslt30Instr *tail_at;
+    Xslt30State tail_state;
     Xslt30Transformer transformer;     // The data of fn:transform.
 };
 
@@ -3833,6 +3871,10 @@ void xml_xslt30_add_pi(Xslt30Run *r, Xslt30Out *o, const char *target, const cha
 /** Add an element, its content is made by adding to the new output. */
 Xslt30Out xml_xslt30_add_element(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name);
 Xslt30Out xml_xslt30_add_document(Xslt30Run *r, Xslt30Out *o);
+/** The document of a result that is a tree made by the run, which the caller now owns, as if
+    it were copied: a text that is not escaped is named textnoenc. NULL when the result is not
+    such a tree, then it must be copied. */
+XmlDom *xml_xslt30_take_result(Xslt30Run *r, const Xslt30Result *result);
 void xml_xslt30_add_attribute(Xslt30Run *r, Xslt30Out *o, const char *prefix, Xslt30Name name, const char *value);
 /** Add a namespace node, prefix is "" for the default namespace. */
 void xml_xslt30_add_namespace(Xslt30Run *r, Xslt30Out *o, const char *prefix, const char *uri);
@@ -18734,8 +18776,9 @@ static XMQDoc *xmq_xslt30_result_doc(Xslt30Run *r, const Xslt30Result *result, X
     if (document && xml_node_kind(document) == XML_DOM_DOCUMENT && strcmp(method, "json") && strcmp(method, "adaptive"))
     {
         if (strcmp(method, "text")) ct = !strcmp(method, "html") ? XMQ_CONTENT_HTML : XMQ_CONTENT_XML;
-        dom = xml_dom_new();
-        if (dom) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
+        // The tree that the run made is taken, a copy of any other one.
+        dom = xml_xslt30_take_result(r, result);
+        if (!dom && (dom = xml_dom_new())) xmq_xslt30_copy_result(dom, xml_dom_document(dom), document);
     }
     else
     {
@@ -104051,6 +104094,16 @@ static bool xp3_cannot_match(const Xp3Ast *a, XMQNode *n)
     return a->kind == XA_STEP && (!xp3_on_axis(a, n) || !xp3_test_matches((Xp3Ast*)a, n));
 }
 
+const char *xp3_pattern_name(const Xp3Expr *p, size_t i)
+{
+    const Xp3Ast *a = xp3_alternative(p->ast, i);
+    if (xp3_is_item_pattern(a)) return NULL;
+    while (a->kind == XA_PATH && !a->in_parentheses) a = a->kids[1];
+    if (a->kind != XA_STEP || a->in_parentheses || a->never) return NULL;
+    if (a->test != XP3_TEST_NAME && a->test != XP3_TEST_ELEMENT && a->test != XP3_TEST_ATTRIBUTE) return NULL;
+    return a->wildcard_local ? NULL : a->local;
+}
+
 bool xp3_pattern_excludes(const Xp3Expr *p, XMQNode *n)
 {
     for (size_t i = 0; i < xp3_count_alternatives(p->ast); i++)
@@ -104605,6 +104658,13 @@ void *xp3_ctx_alloc(Xp3Ctx *c, size_t size)
     return p;
 }
 
+void *xp3_ctx_alloc_outer(Xp3Ctx *c, size_t size)
+{
+    void *p = xp3_arena_alloc(c->arena->below ? c->arena->below : c->arena, size);
+    if (p) memset(p, 0, size);
+    return p;
+}
+
 XmlDom *xp3_ctx_dom(Xp3Ctx *c)
 {
     if (!c->constructed) c->constructed = xml_dom_new();
@@ -104639,6 +104699,19 @@ bool xp3_ctx_own_document(Xp3Ctx *c, XmlDom *dom)
     c->docs[c->num_docs++] = dom;
     xp3_number_tree(c, xml_dom_document(dom));
     return true;
+}
+
+XmlDom *xp3_ctx_release_document(Xp3Ctx *c, const XMQNode *document)
+{
+    for (size_t i = c->num_docs; i-- > 0;)
+    {
+        if (xml_dom_document(c->docs[i]) != document) continue;
+        XmlDom *dom = c->docs[i];
+        memmove(&c->docs[i], &c->docs[i + 1], (c->num_docs - i - 1) * sizeof(XmlDom*));
+        c->num_docs--;
+        return dom;
+    }
+    return NULL;
 }
 
 XMQNode *xp3_ctx_document(Xp3Ctx *c, const char *href, const char *base_uri, Xp3Error *error)
@@ -108292,6 +108365,99 @@ static void x30_package_formats(Xslt30Compiler *c, Xslt30Package *p, size_t n)
 
 // The rules of the modes /////////////////////////////////////////////////////////////////
 
+static size_t x30_name_hash(const char *s)
+{
+    size_t h = 2166136261u;
+    while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
+    return h;
+}
+
+const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size_t *num)
+{
+    *num = 0;
+    if (!m->index.size || !name) return NULL;
+    for (size_t h = x30_name_hash(name) & (m->index.size - 1);; h = (h + 1) & (m->index.size - 1))
+    {
+        const Xslt30RuleName *e = &m->index.names[h];
+        if (!e->name) return NULL;
+        if (!strcmp(e->name, name))
+        {
+            *num = e->num;
+            return e->rules;
+        }
+    }
+}
+
+typedef struct
+{
+    const char *name;
+    size_t rule;
+} X30NamedRule;
+
+static int x30_compare_named(const void *a, const void *b)
+{
+    const X30NamedRule *x = (const X30NamedRule*)a, *y = (const X30NamedRule*)b;
+    int d = strcmp(x->name, y->name);
+    return d ? d : x->rule < y->rule ? -1 : x->rule > y->rule;
+}
+
+/** Index the rules of the mode by the local name of the nodes they match. */
+static void x30_index_rules(Xslt30Compiler *c, Xslt30Mode *m)
+{
+    size_t cap = 0;
+    for (size_t i = 0; i < m->num_rules; i++) cap += m->rules[i].num_alternatives;
+    X30NamedRule *named = (X30NamedRule*)xml_xslt30_alloc(c, (cap + 1) * sizeof(X30NamedRule));
+    size_t *other = (size_t*)xml_xslt30_alloc(c, (m->num_rules + 1) * sizeof(size_t));
+    size_t num_named = 0, num_other = 0;
+    for (size_t i = 0; i < m->num_rules; i++)
+    {
+        const Xslt30Rule *r = &m->rules[i];
+        size_t first = num_named;
+        bool any = false;
+        for (size_t a = r->alternative; a < r->alternative + r->num_alternatives && !any; a++)
+        {
+            const char *name = xp3_pattern_name(r->pattern, a);
+            if (!name) any = true;
+            else
+            {
+                named[num_named].name = name;
+                named[num_named++].rule = i;
+            }
+        }
+        if (!any) continue;
+        // A rule that some node of any name can match is only in the other list.
+        num_named = first;
+        other[num_other++] = i;
+    }
+    qsort(named, num_named, sizeof(X30NamedRule), x30_compare_named);
+    size_t distinct = 0;
+    for (size_t i = 0; i < num_named; i++) if (!i || strcmp(named[i].name, named[i - 1].name)) distinct++;
+    size_t size = 8;
+    while (size < 2 * distinct) size *= 2;
+    m->index.names = (Xslt30RuleName*)xml_xslt30_alloc(c, size * sizeof(Xslt30RuleName));
+    memset(m->index.names, 0, size * sizeof(Xslt30RuleName));
+    size_t *rules = (size_t*)xml_xslt30_alloc(c, (num_named + 1) * sizeof(size_t));
+    size_t n = 0;
+    for (size_t i = 0; i < num_named;)
+    {
+        size_t from = n;
+        const char *name = named[i].name;
+        for (; i < num_named && !strcmp(named[i].name, name); i++)
+        {
+            // Two alternatives of one rule with the same name.
+            if (n == from || rules[n - 1] != named[i].rule) rules[n++] = named[i].rule;
+        }
+        size_t h = x30_name_hash(name) & (size - 1);
+        while (m->index.names[h].name) h = (h + 1) & (size - 1);
+        m->index.names[h].name = name;
+        m->index.names[h].rules = rules + from;
+        m->index.names[h].num = n - from;
+    }
+    m->index.size = size;
+    m->index.other = other;
+    m->index.num_other = num_other;
+}
+
 static int x30_compare_rules(const void *a, const void *b)
 {
     const Xslt30Rule *x = (const Xslt30Rule*)a, *y = (const Xslt30Rule*)b;
@@ -108391,6 +108557,7 @@ static void x30_package_modes(Xslt30Compiler *c, Xslt30Package *p)
         }
         qsort(m->rules, m->num_rules, sizeof(Xslt30Rule), x30_compare_rules);
         for (size_t i = 0; m->base && i < m->base->num_rules; i++) m->rules[m->num_rules++] = m->base->rules[i];
+        x30_index_rules(c, m);
     }
 }
 
@@ -108432,6 +108599,32 @@ static void x30_simplified(Xslt30Compiler *c, Xslt30Component *k)
     x30_element(c, k->node, t);
 }
 
+/** Mark the xsl:call-template that the instructions end with, also in the last xsl:choose or
+    xsl:if. */
+static void x30_mark_tail(const Xslt30Instr *first)
+{
+    if (!first || (first->parent && first->parent->is_conditional)) return;
+    const Xslt30Instr *last = first;
+    while (last->next) last = last->next;
+    switch (last->op)
+    {
+    case XSLT30_CALL_TEMPLATE:
+        ((Xslt30Instr*)last)->is_tail = true;
+        return;
+    case XSLT30_CHOOSE:
+        for (const Xslt30Instr *w = last->first; w; w = w->next) x30_mark_tail(w->first);
+        return;
+    case XSLT30_IF:
+        x30_mark_tail(last->first);
+        return;
+    case XSLT30_SEQUENCE:
+        if (!xml_xslt30_attr(last, "select")) x30_mark_tail(last->first);
+        return;
+    default:
+        return;
+    }
+}
+
 static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k)
 {
     c->component = k;
@@ -108450,6 +108643,8 @@ static void x30_compile_component(Xslt30Compiler *c, Xslt30Component *k)
         return;
     }
     x30_element(c, k->node, NULL);
+    // The result of a template with as is converted, so its calls are not the last thing it does.
+    if (op == XSLT30_TEMPLATE && k->decl && !xml_xslt30_attr(k->decl, "as")) x30_mark_tail(k->decl->first);
     if (op != XSLT30_FUNCTION) return;
     const Xp3Expr **types = (const Xp3Expr**)xml_xslt30_alloc(c, (k->arity + 1) * sizeof(Xp3Expr*));
     size_t n = 0;
@@ -108922,6 +109117,49 @@ Xslt30Out xml_xslt30_add_document(Xslt30Run *r, Xslt30Out *o)
     o->after_atomic = false;
     x30_add_to_sequence(r, o, doc);
     return xml_xslt30_out(doc, NULL);
+}
+
+/** Forget what the run has noted on the node. */
+static void x30_unmark(XMQNode *n)
+{
+    if (xp3_ser_is_raw(n))
+    {
+        // The name that the other serializers look for, as in a result of XSLT 1.0.
+        xml_node_set_name(n, "textnoenc");
+        return;
+    }
+    xml_node_set_user_data(n, NULL);
+    if (xml_node_kind(n) != XML_DOM_ELEMENT) return;
+    for (XmlNs *ns = xml_node_first_ns_decl(n); ns; ns = xml_ns_next_decl(ns)) xml_ns_set_user_data(ns, NULL);
+    for (XMQAttr *a = xml_node_first_attr(n); a; a = xml_attr_next(a)) xml_node_set_user_data((XMQNode*)a, NULL);
+}
+
+XmlDom *xml_xslt30_take_result(Xslt30Run *r, const Xslt30Result *result)
+{
+    const Xp3Value *v = result->value;
+    XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+    if (!document || xml_node_kind(document) != XML_DOM_DOCUMENT) return NULL;
+    XmlDom *dom = xp3_ctx_release_document(r->ctx, document);
+    if (!dom) return NULL;
+    xml_node_set_line(document, 0);
+    xml_node_set_user_data(document, NULL);
+    XMQNode *n = xml_node_first_child(document);
+    while (n)
+    {
+        x30_unmark(n);
+        if (xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_first_child(n))
+        {
+            n = xml_node_first_child(n);
+            continue;
+        }
+        while (n && !xml_node_next(n))
+        {
+            n = xml_node_parent(n);
+            if (n == document) n = NULL;
+        }
+        if (n) n = xml_node_next(n);
+    }
+    return dom;
 }
 
 /** Check that an attribute or a namespace node can be added to the content. */
@@ -109604,13 +109842,36 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
     const Xslt30Rule *found = NULL;
     r->d.no_output_uri = true;
     xml_xslt30_no_group(r);
-    // The variables in a pattern are the global ones.
-    for (; i < mode->num_rules && !found; i++)
+    // Only the rules that can match a node of its name are tried: the rules for the name and the
+    // others merged, in order.
+    const size_t *named = NULL, *other = NULL;
+    size_t num_named = 0, num_other = 0, a = 0, b = 0;
+    bool indexed = mode->index.size != 0;
+    if (indexed)
     {
-        const Xslt30Rule *rule = &mode->rules[i];
+        const XMQNode *n = r->d.focus.value ? xp3_value_node(r->d.focus.value, r->d.focus.index) : NULL;
+        XmlNodeKind k = n ? xml_node_kind(n) : XML_DOM_TEXT;
+        if (n && (k == XML_DOM_ELEMENT || k == XML_DOM_ATTRIBUTE)) named = xml_xslt30_named_rules(mode, xml_node_name(n), &num_named);
+        other = mode->index.other;
+        num_other = mode->index.num_other;
+        while (a < num_named && named[a] < i) a++;
+        while (b < num_other && other[b] < i) b++;
+    }
+    // The variables in a pattern are the global ones.
+    while (!found)
+    {
+        if (indexed)
+        {
+            if (a < num_named && (b >= num_other || named[a] < other[b])) i = named[a++];
+            else if (b < num_other) i = other[b++];
+            else break;
+        }
+        else if (i >= mode->num_rules) break;
+        const Xslt30Rule *rule = &mode->rules[i++];
         if (only && rule->component->package != only) continue;
         if (rule->component->precedence >= low && rule->component->precedence <= high && x30_rule_matches(r, rule)) found = rule;
     }
+    if (found) i = (size_t)(found - mode->rules) + 1;
     bool fail = mode->decl && x30_word(mode->decl->attrs, "on-multiple-match", 0) == 1;
     bool warn = mode->decl && r->start->on_warning && x30_word(mode->decl->attrs, "warning-on-multiple-match", 0) == 1;
     if (found && (fail || warn))
@@ -109630,8 +109891,53 @@ static const Xslt30Rule *x30_find_rule(Xslt30Run *r, const Xslt30Mode *mode, siz
     return found;
 }
 
-/** Run the template in the current focus. */
+static void x30_run_one_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o);
+
+/** A copy of the arguments up to stop in the scope around the current one. */
+static const Xslt30Arg *x30_outer_args(Xslt30Run *r, const Xslt30Arg *a, const Xslt30Arg *stop)
+{
+    if (a == stop) return stop;
+    Xslt30Arg *copy = (Xslt30Arg*)xp3_ctx_alloc_outer(r->ctx, sizeof(Xslt30Arg));
+    if (!copy) XSLT30_FAIL(r, "XTDE0000", "out of memory");
+    *copy = *a;
+    copy->value = xp3_value_outer(r->ctx, a->value, &r->xp_error);
+    if (!copy->value) xml_xslt30_rethrow(r, &r->xp_error);
+    copy->next = (Xslt30Arg*)x30_outer_args(r, a->next, stop);
+    return copy;
+}
+
+/** Run the template in the current focus, and the templates that it calls last (tail calls). */
 static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o)
+{
+    Xslt30State before = r->d;
+    const Xslt30Instr *at = r->c.at;
+    for (;;)
+    {
+        const Xslt30Arg *tunnel = r->d.tunnel;
+        x30_run_one_template(r, k, args, o);
+        if (!r->tail_target) break;
+        // The arguments are made in the scope of the template, which ends now.
+        const Xslt30Component *next = r->tail_target;
+        Xslt30State d = r->tail_state;
+        args = r->tail_args;
+        r->c.at = r->tail_at;
+        r->tail_target = NULL;
+        if (o->parent)
+        {
+            args = x30_outer_args(r, args, NULL);
+            d.tunnel = x30_outer_args(r, d.tunnel, tunnel);
+            xml_xslt30_leave(r, NULL);
+        }
+        // The same depth, the new template replaces the one that called it.
+        d.depth = before.depth;
+        r->d = d;
+        k = next;
+    }
+    r->d = before;
+    r->c.at = at;
+}
+
+static void x30_run_one_template(Xslt30Run *r, const Xslt30Component *k, const Xslt30Arg *args, Xslt30Out *o)
 {
     if (k->visibility == XSLT30_VIS_ABSTRACT) XSLT30_FAIL(r, "XTDE3052", "the template %s is abstract", k->name.local);
     const Xslt30Instr *decl = k->decl, *at = r->c.at;
@@ -109663,7 +109969,8 @@ static void x30_run_template(Xslt30Run *r, const Xslt30Component *k, const Xslt3
         xml_xslt30_add_value(r, o, xml_xslt30_convert(r, v, as, "result of the template", "XTTE0505"));
     }
     else xml_xslt30_sequence(r, decl->first, o);
-    if (o->parent) xml_xslt30_leave(r, NULL);
+    // With a tail call x30_run_template ends the scope, after it has copied the arguments.
+    if (o->parent && !r->tail_target) xml_xslt30_leave(r, NULL);
     r->d = before;
     r->c.at = at;
 }
@@ -110312,6 +110619,16 @@ static void x30_instruction(Xslt30Run *r, const Xslt30Instr *i, Xslt30Out *o)
         Xslt30State before = r->d;
         const Xslt30Arg *args = xml_xslt30_args(r, i, &r->d.tunnel);
         x30_before_template(r, i);
+        if (i->is_tail)
+        {
+            // The template that runs this instruction makes the call, with this dynamic context.
+            r->tail_target = i->target;
+            r->tail_args = args;
+            r->tail_at = i;
+            r->tail_state = r->d;
+            r->d = before;
+            return;
+        }
         x30_run_template(r, i->target, args, o);
         r->d = before;
         return;

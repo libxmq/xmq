@@ -299,6 +299,49 @@ Xslt30Out xml_xslt30_add_document(Xslt30Run *r, Xslt30Out *o)
     return xml_xslt30_out(doc, NULL);
 }
 
+/** Forget what the run has noted on the node. */
+static void x30_unmark(XMQNode *n)
+{
+    if (xp3_ser_is_raw(n))
+    {
+        // The name that the other serializers look for, as in a result of XSLT 1.0.
+        xml_node_set_name(n, "textnoenc");
+        return;
+    }
+    xml_node_set_user_data(n, NULL);
+    if (xml_node_kind(n) != XML_DOM_ELEMENT) return;
+    for (XmlNs *ns = xml_node_first_ns_decl(n); ns; ns = xml_ns_next_decl(ns)) xml_ns_set_user_data(ns, NULL);
+    for (XMQAttr *a = xml_node_first_attr(n); a; a = xml_attr_next(a)) xml_node_set_user_data((XMQNode*)a, NULL);
+}
+
+XmlDom *xml_xslt30_take_result(Xslt30Run *r, const Xslt30Result *result)
+{
+    const Xp3Value *v = result->value;
+    XMQNode *document = xp3_value_size(v) == 1 ? xp3_value_node(v, 0) : NULL;
+    if (!document || xml_node_kind(document) != XML_DOM_DOCUMENT) return NULL;
+    XmlDom *dom = xp3_ctx_release_document(r->ctx, document);
+    if (!dom) return NULL;
+    xml_node_set_line(document, 0);
+    xml_node_set_user_data(document, NULL);
+    XMQNode *n = xml_node_first_child(document);
+    while (n)
+    {
+        x30_unmark(n);
+        if (xml_node_kind(n) == XML_DOM_ELEMENT && xml_node_first_child(n))
+        {
+            n = xml_node_first_child(n);
+            continue;
+        }
+        while (n && !xml_node_next(n))
+        {
+            n = xml_node_parent(n);
+            if (n == document) n = NULL;
+        }
+        if (n) n = xml_node_next(n);
+    }
+    return dom;
+}
+
 /** Check that an attribute or a namespace node can be added to the content. */
 static void x30_check_attribute_place(Xslt30Run *r, const Xslt30Out *o, const char *what, const char *name)
 {
