@@ -509,6 +509,11 @@ A failed parse now also lists `expected end of input` after a not operator (D126
 A rule after an empty symbol could be lost when it was started at two positions. Also fixed: a rename that leaked
 to another empty element, and crashes, hangs and false ambiguities in grammars with loops (D127).
 
+## 2026-12-16: a test harness for XSLT 3.0
+
+The W3C XSLT 3.0 suite (`3rdparty/fetch_and_build.sh xslt30tests`) runs with `make test_xslt30`, with required test
+sets and known failures, and `make test_saxon_xslt` compares the same stylesheets with Saxon-HE.
+
 ## 2026-12-16: compiled XPath 3.1 expressions
 
 An expression can be compiled once and evaluated many times, with variables and functions of the program that uses it
