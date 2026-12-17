@@ -209,7 +209,7 @@ import { xmqCompileXslt, xmqSetXsltParam, xmqTransform, xmqSaveXsltResult, xmqCo
          xmqValidate, XMQ_OK } from "libxmq";
 
 const { status, xslt } = xmqCompileXslt(stylesheetDoc, {
-    // xsl:import, xsl:include and document(): return a parsed document, or null.
+    // xsl:import, xsl:include, document(), and doc() in XSLT 3.0: a parsed document, or null.
     loader: (user_data, uri) => loadDoc(uri),   // your function
     message_callback: (user_data, message) => console.log(message),
     // xsl:result-document of XSLT 3.0: text is an Uint8Array. Without it files are written.

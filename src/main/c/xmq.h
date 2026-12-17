@@ -2207,8 +2207,10 @@ char *xmqLineVPrintf(XMQLineConfig *lc, const char *element_name, va_list ap);
     XSLT 1.0 for 1.0 and 1.1, XSLT 3.0 for 2.0 and later. */
 typedef struct XMQXslt XMQXslt;
 
-/** Load the document at uri for xsl:import, xsl:include and document(), return NULL if it
-    cannot be loaded. The returned document is owned by the caller of the loader. */
+/** Load the document at uri for xsl:import, xsl:include and document(), and in XSLT 3.0 also
+    for fn:doc() and the documents of fn:collection(). Return NULL if it cannot be loaded. The
+    uri is absolute, or as written when it has a scheme, eg xmq:name. The returned document is
+    owned by the caller of the loader. */
 typedef XMQDoc *(*XMQXsltLoader)(void *user_data, const char *uri);
 
 /** Receives the messages of compilation and transformation (errors, warnings, xsl:message). */

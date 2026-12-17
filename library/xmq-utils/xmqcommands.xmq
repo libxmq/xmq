@@ -49,6 +49,7 @@ commands {
         option(name=trim value=RULE help='How whitespace is trimmed: none or heuristic.')
         option(name=root value=NAME help='Put the content inside this root element.')
         option(name=lines help='Parse every line of the input as a separate document.')
+        option(name=as value=NAME help='Keep the parsed document with the name NAME, see :use and xmq:NAME.')
         option(name=no-merge alias=nomerge help='Do not merge consecutive text and entity nodes.')
         option(name=select value=XPATH help='Parse the text of the selected elements, not a file (only :parse).')
         option(name=replace help='The result replaces the selected element, the default.')
@@ -116,8 +117,22 @@ commands {
                   are selected once and must not contain each other. --on-error says what happens
                   when the text of an element cannot be parsed: fail (the default, nothing changes),
                   keep the element as it is, or remove it.
-                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content'''
+                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content
+
+                  With --as=NAME the document is kept with the name, it is not replaced by a later
+                  parse. :use NAME makes it current again, and xmq:NAME refers to it as the stylesheet
+                  of :transform, in --package=, in xsl:include and xsl:import, and in document() and
+                  doc(). A name starts with a letter, followed by letters, digits, - and _.
+                  Example: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml
+                               :transform xmq:main'''
         argument(name=file type=file optional=true)
+    }
+    command(name=use category=parse help='Make the document that was parsed with --as=NAME the current one.') {
+        text = '''The document kept with :parse --as=NAME becomes the current document, the commands
+                  that follow work on it and change it. The current document before it is dropped,
+                  unless it has a name too.
+                  Example: xmq :parse a.xml --as=a :parse b.xml --as=b :use a :to-json'''
+        argument(name=name type=name)
     }
     command(name=commands category=parse help='Parse this registry of the commands, it replaces the document.') {
         text = '''The registry of the commands, arguments and options of xmq (xmqcommands.xmq) becomes

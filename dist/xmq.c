@@ -2629,6 +2629,10 @@ typedef struct Xp3Host
     /** The whitespace rules (of the package) that fn:doc reads a document with now. A document
         is read once for each rules, NULL when there are no rules or when it is not needed. */
     const void *(*space)(void *data);
+    /** Read the document of the absolute uri for fn:doc and the documents of fn:collection, in
+        place of the file. NULL when it cannot be read. The context takes over the document. NULL
+        when the files are read. */
+    XmlDom *(*load)(void *data, const char *uri);
 } Xp3Host;
 
 /** Compile the expression. The compiled expression refers to the settings, which must live
@@ -3491,6 +3495,10 @@ typedef struct Xslt30Start
     void (*on_warning)(void *user_data, const char *text);
     void *user_data;
     bool assertions;                   // xsl:assert is evaluated.
+    /** Reads the documents of fn:doc, document() and fn:collection in place of the files, NULL
+        when it cannot. The run takes over the document. NULL reads the files. */
+    XmlDom *(*loader)(void *user_data, const char *uri);
+    void *loader_user_data;
 } Xslt30Start;
 
 typedef struct Xslt30Run Xslt30Run;
@@ -18575,6 +18583,12 @@ static XmlDom *xmq_xslt30_loader(void *user_data, const char *uri)
     return xmq_xslt_loader(user_data, uri, XML_LIBXSLT1_LOAD_STYLESHEET);
 }
 
+/** A document of fn:doc, document() or fn:collection from the loader of the settings. */
+static XmlDom *xmq_xslt30_doc_loader(void *user_data, const char *uri)
+{
+    return xmq_xslt_loader(user_data, uri, XML_LIBXSLT1_LOAD_DOCUMENT);
+}
+
 static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
 {
     Xslt30Settings xs;
@@ -18841,6 +18855,11 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     start.on_message = xmq_xslt30_message;
     start.on_warning = xmq_xslt30_warning;
     start.user_data = x;
+    if (x->settings.loader)
+    {
+        start.loader = xmq_xslt30_doc_loader;
+        start.loader_user_data = x;
+    }
     Xslt30Param *params = (Xslt30Param*)calloc(x->num_params + 1, sizeof(Xslt30Param));
     char **uris = (char**)calloc(x->num_params + 1, sizeof(char*));
     for (size_t i = 0; params && uris && i < x->num_params; i++)
@@ -101771,26 +101790,41 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
         const char *url = xml_dom_url(xml_node_dom(c->context_doc));
         if (url && url[0] && (!strcmp(url, href) || !strcmp(xp3_absolute_uri(c, url), uri))) return c->context_doc;
     }
-    if (!file) file = xp3_uri_file(c, href, uri);
     *code = "FODC0002";
-    if (!file)
+    XmlDom *dom = NULL;
+    if (c->host && c->host->load)
     {
-        snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
-        return NULL;
+        // The host reads every document, also those that are not files.
+        dom = c->host->load(c->host->data, uri);
+        if (!dom)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
+            return NULL;
+        }
+        xp3_keep_doc(c, dom);
     }
-    size_t len;
-    const char *text = xp3_read_file(c, file, &len);
-    if (!text)
+    else
     {
-        snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
-        return NULL;
-    }
-    char error[200];
-    XmlDom *dom = xp3_parse_xml_text(c, text, len, error, sizeof(error));
-    if (!dom)
-    {
-        snprintf(msg, msg_size, "the document \"%s\" is not well-formed: %s", href, error);
-        return NULL;
+        if (!file) file = xp3_uri_file(c, href, uri);
+        if (!file)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
+            return NULL;
+        }
+        size_t len;
+        const char *text = xp3_read_file(c, file, &len);
+        if (!text)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
+            return NULL;
+        }
+        char error[200];
+        dom = xp3_parse_xml_text(c, text, len, error, sizeof(error));
+        if (!dom)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" is not well-formed: %s", href, error);
+            return NULL;
+        }
     }
     xml_dom_set_url(dom, uri);
     if (c->num_loaded == c->cap_loaded)
@@ -104739,7 +104773,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     Xp3Externals ext = { settings, (const Xp3Value**)calloc(num + 1, sizeof(Xp3Value*)) };
     Xp3Expr **exprs = (Xp3Expr**)calloc(num + 1, sizeof(Xp3Expr*));
     Xp3Names names = { &ext, xp3_external_find, NULL };
-    Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL };
+    Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL, NULL };
     // The expressions of the variables see no variables.
     Xp3Settings alone = *settings, with = *settings;
     alone.names = NULL;
@@ -110514,6 +110548,12 @@ static const void *x30_on_space(void *data)
     return x30_strips_space(r->s, r->s->top) ? &x30_no_space : NULL;
 }
 
+static XmlDom *x30_on_load(void *data, const char *uri)
+{
+    const Xslt30Run *r = (const Xslt30Run*)data;
+    return r->start->loader(r->start->loader_user_data, uri);
+}
+
 static void x30_on_loaded(void *data, XMQNode *document, const void *space)
 {
     const Xslt30Run *r = (const Xslt30Run*)data;
@@ -110721,6 +110761,7 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->host.call = x30_on_call;
         r->host.loaded = x30_on_loaded;
         r->host.space = x30_on_space;
+        if (start->loader) r->host.load = x30_on_load;
         r->ctx = r->own.ctx = xp3_ctx_new(&r->settings, &r->host);
         if (r->ctx) xp3_ctx_limit_stack(r->ctx);
         if (r->ctx) xp3_ctx_number_after(r->ctx, s->ctx);

@@ -1600,6 +1600,12 @@ static const void *x30_on_space(void *data)
     return x30_strips_space(r->s, r->s->top) ? &x30_no_space : NULL;
 }
 
+static XmlDom *x30_on_load(void *data, const char *uri)
+{
+    const Xslt30Run *r = (const Xslt30Run*)data;
+    return r->start->loader(r->start->loader_user_data, uri);
+}
+
 static void x30_on_loaded(void *data, XMQNode *document, const void *space)
 {
     const Xslt30Run *r = (const Xslt30Run*)data;
@@ -1807,6 +1813,7 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->host.call = x30_on_call;
         r->host.loaded = x30_on_loaded;
         r->host.space = x30_on_space;
+        if (start->loader) r->host.load = x30_on_load;
         r->ctx = r->own.ctx = xp3_ctx_new(&r->settings, &r->host);
         if (r->ctx) xp3_ctx_limit_stack(r->ctx);
         if (r->ctx) xp3_ctx_number_after(r->ctx, s->ctx);

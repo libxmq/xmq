@@ -297,6 +297,10 @@ typedef struct Xp3Host
     /** The whitespace rules (of the package) that fn:doc reads a document with now. A document
         is read once for each rules, NULL when there are no rules or when it is not needed. */
     const void *(*space)(void *data);
+    /** Read the document of the absolute uri for fn:doc and the documents of fn:collection, in
+        place of the file. NULL when it cannot be read. The context takes over the document. NULL
+        when the files are read. */
+    XmlDom *(*load)(void *data, const char *uri);
 } Xp3Host;
 
 /** Compile the expression. The compiled expression refers to the settings, which must live

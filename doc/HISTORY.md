@@ -554,3 +554,8 @@ succeeded. The C API can get the results with a `result_callback`. `parameter-do
 
 `xsl:package`, `xsl:use-package`, `xsl:override`, `xsl:accept` and `xsl:expose`, with versions and abstract components.
 The packages are given with `:transform --package=FILE|DIR` (xml, xmq or json), or in `XMQXsltSettings.packages`.
+
+## 2026-12-17: named documents on the command line
+
+`:parse FILE --as=NAME` keeps a document, `:use NAME` makes it current, and `xmq:NAME` refers to it as stylesheet,
+package, include/import href and in doc()/document(), in C and Java (1.0). The XSLT 3.0 loader also serves doc().

@@ -28,6 +28,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/ixml.h"
 #include"parts/xml.h"
 #include"parts/xml_xpath31.h"
+#include"parts/xml_uri.h"
 #include"parts/xmq_internals.h"
 #include"parts/yaep.h"
 #include"xmq-cli-join.h"
@@ -81,6 +82,84 @@ static XMQDoc *cli_new_doc()
     return doc;
 }
 
+// Named documents (:parse --as=NAME, :use NAME, xmq:NAME) ///////////////////////////////
+
+struct XMQCliEnvironment;
+static XMQDoc *cli_named_doc(struct XMQCliEnvironment *env, const char *name);
+static bool cli_is_named_doc(struct XMQCliEnvironment *env, XMQDoc *doc);
+
+/** A name starts with an ascii letter, followed by letters, digits, - and _. */
+static bool cli_valid_name(const char *name)
+{
+    if (!name || !((*name >= 'a' && *name <= 'z') || (*name >= 'A' && *name <= 'Z'))) return false;
+    for (const char *p = name; *p; p++)
+    {
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_')) return false;
+    }
+    return true;
+}
+
+/** A copy of the document, with the url of the original. */
+static XMQDoc *cli_copy_doc(XMQDoc *doc)
+{
+    XmlDom *from = xmq_get_dom(doc);
+    XmlDom *dom = xml_dom_new();
+    const char *url = from && xml_dom_url(from) ? xml_dom_url(from) : xmqGetDocSourceName(doc);
+    if (url && strcmp(url, "-")) xml_dom_set_url(dom, url);
+    for (XMQNode *n = from ? xml_node_first_child(xml_dom_document(from)) : NULL; n; n = xml_node_next(n))
+    {
+        xml_node_append_child(xml_dom_document(dom), xml_node_copy(dom, n, true));
+    }
+    XMQDoc *copy = cli_new_doc();
+    XmlDom *old = xmq_get_dom(copy);
+    xmq_set_dom(copy, dom);
+    if (old) xml_dom_free(old);
+    if (xmqGetDocSourceName(doc)) xmqSetDocSourceName(copy, xmqGetDocSourceName(doc));
+    return copy;
+}
+
+/** The loader of the stylesheets when there are named documents: xmq:NAME is a copy of the
+    named document, other uris are files, read as the library reads them without a loader. */
+static XMQDoc *cli_xslt_loader(void *user_data, const char *uri)
+{
+    struct XMQCliEnvironment *env = (struct XMQCliEnvironment*)user_data;
+    if (!strncmp(uri, "xmq:", 4))
+    {
+        XMQDoc *named = cli_named_doc(env, uri + 4);
+        if (!named)
+        {
+            fprintf(stderr, "xmq: there is no document named %s\n", uri + 4);
+            return NULL;
+        }
+        return cli_copy_doc(named);
+    }
+    const char *path = uri;
+    if (!strncmp(path, "file://", 7))
+    {
+        path += 7;
+        if (!strncmp(path, "localhost/", 10)) path += 9;
+    }
+    // An uri reference with %XX escapes is a file name once unescaped.
+    char *unescaped = NULL;
+    if (!strchr(path, ':') && strchr(path, '%'))
+    {
+        FILE *f = fopen(path, "rb");
+        if (f) fclose(f);
+        else unescaped = xml_uri_unescape_string(path, -1, NULL);
+    }
+    XMQDoc *doq = cli_new_doc();
+    bool ok = xmqParseFileWithType(doq, unescaped ? unescaped : path, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) == XMQ_OK;
+    free(unescaped);
+    if (!ok)
+    {
+        const char *error = xmqDocError(doq);
+        if (error) fputs(error, stderr);
+        xmqFreeDoc(doq);
+        return NULL;
+    }
+    return doq;
+}
+
 static XMQOutputSettings *cli_new_output_settings()
 {
     XMQOutputSettings *os = NULL;
@@ -120,6 +199,7 @@ typedef enum
     XMQ_CLI_CMD_HELP,
     XMQ_CLI_CMD_LOAD,
     XMQ_CLI_CMD_PARSE,
+    XMQ_CLI_CMD_USE,
     XMQ_CLI_CMD_TO_XMQ,
     XMQ_CLI_CMD_TO_XML,
     XMQ_CLI_CMD_TO_HTMQ,
@@ -209,6 +289,12 @@ struct XMQCliCommand
     const char *output_dir; // Where xsl:result-document writes its files, NULL for the current directory.
     XMQDoc **packages; // The packages of --package that xsl:use-package can use.
     size_t num_packages;
+    const char **package_refs; // The packages of --package=xmq:NAME, found when the transform runs.
+    size_t num_package_refs;
+    const char *xslt_ref; // The stylesheet xmq:NAME, without xmq:.
+    bool xslt_later; // The stylesheet is compiled when the transform runs, see cli_compile_later.
+    const char *as_name; // :parse --as=NAME keeps the document with this name.
+    const char *use_name; // :use NAME
 
     const char *xsd_name; // Name of xsd file.
     XMQDoc *xsd_doq; // The xmq document loaded to generate the xsd.
@@ -315,10 +401,20 @@ struct XMQCliCommand
     XMQCliCommand *next; // Point to next command to be executed.
 };
 
+/** A document kept with :parse --as=NAME. */
+typedef struct CliNamedDoc
+{
+    char *name;
+    XMQDoc *doc;
+} CliNamedDoc;
+
 typedef struct XMQCliEnvironment XMQCliEnvironment;
 struct XMQCliEnvironment
 {
     XMQDoc *doc;
+    CliNamedDoc *named; // The documents with names, the current doc can be one of them.
+    size_t num_named;
+    bool uses_names; // --as is given, so the transforms after it compile when they run.
     XMQCliCommand *load;
     bool use_color;
     bool bg_dark_mode;
@@ -330,6 +426,38 @@ struct XMQCliEnvironment
     char *out_start; // Points to generated output: xml/xmq/htmq/html/json/text
     char *out_stop; // Points to byte after output, or NULL which means start is NULL terminated.
 };
+
+static XMQDoc *cli_named_doc(XMQCliEnvironment *env, const char *name)
+{
+    for (size_t i = 0; name && i < env->num_named; i++) if (!strcmp(env->named[i].name, name)) return env->named[i].doc;
+    return NULL;
+}
+
+static bool cli_is_named_doc(XMQCliEnvironment *env, XMQDoc *doc)
+{
+    for (size_t i = 0; doc && i < env->num_named; i++) if (env->named[i].doc == doc) return true;
+    return false;
+}
+
+/** Drop the current document, it is freed unless it has a name. */
+static void cli_drop_current(XMQCliEnvironment *env)
+{
+    if (env->doc && !cli_is_named_doc(env, env->doc)) xmqFreeDoc(env->doc);
+    env->doc = NULL;
+}
+
+static void cli_free_named(XMQCliEnvironment *env)
+{
+    if (env->doc && cli_is_named_doc(env, env->doc)) env->doc = NULL;
+    for (size_t i = 0; i < env->num_named; i++)
+    {
+        free(env->named[i].name);
+        xmqFreeDoc(env->named[i].doc);
+    }
+    free(env->named);
+    env->named = NULL;
+    env->num_named = 0;
+}
 
 typedef enum {
     CHARACTER,
@@ -468,6 +596,9 @@ const char *is_ixml_cmd(const char *arg);
 const char *is_xsl_cmd(const char *arg);
 char *load_file_into_buffer(const char *file);
 bool load_xslt(XMQCliCommand *command, const char *arg);
+static bool load_xslt_doc(XMQCliCommand *command, const char *arg);
+static void cli_compile_xslt(XMQCliCommand *command, XMQDoc **named, size_t num_named);
+static bool is_package_doc(XMQDoc *doq);
 char *make_shell_safe_name(char *name, char *name_start);
 int mkpath(char* file_path, mode_t mode);
 void open_browser(const char *file);
@@ -604,6 +735,7 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "load")) return XMQ_CLI_CMD_LOAD;
     if (!strcmp(s, "parse")) return XMQ_CLI_CMD_PARSE;
     if (!strcmp(s, "commands")) return XMQ_CLI_CMD_PARSE;
+    if (!strcmp(s, "use")) return XMQ_CLI_CMD_USE;
     if (!strcmp(s, "complete")) return XMQ_CLI_CMD_COMPLETE;
     if (!strcmp(s, "no-output")) return XMQ_CLI_CMD_NO_OUTPUT;
     if (!strcmp(s, "pa")) return XMQ_CLI_CMD_PAGER;
@@ -653,6 +785,7 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_COMPLETE: return "complete";
     case XMQ_CLI_CMD_LOAD: return "load";
     case XMQ_CLI_CMD_PARSE: return "parse";
+    case XMQ_CLI_CMD_USE: return "use";
     case XMQ_CLI_CMD_TO_XMQ: return "to-xmq";
     case XMQ_CLI_CMD_TO_XML: return "to-xml";
     case XMQ_CLI_CMD_TO_HTMQ: return "to-htmq";
@@ -702,6 +835,9 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
     case XMQ_CLI_CMD_LOAD:
     case XMQ_CLI_CMD_PARSE:
         return XMQ_CLI_CMD_GROUP_LOAD;
+
+    case XMQ_CLI_CMD_USE:
+        return XMQ_CLI_CMD_GROUP_NONE;
 
     case XMQ_CLI_CMD_TO_XMQ:
     case XMQ_CLI_CMD_TO_XML:
@@ -854,13 +990,18 @@ void free_cli_command(XMQCliCommand *cmd)
     if (cmd->xslt)
     {
         xmqFreeXslt(cmd->xslt);
-        xmqFreeDoc(cmd->xslt_doq);
         cmd->xslt = NULL;
     }
+    // Also when the stylesheet could not be compiled.
+    xmqFreeDoc(cmd->xslt_doq);
+    cmd->xslt_doq = NULL;
     for (size_t i = 0; i < cmd->num_packages; i++) xmqFreeDoc(cmd->packages[i]);
     free(cmd->packages);
     cmd->packages = NULL;
     cmd->num_packages = 0;
+    free(cmd->package_refs);
+    cmd->package_refs = NULL;
+    cmd->num_package_refs = 0;
     if (cmd->xsd)
     {
         xmqFreeXsd(cmd->xsd);
@@ -1065,6 +1206,12 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
     if (!arg) return false;
 
     XMQCliCmdGroup group = cmd_group(command->cmd);
+
+    if (command->cmd == XMQ_CLI_CMD_USE && !is_option && !command->use_name)
+    {
+        command->use_name = arg;
+        return true;
+    }
 
     if (command->cmd == XMQ_CLI_CMD_SAVE_TO && !is_option)
     {
@@ -1406,14 +1553,27 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
         // The packages are read before the stylesheet, see load_packages.
         if (!strncmp(arg, "--package=", 10) && arg[10]) return true;
-        if (!is_option && command->xslt == NULL)
+        if (!is_option && command->xslt == NULL && !command->xslt_later)
         {
+            if (!strncmp(arg, "xmq:", 4))
+            {
+                // A document of :parse --as, it exists when the transform runs.
+                command->xslt_ref = arg + 4;
+                command->xslt_later = true;
+                return true;
+            }
             // transform xsl:data/table-to-html uses the stylesheet from the library.
             char library_file[1024];
             if (is_xsl_cmd(arg))
             {
                 xsl_library_file(command, is_xsl_cmd(arg), library_file, sizeof(library_file));
                 arg = library_file;
+            }
+            if (command->env->uses_names || command->num_package_refs)
+            {
+                // Its xsl:include, packages and doc() can refer to the documents of :parse --as.
+                command->xslt_later = true;
+                return load_xslt_doc(command, arg);
             }
             bool ok = load_xslt(command, arg);
             if (!ok) return false;
@@ -2167,6 +2327,17 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
     if (!strcmp(arg, "--lines"))
     {
         command->lines = true;
+        return true;
+    }
+    if (!strncmp(arg, "--as=", 5))
+    {
+        if (!cli_valid_name(arg + 5))
+        {
+            fprintf(stderr, "xmq: the document name \"%s\" must start with a letter, followed by letters, digits, - and _\n", arg + 5);
+            exit(1);
+        }
+        command->as_name = arg + 5;
+        command->env->uses_names = true;
         return true;
     }
     if (!strncmp(arg, "--select=", 9))
@@ -3070,8 +3241,14 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
     // A :parse --select parses the text of elements in the current document.
     if (command->select_xpath) return cmd_parse_select(command);
 
-    // A :parse (or :load) replaces the current document.
-    if (command->env->doc) xmqFreeDoc(command->env->doc);
+    if (command->as_name && command->lines)
+    {
+        fprintf(stderr, "xmq: --as cannot be used with --lines\n");
+        return false;
+    }
+
+    // A :parse (or :load) replaces the current document, a named one is kept.
+    cli_drop_current(command->env);
     command->env->doc = cli_new_doc();
 
     if (command->no_input)
@@ -3204,6 +3381,37 @@ bool cmd_load(XMQCliCommand *command, bool *no_more_data)
         verbose_("xmq=", "cmd-load %zu bytes from %s", xmqGetOriginalSize(command->env->doc), from);
     }
 
+    if (command->as_name)
+    {
+        XMQCliEnvironment *env = command->env;
+        if (cli_named_doc(env, command->as_name))
+        {
+            fprintf(stderr, "xmq: there is already a document named %s\n", command->as_name);
+            return false;
+        }
+        env->named = (CliNamedDoc*)realloc(env->named, (env->num_named + 1) * sizeof(CliNamedDoc));
+        env->named[env->num_named].name = strdup(command->as_name);
+        env->named[env->num_named].doc = env->doc;
+        env->num_named++;
+        verbose_("xmq=", "keeping the document as %s", command->as_name);
+    }
+    return true;
+}
+
+/** :use NAME makes the named document current. */
+static bool cmd_use(XMQCliCommand *command)
+{
+    XMQDoc *doc = cli_named_doc(command->env, command->use_name);
+    if (!doc)
+    {
+        fprintf(stderr, "xmq: there is no document named %s\n", command->use_name ? command->use_name : "");
+        return false;
+    }
+    if (command->env->doc != doc)
+    {
+        cli_drop_current(command->env);
+        command->env->doc = doc;
+    }
     return true;
 }
 
@@ -3212,8 +3420,7 @@ bool cmd_unload(XMQCliCommand *command)
     if (command && command->env && command->env->doc)
     {
         verbose_("xmq=", "cmd-unload document");
-        xmqFreeDoc(command->env->doc);
-        command->env->doc = NULL;
+        cli_drop_current(command->env);
 
         // A NULL input_content_stop means that the input was not read line by line.
         if (command->input_content_stop == NULL ||
@@ -3479,9 +3686,61 @@ bool cmd_output(XMQCliCommand *command)
     return false;
 }
 
+/** Compile the stylesheet of a transform that refers to named documents, now that they exist. */
+static bool cli_compile_later(XMQCliCommand *command)
+{
+    XMQCliEnvironment *env = command->env;
+    const char *name = command->xslt_ref;
+    if (name)
+    {
+        XMQDoc *named = cli_named_doc(env, name);
+        if (!named)
+        {
+            fprintf(stderr, "xmq: there is no document named %s\n", name);
+            return false;
+        }
+        // A copy, the named document is not changed.
+        XMQDoc *doq = cli_copy_doc(named);
+        if (xmqGetOriginalContentType(named) == XMQ_CONTENT_XMQ || xmqGetOriginalContentType(named) == XMQ_CONTENT_HTMQ)
+        {
+            // Char entities like &#10; are replaced, as when a stylesheet file is loaded.
+            XmlDom *dom = xmq_get_dom(doq);
+            XMQNode *root = xml_node_first_child(xml_dom_document(dom));
+            if (root) substitute_entity(dom, root, NULL, true);
+        }
+        command->xslt_doq = doq;
+    }
+    XMQDoc **named = command->num_package_refs ? (XMQDoc**)malloc(command->num_package_refs * sizeof(XMQDoc*)) : NULL;
+    for (size_t i = 0; i < command->num_package_refs; i++)
+    {
+        named[i] = cli_named_doc(env, command->package_refs[i]);
+        if (!named[i])
+        {
+            fprintf(stderr, "xmq: there is no document named %s\n", command->package_refs[i]);
+            free(named);
+            return false;
+        }
+        if (!is_package_doc(named[i]))
+        {
+            fprintf(stderr, "xmq: xmq:%s is not an xsl:package\n", command->package_refs[i]);
+            free(named);
+            return false;
+        }
+    }
+    cli_compile_xslt(command, named, command->num_package_refs);
+    free(named);
+    if (!command->xslt)
+    {
+        fprintf(stderr, "xmq: the stylesheet %s%s cannot be compiled\n", name ? "xmq:" : "", name ? name : xmqGetDocSourceName(command->xslt_doq));
+        return false;
+    }
+    return true;
+}
+
 bool cmd_transform(XMQCliCommand *command)
 {
     verbose_("xmq=", "transforming");
+    if (command->xslt_later && !command->xslt && !cli_compile_later(command)) return false;
     if (command->xslt_params)
     {
         HashMapIterator *i = hashmap_iterate(command->xslt_params);
@@ -4986,6 +5245,7 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
         return;
     case XMQ_CLI_CMD_LOAD:
     case XMQ_CLI_CMD_PARSE:
+    case XMQ_CLI_CMD_USE:
         return;
     case XMQ_CLI_CMD_NO_OUTPUT:
         return;
@@ -5738,6 +5998,8 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
     case XMQ_CLI_CMD_LOAD:
     case XMQ_CLI_CMD_PARSE:
         return cmd_load(c, no_more_data);
+    case XMQ_CLI_CMD_USE:
+        return cmd_use(c);
     case XMQ_CLI_CMD_TO_XMQ:
     case XMQ_CLI_CMD_TO_XML:
     case XMQ_CLI_CMD_TO_HTMQ:
@@ -6370,7 +6632,8 @@ static bool cmd_describe_library(const char *name)
     return true;
 }
 
-bool load_xslt(XMQCliCommand *command, const char *arg)
+/** Parse the stylesheet into command->xslt_doq, it is compiled by cli_compile_xslt. */
+static bool load_xslt_doc(XMQCliCommand *command, const char *arg)
 {
     XMQDoc *doq = cli_new_doc();
 
@@ -6404,24 +6667,47 @@ bool load_xslt(XMQCliCommand *command, const char *arg)
         if (root) substitute_entity(xslt_dom, root, NULL, true);
     }
     command->xslt_doq = doq;
+    return true;
+}
+
+/** Compile command->xslt_doq with the packages, the named packages are not owned. */
+static void cli_compile_xslt(XMQCliCommand *command, XMQDoc **named, size_t num_named)
+{
+    size_t num = command->num_packages + num_named;
+    XMQDoc **packages = num ? (XMQDoc**)malloc(num * sizeof(XMQDoc*)) : NULL;
+    for (size_t i = 0; i < command->num_packages; i++) packages[i] = command->packages[i];
+    for (size_t i = 0; i < num_named; i++) packages[command->num_packages + i] = named[i];
     // The messages are printed on stderr, like libxslt does.
     XMQXslt *xslt = NULL;
     XMQXsltSettings settings;
     memset(&settings, 0, sizeof(settings));
-    settings.packages = command->packages;
-    settings.num_packages = command->num_packages;
-    if (xmqCompileXslt(doq, &settings, &xslt) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    settings.packages = packages;
+    settings.num_packages = num;
+    if (command->env->uses_names)
     {
-        fprintf(stderr, "%s", xmqDocError(doq));
+        settings.loader = cli_xslt_loader;
+        settings.loader_user_data = command->env;
+    }
+    XMQStatus status = xmqCompileXslt(command->xslt_doq, &settings, &xslt);
+    free(packages);
+    if (status == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    {
+        fprintf(stderr, "%s", xmqDocError(command->xslt_doq));
         exit(1);
     }
     // Only a stylesheet of version 2.0 or later (the XSLT 3.0 engine) has an output dir and packages.
-    if (xslt && command->num_packages && xmqSetXsltOutputDir(xslt, NULL) != XMQ_OK)
+    if (xslt && num && xmqSetXsltOutputDir(xslt, NULL) != XMQ_OK)
     {
         fprintf(stderr, "xmq: --package needs a stylesheet of version 2.0 or later\n");
         exit(1);
     }
     command->xslt = xslt;
+}
+
+bool load_xslt(XMQCliCommand *command, const char *arg)
+{
+    if (!load_xslt_doc(command, arg)) return false;
+    cli_compile_xslt(command, NULL, 0);
     return true;
 }
 
@@ -6482,6 +6768,13 @@ static int compare_names(const void *a, const void *b)
     names. Only the files with the extensions of stylesheets and documents are read. */
 static bool load_packages(XMQCliCommand *command, const char *path)
 {
+    if (!strncmp(path, "xmq:", 4))
+    {
+        // A document of :parse --as, found when the transform runs.
+        command->package_refs = (const char**)realloc(command->package_refs, (command->num_package_refs + 1) * sizeof(char*));
+        command->package_refs[command->num_package_refs++] = path + 4;
+        return true;
+    }
     struct stat st;
     if (stat(path, &st) != 0)
     {
@@ -7760,6 +8053,7 @@ int main(int argc, const char **argv)
         // Free document.
         more_content = cmd_unload(load_command);
     }
+    cli_free_named(load_command->env);
 
 
     free_all_cli_commands(load_command);

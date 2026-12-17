@@ -965,11 +965,15 @@ The colon commands, the registry `library/xmq-utils/xmqcommands.xmq`, `:parse`,
 `:commands`, `:complete` and the help made from the registry are done (D99-D101). These
 parts of the design are not started, each needs its own plan:
 
-- **Named documents:** `:parse a.xml --as=a` keeps a document by name, later commands
-  pick one (`--doc=a`), `xmq:a` refers to it, eg as the grammar of a later parse. Today a
-  later `:parse` replaces the document and `:load --alias=NAME` stores the alias but does
-  not use it.
-- **URIs:** `xmq:NAME` for named documents, next to `ixml:NAME` and `xsl:NAME`.
+- **Named documents, the rest:** `:parse --as=NAME`, `:use NAME` and `xmq:NAME` as the
+  stylesheet, package, include/import href, doc() and document() are done (D139). Not done:
+  `--doc=NAME` on a command, `xmq:NAME` as the grammar of a later parse (`--ixml=xmq:g`), and
+  `:load --alias=NAME`, which stores the alias but does not use it.
+- **Named documents, limits:** a relative href inside a named stylesheet cannot be resolved,
+  its base uri is `xmq:NAME`. When a name is used, the other documents of doc() in XSLT 3.0
+  are read by the command line loader (xmqParseFileWithType, any format) instead of the strict
+  xml parser of XPath. Repro: `xmq :parse a.xml --as=a :parse in.xml :transform t.xslt` where
+  t.xslt (3.0) reads `doc('b.xmq')`: it succeeds, without `--as` it is FODC0002.
 - **:inject:** insert a named document into the current one at an XPath.
 - **Embedded parse:** `:parse --ixml=house.ixml --select=//house [--replace|--replace-content]`
   parses the text of every selected element and splices the result into the document.

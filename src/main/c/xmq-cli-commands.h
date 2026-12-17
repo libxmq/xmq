@@ -72,6 +72,7 @@ static const XMQCliOptionDef xmq_cli_parse_options[] = {
     { "trim", NULL, NULL, "RULE", false, "How whitespace is trimmed: none or heuristic." },
     { "root", NULL, NULL, "NAME", false, "Put the content inside this root element." },
     { "lines", NULL, NULL, NULL, false, "Parse every line of the input as a separate document." },
+    { "as", NULL, NULL, "NAME", false, "Keep the parsed document with the name NAME, see :use and xmq:NAME." },
     { "no-merge", "nomerge", NULL, NULL, false, "Do not merge consecutive text and entity nodes." },
     { "select", NULL, NULL, "XPATH", false, "Parse the text of the selected elements, not a file (only :parse)." },
     { "replace", NULL, NULL, NULL, false, "The result replaces the selected element, the default." },
@@ -93,7 +94,7 @@ static const XMQCliOptionDef xmq_cli_parse_options[] = {
     { "traceixml", NULL, NULL, "FILE", false, "Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br." },
     { "complete", NULL, NULL, NULL, false, "Print the completions of an incomplete ixml input." },
 };
-#define XMQ_CLI_NUM_PARSE_OPTIONS 24
+#define XMQ_CLI_NUM_PARSE_OPTIONS 25
 
 static const XMQCliArgumentDef xmq_cli_args_help[] = {
     { "command", "command", true },
@@ -103,6 +104,9 @@ static const XMQCliArgumentDef xmq_cli_args_describe_library[] = {
 };
 static const XMQCliArgumentDef xmq_cli_args_parse[] = {
     { "file", "file", true },
+};
+static const XMQCliArgumentDef xmq_cli_args_use[] = {
+    { "name", "name", false },
 };
 static const XMQCliOptionDef xmq_cli_opts_complete[] = {
     { "line", NULL, NULL, "LINE", false, "The command line, the value of $COMP_LINE." },
@@ -340,8 +344,11 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Print the description (the first comment) of a library grammar or transform and its\nversions, for example: xmq :describe-library ixml:data/csv",
       xmq_cli_args_describe_library, 1, NULL, 0 },
     { "parse", NULL, "parse", false, false, false, "Parse a file, stdin (-) or --content, the result replaces the document.",
-      "Parse the file, stdin (-) or the content, the result replaces the document. Without a\nfile or content stdin is parsed. The options are those before the first command, eg\n--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\nbe given to the first parse.\nExample: xmq :parse --trim=none --xml page.xml :select //a\n\nWith --select=XPATH the text of every selected element is parsed instead, each on its\nown, and the result replaces the element (--replace, the default) or its content\n(--replace-content, with --unwrap the children of the generated root). The elements\nare selected once and must not contain each other. --on-error says what happens\nwhen the text of an element cannot be parsed: fail (the default, nothing changes),\nkeep the element as it is, or remove it.\nExample: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content",
+      "Parse the file, stdin (-) or the content, the result replaces the document. Without a\nfile or content stdin is parsed. The options are those before the first command, eg\n--trim=none --xml --ixml=grammar.ixml, they apply to this parse only. --lines can only\nbe given to the first parse.\nExample: xmq :parse --trim=none --xml page.xml :select //a\n\nWith --select=XPATH the text of every selected element is parsed instead, each on its\nown, and the result replaces the element (--replace, the default) or its content\n(--replace-content, with --unwrap the children of the generated root). The elements\nare selected once and must not contain each other. --on-error says what happens\nwhen the text of an element cannot be parsed: fail (the default, nothing changes),\nkeep the element as it is, or remove it.\nExample: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content\n\nWith --as=NAME the document is kept with the name, it is not replaced by a later\nparse. :use NAME makes it current again, and xmq:NAME refers to it as the stylesheet\nof :transform, in --package=, in xsl:include and xsl:import, and in document() and\ndoc(). A name starts with a letter, followed by letters, digits, - and _.\nExample: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml\n             :transform xmq:main",
       xmq_cli_args_parse, 1, NULL, 0 },
+    { "use", NULL, "parse", false, false, false, "Make the document that was parsed with --as=NAME the current one.",
+      "The document kept with :parse --as=NAME becomes the current document, the commands\nthat follow work on it and change it. The current document before it is dropped,\nunless it has a name too.\nExample: xmq :parse a.xml --as=a :parse b.xml --as=b :use a :to-json",
+      xmq_cli_args_use, 1, NULL, 0 },
     { "commands", NULL, "parse", false, false, false, "Parse this registry of the commands, it replaces the document.",
       "The registry of the commands, arguments and options of xmq (xmqcommands.xmq) becomes\nthe document, so it can be queried like any other document, eg\n  xmq :commands :select3 'string-join(//command[@category=\"to\"]/@name, \" \")' :to-text\nLike :parse it replaces the document, and a leading :commands is the first parse.",
       NULL, 0, NULL, 0 },
@@ -469,7 +476,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Replace the document, whose text content is a quoted C string literal, with the\nunquoted string.",
       NULL, 0, NULL, 0 },
 };
-#define XMQ_CLI_NUM_COMMANDS 48
+#define XMQ_CLI_NUM_COMMANDS 49
 
 // The registry as written, the document of :commands.
 static const char *xmq_cli_registry =
@@ -524,6 +531,7 @@ static const char *xmq_cli_registry =
     "        option(name=trim value=RULE help='How whitespace is trimmed: none or heuristic.')\n"
     "        option(name=root value=NAME help='Put the content inside this root element.')\n"
     "        option(name=lines help='Parse every line of the input as a separate document.')\n"
+    "        option(name=as value=NAME help='Keep the parsed document with the name NAME, see :use and xmq:NAME.')\n"
     "        option(name=no-merge alias=nomerge help='Do not merge consecutive text and entity nodes.')\n"
     "        option(name=select value=XPATH help='Parse the text of the selected elements, not a file (only :parse).')\n"
     "        option(name=replace help='The result replaces the selected element, the default.')\n"
@@ -591,8 +599,22 @@ static const char *xmq_cli_registry =
     "                  are selected once and must not contain each other. --on-error says what happens\n"
     "                  when the text of an element cannot be parsed: fail (the default, nothing changes),\n"
     "                  keep the element as it is, or remove it.\n"
-    "                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content'''\n"
+    "                  Example: xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content\n"
+    "\n"
+    "                  With --as=NAME the document is kept with the name, it is not replaced by a later\n"
+    "                  parse. :use NAME makes it current again, and xmq:NAME refers to it as the stylesheet\n"
+    "                  of :transform, in --package=, in xsl:include and xsl:import, and in document() and\n"
+    "                  doc(). A name starts with a letter, followed by letters, digits, - and _.\n"
+    "                  Example: xmq :parse lib.xslq --as=lib :parse main.xslq --as=main :parse data.xml\n"
+    "                               :transform xmq:main'''\n"
     "        argument(name=file type=file optional=true)\n"
+    "    }\n"
+    "    command(name=use category=parse help='Make the document that was parsed with --as=NAME the current one.') {\n"
+    "        text = '''The document kept with :parse --as=NAME becomes the current document, the commands\n"
+    "                  that follow work on it and change it. The current document before it is dropped,\n"
+    "                  unless it has a name too.\n"
+    "                  Example: xmq :parse a.xml --as=a :parse b.xml --as=b :use a :to-json'''\n"
+    "        argument(name=name type=name)\n"
     "    }\n"
     "    command(name=commands category=parse help='Parse this registry of the commands, it replaces the document.') {\n"
     "        text = '''The registry of the commands, arguments and options of xmq (xmqcommands.xmq) becomes\n"

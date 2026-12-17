@@ -1192,7 +1192,7 @@ void test_xpath31_compiled()
     Xp3TestHost h;
     memset(&h, 0, sizeof(h));
     Xp3Names names = { &h, xp3t_find_variable, xp3t_find_function };
-    Xp3Host host = { &h, xp3t_variable, xp3t_call, NULL, NULL };
+    Xp3Host host = { &h, xp3t_variable, xp3t_call, NULL, NULL, NULL };
     XmlXPathNamespace ns[] = { { "my", "my" } };
     Xp3Settings s;
     memset(&s, 0, sizeof(s));

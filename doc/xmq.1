@@ -500,6 +500,19 @@ eg \fBxmq a.xml :select //a :parse \-\-trim=none b.xml :to-xml\fP.
 \fB\-\-lines\fP can only be given to the first parse, a later parse is
 then parsed again for every line.  \fB:tokenize\fP cannot come after a
 later parse.
+With \fB\-\-as=NAME\fP the parsed document is kept with the name NAME
+(a letter, followed by letters, digits, \- and _).  \fB:use NAME\fP makes it
+the current document again, and \fBxmq:NAME\fP refers to it as the
+stylesheet of \fB:transform\fP, in \fB\-\-package=xmq:NAME\fP, in the href
+of xsl:include and xsl:import, and in doc() and document().  A name can be
+given once, and \fB\-\-as\fP cannot be used with \fB\-\-lines\fP.  For example
+\fBxmq :parse common.xslq \-\-as=common :parse main.xslq \-\-as=main :parse data.xml :transform xmq:main\fP
+where main.xslq has xsl:include(href=xmq:common).
+
+.TP
+.BR ":use" " NAME"
+Make the document that was parsed with \fB\-\-as=NAME\fP the current
+document.  The commands after it change that document.
 
 .TP
 .BR ":parse" " \-\-select=XPATH [options]"

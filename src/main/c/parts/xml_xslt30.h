@@ -694,6 +694,10 @@ typedef struct Xslt30Start
     void (*on_warning)(void *user_data, const char *text);
     void *user_data;
     bool assertions;                   // xsl:assert is evaluated.
+    /** Reads the documents of fn:doc, document() and fn:collection in place of the files, NULL
+        when it cannot. The run takes over the document. NULL reads the files. */
+    XmlDom *(*loader)(void *user_data, const char *uri);
+    void *loader_user_data;
 } Xslt30Start;
 
 typedef struct Xslt30Run Xslt30Run;

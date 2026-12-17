@@ -703,3 +703,14 @@ The files are written when the transform has succeeded, an error in `xsl:try` un
 
 Only from what is given: `:transform --package=FILE` or a directory, repeated, and in the C API a list of `XMQDoc` in
 `XMQXsltSettings`. The name and version come from the package itself, which can be xml, xmq or json.
+
+## D139 2026-12-17 Named documents on the command line
+
+`:parse FILE --as=NAME` keeps a document by name, `:use NAME` makes it current, and `xmq:NAME` refers to it as a stylesheet,
+a package, an xsl:include/xsl:import href and in doc()/document(). The same in Java except XSLT 3.0. In 3.0 the loader of
+`XMQXsltSettings` also serves doc(), document() and collection().
+
+## D140: Library grammars are a command, `:ixml:NAME`
+
+`xmq :ixml:lang/c file.c` is the same as `xmq :parse --ixml=ixml:lang/c file.c`, with the parse options.
+The old first argument `ixml:lang/c` is removed; it is an error that names the new form.

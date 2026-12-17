@@ -9443,26 +9443,41 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
         const char *url = xml_dom_url(xml_node_dom(c->context_doc));
         if (url && url[0] && (!strcmp(url, href) || !strcmp(xp3_absolute_uri(c, url), uri))) return c->context_doc;
     }
-    if (!file) file = xp3_uri_file(c, href, uri);
     *code = "FODC0002";
-    if (!file)
+    XmlDom *dom = NULL;
+    if (c->host && c->host->load)
     {
-        snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
-        return NULL;
+        // The host reads every document, also those that are not files.
+        dom = c->host->load(c->host->data, uri);
+        if (!dom)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
+            return NULL;
+        }
+        xp3_keep_doc(c, dom);
     }
-    size_t len;
-    const char *text = xp3_read_file(c, file, &len);
-    if (!text)
+    else
     {
-        snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
-        return NULL;
-    }
-    char error[200];
-    XmlDom *dom = xp3_parse_xml_text(c, text, len, error, sizeof(error));
-    if (!dom)
-    {
-        snprintf(msg, msg_size, "the document \"%s\" is not well-formed: %s", href, error);
-        return NULL;
+        if (!file) file = xp3_uri_file(c, href, uri);
+        if (!file)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
+            return NULL;
+        }
+        size_t len;
+        const char *text = xp3_read_file(c, file, &len);
+        if (!text)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" cannot be read", href);
+            return NULL;
+        }
+        char error[200];
+        dom = xp3_parse_xml_text(c, text, len, error, sizeof(error));
+        if (!dom)
+        {
+            snprintf(msg, msg_size, "the document \"%s\" is not well-formed: %s", href, error);
+            return NULL;
+        }
     }
     xml_dom_set_url(dom, uri);
     if (c->num_loaded == c->cap_loaded)
@@ -12411,7 +12426,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     Xp3Externals ext = { settings, (const Xp3Value**)calloc(num + 1, sizeof(Xp3Value*)) };
     Xp3Expr **exprs = (Xp3Expr**)calloc(num + 1, sizeof(Xp3Expr*));
     Xp3Names names = { &ext, xp3_external_find, NULL };
-    Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL };
+    Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL, NULL };
     // The expressions of the variables see no variables.
     Xp3Settings alone = *settings, with = *settings;
     alone.names = NULL;

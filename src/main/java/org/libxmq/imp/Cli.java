@@ -80,6 +80,10 @@ final class Cli
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
         // Where xsl:result-document writes its files, which only XSLT 3.0 has.
         String output_dir;
+        // A stylesheet that refers to named documents is compiled when the transform runs: the
+        // parsed file and its name, or the name of the document of xmq:NAME.
+        XmlDocument xslt_src;
+        String xslt_file, xslt_ref;
         // validate: the compiled xsd, its file name and --silent.
         Validate xsd;
         String xsd_name;
@@ -122,6 +126,19 @@ final class Cli
     final List<Command> commands = new ArrayList<>();
     boolean yaml_input;      // The input was loaded as yaml.
     String loaded_content;   // The content of the current document.
+    String as_name;          // :parse --as=NAME keeps the document with this name.
+    boolean uses_names;      // --as is given, so the transforms after it compile when they run.
+
+    /** A document kept with :parse --as=NAME, like CliNamedDoc in the C version. */
+    static final class Named
+    {
+        XmlDocument doc;
+        final String source; // The name of the input, the base of the uris in a stylesheet.
+        final boolean xmq;   // It was parsed from xmq, a stylesheet then gets its char entities replaced.
+        Named(XmlDocument doc, String source, boolean xmq) { this.doc = doc; this.source = source; this.xmq = xmq; }
+    }
+    final java.util.Map<String, Named> named = new java.util.HashMap<>();
+    String current_name;     // The name of the current document, null when it has none.
     byte[] input_bytes;      // The undecoded input file or stdin, null for -i content.
 
     static final String[] NOT_IMPLEMENTED = {
@@ -233,6 +250,7 @@ final class Cli
             {
                 // The first parse, implicit or explicit, is the input.
                 setupParse(c);
+                if (as_name != null) uses_names = true;
                 continue;
             }
             // A later :parse replaces the document, it has its own parse settings.
@@ -240,6 +258,7 @@ final class Cli
             pc.name = "parse";
             pc.parse = new Cli();
             pc.parse.setupParse(c);
+            if (pc.parse.as_name != null) uses_names = true;
             if (pc.parse.ixml_trace_file != null) throw fail("xmq: --traceixml in a later :parse is not implemented in xmqj yet");
             commands.add(pc);
         }
@@ -316,6 +335,13 @@ final class Cli
         case "no-merge", "nomerge" -> no_merge = true;
         case "we-should-stop-using-yaml" -> we_should_stop_using_yaml = true;
         case "lines" -> lines = true;
+        case "as" -> {
+            if (!validName(value))
+            {
+                throw fail("xmq: the document name \"" + value + "\" must start with a letter, followed by letters, digits, - and _");
+            }
+            as_name = value;
+        }
         case "xmq", "htmq" -> in_format = "xmq";
         case "xml" -> in_format = "xml";
         case "html" -> in_format = "html";
@@ -408,9 +434,17 @@ final class Cli
         }
         if (c.name.equals("transform") && !c.args.isEmpty())
         {
-            // Like C, the stylesheet is loaded and compiled when the command line is read.
+            // Like C, the stylesheet is loaded and compiled when the command line is read,
+            // unless it can refer to named documents, then it is compiled when it runs.
             String f = c.args.get(0);
-            if (!loadXslt(c, f)) throw fail("xmq: bad argument \"" + f + "\" for command \"transform\"");
+            if (f.startsWith("xmq:")) c.xslt_ref = f.substring(4);
+            else if (uses_names)
+            {
+                c.xslt_src = loadXsltSource(f);
+                if (c.xslt_src == null) throw fail("xmq: bad argument \"" + f + "\" for command \"transform\"");
+                c.xslt_file = f;
+            }
+            else if (!loadXslt(c, f)) throw fail("xmq: bad argument \"" + f + "\" for command \"transform\"");
         }
         commands.add(c);
     }
@@ -516,7 +550,7 @@ final class Cli
         {
             // Like the C version, which reads the packages first. Packages are XSLT 3.0, which
             // the Java version does not have.
-            if (!new java.io.File(value).exists()) throw fail("xmq: " + value + ": no such file or directory");
+            if (!value.startsWith("xmq:") && !new java.io.File(value).exists()) throw fail("xmq: " + value + ": no such file or directory");
             throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
         }
         if (c.name.equals("tokenize") && name.equals("type") && value != null)
@@ -833,8 +867,10 @@ final class Cli
                 return;
             }
         }
+        if (as_name != null && lines) throw fail("xmq: --as cannot be used with --lines");
         XmlDocument doc = buf != null ? loadWithEarleyTrace(buf, start, stop) : load(content, source, ixml);
         if (doc == null) throw new Exit(1);
+        keepNamed(this, doc, content, source, ixml != null);
         String output = null;
         for (Command c : commands)
         {
@@ -853,6 +889,16 @@ final class Cli
                 loaded_content = content;
                 source = c.parse.source();
                 yaml_input = c.parse.yaml_input;
+                keepNamed(c.parse, doc, content, source, c.parse.ixml_source != null);
+            }
+            case "use" -> {
+                // Like cmd_use in the C version.
+                String name = c.args.isEmpty() ? "" : c.args.get(0);
+                Named n = named.get(name);
+                if (n == null) throw fail("xmq: there is no document named " + name);
+                doc = n.doc;
+                current_name = name;
+                source = n.source;
             }
             case "delete" -> delete(doc, c.args.get(0));
             case "delete-entity" -> deleteEntity(doc, c.args.get(0));
@@ -877,7 +923,20 @@ final class Cli
                 output = to(doc, c);
             }
             }
+            // A command that makes a new document changes the named document, as in C where
+            // the commands change the current document in place.
+            if (current_name != null) named.get(current_name).doc = doc;
         }
+    }
+
+    /** After a parse: keep the document if the parse has --as, it becomes the current name. */
+    void keepNamed(Cli p, XmlDocument doc, String content, String source, boolean ixml) throws Exit
+    {
+        current_name = p.as_name;
+        if (p.as_name == null) return;
+        if (named.containsKey(p.as_name)) throw fail("xmq: there is already a document named " + p.as_name);
+        boolean xmq = !ixml && ("xmq".equals(p.in_format) || (p.in_format == null && content != null && isXmqContent(content)));
+        named.put(p.as_name, new Named(doc, source, xmq));
     }
 
     /** The commands that work on the text of the content: tokenize and expand-entities. */
@@ -1384,13 +1443,22 @@ final class Cli
     /** Like load_xslt in the C version. */
     boolean loadXslt(Command c, String file) throws Exit
     {
+        XmlDocument src = loadXsltSource(file);
+        if (src == null) return false;
+        c.xslt = compileXslt(src, null);
+        return c.xslt != null;
+    }
+
+    /** The parsed stylesheet, like load_xslt_doc in the C version, null when it cannot be parsed. */
+    static XmlDocument loadXsltSource(String file)
+    {
         boolean[] xmq = new boolean[1];
         String[] error = new String[1];
         XmlDocument src = loadForXslt(file, xmq, error);
         if (src == null)
         {
             System.err.print((error[0] != null ? error[0] : "xmq: parse error") + "\n");
-            return false;
+            return null;
         }
         if (xmq[0])
         {
@@ -1399,8 +1467,60 @@ final class Cli
             XmlNode root = src.firstChild();
             if (root != null) XsltSupport.substituteCharEntities(src, root);
         }
-        c.xslt = compileXslt(src);
-        return c.xslt != null;
+        return src;
+    }
+
+    /** A name starts with an ascii letter, followed by letters, digits, - and _. */
+    static boolean validName(String name)
+    {
+        return name != null && name.matches("[A-Za-z][A-Za-z0-9_-]*");
+    }
+
+    /** A copy of the document with the url, like cli_copy_doc in the C version. */
+    static XmlDocument copyDoc(XmlDocument src, String url)
+    {
+        XmlDocument dom = new XmlDocument();
+        if (src.version() != null) dom.setVersion(src.version());
+        if (src.encoding() != null) dom.setEncoding(src.encoding());
+        String u = src.url() != null ? src.url() : url;
+        if (u != null && !u.equals("-")) dom.setUrl(u);
+        for (XmlNode n = src.firstChild(); n != null; n = n.next())
+        {
+            org.libxmq.imp.xml.XmlDomApi.nodeAppendChild(dom, org.libxmq.imp.xml.XmlDomApi.nodeCopy(dom, n, true));
+        }
+        return dom;
+    }
+
+    /** A copy of the named document for xmq:NAME, null with a message when there is none. */
+    XmlDocument namedCopy(String name)
+    {
+        Named n = named.get(name);
+        if (n == null)
+        {
+            System.err.print("xmq: there is no document named " + name + "\n");
+            return null;
+        }
+        return copyDoc(n.doc, n.source);
+    }
+
+    /** Compile the stylesheet of a transform that refers to named documents, like cli_compile_later. */
+    void compileLater(Command c) throws Exit
+    {
+        XmlDocument src = c.xslt_src;
+        String what = c.xslt_file;
+        if (c.xslt_ref != null)
+        {
+            src = namedCopy(c.xslt_ref);
+            if (src == null) throw new Exit(1);
+            if (named.get(c.xslt_ref).xmq)
+            {
+                XmlNode root = src.firstChild();
+                if (root != null) XsltSupport.substituteCharEntities(src, root);
+            }
+            what = "xmq:" + c.xslt_ref;
+        }
+        c.xslt = compileXslt(src, this::namedCopy);
+        if (c.xslt == null) throw fail("xmq: the stylesheet " + what + " cannot be compiled");
     }
 
     /** Whether the stylesheet has the version 2.0 or later, like xmq_xslt_is_later in the C version. */
@@ -1418,8 +1538,9 @@ final class Cli
         return m.find() && new java.math.BigInteger(m.group(1)).compareTo(java.math.BigInteger.TWO) >= 0;
     }
 
-    /** Like xmqCompileXslt(stylesheet, NULL) in the C version. */
-    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt(XmlDocument src)
+    /** Like xmqCompileXslt(stylesheet, settings) in the C version, the documents of xmq:NAME come
+        from named, which can be null. */
+    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt(XmlDocument src, java.util.function.Function<String, XmlDocument> named)
     {
         if (isLaterXslt(src))
         {
@@ -1443,9 +1564,17 @@ final class Cli
         org.libxmq.imp.xml.libxslt1.Stylesheet[] style = new org.libxmq.imp.xml.libxslt1.Stylesheet[1];
         org.libxmq.imp.xml.libxslt1.Settings settings = new org.libxmq.imp.xml.libxslt1.Settings();
         settings.message_callback = m -> System.err.print(m);
-        settings.loader = (uri, type) -> xsltLoader(style[0], uri, type);
+        settings.loader = (uri, type) -> named != null && uri != null && uri.startsWith("xmq:")
+            ? namedLoaded(named.apply(uri.substring(4)), uri) : xsltLoader(style[0], uri, type);
         style[0] = org.libxmq.imp.xml.libxslt1.Xslt.compile(dom, settings);
         return style[0];
+    }
+
+    /** The document of xmq:NAME has the uri as its url, like the documents of a loader in C. */
+    static XmlDocument namedLoaded(XmlDocument d, String uri)
+    {
+        if (d != null) d.setUrl(uri);
+        return d;
     }
 
     /** Like xmq_xslt_loader in the C version. */
@@ -1482,6 +1611,7 @@ final class Cli
     /** Like cmd_transform in the C version. */
     XmlDocument transform(XmlDocument doc, Command c, String source) throws Exit
     {
+        if (c.xslt == null && (c.xslt_src != null || c.xslt_ref != null)) compileLater(c);
         if (c.output_dir != null) throw fail("xmq: --output-dir needs a stylesheet of version 2.0 or later");
         String[] params = new String[2 * c.xslt_params.size()];
         int k = 0;

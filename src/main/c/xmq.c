@@ -8335,6 +8335,12 @@ static XmlDom *xmq_xslt30_loader(void *user_data, const char *uri)
     return xmq_xslt_loader(user_data, uri, XML_LIBXSLT1_LOAD_STYLESHEET);
 }
 
+/** A document of fn:doc, document() or fn:collection from the loader of the settings. */
+static XmlDom *xmq_xslt30_doc_loader(void *user_data, const char *uri)
+{
+    return xmq_xslt_loader(user_data, uri, XML_LIBXSLT1_LOAD_DOCUMENT);
+}
+
 static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
 {
     Xslt30Settings xs;
@@ -8601,6 +8607,11 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     start.on_message = xmq_xslt30_message;
     start.on_warning = xmq_xslt30_warning;
     start.user_data = x;
+    if (x->settings.loader)
+    {
+        start.loader = xmq_xslt30_doc_loader;
+        start.loader_user_data = x;
+    }
     Xslt30Param *params = (Xslt30Param*)calloc(x->num_params + 1, sizeof(Xslt30Param));
     char **uris = (char**)calloc(x->num_params + 1, sizeof(char*));
     for (size_t i = 0; params && uris && i < x->num_params; i++)
