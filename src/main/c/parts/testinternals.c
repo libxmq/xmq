@@ -12,9 +12,12 @@
 #include"xml_html_parser.h"
 #include"xml_html_save.h"
 #include"xml_xpath.h"
+#include"xml_c14n.h"
+#include"membuffer.h"
 #include"yaep_objstack.h"
 
 #include<assert.h>
+#include<dirent.h>
 #include<stdint.h>
 #include<stdio.h>
 #include<stdlib.h>
@@ -39,6 +42,7 @@
     X(test_xml_html) \
     X(test_xml_xpath) \
     X(test_xml_xpath_context) \
+    X(test_xml_c14n) \
 
 
 #define X(name) void name();
@@ -1039,6 +1043,248 @@ void test_xml_xpath()
         printf("ERROR: test_xml_xpath xml_xpath_string_to_number\n");
     }
     xml_dom_free(dom);
+}
+
+// The canonical xml suite of libxml2 (tests/libxml2/test/c14n), run as runtest.c c14nRunTest does.
+
+static char *c14n_load_file(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    MemBuffer *mb = new_membuffer();
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) membuffer_append_region(mb, buf, buf + n);
+    fclose(f);
+    *len = membuffer_used(mb);
+    membuffer_append_null(mb);
+    return free_membuffer_but_return_trimmed_content(mb);
+}
+
+/** Parses as xmlReadFile(XML_PARSE_DTDATTR | XML_PARSE_NOENT): default attributes and expanded entities. */
+static XmlDom *c14n_parse(const char *path, char **err_msg)
+{
+    size_t len = 0;
+    char *content = c14n_load_file(path, &len);
+    if (!content)
+    {
+        *err_msg = strdup("cannot read file");
+        return NULL;
+    }
+    XmlParseSettings settings;
+    xml_parse_settings_default(&settings);
+    settings.source_name = path;
+    settings.dtd_attr = true;
+    XmlParseError err;
+    memset(&err, 0, sizeof(err));
+    XmlDom *dom = xml_parse_buffer(content, content + len, &settings, &err);
+    if (dom && !xml_expand_entities(dom, xml_dom_document(dom), NULL, len, &settings, &err))
+    {
+        xml_dom_free(dom);
+        dom = NULL;
+    }
+    if (!dom)
+    {
+        *err_msg = strdup(err.short_message ? err.short_message : "parse error");
+        xml_parse_error_free(&err);
+    }
+    free(content);
+    return dom;
+}
+
+/** load_xpath_expr: the content of the XPath element, its namespace declarations are the prefixes. */
+static XmlXPathResult *c14n_load_xpath(XmlDom *doc, const char *path, char **err_msg)
+{
+    XmlDom *xdom = c14n_parse(path, err_msg);
+    if (!xdom) return NULL;
+    XMQNode *node = xml_node_first_child(xml_dom_document(xdom));
+    while (node && !(xml_node_kind(node) == XML_DOM_ELEMENT && !strcmp(xml_node_name(node), "XPath"))) node = xml_node_next(node);
+    if (!node)
+    {
+        *err_msg = strdup("XPath element expected");
+        xml_dom_free(xdom);
+        return NULL;
+    }
+    char *expr = xml_node_string_value(node);
+    XmlXPathNamespace nss[32];
+    size_t num = 0;
+    for (const XmlNs *ns = xml_node_first_ns_decl(node); ns && num < 32; ns = xml_ns_next_decl(ns))
+    {
+        nss[num].prefix = xml_ns_prefix(ns);
+        nss[num].uri = xml_ns_uri(ns);
+        num++;
+    }
+    XmlXPathSettings settings;
+    xml_xpath_settings_default(&settings);
+    settings.namespaces = nss;
+    settings.num_namespaces = num;
+    XmlXPathError err;
+    memset(&err, 0, sizeof(err));
+    XmlXPathResult *r = xml_xpath_eval(expr, xml_dom_document(doc), &settings, &err);
+    if (!r) *err_msg = strdup(err.message ? err.message : "xpath error");
+    free(expr);
+    xml_dom_free(xdom);
+    return r;
+}
+
+/** parse_list: strip surrounding single quotes, split on commas. */
+static char **c14n_parse_list(char *str)
+{
+    size_t len = strlen(str);
+    while (len > 0 && (str[len-1] == '\n' || str[len-1] == '\r')) str[--len] = 0;
+    if (len >= 2 && str[0] == '\'' && str[len-1] == '\'')
+    {
+        str[len-1] = 0;
+        str++;
+    }
+    char **out = (char**)calloc(len + 2, sizeof(char*));
+    size_t n = 0;
+    while (*str)
+    {
+        out[n++] = str;
+        while (*str != ',' && *str) str++;
+        if (*str == ',') *(str++) = 0;
+    }
+    out[n] = NULL;
+    return out;
+}
+
+static int c14n_file_exists(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != NULL;
+}
+
+/** Returns 0 for ok, 1 for a failure (printed), -1 for a skipped case. */
+static int c14n_run_test(const char *dir, const char *subdir, const char *base, int with_comments, int mode)
+{
+    char xml[600], xpath[600], ns[600], result[600];
+    snprintf(xml, sizeof(xml), "%s/test/c14n/%s/%s.xml", dir, subdir, base);
+    snprintf(xpath, sizeof(xpath), "%s/test/c14n/%s/%s.xpath", dir, subdir, base);
+    snprintf(ns, sizeof(ns), "%s/test/c14n/%s/%s.ns", dir, subdir, base);
+    snprintf(result, sizeof(result), "%s/result/c14n/%s/%s", dir, subdir, base);
+
+    /* The parser of libxmq never loads external entities (example-5 includes world.txt) and rejects
+       entity references in namespace uris (the xmlns:dsig="&dsig;" of test-1.xpath). */
+    static const char *skipped[] = { "with-comments/example-5", "without-comments/example-5",
+        "1-1-without-comments/example-5", "without-comments/test-1", NULL };
+    char name[600];
+    snprintf(name, sizeof(name), "%s/%s", subdir, base);
+    for (int i = 0; skipped[i]; ++i) if (!strcmp(name, skipped[i])) return -1;
+
+    char *err_msg = NULL;
+    XmlDom *doc = c14n_parse(xml, &err_msg);
+    if (!doc)
+    {
+        printf("ERROR: test_xml_c14n %s/%s unable to parse: %s\n", subdir, base, err_msg);
+        free(err_msg);
+        return 1;
+    }
+    XmlXPathResult *r = NULL;
+    if (c14n_file_exists(xpath))
+    {
+        r = c14n_load_xpath(doc, xpath, &err_msg);
+        if (!r)
+        {
+            printf("ERROR: test_xml_c14n %s/%s unable to evaluate xpath: %s\n", subdir, base, err_msg);
+            free(err_msg);
+            xml_dom_free(doc);
+            return 1;
+        }
+    }
+    char *nslist = NULL;
+    char **inclusive = NULL;
+    size_t nslen = 0;
+    if (c14n_file_exists(ns))
+    {
+        nslist = c14n_load_file(ns, &nslen);
+        inclusive = c14n_parse_list(nslist);
+    }
+
+    int failed = 0;
+    char *out = NULL;
+    char *error = NULL;
+    int ret = xml_c14n_doc_dump_memory(doc, r, mode, (const char**)inclusive, with_comments, &out, &error);
+    if (ret < 0)
+    {
+        printf("ERROR: test_xml_c14n %s/%s failed to canonicalize: %s\n", subdir, base, error ? error : "");
+        failed = 1;
+    }
+    else
+    {
+        size_t elen = 0;
+        char *expected = c14n_load_file(result, &elen);
+        // A missing result file means an empty result (runtest.c compareFileMem).
+        if ((!expected && ret != 0) || (expected && (elen != (size_t)ret || memcmp(expected, out, elen))))
+        {
+            printf("ERROR: test_xml_c14n %s/%s result mismatch\nGOT:\n%s\nEXPECTED:\n%s\n", subdir, base, out, expected ? expected : "(missing)");
+            failed = 1;
+        }
+        free(expected);
+    }
+    free(out);
+    free(error);
+    free(inclusive);
+    free(nslist);
+    if (r) xml_xpath_result_free(r);
+    xml_dom_free(doc);
+    return failed;
+}
+
+static int c14n_name_compare(const void *a, const void *b)
+{
+    return strcmp(*(char * const *)a, *(char * const *)b);
+}
+
+void test_xml_c14n()
+{
+    const char *dir = "tests/libxml2";
+    struct { const char *subdir; int with_comments; int mode; } suites[] =
+    {
+        { "with-comments", 1, XML_C14N_MODE_1_0 },
+        { "without-comments", 0, XML_C14N_MODE_1_0 },
+        { "exc-without-comments", 0, XML_C14N_MODE_EXCLUSIVE_1_0 },
+        { "1-1-without-comments", 0, XML_C14N_MODE_1_1 },
+    };
+    int total = 0, failed = 0, skipped = 0;
+    for (size_t s = 0; s < sizeof(suites) / sizeof(suites[0]); ++s)
+    {
+        char path[600];
+        snprintf(path, sizeof(path), "%s/test/c14n/%s", dir, suites[s].subdir);
+        DIR *d = opendir(path);
+        if (!d)
+        {
+            printf("ERROR: test_xml_c14n cannot open %s\n", path);
+            all_ok_ = false;
+            return;
+        }
+        // Sort the names so the output is stable.
+        char *names[256];
+        int n = 0;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL && n < 256)
+        {
+            size_t l = strlen(e->d_name);
+            if (l > 4 && !strcmp(e->d_name + l - 4, ".xml")) names[n++] = strndup(e->d_name, l - 4);
+        }
+        closedir(d);
+        qsort(names, n, sizeof(char*), c14n_name_compare);
+        for (int i = 0; i < n; ++i)
+        {
+            total++;
+            int r = c14n_run_test(dir, suites[s].subdir, names[i], suites[s].with_comments, suites[s].mode);
+            if (r < 0) skipped++;
+            else failed += r;
+            free(names[i]);
+        }
+    }
+    if (failed) all_ok_ = false;
+    if (failed || total != 76 || skipped != 4)
+    {
+        all_ok_ = false;
+        printf("ERROR: test_xml_c14n %d of %d failed, %d skipped (expected 76 cases, 4 skipped)\n", failed, total, skipped);
+    }
 }
 
 int main(int argc, char **argv)

@@ -146,6 +146,11 @@ static const XMQCliOptionDef xmq_cli_opts_to_xml[] = {
     { "pretty", NULL, "p", NULL, false, "Print with indentation." },
     { "no-final-nl", NULL, "n", NULL, false, "No newline at the end." },
     { "add-decl", NULL, NULL, NULL, false, "Add the xml declaration." },
+    { "c14n", NULL, NULL, NULL, false, "Print the canonical xml, Canonical XML 1.0 without comments." },
+    { "exclusive", NULL, NULL, NULL, false, "Print Exclusive XML Canonicalization 1.0 (implies --c14n)." },
+    { "c14n11", NULL, NULL, NULL, false, "Print Canonical XML 1.1 (implies --c14n)." },
+    { "with-comments", NULL, NULL, NULL, false, "Keep the comments in the canonical xml (implies --c14n)." },
+    { "inclusive-prefixes", NULL, NULL, "LIST", false, "The prefixes that exclusive c14n handles as inclusive, #default for the default namespace." },
 };
 static const XMQCliOptionDef xmq_cli_opts_to_html[] = {
     { "compact", NULL, "c", NULL, false, "Print on a single line." },
@@ -371,8 +376,8 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Print the document as htmq.",
       NULL, 0, xmq_cli_opts_to_htmq, 8 },
     { "to-xml", NULL, "to", false, false, false, "Convert to xml.",
-      "Print the document as xml.",
-      NULL, 0, xmq_cli_opts_to_xml, 4 },
+      "Print the document as xml. With --c14n it prints the canonical xml, the exact bytes that an\nxml signature signs: no xml declaration or doctype, empty elements as <a></a>, sorted\nattributes and namespace declarations, the entities expanded and no final newline, eg\n  xmq login.xmq :select /app/id :to-xml --c14n --exclusive\nshows what is signed. Printing does not change the document.",
+      NULL, 0, xmq_cli_opts_to_xml, 9 },
     { "to-html", NULL, "to", false, false, false, "Convert to html.",
       "Print the document as html, compact unless --pretty is given.",
       NULL, 0, xmq_cli_opts_to_html, 3 },
@@ -676,11 +681,20 @@ static const char *xmq_cli_registry =
     "        option(name=prefer-double-quotes help='Use double quotes instead of single quotes.')\n"
     "    }\n"
     "    command(name=to-xml category=to help='Convert to xml.') {\n"
-    "        text = '''Print the document as xml.'''\n"
+    "        text = '''Print the document as xml. With --c14n it prints the canonical xml, the exact bytes that an\n"
+    "                  xml signature signs: no xml declaration or doctype, empty elements as <a></a>, sorted\n"
+    "                  attributes and namespace declarations, the entities expanded and no final newline, eg\n"
+    "                    xmq login.xmq :select /app/id :to-xml --c14n --exclusive\n"
+    "                  shows what is signed. Printing does not change the document.'''\n"
     "        option(name=compact short=c help='Print on a single line.')\n"
     "        option(name=pretty short=p help='Print with indentation.')\n"
     "        option(name=no-final-nl short=n help='No newline at the end.')\n"
     "        option(name=add-decl help='Add the xml declaration.')\n"
+    "        option(name=c14n help='Print the canonical xml, Canonical XML 1.0 without comments.')\n"
+    "        option(name=exclusive help='Print Exclusive XML Canonicalization 1.0 (implies --c14n).')\n"
+    "        option(name=c14n11 help='Print Canonical XML 1.1 (implies --c14n).')\n"
+    "        option(name=with-comments help='Keep the comments in the canonical xml (implies --c14n).')\n"
+    "        option(name=inclusive-prefixes value=LIST help='The prefixes that exclusive c14n handles as inclusive, #default for the default namespace.')\n"
     "    }\n"
     "    command(name=to-html category=to help='Convert to html.') {\n"
     "        text = '''Print the document as html, compact unless --pretty is given.'''\n"

@@ -450,6 +450,8 @@ typedef enum
     XMQ_ERROR_NAMESPACE_NOT_FOUND = 66,
     /** A file cannot be opened for writing (xmqSetupPrintFile). */
     XMQ_ERROR_CANNOT_WRITE_FILE = 67,
+    /** The document cannot be canonicalized (xmqSetCanonical), eg it has a relative namespace uri. */
+    XMQ_ERROR_C14N = 68,
     /** Warning, when parse succeeds, but it seems there is a mistake. */
     XMQ_WARNING_QUOTES_NEEDED = 1000
 } XMQStatus;
@@ -1261,6 +1263,34 @@ void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format);
    @param add_decl If true print the xml declaration.
 */
 void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl);
+
+/** The canonical xml forms that xmqSetCanonical can print. */
+typedef enum
+{
+    /** Print the xml as usual. */
+    XMQ_C14N_NONE = 0,
+    /** Canonical XML 1.0 (http://www.w3.org/TR/xml-c14n). */
+    XMQ_C14N_1_0 = 1,
+    /** Exclusive XML Canonicalization 1.0 (http://www.w3.org/TR/xml-exc-c14n). */
+    XMQ_C14N_EXCLUSIVE_1_0 = 2,
+    /** Canonical XML 1.1 (http://www.w3.org/TR/xml-c14n11). */
+    XMQ_C14N_1_1 = 3
+} XMQCanonical;
+
+/**
+   Print xml in a canonical form, the exact bytes that an xml signature signs and verifies:
+   no xml declaration or doctype, empty elements as <a></a>, sorted attributes and namespace
+   declarations, the c14n escapes and no final newline. The entity references are expanded
+   (in a copy, the document is not changed). An error, eg a relative namespace uri, gives
+   XMQ_ERROR_C14N with the message in xmqDocError.
+
+   @param os The output settings to modify.
+   @param mode The canonical form, XMQ_C14N_NONE (the default) prints the xml as usual.
+   @param with_comments If true keep the comments.
+   @param inclusive_prefixes For XMQ_C14N_EXCLUSIVE_1_0 the space or comma separated prefixes
+          (#default for the default namespace) that are handled as in Canonical XML 1.0, or NULL.
+*/
+void xmqSetCanonical(XMQOutputSettings *os, XMQCanonical mode, bool with_comments, const char *inclusive_prefixes);
 
 /**
    Set how xmq output is rendered: plain, or colorized for the terminal, html, htmq or tex.

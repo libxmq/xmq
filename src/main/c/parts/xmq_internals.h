@@ -205,6 +205,9 @@ struct XMQOutputSettings
     int  add_indent;
     bool compact;
     bool add_decl; // If true, then print the <?xml ...?> declaration when printing xml.
+    int c14n_mode; // XMQCanonical, print canonical xml when not XMQ_C14N_NONE.
+    bool c14n_with_comments; // Keep the comments in the canonical xml.
+    char *c14n_inclusive_prefixes; // The inclusive prefixes of exclusive c14n, owned.
     XMQColorMode color_mode;
     bool truecolor;
     bool prefer_double_quotes;

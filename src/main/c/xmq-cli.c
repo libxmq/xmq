@@ -370,6 +370,9 @@ struct XMQCliCommand
     int  add_indent;
     bool final_newline;
     bool add_decl; // If true, then print <?xml ..?>
+    int c14n_mode; // XMQCanonical, print the canonical xml (to-xml --c14n).
+    bool c14n_with_comments; // to-xml --with-comments
+    const char *c14n_inclusive_prefixes; // to-xml --inclusive-prefixes=LIST
     bool compact;
     bool prefer_double_quotes; // If true, then prefer double quotes.
     bool escape_newlines;
@@ -1273,6 +1276,32 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         if (!strcmp(arg, "--add-decl"))
         {
             command->add_decl = true;
+            return true;
+        }
+        if (!strcmp(arg, "--c14n"))
+        {
+            if (command->c14n_mode == XMQ_C14N_NONE) command->c14n_mode = XMQ_C14N_1_0;
+            return true;
+        }
+        if (!strcmp(arg, "--exclusive"))
+        {
+            command->c14n_mode = XMQ_C14N_EXCLUSIVE_1_0;
+            return true;
+        }
+        if (!strcmp(arg, "--c14n11"))
+        {
+            command->c14n_mode = XMQ_C14N_1_1;
+            return true;
+        }
+        if (!strcmp(arg, "--with-comments"))
+        {
+            if (command->c14n_mode == XMQ_C14N_NONE) command->c14n_mode = XMQ_C14N_1_0;
+            command->c14n_with_comments = true;
+            return true;
+        }
+        if (!strncmp(arg, "--inclusive-prefixes=", 21))
+        {
+            command->c14n_inclusive_prefixes = arg + 21;
             return true;
         }
     }
@@ -3561,6 +3590,7 @@ bool cmd_to(XMQCliCommand *command)
     xmqRenderHtmlSettings(settings, command->use_id, command->use_class);
     xmqSetRenderTheme(settings, command->render_theme_spec);
     xmqSetAddDecl(settings, command->add_decl);
+    xmqSetCanonical(settings, (XMQCanonical)command->c14n_mode, command->c14n_with_comments, command->c14n_inclusive_prefixes);
     xmqSetupDefaultColors(settings);
 
     if (command->has_overrides)
@@ -3581,9 +3611,11 @@ bool cmd_to(XMQCliCommand *command)
     xmqPrint(command->env->doc, settings);
 
     xmqFreeOutputSettings(settings);
-    if (xmqDocErrno(command->env->doc) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
+    if (xmqDocErrno(command->env->doc) == XMQ_ERROR_EXCLUDED_FROM_BUILD ||
+        xmqDocErrno(command->env->doc) == XMQ_ERROR_C14N)
     {
-        // The output format was excluded when xmq was built, eg XMQ_NO_JSON.
+        // The output format was excluded when xmq was built, eg XMQ_NO_JSON,
+        // or the document cannot be canonicalized (to-xml --c14n).
         fprintf(stderr, "%s", xmqDocError(command->env->doc));
         exit(1);
     }

@@ -730,3 +730,21 @@ as in Java. libxmq-lite keeps `-`.
 
 The package is `org.libxmq.imp.xml.xpath31`, one class per C part (`XPath31`, `XPath31Regex`...). The scripts that
 write the Unicode tables also write them for Java as string literals. A Java QT3 runner compares with C by `diff`.
+
+## D144 2026-12-18 Signed xmq documents, no :c14n command
+
+`:sign` signs an element with external tools; `:to-xml --c14n` prints the canonical bytes (a port of libxml2's c14n.c),
+which `:sign` uses and which show what is signed, eg `:select /app/id :to-xml --c14n`. A signed xmq document may be
+re-indented: its `:to-xml` parses to the signed tree, so the signature verifies (`--trim=none` for signed xml).
+
+## D145 2026-12-18 :to-xml --c14n prints canonical bytes
+
+`:to-xml` prints as before, since a verifier canonicalizes what it parses. `:to-xml --c14n` prints the exact canonical
+bytes (`<a></a>`, sorted attributes, c14n escaping, no final newline), by default Canonical XML 1.0 without comments.
+
+## D146 2026-12-18 :sign builds XML-DSig itself and runs openssl
+
+`:sign XPATH --key=key.pem [--cert=cert.pem] [--after=XPATH]` signs the one selected element (Reference `#` its ID, Id
+or id attribute): enveloped, exclusive c14n, SHA-256, RSA via `openssl`, the cert in KeyInfo. ds:Signature is the
+first child, or follows the child selected by `--after`. The options are generic XML-DSig, not specific to SAML (the
+first use case); `--id-attr=NAME` names another ID attribute.

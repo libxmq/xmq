@@ -225,6 +225,7 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_XPATH: return "the xpath cannot be compiled or evaluated";
     case XMQ_ERROR_NAMESPACE_NOT_FOUND: return "no such namespace declaration";
     case XMQ_ERROR_CANNOT_WRITE_FILE: return "cannot write file";
+    case XMQ_ERROR_C14N: return "cannot canonicalize the document";
     case XMQ_ERROR_INVALID_NAMESPACE_URI: return "invalid namespace uri";
     case XMQ_ERROR_INVALID_NAMESPACE_PREFIX: return "invalid namespace prefix";
     case XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN: return "namespace prefix already taken";

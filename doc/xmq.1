@@ -264,6 +264,9 @@ one-line form.
 Write the document out as xml.
 The \fB<?xml ...?>\fP declaration is left out by default; use
 \fB\-\-add-decl\fP to include it.
+With \fB\-\-c14n\fP it prints the canonical xml, the exact bytes that an xml
+signature signs, eg \fBxmq login.xmq :select /app/id :to-xml \-\-c14n \-\-exclusive\fP
+shows what is signed.
 
 .TP
 .BR ":to-html" " [options]"
@@ -738,6 +741,30 @@ default.
 .TP
 .BR \-\-add-decl
 (to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
+
+.TP
+.BR \-\-c14n
+(to-xml only) Print the canonical xml, Canonical XML 1.0 without comments: no
+declaration or doctype, empty elements as \fB<a></a>\fP, sorted attributes and
+namespace declarations, the entities expanded, the dtd default attributes added
+and no final newline. The document is not changed.
+
+.TP
+.BR \-\-exclusive
+(to-xml only) Print Exclusive XML Canonicalization 1.0 (implies \-\-c14n).
+
+.TP
+.BR \-\-c14n11
+(to-xml only) Print Canonical XML 1.1 (implies \-\-c14n).
+
+.TP
+.BR \-\-with-comments
+(to-xml only) Keep the comments in the canonical xml (implies \-\-c14n).
+
+.TP
+.BR \-\-inclusive-prefixes=LIST
+(to-xml only) The space or comma separated prefixes that exclusive c14n handles
+as in Canonical XML 1.0, \fB#default\fP for the default namespace.
 
 .TP
 .BR \-\-indent=NUM

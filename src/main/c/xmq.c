@@ -91,6 +91,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/xml_unicode.h"
 #include"parts/xml_regexp.h"
 #include"parts/xml_pattern.h"
+#include"parts/xml_c14n.h"
 #include"parts/xml_xsd10_types.h"
 #include"parts/xml_xsd10_schemas.h"
 #include"parts/xml_xsd10_parse.h"
@@ -892,6 +893,8 @@ void xmqFreeOutputSettings(XMQOutputSettings *os)
     os->num_owned = 0;
     free(os->output_file);
     os->output_file = NULL;
+    free(os->c14n_inclusive_prefixes);
+    os->c14n_inclusive_prefixes = NULL;
     // A memory output buffer that was never handed over (eg after a parse error).
     if (os->output_buffer)
     {
@@ -954,6 +957,14 @@ void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format)
 void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl)
 {
     os->add_decl = add_decl;
+}
+
+void xmqSetCanonical(XMQOutputSettings *os, XMQCanonical mode, bool with_comments, const char *inclusive_prefixes)
+{
+    os->c14n_mode = (int)mode;
+    os->c14n_with_comments = with_comments;
+    free(os->c14n_inclusive_prefixes);
+    os->c14n_inclusive_prefixes = inclusive_prefixes ? strdup(inclusive_prefixes) : NULL;
 }
 
 void xmqSetRenderFormat(XMQOutputSettings *os, XMQRenderFormat render_to)
@@ -3639,9 +3650,163 @@ void copy_quote_settings_from_output_settings(XMQQuoteSettings *qs, XMQOutputSet
     qs->allow_json_quotes = os->allow_json_quotes;
 }
 
+/** True if the subtree has an entity reference that is not a character reference. */
+static bool xmq_c14n_has_entity_refs(XMQNode *node)
+{
+    if (xml_node_kind(node) == XML_DOM_ENTITY_REF)
+    {
+        const char *name = xml_node_name(node);
+        if (!name || name[0] != '#') return true;
+    }
+    if (xml_node_kind(node) == XML_DOM_DTD) return false;
+    if (xml_node_kind(node) == XML_DOM_ELEMENT)
+    {
+        for (XMQAttr *a = xml_node_first_attr(node); a; a = xml_attr_next(a))
+        {
+            if (xmq_c14n_has_entity_refs(xml_attr_node(a))) return true;
+        }
+    }
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (xmq_c14n_has_entity_refs(c)) return true;
+    }
+    return false;
+}
+
+/** Add the attributes defaulted in the dtd to the elements below node, as the parser does with
+    dtd_attr (libxml2 XML_PARSE_DTDATTR): canonical xml includes them. */
+static void xmq_c14n_add_dtd_defaults(XMQNode *dtd, XMQNode *node)
+{
+    if (xml_node_kind(node) == XML_DOM_ELEMENT)
+    {
+        const XmlNs *ens = xml_node_ns(node);
+        const char *eprefix = ens ? xml_ns_prefix(ens) : NULL;
+        size_t elen = (eprefix ? strlen(eprefix) + 1 : 0) + strlen(xml_node_name(node));
+        for (XMQNode *d = xml_node_first_child(dtd); d; d = xml_node_next(d))
+        {
+            if (xml_node_kind(d) != XML_DOM_ATTRIBUTE_DECL) continue;
+            const char *value = xml_decl_default_value(d);
+            const char *text = xml_node_content(d);
+            const char *attr = xml_node_name(d);
+            if (!value || !text || !attr || strncmp(text, "<!ATTLIST ", 10)) continue;
+            // The text is <!ATTLIST element attr ..., compare the element qname.
+            const char *el = text + 10;
+            if (strlen(el) <= elen || el[elen] != ' ') continue;
+            if (eprefix)
+            {
+                size_t pl = strlen(eprefix);
+                if (strncmp(el, eprefix, pl) || el[pl] != ':' || strncmp(el + pl + 1, xml_node_name(node), elen - pl - 1)) continue;
+            }
+            else if (strncmp(el, xml_node_name(node), elen)) continue;
+            if (!strcmp(attr, "xmlns") || !strncmp(attr, "xmlns:", 6)) continue;
+            const char *colon = strchr(attr, ':');
+            const char *local = colon ? colon + 1 : attr;
+            XmlNs *ans = NULL;
+            if (colon)
+            {
+                char *apfx = strndup(attr, (size_t)(colon - attr));
+                ans = xml_ns_lookup_prefix(node, apfx);
+                free(apfx);
+            }
+            if (xml_node_get_attr(node, local, ans ? xml_ns_uri(ans) : NULL)) continue;
+            XMQAttr *a = xml_node_append_attr(node, local, ans, NULL);
+            xml_node_append_child(xml_attr_node(a), xml_node_new_text(xml_node_dom(node), value));
+        }
+    }
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (xml_node_kind(c) == XML_DOM_ELEMENT) xmq_c14n_add_dtd_defaults(dtd, c);
+    }
+}
+
+static void xmq_c14n_set_error(XMQDoc *doq, const char *msg)
+{
+    size_t n = strlen(msg);
+    doq->errno_ = XMQ_ERROR_C14N;
+    free((void*)doq->error_);
+    doq->error_ = build_error_message("xmq: c14n: %s%s", msg, (n > 0 && msg[n-1] == '\n') ? "" : "\n");
+}
+
+/** Print the canonical xml of xmqSetCanonical. */
+static void xmq_print_xml_c14n(XMQDoc *doq, XMQOutputSettings *os)
+{
+    XmlDom *dom = doq->dom_;
+    XmlDom *copy = NULL;
+    if (xml_dom_dtd(dom) || xmq_c14n_has_entity_refs(xml_dom_document(dom)))
+    {
+        // Expand the entities and add the dtd default attributes in a copy, printing does not
+        // change the document.
+        copy = xml_dom_new();
+        for (XMQNode *c = xml_node_first_child(xml_dom_document(dom)); c; c = xml_node_next(c))
+        {
+            xml_add_root_child(copy, xml_node_copy(copy, c, true));
+        }
+        XmlParseSettings settings;
+        xml_parse_settings_default(&settings);
+        settings.source_name = doq->source_name_;
+        settings.no_cdata = true;
+        XmlParseError error;
+        memset(&error, 0, sizeof(error));
+        if (!xml_expand_entities(copy, NULL, NULL, doq->original_size_, &settings, &error))
+        {
+            xmq_c14n_set_error(doq, error.short_message ? error.short_message : "entity expansion failed");
+            xml_parse_error_free(&error);
+            xml_dom_free(copy);
+            return;
+        }
+        xml_parse_error_free(&error);
+        if (xml_dom_dtd(copy))
+        {
+            for (XMQNode *c = xml_node_first_child(xml_dom_document(copy)); c; c = xml_node_next(c))
+            {
+                if (xml_node_kind(c) == XML_DOM_ELEMENT) xmq_c14n_add_dtd_defaults(xml_dom_dtd(copy), c);
+            }
+        }
+        dom = copy;
+    }
+
+    // The inclusive prefixes, separated by spaces or commas.
+    char *prefixes = os->c14n_inclusive_prefixes ? strdup(os->c14n_inclusive_prefixes) : NULL;
+    const char **list = NULL;
+    if (prefixes)
+    {
+        size_t n = 0;
+        list = (const char**)calloc(strlen(prefixes) + 2, sizeof(char*));
+        for (char *tok = strtok(prefixes, " ,"); tok; tok = strtok(NULL, " ,")) list[n++] = tok;
+        list[n] = NULL;
+    }
+
+    int mode = XML_C14N_MODE_1_0;
+    if (os->c14n_mode == XMQ_C14N_EXCLUSIVE_1_0) mode = XML_C14N_MODE_EXCLUSIVE_1_0;
+    else if (os->c14n_mode == XMQ_C14N_1_1) mode = XML_C14N_MODE_1_1;
+
+    char *out = NULL;
+    char *error = NULL;
+    int size = xml_c14n_doc_dump_memory(dom, NULL, mode, list, os->c14n_with_comments, &out, &error);
+    if (size < 0)
+    {
+        xmq_c14n_set_error(doq, error ? error : "failed");
+    }
+    else if (size > 0 && os->content.write)
+    {
+        os->content.write(os->content.writer_state, out, out + size);
+    }
+    free(out);
+    free(error);
+    free((void*)list);
+    free(prefixes);
+    if (copy) xml_dom_free(copy);
+}
+
 void xmq_print_xml(XMQDoc *doq, XMQOutputSettings *output_settings)
 {
     xmq_fixup_html_before_writeout(doq);
+
+    if (output_settings->c14n_mode != XMQ_C14N_NONE)
+    {
+        xmq_print_xml_c14n(doq, output_settings);
+        return;
+    }
 
     size_t size = 0;
     char *buffer = xml_save_doc(doq->dom_, "utf-8", false, output_settings->add_decl, &size);
@@ -9167,6 +9332,7 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/xml_unicode.c"
 #include"parts/xml_regexp.c"
 #include"parts/xml_pattern.c"
+#include"parts/xml_c14n.c"
 #include"parts/xml_xsd10_types.c"
 #include"parts/xml_xsd10_schemas.c"
 #include"parts/xml_xsd10_parse.c"
