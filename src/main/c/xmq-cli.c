@@ -4064,6 +4064,8 @@ bool cmd_select(XMQCliCommand *command)
         for (size_t i = copies.size; i > 0; i--)
         {
             xml_add_root_child(new_doc, copies.nodes[i-1]);
+            // Declare the namespaces that the copy uses but that were declared on its ancestors.
+            xml_node_reconcile_ns(copies.nodes[i-1]);
         }
         free(copies.nodes);
     }

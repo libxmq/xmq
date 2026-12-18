@@ -1784,6 +1784,8 @@ final class Cli
         for (int i = nodes.size() - 1; i >= 0; i--)
         {
             out.appendRaw(nodes.get(i));
+            // Declare the namespaces that the node uses but that were declared on its ancestors.
+            nodeReconcileNs(nodes.get(i));
         }
         return out;
     }
