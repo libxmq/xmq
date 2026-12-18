@@ -284,6 +284,17 @@ SAML requires \fB\-\-after\fP, since its schema puts the signature right after
 \fBxmq doc.xmq :select xpath :to-xml \-\-exclusive\fP shows what is digested.
 
 .TP
+.BR ":verify" " xpath --cert=FILE [options]"
+Verify the enveloped xml signature of the element selected by the XPath 1.0
+expression with the certificate of \fB\-\-cert\fP; a certificate in KeyInfo is never
+trusted. The element must have one \fBds:Signature\fP child whose Reference URI is
+\fB#\fP and the element's ID, with the algorithms of \fB:sign\fP (exclusive c14n,
+SHA-256, RSA). On success nothing is printed and the next command runs, else xmq
+prints why and exits with 1. Runs \fBopenssl\fP. xml read with the default
+whitespace trimming has lost the whitespace that another signer signed, verify such
+xml with \fBxmq \-\-trim=none\fP.
+
+.TP
 .BR ":to-html" " [options]"
 Write the document out as html (no declaration emitted).
 Output is compact by default; use \fB\-p\fP for pretty printing.
@@ -763,7 +774,8 @@ default.
 
 .TP
 .BR \-\-cert=FILE
-(sign only) The certificate (pem) to put in KeyInfo.
+(sign) The certificate (pem) to put in KeyInfo. (verify) The certificate of the
+signer, required.
 
 .TP
 .BR \-\-after=XPATH
@@ -772,7 +784,7 @@ saml:Issuer in a SAML assertion.
 
 .TP
 .BR \-\-id-attr=NAME
-(sign only) The name of the ID attribute, instead of ID, Id or id.
+(sign and verify) The name of the ID attribute, instead of ID, Id or id.
 
 .TP
 .BR \-\-c14n

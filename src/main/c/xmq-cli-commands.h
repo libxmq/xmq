@@ -340,6 +340,13 @@ static const XMQCliOptionDef xmq_cli_opts_sign[] = {
     { "after", NULL, NULL, "XPATH", false, "Put the signature after this child of the signed element." },
     { "id-attr", NULL, NULL, "NAME", false, "The name of the ID attribute, instead of ID, Id or id." },
 };
+static const XMQCliArgumentDef xmq_cli_args_verify[] = {
+    { "xpath", "xpath", false },
+};
+static const XMQCliOptionDef xmq_cli_opts_verify[] = {
+    { "cert", NULL, NULL, "FILE", false, "The certificate (pem) of the signer, required." },
+    { "id-attr", NULL, NULL, "NAME", false, "The name of the ID attribute, instead of ID, Id or id." },
+};
 static const XMQCliOptionDef xmq_cli_opts_quote_c[] = {
     { "add-nl", NULL, NULL, NULL, false, "Add a newline at the end." },
 };
@@ -486,6 +493,9 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
     { "sign", NULL, "validate", false, false, false, "Sign the selected element with an xml signature.",
       "Sign the element selected by the XPath 1.0 expression with an enveloped xml signature\n(XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is # and the value of its\nID, Id or id attribute. The ds:Signature becomes the last child of the element, or\nfollows the child selected by --after. SAML requires --after: the schema puts the\nsignature right after saml:Issuer, eg\n  xmq r.xmq :sign \"//*[local-name()='Assertion']\" --key=key.pem --cert=cert.pem\n      --after=\"//*[local-name()='Assertion']/*[local-name()='Issuer']\"\nThe XPath of the command line knows no prefixes, local-name() selects saml elements.\nRuns openssl for the digests and the signature.\nThe signed xml is printed with :to-xml, also after the xmq is re-indented, eg\n  xmq login.xmq :sign /app --key=key.pem --cert=cert.pem :to-xmq > signed.xmq\n  xmq signed.xmq :to-xml > signed.xml\nand xmq login.xmq :select /app :to-xml --exclusive shows what is digested.",
       xmq_cli_args_sign, 1, xmq_cli_opts_sign, 4 },
+    { "verify", NULL, "validate", false, false, false, "Verify the xml signature of the selected element.",
+      "Verify the enveloped xml signature of the element selected by the XPath 1.0 expression\nwith the certificate given by --cert. The element must have one ds:Signature child\nwhose Reference URI is # and the value of the element's ID, Id or id attribute, with\nthe algorithms of :sign (exclusive c14n, SHA-256, RSA). A certificate in KeyInfo is\nnever trusted. On success nothing is printed and the next command runs, else it\nprints why and exits with 1, eg\n  xmq response.xml :verify \"//*[local-name()='Assertion']\" --cert=idp.pem\n      :select \"//*[local-name()='Assertion']\" :to-xmq\nxml read with the default whitespace trimming has lost the whitespace that another\nsigner signed, verify such xml with xmq --trim=none response.xml :verify ...\nRuns openssl for the digest and the signature check.",
+      xmq_cli_args_verify, 1, xmq_cli_opts_verify, 2 },
     { "statistics", NULL, "info", false, false, false, "Print statistics of the document.",
       "Print statistics about the document: the size of the source, the number of elements and\ntext nodes and their sizes.",
       NULL, 0, NULL, 0 },
@@ -499,7 +509,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Replace the document, whose text content is a quoted C string literal, with the\nunquoted string.",
       NULL, 0, NULL, 0 },
 };
-#define XMQ_CLI_NUM_COMMANDS 51
+#define XMQ_CLI_NUM_COMMANDS 52
 
 // The registry as written, the document of :commands.
 static const char *xmq_cli_registry =
@@ -977,6 +987,22 @@ static const char *xmq_cli_registry =
     "        option(name=key value=FILE help='The private key (pem), required.')\n"
     "        option(name=cert value=FILE help='The certificate (pem) to put in KeyInfo.')\n"
     "        option(name=after value=XPATH help='Put the signature after this child of the signed element.')\n"
+    "        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')\n"
+    "    }\n"
+    "    command(name=verify category=validate help='Verify the xml signature of the selected element.') {\n"
+    "        text = '''Verify the enveloped xml signature of the element selected by the XPath 1.0 expression\n"
+    "                  with the certificate given by --cert. The element must have one ds:Signature child\n"
+    "                  whose Reference URI is # and the value of the element's ID, Id or id attribute, with\n"
+    "                  the algorithms of :sign (exclusive c14n, SHA-256, RSA). A certificate in KeyInfo is\n"
+    "                  never trusted. On success nothing is printed and the next command runs, else it\n"
+    "                  prints why and exits with 1, eg\n"
+    "                    xmq response.xml :verify \"//*[local-name()='Assertion']\" --cert=idp.pem\n"
+    "                        :select \"//*[local-name()='Assertion']\" :to-xmq\n"
+    "                  xml read with the default whitespace trimming has lost the whitespace that another\n"
+    "                  signer signed, verify such xml with xmq --trim=none response.xml :verify ...\n"
+    "                  Runs openssl for the digest and the signature check.'''\n"
+    "        argument(name=xpath type=xpath)\n"
+    "        option(name=cert value=FILE help='The certificate (pem) of the signer, required.')\n"
     "        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')\n"
     "    }\n"
     "    command(name=statistics category=info help='Print statistics of the document.') {\n"

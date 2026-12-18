@@ -474,6 +474,22 @@ commands {
         option(name=after value=XPATH help='Put the signature after this child of the signed element.')
         option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')
     }
+    command(name=verify category=validate help='Verify the xml signature of the selected element.') {
+        text = '''Verify the enveloped xml signature of the element selected by the XPath 1.0 expression
+                  with the certificate given by --cert. The element must have one ds:Signature child
+                  whose Reference URI is # and the value of the element's ID, Id or id attribute, with
+                  the algorithms of :sign (exclusive c14n, SHA-256, RSA). A certificate in KeyInfo is
+                  never trusted. On success nothing is printed and the next command runs, else it
+                  prints why and exits with 1, eg
+                    xmq response.xml :verify "//*[local-name()='Assertion']" --cert=idp.pem
+                        :select "//*[local-name()='Assertion']" :to-xmq
+                  xml read with the default whitespace trimming has lost the whitespace that another
+                  signer signed, verify such xml with xmq --trim=none response.xml :verify ...
+                  Runs openssl for the digest and the signature check.'''
+        argument(name=xpath type=xpath)
+        option(name=cert value=FILE help='The certificate (pem) of the signer, required.')
+        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')
+    }
     command(name=statistics category=info help='Print statistics of the document.') {
         text = '''Print statistics about the document: the size of the source, the number of elements and
                   text nodes and their sizes.'''

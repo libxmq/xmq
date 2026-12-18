@@ -2,11 +2,11 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
-## :sign does not work on Windows
+## :sign and :verify do not work on Windows
 
-`:sign` runs `openssl` with fork and execvp, the Windows build prints "xmq: sign is not yet
-implemented on Windows." (C, `cli_sign_openssl` in `src/main/c/xmq-cli.c`); the Java version
-works everywhere, it uses ProcessBuilder.
+`:sign` and `:verify` run `openssl` with fork and execvp, the Windows build prints "xmq: sign is
+not yet implemented on Windows." (C, `cli_sign_temp` and `cli_sign_run` in
+`src/main/c/xmq-cli.c`); the Java version works everywhere, it uses ProcessBuilder.
 
 ```sh
 xmq doc.xmq :sign //part --key=key.pem :to-xml

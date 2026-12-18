@@ -748,3 +748,9 @@ bytes (`<a></a>`, sorted attributes, c14n escaping, no final newline), by defaul
 or id attribute): enveloped, exclusive c14n, SHA-256, RSA via `openssl`, the cert in KeyInfo. ds:Signature is the
 last child, or follows the child selected by `--after`. The options are generic XML-DSig, not specific to SAML (the
 first use case); `--id-attr=NAME` names another ID attribute.
+
+## D147 2026-12-18 :verify checks one element against a given certificate
+
+`:verify XPATH --cert=FILE` trusts only `--cert`, never KeyInfo. The element needs one ds:Signature child whose
+Reference is `#` its ID, with the algorithms of `:sign` (PrefixList allowed), else it fails (no signature wrapping).
+Trimmed xml input is not changed: the docs and a hint on failure point to `--trim=none`.

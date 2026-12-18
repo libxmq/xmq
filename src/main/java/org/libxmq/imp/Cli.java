@@ -122,6 +122,7 @@ final class Cli
     /** --we-should-stop-using-yaml: no reminder comment before the to-yaml output. */
     boolean we_should_stop_using_yaml;
     String in_format;        // null = detect, else xmq xml html text
+    String loaded_format;    // The format of the loaded input, for the trimming hint of verify.
     String in;              // file name, "-" for stdin, or the content with -i
     String ixml_source;      // --ixml=grammar.ixml or a positional grammar
     org.libxmq.imp.ixml.earley.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
@@ -595,7 +596,7 @@ final class Cli
             if (name.equals("with-file")) { c.with_file = 1; return; }
             if (name.equals("with-text-file")) { c.with_file = 2; return; }
         }
-        if (c.name.equals("sign") && value != null)
+        if ((c.name.equals("sign") || c.name.equals("verify")) && value != null)
         {
             switch (name)
             {
@@ -947,6 +948,7 @@ final class Cli
             case "transform" -> doc = transform(doc, c, source);
             case "validate" -> { if (!validate(doc, c)) throw new Exit(1); }
             case "sign" -> sign(doc, c);
+            case "verify" -> verify(doc, c);
             case "no-output" -> { }
             case "print" -> { if (output != null) System.out.print(output); }
             case "save-to" -> save(output, c.args.get(0));
@@ -1110,6 +1112,7 @@ final class Cli
             // The xml parser detects the encoding from the bytes, unless the input is split into lines.
             byte[] raw = !lines && input_bytes != null ? input_bytes : null;
             XmlDocument d = Main.load(content, raw, source, trim_none, no_merge, format);
+            loaded_format = format != null ? format : Main.detect_content_type(content);
             // Like C, an explicit --trim=heuristic trims any input, not only xml and html
             // (which Main.load already trims). Trimming twice changes nothing.
             if (d != null && trim_heuristic) XmlTrim.trimWhitespace(d);
@@ -2075,9 +2078,9 @@ final class Cli
     static final String DSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
     static final String EXC_C14N = "http://www.w3.org/2001/10/xml-exc-c14n#";
 
-    /** The exclusive canonical xml of the subtree of root, the node set of a same document reference
-        URI="#id" (cli_sign_c14n and cli_sign_in_subtree). */
-    static byte[] signC14n(XmlDocument doc, XmlNode root) throws Exit
+    /** The exclusive canonical xml of the subtree of root without the subtree of excluded (if not null),
+        the node set of a same document reference URI="#id" (cli_sign_c14n and cli_sign_in_subtree). */
+    static byte[] signC14n(XmlDocument doc, XmlNode root, XmlNode excluded, String[] prefixes) throws Exit
     {
         org.libxmq.imp.xml.XmlC14n.IsVisibleCallback in_subtree = (node, ns, parent) ->
         {
@@ -2085,13 +2088,14 @@ final class Cli
             if (n instanceof XmlAttr a) n = a.element();
             for (; n != null; n = n.parent())
             {
+                if (n == excluded) return false;
                 if (n == root) return true;
             }
             return false;
         };
         StringBuilder buf = new StringBuilder();
         StringBuilder errors = new StringBuilder();
-        int ret = org.libxmq.imp.xml.XmlC14n.execute(doc, in_subtree, org.libxmq.imp.xml.XmlC14n.MODE_EXCLUSIVE_1_0, null,
+        int ret = org.libxmq.imp.xml.XmlC14n.execute(doc, in_subtree, org.libxmq.imp.xml.XmlC14n.MODE_EXCLUSIVE_1_0, prefixes,
                                                     false, buf, errors);
         if (ret < 0)
         {
@@ -2102,17 +2106,84 @@ final class Cli
         return buf.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    /** Run openssl dgst -sha256 -binary [-sign key] on the bytes and return its output in base64
-        (cli_sign_openssl). openssl writes its own messages to stderr. */
-    static String signOpenssl(byte[] data, String key) throws Exit
+    /** Write the bytes to a new temporary file (cli_sign_temp). */
+    static java.nio.file.Path signTemp(String what, byte[] data) throws Exit
     {
-        java.nio.file.Path tmp = null;
+        java.nio.file.Path tmp;
         try
         {
             String tmpdir = System.getenv("TMPDIR");
             tmp = java.nio.file.Files.createTempFile(java.nio.file.Path.of(tmpdir != null && !tmpdir.isEmpty() ? tmpdir : "/tmp"),
                                                      "xmq_sign_", "");
+        }
+        catch (java.io.IOException | RuntimeException e)
+        {
+            throw fail("xmq: " + what + ": cannot create a temporary file");
+        }
+        try
+        {
             java.nio.file.Files.write(tmp, data);
+        }
+        catch (java.io.IOException e)
+        {
+            signDelete(tmp);
+            throw fail("xmq: " + what + ": cannot write a temporary file");
+        }
+        return tmp;
+    }
+
+    static void signDelete(java.nio.file.Path tmp)
+    {
+        if (tmp == null) return;
+        try
+        {
+            java.nio.file.Files.deleteIfExists(tmp);
+        }
+        catch (java.io.IOException e)
+        {
+            // The temporary file stays.
+        }
+    }
+
+    /** Run openssl with the args, its stdout in out (if not null). openssl's stderr is passed through,
+        or discarded if quiet. Returns the exit code of openssl (cli_sign_run). */
+    static int signRun(String what, List<String> args, java.io.ByteArrayOutputStream out, boolean quiet) throws Exit
+    {
+        System.out.flush();
+        System.err.flush();
+        try
+        {
+            ProcessBuilder pb = new ProcessBuilder(args);
+            pb.redirectError(quiet ? ProcessBuilder.Redirect.DISCARD : ProcessBuilder.Redirect.INHERIT);
+            Process p;
+            try
+            {
+                p = pb.start();
+            }
+            catch (java.io.IOException e)
+            {
+                throw fail("xmq: " + what + ": cannot run openssl");
+            }
+            p.getOutputStream().close();
+            byte[] bytes = p.getInputStream().readAllBytes();
+            if (out != null) out.write(bytes);
+            int rc = p.waitFor();
+            if (rc == 127) throw fail("xmq: " + what + ": cannot run openssl");
+            return rc;
+        }
+        catch (java.io.IOException | InterruptedException e)
+        {
+            throw fail("xmq: " + what + ": cannot run openssl");
+        }
+    }
+
+    /** Run openssl dgst -sha256 -binary [-sign key] on the bytes and return its output in base64
+        (cli_sign_openssl). openssl writes its own messages to stderr. */
+    static String signOpenssl(String what, byte[] data, String key) throws Exit
+    {
+        java.nio.file.Path tmp = signTemp(what, data);
+        try
+        {
             List<String> args = new ArrayList<>(List.of("openssl", "dgst", "-sha256", "-binary"));
             if (key != null)
             {
@@ -2120,48 +2191,18 @@ final class Cli
                 args.add(key);
             }
             args.add(tmp.toString());
-            System.out.flush();
-            Process p;
-            try
-            {
-                p = new ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.INHERIT).start();
-            }
-            catch (java.io.IOException e)
-            {
-                throw fail("xmq: sign: cannot run openssl");
-            }
-            p.getOutputStream().close();
-            byte[] out = p.getInputStream().readAllBytes();
-            int rc = p.waitFor();
-            if (rc != 0) throw fail("xmq: sign: openssl failed");
-            return java.util.Base64.getEncoder().encodeToString(out);
-        }
-        catch (java.io.IOException e)
-        {
-            throw fail("xmq: sign: cannot write a temporary file");
-        }
-        catch (InterruptedException e)
-        {
-            throw fail("xmq: sign: openssl failed");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            if (signRun(what, args, out, false) != 0) throw fail("xmq: " + what + ": openssl failed");
+            return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
         }
         finally
         {
-            if (tmp != null)
-            {
-                try
-                {
-                    java.nio.file.Files.deleteIfExists(tmp);
-                }
-                catch (java.io.IOException e)
-                {
-                    // The temporary file stays.
-                }
-            }
+            signDelete(tmp);
         }
     }
 
     /** The base64 of the first certificate in the pem file (cli_sign_read_cert). */
-    static String signReadCert(String file) throws Exit
+    static String signReadCert(String what, String file) throws Exit
     {
         String pem;
         try
@@ -2170,18 +2211,24 @@ final class Cli
         }
         catch (java.io.IOException | java.nio.file.InvalidPathException e)
         {
-            throw fail("xmq: sign: cannot read the certificate " + file);
+            throw fail("xmq: " + what + ": cannot read the certificate " + file);
         }
         int begin = pem.indexOf("-----BEGIN CERTIFICATE-----");
         int end = begin >= 0 ? pem.indexOf("-----END CERTIFICATE-----", begin) : -1;
-        if (begin < 0 || end < 0) throw fail("xmq: sign: there is no certificate in " + file);
+        if (begin < 0 || end < 0) throw fail("xmq: " + what + ": there is no certificate in " + file);
         StringBuilder sb = new StringBuilder();
         for (int i = begin + "-----BEGIN CERTIFICATE-----".length(); i < end; i++)
         {
             char ch = pem.charAt(i);
-            if (!(ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' || ch == 0x0b)) sb.append(ch);
+            if (!isCSpace(ch)) sb.append(ch);
         }
         return sb.toString();
+    }
+
+    /** C isspace in the C locale. */
+    static boolean isCSpace(char ch)
+    {
+        return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' || ch == 0x0b;
     }
 
     static XmlElement signAdd(XmlNode parent, String name, XmlNs ds, String algorithm)
@@ -2210,38 +2257,49 @@ final class Cli
         }
     }
 
-    /** :sign XPATH --key=FILE [--cert=FILE] [--after=XPATH] [--id-attr=NAME], like C cmd_sign. */
-    void sign(XmlDocument doc, Command c) throws Exit
+    /** The one element selected by the xpath (cli_sign_element). */
+    XmlElement signElement(XmlDocument doc, String xpath, String what) throws Exit
     {
-        if (c.sign_key == null) throw fail("xmq: sign needs --key=FILE");
-        String xpath = c.args.get(0);
         List<XmlNode> nodes = signXPath(doc, xpath);
         int num = nodes == null ? 0 : nodes.size();
         XmlNode node = num == 1 ? nodes.get(0) : null;
         if (!(node instanceof XmlElement element))
         {
-            throw fail("xmq: sign: " + xpath + " must select one element, it selected " + num + " nodes");
+            throw fail("xmq: " + what + ": " + xpath + " must select one element, it selected " + num + " nodes");
         }
+        return element;
+    }
 
-        // The ID attribute gives the reference URI="#value".
-        String id = null;
+    /** An attribute without namespace of the element, or null. */
+    static String signAttr(XmlElement e, String name)
+    {
+        for (XmlAttr a : e.attributes())
+        {
+            if (a.ns() == null && a.name().equals(name)) return a.value();
+        }
+        return null;
+    }
+
+    /** The value of the ID attribute of the element (cli_sign_id). */
+    static String signId(Command c, XmlElement element, String what) throws Exit
+    {
         for (String name : c.sign_id_attr != null ? new String[] { c.sign_id_attr } : new String[] { "ID", "Id", "id" })
         {
-            for (XmlAttr a : element.attributes())
-            {
-                if (a.ns() == null && a.name().equals(name))
-                {
-                    id = a.value();
-                    break;
-                }
-            }
-            if (id != null) break;
+            String id = signAttr(element, name);
+            if (id != null) return id;
         }
-        if (id == null)
-        {
-            if (c.sign_id_attr != null) throw fail("xmq: sign: the element has no " + c.sign_id_attr + " attribute");
-            throw fail("xmq: sign: the element has no ID, Id or id attribute");
-        }
+        if (c.sign_id_attr != null) throw fail("xmq: " + what + ": the element has no " + c.sign_id_attr + " attribute");
+        throw fail("xmq: " + what + ": the element has no ID, Id or id attribute");
+    }
+
+    /** :sign XPATH --key=FILE [--cert=FILE] [--after=XPATH] [--id-attr=NAME], like C cmd_sign. */
+    void sign(XmlDocument doc, Command c) throws Exit
+    {
+        if (c.sign_key == null) throw fail("xmq: sign needs --key=FILE");
+        XmlElement element = signElement(doc, c.args.get(0), "sign");
+
+        // The ID attribute gives the reference URI="#value".
+        String id = signId(c, element, "sign");
 
         XmlNode after = null;
         if (c.sign_after != null)
@@ -2254,10 +2312,10 @@ final class Cli
             }
         }
 
-        String cert = c.sign_cert != null ? signReadCert(c.sign_cert) : null;
+        String cert = c.sign_cert != null ? signReadCert("sign", c.sign_cert) : null;
 
         // The digest of the element, before the signature is added (the enveloped-signature transform).
-        String digest = signOpenssl(signC14n(doc, element), null);
+        String digest = signOpenssl("sign", signC14n(doc, element, null, null), null);
 
         XmlElement sig = new XmlElement("Signature");
         XmlNs ds = sig.declareNs("ds", DSIG_NS);
@@ -2277,7 +2335,7 @@ final class Cli
         if (after != null) after.addNextSibling(sig);
         else element.appendRaw(sig);
 
-        String value = signOpenssl(signC14n(doc, si), c.sign_key);
+        String value = signOpenssl("sign", signC14n(doc, si, null, null), c.sign_key);
         signAdd(sig, "SignatureValue", ds, null).appendRaw(new XmlText(value));
 
         if (cert != null)
@@ -2285,6 +2343,225 @@ final class Cli
             XmlElement ki = signAdd(sig, "KeyInfo", ds, null);
             XmlElement xd = signAdd(ki, "X509Data", ds, null);
             signAdd(xd, "X509Certificate", ds, null).appendRaw(new XmlText(cert));
+        }
+    }
+
+    /** Decode standard base64, whitespace is skipped; null if it is not base64 (cli_base64_decode). */
+    static byte[] base64Decode(String s)
+    {
+        int chars = 0, pad = 0;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++)
+        {
+            char c = s.charAt(i);
+            if (isCSpace(c)) continue;
+            if (c == '=') pad++;
+            else if (pad > 0 || !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'))
+            {
+                return null;
+            }
+            else sb.append(c);
+            chars++;
+        }
+        if (chars == 0 || chars % 4 != 0 || pad > 2) return null;
+        // The bits of an incomplete last group are dropped, like C.
+        int full = sb.length() / 4 * 4;
+        byte[] head = java.util.Base64.getDecoder().decode(sb.substring(0, full));
+        int rest = sb.length() - full;
+        if (rest == 0) return head;
+        int v = 0;
+        String tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = full; i < sb.length(); i++) v = (v << 6) | tab.indexOf(sb.charAt(i));
+        int n = rest * 6 / 8;
+        byte[] out = java.util.Arrays.copyOf(head, head.length + n);
+        int bits = rest * 6;
+        for (int i = 0; i < n; i++)
+        {
+            bits -= 8;
+            out[head.length + i] = (byte)((v >> bits) & 0xff);
+        }
+        return out;
+    }
+
+    /** The element n, or the next element sibling of n; null if there is none (cli_dsig_element). */
+    static XmlNode dsigElement(XmlNode n)
+    {
+        for (; n != null; n = n.next())
+        {
+            if (n instanceof XmlElement) return n;
+        }
+        return null;
+    }
+
+    static boolean dsigIs(XmlNode n, String name)
+    {
+        return n instanceof XmlElement e && e.ns() != null && DSIG_NS.equals(e.ns().uri()) && e.name().equals(name);
+    }
+
+    static void dsigExpect(XmlNode n, String name, String parent) throws Exit
+    {
+        if (!dsigIs(n, name)) throw fail("xmq: verify: expected ds:" + name + " in ds:" + parent);
+    }
+
+    static void dsigAlgorithm(XmlNode n, String expected) throws Exit
+    {
+        String alg = signAttr((XmlElement)n, "Algorithm");
+        if (alg == null) alg = "";
+        if (!alg.equals(expected)) throw fail("xmq: verify: unsupported ds:" + n.name() + " Algorithm=\"" + alg + "\"");
+    }
+
+    /** The PrefixList of an ec:InclusiveNamespaces child of an exclusive c14n method (cli_dsig_prefixes). */
+    static String[] dsigPrefixes(XmlNode method) throws Exit
+    {
+        XmlNode c = dsigElement(method.firstChild());
+        if (c == null) return null;
+        XmlElement e = (XmlElement)c;
+        if (e.ns() == null || !EXC_C14N.equals(e.ns().uri()) || !e.name().equals("InclusiveNamespaces") || dsigElement(c.next()) != null)
+        {
+            throw fail("xmq: verify: unexpected " + c.name() + " in ds:" + method.name());
+        }
+        String list = signAttr(e, "PrefixList");
+        if (list == null) return null;
+        List<String> out = new ArrayList<>();
+        int i = 0;
+        while (i < list.length())
+        {
+            while (i < list.length() && isCSpace(list.charAt(i))) i++;
+            int start = i;
+            while (i < list.length() && !isCSpace(list.charAt(i))) i++;
+            if (i > start) out.add(list.substring(start, i));
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** True if the base64 texts have the same content, whitespace ignored (cli_dsig_same_base64). */
+    static boolean dsigSameBase64(String a, String b)
+    {
+        StringBuilder x = new StringBuilder(), y = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) if (!isCSpace(a.charAt(i))) x.append(a.charAt(i));
+        for (int i = 0; i < b.length(); i++) if (!isCSpace(b.charAt(i))) y.append(b.charAt(i));
+        return x.toString().equals(y.toString());
+    }
+
+    /** After a failed digest or signature (cli_verify_trim_hint). */
+    void verifyTrimHint()
+    {
+        if (("xml".equals(loaded_format) || "html".equals(loaded_format)) && !trim_none)
+        {
+            System.out.flush();
+            System.err.println("xmq: verify: the xml was read with whitespace trimming, a signature of another tool "
+                               + "may need xmq --trim=none");
+        }
+    }
+
+    /** Verify the bytes against the base64 signature value with the public key of the certificate:
+        1 if it verifies, 0 if the signature is wrong (cli_verify_openssl). */
+    static int verifyOpenssl(byte[] data, String value, String cert) throws Exit
+    {
+        byte[] sig = base64Decode(value);
+        if (sig == null) throw fail("xmq: verify: the ds:SignatureValue is not base64");
+        java.io.ByteArrayOutputStream pub = new java.io.ByteArrayOutputStream();
+        if (signRun("verify", List.of("openssl", "x509", "-pubkey", "-noout", "-in", cert), pub, false) != 0)
+        {
+            throw fail("xmq: verify: openssl failed");
+        }
+        java.nio.file.Path pub_file = signTemp("verify", pub.toByteArray());
+        java.nio.file.Path sig_file = null, data_file = null;
+        try
+        {
+            sig_file = signTemp("verify", sig);
+            data_file = signTemp("verify", data);
+            int rc = signRun("verify", List.of("openssl", "dgst", "-sha256", "-verify", pub_file.toString(),
+                                               "-signature", sig_file.toString(), data_file.toString()), null, true);
+            if (rc == 0) return 1;
+            System.out.flush();
+            System.err.println("xmq: verify: the signature does not verify with " + cert);
+            return 0;
+        }
+        finally
+        {
+            signDelete(data_file);
+            signDelete(sig_file);
+            signDelete(pub_file);
+        }
+    }
+
+    /** :verify XPATH --cert=FILE [--id-attr=NAME], like C cmd_verify. */
+    void verify(XmlDocument doc, Command c) throws Exit
+    {
+        if (c.sign_cert == null) throw fail("xmq: verify needs --cert=FILE");
+        XmlElement element = signElement(doc, c.args.get(0), "verify");
+        String id = signId(c, element, "verify");
+        signReadCert("verify", c.sign_cert);
+
+        // The one ds:Signature child.
+        XmlNode sig = null;
+        int num = 0;
+        for (XmlNode n = dsigElement(element.firstChild()); n != null; n = dsigElement(n.next()))
+        {
+            if (dsigIs(n, "Signature"))
+            {
+                if (sig == null) sig = n;
+                num++;
+            }
+        }
+        if (num == 0) throw fail("xmq: verify: the element has no ds:Signature child");
+        if (num > 1) throw fail("xmq: verify: the element has " + num + " ds:Signature children");
+
+        XmlNode si = dsigElement(sig.firstChild());
+        dsigExpect(si, "SignedInfo", "Signature");
+        XmlNode sv = dsigElement(si.next());
+        dsigExpect(sv, "SignatureValue", "Signature");
+
+        XmlNode cm = dsigElement(si.firstChild());
+        dsigExpect(cm, "CanonicalizationMethod", "SignedInfo");
+        dsigAlgorithm(cm, EXC_C14N);
+        XmlNode sm = dsigElement(cm.next());
+        dsigExpect(sm, "SignatureMethod", "SignedInfo");
+        dsigAlgorithm(sm, "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256");
+        XmlNode ref = dsigElement(sm.next());
+        dsigExpect(ref, "Reference", "SignedInfo");
+        if (dsigElement(ref.next()) != null) throw fail("xmq: verify: expected one ds:Reference in ds:SignedInfo");
+
+        // The reference must point to the selected element, else another element could be the signed one.
+        String uri = signAttr((XmlElement)ref, "URI");
+        if (uri == null || !uri.startsWith("#") || !uri.substring(1).equals(id))
+        {
+            throw fail("xmq: verify: the ds:Reference URI=\"" + (uri == null ? "" : uri) + "\" does not point to the element (#" + id + ")");
+        }
+
+        XmlNode ts = dsigElement(ref.firstChild());
+        dsigExpect(ts, "Transforms", "Reference");
+        XmlNode t1 = dsigElement(ts.firstChild());
+        dsigExpect(t1, "Transform", "Transforms");
+        dsigAlgorithm(t1, "http://www.w3.org/2000/09/xmldsig#enveloped-signature");
+        XmlNode t2 = dsigElement(t1.next());
+        dsigExpect(t2, "Transform", "Transforms");
+        dsigAlgorithm(t2, EXC_C14N);
+        if (dsigElement(t2.next()) != null) throw fail("xmq: verify: unsupported ds:Transform after the exclusive c14n");
+        XmlNode dm = dsigElement(ts.next());
+        dsigExpect(dm, "DigestMethod", "Reference");
+        dsigAlgorithm(dm, "http://www.w3.org/2001/04/xmlenc#sha256");
+        XmlNode dv = dsigElement(dm.next());
+        dsigExpect(dv, "DigestValue", "Reference");
+
+        String[] prefixes = dsigPrefixes(t2);
+        String[] si_prefixes = dsigPrefixes(cm);
+
+        // The digest of the element without the signature.
+        String digest = signOpenssl("verify", signC14n(doc, element, sig, prefixes), null);
+        if (!dsigSameBase64(digest, dv.textContent()))
+        {
+            System.out.flush();
+            System.err.println("xmq: verify: the digest does not match, the element was changed");
+            verifyTrimHint();
+            throw new Exit(1);
+        }
+        // The signature of SignedInfo.
+        if (verifyOpenssl(signC14n(doc, si, null, si_prefixes), sv.textContent(), c.sign_cert) != 1)
+        {
+            verifyTrimHint();
+            throw new Exit(1);
         }
     }
 

@@ -1,15 +1,19 @@
 #!/bin/bash
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Test :sign (xml signatures) and :to-xml --c14n. A fresh RSA key and self signed certificate
-# are made with openssl, then SAML and generic documents are signed, re-indented as xmq,
-# printed with :to-xml and verified with xmlsec1 and with samlsign (OpenSAML), the
-# independent verifiers. A tampered document must fail to verify. If XMQJ is given,
-# the Java command line must give the same bytes as C (the RSA signatures are deterministic).
+# Test :sign and :verify (xml signatures) and :to-xml --c14n. A fresh RSA key and self signed
+# certificate are made with openssl, then SAML and generic documents are signed, re-indented as
+# xmq, printed with :to-xml and verified with xmlsec1 and with samlsign (OpenSAML), the
+# independent verifiers, and with :verify. A tampered document must fail to verify. :verify
+# also checks signatures made by samlsign and xmlsec1 (with an InclusiveNamespaces PrefixList),
+# rejects a signature wrapping attack and prints its errors. If XMQJ is given, the Java command
+# line must give the same bytes as C (the RSA signatures are deterministic) and the same
+# messages and exit codes.
 #
 # Every case is classified as SAME (verified, or C and Java agree), FAIL or SKIP, the results
 # are written to OUT/results.txt. Skipped: everything without openssl, the xmlsec1 checks
 # without xmlsec1, the samlsign checks without samlsign (they only check SAML elements).
+# The signatures of samlsign and xmlsec1 are made only when the tool is installed.
 #
 # Usage: tests/test_sign.sh XMQ_BINARY [XMQJ_BINARY] OUTPUT_DIR
 
@@ -56,6 +60,42 @@ result()
     then
         FAILED=$((FAILED+1))
         echo "ERROR: sign $2"
+    fi
+}
+
+# Run xmq (and xmqj) with the arguments, the output in NAME.c (and NAME.j) with the exit code.
+# Returns the exit code of C; a difference between C and Java is a FAIL.
+both()
+{
+    local name=$1
+    shift
+    "$X" "$@" > "$name.c" 2>&1
+    local rc=$?
+    echo "rc=$rc" >> "$name.c"
+    if [ -n "$J" ]
+    then
+        "$J" "$@" > "$name.j" 2>&1
+        echo "rc=$?" >> "$name.j"
+        if ! cmp -s "$name.c" "$name.j"
+        then
+            result FAIL "$name: C and Java differ (diff $OUT/$name.c $OUT/$name.j)"
+        fi
+    fi
+    return $rc
+}
+
+# xverify NAME EXPECT(ok|fail) ARGS: :verify must succeed or fail.
+xverify()
+{
+    local name=$1 expect=$2
+    shift 2
+    both "$name" "$@"
+    local rc=$?
+    if [ "$expect" = ok ] && [ "$rc" = 0 ]
+    then result SAME "$name: :verify accepts"
+    elif [ "$expect" = fail ] && [ "$rc" = 1 ] && grep -q '^xmq: verify' "$name.c"
+    then result SAME "$name: :verify rejects: $(grep -m1 '^xmq:' "$name.c")"
+    else result FAIL "$name: :verify gave rc=$rc, expected $expect (see $OUT/$name.c)"
     fi
 }
 
@@ -172,6 +212,16 @@ do
         fi
     fi
 
+    # :verify with the same xpath and --id-attr.
+    vargs=("${args[0]}" --cert=cert.pem)
+    for x in "${args[@]}"
+    do
+        case "$x" in --id-attr=*) vargs+=("$x") ;; esac
+    done
+    xverify "verify_$name" ok "$name.xml" :verify "${vargs[@]}" :to-xml
+    xverify "verify_$name.tampered" fail "$name.tampered.xml" :verify "${vargs[@]}" :to-xml
+    xverify "verify_$name.xmq" ok "$name.reindented.xmq" :verify "${vargs[@]}" :to-xml
+
     if [ -n "$J" ]
     then
         "$J" "$input" :sign "${args[@]}" :to-xmq > "$name.java.xmq" 2>&1
@@ -219,6 +269,85 @@ do
         result SAME "error_$i: ${a[*]} fails"
     fi
 done
+
+# :verify on signatures of the other tools.
+if [ -n "$HAVE_SAMLSIGN" ]
+then
+    "$X" saml.xmq :to-xml > saml.xml
+    if samlsign -s -k "$OUT/key.pem" -c "$OUT/cert.pem" -f "$OUT/saml.xml" \
+                -alg http://www.w3.org/2001/04/xmldsig-more#rsa-sha256 -dig http://www.w3.org/2001/04/xmlenc#sha256 \
+                > samlsign_signed.xml 2> samlsign_signed.err
+    then
+        # samlsign puts newlines between the ds elements, they are signed.
+        xverify verify_samlsign ok --trim=none samlsign_signed.xml :verify '/*' --cert=cert.pem :to-xml
+        xverify verify_samlsign_trimmed fail samlsign_signed.xml :verify '/*' --cert=cert.pem :to-xml
+        if grep -q 'may need xmq --trim=none' verify_samlsign_trimmed.c
+        then result SAME "verify_samlsign_trimmed: the hint is printed"
+        else result FAIL "verify_samlsign_trimmed: no hint about --trim=none (see $OUT/verify_samlsign_trimmed.c)"
+        fi
+    else
+        result FAIL "samlsign cannot sign, see $OUT/samlsign_signed.err"
+    fi
+else
+    result SKIP "verify_samlsign: samlsign (not installed)"
+fi
+
+A="//*[local-name()='Assertion']"
+EXC='http://www.w3.org/2001/10/xml-exc-c14n#'
+EC="<ec:InclusiveNamespaces xmlns:ec=\"$EXC\""
+"$X" saml.xmq :sign "$A" --key=key.pem --cert=cert.pem --after="$A/*[local-name()='Issuer']" :to-xml > signed.xml
+if [ -n "$HAVE_XMLSEC" ]
+then
+    # A template with an InclusiveNamespaces PrefixList in both c14n methods, signed by xmlsec1.
+    sed -e 's#<ds:DigestValue>[^<]*</ds:DigestValue>#<ds:DigestValue></ds:DigestValue>#' \
+        -e 's#<ds:SignatureValue>[^<]*</ds:SignatureValue>#<ds:SignatureValue></ds:SignatureValue>#' \
+        -e "s|<ds:Transform Algorithm=\"$EXC\"/>|<ds:Transform Algorithm=\"$EXC\">$EC PrefixList=\"samlp\"/></ds:Transform>|" \
+        -e "s|<ds:CanonicalizationMethod Algorithm=\"$EXC\"/>|<ds:CanonicalizationMethod Algorithm=\"$EXC\">$EC PrefixList=\"saml samlp\"/></ds:CanonicalizationMethod>|" \
+        signed.xml > template.xml
+    if [ "$(grep -o InclusiveNamespaces template.xml | wc -l)" != 2 ]
+    then
+        result FAIL "xmlsec1 template: the PrefixLists were not inserted, see $OUT/template.xml"
+    elif xmlsec1 --sign --privkey-pem key.pem --id-attr:ID urn:oasis:names:tc:SAML:2.0:assertion:Assertion \
+                 --output xmlsec_signed.xml template.xml > xmlsec_signed.err 2>&1
+    then
+        xverify verify_xmlsec ok xmlsec_signed.xml :verify "$A" --cert=cert.pem :to-xml
+        sed 's/PrefixList="samlp"/PrefixList=""/' xmlsec_signed.xml > xmlsec_prefixes.xml
+        xverify verify_xmlsec_prefixes fail xmlsec_prefixes.xml :verify "$A" --cert=cert.pem :to-xml
+    else
+        result FAIL "xmlsec1 cannot sign, see $OUT/xmlsec_signed.err"
+    fi
+else
+    result SKIP "verify_xmlsec: xmlsec1 (not installed)"
+fi
+
+# A signature wrapping attack: the signed assertion is hidden in samlp:Extensions and a changed
+# copy with the same ID and signature takes its place.
+signed=$(cat signed.xml)
+assertion=$(grep -o '<saml:Assertion .*</saml:Assertion>' signed.xml)
+evil=${assertion/"fred@"/"admin@"}
+printf '%s\n' "${signed/"$assertion"/"<samlp:Extensions>$assertion</samlp:Extensions>$evil"}" > wrapped.xml
+if [ "$(grep -o 'admin@' wrapped.xml | wc -l)" = 1 ] && [ "$(grep -o 'fred@' wrapped.xml | wc -l)" = 1 ]
+then
+    xverify verify_wrapped_any fail wrapped.xml :verify "$A" --cert=cert.pem :to-xml
+    xverify verify_wrapped_child fail wrapped.xml :verify "/*/*[local-name()='Assertion']" --cert=cert.pem :to-xml
+else
+    result FAIL "wrapped.xml was not made, see $OUT/wrapped.xml"
+fi
+
+# The errors of :verify.
+openssl req -x509 -newkey rsa:2048 -nodes -keyout other_key.pem -out other_cert.pem -days 3650 -subj "/CN=other" > /dev/null 2>&1
+sed 's/xmldsig-more#rsa-sha256/xmldsig#rsa-sha1/' signed.xml > rsa_sha1.xml
+sed 's/URI="#_a1"/URI="#_r1"/' signed.xml > other_uri.xml
+sed 's#<ds:SignatureValue>#<ds:SignatureValue>!#' signed.xml > bad_base64.xml
+"$X" saml.xmq :to-xml > unsigned.xml
+xverify verify_other_cert fail signed.xml :verify "$A" --cert=other_cert.pem :to-xml
+xverify verify_no_cert fail signed.xml :verify "$A" :to-xml
+xverify verify_key_as_cert fail signed.xml :verify "$A" --cert=key.pem :to-xml
+xverify verify_unsigned fail unsigned.xml :verify "$A" --cert=cert.pem :to-xml
+xverify verify_rsa_sha1 fail rsa_sha1.xml :verify "$A" --cert=cert.pem :to-xml
+xverify verify_other_uri fail other_uri.xml :verify "$A" --cert=cert.pem :to-xml
+xverify verify_bad_base64 fail bad_base64.xml :verify "$A" --cert=cert.pem :to-xml
+xverify verify_no_id fail signed.xml :verify "$A/*[local-name()='Subject']" --cert=cert.pem :to-xml
 
 # The canonical xml of what is signed.
 "$X" saml.xmq :select "$A" :to-xml --exclusive > c14n.txt

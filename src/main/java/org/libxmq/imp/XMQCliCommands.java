@@ -427,6 +427,13 @@ final class XMQCliCommands
                 new Option("after", null, null, "XPATH", false, "Put the signature after this child of the signed element."),
                 new Option("id-attr", null, null, "NAME", false, "The name of the ID attribute, instead of ID, Id or id."),
             }),
+        new Command("verify", null, "validate", false, false, false, "Verify the xml signature of the selected element.",
+            "Verify the enveloped xml signature of the element selected by the XPath 1.0 expression\nwith the certificate given by --cert. The element must have one ds:Signature child\nwhose Reference URI is # and the value of the element's ID, Id or id attribute, with\nthe algorithms of :sign (exclusive c14n, SHA-256, RSA). A certificate in KeyInfo is\nnever trusted. On success nothing is printed and the next command runs, else it\nprints why and exits with 1, eg\n  xmq response.xml :verify \"//*[local-name()='Assertion']\" --cert=idp.pem\n      :select \"//*[local-name()='Assertion']\" :to-xmq\nxml read with the default whitespace trimming has lost the whitespace that another\nsigner signed, verify such xml with xmq --trim=none response.xml :verify ...\nRuns openssl for the digest and the signature check.",
+            new Argument[] { new Argument("xpath", "xpath", false), },
+            new Option[] {
+                new Option("cert", null, null, "FILE", false, "The certificate (pem) of the signer, required."),
+                new Option("id-attr", null, null, "NAME", false, "The name of the ID attribute, instead of ID, Id or id."),
+            }),
         new Command("statistics", null, "info", false, false, false, "Print statistics of the document.",
             "Print statistics about the document: the size of the source, the number of elements and\ntext nodes and their sizes.",
             new Argument[] { },
@@ -926,6 +933,22 @@ final class XMQCliCommands
         + "        option(name=key value=FILE help='The private key (pem), required.')\n"
         + "        option(name=cert value=FILE help='The certificate (pem) to put in KeyInfo.')\n"
         + "        option(name=after value=XPATH help='Put the signature after this child of the signed element.')\n"
+        + "        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')\n"
+        + "    }\n"
+        + "    command(name=verify category=validate help='Verify the xml signature of the selected element.') {\n"
+        + "        text = '''Verify the enveloped xml signature of the element selected by the XPath 1.0 expression\n"
+        + "                  with the certificate given by --cert. The element must have one ds:Signature child\n"
+        + "                  whose Reference URI is # and the value of the element's ID, Id or id attribute, with\n"
+        + "                  the algorithms of :sign (exclusive c14n, SHA-256, RSA). A certificate in KeyInfo is\n"
+        + "                  never trusted. On success nothing is printed and the next command runs, else it\n"
+        + "                  prints why and exits with 1, eg\n"
+        + "                    xmq response.xml :verify \"//*[local-name()='Assertion']\" --cert=idp.pem\n"
+        + "                        :select \"//*[local-name()='Assertion']\" :to-xmq\n"
+        + "                  xml read with the default whitespace trimming has lost the whitespace that another\n"
+        + "                  signer signed, verify such xml with xmq --trim=none response.xml :verify ...\n"
+        + "                  Runs openssl for the digest and the signature check.'''\n"
+        + "        argument(name=xpath type=xpath)\n"
+        + "        option(name=cert value=FILE help='The certificate (pem) of the signer, required.')\n"
         + "        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')\n"
         + "    }\n"
         + "    command(name=statistics category=info help='Print statistics of the document.') {\n"
