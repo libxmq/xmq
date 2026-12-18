@@ -152,6 +152,7 @@ Build:
   generate_categories Regenerate the unicode categories in src/main/c/parts/text.c.
   library_index       Rebuild the index of the grammar library.
   lcov                Build debug and generate a code coverage report.
+  i                   Start xmq-i, the build and test center, a character UI (tests/i/).
 
 Test:
   test, test_release  Build release and run the C tests, libxml2/libxslt suites, fuzz regressions,
@@ -857,6 +858,16 @@ build/xmqj: FORCE
 FORCE:
 
 .PHONY: FORCE
+
+# xmq-i, the build and test center (tests/i/): a character UI that runs the make targets.
+i: build/xmq-i
+	@build/xmq-i
+
+build/xmq-i: tests/i/xmq_i.c tests/i/tui.c tests/i/tui.h
+	@mkdir -p build
+	gcc -O2 -Wall -Wextra -o build/xmq-i tests/i/xmq_i.c tests/i/tui.c
+
+.PHONY: i
 
 javadoc:
 	@(if [ ! -f build/java/spec.mk ] ; then ./make/java/configure; fi; make --no-print-directory -f make/java/Makefile javadoc)

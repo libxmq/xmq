@@ -754,3 +754,9 @@ first use case); `--id-attr=NAME` names another ID attribute.
 `:verify XPATH --cert=FILE` trusts only `--cert`, never KeyInfo. The element needs one ds:Signature child whose
 Reference is `#` its ID, with the algorithms of `:sign` (PrefixList allowed), else it fails (no signature wrapping).
 Trimmed xml input is not changed: the docs and a hint on failure point to `--trim=none`.
+
+## D149 2026-12-18 make i: a test UI in C with raw ANSI
+
+`make i` builds `tests/i/` into `build/xmq-i`: DOS style menus and windows drawn with ANSI escapes and termios (no
+ncurses). Builds and tests run captured in a window, logs in `build/i/logs/`; settings (cores, default all) and
+the history of run times (for the expected end time) in `build/i/settings.xmq` and `build/i/history.xmq`.
