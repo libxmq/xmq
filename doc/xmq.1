@@ -269,6 +269,21 @@ signature signs, eg \fBxmq login.xmq :select /app/id :to-xml \-\-c14n \-\-exclus
 shows what is signed.
 
 .TP
+.BR ":sign" " xpath --key=FILE [options]"
+Sign the element selected by the XPath 1.0 expression with an enveloped xml
+signature (XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is \fB#\fP
+and the value of its ID, Id or id attribute. The \fBds:Signature\fP becomes the
+last child of the element, or follows the child selected by \fB\-\-after\fP.
+SAML requires \fB\-\-after\fP, since its schema puts the signature right after
+\fBsaml:Issuer\fP, eg
+\fB:sign "//*[local-name()='Assertion']" \-\-key=key.pem
+\-\-after="//*[local-name()='Assertion']/*[local-name()='Issuer']"\fP
+(the XPath knows no prefixes, \fBlocal-name()\fP selects the saml elements). Runs
+\fBopenssl\fP for the digests and the signature. The signed xml is printed with
+\fB:to-xml\fP, also after the xmq is re-indented, and
+\fBxmq doc.xmq :select xpath :to-xml \-\-exclusive\fP shows what is digested.
+
+.TP
 .BR ":to-html" " [options]"
 Write the document out as html (no declaration emitted).
 Output is compact by default; use \fB\-p\fP for pretty printing.
@@ -741,6 +756,23 @@ default.
 .TP
 .BR \-\-add-decl
 (to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
+
+.TP
+.BR \-\-key=FILE
+(sign only) The private key (pem), required.
+
+.TP
+.BR \-\-cert=FILE
+(sign only) The certificate (pem) to put in KeyInfo.
+
+.TP
+.BR \-\-after=XPATH
+(sign only) Put the signature after this child of the signed element, eg after
+saml:Issuer in a SAML assertion.
+
+.TP
+.BR \-\-id-attr=NAME
+(sign only) The name of the ID attribute, instead of ID, Id or id.
 
 .TP
 .BR \-\-c14n

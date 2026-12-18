@@ -746,5 +746,5 @@ bytes (`<a></a>`, sorted attributes, c14n escaping, no final newline), by defaul
 
 `:sign XPATH --key=key.pem [--cert=cert.pem] [--after=XPATH]` signs the one selected element (Reference `#` its ID, Id
 or id attribute): enveloped, exclusive c14n, SHA-256, RSA via `openssl`, the cert in KeyInfo. ds:Signature is the
-first child, or follows the child selected by `--after`. The options are generic XML-DSig, not specific to SAML (the
+last child, or follows the child selected by `--after`. The options are generic XML-DSig, not specific to SAML (the
 first use case); `--id-attr=NAME` names another ID attribute.

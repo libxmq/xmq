@@ -418,6 +418,15 @@ final class XMQCliCommands
             new Option[] {
                 new Option("silent", null, null, null, false, "Print nothing, only set the exit code."),
             }),
+        new Command("sign", null, "validate", false, false, false, "Sign the selected element with an xml signature.",
+            "Sign the element selected by the XPath 1.0 expression with an enveloped xml signature\n(XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is # and the value of its\nID, Id or id attribute. The ds:Signature becomes the last child of the element, or\nfollows the child selected by --after. SAML requires --after: the schema puts the\nsignature right after saml:Issuer, eg\n  xmq r.xmq :sign \"//*[local-name()='Assertion']\" --key=key.pem --cert=cert.pem\n      --after=\"//*[local-name()='Assertion']/*[local-name()='Issuer']\"\nThe XPath of the command line knows no prefixes, local-name() selects saml elements.\nRuns openssl for the digests and the signature.\nThe signed xml is printed with :to-xml, also after the xmq is re-indented, eg\n  xmq login.xmq :sign /app --key=key.pem --cert=cert.pem :to-xmq > signed.xmq\n  xmq signed.xmq :to-xml > signed.xml\nand xmq login.xmq :select /app :to-xml --exclusive shows what is digested.",
+            new Argument[] { new Argument("xpath", "xpath", false), },
+            new Option[] {
+                new Option("key", null, null, "FILE", false, "The private key (pem), required."),
+                new Option("cert", null, null, "FILE", false, "The certificate (pem) to put in KeyInfo."),
+                new Option("after", null, null, "XPATH", false, "Put the signature after this child of the signed element."),
+                new Option("id-attr", null, null, "NAME", false, "The name of the ID attribute, instead of ID, Id or id."),
+            }),
         new Command("statistics", null, "info", false, false, false, "Print statistics of the document.",
             "Print statistics about the document: the size of the source, the number of elements and\ntext nodes and their sizes.",
             new Argument[] { },
@@ -899,6 +908,26 @@ final class XMQCliCommands
         + "        option(name=silent help='Print nothing, only set the exit code.')\n"
         + "    }\n"
         + "\n"
+        + "    command(name=sign category=validate help='Sign the selected element with an xml signature.') {\n"
+        + "        text = '''Sign the element selected by the XPath 1.0 expression with an enveloped xml signature\n"
+        + "                  (XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is # and the value of its\n"
+        + "                  ID, Id or id attribute. The ds:Signature becomes the last child of the element, or\n"
+        + "                  follows the child selected by --after. SAML requires --after: the schema puts the\n"
+        + "                  signature right after saml:Issuer, eg\n"
+        + "                    xmq r.xmq :sign \"//*[local-name()='Assertion']\" --key=key.pem --cert=cert.pem\n"
+        + "                        --after=\"//*[local-name()='Assertion']/*[local-name()='Issuer']\"\n"
+        + "                  The XPath of the command line knows no prefixes, local-name() selects saml elements.\n"
+        + "                  Runs openssl for the digests and the signature.\n"
+        + "                  The signed xml is printed with :to-xml, also after the xmq is re-indented, eg\n"
+        + "                    xmq login.xmq :sign /app --key=key.pem --cert=cert.pem :to-xmq > signed.xmq\n"
+        + "                    xmq signed.xmq :to-xml > signed.xml\n"
+        + "                  and xmq login.xmq :select /app :to-xml --exclusive shows what is digested.'''\n"
+        + "        argument(name=xpath type=xpath)\n"
+        + "        option(name=key value=FILE help='The private key (pem), required.')\n"
+        + "        option(name=cert value=FILE help='The certificate (pem) to put in KeyInfo.')\n"
+        + "        option(name=after value=XPATH help='Put the signature after this child of the signed element.')\n"
+        + "        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')\n"
+        + "    }\n"
         + "    command(name=statistics category=info help='Print statistics of the document.') {\n"
         + "        text = '''Print statistics about the document: the size of the source, the number of elements and\n"
         + "                  text nodes and their sizes.'''\n"

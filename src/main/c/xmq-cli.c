@@ -30,6 +30,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/xml_xpath31.h"
 #include"parts/xml_xslt30.h"
 #include"parts/xml_uri.h"
+#include"parts/xml_c14n.h"
 #include"parts/xmq_internals.h"
 #include"parts/yaep.h"
 #include"xmq-cli-join.h"
@@ -227,6 +228,7 @@ typedef enum
     XMQ_CLI_CMD_EXPAND_ENTITIES,
     XMQ_CLI_CMD_TRANSFORM,
     XMQ_CLI_CMD_VALIDATE,
+    XMQ_CLI_CMD_SIGN,
     XMQ_CLI_CMD_SELECT,
     XMQ_CLI_CMD_SELECT3,
     XMQ_CLI_CMD_DELETE3,
@@ -260,6 +262,7 @@ typedef enum {
     XMQ_CLI_CMD_GROUP_SUBSTITUTE,
     XMQ_CLI_CMD_GROUP_TRANSFORM,
     XMQ_CLI_CMD_GROUP_VALIDATE,
+    XMQ_CLI_CMD_GROUP_SIGN,
     XMQ_CLI_CMD_GROUP_OUTPUT,
     XMQ_CLI_CMD_GROUP_QUOTE,
 } XMQCliCmdGroup;
@@ -298,6 +301,10 @@ struct XMQCliCommand
     const char *use_name; // :use NAME
 
     const char *xsd_name; // Name of xsd file.
+    const char *sign_key; // sign --key=FILE, the private key.
+    const char *sign_cert; // sign --cert=FILE, the certificate for KeyInfo.
+    const char *sign_after; // sign --after=XPATH, the child that the signature follows.
+    const char *sign_id_attr; // sign --id-attr=NAME, the ID attribute.
     XMQDoc *xsd_doq; // The xmq document loaded to generate the xsd.
     XMQXsd *xsd; // The xsd to validate agains (the native xsd 1.0).
     const char *save_file; // Save output to this file name.
@@ -550,6 +557,7 @@ bool cmd_output(XMQCliCommand *command);
 bool cmd_quote_unquote(XMQCliCommand *command);
 bool cmd_replace(XMQCliCommand *command);
 bool cmd_select(XMQCliCommand *command);
+bool cmd_sign(XMQCliCommand *command);
 bool cmd_select3(XMQCliCommand *command);
 bool cmd_delete3(XMQCliCommand *command);
 bool cmd_replace3(XMQCliCommand *command);
@@ -769,6 +777,7 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "tokenize")) return XMQ_CLI_CMD_TOKENIZE;
     if (!strcmp(s, "transform")) return XMQ_CLI_CMD_TRANSFORM;
     if (!strcmp(s, "validate")) return XMQ_CLI_CMD_VALIDATE;
+    if (!strcmp(s, "sign")) return XMQ_CLI_CMD_SIGN;
     if (!strcmp(s, "quote-c")) return XMQ_CLI_CMD_QUOTE_C;
     if (!strcmp(s, "unquote-c")) return XMQ_CLI_CMD_UNQUOTE_C;
     if (!strcmp(s, "heu")) return XMQ_CLI_CMD_HEU;
@@ -816,6 +825,7 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_EXPAND_ENTITIES: return "expand-entities";
     case XMQ_CLI_CMD_TRANSFORM: return "transform";
     case XMQ_CLI_CMD_VALIDATE: return "validate";
+    case XMQ_CLI_CMD_SIGN: return "sign";
     case XMQ_CLI_CMD_SELECT: return "select";
     case XMQ_CLI_CMD_SELECT3: return "select3";
     case XMQ_CLI_CMD_DELETE3: return "delete3";
@@ -902,6 +912,9 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
 
     case XMQ_CLI_CMD_VALIDATE:
         return XMQ_CLI_CMD_GROUP_VALIDATE;
+
+    case XMQ_CLI_CMD_SIGN:
+        return XMQ_CLI_CMD_GROUP_SIGN;
 
     case XMQ_CLI_CMD_NONE:
     case XMQ_CLI_CMD_HEU:
@@ -1622,6 +1635,35 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         if (!is_option && command->in == NULL)
         {
             command->in = arg;
+            return true;
+        }
+    }
+
+    if (group == XMQ_CLI_CMD_GROUP_SIGN)
+    {
+        if (!is_option && command->xpath == NULL)
+        {
+            command->xpath = arg;
+            return true;
+        }
+        if (!strncmp(arg, "--key=", 6))
+        {
+            command->sign_key = arg + 6;
+            return true;
+        }
+        if (!strncmp(arg, "--cert=", 7))
+        {
+            command->sign_cert = arg + 7;
+            return true;
+        }
+        if (!strncmp(arg, "--after=", 8))
+        {
+            command->sign_after = arg + 8;
+            return true;
+        }
+        if (!strncmp(arg, "--id-attr=", 10))
+        {
+            command->sign_id_attr = arg + 10;
             return true;
         }
     }
@@ -3982,6 +4024,319 @@ static XmlXPathResult *cli_xpath(XMQCliCommand *command, XMQDoc *doq, const char
     return r;
 }
 
+// sign //////////////////////////////////////////////////////////////////////////////////
+
+#define CLI_DSIG_NS "http://www.w3.org/2000/09/xmldsig#"
+#define CLI_EXC_C14N "http://www.w3.org/2001/10/xml-exc-c14n#"
+
+/** The node set of a same document reference URI="#id": the element, its descendants and their
+    attributes and namespaces (the c14n visibility callback). */
+static int cli_sign_in_subtree(void *user_data, const XMQNode *node, const XmlNs *ns, const XMQNode *parent)
+{
+    const XMQNode *root = (const XMQNode*)user_data;
+    const XMQNode *n = ns ? parent : node;
+    if (n && xml_node_kind(n) == XML_DOM_ATTRIBUTE) n = xml_node_parent(n);
+    for (; n; n = xml_node_parent(n))
+    {
+        if (n == root) return 1;
+    }
+    return 0;
+}
+
+/** The exclusive canonical xml of the subtree of root, malloced, NULL on an error (printed). */
+static char *cli_sign_c14n(XmlDom *dom, XMQNode *root, size_t *len)
+{
+    MemBuffer *mb = new_membuffer();
+    char *error = NULL;
+    int ret = xml_c14n_execute(dom, cli_sign_in_subtree, root, XML_C14N_MODE_EXCLUSIVE_1_0, NULL, 0, mb, &error);
+    if (ret < 0)
+    {
+        fprintf(stderr, "xmq: c14n: %s", error ? error : "failed\n");
+        free(error);
+        free_membuffer_and_free_content(mb);
+        return NULL;
+    }
+    free(error);
+    *len = membuffer_used(mb);
+    membuffer_append_null(mb);
+    return free_membuffer_but_return_trimmed_content(mb);
+}
+
+/** Standard base64 without line breaks, malloced. */
+static char *cli_base64_encode(const unsigned char *data, size_t len)
+{
+    static const char *tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char *out = (char*)malloc(4 * ((len + 2) / 3) + 1);
+    size_t o = 0;
+    for (size_t i = 0; i < len; i += 3)
+    {
+        unsigned int v = (unsigned int)data[i] << 16;
+        if (i + 1 < len) v |= (unsigned int)data[i+1] << 8;
+        if (i + 2 < len) v |= data[i+2];
+        out[o++] = tab[(v >> 18) & 63];
+        out[o++] = tab[(v >> 12) & 63];
+        out[o++] = i + 1 < len ? tab[(v >> 6) & 63] : '=';
+        out[o++] = i + 2 < len ? tab[v & 63] : '=';
+    }
+    out[o] = 0;
+    return out;
+}
+
+/** Run openssl dgst -sha256 -binary [-sign key] on the bytes and return its output in base64,
+    malloced, NULL on an error (printed). openssl writes its own messages to stderr. */
+static char *cli_sign_openssl(const char *data, size_t len, const char *key)
+{
+#ifndef PLATFORM_WINAPI
+    const char *tmpdir = getenv("TMPDIR");
+    char tmp[1024];
+    snprintf(tmp, sizeof(tmp), "%s/xmq_sign_XXXXXX", tmpdir && *tmpdir ? tmpdir : "/tmp");
+    int fd = mkstemp(tmp);
+    if (fd < 0)
+    {
+        fprintf(stderr, "xmq: sign: cannot create a temporary file\n");
+        return NULL;
+    }
+    bool written = write(fd, data, len) == (ssize_t)len;
+    close(fd);
+    if (!written)
+    {
+        unlink(tmp);
+        fprintf(stderr, "xmq: sign: cannot write a temporary file\n");
+        return NULL;
+    }
+    int pipefd[2];
+    if (pipe(pipefd) < 0)
+    {
+        unlink(tmp);
+        fprintf(stderr, "xmq: sign: cannot run openssl\n");
+        return NULL;
+    }
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid == 0)
+    {
+        close(pipefd[0]);
+        dup2(pipefd[1], 1);
+        close(pipefd[1]);
+        if (key)
+        {
+            const char *args[] = { "openssl", "dgst", "-sha256", "-binary", "-sign", key, tmp, NULL };
+            execvp(args[0], (char**)args);
+        }
+        else
+        {
+            const char *args[] = { "openssl", "dgst", "-sha256", "-binary", tmp, NULL };
+            execvp(args[0], (char**)args);
+        }
+        _exit(127);
+    }
+    close(pipefd[1]);
+    MemBuffer *mb = new_membuffer();
+    char buf[4096];
+    ssize_t n;
+    while (pid > 0 && (n = read(pipefd[0], buf, sizeof(buf))) > 0) membuffer_append_region(mb, buf, buf + n);
+    close(pipefd[0]);
+    int status = 0;
+    bool ok = pid > 0 && waitpid(pid, &status, 0) >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    unlink(tmp);
+    if (!ok)
+    {
+        free_membuffer_and_free_content(mb);
+        if (pid > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 127) fprintf(stderr, "xmq: sign: cannot run openssl\n");
+        else fprintf(stderr, "xmq: sign: openssl failed\n");
+        return NULL;
+    }
+    size_t size = membuffer_used(mb);
+    membuffer_append_null(mb);
+    char *bytes = free_membuffer_but_return_trimmed_content(mb);
+    char *b64 = cli_base64_encode((const unsigned char*)bytes, size);
+    free(bytes);
+    return b64;
+#else
+    (void)data;
+    (void)len;
+    (void)key;
+    (void)cli_base64_encode;
+    fprintf(stderr, "xmq: sign is not yet implemented on Windows.\n");
+    return NULL;
+#endif
+}
+
+/** The base64 of the first certificate in the pem file, malloced, NULL on an error (printed). */
+static char *cli_sign_read_cert(const char *file)
+{
+    // Read the file without the messages of load_file_into_buffer.
+    char *pem = NULL;
+    FILE *f = fopen(file, "rb");
+    if (f)
+    {
+        MemBuffer *fb = new_membuffer();
+        char chunk[4096];
+        size_t n;
+        while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) membuffer_append_region(fb, chunk, chunk + n);
+        bool failed = ferror(f) != 0;
+        fclose(f);
+        membuffer_append_null(fb);
+        pem = free_membuffer_but_return_trimmed_content(fb);
+        if (failed)
+        {
+            free(pem);
+            pem = NULL;
+        }
+    }
+    if (!pem)
+    {
+        fprintf(stderr, "xmq: sign: cannot read the certificate %s\n", file);
+        return NULL;
+    }
+    const char *begin = strstr(pem, "-----BEGIN CERTIFICATE-----");
+    const char *end = begin ? strstr(begin, "-----END CERTIFICATE-----") : NULL;
+    if (!begin || !end)
+    {
+        free(pem);
+        fprintf(stderr, "xmq: sign: there is no certificate in %s\n", file);
+        return NULL;
+    }
+    begin += strlen("-----BEGIN CERTIFICATE-----");
+    MemBuffer *mb = new_membuffer();
+    for (const char *p = begin; p < end; p++)
+    {
+        if (!isspace((unsigned char)*p)) membuffer_append_char(mb, *p);
+    }
+    membuffer_append_null(mb);
+    free(pem);
+    return free_membuffer_but_return_trimmed_content(mb);
+}
+
+static XMQNode *cli_sign_add(XmlDom *dom, XMQNode *parent, const char *name, XmlNs *ds, const char *algorithm)
+{
+    XMQNode *e = xml_node_new_element(dom, name, ds);
+    if (algorithm) xml_node_set_attr(e, "Algorithm", NULL, algorithm);
+    xml_node_append_child(parent, e);
+    return e;
+}
+
+/** :sign XPATH --key=FILE [--cert=FILE] [--after=XPATH] [--id-attr=NAME], see xmqcommands.xmq. */
+bool cmd_sign(XMQCliCommand *command)
+{
+    XmlDom *dom = xmq_get_dom(command->env->doc);
+    if (!command->sign_key)
+    {
+        fprintf(stderr, "xmq: sign needs --key=FILE\n");
+        return false;
+    }
+
+    XmlXPathResult *objects = cli_xpath(command, command->env->doc, command->xpath);
+    if (!objects) return false;
+    size_t num = xml_xpath_result_type(objects) == XML_XPATH_NODESET ? xml_xpath_result_size(objects) : 0;
+    XMQNode *element = num == 1 ? xml_xpath_result_node(objects, 0) : NULL;
+    xml_xpath_result_free(objects);
+    if (!element || xml_node_kind(element) != XML_DOM_ELEMENT)
+    {
+        fprintf(stderr, "xmq: sign: %s must select one element, it selected %zu nodes\n", command->xpath, num);
+        return false;
+    }
+
+    // The ID attribute gives the reference URI="#value".
+    const char *names[] = { "ID", "Id", "id", NULL };
+    const char *id = NULL;
+    for (int i = 0; names[i] && !id; i++)
+    {
+        const char *name = command->sign_id_attr ? command->sign_id_attr : names[i];
+        XMQAttr *a = xml_node_get_attr(element, name, NULL);
+        if (a) id = xml_attr_simple_value(a);
+        if (command->sign_id_attr) break;
+    }
+    if (!id)
+    {
+        if (command->sign_id_attr) fprintf(stderr, "xmq: sign: the element has no %s attribute\n", command->sign_id_attr);
+        else fprintf(stderr, "xmq: sign: the element has no ID, Id or id attribute\n");
+        return false;
+    }
+
+    XMQNode *after = NULL;
+    if (command->sign_after)
+    {
+        XmlXPathResult *r = cli_xpath(command, command->env->doc, command->sign_after);
+        if (!r) return false;
+        size_t n = xml_xpath_result_type(r) == XML_XPATH_NODESET ? xml_xpath_result_size(r) : 0;
+        after = n == 1 ? xml_xpath_result_node(r, 0) : NULL;
+        xml_xpath_result_free(r);
+        if (!after || xml_node_parent(after) != element)
+        {
+            fprintf(stderr, "xmq: sign: --after=%s must select one child of the signed element\n", command->sign_after);
+            return false;
+        }
+    }
+
+    char *cert = NULL;
+    if (command->sign_cert)
+    {
+        cert = cli_sign_read_cert(command->sign_cert);
+        if (!cert) return false;
+    }
+
+    // The digest of the element, before the signature is added (the enveloped-signature transform).
+    size_t len = 0;
+    char *c14n = cli_sign_c14n(dom, element, &len);
+    char *digest = c14n ? cli_sign_openssl(c14n, len, NULL) : NULL;
+    free(c14n);
+    if (!digest)
+    {
+        free(cert);
+        return false;
+    }
+
+    XMQNode *sig = xml_node_new_element(dom, "Signature", NULL);
+    XmlNs *ds = xml_ns_declare(sig, "ds", CLI_DSIG_NS);
+    xml_node_set_ns(sig, ds);
+    XMQNode *si = cli_sign_add(dom, sig, "SignedInfo", ds, NULL);
+    cli_sign_add(dom, si, "CanonicalizationMethod", ds, CLI_EXC_C14N);
+    cli_sign_add(dom, si, "SignatureMethod", ds, "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256");
+    XMQNode *ref = cli_sign_add(dom, si, "Reference", ds, NULL);
+    char *uri = (char*)malloc(strlen(id) + 2);
+    uri[0] = '#';
+    strcpy(uri + 1, id);
+    xml_node_set_attr(ref, "URI", NULL, uri);
+    free(uri);
+    XMQNode *transforms = cli_sign_add(dom, ref, "Transforms", ds, NULL);
+    cli_sign_add(dom, transforms, "Transform", ds, "http://www.w3.org/2000/09/xmldsig#enveloped-signature");
+    cli_sign_add(dom, transforms, "Transform", ds, CLI_EXC_C14N);
+    cli_sign_add(dom, ref, "DigestMethod", ds, "http://www.w3.org/2001/04/xmlenc#sha256");
+    XMQNode *dv = cli_sign_add(dom, ref, "DigestValue", ds, NULL);
+    xml_node_append_child(dv, xml_node_new_text(dom, digest));
+    free(digest);
+
+    // Put the signature in the document, so that SignedInfo is canonicalized in its context.
+    if (after) xml_node_add_next_sibling(after, sig);
+    else xml_node_append_child(element, sig);
+
+    c14n = cli_sign_c14n(dom, si, &len);
+    char *value = c14n ? cli_sign_openssl(c14n, len, command->sign_key) : NULL;
+    free(c14n);
+    if (!value)
+    {
+        free(cert);
+        return false;
+    }
+    XMQNode *sv = cli_sign_add(dom, sig, "SignatureValue", ds, NULL);
+    xml_node_append_child(sv, xml_node_new_text(dom, value));
+    free(value);
+
+    if (cert)
+    {
+        XMQNode *ki = cli_sign_add(dom, sig, "KeyInfo", ds, NULL);
+        XMQNode *xd = cli_sign_add(dom, ki, "X509Data", ds, NULL);
+        XMQNode *xc = cli_sign_add(dom, xd, "X509Certificate", ds, NULL);
+        xml_node_append_child(xc, xml_node_new_text(dom, cert));
+        free(cert);
+    }
+    return true;
+}
+
+#undef CLI_DSIG_NS
+#undef CLI_EXC_C14N
+
 /** Nodes collected in reverse document order by select. */
 typedef struct
 {
@@ -5270,6 +5625,8 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
         return;
     case XMQ_CLI_CMD_VALIDATE:
         return;
+    case XMQ_CLI_CMD_SIGN:
+        return;
     case XMQ_CLI_CMD_SELECT:
         return;
     case XMQ_CLI_CMD_SELECT3:
@@ -6082,6 +6439,8 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
         return cmd_transform(c);
     case XMQ_CLI_CMD_VALIDATE:
         return cmd_validate(c);
+    case XMQ_CLI_CMD_SIGN:
+        return cmd_sign(c);
     case XMQ_CLI_CMD_SELECT:
         return cmd_select(c);
     case XMQ_CLI_CMD_SELECT3:

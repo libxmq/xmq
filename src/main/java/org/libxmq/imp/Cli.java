@@ -66,6 +66,7 @@ final class Cli
         int c14n_mode = -1;               // to-xml --c14n: XmlC14n.MODE_*, -1 prints as usual.
         boolean c14n_with_comments;       // to-xml --with-comments
         String c14n_inclusive_prefixes;   // to-xml --inclusive-prefixes=LIST
+        String sign_key, sign_cert, sign_after, sign_id_attr; // sign --key --cert --after --id-attr
         int indent = 4;
         // The coloring, like the C XMQCliCommand use_color, bg_dark_mode, bg_forced
         // and truecolor. Copied from the environment, then changed by --bg=.
@@ -594,6 +595,17 @@ final class Cli
             if (name.equals("with-file")) { c.with_file = 1; return; }
             if (name.equals("with-text-file")) { c.with_file = 2; return; }
         }
+        if (c.name.equals("sign") && value != null)
+        {
+            switch (name)
+            {
+            case "key" -> { c.sign_key = value; return; }
+            case "cert" -> { c.sign_cert = value; return; }
+            case "after" -> { c.sign_after = value; return; }
+            case "id-attr" -> { c.sign_id_attr = value; return; }
+            default -> { }
+            }
+        }
         throw fail("xmq: option \"" + optionString(name, value) + "\" not available for command \"" + c.name + "\"");
     }
 
@@ -934,6 +946,7 @@ final class Cli
             case "quote-c", "unquote-c" -> doc = quote(doc, c);
             case "transform" -> doc = transform(doc, c, source);
             case "validate" -> { if (!validate(doc, c)) throw new Exit(1); }
+            case "sign" -> sign(doc, c);
             case "no-output" -> { }
             case "print" -> { if (output != null) System.out.print(output); }
             case "save-to" -> save(output, c.args.get(0));
@@ -2057,6 +2070,222 @@ final class Cli
         }
         System.out.print(t.out);
         System.out.flush();
+    }
+
+    static final String DSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
+    static final String EXC_C14N = "http://www.w3.org/2001/10/xml-exc-c14n#";
+
+    /** The exclusive canonical xml of the subtree of root, the node set of a same document reference
+        URI="#id" (cli_sign_c14n and cli_sign_in_subtree). */
+    static byte[] signC14n(XmlDocument doc, XmlNode root) throws Exit
+    {
+        org.libxmq.imp.xml.XmlC14n.IsVisibleCallback in_subtree = (node, ns, parent) ->
+        {
+            XmlNode n = ns != null ? parent : node;
+            if (n instanceof XmlAttr a) n = a.element();
+            for (; n != null; n = n.parent())
+            {
+                if (n == root) return true;
+            }
+            return false;
+        };
+        StringBuilder buf = new StringBuilder();
+        StringBuilder errors = new StringBuilder();
+        int ret = org.libxmq.imp.xml.XmlC14n.execute(doc, in_subtree, org.libxmq.imp.xml.XmlC14n.MODE_EXCLUSIVE_1_0, null,
+                                                    false, buf, errors);
+        if (ret < 0)
+        {
+            System.out.flush();
+            System.err.print("xmq: c14n: " + (errors.length() > 0 ? errors : "failed\n"));
+            throw new Exit(1);
+        }
+        return buf.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Run openssl dgst -sha256 -binary [-sign key] on the bytes and return its output in base64
+        (cli_sign_openssl). openssl writes its own messages to stderr. */
+    static String signOpenssl(byte[] data, String key) throws Exit
+    {
+        java.nio.file.Path tmp = null;
+        try
+        {
+            String tmpdir = System.getenv("TMPDIR");
+            tmp = java.nio.file.Files.createTempFile(java.nio.file.Path.of(tmpdir != null && !tmpdir.isEmpty() ? tmpdir : "/tmp"),
+                                                     "xmq_sign_", "");
+            java.nio.file.Files.write(tmp, data);
+            List<String> args = new ArrayList<>(List.of("openssl", "dgst", "-sha256", "-binary"));
+            if (key != null)
+            {
+                args.add("-sign");
+                args.add(key);
+            }
+            args.add(tmp.toString());
+            System.out.flush();
+            Process p;
+            try
+            {
+                p = new ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            }
+            catch (java.io.IOException e)
+            {
+                throw fail("xmq: sign: cannot run openssl");
+            }
+            p.getOutputStream().close();
+            byte[] out = p.getInputStream().readAllBytes();
+            int rc = p.waitFor();
+            if (rc != 0) throw fail("xmq: sign: openssl failed");
+            return java.util.Base64.getEncoder().encodeToString(out);
+        }
+        catch (java.io.IOException e)
+        {
+            throw fail("xmq: sign: cannot write a temporary file");
+        }
+        catch (InterruptedException e)
+        {
+            throw fail("xmq: sign: openssl failed");
+        }
+        finally
+        {
+            if (tmp != null)
+            {
+                try
+                {
+                    java.nio.file.Files.deleteIfExists(tmp);
+                }
+                catch (java.io.IOException e)
+                {
+                    // The temporary file stays.
+                }
+            }
+        }
+    }
+
+    /** The base64 of the first certificate in the pem file (cli_sign_read_cert). */
+    static String signReadCert(String file) throws Exit
+    {
+        String pem;
+        try
+        {
+            pem = new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file)), java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+        catch (java.io.IOException | java.nio.file.InvalidPathException e)
+        {
+            throw fail("xmq: sign: cannot read the certificate " + file);
+        }
+        int begin = pem.indexOf("-----BEGIN CERTIFICATE-----");
+        int end = begin >= 0 ? pem.indexOf("-----END CERTIFICATE-----", begin) : -1;
+        if (begin < 0 || end < 0) throw fail("xmq: sign: there is no certificate in " + file);
+        StringBuilder sb = new StringBuilder();
+        for (int i = begin + "-----BEGIN CERTIFICATE-----".length(); i < end; i++)
+        {
+            char ch = pem.charAt(i);
+            if (!(ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' || ch == 0x0b)) sb.append(ch);
+        }
+        return sb.toString();
+    }
+
+    static XmlElement signAdd(XmlNode parent, String name, XmlNs ds, String algorithm)
+    {
+        XmlElement e = new XmlElement(name);
+        e.setNs(ds);
+        if (algorithm != null) e.setAttribute("Algorithm", algorithm);
+        parent.appendRaw(e);
+        return e;
+    }
+
+    /** The nodes of an xpath, or null if the result is not a node set. */
+    List<XmlNode> signXPath(XmlDocument doc, String xpath) throws Exit
+    {
+        try
+        {
+            Object o = compileXPath(doc, xpath).evaluate(doc, null);
+            if (!(o instanceof List<?> l)) return null;
+            List<XmlNode> nodes = new ArrayList<>();
+            for (Object x : l) nodes.add((XmlNode)x);
+            return nodes;
+        }
+        catch (XPathException e)
+        {
+            throw fail("xmq: bad xpath " + xpath + ": " + e.getMessage());
+        }
+    }
+
+    /** :sign XPATH --key=FILE [--cert=FILE] [--after=XPATH] [--id-attr=NAME], like C cmd_sign. */
+    void sign(XmlDocument doc, Command c) throws Exit
+    {
+        if (c.sign_key == null) throw fail("xmq: sign needs --key=FILE");
+        String xpath = c.args.get(0);
+        List<XmlNode> nodes = signXPath(doc, xpath);
+        int num = nodes == null ? 0 : nodes.size();
+        XmlNode node = num == 1 ? nodes.get(0) : null;
+        if (!(node instanceof XmlElement element))
+        {
+            throw fail("xmq: sign: " + xpath + " must select one element, it selected " + num + " nodes");
+        }
+
+        // The ID attribute gives the reference URI="#value".
+        String id = null;
+        for (String name : c.sign_id_attr != null ? new String[] { c.sign_id_attr } : new String[] { "ID", "Id", "id" })
+        {
+            for (XmlAttr a : element.attributes())
+            {
+                if (a.ns() == null && a.name().equals(name))
+                {
+                    id = a.value();
+                    break;
+                }
+            }
+            if (id != null) break;
+        }
+        if (id == null)
+        {
+            if (c.sign_id_attr != null) throw fail("xmq: sign: the element has no " + c.sign_id_attr + " attribute");
+            throw fail("xmq: sign: the element has no ID, Id or id attribute");
+        }
+
+        XmlNode after = null;
+        if (c.sign_after != null)
+        {
+            List<XmlNode> r = signXPath(doc, c.sign_after);
+            after = r != null && r.size() == 1 ? r.get(0) : null;
+            if (after == null || after.parent() != element)
+            {
+                throw fail("xmq: sign: --after=" + c.sign_after + " must select one child of the signed element");
+            }
+        }
+
+        String cert = c.sign_cert != null ? signReadCert(c.sign_cert) : null;
+
+        // The digest of the element, before the signature is added (the enveloped-signature transform).
+        String digest = signOpenssl(signC14n(doc, element), null);
+
+        XmlElement sig = new XmlElement("Signature");
+        XmlNs ds = sig.declareNs("ds", DSIG_NS);
+        sig.setNs(ds);
+        XmlElement si = signAdd(sig, "SignedInfo", ds, null);
+        signAdd(si, "CanonicalizationMethod", ds, EXC_C14N);
+        signAdd(si, "SignatureMethod", ds, "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256");
+        XmlElement ref = signAdd(si, "Reference", ds, null);
+        ref.setAttribute("URI", "#" + id);
+        XmlElement transforms = signAdd(ref, "Transforms", ds, null);
+        signAdd(transforms, "Transform", ds, "http://www.w3.org/2000/09/xmldsig#enveloped-signature");
+        signAdd(transforms, "Transform", ds, EXC_C14N);
+        signAdd(ref, "DigestMethod", ds, "http://www.w3.org/2001/04/xmlenc#sha256");
+        signAdd(ref, "DigestValue", ds, null).appendRaw(new XmlText(digest));
+
+        // Put the signature in the document, so that SignedInfo is canonicalized in its context.
+        if (after != null) after.addNextSibling(sig);
+        else element.appendRaw(sig);
+
+        String value = signOpenssl(signC14n(doc, si), c.sign_key);
+        signAdd(sig, "SignatureValue", ds, null).appendRaw(new XmlText(value));
+
+        if (cert != null)
+        {
+            XmlElement ki = signAdd(sig, "KeyInfo", ds, null);
+            XmlElement xd = signAdd(ki, "X509Data", ds, null);
+            signAdd(xd, "X509Certificate", ds, null).appendRaw(new XmlText(cert));
+        }
     }
 
     /** The output of to-xml --c14n, like C xmq_print_xml_c14n: the exact canonical bytes. */

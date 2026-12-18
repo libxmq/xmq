@@ -454,6 +454,26 @@ commands {
         option(name=silent help='Print nothing, only set the exit code.')
     }
 
+    command(name=sign category=validate help='Sign the selected element with an xml signature.') {
+        text = '''Sign the element selected by the XPath 1.0 expression with an enveloped xml signature
+                  (XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is # and the value of its
+                  ID, Id or id attribute. The ds:Signature becomes the last child of the element, or
+                  follows the child selected by --after. SAML requires --after: the schema puts the
+                  signature right after saml:Issuer, eg
+                    xmq r.xmq :sign "//*[local-name()='Assertion']" --key=key.pem --cert=cert.pem
+                        --after="//*[local-name()='Assertion']/*[local-name()='Issuer']"
+                  The XPath of the command line knows no prefixes, local-name() selects saml elements.
+                  Runs openssl for the digests and the signature.
+                  The signed xml is printed with :to-xml, also after the xmq is re-indented, eg
+                    xmq login.xmq :sign /app --key=key.pem --cert=cert.pem :to-xmq > signed.xmq
+                    xmq signed.xmq :to-xml > signed.xml
+                  and xmq login.xmq :select /app :to-xml --exclusive shows what is digested.'''
+        argument(name=xpath type=xpath)
+        option(name=key value=FILE help='The private key (pem), required.')
+        option(name=cert value=FILE help='The certificate (pem) to put in KeyInfo.')
+        option(name=after value=XPATH help='Put the signature after this child of the signed element.')
+        option(name=id-attr value=NAME help='The name of the ID attribute, instead of ID, Id or id.')
+    }
     command(name=statistics category=info help='Print statistics of the document.') {
         text = '''Print statistics about the document: the size of the source, the number of elements and
                   text nodes and their sizes.'''

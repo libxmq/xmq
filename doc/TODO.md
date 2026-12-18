@@ -2,6 +2,16 @@
 
 Known bugs, limitations and deferred work, each with a minimal repro.
 
+## :sign does not work on Windows
+
+`:sign` runs `openssl` with fork and execvp, the Windows build prints "xmq: sign is not yet
+implemented on Windows." (C, `cli_sign_openssl` in `src/main/c/xmq-cli.c`); the Java version
+works everywhere, it uses ProcessBuilder.
+
+```sh
+xmq doc.xmq :sign //part --key=key.pem :to-xml
+```
+
 ## The offsets of an ixml xmq:error element
 
 An `xmq:error` from `%error` recovery (D97) does not say where in the source it is, and
