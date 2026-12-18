@@ -3,7 +3,8 @@
 #
 # Compare the C command line (xmq) with the Java command line (xmqj) byte for byte,
 # output, errors and exit code of "to-xml", on every xml file in the repository and in
-# the libxml2 test suite (tests/libxml2), plain and after expand-entities, of "to-html"
+# the libxml2 test suite (tests/libxml2), plain, after expand-entities and as canonical xml
+# ("to-xml --c14n --with-comments", the c14n suite also --exclusive and --c14n11), of "to-html"
 # and "to-xml" on every html file, of "transform" (to-xml and to-html) on the libxslt test suite
 # (tests/libxslt) and of "validate" on the libxml2 schema test suite
 # (tests/libxml2/test/schemas) and the tests/xsd_*.test cases.
@@ -59,6 +60,12 @@ one()
     to=$1
     f=$2
     shift 2
+    # The canonical xml cases, a single word so that xargs keeps them together.
+    case "$to" in
+    :to-xml-c14n) to=":to-xml --c14n --with-comments" ;;
+    :to-xml-exc-c14n) to=":to-xml --exclusive" ;;
+    :to-xml-c14n11) to=":to-xml --c14n11" ;;
+    esac
     k=$(echo "$to $f $*" | md5sum | cut -c1-12)
     (cd "$OUT"; with_timeout 60 "$X" "$f" "$@" $to > "$OUT/$k.c" 2>&1; echo "rc=$?" >> "$OUT/$k.c")
     (cd "$OUT"; with_timeout 120 "$J" "$f" "$@" $to > "$OUT/$k.j" 2>&1; echo "rc=$?" >> "$OUT/$k.j")
@@ -79,10 +86,14 @@ touch "$OUT/differ.txt"
     grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | sed 's/^/:to-xml /;s/$/ :expand-entities/'
     sed 's/^/:to-html /' "$HTML_FILES"
     sed 's/^/:to-xml /' "$HTML_FILES"
+    sed 's/^/:to-xml-c14n /' "$FILES"
+    grep "/tests/libxml2/test/c14n/" "$FILES" | sed 's/^/:to-xml-exc-c14n /'
+    grep "/tests/libxml2/test/c14n/" "$FILES" | sed 's/^/:to-xml-c14n11 /'
 } | xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _
 
 NH=$(( $(wc -l < "$HTML_FILES") ))
-N=$(( $(wc -l < "$FILES") + $(grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | wc -l) + 2 * NH ))
+NC=$(( $(grep -c "/tests/libxml2/test/c14n/" "$FILES") ))
+N=$(( 2 * $(wc -l < "$FILES") + $(grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | wc -l) + 2 * NH + 2 * NC ))
 
 # transform: every stylesheet name.xsl with an input name.xml of the libxslt test suite
 # and of tests/xml_diff/xslt, run from inside (a copy of) its directory like libxslt's

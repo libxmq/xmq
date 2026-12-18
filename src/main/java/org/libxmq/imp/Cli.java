@@ -63,6 +63,9 @@ final class Cli
         // Output settings of to/render commands.
         boolean compact, escape_tabs, escape_newlines, escape_non7bit, prefer_double_quotes, no_final_nl;
         boolean add_decl, render_raw, add_nl;
+        int c14n_mode = -1;               // to-xml --c14n: XmlC14n.MODE_*, -1 prints as usual.
+        boolean c14n_with_comments;       // to-xml --with-comments
+        String c14n_inclusive_prefixes;   // to-xml --inclusive-prefixes=LIST
         int indent = 4;
         // The coloring, like the C XMQCliCommand use_color, bg_dark_mode, bg_forced
         // and truecolor. Copied from the environment, then changed by --bg=.
@@ -487,6 +490,27 @@ final class Cli
             return;
         }
         if (c.name.equals("to-xml") && name.equals("add-decl") && value == null) { c.add_decl = true; return; }
+        if (c.name.equals("to-xml") && value == null)
+        {
+            switch (name)
+            {
+            case "c14n" -> { if (c.c14n_mode < 0) c.c14n_mode = org.libxmq.imp.xml.XmlC14n.MODE_1_0; return; }
+            case "exclusive" -> { c.c14n_mode = org.libxmq.imp.xml.XmlC14n.MODE_EXCLUSIVE_1_0; return; }
+            case "c14n11" -> { c.c14n_mode = org.libxmq.imp.xml.XmlC14n.MODE_1_1; return; }
+            case "with-comments" ->
+            {
+                if (c.c14n_mode < 0) c.c14n_mode = org.libxmq.imp.xml.XmlC14n.MODE_1_0;
+                c.c14n_with_comments = true;
+                return;
+            }
+            default -> { }
+            }
+        }
+        if (c.name.equals("to-xml") && name.equals("inclusive-prefixes") && value != null)
+        {
+            c.c14n_inclusive_prefixes = value;
+            return;
+        }
         if (render)
         {
             if (name.equals("nostyle") && value == null) { c.render_raw = true; return; }
@@ -920,7 +944,14 @@ final class Cli
                     tokenize(content, source, c);
                     return;
                 }
-                output = to(doc, c);
+                if (c.name.equals("to-xml") && c.c14n_mode >= 0)
+                {
+                    output = toCanonical(doc, c, content, source);
+                }
+                else
+                {
+                    output = to(doc, c);
+                }
             }
             }
             // A command that makes a new document changes the named document, as in C where
@@ -2026,6 +2057,24 @@ final class Cli
         }
         System.out.print(t.out);
         System.out.flush();
+    }
+
+    /** The output of to-xml --c14n, like C xmq_print_xml_c14n: the exact canonical bytes. */
+    String toCanonical(XmlDocument doc, Command c, String content, String source) throws Exit
+    {
+        XmlTrim.fixupHtmlBeforeWriteout(doc);
+        long size = content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        try
+        {
+            return org.libxmq.imp.xml.XmlC14n.printCanonical(doc, c.c14n_mode, c.c14n_with_comments,
+                                                            c.c14n_inclusive_prefixes, source, size);
+        }
+        catch (org.libxmq.imp.xml.XmlParseException e)
+        {
+            System.out.flush();
+            System.err.print(e.getMessage());
+            throw new Exit(1);
+        }
     }
 
     // The output of a to/render command.

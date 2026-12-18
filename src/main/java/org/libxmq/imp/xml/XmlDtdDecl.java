@@ -33,6 +33,7 @@ public class XmlDtdDecl extends XmlNode
 {
     final XMQNodeType type_;
     final String text_;
+    String default_value_;
 
     /**
      * Create a declaration.
@@ -60,5 +61,23 @@ public class XmlDtdDecl extends XmlNode
     public String text()
     {
         return text_;
+    }
+
+    /**
+     * Returns the default value of an attribute declaration (xml_decl_default_value).
+     * @return The normalized default value, or null.
+     */
+    public String defaultValue()
+    {
+        return default_value_;
+    }
+
+    /**
+     * Set the default value of an attribute declaration.
+     * @param value The normalized default value, or null.
+     */
+    public void setDefaultValue(String value)
+    {
+        default_value_ = value;
     }
 }

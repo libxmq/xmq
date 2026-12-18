@@ -2362,7 +2362,9 @@ public final class XmlParser
             }
             if (!dup)
             {
-                dtd.addDecl(new XmlDtdDecl(XMQNodeType.ATTRIBUTE_DECL, attr, decl.toString()));
+                XmlDtdDecl ad = new XmlDtdDecl(XMQNodeType.ATTRIBUTE_DECL, attr, decl.toString());
+                ad.setDefaultValue(default_value);
+                dtd.addDecl(ad);
                 if (default_value != null)
                 {
                     List<String[]> l = att_defaults_.computeIfAbsent(elem, k -> new ArrayList<>());

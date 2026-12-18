@@ -864,7 +864,9 @@ public final class XmlDomApi
         case ELEMENT_DECL, ATTRIBUTE_DECL, NOTATION_DECL, PE_REF ->
         {
             XmlDtdDecl from = (XmlDtdDecl)node;
-            n = new XmlDtdDecl(from.type(), from.name_, from.text());
+            XmlDtdDecl to = new XmlDtdDecl(from.type(), from.name_, from.text());
+            to.setDefaultValue(from.defaultValue());
+            n = to;
         }
         case NAMESPACE ->
         {

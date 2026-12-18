@@ -29,6 +29,7 @@ public class TestInternals
         test_deep_dom();
         test_doc_edit();
         test_xpath31_values();
+        test_xml_c14n();
         if (!all_ok_) System.exit(1);
     }
 
@@ -45,6 +46,124 @@ public class TestInternals
         catch (java.io.IOException e)
         {
             expect(e.toString(), "", "reading tests/xpath31_values.txt");
+        }
+    }
+
+    /** Parses as xmlReadFile(XML_PARSE_DTDATTR | XML_PARSE_NOENT): default attributes and expanded entities. */
+    private static org.libxmq.imp.xml.XmlDocument c14nParse(java.nio.file.Path path) throws Exception
+    {
+        byte[] content = java.nio.file.Files.readAllBytes(path);
+        org.libxmq.imp.xml.XmlDocument doc = org.libxmq.imp.xml.XmlParser.parse(content, path.toString(),
+                                                                                org.libxmq.imp.xml.XmlParser.DTDATTR, m -> { });
+        org.libxmq.imp.xml.XmlEntityExpander.expand(doc, null, content.length, 0, path.toString());
+        return doc;
+    }
+
+    /** load_xpath_expr: the content of the XPath element, its namespace declarations are the prefixes. */
+    private static java.util.List<org.libxmq.imp.xml.XmlNode> c14nLoadXPath(org.libxmq.imp.xml.XmlDocument doc,
+                                                                           java.nio.file.Path path) throws Exception
+    {
+        org.libxmq.imp.xml.XmlDocument xdoc = c14nParse(path);
+        org.libxmq.imp.xml.XmlNode node = xdoc.firstChild();
+        while (node != null && !(node instanceof org.libxmq.imp.xml.XmlElement && node.name().equals("XPath"))) node = node.next();
+        if (node == null) throw new Exception("XPath element expected");
+        java.util.Map<String, String> nss = new java.util.HashMap<>();
+        for (org.libxmq.imp.xml.XmlNs ns : ((org.libxmq.imp.xml.XmlElement)node).nsDefs()) nss.put(ns.prefix(), ns.uri());
+        org.libxmq.imp.xml.XPath xp = org.libxmq.imp.xml.XPath.compile(node.textContent());
+        Object o = xp.evaluate(doc, nss);
+        if (!(o instanceof java.util.List<?> l)) throw new Exception("not a node set");
+        java.util.List<org.libxmq.imp.xml.XmlNode> nodes = new java.util.ArrayList<>();
+        for (Object x : l) nodes.add((org.libxmq.imp.xml.XmlNode)x);
+        return nodes;
+    }
+
+    /** parse_list: strip surrounding single quotes, split on commas. */
+    private static String[] c14nParseList(String str)
+    {
+        while (str.endsWith("\n") || str.endsWith("\r")) str = str.substring(0, str.length() - 1);
+        if (str.length() >= 2 && str.startsWith("'") && str.endsWith("'")) str = str.substring(1, str.length() - 1);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int i = 0;
+        while (i < str.length())
+        {
+            int j = str.indexOf(',', i);
+            if (j < 0) j = str.length();
+            out.add(str.substring(i, j));
+            i = j + 1;
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** The canonical xml suite of libxml2 (tests/libxml2/test/c14n), as the C test_xml_c14n. */
+    private static void test_xml_c14n()
+    {
+        String dir = "tests/libxml2";
+        String[] subdirs = { "with-comments", "without-comments", "exc-without-comments", "1-1-without-comments" };
+        boolean[] comments = { true, false, false, false };
+        int[] modes = { org.libxmq.imp.xml.XmlC14n.MODE_1_0, org.libxmq.imp.xml.XmlC14n.MODE_1_0,
+                        org.libxmq.imp.xml.XmlC14n.MODE_EXCLUSIVE_1_0, org.libxmq.imp.xml.XmlC14n.MODE_1_1 };
+        // The parser never loads external entities (example-5 includes world.txt) and rejects
+        // entity references in namespace uris (the xmlns:dsig="&dsig;" of test-1.xpath).
+        java.util.Set<String> skipped_cases = java.util.Set.of("with-comments/example-5", "without-comments/example-5",
+                                                               "1-1-without-comments/example-5", "without-comments/test-1");
+        int total = 0, failed = 0, skipped = 0;
+        for (int s = 0; s < subdirs.length; s++)
+        {
+            java.nio.file.Path d = java.nio.file.Path.of(dir, "test", "c14n", subdirs[s]);
+            String[] names = d.toFile().list((f, n) -> n.endsWith(".xml"));
+            if (names == null)
+            {
+                expect("missing", "", "test_xml_c14n " + d);
+                return;
+            }
+            java.util.Arrays.sort(names);
+            for (String file : names)
+            {
+                String base = file.substring(0, file.length() - 4);
+                String name = subdirs[s] + "/" + base;
+                total++;
+                if (skipped_cases.contains(name))
+                {
+                    skipped++;
+                    continue;
+                }
+                try
+                {
+                    org.libxmq.imp.xml.XmlDocument doc = c14nParse(d.resolve(file));
+                    java.nio.file.Path xpath = d.resolve(base + ".xpath");
+                    java.nio.file.Path ns = d.resolve(base + ".ns");
+                    java.util.List<org.libxmq.imp.xml.XmlNode> nodes = xpath.toFile().exists() ? c14nLoadXPath(doc, xpath) : null;
+                    String[] inclusive = ns.toFile().exists() ? c14nParseList(java.nio.file.Files.readString(ns)) : null;
+                    StringBuilder errors = new StringBuilder();
+                    String out = org.libxmq.imp.xml.XmlC14n.docDumpMemory(doc, nodes, modes[s], inclusive, comments[s], errors);
+                    if (out == null)
+                    {
+                        System.out.println("ERROR: test_xml_c14n " + name + " failed to canonicalize: " + errors);
+                        failed++;
+                        continue;
+                    }
+                    // A missing result file means an empty result (runtest.c compareFileMem).
+                    java.nio.file.Path result = java.nio.file.Path.of(dir, "result", "c14n", subdirs[s], base);
+                    byte[] expected = result.toFile().exists() ? java.nio.file.Files.readAllBytes(result) : new byte[0];
+                    if (!java.util.Arrays.equals(expected, out.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                    {
+                        System.out.println("ERROR: test_xml_c14n " + name + " result mismatch\nGOT:\n" + out + "\nEXPECTED:\n"
+                                           + new String(expected, java.nio.charset.StandardCharsets.UTF_8));
+                        failed++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    System.out.println("ERROR: test_xml_c14n " + name + " " + e);
+                    failed++;
+                }
+            }
+        }
+        if (failed != 0 || total != 76 || skipped != 4)
+        {
+            all_ok_ = false;
+            System.out.println("ERROR: test_xml_c14n " + failed + " of " + total + " failed, " + skipped
+                               + " skipped (expected 76 cases, 4 skipped)");
         }
     }
 
