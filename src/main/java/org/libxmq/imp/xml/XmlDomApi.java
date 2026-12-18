@@ -881,7 +881,10 @@ public final class XmlDomApi
             for (XmlNode c = node.children_; c != null; c = c.next_)
             {
                 XmlNode nc = copyInternal(dom, c, true, map);
-                n.appendRaw(nc);
+                // The declarations of a dtd copy are registered, so that its entities are found.
+                if (n instanceof XmlDtd td && nc instanceof XmlEntityDecl ed) td.addEntity(ed);
+                else if (n instanceof XmlDtd td && nc instanceof XmlDtdDecl dd) td.addDecl(dd);
+                else n.appendRaw(nc);
             }
         }
         return n;
