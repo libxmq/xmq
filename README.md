@@ -467,11 +467,13 @@ npm install build/libxmq_lite/libxmq-lite-*.tgz
 
 To a filc binary to detect and prevent memory errors from GNU/Linux AMD64:
 ```
-# Install /opt/filc check https://fil-c.org/
-export PATH=/opt/filc/bin:$PATH
-CC=filcc ./configure --host=x86_64-pc-linux-gnu
+# Install /opt/fil check https://fil-c.org/
+export PATH=/opt/fil/bin:$PATH
+CC=filcc ./configure
 make
 ```
+The filc build gets its own build dir `build/x86_64-filc-linux-gnu/` next to the gcc
+build, so `make` and `make test` build and test both; `make release filc` builds only it.
 
 ## How to install the gnulinux binary executable
 

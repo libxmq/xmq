@@ -766,3 +766,9 @@ the history of run times (for the expected end time) in `build/i/settings.xmq` a
 `#i:<menu>[/<group>][:<target>] [VAR=default] Explanation.` right before a rule puts the target in the Build or
 Test menu of xmq-i, the explanation in its Info window; `#i:groups test ...` orders the groups. `build/xmq-i
 --list` prints the menus and fails on a marker that is not right before a rule.
+
+## D151 2026-12-18 filc gets its own build dir; make i switches hosts off and on
+
+`CC=filcc ./configure` builds in `build/<cpu>-filc-<os>/` (host word `filc`) next to the gcc build. The Configure
+menu of `make i` finds the compilers, configures hosts and keeps `build/default` at the native build; Off renames
+`spec.mk` to `spec.mk.off`, the build dir is never deleted.

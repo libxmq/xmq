@@ -24,6 +24,12 @@ AC_CANONICAL_HOST
 SRC_ROOT="$(pwd -L)"
 
 CONF_NAME="${host_cpu}-${host_vendor}-${host_os}"
+# A filc build (CC=filcc ./configure) gets its own build dir next to the gcc build of the same host,
+# eg build/x86_64-filc-linux-gnu, so that both are built and tested.
+FILC=no
+case "$(basename "${CC%% *}")" in
+    filcc) CONF_NAME="${host_cpu}-filc-${host_os}"; FILC=yes ;;
+esac
 BUILD_ROOT="$SRC_ROOT/build"
 OUTPUT_ROOT="$SRC_ROOT/build/${CONF_NAME}"
 
@@ -91,6 +97,10 @@ else
        CFLAGS_EXTRAS=""
        CXXFLAGS_EXTRAS=""
    fi
+fi
+
+if test "$FILC" = "yes"; then
+   CONF_MNEMONIC="filc"
 fi
 
 PKG_CONFIG="$(which pkg-config)"

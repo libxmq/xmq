@@ -69,7 +69,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 
 - `make` (and `make xmq`, `make libxmq`) builds every configured host. Pick
   one with a host word: `make release linux64`, `make release arm32` or
-  `make release winapi64` (there is none for aarch64).
+  `make release winapi64` or `make release filc` (there is none for aarch64).
 - `make test` runs the tests for every configured host except the windows
   builds. The arm binaries run on an x86_64 machine through qemu (below).
   The libxml2, libxslt and fuzz regression suites are native ASan builds
@@ -77,6 +77,21 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 - `make install` installs `build/default`, ie the host configured last, eg
   into a staging directory with `make install DESTDIR=/tmp/pi`. Run
   `./configure` again without `--host` to point it back to the native build.
+
+`make i` has a Configure menu that finds the compilers below (and filc), shows which
+hosts are configured, configures new ones, and switches a host off (its `spec.mk` is
+renamed to `spec.mk.off`, so make skips it) and on again. It keeps `build/default` at
+the native build.
+
+### Fil-C
+
+A build with filc (`/opt/fil/bin/filcc`, see https://fil-c.org/) gets its own build dir,
+`build/x86_64-filc-linux-gnu/`, next to the gcc build of the same machine:
+
+```sh
+CC=/opt/fil/bin/filcc ./configure
+make release filc
+```
 
 The cross compilers and qemu on Debian or Ubuntu (x86_64):
 
