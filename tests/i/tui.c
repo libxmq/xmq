@@ -313,6 +313,9 @@ void tui_flush(void)
     free(buf);
 }
 
+// A byte read after an Esc that did not start an escape sequence, returned by the next tui_key.
+static int pending_ = -1;
+
 static int read_byte(int timeout_ms)
 {
     struct pollfd p = { 0, POLLIN, 0 };
@@ -330,6 +333,14 @@ int tui_key(int timeout_ms)
         resized_ = 0;
         resize_buffers();
         return TUI_KEY_RESIZE;
+    }
+    if (pending_ >= 0)
+    {
+        int c = pending_;
+        pending_ = -1;
+        if (c == '\r' || c == '\n') return TUI_KEY_ENTER;
+        if (c == 8 || c == 127) return TUI_KEY_BACKSPACE;
+        return c;
     }
     struct pollfd p = { 0, POLLIN, 0 };
     int r = poll(&p, 1, timeout_ms);
@@ -362,7 +373,12 @@ int tui_key(int timeout_ms)
         default: return TUI_KEY_NONE;
         }
     }
-    if (c2 != '[') return TUI_KEY_ESC;
+    if (c2 != '[')
+    {
+        // Esc followed by an ordinary key: both are keys.
+        pending_ = c2;
+        return TUI_KEY_ESC;
+    }
     char params[16];
     int n = 0, fin = -1;
     while (n < (int)sizeof(params) - 1)

@@ -1,7 +1,8 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
-/* xmq-i, the test UI started by make i: a main menu that runs the make targets of the build, captured in a
-   window with the elapsed time and the last lines of the output. The full output is saved in build/i/logs/,
+/* xmq-i, the test UI started by make i: a main menu (Build, Test, Settings, Quit) whose submenus run the make
+   targets of the builds and the tests, captured in a window with the elapsed time and the last lines of the
+   output. The number of cores is given to make as -jN and JOBS=N. The full output is saved in build/i/logs/,
    the settings (the number of cores given to make -j, default all) in build/i/settings.xmq. */
 
 #define _DEFAULT_SOURCE
@@ -22,29 +23,290 @@
 #define SETTINGS_FILE "build/i/settings.xmq"
 #define LOG_DIR "build/i/logs"
 
+typedef struct Menu Menu;
+
+typedef enum
+{
+    ACT_NONE,     // A separator.
+    ACT_RUN,      // Run the make target.
+    ACT_MENU,     // Open the submenu.
+    ACT_SETTINGS,
+    ACT_QUIT
+} Action;
+
 typedef struct
 {
     const char *label;  // The text in the menu, the character between ~ is the hotkey.
-    const char *target; // The make target, NULL for a separator or an action.
+    Action action;
+    const char *target; // The make target of ACT_RUN.
     const char *help;   // Shown in the status line.
+    const char *ask;    // A make variable the user is asked for, with its default, eg "WITHOUT=IXML JSON".
+    Menu *sub;          // The submenu of ACT_MENU.
 } MenuItem;
 
-static const MenuItem build_menu_[] =
+struct Menu
 {
-    { "Build ~a~ll", "all", "release, dist, xmqj, xmq_node_package, libxmq_wasm and libxmq_lite_package (needs emcc, npm, maven)" },
-    { "Build ~r~elease", "release", "The release xmq, libxmq.a and libxmq.so for every configured host" },
-    { "Build ~x~mq", "xmq", "Only the release command line xmq" },
-    { "Build ~l~ibxmq", "libxmq", "Only the release library libxmq.a and libxmq.so" },
-    { "Build ~d~ebug", "debug", "The debug build" },
-    { "Build a~s~an", "asan", "The build with AddressSanitizer" },
-    { "Build dis~t~", "dist", "Regenerate the amalgamation dist/xmq.c and dist/xmq.h, build the dist examples" },
-    { "Build xmq~j~", "xmqj", "The Java command line build/xmqj" },
-    { "~G~enerate parsers", "generate_parsers", "Regenerate the committed parsers and command tables" },
-    { NULL, NULL, NULL },
-    { "S~e~ttings...", NULL, "The number of cores given to make -j" },
-    { "~Q~uit", NULL, "Leave xmq-i" },
+    const char *title;
+    const MenuItem *items;
+    int num;
+    int sel, top;    // The selected item and the first visible one.
+    int x, y, w, h;  // Placed when it is opened.
 };
-#define NUM_ITEMS ((int)(sizeof(build_menu_) / sizeof(build_menu_[0])))
+
+#define SEP { NULL, ACT_NONE, NULL, NULL, NULL, NULL }
+#define NUM(a) ((int)(sizeof(a) / sizeof(a[0])))
+
+// The Build and Test menus are read from the Makefile: a line
+//     #i:<menu>[/<group>][:<target>] [VAR=default] Explanation.
+// right before a rule puts its first target (or the named one) in the menu. VAR=default is a make variable the
+// user is asked for, eg [WITHOUT=IXML JSON] for test_without. A line
+//     #i:groups <menu> <group> <group>...
+// gives the order of the groups of a menu, separated by a line with the group name. Within a group the
+// targets come in Makefile order; groups that are not listed come last.
+static Menu build_menu_ = { "Build", NULL, 0, 0, 0, 0, 0, 0, 0 };
+static Menu test_menu_ = { "Test", NULL, 0, 0, 0, 0, 0, 0, 0 };
+
+typedef struct
+{
+    char *menu, *group, *target, *ask, *help;
+    int line;
+} Marker;
+
+#define MAX_MARKERS 256
+#define MAX_GROUPS 32
+
+typedef struct
+{
+    Menu *menu;
+    const char *name;
+    Marker markers[MAX_MARKERS];
+    int num;
+    char *groups[MAX_GROUPS]; // From #i:groups.
+    int num_groups;
+} MenuSource;
+
+static MenuSource sources_[2] = { { &build_menu_, "build", { { 0 } }, 0, { 0 }, 0 }, { &test_menu_, "test", { { 0 } }, 0, { 0 }, 0 } };
+
+static MenuSource *source_of(const char *menu)
+{
+    for (int i = 0; i < 2; i++)
+    {
+        if (!strcmp(sources_[i].name, menu)) return &sources_[i];
+    }
+    return NULL;
+}
+
+static void menu_append(Menu *m, MenuItem item)
+{
+    MenuItem *items = (MenuItem*)realloc((void*)m->items, (size_t)(m->num + 1) * sizeof(MenuItem));
+    items[m->num] = item;
+    m->items = items;
+    m->num++;
+}
+
+static void menu_add_marker(Menu *m, const Marker *mk)
+{
+    MenuItem it = { mk->target, ACT_RUN, mk->target, mk->help, mk->ask, NULL };
+    // A target that asks for a variable opens a dialog, which the label shows with ...
+    if (mk->ask)
+    {
+        char *label = (char*)malloc(strlen(mk->target) + 4);
+        sprintf(label, "%s...", mk->target);
+        it.label = label;
+    }
+    menu_append(m, it);
+}
+
+/** Put the collected targets of a menu in their groups, a separator with the group name between groups. */
+static void build_menu(MenuSource *src)
+{
+    const char *order[MAX_GROUPS + MAX_MARKERS];
+    int num = 0;
+    for (int i = 0; i < src->num_groups; i++) order[num++] = src->groups[i];
+    for (int i = 0; i < src->num; i++)
+    {
+        const char *g = src->markers[i].group;
+        bool seen = false;
+        for (int j = 0; j < num && !seen; j++) seen = !strcmp(order[j], g);
+        if (!seen) order[num++] = g;
+    }
+    for (int j = 0; j < num; j++)
+    {
+        bool first = true;
+        for (int i = 0; i < src->num; i++)
+        {
+            if (strcmp(src->markers[i].group, order[j])) continue;
+            if (first && src->menu->num > 0)
+            {
+                MenuItem sep = { NULL, ACT_NONE, NULL, order[j], NULL, NULL };
+                menu_append(src->menu, sep);
+            }
+            first = false;
+            menu_add_marker(src->menu, &src->markers[i]);
+        }
+    }
+}
+
+/** The first word of a rule line, NULL if the line is not a rule (a recipe, variable, directive or comment). */
+static char *rule_target(const char *line)
+{
+    if (!*line || *line == '\t' || *line == '#' || *line == ' ' || *line == '.') return NULL;
+    const char *colon = strchr(line, ':');
+    const char *eq = strchr(line, '=');
+    if (!colon || colon[1] == '=' || (eq && eq < colon)) return NULL;
+    size_t n = strcspn(line, " :");
+    char *t = strndup(line, n);
+    if (strchr(t, '$'))
+    {
+        free(t);
+        return NULL;
+    }
+    return t;
+}
+
+static void free_marker(Marker *m)
+{
+    free(m->menu);
+    free(m->group);
+    free(m->target);
+    free(m->ask);
+    free(m->help);
+}
+
+/** Read the #i: markers of the Makefile into the menus. Problems (a marker not right before a rule, an
+    unknown menu) are printed to f, the number of problems is returned. */
+static int load_menus(FILE *f)
+{
+    FILE *mk = fopen("Makefile", "r");
+    if (!mk)
+    {
+        fprintf(f, "Cannot read the Makefile\n");
+        return 1;
+    }
+    Marker pending[8];
+    int num_pending = 0, problems = 0, lineno = 0;
+    char line[4096];
+    while (fgets(line, sizeof(line), mk))
+    {
+        lineno++;
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "#i:groups ", 10))
+        {
+            char *save = NULL;
+            char *menu = strtok_r(line + 10, " ", &save);
+            MenuSource *src = menu ? source_of(menu) : NULL;
+            if (!src)
+            {
+                fprintf(f, "Makefile:%d: unknown menu %s, expected build or test\n", lineno, menu ? menu : "");
+                problems++;
+                continue;
+            }
+            for (char *g = strtok_r(NULL, " ", &save); g && src->num_groups < MAX_GROUPS; g = strtok_r(NULL, " ", &save))
+            {
+                src->groups[src->num_groups++] = strdup(g);
+            }
+            continue;
+        }
+        if (!strncmp(line, "#i:", 3))
+        {
+            Marker m;
+            memset(&m, 0, sizeof(m));
+            m.line = lineno;
+            const char *p = line + 3;
+            size_t n = strcspn(p, " :/");
+            m.menu = strndup(p, n);
+            p += n;
+            if (*p == '/')
+            {
+                p++;
+                n = strcspn(p, " :");
+                m.group = strndup(p, n);
+                p += n;
+            }
+            else m.group = strdup("");
+            if (*p == ':')
+            {
+                p++;
+                n = strcspn(p, " ");
+                m.target = strndup(p, n);
+                p += n;
+            }
+            while (*p == ' ') p++;
+            if (*p == '[')
+            {
+                const char *end = strchr(p, ']');
+                if (end && memchr(p, '=', (size_t)(end - p)))
+                {
+                    m.ask = strndup(p + 1, (size_t)(end - p - 1));
+                    p = end + 1;
+                    while (*p == ' ') p++;
+                }
+            }
+            m.help = strdup(p);
+            if (num_pending < 8) pending[num_pending++] = m;
+            else free_marker(&m);
+            continue;
+        }
+        if (num_pending == 0) continue;
+        char *target = rule_target(line);
+        for (int i = 0; i < num_pending; i++)
+        {
+            Marker *m = &pending[i];
+            MenuSource *src = source_of(m->menu);
+            if (!target)
+            {
+                fprintf(f, "Makefile:%d: #i: marker not right before a rule\n", m->line);
+                problems++;
+            }
+            else if (!src)
+            {
+                fprintf(f, "Makefile:%d: unknown menu %s, expected build or test\n", m->line, m->menu);
+                problems++;
+            }
+            else if (src->num < MAX_MARKERS)
+            {
+                if (!m->target) m->target = strdup(target);
+                src->markers[src->num++] = *m;
+                continue;
+            }
+            free_marker(m);
+        }
+        free(target);
+        num_pending = 0;
+    }
+    fclose(mk);
+    for (int i = 0; i < 2; i++)
+    {
+        MenuSource *src = &sources_[i];
+        for (int g = 0; g < src->num_groups; g++)
+        {
+            bool used = false;
+            for (int k = 0; k < src->num && !used; k++) used = !strcmp(src->markers[k].group, src->groups[g]);
+            if (!used)
+            {
+                fprintf(f, "Makefile: #i:groups %s lists %s, which no target uses\n", src->name, src->groups[g]);
+                problems++;
+            }
+        }
+        build_menu(src);
+    }
+    return problems;
+}
+
+static const MenuItem main_items_[] =
+{
+    { "~B~uild", ACT_MENU, NULL, "Build all or parts of xmq", NULL, &build_menu_ },
+    { "~T~est", ACT_MENU, NULL, "Run the tests", NULL, &test_menu_ },
+    SEP,
+    { "~S~ettings...", ACT_SETTINGS, NULL, "The number of cores given to make -j and JOBS", NULL, NULL },
+    { "~Q~uit", ACT_QUIT, NULL, "Leave xmq-i", NULL, NULL },
+};
+
+static Menu main_menu_ = { "Main menu", main_items_, NUM(main_items_), 0, 0, 0, 0, 0, 0 };
+
+// The open menus, the main menu first.
+static Menu *stack_[8];
+static int depth_ = 0;
 
 static int cores_ = 0;     // From the settings, 0 means all.
 static int all_cores_ = 1; // The number of online processors.
@@ -134,6 +396,8 @@ static double now_seconds(void)
     return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
+static void draw_scene(const char *status);
+
 // Settings dialog ///////////////////////////////////////////////////////////////////////
 
 static void settings_dialog(void)
@@ -142,7 +406,7 @@ static void settings_dialog(void)
     int focus = 0; // 0 the cores field, 1 OK, 2 Cancel.
     for (;;)
     {
-        draw_desktop("Left/Right or digits change the cores, A uses all, Tab moves, Enter accepts, Esc cancels");
+        draw_scene("Left/Right or digits change the cores, A uses all, Tab moves, Enter accepts, Esc cancels");
         int w = 48, h = 11;
         int x = (tui_width() - w) / 2, y = (tui_height() - h) / 2;
         tui_window(x, y, w, h, "Settings", TUI_BLACK, TUI_LIGHTGRAY);
@@ -255,6 +519,25 @@ static void output_free(Output *o)
     memset(o, 0, sizeof(*o));
 }
 
+static bool starts_with(const char *s, const char *prefix)
+{
+    return !strncmp(s, prefix, strlen(prefix));
+}
+
+/** The color of an output line, from its form, not from a word anywhere in it: test names like
+    error_001_... or ..._error appear in lines that start with OK. */
+static int line_color(const char *s)
+{
+    if (starts_with(s, "OK")) return TUI_LIGHTGREEN;
+    if (starts_with(s, "ERR") || starts_with(s, "FAIL") || starts_with(s, "[ERROR]")) return TUI_LIGHTRED;
+    // make: *** [Makefile:4: xmq] Error 1 (Fel 1 in Swedish), also make[2]: ***
+    if (starts_with(s, "make") && strstr(s, ": ***")) return TUI_LIGHTRED;
+    if (strstr(s, ": error:") || strstr(s, ": fatal error:") || strstr(s, "runtime error:") ||
+        strstr(s, "ERROR: AddressSanitizer") || strstr(s, "ERROR: LeakSanitizer")) return TUI_LIGHTRED;
+    if (strstr(s, ": warning:") || starts_with(s, "[WARNING]")) return TUI_YELLOW;
+    return TUI_LIGHTGRAY;
+}
+
 /** Ask a yes/no question in a small dialog. */
 static bool confirm(const char *title, const char *question)
 {
@@ -280,19 +563,20 @@ static bool confirm(const char *title, const char *question)
     }
 }
 
-static void run_target(const MenuItem *item)
+static void run_target(const char *target, const char *extra)
 {
-    char jobs[32];
+    char jobs[32], jobs_var[32];
     snprintf(jobs, sizeof(jobs), "-j%d", used_cores());
+    snprintf(jobs_var, sizeof(jobs_var), "JOBS=%d", used_cores());
     mkdirs(LOG_DIR);
     char log_path[512];
     time_t t0 = time(NULL);
     struct tm tm;
     localtime_r(&t0, &tm);
     snprintf(log_path, sizeof(log_path), LOG_DIR "/%04d%02d%02d-%02d%02d%02d-%s.log", tm.tm_year + 1900, tm.tm_mon + 1,
-             tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, item->target);
+             tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, target);
     FILE *log = fopen(log_path, "w");
-    if (log) fprintf(log, "make %s %s\n", jobs, item->target);
+    if (log) fprintf(log, "make %s %s %s%s%s\n", jobs, jobs_var, target, extra ? " " : "", extra ? extra : "");
 
     int fds[2];
     if (pipe(fds) != 0) return;
@@ -307,7 +591,8 @@ static void run_target(const MenuItem *item)
         dup2(fds[1], 2);
         close(fds[0]);
         close(fds[1]);
-        execlp("make", "make", "--no-print-directory", jobs, item->target, (char*)NULL);
+        if (extra) execlp("make", "make", "--no-print-directory", jobs, jobs_var, target, extra, (char*)NULL);
+        else execlp("make", "make", "--no-print-directory", jobs, jobs_var, target, (char*)NULL);
         fprintf(stderr, "xmq-i: cannot run make: %s\n", strerror(errno));
         _exit(127);
     }
@@ -357,7 +642,7 @@ static void run_target(const MenuItem *item)
         if (h < 10) h = tui_height() - 2;
         int x = (tui_width() - w) / 2, y = 2;
         char title[128];
-        snprintf(title, sizeof(title), "make %s %s", jobs, item->target);
+        snprintf(title, sizeof(title), "make %s %s%s%s", jobs, target, extra ? " " : "", extra ? extra : "");
         int wbg = running ? TUI_BLUE : ok ? TUI_BLUE : TUI_RED;
         tui_window(x, y, w, h, title, TUI_WHITE, wbg);
 
@@ -384,10 +669,7 @@ static void run_target(const MenuItem *item)
         for (int r = 0; r < rows; r++)
         {
             const char *s = output_line(&out, top + r);
-            int fg = TUI_LIGHTGRAY;
-            if (strstr(s, "rror") || !strncmp(s, "ERR", 3) || !strncmp(s, "FAIL", 4) || strstr(s, "Fel")) fg = TUI_LIGHTRED;
-            else if (strstr(s, "arning")) fg = TUI_YELLOW;
-            tui_text(x + 2, y + 3 + r, s, w - 4, fg, wbg);
+            tui_text(x + 2, y + 3 + r, s, w - 4, line_color(s), wbg);
         }
         if (scroll > 0)
         {
@@ -418,26 +700,261 @@ static void run_target(const MenuItem *item)
     output_free(&out);
 }
 
-// The main menu /////////////////////////////////////////////////////////////////////////
+// Menus /////////////////////////////////////////////////////////////////////////////////
 
-static int next_item(int i, int dir)
+static int label_cells(const char *s)
 {
-    do i = (i + dir + NUM_ITEMS) % NUM_ITEMS; while (!build_menu_[i].label);
+    int n = 0;
+    for (; *s; s++)
+    {
+        if (*s != '~' && ((unsigned char)*s & 0xc0) != 0x80) n++;
+    }
+    return n;
+}
+
+/** Place a menu: the main menu in the middle, a submenu cascaded below the selected item of its parent. */
+static void place_menu(Menu *m, const Menu *parent)
+{
+    int w = label_cells(m->title) + 8;
+    for (int i = 0; i < m->num; i++)
+    {
+        if (m->items[i].label && label_cells(m->items[i].label) + 10 > w) w = label_cells(m->items[i].label) + 10;
+    }
+    if (w > tui_width() - 4) w = tui_width() - 4;
+    int h = m->num + 4;
+    if (h > tui_height() - 4) h = tui_height() - 4;
+    if (h < 5) h = 5;
+    int x, y;
+    if (!parent)
+    {
+        x = (tui_width() - w) / 2;
+        y = (tui_height() - h) / 2;
+    }
+    else
+    {
+        x = parent->x + 8;
+        y = parent->y + 2 + (parent->sel - parent->top);
+    }
+    if (x + w + 2 > tui_width()) x = tui_width() - w - 2;
+    if (y + h + 2 > tui_height()) y = tui_height() - h - 2;
+    if (x < 0) x = 0;
+    if (y < 2) y = 2;
+    m->x = x;
+    m->y = y;
+    m->w = w;
+    m->h = h;
+}
+
+static void draw_menu(Menu *m, bool active)
+{
+    int rows = m->h - 4;
+    if (m->sel < m->top) m->top = m->sel;
+    if (m->sel >= m->top + rows) m->top = m->sel - rows + 1;
+    if (m->top > m->num - rows) m->top = m->num - rows;
+    if (m->top < 0) m->top = 0;
+    tui_window(m->x, m->y, m->w, m->h, m->title, TUI_BLACK, TUI_LIGHTGRAY);
+    for (int r = 0; r < rows && m->top + r < m->num; r++)
+    {
+        int i = m->top + r;
+        const MenuItem *it = &m->items[i];
+        int ry = m->y + 2 + r;
+        if (!it->label)
+        {
+            tui_separator(m->x, ry, m->w, TUI_BLACK, TUI_LIGHTGRAY);
+            if (it->help && *it->help)
+            {
+                char t[64];
+                snprintf(t, sizeof(t), " %s ", it->help);
+                tui_text(m->x + 3, ry, t, m->w - 6, TUI_BLUE, TUI_LIGHTGRAY);
+            }
+            continue;
+        }
+        bool s = i == m->sel;
+        int bg = s ? (active ? TUI_GREEN : TUI_CYAN) : TUI_LIGHTGRAY;
+        tui_fill(m->x + 2, ry, m->w - 4, 1, " ", TUI_BLACK, bg);
+        tui_hot_text(m->x + 4, ry, it->label, m->w - 8, s ? TUI_WHITE : TUI_BLACK, s ? TUI_YELLOW : TUI_RED, bg);
+        if (it->action == ACT_MENU) tui_text(m->x + m->w - 4, ry, "►", 1, s ? TUI_WHITE : TUI_BLACK, bg);
+    }
+    if (m->top > 0) tui_text(m->x + m->w - 4, m->y + 1, "▲", 1, TUI_BLUE, TUI_LIGHTGRAY);
+    if (m->top + rows < m->num) tui_text(m->x + m->w - 4, m->y + m->h - 2, "▼", 1, TUI_BLUE, TUI_LIGHTGRAY);
+}
+
+/** Word wrap text into lines of at most width cells (ascii widths), returns the number of lines. */
+static int wrap(const char *text, int width, char lines[][256], int max_lines)
+{
+    int n = 0;
+    const char *p = text;
+    while (*p && n < max_lines)
+    {
+        while (*p == ' ') p++;
+        int len = (int)strlen(p);
+        if (len <= width)
+        {
+            snprintf(lines[n++], 256, "%.255s", p);
+            break;
+        }
+        int cut = width;
+        while (cut > 0 && p[cut] != ' ') cut--;
+        if (cut == 0) cut = width;
+        snprintf(lines[n++], 256, "%.*s", cut, p);
+        p += cut;
+    }
+    return n;
+}
+
+/** The Info window next to the active menu: the explanation of the selected target and the make command. */
+static void draw_info(const Menu *m)
+{
+    const MenuItem *it = &m->items[m->sel];
+    if (it->action != ACT_RUN || !it->target) return;
+    // On the right of the menu, narrower if needed, else on the left.
+    int w = 44;
+    int x = m->x + m->w + 3;
+    int right = tui_width() - x - 2;
+    if (right < w) w = right >= 30 ? right : 44;
+    if (right < 30)
+    {
+        x = m->x - w - 3;
+        if (x < 0)
+        {
+            w += x;
+            x = 0;
+            if (w < 24) return;
+        }
+    }
+    char lines[12][256];
+    int n = wrap(it->help ? it->help : "", w - 4, lines, 8);
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), "make -j%d JOBS=%d %s%s%s", used_cores(), used_cores(), it->target, it->ask ? " " : "",
+             it->ask ? it->ask : "");
+    char cmd_lines[4][256];
+    int nc = wrap(cmd, w - 4, cmd_lines, 4);
+    int h = n + nc + 5;
+    int y = m->y + 2 + (m->sel - m->top) - 2;
+    if (y + h + 2 > tui_height()) y = tui_height() - h - 2;
+    if (y < 2) y = 2;
+    tui_window(x, y, w, h, it->target, TUI_WHITE, TUI_CYAN);
+    for (int i = 0; i < n; i++) tui_text(x + 2, y + 2 + i, lines[i], w - 4, TUI_BLACK, TUI_CYAN);
+    for (int i = 0; i < nc; i++) tui_text(x + 2, y + 3 + n + i, cmd_lines[i], w - 4, TUI_YELLOW, TUI_CYAN);
+}
+
+/** The desktop and every open menu, the top one active with its Info window. */
+static void draw_scene(const char *status)
+{
+    draw_desktop(status);
+    for (int i = 0; i < depth_; i++) draw_menu(stack_[i], i == depth_ - 1);
+    if (depth_ > 0) draw_info(stack_[depth_ - 1]);
+}
+
+static int next_item(const Menu *m, int i, int dir)
+{
+    do i = (i + dir + m->num) % m->num; while (!m->items[i].label);
     return i;
+}
+
+/** The letter that selects an item: its hotkey, else the first letter after the test prefix. */
+static int key_of(const char *label)
+{
+    int h = hotkey_of(label);
+    if (h) return h;
+    const char *p = label;
+    if (!strncmp(p, "test", 4)) p += 4;
+    if (*p == '_') p++;
+    if (!*p) p = label;
+    int c = (unsigned char)*p;
+    return (c >= 'A' && c <= 'Z') ? c + 32 : c;
+}
+
+/** Ask for a line of text. False when cancelled. */
+static bool input_dialog(const char *title, const char *prompt, char *buf, size_t size)
+{
+    size_t len = strlen(buf);
+    for (;;)
+    {
+        draw_scene("Type the value, Enter accepts, Esc cancels");
+        int w = 60, h = 8;
+        int x = (tui_width() - w) / 2, y = (tui_height() - h) / 2;
+        tui_window(x, y, w, h, title, TUI_BLACK, TUI_LIGHTGRAY);
+        tui_text(x + 3, y + 2, prompt, w - 6, TUI_BLACK, TUI_LIGHTGRAY);
+        tui_fill(x + 3, y + 4, w - 6, 1, " ", TUI_WHITE, TUI_BLUE);
+        int max = w - 7;
+        const char *shown = len > (size_t)max ? buf + len - max : buf;
+        int n = tui_text(x + 3, y + 4, shown, max, TUI_WHITE, TUI_BLUE);
+        tui_text(x + 3 + n, y + 4, "_", 1, TUI_YELLOW, TUI_BLUE);
+        tui_flush();
+        int k = tui_key(-1);
+        if (k == TUI_KEY_ESC) return false;
+        if (k == TUI_KEY_ENTER) return true;
+        if (k == TUI_KEY_BACKSPACE && len > 0) buf[--len] = 0;
+        else if (k >= 32 && k < 127 && len + 1 < size)
+        {
+            buf[len++] = (char)k;
+            buf[len] = 0;
+        }
+    }
+}
+
+static void choose(Menu *m, int i)
+{
+    const MenuItem *it = &m->items[i];
+    m->sel = i;
+    if (it->action == ACT_MENU && it->sub->num == 0) return;
+    if (it->action == ACT_MENU)
+    {
+        place_menu(it->sub, m);
+        stack_[depth_++] = it->sub;
+    }
+    else if (it->action == ACT_RUN)
+    {
+        char extra[256] = "";
+        if (it->ask)
+        {
+            const char *eq = strchr(it->ask, '=');
+            char name[64], value[192], prompt[128];
+            snprintf(name, sizeof(name), "%.*s", (int)(eq - it->ask), it->ask);
+            snprintf(value, sizeof(value), "%s", eq + 1);
+            snprintf(prompt, sizeof(prompt), "make %s %s=", it->target, name);
+            if (!input_dialog(it->target, prompt, value, sizeof(value))) return;
+            snprintf(extra, sizeof(extra), "%s=%s", name, value);
+        }
+        run_target(it->target, extra[0] ? extra : NULL);
+    }
+    else if (it->action == ACT_SETTINGS) settings_dialog();
 }
 
 int main(int argc, char **argv)
 {
-    (void)argv;
-    if (argc > 1)
+    bool list = argc == 2 && !strcmp(argv[1], "--list");
+    if (argc > 2 || (argc == 2 && !list))
     {
-        fprintf(stderr, "Usage: xmq-i (started by make i in the source tree)\n");
+        fprintf(stderr, "Usage: xmq-i [--list] (started by make i in the source tree)\n"
+                "--list prints the menus read from the #i: markers of the Makefile, and fails on a bad marker.\n");
         return 1;
     }
     if (access("Makefile", R_OK) != 0 || access("tests/i/xmq_i.c", R_OK) != 0)
     {
         fprintf(stderr, "xmq-i: run it in the root of the libxmq source tree (make i).\n");
         return 1;
+    }
+    int problems = load_menus(stderr);
+    if (list)
+    {
+        Menu *menus[] = { &build_menu_, &test_menu_ };
+        for (int k = 0; k < 2; k++)
+        {
+            for (int i = 0; i < menus[k]->num; i++)
+            {
+                const MenuItem *it = &menus[k]->items[i];
+                if (!it->label)
+                {
+                    printf("%-5s -- %s\n", k ? "test" : "build", it->help);
+                    continue;
+                }
+                printf("%-5s %-32s %s%s%s%s\n", k ? "test" : "build", it->target, it->ask ? "[" : "", it->ask ? it->ask : "",
+                       it->ask ? "] " : "", it->help);
+            }
+        }
+        return problems ? 1 : 0;
     }
     long n = sysconf(_SC_NPROCESSORS_ONLN);
     all_cores_ = n > 0 ? (int)n : 1;
@@ -447,57 +964,64 @@ int main(int argc, char **argv)
         fprintf(stderr, "xmq-i: needs a terminal.\n");
         return 1;
     }
-    int sel = 1; // Build release.
+    stack_[depth_++] = &main_menu_;
+    place_menu(&main_menu_, NULL);
     for (;;)
     {
-        draw_desktop(build_menu_[sel].help);
-        int w = 34, h = NUM_ITEMS + 4;
-        int x = (tui_width() - w) / 2, y = (tui_height() - h) / 2;
-        if (y < 2) y = 2;
-        tui_window(x, y, w, h, "Main menu", TUI_BLACK, TUI_LIGHTGRAY);
-        for (int i = 0; i < NUM_ITEMS; i++)
-        {
-            int ry = y + 2 + i;
-            if (!build_menu_[i].label)
-            {
-                tui_separator(x, ry, w, TUI_BLACK, TUI_LIGHTGRAY);
-                continue;
-            }
-            bool s = i == sel;
-            int bg = s ? TUI_GREEN : TUI_LIGHTGRAY;
-            tui_fill(x + 2, ry, w - 4, 1, " ", TUI_BLACK, bg);
-            tui_hot_text(x + 4, ry, build_menu_[i].label, w - 8, s ? TUI_WHITE : TUI_BLACK, s ? TUI_YELLOW : TUI_RED, bg);
-        }
+        Menu *m = stack_[depth_ - 1];
+        draw_scene(m->items[m->sel].help);
         tui_flush();
 
         int k = tui_key(-1);
-        int chosen = -1;
-        if (k == TUI_KEY_UP) sel = next_item(sel, -1);
-        else if (k == TUI_KEY_DOWN || k == 9) sel = next_item(sel, 1);
-        else if (k == TUI_KEY_HOME) sel = next_item(NUM_ITEMS - 1, 1);
-        else if (k == TUI_KEY_END) sel = next_item(0, -1);
-        else if (k == TUI_KEY_ENTER) chosen = sel;
-        else if (k == TUI_KEY_ESC)
+        if (k == TUI_KEY_RESIZE)
         {
-            if (confirm("Quit", "Leave xmq-i?")) break;
+            for (int i = 0; i < depth_; i++) place_menu(stack_[i], i ? stack_[i - 1] : NULL);
+        }
+        else if (k == TUI_KEY_UP) m->sel = next_item(m, m->sel, -1);
+        else if (k == TUI_KEY_DOWN || k == 9) m->sel = next_item(m, m->sel, 1);
+        else if (k == TUI_KEY_HOME) m->sel = next_item(m, m->num - 1, 1);
+        else if (k == TUI_KEY_END) m->sel = next_item(m, 0, -1);
+        else if (k == TUI_KEY_PGUP || k == TUI_KEY_PGDN)
+        {
+            for (int i = 0; i < m->h - 5; i++)
+            {
+                int s = next_item(m, m->sel, k == TUI_KEY_PGUP ? -1 : 1);
+                if ((k == TUI_KEY_PGUP) != (s < m->sel)) break;
+                m->sel = s;
+            }
+        }
+        else if (k == TUI_KEY_ENTER || (k == TUI_KEY_RIGHT && m->items[m->sel].action == ACT_MENU))
+        {
+            if (m->items[m->sel].action == ACT_QUIT) break;
+            choose(m, m->sel);
+        }
+        else if (k == TUI_KEY_ESC || k == TUI_KEY_LEFT)
+        {
+            if (depth_ > 1) depth_--;
+            else if (k == TUI_KEY_ESC && confirm("Quit", "Leave xmq-i?")) break;
         }
         else if (k > 0 && k < 128)
         {
+            // A hotkey chooses its item; a letter shared by several items moves to the next of them.
             int c = (k >= 'A' && k <= 'Z') ? k + 32 : k;
-            for (int i = 0; i < NUM_ITEMS; i++)
+            int found = -1, count = 0;
+            for (int j = 1; j <= m->num; j++)
             {
-                if (build_menu_[i].label && hotkey_of(build_menu_[i].label) == c)
+                int i = (m->sel + j) % m->num;
+                if (m->items[i].label && key_of(m->items[i].label) == c)
                 {
-                    sel = i;
-                    chosen = i;
+                    if (found < 0) found = i;
+                    count++;
                 }
             }
+            if (found < 0) continue;
+            if (count == 1 && hotkey_of(m->items[found].label))
+            {
+                if (m->items[found].action == ACT_QUIT) break;
+                choose(m, found);
+            }
+            else m->sel = found;
         }
-        if (chosen < 0) continue;
-        const MenuItem *item = &build_menu_[chosen];
-        if (item->target) run_target(item);
-        else if (hotkey_of(item->label) == 'e') settings_dialog();
-        else if (hotkey_of(item->label) == 'q') break;
     }
     tui_stop();
     return 0;

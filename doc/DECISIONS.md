@@ -760,3 +760,9 @@ Trimmed xml input is not changed: the docs and a hint on failure point to `--tri
 `make i` builds `tests/i/` into `build/xmq-i`: DOS style menus and windows drawn with ANSI escapes and termios (no
 ncurses). Builds and tests run captured in a window, logs in `build/i/logs/`; settings (cores, default all) and
 the history of run times (for the expected end time) in `build/i/settings.xmq` and `build/i/history.xmq`.
+
+## D150 2026-12-18 The menus of make i come from #i: markers in the Makefile
+
+`#i:<menu>[/<group>][:<target>] [VAR=default] Explanation.` right before a rule puts the target in the Build or
+Test menu of xmq-i, the explanation in its Info window; `#i:groups test ...` orders the groups. `build/xmq-i
+--list` prints the menus and fails on a marker that is not right before a rule.

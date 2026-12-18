@@ -90,6 +90,7 @@ endif
 # testinternals), the amalgamation dist/ (libxmq_wasm compiles dist/xmq.c), the Java xmqj
 # with its maven package, xmqjs with its node package, the wasm libxmq package and the
 # libxmq-lite package. The documentation is built with make all_doc.
+#i:build Everything, one after the other: release, dist, xmqj, the node, wasm and lite packages.
 all:
 	@$(MAKE) --no-print-directory release
 	@$(MAKE) --no-print-directory dist
@@ -284,6 +285,7 @@ TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
 
 # In a copy made for make test RUN=name (XMQ_TEST_COPY) the binaries are already there.
 ifeq ($(XMQ_TEST_COPY),)
+#i:build The release xmq, libxmq.a and libxmq.so for every configured host.
 release:
 	@echo Building release for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
@@ -293,19 +295,23 @@ release debug asan: ;
 endif
 
 # Only the C command line xmq, or only the C library libxmq.a and libxmq.so, of the release.
+#i:build Only the release command line xmq.
 xmq:
 	@for x in $(BUILDDIRS); do echo; echo Bulding xmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_xmq ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 
+#i:build Only the release library libxmq.a and libxmq.so.
 libxmq:
 	@for x in $(BUILDDIRS); do echo; echo Bulding libxmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_libxmq ; done
 
 ifeq ($(XMQ_TEST_COPY),)
+#i:build The debug build.
 debug:
 	@echo Building debug for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 
+#i:build The build with AddressSanitizer.
 asan:
 	@echo Building asan for $(words $(BUILDDIRS)) host\(s\).
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x asan ; done
@@ -468,6 +474,7 @@ release_rc:
 deploy:
 	@./scripts/deploy.sh
 
+#i:build Regenerate the amalgamation dist/xmq.c and dist/xmq.h, build the dist examples.
 dist:
 	@echo "$(DIST_VERSION)" > dist/VERSION
 	@rm -f dist/xmq.c dist/xmq.h
@@ -495,15 +502,18 @@ library_index:
 # the catalogs are followed and the results verified with xmq, see tests/test_ixml_standard.sh.
 # Run it with another ixml processor: make test_ixml_standard PROCESSOR=coffeepot (or markup-blitz)
 # Only some tests: make test_ixml_standard FILTER=ambiguous
+#i:test/grammars The ixml community test suite.
 test_ixml_standard: release
 	@for x in $(TESTDIRS); do XMQ=$${x}release/xmq FILTER="$(FILTER)" ./tests/test_ixml_standard.sh $(or $(PROCESSOR),xmq) $${x}release/test_output/ixml_standard/$(or $(PROCESSOR),xmq) || exit 1 ; done
 
 # The same test suite run with coffeepot or markup-blitz (found in PATH or ~/bin), xmq
 # still makes the plan and verifies the results. Each starts a JVM per test, so these
 # take several minutes.
+#i:test/grammars The ixml community test suite run with coffeepot.
 test_ixml_standard_coffeepot:
 	@$(MAKE) --no-print-directory test_ixml_standard PROCESSOR=coffeepot
 
+#i:test/grammars The ixml community test suite run with markup-blitz.
 test_ixml_standard_markup_blitz:
 	@$(MAKE) --no-print-directory test_ixml_standard PROCESSOR=markup-blitz
 
@@ -512,6 +522,7 @@ test_ixml_standard_markup_blitz:
 # to check that it agrees with xmq, in particular on the extensions ! and =<.
 # The results are compared by meaning, see tests/test_ixml_external_engine.sh.
 # Only some tests: make test_markup_blitz FILTER=ixml_not
+#i:test/grammars The ixml tests with markup-blitz as the ixml engine.
 test_markup_blitz: release
 	@for x in $(TESTDIRS); do FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/markup_blitz markup-blitz || exit 1 ; done
 
@@ -520,43 +531,51 @@ test_markup_blitz: release
 # ! and =< (found with a probe grammar), the tests whose grammar uses them are expected to fail.
 # coffeepot counts the position of a failure differently (eg column 2 for the ! in hi!,
 # where xmq and markup-blitz say column 3), so only that both fail is compared.
+#i:test/grammars The ixml tests with kaffepot as the ixml engine.
 test_kaffepot: release
 	@for x in $(TESTDIRS); do XMQ_IXML_ENGINE_COMPARE_POSITION=no FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/kaffepot kaffepot || exit 1 ; done
 
 # Parse all of xmq's own preprocessed C source (the .o.source files created by the build)
 # using the C grammar library/lang/c.ixml. Takes a few minutes, therefore not part of make test.
 # Only test some files: make test_c_parse_myself FILTER=ixml.c or FILTER=ixml.c,xmq.c
+#i:test/parse-myself Parse the C source of xmq with library/lang/c.ixml (minutes).
 test_c_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself $${x}release || exit 1 ; done
 
 # The same as test_c_parse_myself, but with a C parser generated from c.ixml
 # (xmqj generate-parser --c) instead of the ixml engine. Takes seconds
 # instead of minutes, but cannot detect ambiguities. Needs make xmqj.
+#i:test/parse-myself Parse the C source of xmq with a generated C parser (seconds, needs xmqj).
 test_c_parse_myself_fast: build/xmqj release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself_fast $${x}release || exit 1 ; done
 
 # Parse all of xmq's own Java source (the .java files tracked by git) using the Java
 # grammar library/lang/java.ixml. Only test some files: make test_java_parse_myself FILTER=Main.java
+#i:test/parse-myself Parse the Java source of xmq with library/lang/java.ixml.
 test_java_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself || exit 1 ; done
 
 # The same as test_java_parse_myself, but with a C parser generated from java.ixml
 # (xmqj generate-parser --c) instead of the ixml engine, and every tree is also cleaned
 # with library/lang/java.xslq. Takes seconds, but cannot detect ambiguities. Needs make xmqj.
+#i:test/parse-myself Parse the Java source of xmq with a generated C parser (needs xmqj).
 test_java_parse_myself_fast: build/xmqj release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; XMQJ=build/xmqj FILTER="$(FILTER)" $(if $(filter undefined,$(origin EXCLUDE)),,EXCLUDE="$(EXCLUDE)") $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself_fast || exit 1 ; done
 
 # Parse every TypeScript file of xmq with library/lang/typescript.ixml and clean the trees
 # with library/lang/typescript.xslq. Takes seconds.
+#i:test/parse-myself Parse the TypeScript of xmq with library/lang/typescript.ixml.
 test_typescript_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_typescript_parse_myself.sh $${x}release/xmq $${x}release/test_output/typescript_parse_myself || exit 1 ; done
 
 # Generate C parsers (xmqj generate-parser --c) for all LL(*) grammars with
 # test inputs and compare their output with the ixml engine. Needs make xmqj.
+#i:test/grammars Generated C and Java parsers against the ixml engine (>2 min, needs xmqj).
 test_generate_parser: build/xmqj release
 	@for x in $(TESTDIRS); do ./tests/test_generate_parser.sh $${x}release/xmq build/xmqj $${x}release/test_output/generate_parser || exit 1 ; done
 
 # Regenerate the committed generated parsers, needs build/xmqj (make xmqj).
+#i:build Regenerate the committed parsers and command tables (needs xmqj).
 generate_parsers: build/xmqj
 	build/xmqj generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
 	mv src/main/c/xmq-cli-parser.h.tmp src/main/c/xmq-cli-parser.h
@@ -580,20 +599,24 @@ generate_parsers: build/xmqj
 # Run the xmq examples of the test suite through library/core/xmq.ixml (ixml
 # engine, generated C parser if build/xmqj exists, and the xmq.xslq round trip).
 # Part of make test.
+#i:test/grammars The xmq examples through library/core/xmq.ixml.
 test_xmq_grammar: release
 	@for x in $(TESTDIRS); do ./tests/test_xmq_grammar.sh $${x}release/xmq build/xmqj $${x}release/test_output/xmq_grammar || exit 1 ; done
 
 # Compare library/lang/xmq-hilit.ixml with the colors of :render-html on every xmq file of
 # the repository (about 2 minutes, not part of make test).
+#i:test/grammars library/lang/xmq-hilit.ixml against the colors of :render-html (~2 min).
 test_xmq_hilit: release
 	@./tests/test_xmq_hilit.sh build/default/release/xmq build/default/release/test_output/xmq_hilit
 
 # The web site in a headless Firefox driven over WebDriver BiDi, tests/web/test_*.mjs.
+#i:test/wasm-and-web The web site in a headless Firefox (needs libxmq_wasm, firefox and node).
 test_interactive_web: web
 	@./tests/test_interactive_web.sh build/web build/default/release/test_output/interactive_web
 
 # Build and run the C and Java examples in examples and compare their output,
 # the Java examples are skipped unless make xmqj has been run.
+#i:test/grammars Build, run and compare the C and Java examples.
 test_examples: release
 	@./tests/test_examples.sh build/default/release build/test_examples
 
@@ -608,6 +631,7 @@ run_benchmarks: release
 # kaffepot is a script around coffeepot where -g: and -i: are added. If an engine does not
 # support ! and =< (found with a probe grammar), the tests whose grammar uses them are
 # expected to fail. All three are run, the target fails if any of them fails.
+#i:test/grammars The library tests with xmq, markup-blitz and kaffepot.
 test_library: release
 	@status=0; \
 	for x in $(TESTDIRS); do \
@@ -617,10 +641,15 @@ test_library: release
 	done; \
 	exit $$status
 
+#i:test/main The release build, C tests, libxml2/libxslt suites, fuzz regressions, grammar and examples.
 test: test_release
+#i:test/main The tests with the debug build.
 testd: test_debug
+#i:test/main The tests with the asan build.
 testa: test_asan
+#i:test/main The tests with the debug build under valgrind.
 testv: test_valgrind
+#i:test/main The tests with the eclipse cproject build.
 teste: test_eclipse
 
 # Differential tests of the native xml parts against libxml2 and libxslt, needs
@@ -656,12 +685,14 @@ test_normalization:
 test_collation:
 	@./tests/test_collation.sh build/test_output/collation
 
+#i:test/main The native xml parts against the real libxml2 and libxslt (>10 min).
 testdiff:
 	@echo "Running differential tests against libxml2"
 	@./tests/xml_diff/run.sh build/xml_diff
 
 # Compare the C and the Java command lines byte for byte (to-xml, also after expand-entities)
 # on all xml files of the repository and the libxml2 test suite. JOBS=n parallel jobs (default 8).
+#i:test/main The C xmq against the Java xmqj byte for byte (~10 min).
 testcj: build/xmqj release
 	@echo "Comparing the C and Java command lines"
 	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_cj.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj || exit 1 ; done
@@ -670,6 +701,7 @@ testcj: build/xmqj release
 # excluded part are skipped (xmq --features). WITHOUT is one or more of
 # XMQ_PRINTING JSON YAML LIBXSLT XSD IXML HTML, eg: make test_without WITHOUT="IXML JSON"
 WITHOUT_DIR:=$(CURDIR)/build/without_$(shell echo $(WITHOUT) | tr 'A-Z ' 'a-z_')
+#i:test/variants [WITHOUT=IXML JSON] Build without some parts and test: XMQ_PRINTING JSON YAML LIBXSLT XSD IXML HTML.
 test_without:
 	@if [ -z "$(WITHOUT)" ]; then echo 'Usage: make test_without WITHOUT="IXML JSON"'; exit 1; fi
 	@JOBS="$(JOBS)" ./tests/build_without.sh $(WITHOUT_DIR) $(WITHOUT)
@@ -677,6 +709,7 @@ test_without:
 
 # Build the dist style xmq.c with each of the XMQ_NO_... defines (xmq.h) that exclude a
 # part, as C and C++, and check that the excluded api returns errors. JOBS=n parallel builds.
+#i:test/variants Build dist xmq.c with each XMQ_NO_... define, as C and C++.
 test_excluded:
 	@JOBS="$(JOBS)" ./tests/test_excluded.sh build/test_excluded
 
@@ -688,6 +721,8 @@ test_excluded:
 # implemented on windows (running other programs, eg for-each --shell).
 WINE_DIR_32:=build/i686-w64-mingw32/
 WINE_DIR_64:=build/x86_64-w64-mingw32/
+#i:test/variants:test_wine_32 The tests with the 32 bit windows build under wine (configure it first).
+#i:test/variants:test_wine_64 The tests with the 64 bit windows build under wine (configure it first).
 test_wine_32 test_wine_64: test_wine_%:
 	@d=$(WINE_DIR_$*); \
 	if [ ! -f $${d}spec.mk ]; then echo "No $$d, configure it first, eg ./configure --host=$$(basename $$d)"; exit 1; fi; \
@@ -846,6 +881,7 @@ pom.xml: pom.xmq jproject.settings
 	@. ./jproject.settings ; if ! grep -q "= $$GROUPID" pom.xmq ; then echo "Groupid $$GROUPID not found in pom.xmq"; exit 1; fi
 
 
+#i:build The Java command line build/xmqj.
 xmqj: build/xmqj
 
 .PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_lite test_libxmq_lite libxmq_lite_package libxmq_wasm test_libxmq_wasm fuzz_parse_print
@@ -860,6 +896,9 @@ FORCE:
 .PHONY: FORCE
 
 # xmq-i, the build and test center (tests/i/): a character UI that runs the make targets.
+# The targets in its menus have a line #i:<menu>[/<group>][:<target>] [VAR=default] Explanation.
+# right before their rule, this line gives the order of the groups of the Test menu.
+#i:groups test main grammars parse-myself variants wasm-and-web
 i: build/xmq-i
 	@build/xmq-i
 
@@ -919,6 +958,7 @@ xmq_node_package: $(XMQJS)
 
 # Run the test suite (tests/test.sh) with xmqjs as the xmq binary, see tests/test_xmqjs.sh.
 # Only some tests: make test_xmqjs FILTER=json
+#i:test/wasm-and-web The test suite with xmqjs, xmq in wasm for node, as xmq (needs emcc).
 test_xmqjs: $(XMQJS)
 	@./tests/test_xmqjs.sh $(XMQJS) $(XMQJS_DIR)/test_output $(FILTER)
 
@@ -933,6 +973,7 @@ libxmq_wasm:
 	@./scripts/build_libxmq_wasm.sh $(LIBXMQ_WASM)
 	@./scripts/build_libxmq_wasm_package.sh $(LIBXMQ_WASM)
 
+#i:test/wasm-and-web The wasm libxmq and its wrapper against the C libxmq (needs emcc, node).
 test_libxmq_wasm: libxmq_wasm
 	@node tests/libxmq_wasm/test_001_build.mjs $(LIBXMQ_WASM)
 	@node --expose-gc tests/libxmq_wasm/test_002_wrapper.mjs $(LIBXMQ_WASM)
@@ -952,6 +993,7 @@ libxmq_lite_package: libxmq_lite
 	@./scripts/build_libxmq_lite_package.sh $(LIBXMQ_LITE)/package $(LIBXMQ_LITE)
 
 # The tests of libxmq-lite in tests/libxmq_lite, see tests/test_libxmq_lite.sh.
+#i:test/wasm-and-web The tests of libxmq-lite (node, and firefox if installed).
 test_libxmq_lite: libxmq_lite
 	@./tests/test_libxmq_lite.sh $(LIBXMQ_LITE) $(LIBXMQ_LITE)/test_output
 
@@ -962,6 +1004,7 @@ fuzz_parse_print: release xmqj libxmq_lite
 	@NODE_PATH=$(CURDIR)/$(LIBXMQ_LITE)/tools/node_modules node tests/fuzz_parse_print/fuzz_parse_print.mjs $(LIBXMQ_LITE)/package build/fuzz_parse_print
 
 # Builds xmqj, and the release xmq that the java command line is compared with.
+#i:test/main Java TestInternals and the jar tests.
 testj: build/xmqj release
 	@(if [ ! -f build/java/spec.sh ] ; then ./make/java/configure; fi)
 	@make --no-print-directory -f make/java/Makefile $(CURDIR)/build/project-deps/updated.timestamp
@@ -978,6 +1021,7 @@ testj: build/xmqj release
 # Run xmqj cli binary comparing to xmq cli binary results.
 #	@./tests/testj.sh build/xmqj build build/test_output $(FILTER)
 
+#i:test/main The Java tests with build/xmqjc, built with javac directly.
 testjc: xmqjc
 	@java -cp build/classes/ org.libxmq.imp.TestInternals
 	@echo "OK: TestInternals"
