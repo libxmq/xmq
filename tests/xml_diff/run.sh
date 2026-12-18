@@ -46,6 +46,7 @@ $CC $CFLAGS -o "$OUT/xml_xsd10_valid_diff" "$ROOT/tests/xml_diff/xml_xsd10_valid
 $CC $CFLAGS -I"$LIBXML2" -o "$OUT/xml_xsd10_parse_diff" "$ROOT/tests/xml_diff/xml_xsd10_parse_diff.c" $PARTS $LIBS || exit 1
 $CC $CFLAGS -I"$LIBXML2" -o "$OUT/xml_xsd10_build_diff" "$ROOT/tests/xml_diff/xml_xsd10_build_diff.c" $PARTS $LIBS || exit 1
 $CC $CFLAGS -o "$OUT/xml_libxslt1_runtest" "$ROOT/tests/libxslt_suite/runtest.c" $PARTS -lm || exit 1
+$CC $CFLAGS -o "$OUT/xml_c14n_diff" "$ROOT/tests/xml_diff/xml_c14n_diff.c" $PARTS "$ROOT/src/main/c/parts/xml_c14n.c" $LIBS || exit 1
 
 FILES="$OUT/files.txt"
 # The entity expansion tests are only for xml_entity_diff, many are deliberately broken.
@@ -126,4 +127,7 @@ RC16=$?
 # The leak suppressions of libxml2's own leaks need full stacks.
 ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0 "$OUT/xml_xsd10_schemas_diff" -r "${XSD_SCHEMAS_RANDOM:-2000:1}" "$ROOT"/3rdparty/libxml2/test/schemas/*.xsd
 RC13=$?
-[ $RC1 = 0 ] && [ $RC2 = 0 ] && [ $RC3 = 0 ] && [ $RC4 = 0 ] && [ $RC5 = 0 ] && [ $RC6 = 0 ] && [ $RC7 = 0 ] && [ $RC8 = 0 ] && [ $RC9 = 0 ] && [ $RC10 = 0 ] && [ $RC11 = 0 ] && [ $RC12 = 0 ] && [ $RC13 = 0 ] && [ $RC14 = 0 ] && [ $RC15 = 0 ] && [ $RC16 = 0 ]
+# Canonical xml: every file in the three modes, random document subsets and the libxml2 c14n suite.
+ASAN_OPTIONS=detect_leaks=1 "$OUT/xml_c14n_diff" -x "$ROOT/tests/xml_diff/expected_c14n_differences.txt" -s "$LIBXML2" -r "${C14N_ROUNDS:-8:1}" $(cat "$FILES")
+RC17=$?
+[ $RC17 = 0 ] && [ $RC1 = 0 ] && [ $RC2 = 0 ] && [ $RC3 = 0 ] && [ $RC4 = 0 ] && [ $RC5 = 0 ] && [ $RC6 = 0 ] && [ $RC7 = 0 ] && [ $RC8 = 0 ] && [ $RC9 = 0 ] && [ $RC10 = 0 ] && [ $RC11 = 0 ] && [ $RC12 = 0 ] && [ $RC13 = 0 ] && [ $RC14 = 0 ] && [ $RC15 = 0 ] && [ $RC16 = 0 ]

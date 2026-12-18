@@ -1,0 +1,45 @@
+# Cases where the native canonical xml differs from libxml2's, because the parsers give different trees.
+# Format: <path suffix or c14n-suite/dir/name> <reason>. xml_c14n_diff reports these as EXPECTED.
+#
+# Neither side loads external resources. libxml2 then drops an entity reference that it cannot expand,
+# the native parser keeps it (and warns), and c14n refuses an entity reference node, like libxml2's
+# c14n.c does: "Node XML_ENTITY_REF_NODE is invalid here".
+#
+# External entities (not loaded):
+c14n-suite/with-comments/example-5          external entity world.txt
+c14n-suite/without-comments/example-5       external entity world.txt
+c14n-suite/1-1-without-comments/example-5   external entity world.txt
+c14n/with-comments/example-5.xml            external entity world.txt
+c14n/without-comments/example-5.xml         external entity world.txt
+c14n/1-1-without-comments/example-5.xml     external entity world.txt
+valid/UTF16Entity.xml                       external entity
+valid/id3.xml                               external entity
+valid/694228.xml                            external entity
+valid/737840.xml                            external entity
+errors/rec_ext_ent.xml                      external entity
+errors/extparsedent.xml                     external entity
+recurse/lol_eg.xml                          external entity
+# Undeclared entities (declared in an external dtd or parameter entity that is not loaded):
+undeclared-entity.xml                       undeclared entity
+recurse/huge_dtd.xml                        undeclared entity
+valid/pe-latin1.xml                         entity in an external parameter entity
+valid/pe-val-latin1.xml                     entity in an external parameter entity
+valid/pe-test.xml                           entity in an external parameter entity
+valid/t4.xml                                entity in the external dtd
+valid/t4a.xml                               entity in the external dtd
+valid/t6.xml                                entity in the external dtd
+valid/t11.xml                               entity in the external dtd
+threads/abc.xml                             entity in the external dtd
+threads/acb.xml                             entity in the external dtd
+threads/bac.xml                             entity in the external dtd
+threads/bca.xml                             entity in the external dtd
+threads/cab.xml                             entity in the external dtd
+threads/cba.xml                             entity in the external dtd
+#
+# The xmlns:dsig="&dsig;" of the XPath file: the native parser rejects an entity reference in a namespace uri.
+c14n-suite/without-comments/test-1          entity in a namespace uri
+#
+# The replacement text <ns:elem/> is bound where the reference is (urn:a, urn:b); libxml2 parses it where
+# the entity is declared, reports "Namespace prefix ns on elem is not defined" and leaves it unbound, so its
+# exclusive c14n declares no prefix.
+errors/ns-ent.xml                           namespace of an entity's replacement text
