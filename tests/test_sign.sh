@@ -304,7 +304,7 @@ then
         -e "s|<ds:Transform Algorithm=\"$EXC\"/>|<ds:Transform Algorithm=\"$EXC\">$EC PrefixList=\"samlp\"/></ds:Transform>|" \
         -e "s|<ds:CanonicalizationMethod Algorithm=\"$EXC\"/>|<ds:CanonicalizationMethod Algorithm=\"$EXC\">$EC PrefixList=\"saml samlp\"/></ds:CanonicalizationMethod>|" \
         signed.xml > template.xml
-    if [ "$(grep -o InclusiveNamespaces template.xml | wc -l)" != 2 ]
+    if [ "$(grep -o InclusiveNamespaces template.xml | wc -l | tr -d ' ')" != 2 ]
     then
         result FAIL "xmlsec1 template: the PrefixLists were not inserted, see $OUT/template.xml"
     elif xmlsec1 --sign --privkey-pem key.pem --id-attr:ID urn:oasis:names:tc:SAML:2.0:assertion:Assertion \
@@ -325,8 +325,12 @@ fi
 signed=$(cat signed.xml)
 assertion=$(grep -o '<saml:Assertion .*</saml:Assertion>' signed.xml)
 evil=${assertion/"fred@"/"admin@"}
-printf '%s\n' "${signed/"$assertion"/"<samlp:Extensions>$assertion</samlp:Extensions>$evil"}" > wrapped.xml
-if [ "$(grep -o 'admin@' wrapped.xml | wc -l)" = 1 ] && [ "$(grep -o 'fred@' wrapped.xml | wc -l)" = 1 ]
+# The parts before and after the assertion, not a ${signed/pattern/replacement}: bash 3.2 (macOS /bin/bash)
+# keeps the quotes of a quoted replacement. wc -l pads the count with spaces on macOS.
+before=${signed%%"$assertion"*}
+after=${signed#*"$assertion"}
+printf '%s<samlp:Extensions>%s</samlp:Extensions>%s%s\n' "$before" "$assertion" "$evil" "$after" > wrapped.xml
+if [ "$(grep -o 'admin@' wrapped.xml | wc -l | tr -d ' ')" = 1 ] && [ "$(grep -o 'fred@' wrapped.xml | wc -l | tr -d ' ')" = 1 ]
 then
     xverify verify_wrapped_any fail wrapped.xml :verify "$A" --cert=cert.pem :to-xml
     xverify verify_wrapped_child fail wrapped.xml :verify "/*/*[local-name()='Assertion']" --cert=cert.pem :to-xml
