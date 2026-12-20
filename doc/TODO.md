@@ -752,6 +752,26 @@ function) and gives an atomic value its type in an `xsi:type` attribute, eg
 `atomic-value(xsi:type = xs:date) = 2020-01-01`. Map keys keep their type, so the keys 1
 and '1' stay apart.
 
+## select3: an array member or map value that is a sequence
+
+In XPath 3.1 every array member and map value is a sequence. `select3` turns an array into
+`_(A)` with one `_` per member, and a member that is a sequence of several items into a
+nested array, so a sequence and an array give the same DOM and the same json:
+
+```
+xmq -z :select3 '[("a"), ("b", "c")]' :to-xmq    # _(A){_=a _(A){_=b _=c}}
+xmq -z :select3 '["a", ["b", "c"]]' :to-xmq      # _(A){_=a _(A){_=b _=c}}
+xmq -z :select3 '["a", ()]' :to-xmq              # _(A){_=a _=null}
+```
+
+The idea is to wrap a member in an anonymous element `_`, eg `_(A){ _{_=a} _{_=b _=c} }`,
+and the same for map values. To decide: wrap every member, which changes `:to-json` of
+every array (`_{_=a}` is how the json object `{"":"a"}` reads, so `["a","b","c"]` becomes
+`[{"":"a"},{"":"b"},{"":"c"}]`), or only a member that is not exactly one item
+(`_(A){_=a _{_=b _=c}}`, plain arrays stay as json). For reference, Saxon-HE serializes
+`[("a"), ("b", "c")]` as `a b c` with the xml method, `["a",("b","c")]` with the adaptive
+method and fails with SERE0023 with the json method.
+
 ## The json key _ is printed as ""
 
 The json reader turns the key `_` into an element `_`, which the json printer takes for
