@@ -1,0 +1,83 @@
+bash {
+    comment = '# Parse any input with a suitable ixml grammar. Output xmq/xml/json etc.'
+    &#10;
+    comment = '# Check https://invisiblexml.org'
+    &#10;
+    function = xmq
+    ' '
+    key = --ixml
+    '=grammars/core/tsv.ixml input.txt
+
+
+    '
+    comment = '# Parse the text inside selected elements, each on its own, and put the tree there.'
+    &#10;
+    comment = '# --on-error=keep leaves an element whose text does not parse as it is.'
+    &#10;
+    function = xmq
+    ' city.xml :parse '
+    key = --ixml
+    '=house.ixml '
+    key = --select
+    '=//house '
+    key = --replace-content
+    ' '
+    key = --on-error
+    '=keep
+
+
+    '
+    comment = '# Highlight source code (c, c++, java, typescript, xmq, xml or ixml) as a web page'
+    &#10;
+    comment = '# or with colors in the terminal.'
+    &#10;
+    function = xmq
+    ' :ixml:lang/c-hilit foo.c :transform '
+    key = --stringparam
+    '=page=yes xsl:lang/hilit-to-html :to-html '
+    punct = >
+    ' foo.html
+
+    '
+    function = xmq
+    ' :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text '
+    punct = |
+    ' '
+    function = less
+    ' '
+    key = -R
+    '
+
+
+    '
+    comment = '# Highlight the ```xmq code blocks of a markdown file.'
+    &#10;
+    function = xmq
+    ' :ixml:lang/markdown faq.md '
+    escape = '\
+
+             '
+    '    :parse '
+    key = --ixml
+    '=ixml:lang/xmq-hilit '
+    key = --select
+    '='
+    string = '''"//code[@class='language-xmq']"'''
+    ' '
+    escape = '\
+
+             '
+    '           '
+    key = --replace-content
+    ' '
+    key = --unwrap
+    ' '
+    key = --on-error
+    '=keep '
+    escape = '\
+
+             '
+    '    :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html '
+    punct = >
+    ' faq.html'
+}

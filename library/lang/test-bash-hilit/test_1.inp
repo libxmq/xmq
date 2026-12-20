@@ -1,0 +1,16 @@
+#!/bin/bash
+# Build and test.
+set -e
+X=build/default; PATH="$HOME/bin:$PATH" CC=gcc make -j8 release 2>&1 | tee log.txt
+if [ -f "$X/xmq" ] && ! grep -q 'ERROR' log.txt; then
+    echo "ok: ${X##*/} $1 $? $(date +%s) `pwd`" >&2
+elif [[ $X == b* ]]; then echo $'tab\there'; else exit 1; fi
+for f in *.c; do gcc -c "$f" -o "${f%.c}.o" || break; done
+while read -r line; do n=$((n + 1)); done < input.txt
+case "$1" in
+    start|run) ./run.sh --port=8080 -v & ;;
+    *) echo usage \$1 ;;
+esac
+f() { local a=(1 2 3); echo "${a[@]}"; }
+function g { cat <(ls) > /dev/null; }
+xmq page.html :select //a/@href :to-text # links

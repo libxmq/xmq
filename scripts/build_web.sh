@@ -133,9 +133,13 @@ $XMQ web/index.htmq \
      :replace-entity WEBCONFIG_XMQ --with-file=build/rendered_webconfig_xmq.xml \
      :to-html > build/web/index.html
 
-# The command line page, the xmq cookbook.
+# The command line page, the xmq cookbook. The shell code of the cookbook is highlighted: its
+# text is parsed with lang/bash-hilit and the tokens become spans (lang/hilit-to-html).
 $XMQ web/xmqcli.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :parse --ixml=library/lang/bash-hilit.ixml --select="//code[@class='language-bash']" \
+            --replace-content --unwrap --on-error=keep \
+     :transform library/lang/hilit-to-html.xslq \
      :to-html > build/web/xmqcli.html
 
 # The examples page, real world files rendered as xmq (made by example above).

@@ -1,0 +1,265 @@
+bash {
+    comment = #!/bin/bash
+    &#10;
+    comment = '# Build and test.'
+    &#10;
+    function = set
+    ' '
+    key = -e
+    &#10;
+    macro = X
+    '=build/default'
+    punct = ;
+    ' '
+    macro = PATH
+    '='
+    string {
+        '"'
+        macro = $HOME
+        '/bin:'
+        macro = $PATH
+        '"'
+    }
+    ' '
+    macro = CC
+    '=gcc '
+    function = make
+    ' '
+    key = -j8
+    ' release '
+    number = 2
+    punct  = >&
+    number = 1
+    ' '
+    punct = |
+    ' '
+    function = tee
+    ' log.txt
+
+    '
+    keyword = if
+    ' '
+    function = [
+    ' '
+    key = -f
+    ' '
+    string {
+        '"'
+        macro = $X
+        '/xmq"'
+    }
+    ' ] '
+    punct = '&&'
+    ' '
+    keyword = !
+    ' '
+    function = grep
+    ' '
+    key = -q
+    ' '
+    string = "'ERROR'"
+    ' log.txt'
+    punct = ;
+    ' '
+    keyword = then
+    &#10;
+    '    '
+    function = echo
+    ' '
+    string {
+        '"ok: '
+        macro = '${X##*/}'
+        ' '
+        macro = $1
+        ' '
+        macro = $?
+        ' '
+        punct    = '$('
+        function = date
+        ' +%s'
+        punct = ')'
+        ' '
+        punct = `
+        'pwd'
+        punct = `
+        '"'
+    }
+    ' '
+    punct  = >&
+    number = 2
+    &#10;
+    keyword = elif
+    ' '
+    keyword = [[
+    ' '
+    macro = $X
+    ' == b* ]]'
+    punct = ;
+    ' '
+    keyword = then
+    ' '
+    function = echo
+    ' '
+    string {
+        "$'tab"
+        escape = \t
+        "here'"
+    }
+    punct = ;
+    ' '
+    keyword = else
+    ' '
+    function = exit
+    ' '
+    number = 1
+    punct  = ;
+    ' '
+    keyword = fi
+    &#10;
+    keyword = for
+    ' f '
+    keyword = in
+    ' *.c'
+    punct = ;
+    ' '
+    keyword = do
+    ' '
+    function = gcc
+    ' '
+    key = -c
+    ' '
+    string {
+        '"'
+        macro = $f
+        '"'
+    }
+    ' '
+    key = -o
+    ' '
+    string {
+        '"'
+        macro = '${f%.c}'
+        '.o"'
+    }
+    ' '
+    punct = ||
+    ' '
+    function = break
+    punct    = ;
+    ' '
+    keyword = done
+    &#10;
+    keyword = while
+    ' '
+    function = read
+    ' '
+    key = -r
+    ' line'
+    punct = ;
+    ' '
+    keyword = do
+    ' '
+    macro = n
+    '='
+    punct = '$(('
+    'n + 1'
+    punct = '))'
+    punct = ;
+    ' '
+    keyword = done
+    ' '
+    punct = '<'
+    ' input.txt
+
+    '
+    keyword = case
+    ' '
+    string {
+        '"'
+        macro = $1
+        '"'
+    }
+    ' '
+    keyword = in
+    &#10;
+    '    '
+    function = start
+    punct    = |
+    function = run
+    punct    = ')'
+    ' '
+    function = ./run.sh
+    ' '
+    key = --port
+    '=8080 '
+    key = -v
+    ' '
+    punct = '&'
+    ' '
+    punct = ;;
+    &#10;
+    '    '
+    function = *
+    punct    = ')'
+    ' '
+    function = echo
+    ' usage '
+    escape = \$
+    '1 '
+    punct = ;;
+    &#10;
+    keyword = esac
+    &#10;
+    function = f
+    punct    = '('
+    punct    = ')'
+    ' '
+    keyword = '{'
+    ' '
+    function = local
+    ' '
+    macro = a
+    '='
+    punct  = '('
+    number = 1
+    ' '
+    number = 2
+    ' '
+    number = 3
+    punct  = ')'
+    punct  = ;
+    ' '
+    function = echo
+    ' '
+    string {
+        '"'
+        macro = '${a[@]}'
+        '"'
+    }
+    punct = ;
+    ' '
+    keyword = '}'
+    &#10;
+    keyword = function
+    ' '
+    function = g
+    ' '
+    keyword = '{'
+    ' '
+    function = cat
+    ' '
+    punct    = '<('
+    function = ls
+    punct    = ')'
+    ' '
+    punct = >
+    ' /dev/null'
+    punct = ;
+    ' '
+    keyword = '}'
+    &#10;
+    function = xmq
+    ' page.html :select //a/@href :to-text '
+    comment = '# links'
+    &#10;
+}

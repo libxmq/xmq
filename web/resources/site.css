@@ -370,6 +370,9 @@ code, span.code {
     padding: 0.05rem 0.4rem;
     white-space: nowrap;
 }
+
+/* The highlighted shell code of the cookbook (xmqcli.html) is a code element inside pre.cook. */
+pre.cook code { border: none; background: none; padding: 0; font-size: 1em; white-space: inherit; }
 p.cmd { margin: 0.4rem 0 1rem; }
 p.cmd span.code {
     display: inline-block;

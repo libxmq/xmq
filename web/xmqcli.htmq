@@ -50,7 +50,7 @@ html(lang = en)
                         }
                         div(class = body) {
                             div(class = demo) { div {
-                            pre(class = cook) = '''# Pretty print as xmq using colors on terminal
+                            pre(class = cook) { code(class = language-bash) = '''# Pretty print as xmq using colors on terminal
                                                    xmq pom.xml
                                                    xmq data.json
                                                    xmq index.html
@@ -65,7 +65,7 @@ html(lang = en)
                                                    # View in your default browser.
                                                    xmq docbook.xml :br
                                                    xmq data.json :br
-                                                   curl https://slashdot.org | xmq :delete //script :delete //style :br'''
+                                                   curl https://slashdot.org | xmq :delete //script :delete //style :br''' }
                             } }
                         }
                     }
@@ -77,7 +77,7 @@ html(lang = en)
                         }
                         div(class = body) {
                             div(class = demo) { div {
-                            pre(class = cook) = '''# Convert to xmq and store in file
+                            pre(class = cook) { code(class = language-bash) = '''# Convert to xmq and store in file
                                                    xmq pom.xml > pom.xmq
                                                    xmq data.json > data.xmq
 
@@ -95,7 +95,7 @@ html(lang = en)
                                                    xmq pom.xml :to-clines
 
                                                    # Render content for tex typesetting.
-                                                   xmq input.xmq :render-tex > input_as_tex.tex ; xelatex input_as_tex.tex'''
+                                                   xmq input.xmq :render-tex > input_as_tex.tex ; xelatex input_as_tex.tex''' }
                             } }
                         }
                     }
@@ -107,7 +107,7 @@ html(lang = en)
                         }
                         div(class = body) {
                             div(class = demo) { div {
-                            pre(class = cook) = '''# List all hyperlinks (a elements with children) in a web page.
+                            pre(class = cook) { code(class = language-bash) = '''# List all hyperlinks (a elements with children) in a web page.
                                                    xmq index.html :select //a
 
                                                    # List all href attributes in a web page.
@@ -118,7 +118,7 @@ html(lang = en)
                                                    xmq page.html :select //img :add-root body :add-root html :to-html :br
 
                                                    # Compose a new DOM from xmq snippets and write the xml
-                                                   xmq -z :add weight=2.5ton :add speed=123km/h :add-root car :to-xml'''
+                                                   xmq -z :add weight=2.5ton :add speed=123km/h :add-root car :to-xml''' }
                             } }
                         }
                     }
@@ -130,7 +130,7 @@ html(lang = en)
                         }
                         div(class = body) {
                             div(class = demo) { div {
-                            pre(class = cook) = '''# Replace entities with strings, you can also use --with-text-file=abc
+                            pre(class = cook) { code(class = language-bash) = '''# Replace entities with strings, you can also use --with-text-file=abc
                                                    # which inserts the content safely quoted, or as DOM --with-file=abc.xml
                                                    # where the file abc.xml has to be parseable (XML/HTML/XMQ/HTMQ/JSON).
                                                    xmq template.htmq :replace-entity DATE 2024-01-11 :render-html --theme=lightbg > page.html
@@ -152,7 +152,7 @@ html(lang = en)
                                                        :parse people.csv --ixml=ixml:data/csv :transform --package=xmq:greet --package=xmq:format xmq:main :to-xml
 
                                                    # :use NAME makes a named document the current one again, the commands after it change it.
-                                                   xmq :parse cities.xml --as=cities :parse people.xml :use cities :delete '//city[2]' :to-xmq'''
+                                                   xmq :parse cities.xml --as=cities :parse people.xml :use cities :delete '//city[2]' :to-xmq''' }
                             } }
                         }
                     }
@@ -164,7 +164,7 @@ html(lang = en)
                         }
                         div(class = body) {
                             div(class = demo) { div {
-                            pre(class = cook) = '''# Parse any input with a suitable ixml grammar. Output xmq/xml/json etc.
+                            pre(class = cook) { code(class = language-bash) = '''# Parse any input with a suitable ixml grammar. Output xmq/xml/json etc.
                                                    # Check https://invisiblexml.org
                                                    xmq --ixml=grammars/core/tsv.ixml input.txt
 
@@ -172,7 +172,7 @@ html(lang = en)
                                                    # --on-error=keep leaves an element whose text does not parse as it is.
                                                    xmq city.xml :parse --ixml=house.ixml --select=//house --replace-content --on-error=keep
 
-                                                   # Highlight source code (c, c++, java, typescript, xmq, xml or ixml) as a web page
+                                                   # Highlight source code (c, c++, java, typescript, shell, xmq, xml or ixml) as a web page
                                                    # or with colors in the terminal.
                                                    xmq :ixml:lang/c-hilit foo.c :transform --stringparam=page=yes xsl:lang/hilit-to-html :to-html > foo.html
                                                    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text | less -R
@@ -181,7 +181,7 @@ html(lang = en)
                                                    xmq :ixml:lang/markdown faq.md \
                                                        :parse --ixml=ixml:lang/xmq-hilit --select="//code[@class='language-xmq']" \
                                                               --replace-content --unwrap --on-error=keep \
-                                                       :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html'''
+                                                       :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html > faq.html''' }
                             } }
                         }
                     }
