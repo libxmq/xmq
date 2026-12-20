@@ -37,7 +37,7 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.input $CMDS --pretty > $OUTPUT/${TEST_NAME}.out
 if ! jq . $OUTPUT/${TEST_NAME}.output >/dev/null 2>&1
 then
     jq . $OUTPUT/${TEST_NAME}.output
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     exit 1
 fi
 
@@ -47,7 +47,7 @@ then
     if ! jq . $OUTPUT/${TEST_NAME}.output_compact >/dev/null 2>&1
     then
         jq . $OUTPUT/${TEST_NAME}.output_compact
-        echo ERR: compact $TEST_NAME
+        echo ERROR: compact $TEST_NAME
         exit 1
     fi
 else
@@ -58,7 +58,7 @@ if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -73,7 +73,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_compact $OUTPUT/${TEST_NAME}.output_compac
 then
     echo OK: $TEST_NAME compact
 else
-    echo ERR: $TEST_NAME compact
+    echo ERROR: $TEST_NAME compact
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -99,7 +99,7 @@ if diff $OUTPUT/${TEST_NAME}.output $OUTPUT/${TEST_NAME}.output_expanded > /dev/
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -114,7 +114,7 @@ if diff $OUTPUT/${TEST_NAME}.output_compact $OUTPUT/${TEST_NAME}.output_compress
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

@@ -88,18 +88,18 @@ run_case()
         if grep -q 'ixml:state="failed"' "$out"
         then
             where=$(grep -o '<line>[0-9]*</line><column>[0-9]*</column>' "$out" | sed 's|<line>\([0-9]*\)</line><column>\([0-9]*\)</column>|line \1 column \2|')
-            echo "FAIL: case $name, syntax error at $where"
+            echo "ERROR: case $name, syntax error at $where"
             return 1
         fi
         if [ $rc != 0 ]
         then
-            echo "FAIL: case $name, xmq exited with $rc"
+            echo "ERROR: case $name, xmq exited with $rc"
             grep -v '^(xmq)\|^(ixml)\|^TIME\|^Command exited' "$err" | head -5
             return 1
         fi
         if head -c 1000 "$out" | grep -q 'state="ambiguous"'
         then
-            echo "FAIL: case $name, the parse is ambiguous"
+            echo "ERROR: case $name, the parse is ambiguous"
             return 1
         fi
         read -r secs kib < <(grep '^TIME ' "$err" | tail -n 1 | cut -d ' ' -f 2-)
@@ -125,17 +125,17 @@ run_case()
         local sets=$(stat sets "$stats") cores=$(stat cores "$stats")
         if [ -z "$sets" ] || [ -z "$cores" ]
         then
-            echo "FAIL: case $name, no engine statistics in $err"
+            echo "ERROR: case $name, no engine statistics in $err"
             return 1
         fi
         if [ "$costs" = yes ]
         then
-            echo "FAIL: case $name, the grammar $grammar uses costs"
+            echo "ERROR: case $name, the grammar $grammar uses costs"
             return 1
         fi
         if [ $(( cores * 100 )) -ge "$sets" ]
         then
-            echo "FAIL: case $name, the cores are not reused: $cores cores for $sets sets"
+            echo "ERROR: case $name, the cores are not reused: $cores cores for $sets sets"
             return 1
         fi
         echo "Reuse:   OK, $cores cores for $sets sets"

@@ -90,7 +90,7 @@ int main(int argc, char **argv)
         unsigned char *key = xp3_collation_key(&c, text, o, &key_len);
         if (!key)
         {
-            printf("FAIL line %zu: no key\n", line_no);
+            printf("ERROR: line %zu: no key\n", line_no);
             num_failed++;
             continue;
         }
@@ -112,7 +112,7 @@ int main(int argc, char **argv)
             {
                 if (num_failed < 20)
                 {
-                    printf("FAIL line %zu:", line_no);
+                    printf("ERROR: line %zu:", line_no);
                     for (size_t i = 0; i < ncps; i++) printf(" %04X", cps[i]);
                     printf(" sorts before the line before:");
                     for (size_t i = 0; i < prev_ncps; i++) printf(" %04X", prev_cps[i]);
@@ -134,6 +134,6 @@ int main(int argc, char **argv)
     fclose(f);
     const char *name = strrchr(argv[1], '/') ? strrchr(argv[1], '/') + 1 : argv[1];
     printf("%s: %s collation (UCA %s): %zu lines, %zu checked, %zu skipped (surrogates), %zu failed\n",
-           num_failed ? "FAIL" : "OK", name, xp3_uca_version, num_lines, num_checked, num_skipped, num_failed);
+           num_failed ? "ERROR" : "OK", name, xp3_uca_version, num_lines, num_checked, num_skipped, num_failed);
     return num_failed ? 1 : 0;
 }

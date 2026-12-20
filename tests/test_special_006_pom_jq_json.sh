@@ -20,7 +20,7 @@ if diff $OUTPUT/output.json $OUTPUT/jqoutput.json > /dev/null
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

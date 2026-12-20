@@ -137,6 +137,6 @@ if (failures.length === 0)
     console.log("OK: embedded xml (" + summary + ")");
     process.exit(0);
 }
-console.log("ERR: embedded xml (" + summary + ") unexpected: " + failures.slice(0, 20).join(" | ") + (failures.length > 20 ? " ..." : "") +
+console.log("ERROR: embedded xml (" + summary + ") unexpected: " + failures.slice(0, 20).join(" | ") + (failures.length > 20 ? " ..." : "") +
             "\nsee " + output + "/*.diff");
 process.exit(1);

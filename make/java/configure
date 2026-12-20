@@ -32,6 +32,13 @@ fi
 mkdir -p build/java
 
 CURDIR=$(pwd)
+# mvn runs on $JAVA_HOME/bin/java when JAVA_HOME is set, otherwise on the java in the path.
+if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME:-}/bin/java" ]
+then
+    MVN_JAVA="$JAVA_HOME/bin/java"
+else
+    MVN_JAVA=$(command -v java)
+fi
 JAVA=$(command -v java)
 
 if [ -z "$JAVA" ]
@@ -64,7 +71,15 @@ BUILD_GRAAL_BIN="$BUILD/graal_bin"
 GEN_SRC="$BUILD/generated-sources"
 PROJECT_DEPS="$BUILD/project-deps"
 TEST_MODELS="$BUILD/test-models"
-MAVEN_OPTS=--sun-misc-unsafe-memory-access=allow
+# Java 23 and later warn when maven's libraries use sun.misc.Unsafe, the option silences that, but
+# an older java does not know the option and refuses to start. "1.8.0_x" is java 8, "21.0.13" java 21.
+MVN_JAVA_MAJOR=$("$MVN_JAVA" -version 2>&1 | sed -n 's/.* version "\([0-9]*\)\.\{0,1\}\([0-9]*\).*/\1 \2/p' | head -1 | awk '{ print ($1 == 1) ? $2 : $1 }')
+if [ -n "$MVN_JAVA_MAJOR" ] && [ "$MVN_JAVA_MAJOR" -ge 23 ]
+then
+    MAVEN_OPTS=--sun-misc-unsafe-memory-access=allow
+else
+    MAVEN_OPTS=
+fi
 XMQ="$XMQ"
 
 echo "# Generated $(date)" > build/java/spec.mk

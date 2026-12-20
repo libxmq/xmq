@@ -206,6 +206,6 @@ if [ "$D" = "0" ]
 then
     echo "OK: C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates)"
 else
-    echo "ERR: C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates)"
+    echo "ERROR: C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates)"
     exit 1
 fi

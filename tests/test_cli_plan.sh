@@ -43,7 +43,7 @@ plan()
     local ok=true
     if [ "$out" != "$exp" ]
     then
-        echo "FAIL: xmq --show-cli $*"
+        echo "ERROR: xmq --show-cli $*"
         diff <(echo "$exp") <(echo "$out") | head -10
         ok=false
     fi
@@ -52,7 +52,7 @@ plan()
         local jout=$("$XMQJ" --show-cli "$@" 2>&1; echo "rc=$?")
         if [ "$jout" != "$exp" ]
         then
-            echo "FAIL: xmqj --show-cli $*"
+            echo "ERROR: xmqj --show-cli $*"
             diff <(echo "$exp") <(echo "$jout") | head -10
             ok=false
         fi
@@ -73,6 +73,6 @@ if [ "$failed" = "0" ]
 then
     echo "OK: cli plan ($passed cases)"
 else
-    echo "ERR: cli plan passed: $passed failed: $failed"
+    echo "ERROR: cli plan passed: $passed failed: $failed"
     exit 1
 fi

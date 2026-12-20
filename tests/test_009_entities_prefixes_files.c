@@ -22,7 +22,7 @@ static XMQDoc *parse(const char *xmq)
     if (xmqNewDoc(&doc) != XMQ_OK ||
         xmqParseBufferWithType(doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0) != XMQ_OK)
     {
-        printf("ERR: %s could not parse %s\n%s", test, xmq, xmqDocError(doc));
+        printf("ERROR: %s could not parse %s\n%s", test, xmq, xmqDocError(doc));
         exit(1);
     }
     return doc;
@@ -32,7 +32,7 @@ static void check(bool ok, const char *what)
 {
     if (!ok)
     {
-        printf("ERR: %s %s\n", test, what);
+        printf("ERROR: %s %s\n", test, what);
         all_ok = false;
     }
 }
@@ -58,7 +58,7 @@ static void expect_doc(XMQDoc *doc, const char *expected, const char *what)
     char *s = compact(doc, XMQ_CONTENT_XMQ);
     if (!expectString(test, s, expected))
     {
-        printf("ERR: %s in %s\n", test, what);
+        printf("ERROR: %s in %s\n", test, what);
         all_ok = false;
     }
     free(s);
@@ -122,7 +122,7 @@ static void expect_change(XMQDoc *doc, XMQNode *node, const char *uri, const cha
     char *got = change(doc, node, uri, old_prefix, new_prefix);
     if (!expectString(test, got, expected))
     {
-        printf("ERR: %s in %s\n", test, what);
+        printf("ERROR: %s in %s\n", test, what);
         all_ok = false;
     }
     free(got);

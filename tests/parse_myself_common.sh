@@ -23,13 +23,13 @@ then
     PARSER_CC=${PARSER_CC:-gcc}
     if ! "$XMQJ" generate-parser --c "$PARSER.ixml" --prefix=cparser > "$PARSER.c" 2> "$PARSER.err"
     then
-        echo "FAIL: xmqj generate-parser --c $GRAMMAR"
+        echo "ERROR: xmqj generate-parser --c $GRAMMAR"
         head -5 "$PARSER.err"
         exit 1
     fi
     if ! $PARSER_CC -O2 -Isrc/main/c -o "$PARSER" "$PARSER.c" $(./tests/xmq_link_libs.sh "$(dirname "$PROG")") 2> "$PARSER.cerr"
     then
-        echo "FAIL: compiling the generated parser $PARSER.c"
+        echo "ERROR: compiling the generated parser $PARSER.c"
         head -5 "$PARSER.cerr"
         exit 1
     fi
@@ -66,17 +66,17 @@ parse_one()
     then
         # The generated parser prints file:line:col: error: message
         local where=$(grep -m 1 ': error: ' "$OUTPUT/$name.stderr" | sed "s|^.*:\([0-9]*\):\([0-9]*\): error: |line \1 column \2: |")
-        result=$(printf "FAIL %6.1fs %s syntax error at %s" "$secs" "$src" "$where")
+        result=$(printf "ERROR: %6.1fs %s syntax error at %s" "$secs" "$src" "$where")
     elif grep -q 'ixml:state="failed"' "$out"
     then
         local where=$(grep -o '<line>[0-9]*</line><column>[0-9]*</column>' "$out" | sed 's|<line>\([0-9]*\)</line><column>\([0-9]*\)</column>|line \1 column \2|')
-        result=$(printf "FAIL %6.1fs %s syntax error at %s" "$secs" "$src" "$where")
+        result=$(printf "ERROR: %6.1fs %s syntax error at %s" "$secs" "$src" "$where")
     elif [ $rc != 0 ]
     then
-        result=$(printf "FAIL %6.1fs %s xmq exited with %s" "$secs" "$src" "$rc")
+        result=$(printf "ERROR: %6.1fs %s xmq exited with %s" "$secs" "$src" "$rc")
     elif [ -z "$PARSER" ] && head -c 1000 "$out" | grep -q 'state="ambiguous"'
     then
-        result=$(printf "FAIL %6.1fs %s ambiguous parse" "$secs" "$src")
+        result=$(printf "ERROR: %6.1fs %s ambiguous parse" "$secs" "$src")
     else
         result=$(printf "OK:  %6.1fs %s" "$secs" "$src")
     fi
@@ -142,9 +142,9 @@ then
     printf "\r\033[K" >&2
 fi
 
-FAILED=$(cat "$OUTPUT"/*.done | grep -c "^FAIL")
+FAILED=$(cat "$OUTPUT"/*.done | grep -c "^ERROR")
 PASSED=$(cat "$OUTPUT"/*.done | grep -c "^OK:")
 echo "====================================="
-cat "$OUTPUT"/*.done | grep "^FAIL"
+cat "$OUTPUT"/*.done | grep "^ERROR"
 echo "Parse myself passed: $PASSED failed: $FAILED"
 [ "$FAILED" = "0" ]

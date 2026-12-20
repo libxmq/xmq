@@ -8,7 +8,7 @@
 // connects to Firefox at ws://127.0.0.1:PORT/session and runs the default export of the
 // test script with an object b that can navigate, evaluate javascript in the page, press
 // keys, click, wait for a condition and take screenshots, and check: every check prints
-// OK: or FAIL: and is written to OUTPUT_DIR/results.txt. Exits with 1 when a check failed.
+// OK: or ERROR: and is written to OUTPUT_DIR/results.txt. Exits with 1 when a check failed.
 
 import { writeFileSync, appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -107,7 +107,7 @@ const b =
     /** Record a check, with the detail printed when it fails. */
     check(name, ok, detail = "")
     {
-        const line = (ok ? "OK: " : "FAIL: ") + name + (ok || detail === "" ? "" : " (" + detail + ")");
+        const line = (ok ? "OK: " : "ERROR: ") + name + (ok || detail === "" ? "" : " (" + detail + ")");
         console.log(line);
         appendFileSync(results, line + "\n");
         if (ok) passed++; else failed++;

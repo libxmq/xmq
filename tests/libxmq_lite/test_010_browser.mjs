@@ -123,7 +123,7 @@ fs.rmSync(profile, { recursive: true, force: true });
 
 if (got.fatal !== undefined)
 {
-    console.log("ERR: browser: " + got.fatal + "\n" + ff_err.split("\n").slice(-5).join("\n"));
+    console.log("ERROR: browser: " + got.fatal + "\n" + ff_err.split("\n").slice(-5).join("\n"));
     process.exit(1);
 }
 
@@ -207,7 +207,7 @@ if (failures.length === 0 && example_errors.length === 0)
     console.log("OK: browser (" + browser + ": " + summary + ", the example pages work)");
     process.exit(0);
 }
-console.log("ERR: browser (" + browser + ": " + summary + ")" +
+console.log("ERROR: browser (" + browser + ": " + summary + ")" +
             (failures.length > 0 ? " unexpected: " + failures.slice(0, 20).join(" ") + (failures.length > 20 ? " ..." : "") : "") +
             (example_errors.length > 0 ? "\nexample: " + example_errors.join("\n") : "") + "\nsee " + output);
 process.exit(1);

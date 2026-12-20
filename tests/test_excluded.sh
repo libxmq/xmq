@@ -44,12 +44,12 @@ one()
         fi
         if [ "$?" != "0" ]
         then
-            echo "ERR: excluded build $name ($lang) does not build, see $OUT/excl_${name}_$lang.log" > "$r"
+            echo "ERROR: excluded build $name ($lang) does not build, see $OUT/excl_${name}_$lang.log" > "$r"
             return
         fi
         if ! "$OUT/excl_${name}_$lang" > "$OUT/excl_${name}_$lang.out" 2>&1
         then
-            { echo "ERR: excluded build $name ($lang) fails:"; cat "$OUT/excl_${name}_$lang.out"; } > "$r"
+            { echo "ERROR: excluded build $name ($lang) fails:"; cat "$OUT/excl_${name}_$lang.out"; } > "$r"
         fi
     }
 }

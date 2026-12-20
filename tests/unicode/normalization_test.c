@@ -53,7 +53,7 @@ static void check(size_t line, Xp3NormalizationForm form, const char *in, const 
     char *r = xp3_normalize(in, strlen(in), form, &len);
     if (!r || strcmp(r, expected))
     {
-        if (num_failed < 20) printf("FAIL line %zu %s\n", line, form_names[form]);
+        if (num_failed < 20) printf("ERROR: line %zu %s\n", line, form_names[form]);
         num_failed++;
     }
     free(r);

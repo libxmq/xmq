@@ -53,7 +53,7 @@ if [ "$OUTPUT" = "$EXPECT" ]
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Got >$OUTPUT< but expected >$EXPECT<"
     exit 1
 fi

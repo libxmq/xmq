@@ -46,7 +46,7 @@ if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -61,7 +61,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_compact $OUTPUT/${TEST_NAME}.output_compac
 then
     echo OK: $TEST_NAME compact
 else
-    echo ERR: $TEST_NAME compact
+    echo ERROR: $TEST_NAME compact
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -87,7 +87,7 @@ if diff $OUTPUT/${TEST_NAME}.output $OUTPUT/${TEST_NAME}.output_expanded > /dev/
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -102,7 +102,7 @@ if diff $OUTPUT/${TEST_NAME}.output_compact $OUTPUT/${TEST_NAME}.output_compress
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

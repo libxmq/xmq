@@ -40,7 +40,7 @@ if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output
 then
     echo "OK: test ${TEST_NAME}"
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml
     echo "......................................"

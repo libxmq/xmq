@@ -11,7 +11,7 @@ mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERR: complete $1"
+    echo "ERROR: complete $1"
     exit 1
 }
 

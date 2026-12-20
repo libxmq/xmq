@@ -102,7 +102,7 @@ check()
         if [ "$out" = "to-xmq" ]; then in=$xmq_file; depth=$XMQ_MAX; fi
         if ! "${cmd[@]}" "$in" :$out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
         then
-            echo "ERR: max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
+            echo "ERROR: max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
             ok=false
         fi
     done
@@ -112,7 +112,7 @@ check()
         n=$(count_elements "$OUTPUT/out_$lang.to-xml")
         if [ "$n" != "$MAX" ]
         then
-            echo "ERR: max depth $lang $MAX gave $n elements, expected $MAX"
+            echo "ERROR: max depth $lang $MAX gave $n elements, expected $MAX"
             ok=false
         fi
     fi
@@ -122,11 +122,11 @@ check()
     local rc=$?
     if [ "$rc" -gt 128 ]
     then
-        echo "ERR: max depth $lang $((MAX+1)) crashed (exit code $rc)"
+        echo "ERROR: max depth $lang $((MAX+1)) crashed (exit code $rc)"
         ok=false
     elif ! grep -q "$expect" "$OUTPUT/over_$lang.out" "$OUTPUT/over_$lang.err"
     then
-        echo "ERR: max depth $lang $((MAX+1)) did not report: $expect"
+        echo "ERROR: max depth $lang $((MAX+1)) did not report: $expect"
         ok=false
     fi
 
@@ -160,11 +160,11 @@ no_crash()
     local rc=$?
     if [ "$rc" -gt 128 ]
     then
-        echo "ERR: max depth $name crashed (exit code $rc)"
+        echo "ERROR: max depth $name crashed (exit code $rc)"
         failed=$((failed+1))
     elif ! grep -q -- "$expect" "$OUTPUT/$name.out" "$OUTPUT/$name.err"
     then
-        echo "ERR: max depth $name did not report: $expect"
+        echo "ERROR: max depth $name did not report: $expect"
         failed=$((failed+1))
     fi
 }
@@ -193,5 +193,5 @@ then
     echo "OK: max depth parsers ($passed languages accept $MAX and reject $((MAX+1)) nested elements$note)"
     exit 0
 fi
-echo "ERR: max depth parsers passed: $passed failed: $failed"
+echo "ERROR: max depth parsers passed: $passed failed: $failed"
 exit 1

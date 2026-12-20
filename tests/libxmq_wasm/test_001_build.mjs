@@ -64,5 +64,5 @@ if (failures.length === 0)
     console.log("OK: wasm build (" + exported.length + " exports, esm and cjs, libxmq.wasm " + size + " bytes)");
     process.exit(0);
 }
-console.log("ERR: wasm build: " + failures.join(" | "));
+console.log("ERROR: wasm build: " + failures.join(" | "));
 process.exit(1);

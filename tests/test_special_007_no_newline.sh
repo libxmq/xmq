@@ -18,7 +18,7 @@ echo ' { "howdy"        :123 }' | $PROG - :to-json -c -n > $OUTPUT/output.json
 if [ -s $OUTPUT/output.json ] && [ "$(tail -c 1 $OUTPUT/output.json | od -An -tu1)" != "  10" ]; then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "No final newline found..."
     exit 1
 fi
@@ -30,7 +30,7 @@ echo ' { "howdy"        :123 }' | $PROG - :to-xmq -c -n > $OUTPUT/output.xmq
 if [ -s $OUTPUT/output.xmq ] && [ "$(tail -c 1 $OUTPUT/output.xmq | od -An -tu1)" != "  10" ]; then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "No final newline found..."
     exit 1
 fi

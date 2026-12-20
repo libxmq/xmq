@@ -106,16 +106,15 @@ RC=${PIPESTATUS[0]}
 
 count() { grep -c -E "$1" "$LOG"; }
 OK=$(count '^OK')
-ERR=$(count '^ERR')
-FAIL=$(count '^FAIL')
+ERROR=$(count '^ERROR')
 SKIP=$(count '^SKIP')
 RESULT=PASSED
-if [ "$RC" != "0" ] || [ "$ERR" != "0" ] || [ "$FAIL" != "0" ]; then RESULT=FAILED; fi
+if [ "$RC" != "0" ] || [ "$ERROR" != "0" ]; then RESULT=FAILED; fi
 SECONDS_USED=$(($(date +%s) - START))
 {
     echo
     echo "Ended:   $(date '+%Y-%m-%d %H:%M:%S'), $((SECONDS_USED / 60)) min $((SECONDS_USED % 60)) s"
-    echo "Result:  $RESULT, $OK OK, $ERR ERR, $FAIL FAIL, $SKIP SKIP, exit code $RC"
+    echo "Result:  $RESULT, $OK OK, $ERROR ERROR, $SKIP SKIP, exit code $RC"
 } | tee -a "$LOG"
 echo "The report is in build/$NAME/run.log"
 [ "$RESULT" = "PASSED" ]

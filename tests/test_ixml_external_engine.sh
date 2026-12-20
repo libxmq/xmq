@@ -131,7 +131,7 @@ run_group()
             echo "KNOWN: $t ($reason)"
         else
             failed=$((failed+1))
-            echo "FAIL: $t"
+            echo "ERROR: $t"
             echo "$out" | grep -E "^$ENGINE:|^ERR" | head -3 | sed 's/^/    /'
         fi
     done
@@ -158,16 +158,16 @@ run_group cost tests/test_ixml_not.sh tests/ixml_cost_[0-9][0-9][0-9]_*.test
 run_group leftrec tests/test_ixml_not.sh tests/ixml_leftrec_[0-9][0-9][0-9]_*.test
 run_group parse tests/test_ixml_parse.sh tests/ixml_parse_[0-9][0-9][0-9]_*.test
 
-# The library tests, they print their own pass/FAIL lines.
+# The library tests, they print their own OK/ERROR lines.
 if [ -z "$FILTER" ] || [[ "library" =~ $FILTER ]]
 then
     tests/test_library.sh "$PROG" "$OUTPUT/library" > "$OUTPUT/library.log" 2>&1
     lib_ok=0
     lib_failed=0
     lib_expected=0
-    # A result line is: pass:|FAIL: test-<kind>.<test> xmq <kind>, the grammar is
+    # A result line is: OK:|ERROR: test-<kind>.<test> xmq <kind>, the grammar is
     # library/*/<kind>.ixml. A grammar with an unsupported extension is expected to fail.
-    grep -E "^(pass|FAIL): test-" "$OUTPUT/library.log" > "$OUTPUT/library.results"
+    grep -E "^(OK|ERROR): test-" "$OUTPUT/library.log" > "$OUTPUT/library.results"
     while read -r line
     do
         kind=$(echo "$line" | awk '{print $NF}')
@@ -175,7 +175,7 @@ then
         if expected_failure "$grammar"
         then
             lib_expected=$((lib_expected+1))
-        elif [ "${line%%:*}" = "pass" ]
+        elif [ "${line%%:*}" = "OK" ]
         then
             lib_ok=$((lib_ok+1))
         else
@@ -184,8 +184,8 @@ then
         fi
     done < "$OUTPUT/library.results"
     # The checks that are not about a test directory, eg core/ixml.ixml parses itself.
-    other_ok=$(grep "^pass:" "$OUTPUT/library.log" | grep -vc "^pass: test-")
-    other_failed=$(grep "^FAIL:" "$OUTPUT/library.log" | grep -v "^FAIL: test-")
+    other_ok=$(grep "^OK:" "$OUTPUT/library.log" | grep -vc "^OK: test-")
+    other_failed=$(grep "^ERROR:" "$OUTPUT/library.log" | grep -v "^ERROR: test-")
     lib_ok=$((lib_ok+other_ok))
     if [ -n "$other_failed" ]; then echo "$other_failed"; lib_failed=$((lib_failed+$(echo "$other_failed" | wc -l))); fi
     note=""

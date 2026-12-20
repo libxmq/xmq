@@ -159,7 +159,7 @@ static void run_test(const char *dir, const char *name)
         else failed_++;
         if (!known || verbose_)
         {
-            printf("%s %s:%s%s\n", known ? "KNOWN" : "FAIL", test,
+            printf("%s %s:%s%s\n", known ? "KNOWN" : "ERROR:", test,
                    out_same ? "" : " output differs", err_same ? "" : " messages differ");
             if (!out_same)
             {

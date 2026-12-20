@@ -41,7 +41,7 @@ do
     then
         passed=$((passed+1))
     else
-        echo "ERR: fuzz regression $name (see $OUT/$name.log)"
+        echo "ERROR: fuzz regression $name (see $OUT/$name.log)"
         failed=$((failed+1))
     fi
 done < "$ROOT/tests/fuzz/regressions.txt"

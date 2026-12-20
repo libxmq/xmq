@@ -16,7 +16,7 @@ const output = path.join(path.resolve(process.argv[3]), "package");
 let failed = 0;
 function err(m)
 {
-    console.log("ERR: package " + m);
+    console.log("ERROR: package " + m);
     failed++;
 }
 

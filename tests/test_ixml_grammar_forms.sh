@@ -14,7 +14,7 @@ mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERR: ixml grammar forms $1"
+    echo "ERROR: ixml grammar forms $1"
     exit 1
 }
 

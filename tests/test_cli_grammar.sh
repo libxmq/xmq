@@ -54,7 +54,7 @@ check()
     local ok=true
     if [ "$line" != "$exp_line" ]
     then
-        echo "FAIL: C joiner gave: $line"
+        echo "ERROR: C joiner gave: $line"
         echo "      expected:      $exp_line"
         ok=false
     fi
@@ -63,14 +63,14 @@ check()
         local jline=$(java -cp "$JAR" org.libxmq.imp.CliJoin "$@")
         if [ "$jline" != "$exp_line" ]
         then
-            echo "FAIL: Java joiner gave: $jline"
+            echo "ERROR: Java joiner gave: $jline"
             echo "      expected:         $exp_line"
             ok=false
         fi
     fi
     if [ "$tree" != "$exp_tree" ]
     then
-        echo "FAIL: $line"
+        echo "ERROR: $line"
         echo "      tree:     $tree"
         echo "      expected: $exp_tree"
         ok=false

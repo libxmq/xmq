@@ -38,7 +38,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_warning $OUTPUT/${TEST_NAME}.warn > /dev/n
 then
     echo "OK: test ${TEST_NAME}"
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Error differ:"
     if [ -n "$USE_MELD" ]
     then

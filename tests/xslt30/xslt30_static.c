@@ -56,7 +56,7 @@ static XmlDom *parse(const char *body, const char *uri)
         xmq_set_dom(doc, NULL);
         xml_dom_set_url(dom, uri);
     }
-    else fprintf(stderr, "ERR: %s\n%s\n", text, xmqDocError(doc));
+    else fprintf(stderr, "ERROR: %s\n%s\n", text, xmqDocError(doc));
     xmqFreeDoc(doc);
     free(text);
     return dom;
@@ -271,7 +271,7 @@ int main(int argc, char **argv)
             else
             {
                 failed++;
-                if (!update) printf("ERR: dump %s, expected:\n%sgot:\n%s", name, expected, got);
+                if (!update) printf("ERROR: dump %s, expected:\n%sgot:\n%s", name, expected, got);
             }
             if (update) printf("%s", got);
             free(expected);
@@ -320,7 +320,7 @@ int main(int argc, char **argv)
             else
             {
                 failed++;
-                if (!update) printf("ERR: %s, expected %s got %s %s:%d %s\n", f[1], f[2], code, error.uri, error.line, error.message);
+                if (!update) printf("ERROR: %s, expected %s got %s %s:%d %s\n", f[1], f[2], code, error.uri, error.line, error.message);
             }
             xml_xslt30_free(s);
         }
@@ -336,7 +336,7 @@ int main(int argc, char **argv)
             else
             {
                 failed++;
-                if (!update) printf("ERR: %s\nexpected %s\ngot      %s\n", f[1], f[2], s);
+                if (!update) printf("ERROR: %s\nexpected %s\ngot      %s\n", f[1], f[2], s);
             }
             free(s);
         }
@@ -354,7 +354,7 @@ int main(int argc, char **argv)
         }
         else
         {
-            fprintf(stderr, "ERR: cannot read the line %s\n", line);
+            fprintf(stderr, "ERROR: cannot read the line %s\n", line);
             return 2;
         }
     }

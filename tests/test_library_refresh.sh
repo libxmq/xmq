@@ -15,7 +15,7 @@ OUTPUT=$(cd "$2" && pwd)/library_refresh
 
 fail()
 {
-    echo "ERR: library refresh $1"
+    echo "ERROR: library refresh $1"
     exit 1
 }
 

@@ -28,7 +28,7 @@ if diff $TEST_DIR/${TEST_NAME}.output.xmq  $OUTPUT/${TEST_NAME}.output
 then
     echo "OK: test ixml xmq correct ${TEST_NAME}"
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "......................................"
     cat $TEST_DIR/${TEST_NAME}.ixml
     echo "......................................"
@@ -43,7 +43,7 @@ if diff $OUTPUT/${TEST_NAME}.output.xml  $OUTPUT/${TEST_NAME}.output2.xml
 then
     echo "OK: test ixml xml correct ${TEST_NAME}"
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "......................................"
     cat $TEST_DIR/${TEST_NAME}.output.xml
     echo "......................................"

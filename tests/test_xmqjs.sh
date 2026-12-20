@@ -58,6 +58,6 @@ sed 's/echo "Testing aborted"; exit 1/echo "Testing continues"/' tests/test.sh >
 bash "$BUILD/test.sh" "$BUILD" "$OUTPUT" $FILTER 2>&1 | tee "$LOG"
 
 echo
-echo "xmqjs: $(grep -c '^OK' "$LOG") OK, $(grep -c '^SKIP' "$LOG") SKIP, $(grep -c -E '^(ERR|FAIL)' "$LOG") failed (expected for the wasm port, see $0):"
-grep -E '^(ERR|FAIL)' "$LOG"
+echo "xmqjs: $(grep -c '^OK' "$LOG") OK, $(grep -c '^SKIP' "$LOG") SKIP, $(grep -c '^ERROR' "$LOG") failed (expected for the wasm port, see $0):"
+grep '^ERROR' "$LOG"
 exit 0

@@ -471,5 +471,5 @@ if (failures.length === 0)
                 coverage.excluded + " excluded; " + checks + " checks, esm and cjs)");
     process.exit(0);
 }
-console.log("ERR: wasm wrapper, " + failures.length + " of " + checks + " checks failed:\n  " + failures.join("\n  "));
+console.log("ERROR: wasm wrapper, " + failures.length + " of " + checks + " checks failed:\n  " + failures.join("\n  "));
 process.exit(1);

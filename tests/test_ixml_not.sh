@@ -44,7 +44,7 @@ then
     echo "OK: test ${TEST_NAME} (same meaning with $XMQ_IXML_ENGINE)"
 else
     diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     [ -n "$XMQ_IXML_ENGINE" ] && echo "$XMQ_IXML_ENGINE: $REASON"
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml

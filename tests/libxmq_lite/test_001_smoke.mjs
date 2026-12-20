@@ -14,7 +14,7 @@ let failed = 0;
 function check(name, got, expected)
 {
     if (got === expected) return;
-    console.log("ERR: smoke " + name + "\nexpected: " + JSON.stringify(expected) + "\n     got: " + JSON.stringify(got));
+    console.log("ERROR: smoke " + name + "\nexpected: " + JSON.stringify(expected) + "\n     got: " + JSON.stringify(got));
     failed++;
 }
 

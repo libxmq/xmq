@@ -34,7 +34,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_xmq $OUTPUT/${TEST_NAME}.xmq_output > /dev
 then
     echo OK: xmq $TEST_NAME
 else
-    echo ERR: xmq $TEST_NAME
+    echo ERROR: xmq $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -58,7 +58,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_json $OUTPUT/${TEST_NAME}.json_output > /d
 then
     echo OK: json $TEST_NAME
 else
-    echo ERR: json $TEST_NAME
+    echo ERROR: json $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -75,7 +75,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_xmq $OUTPUT/${TEST_NAME}.xmq_back > /dev/n
 then
     echo OK: xmq back from json $TEST_NAME
 else
-    echo ERR: xmq back from json $TEST_NAME
+    echo ERROR: xmq back from json $TEST_NAME
     echo "Formatting differ when returning from json to xmq:"
     if [ -n "$USE_MELD" ]
     then

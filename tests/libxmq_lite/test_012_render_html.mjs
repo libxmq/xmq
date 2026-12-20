@@ -176,6 +176,6 @@ if (failures.length === 0)
     console.log("OK: render html (" + summary + ")");
     process.exit(0);
 }
-console.log("ERR: render html (" + summary + ") unexpected: " + failures.slice(0, 20).join(" ") + (failures.length > 20 ? " ..." : "") +
+console.log("ERROR: render html (" + summary + ") unexpected: " + failures.slice(0, 20).join(" ") + (failures.length > 20 ? " ..." : "") +
             "\nsee " + output + "/*.c and *.js");
 process.exit(1);

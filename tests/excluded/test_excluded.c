@@ -16,7 +16,7 @@ static void check(const char *what, int ok)
 {
     if (!ok)
     {
-        printf("ERR: %s\n", what);
+        printf("ERROR: %s\n", what);
         failed = 1;
     }
 }

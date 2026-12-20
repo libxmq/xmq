@@ -32,8 +32,8 @@ RC=$?
 tail -1 "$OUT/runtest.txt"
 if [ $RC != 0 ]
 then
-    grep -E "^(FAIL|KNOWN FAILURE PASSES)" "$OUT/runtest.txt"
-    echo "ERR: libxslt test suite, see $OUT/runtest.txt"
+    grep -E "^(ERROR|KNOWN FAILURE PASSES)" "$OUT/runtest.txt"
+    echo "ERROR: libxslt test suite, see $OUT/runtest.txt"
     exit 1
 fi
 echo "OK: libxslt test suite"

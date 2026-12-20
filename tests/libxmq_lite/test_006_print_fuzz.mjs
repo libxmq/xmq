@@ -251,6 +251,6 @@ if (failures.length === 0)
     console.log("OK: print fuzz (" + same + " of " + total + " random cases the same as " + xmq + ", " + c_invalid + " C_INVALID_XMQ)");
     process.exit(0);
 }
-console.log("ERR: print fuzz (" + failures.length + " of " + total + " random cases differ): " + failures.slice(0, 10).join(" ") +
+console.log("ERROR: print fuzz (" + failures.length + " of " + total + " random cases differ): " + failures.slice(0, 10).join(" ") +
             (failures.length > 10 ? " ..." : "") + "\nsee " + output);
 process.exit(1);

@@ -172,6 +172,6 @@ if [ "$f" = "0" ]
 then
     echo "OK: cli compare xmq xmqj ($n cases)"
 else
-    echo "ERR: cli compare xmq xmqj, $f of $n cases differ"
+    echo "ERROR: cli compare xmq xmqj, $f of $n cases differ"
     exit 1
 fi

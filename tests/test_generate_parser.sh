@@ -44,13 +44,13 @@ compare()
     fi
     if ! "$XMQJ" generate-parser --c "$g" > "$OUTPUT/$name.c" 2> "$OUTPUT/$name.err"
     then
-        echo "FAIL: generate $g: $(head -1 "$OUTPUT/$name.err")"
+        echo "ERROR: generate $g: $(head -1 "$OUTPUT/$name.err")"
         failed=$((failed+1))
         return
     fi
     if ! cc $CFLAGS -o "$OUTPUT/$name" "$OUTPUT/$name.c" $LIBS 2> "$OUTPUT/$name.cerr"
     then
-        echo "FAIL: compile $g"
+        echo "ERROR: compile $g"
         head -5 "$OUTPUT/$name.cerr"
         failed=$((failed+1))
         return
@@ -64,7 +64,7 @@ compare()
         if [ ! -s "$OUTPUT/java_parsers/$cls.java" ] \
            || ! javac -nowarn -d "$OUTPUT/java_parsers" -cp "$JAR" "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jcerr"
         then
-            echo "FAIL: generate or compile java $g"
+            echo "ERROR: generate or compile java $g"
             head -5 "$OUTPUT/$name.jerr" "$OUTPUT/$name.jcerr"
             failed=$((failed+1))
             cls=""
@@ -89,7 +89,7 @@ check_one()
         # Rejected by the ixml engine, the generated parser must reject too.
         if "$@" "$input" > /dev/null 2>&1
         then
-            echo "FAIL: $kind $g accepted $input, the ixml engine rejects it"
+            echo "ERROR: $kind $g accepted $input, the ixml engine rejects it"
             failed=$((failed+1))
         else
             passed=$((passed+1))
@@ -98,7 +98,7 @@ check_one()
     then
         passed=$((passed+1))
     else
-        echo "FAIL: $kind $g $input"
+        echo "ERROR: $kind $g $input"
         diff <(echo "$expected") <(echo "$got") | head -10
         failed=$((failed+1))
     fi
@@ -153,7 +153,7 @@ if "$XMQJ" generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > "
 then
     passed=$((passed+1))
 else
-    echo "FAIL: src/main/c/xmq-cli-parser.h is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
+    echo "ERROR: src/main/c/xmq-cli-parser.h is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 if "$XMQJ" generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
@@ -161,7 +161,7 @@ if "$XMQJ" generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.li
 then
     passed=$((passed+1))
 else
-    echo "FAIL: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
+    echo "ERROR: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 # The committed XPath 3.1 parsers must be what the generator produces.
@@ -170,7 +170,7 @@ if "$XMQJ" generate-parser --java library/lang/xpath31.ixml --package=org.libxmq
 then
     passed=$((passed+1))
 else
-    echo "FAIL: src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    echo "ERROR: src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
@@ -178,7 +178,7 @@ if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
 then
     passed=$((passed+1))
 else
-    echo "FAIL: src/main/c/parts/xml_xpath31_parser.c is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    echo "ERROR: src/main/c/parts/xml_xpath31_parser.c is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 

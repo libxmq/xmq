@@ -33,7 +33,7 @@ reject()
         passed=$((passed+1))
     else
         failed=$((failed+1))
-        echo "ERR: java.ixml accepts ($context) $code"
+        echo "ERROR: java.ixml accepts ($context) $code"
     fi
 }
 

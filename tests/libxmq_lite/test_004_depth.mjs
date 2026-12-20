@@ -20,7 +20,7 @@ const MAX = 10000;
 let failed = 0;
 function err(m)
 {
-    console.log("ERR: depth " + m);
+    console.log("ERROR: depth " + m);
     failed++;
 }
 

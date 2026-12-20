@@ -33,7 +33,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_tokens $OUTPUT/${TEST_NAME}.tokens > /dev/
 then
     true
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Tokens differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -48,7 +48,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_content $OUTPUT/${TEST_NAME}.content > /de
 then
     echo OK: $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Values/quotes content differ:"
     if [ -n "$USE_MELD" ]
     then

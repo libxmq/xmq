@@ -92,6 +92,6 @@ if (got === expected)
 const ge = expected.split("}{"), gg = got.split("}{");
 let k = 0;
 while (k < ge.length && ge[k] === gg[k]) k++;
-console.log("ERR: trim differs from " + xmq + " at item " + k + "\nexpected: " + ge[k] + "\n     got: " + gg[k] +
+console.log("ERROR: trim differs from " + xmq + " at item " + k + "\nexpected: " + ge[k] + "\n     got: " + gg[k] +
             "\nsee " + file);
 process.exit(1);

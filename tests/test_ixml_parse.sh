@@ -46,7 +46,7 @@ RC=$?
 # (eg as text instead of a failure document), the compare by meaning below decides.
 if [ "$EXIT" != "any" ] && [ "$RC" != "$EXIT" ] && [ -z "$XMQ_IXML_ENGINE" ]
 then
-    echo "ERR: $TEST_NAME exit code $RC expected $EXIT"
+    echo "ERROR: $TEST_NAME exit code $RC expected $EXIT"
     exit 1
 fi
 
@@ -60,7 +60,7 @@ then
     echo "OK: test ${TEST_NAME} (same meaning with $XMQ_IXML_ENGINE)"
 else
     diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     [ -n "$XMQ_IXML_ENGINE" ] && echo "$XMQ_IXML_ENGINE: $REASON"
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml

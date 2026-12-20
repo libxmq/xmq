@@ -223,7 +223,7 @@ static void result(const char *file, bool ok, Buf *why)
     else
     {
         cat_->failed++;
-        printf("FAIL %s\n%s", test, buf_get(why));
+        printf("ERROR: %s\n%s", test, buf_get(why));
     }
 }
 

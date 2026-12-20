@@ -40,7 +40,7 @@ if diff $OUTPUT/${TEST_NAME}.first_expected $OUTPUT/${TEST_NAME}.first > /dev/nu
 then
     echo OK: FORTH $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting first differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -55,7 +55,7 @@ if diff $OUTPUT/${TEST_NAME}.second_expected $OUTPUT/${TEST_NAME}.second > /dev/
 then
     echo OK: BACK $TEST_NAME
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "Formatting second differ:"
     if [ -n "$USE_MELD" ]
     then

@@ -20,7 +20,7 @@ fi
 if [ "$?" != "0" ]
 then
     cat $OUTPUT/texx.log
-    echo "ERR: test tex"
+    echo "ERROR: test tex"
     exit 1
 else
     echo "OK: test tex"

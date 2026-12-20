@@ -22,7 +22,7 @@ const src = path.resolve("tests/libxmq_lite/types");
 let failed = 0;
 function err(m)
 {
-    console.log("ERR: types " + m);
+    console.log("ERROR: types " + m);
     failed++;
 }
 

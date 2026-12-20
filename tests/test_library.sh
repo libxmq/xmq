@@ -36,13 +36,13 @@ failed=0
 pass()
 {
     passed=$((passed+1));
-    echo "pass: $1";
+    echo "OK: $1";
 }
 
 fail()
 {
     failed=$((failed+1));
-    echo "FAIL: $1";
+    echo "ERROR: $1";
 }
 
 # ---------------------------------------------------------------- core checks

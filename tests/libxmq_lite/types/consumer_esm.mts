@@ -74,4 +74,4 @@ const ok = text === "car {\n  model = Volvo\n  nbsp  = &nbsp;\n}" && JSON.string
     && kind === "element_key" && list.length === 5 && code === ParseErrorCode.XMQ_ERROR_COMPOUND_MAY_NOT_CONTAIN && offset === 5
     && j.onWarning === undefined && html.startsWith("<pre") && css.length > 0 && colored.startsWith("<pre")
     && type_error === "libxmq: print needs a document made by parse";
-console.log(ok ? "OK: esm consumer" : "ERR: esm consumer " + JSON.stringify([text, value, list, code, offset]));
+console.log(ok ? "OK: esm consumer" : "ERROR: esm consumer " + JSON.stringify([text, value, list, code, offset]));

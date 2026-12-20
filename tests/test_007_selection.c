@@ -17,7 +17,7 @@ static XMQDoc *parse(const char *xmq)
     if (xmqNewDoc(&doc) != XMQ_OK ||
         xmqParseBufferWithType(doc, xmq, NULL, NULL, XMQ_CONTENT_XMQ, 0) != XMQ_OK)
     {
-        printf("ERR: %s could not parse %s\n", test, xmq);
+        printf("ERROR: %s could not parse %s\n", test, xmq);
         exit(1);
     }
     return doc;
@@ -27,7 +27,7 @@ static void check(bool ok, const char *what)
 {
     if (!ok)
     {
-        printf("ERR: %s %s\n", test, what);
+        printf("ERROR: %s %s\n", test, what);
         all_ok = false;
     }
 }

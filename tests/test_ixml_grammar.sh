@@ -27,7 +27,7 @@ if $PROG --ixml=$OUTPUT/${TEST_NAME}.ixml -z > $OUTPUT/${TEST_NAME}.output 2>&1
 then
     echo "OK: test ${TEST_NAME}"
 else
-    echo ERR: $TEST_NAME
+    echo ERROR: $TEST_NAME
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml
     echo "......................................"

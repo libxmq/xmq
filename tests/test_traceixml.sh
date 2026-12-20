@@ -12,7 +12,7 @@ mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERR: traceixml $1"
+    echo "ERROR: traceixml $1"
     exit 1
 }
 

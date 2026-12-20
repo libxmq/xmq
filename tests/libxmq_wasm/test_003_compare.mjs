@@ -58,7 +58,7 @@ if (!fs.existsSync(driver) || sources.some(s => fs.statSync(s).mtimeMs > fs.stat
     const r = spawnSync(CC, ["-O2", "-g", "-Idist", "-o", driver, "dist/xmq.c", "tests/libxmq_wasm/driver.c", "-lm", "-lpthread"], { stdio: "inherit" });
     if (r.status !== 0)
     {
-        console.log("ERR: compare: cannot compile the native driver");
+        console.log("ERROR: compare: cannot compile the native driver");
         process.exit(1);
     }
 }
@@ -212,7 +212,7 @@ const cOut = path.join(OUT, "native.out");
     fs.closeSync(fd);
     if (r.status !== 0)
     {
-        console.log("ERR: compare: the native driver failed, status " + r.status + " " + (r.signal ?? ""));
+        console.log("ERROR: compare: the native driver failed, status " + r.status + " " + (r.signal ?? ""));
         process.exit(1);
     }
 }
@@ -250,7 +250,7 @@ function split(buf)
 const native = split(fs.readFileSync(cOut));
 if (native.length !== cases.length)
 {
-    console.log("ERR: compare: the native driver gave " + native.length + " of " + cases.length + " cases");
+    console.log("ERROR: compare: the native driver gave " + native.length + " of " + cases.length + " cases");
     process.exit(1);
 }
 
@@ -453,7 +453,7 @@ if (failures.length === 0)
     console.log("OK: wasm against C, " + cases.length + " cases (" + summary + "; " + browserNote + "; " + timing + ")");
     process.exit(0);
 }
-console.log("ERR: wasm against C, " + failures.length + " failures of " + cases.length + " cases (" + summary + "; " + browserNote + "; " + timing + ")");
+console.log("ERROR: wasm against C, " + failures.length + " failures of " + cases.length + " cases (" + summary + "; " + browserNote + "; " + timing + ")");
 for (const f of failures.slice(0, 40)) console.log("  " + f);
 if (failures.length > 40) console.log("  ... see " + path.join(OUT, "results.txt"));
 process.exit(1);

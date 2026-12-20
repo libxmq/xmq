@@ -281,6 +281,6 @@ if (failures.length === 0)
     console.log("OK: json (" + summary + ")");
     process.exit(0);
 }
-console.log("ERR: json (" + summary + ") unexpected: " + failures.slice(0, 20).join(" ") + (failures.length > 20 ? " ..." : "") +
+console.log("ERROR: json (" + summary + ") unexpected: " + failures.slice(0, 20).join(" ") + (failures.length > 20 ? " ..." : "") +
             "\nsee " + output + "/*.c and *.js");
 process.exit(1);

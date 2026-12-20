@@ -50,7 +50,7 @@ compile()
     o="$REL/obj/$(basename "$1" .c).o"
     if ! $CC $CFLAGS -I"$ROOT/src/main/c" -I"$ROOT/src/main/c/parts" -c -o "$o" "$1" 2> "$o.log"
     then
-        echo "ERR: compiling $1 failed, see $o.log"
+        echo "ERROR: compiling $1 failed, see $o.log"
         return 1
     fi
 }

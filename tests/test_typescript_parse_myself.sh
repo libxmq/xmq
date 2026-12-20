@@ -63,10 +63,10 @@ clean_one()
     local out=$OUTPUT/$(echo "$src" | tr '/' '_').clean
     if ! "$PROG" "$GRAMMAR" "$src" :transform "$CLEANUP" > "$out" 2> "$out.err"
     then
-        echo "FAIL cleanup $src: $(head -1 "$out.err")"
+        echo "ERROR: cleanup $src: $(head -1 "$out.err")"
     elif grep -qE "$RAW" "$out"
     then
-        echo "FAIL cleanup $src left a raw element: $(grep -m 1 -E "$RAW" "$out" | sed 's/^ *//')"
+        echo "ERROR: cleanup $src left a raw element: $(grep -m 1 -E "$RAW" "$out" | sed 's/^ *//')"
     fi
 }
 export -f clean_one
