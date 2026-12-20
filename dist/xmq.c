@@ -103859,8 +103859,11 @@ void xp3_ctx_limit_stack(Xp3Ctx *c)
 
 bool xp3_ctx_has_stack(const Xp3Ctx *c)
 {
-    const char *here = xp3_stack_position();
-    return !c->stack || (size_t)(here < c->stack ? c->stack - here : here - c->stack) < c->max_stack;
+    // The addresses are compared as integers: they point into different stack frames, and
+    // comparing or subtracting such pointers is undefined (asan pointer-compare reports it).
+    uintptr_t here = (uintptr_t)xp3_stack_position();
+    uintptr_t start = (uintptr_t)c->stack;
+    return !c->stack || (size_t)(here < start ? start - here : here - start) < c->max_stack;
 }
 
 bool xp3_ctx_dynamic_call(const Xp3Ctx *c)
