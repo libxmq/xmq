@@ -3,17 +3,17 @@ INPUT
 END
 # fn:matches, the anchors, the flags and the character classes.
 matches(/r/s, "cat"), matches(/r/s, "^cat"), matches(/r/s, "^The.*\.$"), matches((), "a")
-=> 'true' ' false' ' true' ' false'
+=> 'true false true false'
 matches("abc", "^[a-c]+$"), matches("a-b", "^[a\-b]+$"), matches("Ab", "^[^a-z][a-z]$"), matches("é1", "^\p{L}\p{Nd}$")
-=> 'true' ' true' ' true' ' true'
+=> 'true true true true'
 matches("Hello", "hello", "i"), matches(codepoints-to-string(8490), "k", "i"), matches("a+", "a+", "q"), matches("a.b", ".", "q"), matches("a b", "a b", "x"), matches("a b", "a\s b", "x")
-=> 'true' ' true' ' true' ' true' ' false' ' true'
+=> 'true true true true false true'
 matches(codepoints-to-string((97, 10, 98)), "a.b"), matches(codepoints-to-string((97, 10, 98)), "a.b", "s"), matches(codepoints-to-string((97, 10, 98)), "^b$", "m")
-=> 'false' ' true' ' true'
+=> 'false true true'
 matches("aaa", "a{2,3}"), matches("abab", "^(ab){2}$"), matches("aXa", "^(a)X\1$"), matches("abcabc", "^(?:abc){2}$")
-=> 'true' ' true' ' true' ' true'
+=> 'true true true true'
 matches("a", "[a-z-[aeiou]]"), matches("b", "[a-z-[aeiou]]"), matches("x", "\p{IsBasicLatin}"), matches("\i", "^\\i$")
-=> 'false' ' true' ' true' ' true'
+=> 'false true true true'
 matches("a", "(")
 => ERROR XPath error : FORX0002 invalid regular expression "(": missing ) at offset 1
 matches("a", "a", "g")
@@ -24,9 +24,9 @@ matches(string-join((1 to 30) ! "a"), "^(a*)*b$")
 => ERROR XPath error : XPDY0130 the regular expression needs more than 50000000 steps of backtracking
 # fn:replace.
 replace("The cat sat", "at", "og"), replace("abc", "(a)(b)", "$2$1"), replace("aaa", "a+?", "-"), replace("abcd", "(?:b)(c)", "[$1]")
-=> 'The cog sog' ' bac' ' ---' ' a[c]d'
+=> 'The cog sog bac --- a[c]d'
 replace("a.b.c", ".", "-", "q"), replace("abc", "B", "x", "i"), replace("2026-12-06", "(\d+)-(\d+)-(\d+)", "$3/$2/$1"), replace("a$b", "\$", "\\")
-=> 'a-b-c' ' axc' ' 06/12/2026' ' a\b'
+=> 'a-b-c axc 06/12/2026 a\b'
 replace("abc", "b", "$")
 => ERROR XPath error : FORX0004 in the replacement string $ must be followed by a digit
 replace("abc", "x*", "-")
@@ -37,7 +37,7 @@ replace("abc", "(b)", "$12")
 => 'ab2c'
 # fn:tokenize.
 tokenize("  a  b c "), tokenize("a,b,,c", ","), tokenize("a1b22c", "\d+"), tokenize("", ",")
-=> 'a' ' b' ' c' ' a' ' b' ' ' ' c' ' a' ' b' ' c'
+=> 'a b c a b  c a b c'
 tokenize("abc", "x*")
 => ERROR XPath error : FORX0003 the regular expression "x*" of fn:tokenize matches the empty string
 tokenize("abc", "")

@@ -5022,8 +5022,8 @@ bool cmd_select3(XMQCliCommand *command)
     }
 
     // Like select: the selected nodes are copied to the top of a new document, an attribute
-    // becomes an element and an atomic value a text, adjacent atomic values are separated
-    // by a space. The items are handled from the last to the first, so that a selected node
+    // becomes an element and adjacent atomic values one text, separated by spaces
+    // (a b c). The items are handled from the last to the first, so that a selected node
     // is taken out of the copy of a selected ancestor. They are unlinked, not freed, since
     // the same node can be selected twice.
     XmlDom *new_doc = xml_dom_new();
@@ -5035,21 +5035,26 @@ bool cmd_select3(XMQCliCommand *command)
         XMQNode *n = xp3_result_node(result, i - 1);
         if (!n)
         {
-            const char *value = xp3_result_string(result, i - 1);
-            bool before = i - 1 > 0 && xp3_result_node(result, i - 2) == NULL;
-            if (before)
+            // A run of adjacent atomic values, from first to i-1, becomes one text with the
+            // values separated by a space, as in the sequence normalization of serialization 3.1.
+            size_t first = i - 1;
+            while (first > 0 && xp3_result_node(result, first - 1) == NULL) first--;
+            size_t len = 0;
+            for (size_t j = first; j < i; j++) len += strlen(xp3_result_string(result, j)) + 1;
+            char *joined = (char*)malloc(len + 1);
+            char *p = joined;
+            for (size_t j = first; j < i; j++)
             {
-                size_t len = strlen(value);
-                char *spaced = (char*)malloc(len + 2);
-                spaced[0] = ' ';
-                memcpy(spaced + 1, value, len + 1);
-                cli_select_nodes_add(&copies, xml_node_new_text(new_doc, spaced));
-                free(spaced);
+                const char *value = xp3_result_string(result, j);
+                size_t vlen = strlen(value);
+                if (j > first) *p++ = ' ';
+                memcpy(p, value, vlen);
+                p += vlen;
             }
-            else
-            {
-                cli_select_nodes_add(&copies, xml_node_new_text(new_doc, value));
-            }
+            *p = 0;
+            cli_select_nodes_add(&copies, xml_node_new_text(new_doc, joined));
+            free(joined);
+            i = first + 1;
         }
         else if (is_attribute_node(n))
         {

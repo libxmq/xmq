@@ -41,6 +41,15 @@ echo '<r xmlns:p="urn:p"/>' > $OUTPUT/ns.xml
 
 check "evaluated" 0 '<x>1</x>' $OUTPUT/doc.xml :select3 '//x' :to-xml
 
+# Adjacent atomic values become one text, separated by spaces, as in the sequence normalization
+# of serialization 3.1 (the same as Saxon): a b c is not xml without a root, add-root gives one.
+check "adjacent atomic values are one text" 0 'a b c' $OUTPUT/doc.xml :select3 '("a", "b", "c")' :to-xml
+check "adjacent atomic values with a root" 0 '<r>a b c</r>' \
+      $OUTPUT/doc.xml :select3 '("a", "b", "c")' :add-root r :to-xml
+check "a node between atomic values" 0 '<r>a b<x>1</x>c d<x>1</x>5</r>' \
+      $OUTPUT/doc.xml :select3 '("a", "b", //x, "c", "d", //x, 5)' :add-root r :to-xml
+check "adjacent atomic values in xmq" 0 "'1 2 3'" $OUTPUT/doc.xml :select3 '1, 2, 3' :to-xmq
+
 check "not implemented yet" 1 'xmq: select3 does not implement the function fn:load-xquery-module#1 yet' \
       $OUTPUT/doc.xml :select3 "load-xquery-module('urn:x')" :to-xml
 

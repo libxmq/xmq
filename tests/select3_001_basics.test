@@ -3,24 +3,24 @@ INPUT
 END
 # Sequences and literals.
 1, 2, 3
-=> '1' ' 2' ' 3'
+=> '1 2 3'
 ()
 =>
 (1, (), (2, 3))
-=> '1' ' 2' ' 3'
+=> '1 2 3'
 "it''s", 'say "hi"'
-=> "it''s" ' say "hi"'
+=> '''it''s say "hi"'''
 1.5e6, 1e-7, 1.0E0, 2.50
-=> '1.5E6' ' 1.0E-7' ' 1' ' 2.5'
+=> '1.5E6 1.0E-7 1 2.5'
 # Arithmetic.
 1 + 2 * 3
 => '7'
 10 div 4, 10 idiv 4, 10 mod 4, -10 mod 4
-=> '2.5' ' 2' ' 2' ' -2'
+=> '2.5 2 2 -2'
 0.1 + 0.2
 => '0.3'
 1 div 0e0, -1 div 0e0, 0 div 0e0
-=> 'INF' ' -INF' ' NaN'
+=> 'INF -INF NaN'
 1 div 0
 => ERROR XPath error : FOAR0001 division by zero
 9223372036854775807 + 1
@@ -35,40 +35,40 @@ END
 => '25'
 # Ranges, the simple map and the string concatenation.
 1 to 5
-=> '1' ' 2' ' 3' ' 4' ' 5'
+=> '1 2 3 4 5'
 5 to 1
 =>
 (1 to 10)[. mod 3 = 0]
-=> '3' ' 6' ' 9'
+=> '3 6 9'
 (1 to 3) ! (. * .)
-=> '1' ' 4' ' 9'
+=> '1 4 9'
 (1 to 4) ! position()
-=> '1' ' 2' ' 3' ' 4'
+=> '1 2 3 4'
 ('a', 'b', 'c') ! last()
-=> '3' ' 3' ' 3'
+=> '3 3 3'
 'a' || 1 || () || true()
 => 'a1true'
 //title ! string-length(.)
-=> '5' ' 4'
+=> '5 4'
 1.5 to 2
 => ERROR XPath error : XPTY0004 the operands of to must be xs:integer, not xs:decimal
 # Comparisons.
 1 eq 1.0, 1 lt 2, "a" lt "b", true() gt false()
-=> 'true' ' true' ' true' ' true'
+=> 'true true true true'
 "a" = ("b", "a"), (1, 2) = (3, 4), (1, 2) != (1, 2)
-=> 'true' ' false' ' true'
+=> 'true false true'
 (1, 2) eq 1
 => ERROR XPath error : XPTY0004 the left operand is a sequence of 2 items, expected at most one
 1 eq "1"
 => ERROR XPath error : XPTY0004 xs:integer and xs:string cannot be compared
 //price = 8, //price > 10, //book/@id = "2"
-=> 'true' ' true' ' true'
+=> 'true true true'
 //title = "x"
 => 'false'
 //title > 1
 => ERROR XPath error : FORG0001 cannot cast xs:untypedAtomic "Alpha" to xs:double
 //book[1] << //book[2], //book[1] is //book[1], () is //book[1]
-=> 'true' ' true'
+=> 'true true'
 # Paths and predicates.
 //title
 => title=Alpha title=Beta
@@ -97,15 +97,15 @@ END
 //comment()
 => /*c*/
 count(//node()), count(//@*), count(//text())
-=> '14' ' 3' ' 5'
+=> '14 3 5'
 //title union //price except //book[2]/price
 => title=Alpha price=12.5 title=Beta
 //title intersect //book[2]/*
 => title=Beta
 //book/position()
-=> '1' ' 2'
+=> '1 2'
 //book/@id/string()
-=> '1' ' 2'
+=> '1 2'
 //book/(1, title)
 => ERROR XPath error : XPTY0018 the result of / mixes nodes and atomic values
 (1, 2)/title
@@ -114,9 +114,9 @@ count(//node()), count(//@*), count(//text())
 => ERROR XPath error : XPTY0004 the operands of union must be nodes, not xs:integer
 # Functions.
 count(//book), string(//title[. = "Beta"]), string-length("åäö"), number("1e3"), number("x")
-=> '2' ' Beta' ' 3' ' 1000' ' NaN'
+=> '2 Beta 3 1000 NaN'
 boolean(//book), boolean(""), not(()), true(), false()
-=> 'true' ' false' ' true' ' true' ' false'
+=> 'true false true true false'
 boolean((1, 2))
 => ERROR XPath error : FORG0006 the effective boolean value of a sequence of 2 atomic values is not defined
 count(1, 2)
@@ -133,6 +133,6 @@ load-xquery-module('urn:x')
 map { 1: 2 }
 => _{_(_=1)=2}
 "a b" cast as xs:NMTOKENS
-=> 'a' ' b'
+=> 'a b'
 () and (for $x in 1 return $x)
 => 'false'
