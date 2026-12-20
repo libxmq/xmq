@@ -599,3 +599,9 @@ going round it is never the cheapest tree (D127), as in markup-blitz.
 
 The atomic types, casts, `xs:decimal`, the printing of doubles and dates and durations are ported to Java
 (`XPath31`, `XPath31Decimal`, `XPath31DateTime`), checked against 12881 cases written by C (`tests/xpath31_values.txt`).
+
+## 2026-12-18: make i, a menu UI for the builds and tests
+
+`make i` builds `build/xmq-i`, DOS style menus (ANSI escapes and termios) that run builds and tests in a window with
+logs in `build/i/logs/`. The menus come from `#i:` markers in the Makefile; the Configure menu finds cross compilers
+and filc (built in `build/<cpu>-filc-<os>/`) and switches hosts off and on.

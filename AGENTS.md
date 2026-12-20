@@ -53,6 +53,9 @@ or not yet implemented features.
     and what was done. Four sentences at most per documented done task, separate
     with a line of dashes.
 - **Whan an important design decision has been made document this in doc/DECISIONS.md
+  Only important ones: a choice of format, api, semantics or architecture that later work must
+  follow. Small choices, eg how a web page is built, the token names of a new highlighting grammar
+  or a css detail, do not belong there; at most a line in doc/HISTORY.md.
 - **When an important change has been made, eg a performance problem or a change of
   behaviour in forked code, document this in doc/DECISIONS.md too
 - **Follow the ixml specification** when behaviour is in doubt.
