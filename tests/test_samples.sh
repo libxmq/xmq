@@ -10,6 +10,14 @@ then
     exit 1
 fi
 
+# ixml:data/csv and data/table-to-web come from the library of the source tree, not from an
+# installed library or a download from libxmq.org.
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+XMQ_LIBRARY="$ROOT/library"
+XMQ_INSTALLED_LIBRARY=
+XMQ_LIBRARY_URL="file://$ROOT/library/"
+export XMQ_LIBRARY XMQ_INSTALLED_LIBRARY XMQ_LIBRARY_URL
+
 mkdir -p $OUTPUT/samples_output
 
 $PROG :ixml:data/csv tests/samples/plumbing_products.csv :xsl:data/table-to-web :to-html > $OUTPUT/samples_output/plumbing_products.html

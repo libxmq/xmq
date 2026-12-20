@@ -20,7 +20,11 @@ jobs:
         distribution: 'temurin'
         java-version: '24'
     - id: APT_UPDATE
-      run: sudo apt update
+      # The runner image lists packages.microsoft.com, which can answer 403 (unsigned) and then fails
+      # apt update. Nothing is installed from it, so it is removed first.
+      run: |
+        sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+        sudo apt update
     - id: DISABLE_MAN_PAGES
       run: echo "set man-db/auto-update false" | sudo debconf-communicate; sudo dpkg-reconfigure man-db
     - id: INSTALL_ADDITIONAL_BUILD_DEPENDENCIES
