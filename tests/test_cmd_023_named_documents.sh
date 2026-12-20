@@ -15,6 +15,13 @@ then
     exit 1
 fi
 
+# ixml:data/csv comes from the library of the source tree, not from an installed library or a
+# download (which also prints "fetching ..."), so the test is the same on every machine.
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+export XMQ_LIBRARY="$ROOT/library"
+export XMQ_INSTALLED_LIBRARY=
+export XMQ_LIBRARY_URL="file://$ROOT/library/"
+
 mkdir -p "$OUTPUT"
 cd "$OUTPUT" || exit 1
 
