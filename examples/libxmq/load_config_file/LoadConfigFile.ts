@@ -18,8 +18,7 @@ const doc = rd.doc;
 if (xmqParseFile(doc, file, "car", 0) !== XMQ_OK)
 {
     process.stdout.write("Parse error in " + file + "\n" + xmqDocError(doc));
-    xmqFreeQuery(q);
-xmqFreeDoc(doc);
+    xmqFreeDoc(doc);
     process.exit(1);
 }
 
@@ -40,8 +39,7 @@ if (model.string === null || numWheels.int === null || weight.double === null ||
 {
     process.stdout.write(xmqQueryError(q) ?? "");
     xmqFreeQuery(q);
-    xmqFreeQuery(q);
-xmqFreeDoc(doc);
+    xmqFreeDoc(doc);
     process.exit(1);
 }
 
