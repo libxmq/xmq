@@ -115,24 +115,24 @@ html(lang = en)
                             }
                             p = 'The hierarchical style should look familiar, but note:'
                             ul {
-                                li = 'XMQ files are always UTF8 encoded.'
+                                li = 'XMQ files are always UTF-8 encoded.'
                                 li = 'Safe values after = can be stored as plain text (see 889923 container), no quoting needed!'
                                 li = '''Unsafe values (after =) with newlines, whitespace or ( ) { } ' " or leading = & // /* must be quoted.'''
-                                li = 'Two single quotes always mean the empty string (see sailing).'
+                                li = 'Two single/double quotes always mean the empty string.'
                                 li = 'In multiline quotes, the incidental indentation is removed (see address).'
                                 li = ''''
                                      Quotes containing quotes are quoted using n+1 single quotes (see coord).
                                      Note that two quotes are reserved for the empty string. You will therefore see a single
-                                     quote ' or three quotes ''' or more quotes.
+                                     quote ' or three quotes ''' or more quotes. Likewise " or """ or more.
                                      ''''
                                 li = 'Single line comments use // and multi line comments use /* */.'
                                 li = 'Comments containing comments are commented using n+1 slashes (eg ///* *///).'
                             }
-                            p  = 'This means that you can quote any block of text (except invisible spaces near newlines) with enough single quotes and you
-                                  can comment any block of text with enough slashes.'
+                            p  = 'This means that you can quote any block of text (except invisible spaces near newlines) with enough
+                                  quotes and you can comment any block of text with enough slashes.'
                             p  = 'The incidental indentation removal and n+1 quotes ideas originated in the expert group
                                   for JEP 378 Java Text blocks and was a collaborative effort led by Jim Laskey and Brian Goetz.
-                                  The seed to the idea to separate desired whitespace from incidental(accidental) whitespace
+                                  The seed to the idea to separate intended whitespace from incidental(accidental) whitespace
                                   was planted by Kevin Bourrillion and the idea for n+1 quotes came from John Rose.
                                   Earlier languages supporting indentation removal are: YAML and HJSON.'
                         }
