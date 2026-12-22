@@ -1,6 +1,6 @@
 /* Load a configuration file written in xmq and read values from it using xpaths.
    The file car.xmq is parsed into a document, then strings, integers and doubles
-   are fetched with xmqGetString, xmqGetInt and xmqGetDouble. */
+   are fetched through a query with xmqGetString, xmqGetInt and xmqGetDouble. */
 
 #include "xmq.h"
 
@@ -22,27 +22,26 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    // The getters read through a query, which frees the strings they join, eg the
+    // multi-line history. Exactly one node must match, else the getter returns an error
+    // status, eg XMQ_ERROR_NOT_FOUND, XMQ_ERROR_TOO_MANY or XMQ_ERROR_DECODING.
+    XMQQuery *q = NULL;
+    if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
     const char *model = NULL, *history = NULL;
     int32_t num_wheels = 0;
     double weight = 0;
-    // Exactly one node must match, else the getter returns an error status, eg
-    // XMQ_ERROR_NOT_FOUND, XMQ_ERROR_TOO_MANY or XMQ_ERROR_DECODING, with the message
-    // in xmqDocError.
-    if (xmqGetString(doc, "/car/model", &model) != XMQ_OK ||
-        xmqGetInt(doc, "/car/num_wheels", &num_wheels) != XMQ_OK ||
-        xmqGetDouble(doc, "/car/weight", &weight) != XMQ_OK ||
-        xmqGetString(doc, "/car/history", &history) != XMQ_OK)
-    {
-        printf("%s", xmqDocError(doc));
-        xmqFreeDoc(doc);
-        return 1;
-    }
-    // The value is written only on XMQ_OK, so a missing value keeps its default.
+    bool ok = xmqGetString(q, "/car/model", &model) == XMQ_OK &&
+              xmqGetInt(q, "/car/num_wheels", &num_wheels) == XMQ_OK &&
+              xmqGetDouble(q, "/car/weight", &weight) == XMQ_OK &&
+              xmqGetString(q, "/car/history", &history) == XMQ_OK;
+    // The value is written only on XMQ_OK, so a missing color keeps its default. The query
+    // remembers the first error other than XMQ_ERROR_NOT_FOUND, eg two colors.
     const char *color = NULL;
-    XMQStatus rc = xmqGetString(doc, "/car/color", &color);
-    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
+    xmqGetString(q, "/car/color", &color);
+    if (!ok || xmqQueryStatus(q) != XMQ_OK)
     {
-        printf("%s", xmqDocError(doc));
+        printf("%s", xmqQueryError(q));
+        xmqFreeQuery(q);
         xmqFreeDoc(doc);
         return 1;
     }
@@ -53,6 +52,7 @@ int main(int argc, char **argv)
     printf("color      = %s\n", color ? color : "(not set)");
     printf("history    =\n%s\n", history);
 
+    xmqFreeQuery(q);
     xmqFreeDoc(doc);
     return 0;
 }

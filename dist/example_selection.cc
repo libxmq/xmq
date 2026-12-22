@@ -56,10 +56,10 @@ static void fail(const char *what)
 }
 
 // Handles a book, throws for a book without a title.
-static std::string title_of(XMQDoc *doc, XMQNode *book)
+static std::string title_of(XMQQuery *q, XMQNode *book)
 {
     const char *t = NULL;
-    if (xmqGetStringRel(doc, "title", book, &t) != XMQ_OK) throw std::runtime_error("a book without a title");
+    if (xmqGetStringRel(q, "title", book, &t) != XMQ_OK) throw std::runtime_error("a book without a title");
     return t;
 }
 
@@ -68,6 +68,9 @@ int main()
     XMQDoc *doc = NULL;
     const char *xmq = "library { book { title = Dune } book { } book { title = Emma } }";
     if (xmqOf(xmq, &doc) != XMQ_OK) fail("parse");
+
+    XMQQuery *q = NULL;
+    if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) fail("query");
 
     // The second book has no title, title_of throws inside the loop.
     std::vector<std::string> titles;
@@ -79,7 +82,7 @@ int main()
         XMQNode *book;
         while (books.next(&book))
         {
-            titles.push_back(title_of(doc, book));
+            titles.push_back(title_of(q, book));
         }
         fail("no exception was thrown");
     }
@@ -103,6 +106,7 @@ int main()
     }
     if (freed_selections != 2) fail("the selection of the wrong xpath was not freed");
 
+    xmqFreeQuery(q);
     xmqFreeDoc(doc);
     printf("OK: example_selection\n");
     return 0;

@@ -616,3 +616,8 @@ Java throws the new BadXPathException for a bad xpath.
 
 Most callers passed NULL for the new node; now xmqAddElement etc give no node and xmqAddElementOut etc give it
 through a required last parameter (D149), also in wasm.
+
+## 2026-12-22: the getters read through an XMQQuery
+
+A string should join the text children of an element like Java, which allocates; the query keeps the joined
+strings, the last message and the first error, so the caller frees only the query and the document is never changed (D150).

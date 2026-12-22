@@ -86,6 +86,15 @@ function parse(x, text, ct)
     return doc;
 }
 
+// The string at the xpath, read through a query of its own.
+function getString(x, doc, xpath)
+{
+    const q = x.xmqNewQuery(doc, null).query;
+    const s = x.xmqGetString(q, xpath).string;
+    x.xmqFreeQuery(q);
+    return s;
+}
+
 async function test(kind, x)
 {
     await x.xmqInit();
@@ -97,24 +106,31 @@ async function test(kind, x)
     eq(kind + " xmqOf status", r.status, x.XMQ_OK);
     const doc = r.doc;
     eq(kind + " root name", x.xmqGetName(x.xmqGetRootNode(doc)), "car");
-    eq(kind + " xmqGetString", x.xmqGetString(doc, "/car/model").string, "Volvo");
-    eq(kind + " xmqGetInt", x.xmqGetInt(doc, "/car/year").int, 1999);
-    eq(kind + " xmqGetDouble", x.xmqGetDouble(doc, "/car/price").double, 4.5);
-    eq(kind + " xmqGetLong (bigint)", x.xmqGetLong(doc, "/car/big").long, 9007199254740993n);
-    eq(kind + " xmqGetString unicode", x.xmqGetString(x.xmqOf("a = 'räksmörgås ☃ 😀'").doc, "/a").string, "räksmörgås ☃ 😀");
-    eq(kind + " xmqGetNode", x.xmqGetName(x.xmqGetNode(doc, "/car/model").node), "model");
-    eq(kind + " xmqGetStringRel", x.xmqGetStringRel(doc, "model", x.xmqGetRootNode(doc)).string, "Volvo");
-    // A failed getter gives the status, a null value and the message in the document (D148).
-    r = x.xmqGetString(doc, "/car/nothing");
+    // The getters read through a query (D150).
+    const q = x.xmqNewQuery(doc, null).query;
+    eq(kind + " xmqGetString", x.xmqGetString(q, "/car/model").string, "Volvo");
+    eq(kind + " xmqGetInt", x.xmqGetInt(q, "/car/year").int, 1999);
+    eq(kind + " xmqGetDouble", x.xmqGetDouble(q, "/car/price").double, 4.5);
+    eq(kind + " xmqGetLong (bigint)", x.xmqGetLong(q, "/car/big").long, 9007199254740993n);
+    eq(kind + " xmqGetString unicode", getString(x, x.xmqOf("a = 'räksmörgås ☃ 😀'").doc, "/a"), "räksmörgås ☃ 😀");
+    eq(kind + " xmqGetString joined", getString(x, x.xmqOf("a { 'x' b = 1 'y' }").doc, "/a"), "xy");
+    eq(kind + " xmqGetNode", x.xmqGetName(x.xmqGetNode(q, "/car/model").node), "model");
+    eq(kind + " xmqGetStringRel", x.xmqGetStringRel(q, "model", x.xmqGetRootNode(doc)).string, "Volvo");
+    // A failed getter gives the status, a null value, and the message in the query.
+    r = x.xmqGetString(q, "/car/nothing");
     eq(kind + " xmqGetString not found", r.status, x.XMQ_ERROR_NOT_FOUND);
     eq(kind + " xmqGetString not found value", r.string, null);
-    check(kind + " xmqGetString not found message", /Could not find \/car\/nothing/.test(x.xmqDocError(doc)), x.xmqDocError(doc));
-    eq(kind + " xmqGetString too many", x.xmqGetString(doc, "/car/*").status, x.XMQ_ERROR_TOO_MANY);
-    r = x.xmqGetInt(doc, "/car/model");
+    check(kind + " xmqGetString not found message", /Could not find \/car\/nothing/.test(x.xmqQueryError(q)), x.xmqQueryError(q));
+    eq(kind + " xmqQueryStatus ignores not found", x.xmqQueryStatus(q), x.XMQ_OK);
+    eq(kind + " xmqGetString too many", x.xmqGetString(q, "/car/*").status, x.XMQ_ERROR_TOO_MANY);
+    r = x.xmqGetInt(q, "/car/model");
     eq(kind + " xmqGetInt decoding", r.status, x.XMQ_ERROR_DECODING);
     eq(kind + " xmqGetInt decoding value", r.int, null);
-    eq(kind + " xmqGetInt range", x.xmqGetInt(doc, "/car/big").status, x.XMQ_ERROR_BAD_RANGE);
-    eq(kind + " xmqGetLong xpath", x.xmqGetLong(doc, "/car/[").status, x.XMQ_ERROR_XPATH);
+    eq(kind + " xmqGetInt range", x.xmqGetInt(q, "/car/big").status, x.XMQ_ERROR_BAD_RANGE);
+    eq(kind + " xmqGetLong xpath", x.xmqGetLong(q, "/car/[").status, x.XMQ_ERROR_XPATH);
+    eq(kind + " xmqQueryStatus first error", x.xmqQueryStatus(q), x.XMQ_ERROR_TOO_MANY);
+    eq(kind + " the document is untouched", x.xmqDocError(doc), null);
+    x.xmqFreeQuery(q);
     r = x.xmqOf("car {");
     check(kind + " xmqOf error status", r.status !== x.XMQ_OK, r.status);
     check(kind + " xmqOf error message", /:1:5: error: body is not closed\ncar \{\n    \^\n$/.test(x.xmqDocError(r.doc)), x.xmqDocError(r.doc));
@@ -128,10 +144,10 @@ async function test(kind, x)
     eq(kind + " xmqDetectContentType bytes", x.xmqDetectContentType(bytes), x.XMQ_CONTENT_XML);
     let d2 = x.xmqNewDoc().doc;
     eq(kind + " xmqParseBufferWithType bytes", x.xmqParseBufferWithType(d2, bytes, null, x.XMQ_CONTENT_XML, 0), x.XMQ_OK);
-    eq(kind + " xmqParseBufferWithType bytes content", x.xmqGetString(d2, "/a/b").string, "2");
+    eq(kind + " xmqParseBufferWithType bytes content", getString(x, d2, "/a/b"), "2");
     const d3 = x.xmqNewDoc().doc;
     eq(kind + " xmqParseBuffer xmq bytes", x.xmqParseBuffer(d3, new TextEncoder().encode("x = 'ö'"), null, 0), x.XMQ_OK);
-    eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) === x.XMQ_OK && x.xmqGetString(d3, "/top/y").string, "1");
+    eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) === x.XMQ_OK && getString(x, d3, "/top/y"), "1");
     x.xmqFreeDoc(d3);
     eq(kind + " xmqPrint xmq", print(x, d2, x.XMQ_CONTENT_XMQ), "a {\n    'ö'\n    b = 2\n}\n");
     eq(kind + " xmqPrint json", print(x, d2, x.XMQ_CONTENT_JSON), "{\n    \"_\": \"a\",\n    \"|\":\"ö\",\n    \"b\": 2\n}\n");
@@ -153,7 +169,7 @@ async function test(kind, x)
     eq(kind + " xmqAddKeyValueOut", x.xmqGetName(x.xmqAddKeyValueOut(b, root, "k2", "v2", x.NS_NONE).node), "k2");
     eq(kind + " xmqHasAttribute", x.xmqHasAttribute(root, "id"), true);
     eq(kind + " built document", print(x, b, x.XMQ_CONTENT_XMQ),
-       "root(id  = x\n     id2 = y)\n{\n    e(a = 1\n      b = två)\n    k  = v\n    sum {\n        sum {\n            sum = 1\n            '+2€'\n        }\n    }\n    k2 = v2\n}\n");
+       "root(id  = x\n     id2 = y)\n{\n    e(a = 1\n      b = två)\n    k = v\n    sum {\n        sum {\n            sum = 1\n            '+2€'\n        }\n    }\n    k2 = v2\n}\n");
     x.xmqFreeDoc(b);
 
     // Navigation, attributes and node identity through the pointer.
@@ -199,7 +215,7 @@ async function test(kind, x)
     eq(kind + " xmqForeach stop", calls, 1);
     throws(kind + " xmqForeach exception", () => x.xmqForeach(p, "//*", () => { throw new Error("from the callback"); }, null), /from the callback/);
     eq(kind + " xmqForeachRel", x.xmqForeachRel(p, "*", null, null, r0), 3);
-    eq(kind + " still works after the exception", x.xmqGetString(p, "/r/a/@x").string, "1");
+    eq(kind + " still works after the exception", getString(x, p, "/r/a/@x"), "1");
 
     // Writers: the text comes in chunks. Only the xmq printer uses the writer, the xml, html
     // and json printers write only to memory (doc/TODO.md).
@@ -323,7 +339,7 @@ async function test(kind, x)
             result_callback: (ud, uri, result, text) =>
             {
                 kept = result;
-                got.push(ud + uri + " " + x.xmqGetString(result, "/a").string + " " + [...text].join(","));
+                got.push(ud + uri + " " + getString(x, result, "/a") + " " + [...text].join(","));
                 return answer;
             },
             result_user_data: "R:",

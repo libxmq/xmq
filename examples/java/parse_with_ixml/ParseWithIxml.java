@@ -37,6 +37,6 @@ public class ParseWithIxml
         long us = (System.nanoTime() - start) / 1000;
 
         System.out.println("sum of a123,2,444 is " + sum[0]);
-        System.out.println("each ixml parse and foreach took " + (us / ROUNDS) + " us");
+        System.out.println("each ixml parse and sum took " + (us / ROUNDS) + " us");
     }
 }

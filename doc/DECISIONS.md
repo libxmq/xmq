@@ -766,3 +766,9 @@ xpath is XMQ_ERROR_XPATH in C and a new BadXPathException in Java. The old gette
 xmqAddElement, xmqAddElementWithAttrs, xmqAddKeyValue, xmqAddKeyValueWithAttrs, xmqSetAttribute and xmqWrapContent
 have no out-parameter; xmqAddElementOut etc have it last and it must not be NULL (XMQ_ERROR_BAD_VALUE).
 xmqAddRootElement keeps its node parameter. Java is unchanged, its builders return the node.
+
+## D150 2026-12-22 The getters read through an XMQQuery, xmqForeach is removed
+
+Changes D148: xmqNewQuery(doc, base, &q), xmqFreeQuery(q); xmqGetString(q, xpath, &value) etc and Rel take the query
+first. A string joins the direct text children, like Java, and lives in the query; the message (xmqQueryError) and the
+first error other than NOT_FOUND (xmqQueryStatus) are on the query, not the document. xmqForeach(Rel) is removed, use xmqSelect.

@@ -157,8 +157,9 @@ config file can be as simple as this:
 \begin{minipage}[b][23mm][t]{63mm}
 \verb|XMQDoc *doc; xmqNewDoc(&doc);|\\
 \verb|xmqParseFile(doc, "/etc/config.xmq", "config", 0);|\\
-\verb|xmqGetString(doc, "/config/name", &name);|\\
-\verb|xmqGetLong(doc, "/config/id", &id);|\\
+\verb|XMQQuery *q; xmqNewQuery(doc, NULL, &q);|\\
+\verb|xmqGetString(q, "/config/name", &name);|\\
+\verb|xmqGetLong(q, "/config/id", &id);|\\
 \end{minipage}
 
 \vspace{-5mm}

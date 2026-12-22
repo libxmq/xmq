@@ -198,18 +198,28 @@ html(lang = en)
                                      rc = '
                                     xmqQ = xmqParseFile
                                     '(doc, "config.xmq", "myconf", 0); assert(rc == XMQ_OK);
+                                     XMQQuery *q = NULL;
                                      rc = '
+                                    xmqQ = xmqNewQuery
+                                    '(doc, NULL, &q); assert(rc == XMQ_OK);
+                                     '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/server", &server);
-                                     rc = '
+                                    '(q, "/myconf/server", &server);
+                                     '
                                     xmqQ = xmqGetInt
-                                    '(doc, "/myconf/port", &port);
-                                     rc = '
+                                    '(q, "/myconf/port", &port);
+                                     '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/file", &file);
-                                     rc = '
+                                    '(q, "/myconf/file", &file);
+                                     '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/cron", &cron);'
+                                    '(q, "/myconf/cron", &cron);
+                                     rc = '
+                                    xmqQ = xmqQueryStatus
+                                    '(q); // The first error.
+                                     '
+                                    xmqQ = xmqFreeQuery
+                                    '(q); // Frees the strings that were joined.'
                                 }
                             } }
                             p = 'As you can see, XMQ can be trivial, which is nice for your first config file, but when your program

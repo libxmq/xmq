@@ -10,7 +10,7 @@ void expect(const char *s, const char *e);
 void expect_int(int32_t i, int32_t e);
 void expect_double(double d, double e);
 
-XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data);
+int sum_values(XMQDoc *doc, const char *xpath);
 
 void demonstrate_load_xmq_file()
 {
@@ -25,26 +25,32 @@ void demonstrate_load_xmq_file()
                xmqDocError(doc));
         exit(1);
     }
-    // The getters write the value only on XMQ_OK, so a default survives XMQ_ERROR_NOT_FOUND.
+    // The getters read through a query, which frees the strings they join. The value is written
+    // only on XMQ_OK, so a default survives XMQ_ERROR_NOT_FOUND.
+    XMQQuery *q = NULL;
+    rc = xmqNewQuery(doc, NULL, &q);
+    assert(rc == XMQ_OK);
     const char *model = NULL;
     int32_t num_wheels = 0;
     double weight = 0;
     const char *not_found = "default";
-    if (xmqGetString(doc, "/car/model", &model) != XMQ_OK ||
-        xmqGetInt(doc, "/car/num_wheels", &num_wheels) != XMQ_OK ||
-        xmqGetDouble(doc, "/car/weight", &weight) != XMQ_OK)
+    xmqGetString(q, "/car/model", &model);
+    xmqGetInt(q, "/car/num_wheels", &num_wheels);
+    xmqGetDouble(q, "/car/weight", &weight);
+    rc = xmqGetString(q, "/car/not_found", &not_found);
+    assert(rc == XMQ_ERROR_NOT_FOUND);
+    if (xmqQueryStatus(q) != XMQ_OK)
     {
-        printf("%s", xmqDocError(doc));
+        printf("%s", xmqQueryError(q));
         exit(1);
     }
-    rc = xmqGetString(doc, "/car/not_found", &not_found);
-    assert(rc == XMQ_ERROR_NOT_FOUND);
     expect(not_found, "default");
 
     expect(model, "EsCarGo");
     expect_int(num_wheels, 36);
     expect_double(weight, 999.123);
 
+    xmqFreeQuery(q);
     xmqFreeDoc(doc);
 }
 
@@ -376,8 +382,7 @@ void demonstrate_ixml_parse()
                                    NULL,
                                    ixml,
                                    0) == XMQ_OK;
-        int sum = 0;
-        xmqForeach(decode, "//B", add_value, &sum);
+        int sum = sum_values(decode, "//B");
         xmqFreeDoc(decode);
 
         if (sum != (123+2+444))
@@ -453,13 +458,24 @@ int main(int argc, char **argv)
     return 0;
 }
 
-XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
+int sum_values(XMQDoc *doc, const char *xpath)
 {
-    int *sum = (int*)user_data;
-    int32_t v = 0;
-    if (xmqGetIntRel(doc, ".", node, &v) != XMQ_OK) return XMQ_STOP;
-    *sum += v;
-    return XMQ_CONTINUE;
+    int sum = 0;
+    XMQQuery *q = NULL;
+    XMQSelection *sel = NULL;
+    if (xmqNewQuery(doc, NULL, &q) == XMQ_OK && xmqSelect(doc, xpath, &sel) == XMQ_OK)
+    {
+        XMQNode *node = NULL;
+        while (xmqSelectionNext(sel, &node))
+        {
+            int32_t v = 0;
+            xmqGetIntRel(q, ".", node, &v);
+            sum += v;
+        }
+    }
+    xmqFreeSelection(sel);
+    xmqFreeQuery(q);
+    return sum;
 }
 
 void expect(const char *s, const char *e)

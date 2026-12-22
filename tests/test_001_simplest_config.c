@@ -20,12 +20,15 @@ int main(int argc, char **argv)
     const char *model = NULL, *registration = NULL, *color = NULL, *history = NULL;
     int32_t speed = 0;
     double weight = 0;
-    ok &= xmqGetString(doc, "/car/model", &model) == XMQ_OK;
-    ok &= xmqGetInt(doc, "/car/speed", &speed) == XMQ_OK;
-    ok &= xmqGetDouble(doc, "/car/weight", &weight) == XMQ_OK;
-    ok &= xmqGetString(doc, "/car/registration", &registration) == XMQ_OK;
-    ok &= xmqGetString(doc, "/car/color", &color) == XMQ_OK;
-    ok &= xmqGetString(doc, "/car/history", &history) == XMQ_OK;
+    XMQQuery *q = NULL;
+    if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
+    xmqGetString(q, "/car/model", &model);
+    xmqGetInt(q, "/car/speed", &speed);
+    xmqGetDouble(q, "/car/weight", &weight);
+    xmqGetString(q, "/car/registration", &registration);
+    xmqGetString(q, "/car/color", &color);
+    xmqGetString(q, "/car/history", &history);
+    ok &= xmqQueryStatus(q) == XMQ_OK;
 
     ok &= expectString(test, model, "Saab");
     ok &= expectInteger(test, speed, 123);
@@ -34,6 +37,7 @@ int main(int argc, char **argv)
     ok &= expectString(test, color, "red");
     ok &= expectString(test, history, "Bought 1983\nSold   1999");
 
+    xmqFreeQuery(q);
     xmqFreeDoc(doc);
 
     return ok ? 0 : 1;

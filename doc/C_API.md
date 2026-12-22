@@ -54,12 +54,16 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
   parameter. `xmqAddRootElement` always gives the root.
 - An out-parameter must not be NULL (`XMQ_ERROR_BAD_VALUE`), except the node of
   `xmqAddRootElement`, which may be NULL if not needed.
-- The getters (`xmqGetString`, `xmqGetInt`, `xmqGetLong`, `xmqGetDouble`, `xmqGetNode`) need
-  exactly one matching node, else `XMQ_ERROR_NOT_FOUND` or `XMQ_ERROR_TOO_MANY`, like the
-  `NotFoundException` and `TooManyException` of Java. Content that is not a number is
-  `XMQ_ERROR_DECODING` (`DecodingException`), a number that does not fit `XMQ_ERROR_BAD_RANGE`,
-  a bad xpath `XMQ_ERROR_XPATH` (`BadXPathException`). The value is written only on `XMQ_OK`,
-  so a default survives `XMQ_ERROR_NOT_FOUND`; the message of a failure is in `xmqDocError(doc)`.
+- The getters (`xmqGetString`, `xmqGetInt`, `xmqGetLong`, `xmqGetDouble`, `xmqGetNode`) read
+  through an `XMQQuery` (D150), like the `Query` of Java: `xmqNewQuery(doc, base, &q)`, then
+  `xmqGetString(q, xpath, &value)`, and `xmqFreeQuery(q)` frees every string the getters joined
+  (the text children of an element). They need exactly one matching node, else
+  `XMQ_ERROR_NOT_FOUND` or `XMQ_ERROR_TOO_MANY` (`NotFoundException`, `TooManyException`).
+  Content that is not a number is `XMQ_ERROR_DECODING` (`DecodingException`), a number that does
+  not fit `XMQ_ERROR_BAD_RANGE`, a bad xpath `XMQ_ERROR_XPATH` (`BadXPathException`). The value is
+  written only on `XMQ_OK`, so a default survives `XMQ_ERROR_NOT_FOUND`. The message of the last
+  failure is `xmqQueryError(q)` and the first error other than `XMQ_ERROR_NOT_FOUND` is
+  `xmqQueryStatus(q)`, so many getters can be checked once; the document is never changed.
 - The documentation of each function lists the statuses it returns. A check written
   `rc != XMQ_OK` treats a warning (`XMQ_WARNING_QUOTES_NEEDED`) as an error.
 
@@ -83,7 +87,7 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 | `XMQReturnDoc xmqTransform(xslt, doc)` | `XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)` |
 | `XMQReturnXsd xmqCompileXsd(...)` | `XMQStatus xmqCompileXsd(..., XMQXsd **xsd)` |
 | `bool xmqParseFile(...)` and the other `bool xmqParse*` | `XMQStatus`; `xmqParseFile(doc, NULL, ...)` is `XMQ_ERROR_BAD_VALUE`, read stdin with `xmqParseFileWithType` |
-| `const char *xmqGetString(doc, xpath)`, `xmqGetStringRel` | `XMQStatus xmqGetString(XMQDoc *doc, const char *xpath, const char **value)`, `xmqGetStringRel(..., relative, &value)` (D148) |
+| `const char *xmqGetString(doc, xpath)`, `xmqGetStringRel` | `XMQStatus xmqGetString(XMQQuery *q, const char *xpath, const char **value)`, `xmqGetStringRel(..., relative, &value)` (D148, D150) |
 | `int32_t xmqGetInt(doc, xpath)`, `xmqGetLong`, `xmqGetDouble`, `xmqGetNode` and the Rel forms | the same with `int32_t *`, `int64_t *`, `double *` or `XMQNode **` last |
 | `XMQReturnDoc` ... `XMQReturnXsd` | removed |
 

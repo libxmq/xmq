@@ -15,7 +15,7 @@
 //   XMQDoc * etc          a handle, see runtime.ts
 //   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { status, doc } (D105): a trailing
 //                         out-parameter of a handle or a char ** becomes a field of the result,
-//                         named after its type (doc, node, attr, selection, xslt, xsd, settings,
+//                         named after its type (doc, node, attr, selection, query, xslt, xsd, settings,
 //                         callbacks, state, lc, string); the getters give { status, string },
 //                         { status, int }, { status, long } or { status, double }, null unless
 //                         the status is XMQ_OK (D148)
@@ -63,6 +63,7 @@ const OWNED = {
     XMQParseCallbacks: "xmqFreeParseCallbacks",
     XMQParseState: "xmqFreeParseState",
     XMQSelection: "xmqFreeSelection",
+    XMQQuery: "xmqFreeQuery",
     XMQLineConfig: "xmqFreeLineConfig",
     XMQXslt: "xmqFreeXslt",
     XMQXsd: "xmqFreeXsd",
@@ -74,7 +75,7 @@ const FREE_FUNCTIONS = new Set(Object.values(OWNED));
 // An owned handle returned by these functions uses the handles of the arguments, eg a
 // selection uses its document. Other owned results (a compiled stylesheet, the result of a
 // transform) are independent of the arguments.
-const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel"]);
+const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel", "xmqNewQuery"]);
 
 // A const char * that C keeps (it does not copy the string): the string is kept in C memory
 // until it is replaced, or the handle of the first argument is freed, or forever for a global.
@@ -112,6 +113,7 @@ const OUT_RETURNS = {
     "XMQNode * *": { name: "XMQReturnNode", field: "node", type: "XMQNode" },
     "XMQAttr * *": { name: "XMQReturnAttr", field: "attr", type: "XMQAttr" },
     "XMQSelection * *": { name: "XMQReturnSelection", field: "selection", type: "XMQSelection" },
+    "XMQQuery * *": { name: "XMQReturnQuery", field: "query", type: "XMQQuery" },
     "XMQXslt * *": { name: "XMQReturnXslt", field: "xslt", type: "XMQXslt" },
     "XMQXsd * *": { name: "XMQReturnXsd", field: "xsd", type: "XMQXsd" },
     "XMQOutputSettings * *": { name: "XMQReturnOutputSettings", field: "settings", type: "XMQOutputSettings" },
@@ -391,7 +393,7 @@ function wrap(f)
     }
 
     // The handles of the arguments that a borrowed result belongs to.
-    const owner = handleArgs.find(([, h]) => h === "XMQDoc" || h === "XMQNode" || h === "XMQAttr" || h === "XMQSelection");
+    const owner = handleArgs.find(([, h]) => h === "XMQDoc" || h === "XMQNode" || h === "XMQAttr" || h === "XMQSelection" || h === "XMQQuery");
     const ownerExpr = owner ? owner[0] : "null";
     const resultDeps = RESULT_USES_ARGS.has(f.name) ? "deps(" + handleArgs.map(([n]) => n).join(", ") + ")" : "[]";
 

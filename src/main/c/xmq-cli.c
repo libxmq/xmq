@@ -7713,12 +7713,23 @@ static void cli_free_kept(void)
     cli_num_kept_ = cli_kept_cap_ = 0;
 }
 
+// The xpath "." or "@name" read from n with a query, the copy is kept. NULL if not present.
+static const char *cli_get(XMQDoc *doq, XMQNode *n, const char *xpath)
+{
+    XMQQuery *q = NULL;
+    if (xmqNewQuery(doq, n, &q) != XMQ_OK) return NULL;
+    const char *v = NULL;
+    XMQStatus rc = xmqGetString(q, xpath, &v);
+    const char *copy = rc == XMQ_OK ? cli_keep(strdup(v)) : NULL;
+    xmqFreeQuery(q);
+    return copy;
+}
+
 // The text of an element, "" if empty.
 static const char *cli_text(XMQDoc *doq, XMQNode *n)
 {
-    const char *t = "";
-    if (xmqGetStringRel(doq, ".", n, &t) != XMQ_OK) t = "";
-    return cli_keep(strdup(t));
+    const char *t = cli_get(doq, n, ".");
+    return t ? t : "";
 }
 
 // The value of an attribute, "" if empty and NULL if not present.
@@ -7726,10 +7737,7 @@ static const char *cli_attr(XMQDoc *doq, XMQNode *n, const char *name)
 {
     char xpath[64];
     snprintf(xpath, sizeof(xpath), "@%s", name);
-    if (xmqForeachRel(doq, xpath, NULL, NULL, n) == 0) return NULL;
-    const char *v = "";
-    if (xmqGetStringRel(doq, xpath, n, &v) != XMQ_OK) v = "";
-    return cli_keep(strdup(v));
+    return cli_get(doq, n, xpath);
 }
 
 typedef struct CliNodes { XMQNode **nodes; size_t n, cap; } CliNodes;

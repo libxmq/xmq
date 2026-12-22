@@ -7,8 +7,9 @@ char *test = __FILE__;
 
 XMQProceed add_field(XMQDoc *doc, XMQNode *field, void *user_data)
 {
+    XMQQuery *q = (XMQQuery*)user_data;
     const char *name = NULL;
-    if (xmqGetStringRel(doc, "name", field, &name) != XMQ_OK) exit(1);
+    if (xmqGetStringRel(q, "name", field, &name) != XMQ_OK) exit(1);
 
     printf("add %s %s\n", xmqGetName(field), name);
 
@@ -17,15 +18,16 @@ XMQProceed add_field(XMQDoc *doc, XMQNode *field, void *user_data)
 
 XMQProceed add_driver(XMQDoc *doc, XMQNode *driver, void *user_data)
 {
+    XMQQuery *q = (XMQQuery*)user_data;
     const char *name = NULL;
     int32_t trigger = 0;
-    if (xmqGetStringRel(doc, "name", driver, &name) != XMQ_OK) exit(1);
-    if (xmqGetIntRel(doc, "trigger", driver, &trigger) != XMQ_OK) exit(1);
+    if (xmqGetStringRel(q, "name", driver, &name) != XMQ_OK) exit(1);
+    if (xmqGetIntRel(q, "trigger", driver, &trigger) != XMQ_OK) exit(1);
 
     printf("add %s %s %d\n", xmqGetName(driver), name, trigger);
 
     XMQNode *node = NULL;
-    if (xmqGetNodeRel(doc, "trigger", driver, &node) != XMQ_OK) exit(1);
+    if (xmqGetNodeRel(q, "trigger", driver, &node) != XMQ_OK) exit(1);
     xmqSetContent(node, "hejsan");
     const char *t = xmqGetContent(node);
     if (strcmp(t, "hejsan"))
@@ -34,7 +36,7 @@ XMQProceed add_driver(XMQDoc *doc, XMQNode *driver, void *user_data)
         exit(1);
     }
 
-    xmqForeachRel(doc, "field", add_field, NULL, driver);
+    xmqForeachRel(doc, "field", add_field, q, driver);
     return XMQ_CONTINUE;
 }
 
@@ -48,8 +50,11 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    xmqForeach(doc, "/config/driver", add_driver, NULL);
+    XMQQuery *q = NULL;
+    if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
+    xmqForeach(doc, "/config/driver", add_driver, q);
 
+    xmqFreeQuery(q);
     xmqFreeDoc(doc);
 
     return 0;

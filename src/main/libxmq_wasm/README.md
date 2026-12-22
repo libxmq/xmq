@@ -11,7 +11,8 @@ pure typescript package [libxmq-lite](https://www.npmjs.com/package/libxmq-lite)
 enough.
 
 ```js
-import { xmqInit, xmqOf, xmqGetRootNode, xmqGetName, xmqGetString, xmqFreeDoc, XMQ_OK } from "libxmq";
+import { xmqInit, xmqOf, xmqGetRootNode, xmqGetName, xmqNewQuery, xmqGetString, xmqFreeQuery, xmqFreeDoc,
+         XMQ_OK } from "libxmq";
 
 await xmqInit();
 
@@ -19,7 +20,9 @@ const { status, doc } = xmqOf("car { model = Volvo year = 1999 }");
 if (status === XMQ_OK)
 {
     console.log(xmqGetName(xmqGetRootNode(doc)));   // car
-    console.log(xmqGetString(doc, "/car/model").string);   // Volvo
+    const { query } = xmqNewQuery(doc, null);
+    console.log(xmqGetString(query, "/car/model").string);   // Volvo
+    xmqFreeQuery(query);
 }
 xmqFreeDoc(doc);
 ```
@@ -192,14 +195,14 @@ xmqForeach(doc, "//car", (d, node, prefix) =>
 Run an ixml grammar:
 
 ```js
-import { xmqNewDoc, xmqParseBufferWithType, xmqParseBufferWithIXML, xmqGetString,
+import { xmqNewDoc, xmqParseBufferWithType, xmqParseBufferWithIXML, xmqNewQuery, xmqGetString,
          XMQ_CONTENT_IXML } from "libxmq";
 
 const grammar = xmqNewDoc().doc;
 xmqParseBufferWithType(grammar, "date = year, -'-', month. year = ['0'-'9']+. month = ['0'-'9']+.", null, XMQ_CONTENT_IXML, 0);
 const date = xmqNewDoc().doc;
 xmqParseBufferWithIXML(date, "2026-12", grammar, 0);
-console.log(xmqGetString(date, "/date/month").string);   // 12
+console.log(xmqGetString(xmqNewQuery(date, null).query, "/date/month").string);   // 12
 ```
 
 Transform with xslt and validate with xsd:
