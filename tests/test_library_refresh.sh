@@ -34,8 +34,7 @@ then
 fi
 
 rm -rf "$OUTPUT"
-mkdir -p "$OUTPUT/src" "$OUTPUT/home"
-cp -rp library/. "$OUTPUT/src/"
+mkdir -p "$OUTPUT/home"
 # release_library.py uses xmq to compare grammars ignoring comments.
 if [ -x "$PROG" ]; then export XMQ="$PROG"; fi
 SRC="$OUTPUT/src"
@@ -45,7 +44,9 @@ release()
 {
     scripts/release_library.py --all-files --out="$SERVER" "$@" "$SRC"
 }
-release > /dev/null 2>&1 || fail "no index"
+# The released library, not the grammars that are being developed in library/.
+scripts/release_library.py --export --out="$SRC" library > "$OUTPUT/export.txt" 2>&1 || fail "no export: $(cat "$OUTPUT/export.txt")"
+release > "$OUTPUT/release.txt" 2>&1 || fail "no index: $(cat "$OUTPUT/release.txt")"
 
 export HOME="$OUTPUT/home"
 export XMQ_LIBRARY_URL="file://$OUTPUT/server/"

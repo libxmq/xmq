@@ -51,7 +51,9 @@
 # Usage: scripts/release_library.py [--name=NAME] [--out=DIR] [--all-files] [library_dir]
 # The default library is library, the index is written to library/index.xmq and the
 # released files to build/library (--out). --all-files releases every file in the directory,
-# also those that git does not know (eg a copy of the library in the tests).
+# also those that git does not know (eg a copy of the library in the tests). --export releases
+# nothing, it only writes the files of the current index and the index to --out, eg to upload
+# the released library again or to test against it.
 
 import datetime
 import filecmp
@@ -376,6 +378,7 @@ def main():
     name = None
     out = None
     everything = False
+    export = False
     library = 'library'
     for arg in sys.argv[1:]:
         if arg.startswith('--name='):
@@ -384,8 +387,10 @@ def main():
             out = arg[6:]
         elif arg == '--all-files':
             everything = True
+        elif arg == '--export':
+            export = True
         elif arg.startswith('-'):
-            print(f'Usage: {sys.argv[0]} [--name=NAME] [--out=DIR] [--all-files] [library_dir]', file=sys.stderr)
+            print(f'Usage: {sys.argv[0]} [--name=NAME] [--out=DIR] [--all-files] [--export] [library_dir]', file=sys.stderr)
             sys.exit(1)
         else:
             library = arg
@@ -394,6 +399,23 @@ def main():
     if not os.path.isdir(library):
         print(f'No library directory {library}', file=sys.stderr)
         sys.exit(1)
+
+    if export:
+        # The released library as it is, nothing is released.
+        files = library_files(library, everything)
+        index = os.path.join(library, 'index.xmq')
+        old = old_entries(index)
+        missing = [p for p in old if p not in files]
+        if missing:
+            fail([f'{p} is in the index but not in the library' for p in missing])
+        with open(index, encoding='utf-8') as f:
+            index_text = f.read()
+        errors = []
+        write_released(library, files, [(p, old[p]) for p in files if p in old], index_text, out, errors)
+        if errors:
+            fail(errors)
+        print(f'Wrote the released files to {os.path.normpath(out)}')
+        return
 
     files = library_files(library, everything)
     bases = [p for p in files if os.path.splitext(p)[1] in VERSIONED and not split_copy(p)]
