@@ -1,5 +1,5 @@
-#  A compact web server configuration.
-# 
+# A compact web server configuration.
+#
 worker_processes 2;
 events {
     worker_connections 1024;
@@ -10,7 +10,7 @@ http {
         listen 8080;
         server_name localhost;
         location / {
-            #  Serve static content.
+            # Serve static content.
             root /var/www/html;
             index index.html;
         }

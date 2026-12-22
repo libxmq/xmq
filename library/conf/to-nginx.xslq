@@ -42,7 +42,7 @@ xsl:stylesheet(version   = 1.0
             xsl:when(test = 'self::comment()')
             {
                 // Print # and comment content
-                xsl:value-of(select = "concat('# ', .)")
+                xsl:value-of(select = "concat('#', .)")
                 xsl:text = &#10;
             }
             xsl:otherwise {

@@ -1,5 +1,5 @@
 // The library index, made by scripts/release_library.py, see xmq :help list-library.
-library(created = 2026-12-22T16:31:16Z)
+library(created = 2026-12-22T19:23:51Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -119,25 +119,25 @@ library(created = 2026-12-22T16:31:16Z)
          description = 'Cleanup after ixml parse of nix.
                         Fredrik Öhrström (c) 2026 spdx: MIT')
     file(path        = conf/to-nginx.xslq
-         size        = 1703
-         sha256      = 567bd77f425dfbd082399832a680b9ca04287b126f3215875daac044aeaaa6f4
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 1702
+         sha256      = ade934bf169fe6213367a7a7f483cca5b5f92603aa1f8e4d2cf003a3647193fc
+         mtime       = 2026-12-22T19:23:47Z
          version     = 1a
          summary     = 'Write nginx configuration from xmq source.'
          description = 'Write nginx configuration from xmq source.
                         Fredrik Öhrström (c) 2026 spdx: MIT')
     file(path        = conf/to-nginx_v1.xslq
-         size        = 1703
-         sha256      = 567bd77f425dfbd082399832a680b9ca04287b126f3215875daac044aeaaa6f4
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 1702
+         sha256      = ade934bf169fe6213367a7a7f483cca5b5f92603aa1f8e4d2cf003a3647193fc
+         mtime       = 2026-12-22T19:23:47Z
          version     = 1a
          summary     = 'Write nginx configuration from xmq source.'
          description = 'Write nginx configuration from xmq source.
                         Fredrik Öhrström (c) 2026 spdx: MIT')
     file(path        = conf/to-nginx_v1a.xslq
-         size        = 1703
-         sha256      = 567bd77f425dfbd082399832a680b9ca04287b126f3215875daac044aeaaa6f4
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 1702
+         sha256      = ade934bf169fe6213367a7a7f483cca5b5f92603aa1f8e4d2cf003a3647193fc
+         mtime       = 2026-12-22T19:23:47Z
          version     = 1a
          summary     = 'Write nginx configuration from xmq source.'
          description = 'Write nginx configuration from xmq source.
