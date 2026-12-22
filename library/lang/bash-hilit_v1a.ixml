@@ -1,0 +1,188 @@
+{ v1a Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
+  Fredrik Öhrström (c) 2026 spdx: MIT
+
+  Every character of the source is kept, so the text of the parse is the source. Whitespace
+  and the plain words of the arguments are plain text, the rest is marked up with the shared
+  names of the highlighting grammars:
+
+    function   the command word of a simple command, eg ls, echo or ./build.sh, also
+               after | && ; ( $( and the name of a function definition
+    keyword    if then else elif fi for select case in esac while until do done
+               function time coproc ! { } [[ at the place of a command, and in after
+               for, select and case
+    macro      a parameter $HOME ${name:-x} $1 $? $@ and the name of an assignment x=1
+    key        an option, the - or -- and the name, eg -l --ixml in --ixml=g.ixml
+    number     a word with only digits, eg 2 and 1 in 2>&1
+    string     '...' "..." $'...' $"...", a "..." string holds its parameters, command
+               substitutions and escapes
+    escape     \x outside of quotes, \" \$ \\ \` inside "..." and \n inside $'...'
+    comment    # ... at the start of a word, to the end of the line
+    punct      the operators ; ;; & && | || |& and the redirections > >> < << <<< >& <&
+               &> >|, the ( ) of a subshell, $( ) $(( )) <( ) >( ) and the ` of a
+               command substitution
+    error      an unterminated quote or ${...}, or a \ at the end
+
+  Any text is accepted, without %error recovery, so that it can also color a script while it
+  is edited. It is a highlighter, not a shell parser: the body of a here document is colored
+  as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
+  pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that
+  is the last word of the input, without a newline after it, is ambiguous. Render it with
+  lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
+
+    xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-web :to-html > build.html
+    xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-terminal :to-text }
+
+bash = lead, (topsep, lead)*.
+
+{ Inside ( ), $( ) and <( ) a ) ends the commands, at the top a single ) is an operator,
+  eg after a case pattern. }
+-script = lead, (sep, lead)*.
+-topsep = sep | rp>punct.
+
+{ The commands between two separators: whitespace and comments, then perhaps a command. }
+-lead = gap*, command?.
+-gap = blanks | comment.
+
+-sep = op>punct | #a.
+op = ';;&' | ';;', !'&' | ';', !';' | '&&' | '&', !['&>'] | '||' | '|&' | '|', !['|&'].
+
+-blanks = [' '; #9; #d]+, ![' '; #9; #d].
+comment = '#', ~[#a]*, !~[#a].
+
+{ A command starts with assignments, a command word, a keyword, a redirection or a subshell. }
+-command = assigns | nacommand.
+{ A command that does not start with an assignment. }
+-nacommand = cmdword>function, fparens, after
+           | cmdword>function, !fpar, tail
+           | nccommand.
+{ A command that does not start with an assignment or a command word. }
+-nccommand = prefixkw>keyword, (blanks, (command | comment)? | direct)?
+           | endkw>keyword, tail
+           | forkw>keyword, ftail
+           | funckw>keyword, (blanks, (cmdword>function, (fparens, after | !fpar, after) | assigns | nccommand | comment)? | direct)?
+           | direct.
+{ What can follow a word without whitespace between them. }
+-direct = redir, tail | group, tail | procsub, tail.
+
+{ The () of a function definition f() { ... }, the body is a command. }
+-fparens = ' '?, lp>punct, ' '?, rp>punct.
+-fpar = '()' | ' ()' | '( )' | ' ( )'.
+-after = (blanks, (command | comment)?)? | command | comment.
+
+{ The arguments of a command. }
+-tail = titem*.
+-titem = blanks | argword | redir | comment | group | procsub.
+{ After for, select and case the word in is a keyword. }
+-ftail = fitem*.
+-fitem = blanks | inkw>keyword | !inres, argword | redir | comment | group | procsub.
+inkw = 'in', wordend.
+-inres = 'in', term.
+
+{ Keywords at the place of a command. After a prefix keyword comes a command, after the others
+  the arguments. }
+prefixkw = ('if' | 'then' | 'else' | 'elif' | 'do' | 'while' | 'until' | 'time' | 'coproc'
+           | '!' | '{'), wordend.
+endkw = ('fi' | 'done' | 'esac' | '}' | '[['), wordend.
+forkw = ('for' | 'select' | 'case'), wordend.
+funckw = 'function', wordend.
+-reserved = 'if', term | 'then', term | 'else', term | 'elif', term | 'do', term
+          | 'while', term | 'until', term | 'time', term | 'coproc', term | '!', term
+          | '{', term | 'fi', term | 'done', term | 'esac', term | '}', term | '[[', term
+          | 'for', term | 'select', term | 'case', term | 'function', term.
+
+{ Assignments x=1 y+=2 z=(a b), perhaps followed by a command. }
+-assigns = assign, (blanks, assign)*, (blanks, (nacommand | comment)? | redir, tail | procsub, tail)?.
+-assign = aname>macro, '+'?, '=', (part | array)*, !'(', wordend.
+aname = nstart, nchar*.
+-array = lp>punct, aitem*, (rp>punct | !~[]).
+-aitem = blanks | #a | argword | comment | op>punct | redir | group | procsub.
+
+-redir = rop>punct.
+rop = '>>' | '>&' | '>|' | '>', !['>&|('] | '<<<' | '<<-' | '<<', !['<-'] | '<&' | '<>'
+    | '<', !['<&>('] | '&>>' | '&>', !'>'.
+
+-group = lp>punct, script, (rp>punct | !~[]).
+lp = '('.
+rp = ')'.
+
+{ A command word is not a keyword and does not start like an assignment. }
+cmdword = !reserved, cfirst, part*, wordend.
+-cfirst = ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; '#'; 'a'-'z'; 'A'-'Z'; '_'], pchar*, !pchar
+        | nstart, nchar*, !nchar, (!pchar
+                                  | ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; '=+'; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'], pchar*, !pchar
+                                  | '+', !'=', pchar*, !pchar)
+        | npart.
+
+{ An argument is an option, a number, an assignment (eg of local, export or make) or another word. }
+-argword = optword | number | assign | genword.
+-optword = key, (keyrest | !pchar), part*, wordend.
+key = '-', kchar*, !kchar.
+-kchar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '-'].
+-keyrest = ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '-'], pchar*, !pchar.
+number = ['0'-'9']+, !pchar, wordend.
+-genword = gfirst, part*, wordend.
+-gfirst = ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; '#'; '-'; '0'-'9'; 'a'-'z'; 'A'-'Z'; '_'], pchar*, !pchar
+        | nstart, nchar*, !nchar, (!pchar
+                                  | ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; '=+'; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'], pchar*, !pchar
+                                  | '+', !'=', pchar*, !pchar)
+        | ['0'-'9']+, ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'; '0'-'9'], pchar*, !pchar
+        | ['0'-'9']+, !pchar, npart
+        | npart.
+
+{ A word is a sequence of parts without whitespace: plain text, quotes, parameters, command
+  substitutions and escapes. A word ends before whitespace, an operator or the end. }
+-part = plain | npart.
+-plain = pchar+, !pchar.
+-pchar = ~[' '; #9; #a; #d; ';&|()<>'; '"'; "'"; '$`\'].
+-npart = sq | dq | ansi | ldq | var | cmdsubst | arith | bq | esc | dollar.
+-wordend = !~[' '; #9; #a; #d; ';&|()<>'].
+-term = [' '; #9; #a; #d; ';&|()<>'].
+-nstart = ['a'-'z'; 'A'-'Z'; '_'].
+-nchar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '_'].
+
+-sq = sqstr>string | sqbad>error.
+sqstr = "'", ~["'"]*, "'".
+sqbad = "'", ~["'"]*, !~[].
+
+-dq = dqstr>string | dqbad>error.
+dqstr = '"', ditem*, '"'.
+dqbad = '"', ditem*, !~[].
+-ditem = dchar+, !dchar | descape>escape | '\', ~['"\$`'; #a] | '\', !~[]
+       | var | cmdsubst | arith | bq | ddollar.
+-dchar = ~['"\$`'].
+descape = '\', ['"\$`'; #a].
+-ddollar = '$', !['a'-'z'; 'A'-'Z'; '_'; '0'-'9'; '@*#?$!-'; '{('].
+
+{ $'...' with escapes like \n, and $"..." (a translated string). }
+-ansi = ansistr>string | ansibad>error.
+ansistr = "$'", xitem*, "'".
+ansibad = "$'", xitem*, !~[].
+-xitem = xchar+, !xchar | aesc>escape.
+-xchar = ~["'\"].
+aesc = '\', ~[] | '\', !~[].
+-ldq = '$', dq.
+
+{ Parameters. }
+-var = varx>macro | varbad>error.
+varx = '$', nstart, nchar*, !nchar | '$', ['0'-'9'; '@*#?$!-'] | '${', bitem*, '}'.
+varbad = '${', bitem*, !~[].
+-bitem = ~['{}'] | '{', bitem*, ('}' | !~[]).
+-dollar = '$', !['a'-'z'; 'A'-'Z'; '_'; '0'-'9'; '@*#?$!-'; '{('; '"'; "'"].
+
+{ Command substitution $(...) and `...`, arithmetic $((...)) and process substitution <(...),
+  which is an argument of its own. }
+-cmdsubst = cso>punct, script, (rp>punct | !~[]).
+cso = '$(', !'('.
+-arith = ao>punct, mitem*, (ac>punct | !~[]).
+ao = '$(('.
+ac = '))' | ')', !')'.
+-mitem = ~['()'] | '(', mitem*, (')' | !~[]).
+-bq = bt>punct, bitem2*, (bt>punct | '\'?, !~[]).
+bt = '`'.
+-bitem2 = ~['`\'] | '\', ~[].
+-procsub = pso>punct, script, (rp>punct | !~[]).
+pso = ['<>'], '('.
+
+-esc = escape | escbad>error.
+escape = '\', ~[].
+escbad = '\', !~[].

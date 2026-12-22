@@ -1,4 +1,4 @@
-{ v1b Find the syntax elements of xmq, for syntax highlighting.
+{ v1a Find the syntax elements of xmq, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Like core/xmq.ixml, but every character of the source is kept, so the text of the
@@ -30,9 +30,9 @@
   Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
   The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
   that the prefix is bound to. An embedded xml fragment is a value. Render it with
-  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-web :to-html > foo.html
     xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text }
 
 xmq = ws, (-node, ws)*.

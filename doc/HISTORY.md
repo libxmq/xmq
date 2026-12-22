@@ -626,3 +626,12 @@ strings, the last message and the first error, so the caller frees only the quer
 
 A callback runs caller code inside libxmq, so a C++ exception leaks; xmqForeach, xmqForeachRel, XMQNodeCallback and
 XMQProceed are gone, use xmqSelect and xmqSelectionNext (D150), also in wasm.
+
+## 2026-12-22: -to-html transforms are renamed -to-web
+
+lang/hilit, lang/markdown, meas/metar, meas/taf and xmq-utils/render-trace -to-html are now -to-web (D151), like
+data/table-to-web, so a command line does not say to-html twice.
+
+## 2026-12-22: the library history is cleaned out
+
+Every grammar and transform of the library is now version 1a, with only its _v1a and _v1 copies (D152).

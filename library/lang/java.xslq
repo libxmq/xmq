@@ -1,4 +1,4 @@
-// v0h Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.
+// v1a Cleanup after the ixml parse of Java with java.ixml, version v0h as the grammar.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 // The grammar is written for the generated LL(*) parser, so its expressions have an

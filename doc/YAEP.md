@@ -290,7 +290,7 @@ than xmqj (0.50 s), before the class terminals:
 
 ## Tree building, costs and ambiguity
 
-Measured on c.ixml v1d (now c_v1.ixml) parsing the preprocessed dist/xmq.c (`gcc -E`, 7.5 MB, 242 000
+Measured on c.ixml v1d (now tests/grammars/c_costs.ixml) parsing the preprocessed dist/xmq.c (`gcc -E`, 7.5 MB, 242 000
 lines), with `+stats` and `perf`. Recognition takes 8.2 s, tree building 34 s, the whole
 run 51 s and 5.7 GB.
 

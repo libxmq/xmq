@@ -1,12 +1,12 @@
-// v1b Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
+// v1a Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 //   xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-tex :to-text > foo.tex
 //   pdflatex foo.tex
 //
-// The tokens have the shared names of the highlighting grammars, see lang/hilit-to-html.
+// The tokens have the shared names of the highlighting grammars, see lang/hilit-to-web.
 // The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
-// \HLkeyword{return}, with the light colors of lang/hilit-to-html. Text that could not be
+// \HLkeyword{return}, with the light colors of lang/hilit-to-web. Text that could not be
 // parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
 // Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
 xsl:stylesheet(version   = 1.0

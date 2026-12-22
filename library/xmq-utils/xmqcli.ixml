@@ -1,4 +1,4 @@
-{ v3b The xmq command line.
+{ v1a The xmq command line.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   A command starts with a colon, eg :select, and its arguments and options

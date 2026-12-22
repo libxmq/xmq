@@ -1,4 +1,4 @@
-{ v2b Find the syntax elements of C source code, for syntax highlighting.
+{ v1a Find the syntax elements of C source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike c.ixml this grammar parses the raw source, before the preprocessor, and
@@ -26,9 +26,9 @@
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type
   name in lower case is a name. The element names are the shared ones of the highlighting
-  grammars, so render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  grammars, so render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web :to-html > foo.html
     xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text }
 
 c = item*.

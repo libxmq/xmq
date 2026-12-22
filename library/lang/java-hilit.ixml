@@ -1,4 +1,4 @@
-{ v2b Find the syntax elements of Java source code, for syntax highlighting.
+{ v1a Find the syntax elements of Java source code, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Unlike java.ixml this grammar does not parse the structure, every character of the
@@ -26,9 +26,9 @@
   while it is edited.
 
   The element names are the shared ones of the highlighting grammars, so
-  render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-html :to-html > Foo.html
+    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-web :to-html > Foo.html
     xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text }
 
 java = item*.

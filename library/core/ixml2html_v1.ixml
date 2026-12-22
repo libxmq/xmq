@@ -1,4 +1,4 @@
-{ v1e Render an ixml grammar as html, from the ixml specification.
+{ v1a Render an ixml grammar as html, from the ixml specification.
   Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
   =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
   -%error or %error>bad) for the text skipped by xmq --ixml-recover.

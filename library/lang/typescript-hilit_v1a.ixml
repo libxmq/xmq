@@ -20,19 +20,30 @@
                 digits and _, eg MAX_VALUE
     function    a lower case name followed by (, eg a call or a declaration
     name        the other names, eg variables, properties and #private names
+    error       an unterminated comment, doc or template string (to the end), or
+                string (to the end of the line)
+
+  Any text is accepted, without %error recovery, so that it can also color a source
+  while it is edited.
 
   A regular expression literal is not marked, its parts are text and names, since it
   cannot be told from a division without the structure.
 
   The element names are the shared ones of the highlighting grammars, so
-  render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-web :to-html > foo.html
+    xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text }
 
 typescript = item*.
 
--item = space | comment | doc | annotation | string | number | word | other.
+-item = space | comment | doc | annotation | string | number | word | other | ^bad>error.
+
+{ Unterminated, a string to the end of the line, a comment or template string to the end. }
+-bad = '/*', (~['*'] | '*', !'/')*, !~[]
+     | '"', (~['"'; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+     | "'", (~["'"; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+     | '`', (~['`'; '\'] | '\', ~[])*, ('\', !~[])?, !~[].
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c; #feff]+, ![Zs; #9; #a; #d; #c; #feff].

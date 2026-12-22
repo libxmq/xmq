@@ -1,4 +1,4 @@
-{ v2a A C grammar written in IXML.
+{ v1a A C grammar written in IXML.
 
 Copyright (c) 2024-2026 Fredrik Öhrström libxmq (spdx: MIT)
 
@@ -67,8 +67,8 @@ These are decided by the grammar:
   - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
   - The dangling else binds to the closest if, using !kw_else.
 
-Version 1 (lang/c_v1) chooses one reading with costs (=<) and skips what does
-not parse with %error. It is slower and needs more memory. }
+The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
+reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory. }
 
 translation_unit = ws, external_declaration*.
 

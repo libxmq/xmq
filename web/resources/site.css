@@ -702,7 +702,7 @@ table.apitable code { white-space: nowrap; border: none; background: none; paddi
     details.apientry > summary { grid-template-columns: 22rem minmax(0, 1fr) auto 0; }
 }
 
-/* Markdown rendered with ixml:lang/markdown and lang/markdown-to-html, eg the FAQ page. */
+/* Markdown rendered with ixml:lang/markdown and lang/markdown-to-web, eg the FAQ page. */
 .markdown h2 { margin-top: 2.4rem; }
 .markdown pre {
     background: var(--panel);
@@ -717,7 +717,7 @@ table.apitable code { white-space: nowrap; border: none; background: none; paddi
 .markdown nav.toc ul ul { margin: 0.3rem 0 0.4rem; }
 .markdown nav.toc li { margin-bottom: 0.15rem; }
 
-/* The tokens of the highlighting grammars (lang/*-hilit) as spans from lang/hilit-to-html,
+/* The tokens of the highlighting grammars (lang/*-hilit) as spans from lang/hilit-to-web,
    eg in the code blocks of a markdown page. The markup tokens have the colors of xmq. */
 code .comment, code .doc { color: var(--t-c); font-style: italic; }
 code .doctag     { color: var(--t-c); font-style: italic; font-weight: 700; }

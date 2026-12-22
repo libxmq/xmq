@@ -1,4 +1,4 @@
-// v0a Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
+// v1a Cleanup after the ixml parse of TypeScript with typescript.ixml, version v0a as the grammar.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 // The grammar has an element for every precedence level an expression passes and the

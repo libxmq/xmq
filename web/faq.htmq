@@ -1,5 +1,5 @@
 // The FAQ page, the markdown FAQ_XMQ_SYNTAX.md rendered with ixml:lang/markdown and
-// lang/markdown-to-html. build_web.sh replaces FAQ with it and NAV with the top menu.
+// lang/markdown-to-web. build_web.sh replaces FAQ with it and NAV with the top menu.
 !DOCTYPE = html
 html(lang = en)
 {

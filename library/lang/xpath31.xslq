@@ -1,4 +1,4 @@
-// v0a Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
+// v1a Cleanup after the ixml parse of XPath 3.1 with xpath31.ixml, version v0a as the grammar.
 // Fredrik Öhrström (c) 2026 spdx: MIT
 //
 // The grammar is written for the generated LL(*) parser, so an expression has an element

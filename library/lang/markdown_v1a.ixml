@@ -2,13 +2,13 @@
   by Fredrik Öhrström spdx: MIT
 
   xmq :ixml:lang/markdown README.md :to-html                                the html, a div
-  xmq :ixml:lang/markdown README.md :xsl:lang/markdown-to-html :to-html     a whole page
+  xmq :ixml:lang/markdown README.md :xsl:lang/markdown-to-web :to-html     a whole page
 
   The result is the html of the markdown in div(class=markdown): h1-h6 (atx and setext),
   p, pre/code(class=language-x) for fenced and indented code, ul/ol/li, blockquote, hr, and
   inline code, em, strong, a(href) for links, img(src alt) and escapes with a backslash. An
   autolink <https://x.y> is a(class=autolink) with the url as text, since a grammar cannot
-  copy it into the href too, lang/markdown-to-html adds the href.
+  copy it into the href too, lang/markdown-to-web adds the href.
 
   Any input is accepted, and no ambiguous parse was found in 6000 generated inputs. Where
   CommonMark decides by the order of its algorithm, the grammar uses structure where it can

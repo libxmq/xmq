@@ -1,4 +1,4 @@
-{ v1e The ixml grammar for ixml with the xmq extensions.
+{ v1a The ixml grammar for ixml with the xmq extensions.
   The extensions are the negative lookahead !factor, the rule costs =< and =<<,
   the controlled ambiguity =*,
   renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can

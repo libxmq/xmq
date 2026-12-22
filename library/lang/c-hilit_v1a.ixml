@@ -6,28 +6,34 @@
   Whitespace and punctuation are plain text, the rest is marked up:
 
     comment    /* ... */ and // ...
-    preproc    a preprocessor line, with the directive as pp, eg #include,
-               the included file as header and a defined name as macro
+    preproc    a preprocessor line, with the directive as directive, eg #include,
+               the included file <stdio.h> as string and a defined name as macro
     string     "..."            char       '...'
     number     12, 0x1f, 1.5e3f
     keyword    if, return, struct, typedef...
+    constant   true and false
     primitive  int, char, bool, size_t, uint32_t...
     type       a name starting with an upper case letter that has a lower case
                letter, eg XMQDoc
     macro      a name with only upper case letters, digits and _, eg NULL, XMQ_ATTRS
     function   a lower case name followed by (, eg a call or a declaration
     name       the other names, eg variables
+    error      an unterminated comment (to the end), string or char (to the end of
+               the line), an empty char '' or an unterminated <header>
+
+  Any text is accepted, without %error recovery, so that it can also color a source
+  while it is edited.
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type
-  name in lower case is a name. Render it with lang/c-hilit-to-html or
-  lang/c-hilit-to-terminal:
+  name in lower case is a name. The element names are the shared ones of the highlighting
+  grammars, so render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-html to-html > foo.html
-    xmq ixml:lang/c-hilit foo.c xsl:lang/c-hilit-to-terminal to-text }
+    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web :to-html > foo.html
+    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text }
 
 c = item*.
 
--item = space | comment | preproc | string | char | number | word | other.
+-item = space | anycomment | preproc | anystring | anychar | number | word | other.
 
 { A run of whitespace, all of it, so that it is not split ambiguously. }
 -space = [Zs; #9; #a; #d; #c]+, ![Zs; #9; #a; #d; #c].
@@ -36,45 +42,60 @@ c = item*.
 -other = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/']
        | '/', !['/*'].
 
+-anycomment = comment | badcomment>error.
 comment = '/*', (~['*'] | '*', !'/')*, '*/'
         | '//', ~[#a]*, !~[#a].
+badcomment = '/*', (~['*'] | '*', !'/')*, !~[].
 
+{ A string or char that does not end on its line is an error up to the end of the line. }
+-anystring = string | badstring>error.
 string = '"', (~['"'; '\'; #a] | '\', ~[])*, '"'.
+badstring = '"', (~['"'; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a].
+-anychar = char | badchar>error.
 char = "'", (~["'"; '\'; #a] | '\', ~[])+, "'".
+badchar = "'", (~["'"; '\'; #a] | '\', ~[])*, ('\', !~[])?, !~[#a]
+        | "''".
 
-number = ['0'-'9'], (['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'] | ['eEpP'], ['+-'])*, !idnum.
+number = ['0'-'9'], (['0'-'9'; 'a'-'d'; 'f'-'o'; 'q'-'z'; 'A'-'D'; 'F'-'O'; 'Q'-'Z'; '_'; '.'] | ['eEpP'], !['+-'] | ['eEpP'], ['+-'])*, !idnum.
 -idnum = ['0'-'9'; 'a'-'z'; 'A'-'Z'; '_'; '.'].
 
 { Preprocessor lines, to the end of the line (a \ at the end of a line continues it). }
-preproc = include | define | directive.
--include = ip>pp, hspace*, (header | string), rest.
--define = dp>pp, hspace+, dname>macro, rest.
--directive = op>pp, rest.
+preproc = include | define | otherdirective.
+{ A quoted file name is a string of the rest. }
+-include = ip>directive, hspaces?, (header>string | badheader>error | ![' '; #9; '<']), rest.
+-define = dp>directive, (hspaces, dname>macro | hspaces?, ![' '; #9; 'A'-'Z'; 'a'-'z'; '_']), rest.
+-otherdirective = op>directive, rest.
 ip = '#', hspace*, 'include', !idchar.
 dp = '#', hspace*, 'define', !idchar.
 { Another directive, eg #ifdef, #endif or #pragma. }
-op = '#', hspace*, !hspace, !'include', !'define', (lower, idchar*)?, !idchar.
+op = '#', hspace*, !hspace, (!'include', !'define', idchar* | ('include' | 'define'), idchar+), !idchar.
 -hspace = [' '; #9].
 -hspaces = [' '; #9]+, ![' '; #9].
 header = '<', ~['>'; #a]*, '>'.
+badheader = '<', ~['>'; #a]*, !~[#a].
 { The rest of a preprocessor line, it must reach the end of the line. }
 -rest = pitem*, !~[#a].
--pitem = hspaces | comment | string | char | number | word | pother | '#' | '\', #a | '\', #d, #a.
+-pitem = pspaces | anycomment | anystring | anychar | number | word | pother | '#' | '\', #a | '\', crlf.
+-pspaces = [Zs; #9; #d; #c]+, ![Zs; #9; #d; #c].
 -pother = ~[Zs; #9; #a; #d; #c; 'a'-'z'; 'A'-'Z'; '0'-'9'; '_'; '"'; "'"; '#'; '/'; '\']
         | '/', !['/*']
-        | '\', !#a, !#d.
+        | '\', !#a, !crlf.
+-crlf = #d, #a.
 dname = ['A'-'Z'; 'a'-'z'; '_'], idchar*, !idchar.
 
 { Names. A name is a keyword, a primitive type, a type (upper case start, with a
   lower case letter), a macro (upper case), a function (lower case, followed by a
   parenthesis) or another name. }
--word = keyword | primitive | upper | lowerword.
+-word = keyword | literal>constant | primitive | upper | lowerword.
 
 keyword = ('auto' | 'break' | 'case' | 'const' | 'continue' | 'default' | 'do' | 'else'
           | 'enum' | 'extern' | 'for' | 'goto' | 'if' | 'inline' | 'register' | 'restrict'
           | 'return' | 'sizeof' | 'static' | 'struct' | 'switch' | 'typedef' | 'union'
           | 'volatile' | 'while' | '_Alignas' | '_Alignof' | '_Atomic' | '_Generic'
-          | '_Noreturn' | '_Static_assert' | '_Thread_local' | 'true' | 'false'), !idchar.
+          | '_Noreturn' | '_Static_assert' | '_Thread_local'), !idchar.
+
+{ The values true and false, they are constants. }
+literal = ('true' | 'false'), !idchar.
 
 primitive = ('void' | 'char' | 'short' | 'int' | 'long' | 'float' | 'double' | 'signed'
             | 'unsigned' | 'bool' | '_Bool' | '_Complex' | 'size_t' | 'ssize_t'

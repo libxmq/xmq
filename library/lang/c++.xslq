@@ -1,4 +1,4 @@
-/* v0b Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
+/* v1a Cleanup after the ixml parse of C++ with c++.ixml, version v0b as the grammar.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    The grammar gives the expressions and statements their final shape, eg additive, call,

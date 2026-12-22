@@ -1,4 +1,4 @@
-{ v1d A C grammar written in IXML.
+{ v1a A C grammar written in IXML.
 
 Copyright (c) 2024-2026 Fredrik Öhrström libxmq (spdx: MIT)
 
@@ -47,23 +47,30 @@ An attribute is a gcc __attribute__((...)) or a C23 [[...]], eg [[nodiscard]]
 content is the text of attrpar or attrlist.
 
 C is not context free, since x * y; is either a declaration or
-an expression depending on whether x is a typedef name. Some heuristics
-are used to reduce such ambiguities:
+an expression depending on whether x is a typedef name. The grammar does not
+know the typedef names, so the rules below have a controlled ambiguity (=*).
+Where the source has several readings, the element gets the attribute
+xmq:ambiguous and a child with xmq:alternative for each reading, see
+doc/IXML_NOT_AND_COST_OPERATORS.md in libxmq. The transform lang/c.xslq keeps
+the right one, it follows the typedef names and their scopes:
+  - block_item        T * p;  is a declaration or a statement.
+  - for_init          The same for the first part of a for loop.
+  - cast_expression   (T)(x)  is a cast or a call of (T).
+  - unary_expression  sizeof(a[0])  is the size of an expression or of a type.
+
+These are decided by the grammar:
   - Declaration specifiers can contain at most one typedef name (type_identifier).
   - A parenthesized declarator must start with a pointer and be
     followed by a function or array suffix, e.g. (*fp)(int).
   - A cast to a lone typedef name, (T)x, cannot be followed by + - * &
-    since (x)+1 is then parsed as an expression. A function call has a cost
-    so (T)(x) is a cast and not a call of (T).
+    since (x)+1 is then parsed as an expression.
   - sizeof(T) with a lone typedef name is parsed as sizeof of an expression.
-  - An expression statement has a cost, so T *p; in a block is a declaration.
   - The dangling else binds to the closest if, using !kw_else.
 
-If the source does not parse, %error recovery skips as few characters as possible,
-between external declarations and between the items of a block. The skipped text
-is the element xmq:error, eg x = (1; in a block. }
+The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
+reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory. }
 
-translation_unit = ws, (external_declaration | %error, ws)*.
+translation_unit = ws, external_declaration*.
 
 -ws = (-[Zs;#a;#d;#9] | -line_marker | comment | define)*.
 -line_marker = -'#', !'define ', -~[#a]*, -#a.
@@ -179,15 +186,15 @@ postfix_expression
 	| LEFT_PAR, type_name, RIGHT_PAR, LEFT_BRACE, initializer_list, COMMA?, RIGHT_BRACE
 	.
 
-{ A function call has the cost =< so that (T)(x) is a cast of (x) to the
-  typedef name T, rather than a call of the parenthesized function (T). }
--call_arguments =< LEFT_PAR, argument_expression_list?, RIGHT_PAR.
+-call_arguments = LEFT_PAR, argument_expression_list?, RIGHT_PAR.
 
 { Lists are flat, one element per item, not left nested. }
 argument_expression_list = assignment_expression++COMMA.
 
+{ With =* since sizeof(a[0]) is either the size of an array element or of
+  an array type with the typedef name a. }
 unary_expression
-	= -postfix_expression
+	=* -postfix_expression
 	| INC_OP, unary_expression
 	| DEC_OP, unary_expression
 	| unary_operator, cast_expression
@@ -206,8 +213,10 @@ unary_operator
 	| EXCLAMATION
 	.
 
+{ With =* since (T)(x) is either a cast of (x) to the typedef name T or a
+  call of the parenthesized function (T). }
 cast_expression
-	= -unary_expression
+	=* -unary_expression
 	| LEFT_PAR, complex_type_name, RIGHT_PAR, cast_expression
 	| LEFT_PAR, lone_type_name, RIGHT_PAR, !['+';'-';'*';'&'], cast_expression
 	.
@@ -479,10 +488,8 @@ parameter_declaration
 { A type name that is just a typedef name, e.g. (T) is ambiguous with (x). }
 lone_type_name = type_identifier.
 
-{ The cost =< makes an expression win over a type name, e.g. sizeof(a[0])
-  is sizeof of an array element, not of an array type with the typedef a. }
 complex_type_name
-	=< specifier_qualifier_other+, type_specifier_single, specifier_qualifier_other*, abstract_declarator?
+	= specifier_qualifier_other+, type_specifier_single, specifier_qualifier_other*, abstract_declarator?
 	| (struct_or_union_specifier | enum_specifier | typeof_specifier), specifier_qualifier_other*, abstract_declarator?
 	| type_identifier, specifier_qualifier_other+, abstract_declarator?
 	| type_identifier, abstract_declarator
@@ -541,7 +548,13 @@ selection_statement
 
 -loop_head
 	= WHILE, LEFT_PAR, expression, RIGHT_PAR
-	| FOR, LEFT_PAR, (expression_statement | declaration), expression?, SEMICOLON, expression?, RIGHT_PAR
+	| FOR, LEFT_PAR, for_init, expression?, SEMICOLON, expression?, RIGHT_PAR
+	.
+
+{ With =* like block_item, for (T * p; ...) has the same two readings. }
+-for_init
+	=* declaration
+	| expression_statement
 	.
 
 iteration_statement
@@ -553,18 +566,15 @@ compound_statement
 	= LEFT_BRACE, block_item*, RIGHT_BRACE
 	.
 
+{ With =* since T *p; is either a declaration or a multiplication of T with
+  p. A C compiler knows if T is a typedef name, a grammar does not. }
 -block_item
-	= declaration
+	=* declaration
 	| statement
-	| %error, ws
 	.
 
-{ An expression statement has the cost 1 (=<). Inside a block T *p; is either
-  a declaration or a multiplication of T with p. A C compiler knows if T is a
-  typedef name, a grammar does not. The minimal cost parse is selected, i.e.
-  the declaration wins, since a statement that only multiplies is useless. }
 expression_statement
-	=< SEMICOLON
+	= SEMICOLON
 	| expression, SEMICOLON
 	.
 

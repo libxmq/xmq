@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Test xmq --traceixml=file: the trace of an ixml parse, and the stylesheets
-# library/xmq-utils/render-trace-to-html.xslq, render-trace-to-tex.xslq and
+# library/xmq-utils/render-trace-to-web.xslq, render-trace-to-tex.xslq and
 # render-trace-to-terminal.xslq that render it.
 # Usage: tests/test_traceixml.sh <xmq or xmqj binary> <output dir>
 
@@ -41,7 +41,7 @@ $PROG --traceixml="$OUTPUT/trace.xml" "$OUTPUT/formula.ixml" -i '1+2*3+4' > /dev
 head -c 6 "$OUTPUT/trace.xml" | grep -q '<trace' || fail "trace.xml is not xml"
 
 # Every tree node marks an item as used in the web page.
-$PROG "$OUTPUT/trace.xmq" :transform library/xmq-utils/render-trace-to-html.xslq :to-html > "$OUTPUT/trace.html" || fail "html render failed"
+$PROG "$OUTPUT/trace.xmq" :transform library/xmq-utils/render-trace-to-web.xslq :to-html > "$OUTPUT/trace.html" || fail "html render failed"
 [ "$(( $(grep -o 'complete used' "$OUTPUT/trace.html" | wc -l) ))" = "$NODES" ] || fail "html does not mark the $NODES used items"
 # The tree building table has a row with a new node for every node.
 [ "$(( $(grep -o 'node new' "$OUTPUT/trace.html" | wc -l) ))" = "$NODES" ] || fail "html does not show the $NODES added nodes"
@@ -68,7 +68,7 @@ $PROG --traceixml="$OUTPUT/cost.xmq" "$OUTPUT/cost.ixml" -i 'aaa' > "$OUTPUT/cos
 grep -q 'A = aaa' "$OUTPUT/cost_tree.xmq" || fail "the cheapest tree was not chosen"
 [ "$($PROG "$OUTPUT/cost.xmq" :select "count(/trace/tree/node[@rule = 'S' and @chosen = 'yes' and @cost = 0])" :to-text)" = "1" ] || fail "S → A is not chosen with cost 0"
 [ "$($PROG "$OUTPUT/cost.xmq" :select "count(/trace/tree/node[@rule = 'B' and @chosen = 'no' and @cost = 1])" :to-text)" = "1" ] || fail "B is not rejected with cost 1"
-$PROG "$OUTPUT/cost.xmq" :transform library/xmq-utils/render-trace-to-html.xslq :to-html > "$OUTPUT/cost.html" || fail "cost html render failed"
+$PROG "$OUTPUT/cost.xmq" :transform library/xmq-utils/render-trace-to-web.xslq :to-html > "$OUTPUT/cost.html" || fail "cost html render failed"
 grep -q 'node new rejected' "$OUTPUT/cost.html" || fail "html does not show the rejected nodes"
 grep -q 'the chosen tree' "$OUTPUT/cost.html" || fail "html does not show the chosen tree"
 $PROG "$OUTPUT/cost.xmq" :transform library/xmq-utils/render-trace-to-tex.xslq :to-text > "$OUTPUT/cost.tex" || fail "cost tex render failed"
@@ -81,7 +81,7 @@ $PROG --traceixml="$OUTPUT/shared.xmq" "$OUTPUT/shared.ixml" -i 'a*b' > "$OUTPUT
 grep -q 'expression {' "$OUTPUT/shared_tree.xmq" || fail "the expression was not chosen"
 [ "$($PROG "$OUTPUT/shared.xmq" :select "count(/trace/tree/node[@chosen = 'yes'][not(@tree-parent)])" :to-text)" = "0" ] || fail "a chosen node has no tree-parent"
 [ "$($PROG "$OUTPUT/shared.xmq" :select "count(/trace/tree/node[@rule = 'letter' and @chosen = 'yes' and @parent != @tree-parent])" :to-text)" = "2" ] || fail "the shared letters are not used by another parent"
-$PROG "$OUTPUT/shared.xmq" :transform library/xmq-utils/render-trace-to-html.xslq :to-html > "$OUTPUT/shared.html" || fail "shared html render failed"
+$PROG "$OUTPUT/shared.xmq" :transform library/xmq-utils/render-trace-to-web.xslq :to-html > "$OUTPUT/shared.html" || fail "shared html render failed"
 $PROG "$OUTPUT/shared.html" :select "//tr[@class = 'chosen']" :to-xmq | grep -q factor && fail "the chosen tree row does not show the deepest nodes"
 
 # --traceixml=terminal saves trace_formula.xmq (after the grammar formula.ixml) and shows
@@ -118,8 +118,8 @@ then
     "$PROG" --traceixml=bad "$OUTPUT/formula.ixml" -i 1 > /dev/null 2>&1 && fail "--traceixml=bad is accepted"
     "$PROG" --traceixml="$OUTPUT/trace.json" "$OUTPUT/formula.ixml" -i 1 > /dev/null || fail "--traceixml=trace.json failed"
     head -c 1 "$OUTPUT/trace.json" | grep -q '{' || fail "trace.json is not json"
-    XMQ_LIBRARY="$ROOT/library" "$PROG" "$OUTPUT/trace.xmq" :transform xsl:xmq-utils/render-trace-to-html :to-html > "$OUTPUT/xsl.html" || fail "transform xsl: failed"
-    grep -q 'node new' "$OUTPUT/xsl.html" || fail "transform xsl:xmq-utils/render-trace-to-html gave no trace"
+    XMQ_LIBRARY="$ROOT/library" "$PROG" "$OUTPUT/trace.xmq" :transform xsl:xmq-utils/render-trace-to-web :to-html > "$OUTPUT/xsl.html" || fail "transform xsl: failed"
+    grep -q 'node new' "$OUTPUT/xsl.html" || fail "transform xsl:xmq-utils/render-trace-to-web gave no trace"
 fi
 
 echo "OK: traceixml ($ENGINE)"

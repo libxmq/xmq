@@ -16685,8 +16685,8 @@ XMQNode* parse_doctype_raw(XMQDoc *doq, const char *start, const char *stop)
    builds the xmq document from the parse tree of library/core/xmq.ixml) can
    instead output marker elements in the namespace XMQ_MARKERS_NS
    (https://libxmq.org/ns), these are replaced after the transform. The older namespace
-   XMQ_MARKERS_NS_OLD (https://libxmq.org/xmq/markers), used by the library
-   transforms up to xmq_v2b.xslq, is also accepted:
+   XMQ_MARKERS_NS_OLD (https://libxmq.org/xmq/markers), used by older
+   library transforms, is also accepted:
 
      xmq:entity(name = nbsp)        the entity reference &nbsp;
      xmq:entity(name = #10)         the character (merged into the text)

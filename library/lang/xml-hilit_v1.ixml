@@ -1,4 +1,4 @@
-{ v1b Find the syntax elements of xml, for syntax highlighting.
+{ v1a Find the syntax elements of xml, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Every character of the source is kept, so the text of the parse is the source. The
@@ -25,9 +25,9 @@
   The tags are not matched with each other, so a fragment or a document with an unclosed
   element is fine too. Large files are slow with the C ixml engine, the time grows faster
   than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
-  doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  doc/TODO.md). Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-web :to-html > foo.html
     xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
 
 xml = item*.

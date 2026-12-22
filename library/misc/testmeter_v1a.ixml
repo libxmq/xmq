@@ -7,7 +7,7 @@ telegram = len, c, dll-mfct, dll-id, dll-version, dll-type, tpl-ci, tpl-acc, tpl
 -ws = -[Zs;#a;#d]*.
 
 len = byte.
-*c = c_hi, c_lo.
+c = c_hi, c_lo.
 
 c_hi>set = bit_2, +'PRM'.
 c_lo>set = bit_2, +'SND-NR'.

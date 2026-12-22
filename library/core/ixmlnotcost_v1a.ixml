@@ -1,9 +1,10 @@
 { v1a The ixml grammar for ixml with the xmq extensions.
   The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-  renaming name>alias and the controlled ambiguity mark *rule. Comments are kept
-  as comment elements, so that they can be deleted, eg to compare two versions of
-  a grammar ignoring changes in the comments:
-    xmq ixml:core/ixmlnotcost grammar.ixml delete //comment to-xmq
+  the controlled ambiguity =*,
+  renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
+  be deleted, eg to compare two versions of a grammar ignoring changes in the
+  comments:
+    xmq :ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
   Based on the ixml grammar for ixml from the ixml specification. }
 {version 2022-06-07}
          ixml: s, prolog?, rule++RS, s.
@@ -20,10 +21,10 @@
        prolog: version, s.
       version: -"ixml", RS, -"version", RS, string, s, -'.' .
 
-         rule: (rmark, s)?, name, s, (-">", s, alias, s)?, -["=:"], cost?, s, -alts, -".".
+         rule: (mark, s)?, name, s, (-">", s, alias, s)?, -["=:"], (cost; ambiguity)?, s, -alts, -".".
         @mark: ["@^-"].
-  @rmark>mark: ["@^-*"]. {* is the controlled ambiguity mark}
         @cost: "<"+. {=< and =<< are rule costs}
+   @ambiguity: "*". {=* keeps all the parses of the rule}
          alts: alt++(-[";|"], s).
           alt: term**(-",", s).
         -term: factor;
@@ -34,6 +35,7 @@
                nonterminal;
                insertion;
                not;
+               error;
                -"(", s, alts, -")", s.
       repeat0: factor, (-"*", s; -"**", s, sep).
       repeat1: factor, (-"+", s; -"++", s, sep).
@@ -41,6 +43,7 @@
           sep: factor.
   nonterminal: (mark, s)?, name, s, (-">", s, alias, s)?.
           not: -"!", s, (terminal; nonterminal). {a zero width negative lookahead}
+        error: (mark, s)?, -"%error", s, (-">", s, alias, s)?. {the skipped text of a recovered parse}
 
         @name: namestart, namefollower*.
        @alias: namestart, namefollower*.

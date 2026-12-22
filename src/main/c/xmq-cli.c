@@ -2825,7 +2825,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "  --complete Print what could follow the input parsed with the ixml grammar, one per line:\n"
            "             string|char|charset|end <tab> rule <tab> text, eg string verb gives\n"
            "  --traceixml=trace.xmq Write a trace of the ixml parse (rules, Earley items, tree) to the file (.xmq .xml or .json),\n"
-           "             render it with xsl:xmq-utils/render-trace-to-html, -to-tex or -to-terminal.\n"
+           "             render it with xsl:xmq-utils/render-trace-to-web, -to-tex or -to-terminal.\n"
            "  --traceixml=terminal Show the trace in the terminal, it is saved in trace_grammar.xmq.\n"
            "  --traceixml=br Show the trace in the browser, it is saved in trace_grammar.xmq and trace_grammar.html.\n"
            "  -z         Do not read from stdin nor from a file. Start with an empty dom.\n"
@@ -3133,7 +3133,7 @@ static bool run_xmq(const char **args, const char *out_file)
     ends with .xml or .json, else as xmq. With --traceixml=terminal the trace is saved in
     trace_grammar.xmq (after the grammar file name) and shown with
     xmq trace_grammar.xmq :transform xsl:xmq-utils/render-trace-to-terminal :to-text
-    With --traceixml=br it is rendered with render-trace-to-html into trace_grammar.html,
+    With --traceixml=br it is rendered with render-trace-to-web into trace_grammar.html,
     which is opened in the browser. */
 void save_ixml_trace(XMQCliCommand *command)
 {
@@ -3186,7 +3186,7 @@ void save_ixml_trace(XMQCliCommand *command)
 
     if (command->ixml_trace_browser)
     {
-        const char *args[] = { self_exe(), file, ":xsl:xmq-utils/render-trace-to-html", ":to-html", NULL };
+        const char *args[] = { self_exe(), file, ":xsl:xmq-utils/render-trace-to-web", ":to-html", NULL };
         if (!run_xmq(args, html_file))
         {
             fprintf(stderr, "xmq: could not render the ixml trace %s to %s\n", file, html_file);

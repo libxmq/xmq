@@ -18,47 +18,75 @@
     nsxsl      the name after xsl:, eg template in xsl:template, and xsl in xmlns:xsl
     comment    // to the end of the line, and /* */, //* *// etc with their parts
     punct      the = { } of the structure and the ( ) of the attributes
-    xmq:error  text that could not be parsed, skipped by %error recovery (with
-               --ixml-recover), eg an unterminated quote
+    error      a character that cannot start a node, eg a closing brace too many, a
+               digit or a tab, an unterminated quote or comment (to the end), an & that
+               is not an entity, or a < that does not start an xml fragment
+
+  Any text is accepted, without %error recovery, so that it can also color a document
+  while it is edited. A brace or parenthesis that is not closed at the end is fine, as
+  is an = without a value. Only one parse is possible, except after a < that does not
+  start an xml fragment, so a document without one is parsed without costs.
 
   Like core/xmq.ixml it knows quotes of at most 9 quote chars, a longer quote is an error.
   The prefix xsl is taken to be the xslt namespace, :render-html looks at the namespace
   that the prefix is bound to. An embedded xml fragment is a value. Render it with
-  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/xmq-hilit foo.xmq --ixml-recover :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-web :to-html > foo.html
+    xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text }
 
 xmq = ws, (-node, ws)*.
 
--node = element | quote>value | entity | comment | doctype | pi | xml>value | %error.
+{ A node, at the top a closing brace is an error, in the children it closes them. }
+-node = -anynode | ^bad>error | ^rbrace>error.
+-rbrace = '}'.
+-cnode = -anynode | ^bad>error.
+-anynode = element | quote>value | entity | comment | doctype | pi | xml>value
+         | ^badquote>error | ^badentity>error | ^badcomment>error | ^badxml>error.
+
+{ A character that cannot start a node is an error, the rest is then parsed as nodes.
+  A ! ? / that does not start a doctype, a processing instruction or a comment too. }
+-bad = ~['a'-'z'; 'A'-'Z'; '_'; "'"; '"'; '&'; '/'; '!'; '?'; '<'; '}'; ' '; #a; #d]
+     | '!', !'DOCTYPE'
+     | '?', !namechar
+     | '/', !['/*'].
+{ The end of the input, where an open brace or parenthesis is not an error. }
+-end = !~[].
 
 { An element without a value, with optional attributes and an optional body, or an
-  element with a value: a key, or a tag when it has attributes. }
--element = kname, ws, eq, ws, -value
-         | tname, ws, attributes, (ws, eq, ws, -value | ws, children)?
-         | tname, (ws, children)?.
--children = open>punct, ws, (-node, ws)*, close>punct.
+  element with a value: a key, or a tag when it has attributes. An =, attributes or a
+  body after the name always belong to the element, a value may be missing. }
+-element = kname, ws, eq, ws, (-value | novalue)
+         | tname, ws, attributes, ws, (eq, ws, (-value | novalue) | children | !['={'])
+         | tname, ws, (children | !['=({']).
+-children = open>punct, ws, (-cnode, ws)*, (close>punct | end).
 open = '{'.
 close = '}'.
 eq>punct = '='.
+{ No value can start here, eg at the end of a line. }
+-novalue = !~['='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; ')'; '{'; '}'].
 
 -tname = xslns>ns, ':', local>nsxsl | ns, ':', local>tag | plain>tag.
 -kname = xslns>ns, ':', local>nsxsl | ns, ':', local>key | plain>key.
 
 { A name is a namespace prefix and a local name after a colon, which may contain more
-  colons, or a plain name without a colon. }
-ns = !'xsl:', ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !nschar.
-xslns = 'xsl'.
+  colons, or a plain name without a colon. A colon after a name that does not start a
+  local name is not part of the name. }
+ns = !'xsl:', ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !nschar, !notlocal.
+xslns = 'xsl', !notlocal.
 local = ['a'-'z'; 'A'-'Z'; '_'], -namechar*, !namechar.
-plain = ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !namechar.
+plain = ['a'-'z'; 'A'-'Z'; '_'], -nschar*, !nschar, !nsprefix.
+-nsprefix = ':', ['a'-'z'; 'A'-'Z'; '_'].
+-notlocal = ':', ~['a'-'z'; 'A'-'Z'; '_'].
 -nschar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; '#'].
 -namechar = ['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
 
--attributes = aopen>punct, ws, (-attr, ws)*, aclose>punct.
+{ Inside the parentheses, a character that cannot start an attribute is an error. }
+-attributes = aopen>punct, ws, ((-attr | ^abad>error), ws)*, (aclose>punct | end).
 aopen = '('.
 aclose = ')'.
--attr = aname, (ws, eq, ws, -avalue)?.
+-abad = ~['a'-'z'; 'A'-'Z'; '_'; ')'; ' '; #a; #d].
+-attr = aname, ws, (eq, ws, (-avalue | novalue) | !'=').
 -aname = nsdecl, ':', xslns>nsxsl, !namechar
        | nsdecl, ':', !xslname, plain>ns
        | nsdecl, !namechar
@@ -68,27 +96,37 @@ aclose = ')'.
 nsdecl = 'xmlns'.
 { The names xsl and xmlns, followed by a char that ends a name. }
 -xslname = 'xsl', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; ':'; '#'].
--xmlnsname = 'xmlns', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; '#'].
+-xmlnsname = 'xmlns', ~['a'-'z'; 'A'-'Z'; '0'-'9'; '-'; '_'; '.'; '#'; ':'].
 
--value = text>value | quote>value | entity | compound.
--avalue = text>attrvalue | quote>attrvalue | entity | acompound.
--compound = copen>entity, ws, ((quote>value | entity), ws)*, cclose>entity.
--acompound = copen>entity, ws, ((quote>attrvalue | entity), ws)*, cclose>entity.
+-value = text>value | quote>value | entity | compound | ^badquote>error | ^badentity>error.
+-avalue = text>attrvalue | quote>attrvalue | entity | acompound | ^badquote>error | ^badentity>error.
+-compound = copen>entity, ws, ((quote>value | entity | ^badquote>error | ^badentity>error | ^cbad>error), ws)*,
+            (cclose>entity | end).
+-acompound = copen>entity, ws, ((quote>attrvalue | entity | ^badquote>error | ^badentity>error | ^cbad>error), ws)*,
+             (cclose>entity | end).
 copen = '('.
 cclose = ')'.
+{ Inside a compound value, a character that cannot start a quote or an entity. }
+-cbad = ~["'"; '"'; '&'; ')'; ' '; #a; #d].
 
-{ A text value runs to whitespace or one of ( ) { } ' ". It cannot start with
-  & = < // or /*. }
-text = !'//', !'/*', ~['&'; '='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
+{ A text value runs to whitespace or one of ( ) { } ' ". It cannot start with & = <.
+  A value cannot start with // or /* either, but where a value is expected it is taken
+  as text, the value is then wrong anyway. }
+text = ~['&'; '='; '<'; ' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'],
        safe*, !safe.
 -safe = ~[' '; #9; #a; #d; #a0; #2000-#2003; '('; ')'; '{'; '}'; "'"; '"'].
 
-{ An entity &name; or &#10; The ; can be left out if the name is only lower case hex digits. }
+{ An entity &name; or &#10; The ; can be left out if the name is only lower case hex digits.
+  Another & is an error, with the name after it. }
 entity = '&', -namechar*, ';'
        | '&', ['0'-'9'; 'a'-'f']+, !namechar, !';'.
+badentity = '&', ['0'-'9'; 'a'-'f']*, ['g'-'z'; 'A'-'Z'; '-'; '_'; '.'; ':'; '#'], -namechar*, !namechar, !';'
+          | '&', !namechar, !';'.
 
 { A quote starts and ends with the same number of quote chars ' or " (two is
-  the empty quote). Inside, runs of fewer quote chars are content. }
+  the empty quote). Inside, runs of fewer quote chars are content. A quote that does not
+  end is an error to the end, a quote that ends with too many quote chars is an error to
+  the end of them, a run of more than 9 quote chars is an error to the end. }
 quote = sq | dq.
 -sq = "''", !"'"
     | sq1 | sq3 | sq4 | sq5 | sq6 | sq7 | sq8 | sq9.
@@ -110,34 +148,63 @@ quote = sq | dq.
 -dq7 = '"""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'])*, '"""""""', !'"'.
 -dq8 = '""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'])*, '""""""""', !'"'.
 -dq9 = '"""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'] | '""""""""', ~['"'])*, '"""""""""', !'"'.
+-badsq1 = "'", !"'", (~["'"])*, (!~[] | "'", "'"+, !"'").
+-badsq3 = "'''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"])*, (("'" | "''")?, !~[] | "'''", "'"+, !"'").
+-badsq4 = "''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"])*, (("'" | "''" | "'''")?, !~[] | "''''", "'"+, !"'").
+-badsq5 = "'''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"])*, (("'" | "''" | "'''" | "''''")?, !~[] | "'''''", "'"+, !"'").
+-badsq6 = "''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"])*, (("'" | "''" | "'''" | "''''" | "'''''")?, !~[] | "''''''", "'"+, !"'").
+-badsq7 = "'''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"])*, (("'" | "''" | "'''" | "''''" | "'''''" | "''''''")?, !~[] | "'''''''", "'"+, !"'").
+-badsq8 = "''''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"] | "'''''''", ~["'"])*, (("'" | "''" | "'''" | "''''" | "'''''" | "''''''" | "'''''''")?, !~[] | "''''''''", "'"+, !"'").
+-badsq9 = "'''''''''", !"'", (~["'"] | "'", ~["'"] | "''", ~["'"] | "'''", ~["'"] | "''''", ~["'"] | "'''''", ~["'"] | "''''''", ~["'"] | "'''''''", ~["'"] | "''''''''", ~["'"])*, (("'" | "''" | "'''" | "''''" | "'''''" | "''''''" | "'''''''" | "''''''''")?, !~[] | "'''''''''", "'"+, !"'").
+-baddq1 = '"', !'"', (~['"'])*, (!~[] | '"', '"'+, !'"').
+-baddq3 = '"""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'])*, (('"' | '""')?, !~[] | '"""', '"'+, !'"').
+-baddq4 = '""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'])*, (('"' | '""' | '"""')?, !~[] | '""""', '"'+, !'"').
+-baddq5 = '"""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'])*, (('"' | '""' | '"""' | '""""')?, !~[] | '"""""', '"'+, !'"').
+-baddq6 = '""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'])*, (('"' | '""' | '"""' | '""""' | '"""""')?, !~[] | '""""""', '"'+, !'"').
+-baddq7 = '"""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'])*, (('"' | '""' | '"""' | '""""' | '"""""' | '""""""')?, !~[] | '"""""""', '"'+, !'"').
+-baddq8 = '""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'])*, (('"' | '""' | '"""' | '""""' | '"""""' | '""""""' | '"""""""')?, !~[] | '""""""""', '"'+, !'"').
+-baddq9 = '"""""""""', !'"', (~['"'] | '"', ~['"'] | '""', ~['"'] | '"""', ~['"'] | '""""', ~['"'] | '"""""', ~['"'] | '""""""', ~['"'] | '"""""""', ~['"'] | '""""""""', ~['"'])*, (('"' | '""' | '"""' | '""""' | '"""""' | '""""""' | '"""""""' | '""""""""')?, !~[] | '"""""""""', '"'+, !'"').
+badquote = badsq1 | badsq3 | badsq4 | badsq5 | badsq6 | badsq7 | badsq8 | badsq9
+         | baddq1 | baddq3 | baddq4 | baddq5 | baddq6 | baddq7 | baddq8 | baddq9
+         | "''''''''''", ~[]*, !~[]
+         | '""""""""""', ~[]*, !~[].
 
 { A comment // to the end of the line (the newline is not part of it), or /* */ with
-  any number of slashes, //* *// etc, where */* continues the comment with a new part. }
+  any number of slashes, //* *// etc, where */* continues the comment with a new part.
+  A comment that does not end is an error to the end. }
 comment = '//', lcrest, !~[#a]
         | c1 | c2 | c3 | c4 | c5 | c6.
 -lcrest = '/', lcrest | !['/*'], ~[#a]*.
--c1 = '/*', p1, '*/', ('*', p1, '*/')*, !'/'.
+-c1 = '/*', p1, '*/', ('*', p1, '*/')*, !'/', !'*'.
 -p1 = (~['*'] | '*', !'/')*.
--c2 = '//*', p2, '*//', ('*', p2, '*//')*, !'/'.
+-c2 = '//*', p2, '*//', ('*', p2, '*//')*, !'/', !'*'.
 -p2 = (~['*'] | '*', !'//')*.
--c3 = '///*', p3, '*///', ('*', p3, '*///')*, !'/'.
+-c3 = '///*', p3, '*///', ('*', p3, '*///')*, !'/', !'*'.
 -p3 = (~['*'] | '*', !'///')*.
--c4 = '////*', p4, '*////', ('*', p4, '*////')*, !'/'.
+-c4 = '////*', p4, '*////', ('*', p4, '*////')*, !'/', !'*'.
 -p4 = (~['*'] | '*', !'////')*.
--c5 = '/////*', p5, '*/////', ('*', p5, '*/////')*, !'/'.
+-c5 = '/////*', p5, '*/////', ('*', p5, '*/////')*, !'/', !'*'.
 -p5 = (~['*'] | '*', !'/////')*.
--c6 = '//////*', p6, '*//////', ('*', p6, '*//////')*, !'/'.
+-c6 = '//////*', p6, '*//////', ('*', p6, '*//////')*, !'/', !'*'.
 -p6 = (~['*'] | '*', !'//////')*.
+badcomment = ('/*', p1, ('*/', ('*', p1, '*/')*, '*', p1)?
+            | '//*', p2, ('*//', ('*', p2, '*//')*, '*', p2)?
+            | '///*', p3, ('*///', ('*', p3, '*///')*, '*', p3)?
+            | '////*', p4, ('*////', ('*', p4, '*////')*, '*', p4)?
+            | '/////*', p5, ('*/////', ('*', p5, '*/////')*, '*', p5)?
+            | '//////*', p6, ('*//////', ('*', p6, '*//////')*, '*', p6)?), !~[].
 
 { The !DOCTYPE and processing instructions ?name = value }
--doctype = doctypename>key, ws, eq, ws, -value.
+-doctype = doctypename>key, ws, (eq, ws, (-value | novalue) | !'=').
 doctypename = '!DOCTYPE'.
--pi = piname>key, ws, eq, ws, -value.
+-pi = piname>key, ws, (eq, ws, (-value | novalue) | !'=').
 piname = '?', -namechar+, !namechar.
 
 { An embedded xml fragment. Comments, processing instructions (the xml declaration too)
-  and a doctype may come before its element. }
+  and a doctype may come before its element. A < that does not start an xml fragment is
+  an error, the rest is then parsed as nodes. It costs more than a fragment. }
 xml = (xprolog, xs)*, xelement.
+badxml =<< '<'.
 -xprolog = xcomment | xpi | xdoctype.
 -xdoctype = '<!DOCTYPE', ~['>'; '[']*, ('[', ~[']']*, ']', xs)?, '>'.
 -xelement = '<', xname, xattr*, xs, ('/>' | '>', xcontent*, '</', xname, xs, '>').

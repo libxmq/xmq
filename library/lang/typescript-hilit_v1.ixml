@@ -1,4 +1,4 @@
-{ v1b Find the syntax elements of TypeScript source code, for syntax highlighting.
+{ v1a Find the syntax elements of TypeScript source code, for syntax highlighting.
 
   Fredrik Öhrström (c) 2026 spdx: MIT
 
@@ -30,9 +30,9 @@
   cannot be told from a division without the structure.
 
   The element names are the shared ones of the highlighting grammars, so
-  render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-html :to-html > foo.html
+    xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-web :to-html > foo.html
     xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text }
 
 typescript = item*.

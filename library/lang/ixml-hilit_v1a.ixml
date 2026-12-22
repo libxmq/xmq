@@ -7,45 +7,57 @@
 
     function   the name of a rule where it is defined, and its alias name>alias
     name       a reference to a rule, and its alias
-    keyword    the marks @ ^ -, the costs < after = or :, the not operator !, %error,
-               and ixml version
+    keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
+               the not operator !, %error, and ixml version
     string     a string "abc" or 'abc'
     char       a character set [...] or ~[...], and an encoded character #a
     constant   a unicode class inside a character set, eg L or Nd
     escape     an insertion +"text" or +#a
     comment    a comment { ... }, comments nest
     punct      = : , ; | . ( ) ? * + ** ++ and the > of an alias
-    xmq:error  text that could not be parsed, skipped by %error recovery (with
-               --ixml-recover)
+    error      text that is not a rule, up to the next dot (or the end), eg a rule
+               that is still being written, and a comment that is not closed
+
+  Any text is accepted, without %error recovery, so that it can also color a grammar
+  while it is edited. A part that is not a rule costs more than a rule, the parts are
+  separated by their dots.
 
   It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-  rule), costs =< and =<<, the not operator !factor and %error. Render it with
-  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
+  %error. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-html :to-html > g.html
-    xmq ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-web :to-html > g.html
+    xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text }
 
-ixml = s, prolog?, -rule++RS, s, (%error, s)*.
+ixml = s, prolog?, (-rule, s | -bad, s)*, -tail?.
 
--s = (whitespace | comment)*.
--RS = (whitespace | comment)+.
+{ Text that is not a rule, up to the next dot, or up to the end. It starts after the
+  whitespace and comments, so that they are not taken in two ways. }
+-bad =<< ^badtext>error?, dot>punct.
+-tail =<< ^badtext>error.
+-badtext = ~['.'; ' '; #9; #a; #d; '{'], ~['.']*.
+
+-s = (whitespace | comment | ^badcomment>error)*.
+-RS = (whitespace | comment | ^badcomment>error)+.
 -whitespace = [Zs; #9; #a; #d].
 comment = '{', (cchar | ccomment)*, '}'.
 -ccomment = '{', (cchar | ccomment)*, '}'.
 -cchar = ~['{}'].
+{ A comment that is not closed, to the end. }
+-badcomment = '{', (cchar | ccomment)*, (badcomment | !~[]).
 
 -prolog = ixmlkw>keyword, RS, versionkw>keyword, RS, string, s, dot>punct, s.
 ixmlkw = 'ixml'.
 versionkw = 'version'.
 
 -rule = (mark>keyword, s)?, rulename>function, s, (gt>punct, s, rulename>function, s)?,
-        defsep>punct, cost>keyword?, s, -alts, dot>punct
-      | %error, dot>punct.
+        defsep>punct, (cost>keyword | ambiguity>keyword)?, s, -alts, dot>punct.
 mark = ['@^-'].
 rulename = -name.
 gt = '>'.
 defsep = ['=:'].
 cost = '<'+.
+ambiguity = '*'.
 dot = '.'.
 
 -alts = -alt++(altsep>punct, s).

@@ -34,7 +34,7 @@ bash {
     function = xmq
     ' :ixml:lang/c-hilit foo.c :transform '
     key = --stringparam
-    '=page=yes xsl:lang/hilit-to-html :to-html '
+    '=page=yes xsl:lang/hilit-to-web :to-html '
     punct = >
     ' foo.html
 
@@ -77,7 +77,7 @@ bash {
     escape = '\
 
              '
-    '    :xsl:lang/hilit-to-html :xsl:lang/markdown-to-html :to-html '
+    '    :xsl:lang/hilit-to-web :xsl:lang/markdown-to-web :to-html '
     punct = >
     ' faq.html'
 }

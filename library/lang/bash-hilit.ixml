@@ -1,4 +1,4 @@
-{ v1 Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
+{ v1a Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Every character of the source is kept, so the text of the parse is the source. Whitespace
@@ -27,9 +27,9 @@
   as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
   pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that
   is the last word of the input, without a newline after it, is ambiguous. Render it with
-  lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-html :to-html > build.html
+    xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-web :to-html > build.html
     xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-terminal :to-text }
 
 bash = lead, (topsep, lead)*.

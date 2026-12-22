@@ -122,8 +122,8 @@ final class XsltSupport
 
     // Transform markers, see the comment in xmq.c.
 
-    // The namespace of the markers, and the older one used by the library transforms
-    // up to xmq_v2b.xslq, which is also accepted.
+    // The namespace of the markers, and the older one used by older library transforms,
+    // which is also accepted.
     static final String MARKERS_NS = "https://libxmq.org/ns";
     static final String MARKERS_NS_OLD = "https://libxmq.org/xmq/markers";
 

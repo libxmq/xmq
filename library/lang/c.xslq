@@ -1,4 +1,4 @@
-/* v2a Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
+/* v1a Choose the readings of C after the ixml parse with c.ixml, version v2a as the grammar.
    Fredrik Öhrström (c) 2026 spdx: MIT
 
    C is not context free, T * p; is a declaration if T is a typedef name, else an

@@ -772,3 +772,13 @@ xmqAddRootElement keeps its node parameter. Java is unchanged, its builders retu
 Changes D148: xmqNewQuery(doc, base, &q), xmqFreeQuery(q); xmqGetString(q, xpath, &value) etc and Rel take the query
 first. A string joins the direct text children, like Java, and lives in the query; the message (xmqQueryError) and the
 first error other than NOT_FOUND (xmqQueryStatus) are on the query, not the document. xmqForeach(Rel) is removed, use xmqSelect.
+
+## D151 2026-12-22 Library transforms that make html are named -to-web
+
+`:xsl:lang/hilit-to-web :to-html` reads better than a doubled to-html: hilit, markdown, metar, taf and render-trace
+-to-html are renamed with their versioned copies, and the current ones got a new minor version.
+
+## D152 2026-12-22 The library starts again at version 1a
+
+Changes D50: all versioned copies are removed and every grammar and transform is v1a, the first major version. The old
+C grammar (c_v1) is kept as tests/grammars/c_costs.ixml for the yaep speed test.

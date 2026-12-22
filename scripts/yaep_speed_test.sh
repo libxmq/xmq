@@ -4,7 +4,7 @@
 # Measure the speed of the ixml engine (yaep). Use it before and after a
 # change to yaep to see what the change costs or gains. Two cases are run:
 #
-# c     library/lang/c_v1.ixml, a grammar with not operators and costs, parses
+# c     tests/grammars/c_costs.ixml, a grammar with not operators and costs, parses
 #       a medium sized preprocessed C file, by default parts/always.o.source
 #       next to the binary: always.c after gcc -E (about 82 KB, 3000 lines,
 #       a few seconds). The build writes a .o.source for every C file, eg
@@ -153,7 +153,7 @@ do
                 echo "No input file $C_INPUT, run make first (it writes the .o.source files)."
                 exit 1
             fi
-            run_case c library/lang/c_v1.ixml "$C_INPUT" no || FAILED=1
+            run_case c tests/grammars/c_costs.ixml "$C_INPUT" no || FAILED=1
             ;;
         plain)
             PLAIN_INPUT=$OUTPUT/plain_input.ixml

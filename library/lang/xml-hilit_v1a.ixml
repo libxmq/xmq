@@ -16,21 +16,32 @@
     preproc    a processing instruction <?target ... ?> or a <!DOCTYPE ... >, with
                <?target or <!DOCTYPE as directive
     punct      < > </ /> and the = of an attribute
-    xmq:error  text that could not be parsed, skipped by %error recovery (with
-               --ixml-recover), eg a < that does not start a tag
+    error      an unterminated comment, CDATA section or processing instruction (to
+               the end), or a < or & that does not start a tag or an entity
+
+  Any text is accepted, without %error recovery, so that it can also color a document
+  while it is edited.
 
   The tags are not matched with each other, so a fragment or a document with an unclosed
   element is fine too. Large files are slow with the C ixml engine, the time grows faster
   than the size: 56 KB takes 1 s and 230 KB 13 s, more with many distinct characters (see
-  doc/TODO.md). Render it with lang/hilit-to-html, lang/hilit-to-terminal or lang/hilit-to-tex:
+  doc/TODO.md). Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
-    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-html :to-html > foo.html
-    xmq ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
+    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-web :to-html > foo.html
+    xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text }
 
 xml = item*.
 
 -item = text | entity | starttag | endtag | comment | cdata>string | pi>preproc
-      | doctype>preproc | %error.
+      | doctype>preproc | ^unclosed>error | ^bad>error.
+
+{ Unterminated, to the end. }
+-unclosed =< '<!--', (~['-'] | '-', !'->')*, !~[]
+           | '<![CDATA[', (~[']'] | ']', !']>')*, !~[]
+           | '<?', (~['?'] | '?', !'>')*, !~[].
+{ A < or & that does not start anything else, eg of a tag that is not finished, costs more
+  than the rest, the text after it is plain text. }
+-bad =<< ['<&'].
 
 { The text between the tags, all of it, so that it is not split ambiguously. }
 -text = ~['<'; '&']+, !~['<'; '&'].
