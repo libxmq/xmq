@@ -14,8 +14,14 @@ jobs:
     steps:
       - id: CHECKOUT_SOURCE
         uses: actions/checkout@v3
+      - id: APT_UPDATE
+        # The runner image lists packages.microsoft.com, which can answer 403 (unsigned) and then fails
+        # apt update. Nothing is installed from it, so it is removed first.
+        run: |
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          sudo apt update
       - id: INSTALL_ADDITIONAL_BUILD_DEPENDENCIES
-        run: sudo apt install -y eatmydata libtidy-dev
+        run: sudo apt install -y eatmydata
       - id: CONFIGURE
         run: eatmydata ./configure
       - id: MAKE
@@ -60,6 +66,12 @@ jobs:
     steps:
       - id: CHECKOUT_SOURCE
         uses: actions/checkout@v3
+      - id: APT_UPDATE
+        # The runner image lists packages.microsoft.com, which can answer 403 (unsigned) and then fails
+        # apt update. Nothing is installed from it, so it is removed first.
+        run: |
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          sudo apt update
       - id: INSTALL_ADDITIONAL_BUILD_DEPENDENCIES
         run: sudo apt install -y eatmydata gcc-mingw-w64 wixl
       - id: CONFIGURE

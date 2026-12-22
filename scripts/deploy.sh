@@ -23,7 +23,15 @@ then
     exit 0
 fi
 
-cp /tmp/release_changes RELEASE
+# RELEASE is the text of the release on github (body_path in .github/workflows/release.yml).
+# An edited RELEASE (it differs from the last commit) is kept, otherwise it is the changelog.
+if git diff --quiet HEAD -- RELEASE
+then
+    cp /tmp/release_changes RELEASE
+    echo "RELEASE is the changelog from CHANGES."
+else
+    echo "RELEASE was edited, it is kept as the release text."
+fi
 
 # Grab the line from CHANGES which says: Version 1.2.3-RC1 2022-12-22
 OLD_MESSAGE=$(grep -m 1 ": Version" CHANGES | cut -f 2 -d :)
@@ -49,6 +57,11 @@ echo
 echo "Deploying >>$NEW_MESSAGE<< with changelog:"
 echo "----------------------------------------------------------------------------------"
 cat /tmp/release_changes
+echo "----------------------------------------------------------------------------------"
+echo
+echo "The release text on github (RELEASE):"
+echo "----------------------------------------------------------------------------------"
+cat RELEASE
 echo "----------------------------------------------------------------------------------"
 echo
 while true; do
