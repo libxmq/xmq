@@ -552,7 +552,7 @@ EXAMPLES
   xmq data.html :select "//tr[@class='print_list_table_content']" \
                 :delete //@class \
                 :add-root Course \
-                :transform --stringparam=title=Welcome cols.xslq :to-text
+                :transform cols.xslq title=Welcome :to-text
   xmq work.xml :validate --silent work.xsd :no-output
 """;
 

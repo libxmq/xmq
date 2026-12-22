@@ -1,10 +1,17 @@
 ATTENTION! New command line syntax. A command now starts with a colon:
     xmq pom.xml :select //dependency :to-json
     xmq index.html :delete //script :br
-    xmq ixml:data/csv data.csv :xsl:data/table-to-web :to-html
+    xmq :ixml:data/csv data.csv :xsl:data/table-to-web :to-html
 The old form (xmq pom.xml select //dependency to-json) is an error, with a hint
 that shows the colon form. Write -- before an argument that starts with a colon
 or a minus, eg :select -- -x. See xmq :help and man xmq.
+
+The parameters of a transform follow the stylesheet: NAME=VALUE is a string,
+NAME:=VALUE an XPath expression and NAME@=FILE a document read from the file:
+    xmq data.xml :transform page.xslq title='My page' rows:=10 menu@=menu.xmq :to-html
+    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html
+The same works for :xsl:NAME and the XPath 3.1 commands (:select3 '$x' x:=1).
+--stringparam=NAME=VALUE and --param=NAME=VALUE are gone.
 
 The new command :parse parses a file, stdin or --content with its own parse
 options, and the result replaces the document:

@@ -1,0 +1,19 @@
+XML
+prutt
+XSLT
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = text)
+    xsl:param(name = title)
+    xsl:param(name = n)
+    xsl:template(match = /)
+    {
+       xsl:value-of(select = "concat($title, ' ', $n + 1)")
+    }
+}
+EXPECTED
+'Welcome 42'
+END
+TARGS
+CMDS title=Welcome n:=41

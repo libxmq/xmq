@@ -2435,7 +2435,7 @@ XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *sett
    @param name The parameter name.
    @param value The value.
    A name in a namespace is written {uri}local.
-   @param is_xpath If true the value is an xpath expression (like --param), otherwise a string (like --stringparam).
+   @param is_xpath If true the value is an xpath expression (like NAME:=VALUE on the command line), otherwise a string (like NAME=VALUE).
 */
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
 

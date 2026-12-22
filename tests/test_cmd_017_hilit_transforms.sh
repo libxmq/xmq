@@ -63,7 +63,7 @@ END
 check source-html '<pre class="hilit"><code class="language-src"><span class="comment">// a {b}\c</span>
 <span class="keyword">return</span> <span class="string">"x<span class="escape">\n</span>"</span> <span class="tag">if</span> <span class="attr">b</span> = <span class="attrvalue">1</span> <span class="error">@@</span>
 </code></pre>' \
-      "$($PROG $OUTPUT/tok.xmq :transform --stringparam=page=no $L/hilit-to-web.xslq :select /pre :to-html 2>&1)"
+      "$($PROG $OUTPUT/tok.xmq :transform $L/hilit-to-web.xslq page=no :select /pre :to-html 2>&1)"
 
 check host-html '<div class="markdown">
 <p>Run <code>x</code></p>
@@ -72,7 +72,7 @@ check host-html '<div class="markdown">
       "$($PROG $OUTPUT/host.xmq :transform $L/hilit-to-web.xslq :select /div :to-html 2>&1)"
 
 check page-html '3' \
-      "$($PROG $OUTPUT/tok.xmq :transform --stringparam=page=yes --stringparam=title=t.c $L/hilit-to-web.xslq :to-html 2>&1 \
+      "$($PROG $OUTPUT/tok.xmq :transform $L/hilit-to-web.xslq page=yes title=t.c :to-html 2>&1 \
          | grep -c -E '<title>t.c</title>|code .keyword|<pre class="hilit"><code class="language-src">')"
 
 check page-auto '2' \

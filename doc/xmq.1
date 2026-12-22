@@ -370,7 +370,7 @@ A non-matching expression leaves the document unchanged.
 Invoked without an expression the document is passed through unmodified.
 
 .TP
-.BR ":delete3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":delete3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fBselect3\fP.
 Every item of the result must be a node; the document node is kept.
 
@@ -379,7 +379,7 @@ Every item of the result must be a node; the document node is kept.
 Keep only the node(s) matching the xpath expression (XPath 1.0).
 
 .TP
-.BR ":select3" " xpath-expression [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":select3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Select with an XPath 3.1 expression, with the document as context item. The result
 is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
@@ -394,9 +394,10 @@ functions, function references, partial application, \fB=>\fP,
 maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
 work. A map or an array in the result becomes elements as when json is read (a map is
 \fB_\fP with an element per key, an array \fB_(A)\fP), so \fBto-json\fP prints it as json; a
-function item in the result is an error. The options \fB--param=NAME=VALUE\fP and
-\fB--stringparam=NAME=VALUE\fP bind the external variable \fB$NAME\fP to an XPath 3.1
-expression or to a string, NAME can have a prefix declared on the root element. The prefixes
+function item in the result is an error. The parameters after the expression bind the
+external variable \fB$NAME\fP: \fBNAME=VALUE\fP to the string VALUE, \fBNAME:=VALUE\fP to the
+XPath 3.1 expression VALUE and \fBNAME@=FILE\fP to the document in FILE (xml, xmq, json...),
+NAME can have a prefix declared on the root element. The prefixes
 declared on the root element are in scope, and its default namespace is the default element
 namespace (see \fB--default-element-namespace\fP). The json functions
 parse-json, json-doc, json-to-xml and xml-to-json work,
@@ -427,7 +428,7 @@ text given after the \fB=\fP. The text is not parsed, \fBreplace '//a=q{z=1}'\fP
 sets the content of \fIa\fP to the text \fBq{z=1}\fP.
 
 .TP
-.BR ":replace3" " xpath-expression text [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":replace3" " xpath-expression text [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Replace the content of every node selected by the XPath 3.1 expression, evaluated like
 for \fBselect3\fP, with the text, eg \fBreplace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
 Every item of the result must be a node.
@@ -507,7 +508,7 @@ text), and runs the command under \fB/bin/sh\fP .
 The command is executed once per matched node.
 
 .TP
-.BR ":for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [--param=NAME=VALUE] [--stringparam=NAME=VALUE]"
+.BR ":for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Like \fBfor-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
 \fBselect3\fP, in the order of the result. Every item of the result must be a node.
 
@@ -608,17 +609,16 @@ exits with status 1 if the document does not validate.
 Print no messages, exit with status 1 at the first validation error.
 
 .TP
-.BR ":transform" " xslfile.xslq|library_name [options]"
+.BR ":transform" " xslfile.xslq|library_name [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...] [options]"
 Apply the given xsl transform (in xslq format) to the document.
 The transform can be a local file or a library name, eg
 \fBxsl:data/table-to-web\fP, from the library installed with xmq, else
 downloaded and cached from https://libxmq.org/library.
-.TP
-.BR \-\-param=NAME=VALUE
-Set a numeric parameter in the transform.
-.TP
-.BR \-\-stringparam=NAME=VALUE
-Set a string parameter in the transform.
+The parameters of the transform follow it: \fBNAME=VALUE\fP sets the parameter
+NAME to the string VALUE, \fBNAME:=VALUE\fP to the XPath expression VALUE and
+\fBNAME@=FILE\fP to the document in FILE (xml, xmq, json..., relative to the current
+directory), eg
+\fBxmq data.xml :transform page.xslq title='My page' rows:=10 menu@=menu.xmq :to-html\fP
 .TP
 .BR \-\-output-dir=DIR
 Write the files of \fBxsl:result-document\fP (XSLT 3.0) below DIR instead of the current
@@ -630,9 +630,10 @@ can use, or all packages in the directory DIR (the files ending in .xsl, .xslt, 
 .xmq or .json). The name and version of a package are read from the package. Can be repeated.
 
 .TP
-.BR ":xsl:NAME"
+.BR ":xsl:NAME" " [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...] [options]"
 Transform with the library stylesheet NAME, eg \fB:xsl:data/table-to-web\fP,
-the same as \fB:transform xsl:NAME\fP.
+the same as \fB:transform xsl:NAME\fP, with the same parameters and options, eg
+\fBxmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html\fP
 .SS QUOTE / UNQUOTE
 
 .TP
@@ -1092,7 +1093,7 @@ Transform with xslq:
 .nf
 $ xmq pom.xml :transform web-view.xslq :to-html > web.html
 $ xmq data.json :transform xsl:data/table-to-web :br
-$ xmq pom.xml :transform mvn \-\-stringparam=version=1.2.3 :to-html
+$ xmq pom.xml :transform mvn.xslq version=1.2.3 :to-html
 .fi
 .RE
 .TP

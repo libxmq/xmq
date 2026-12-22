@@ -5,7 +5,7 @@
 //
 // The headings get an id made from their text (lower case letters, digits and -), so a
 // heading can be linked to, and an autolink (a with class autolink) gets its url as href.
-// The parameters, with a transform file eg --stringparam=toc=yes:
+// The parameters, eg :xsl:lang/markdown-to-web toc=yes:
 //   title     the title of the page, default the first h1
 //   toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
 //   fragment=yes  only the div(class=markdown), to put the markdown into another page,

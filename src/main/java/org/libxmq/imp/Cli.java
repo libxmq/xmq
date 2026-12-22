@@ -79,7 +79,7 @@ final class Cli
         String tokenize_type;
         Cli parse; // The settings of a later :parse.
         int with_file; // replace-entity --with-file (1) or --with-text-file (2)
-        // transform: the compiled stylesheet and the --stringparam/--param values (xpath expressions).
+        // transform: the compiled stylesheet and the parameters NAME=VALUE NAME:=VALUE NAME@=FILE (xpath expressions).
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
         // Where xsl:result-document writes its files, which only XSLT 3.0 has.
@@ -567,6 +567,24 @@ final class Cli
             c.xslt_params.put(key, val);
             return;
         }
+        if (c.name.equals("transform") && name.equals("docparam") && value != null)
+        {
+            // NAME@=FILE: the stylesheet reads the file with document() of its absolute path,
+            // relative to the current directory and not to the stylesheet.
+            int eq = value.indexOf('=');
+            String key = value.substring(0, eq);
+            String file = value.substring(eq + 1);
+            boolean absolute = file.startsWith("/") || file.startsWith("\\") || (file.length() > 1 && file.charAt(1) == ':');
+            String path = absolute ? file : System.getProperty("user.dir") + "/" + file;
+            boolean sq = path.indexOf('\'') >= 0, dq = path.indexOf('"') >= 0;
+            if (sq && dq)
+            {
+                throw fail("xmq: the file name of the parameter " + key + " cannot contain both single and double quotes");
+            }
+            char q = sq ? '"' : '\'';
+            c.xslt_params.put(key, "document(" + q + path + q + ")");
+            return;
+        }
         if (c.name.equals("transform") && name.equals("output-dir") && value != null && !value.isEmpty())
         {
             c.output_dir = value;
@@ -632,6 +650,7 @@ final class Cli
         boolean no_input = d.inputNone() || d.category().equals("parse");
         StringBuilder b = new StringBuilder(prefix + "xmq " + (no_input ? "" : "<input> ") + ":" + name + (d.resource() ? ":<name>" : ""));
         for (XMQCliCommands.Argument a : d.arguments()) b.append(a.optional() ? " [<" + a.name() + ">]" : " <" + a.name() + ">");
+        if (CliNormalize.takesNamedParams(d)) b.append(" [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]");
         b.append(commandOptions(d).length > 0 ? " [options]" : "").append('\n');
         return b.toString();
     }

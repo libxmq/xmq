@@ -90,16 +90,16 @@ check "a function in the result" 1 'xmq: select3 cannot put a function in the re
       $OUTPUT/doc.xml :select3 'abs#1' :to-xml
 
 check "param and stringparam" 0 "42 it's" \
-      $OUTPUT/doc.xml :select3 --param=n=41 "--stringparam=s=it's" '$n + 1, $s' :to-text
+      $OUTPUT/doc.xml :select3 '$n + 1, $s' n:=41 "s=it's" :to-text
 
 check "param with a prefix of the root element" 0 '3' \
-      $OUTPUT/ns.xml :select3 --param=p:v='(1,2)' 'sum($p:v)' :to-text
+      $OUTPUT/ns.xml :select3 'sum($p:v)' p:v:='(1,2)' :to-text
 
 check "param with an undeclared prefix" 1 'xmq: the prefix of the parameter q:v is not declared on the root element' \
-      $OUTPUT/doc.xml :select3 --param=q:v=1 '1' :to-text
+      $OUTPUT/doc.xml :select3 '1' q:v:=1 :to-text
 
 check "param that is not an expression" 1 'XPath error : XPST0003 the value of the variable $v: no alternative of ws matches, found '"'"')'"'"'' \
-      $OUTPUT/doc.xml :select3 --param=v=')' '$v' :to-text
+      $OUTPUT/doc.xml :select3 '$v' v:=')' :to-text
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
 //x ]
@@ -110,7 +110,7 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
     ^' $OUTPUT/doc.xml :select3 '1 +
   * ]' :to-xml
 
-check "help" 0 'Usage: xmq <input> :select3 <xpath> [options]
+check "help" 0 'Usage: xmq <input> :select3 <xpath> [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
 document. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the
 atomic types, cast, castable, instance of, treat, the xs: constructor functions,
@@ -127,9 +127,11 @@ static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFK
 and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no
 tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which
 has no xslt30); load-xquery-module gives "select3 does not implement ... yet".
-Options:
-  --param=NAME=VALUE        Bind $NAME to the XPath 3.1 expression VALUE.
-  --stringparam=NAME=VALUE  Bind $NAME to the string VALUE.' :help select3
+The parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,
+NAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in
+FILE (xml, xmq, json...), eg
+  xmq books.xmq :select3 '\''//book[@year < $limit]/title/string()'\'' limit:=1960 :to-text
+NAME can have a prefix declared on the root element.' :help select3
 
 if [ "$FAILED" = "0" ]
 then

@@ -1,7 +1,7 @@
 // libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 // Add a server block for a new domain to the http block of an nginx configuration,
 // parsed with :ixml:conf/nginx.
-//   xmq :ixml:conf/nginx nginx.conf :transform --stringparam=domain=two.example.com add-domain.xslq
+//   xmq :ixml:conf/nginx nginx.conf :transform add-domain.xslq domain=two.example.com
 //       :xsl:conf/to-nginx :to-text
 
 xsl:stylesheet(version   = 1.0

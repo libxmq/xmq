@@ -18,8 +18,8 @@
 // code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
 // other document the code elements are highlighted (eg the code blocks of markdown, with
 // the tokens put there by :parse --select) and the rest is copied. The style of the
-// classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-// transform file eg --stringparam=page=no:
+// classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, eg
+// :xsl:lang/hilit-to-web page=no:
 //   page=auto a parsed source becomes a whole web page with the colors, light or dark as
 //             the browser prefers, any other document is highlighted in place (the default)
 //   page=yes  always a whole web page

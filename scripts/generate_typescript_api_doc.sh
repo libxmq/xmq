@@ -78,14 +78,14 @@ echo "}" >> "$TMP/ts-api.xmq"
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
 "$XMQ" "$TMP/ts-api.xmq" "$@" \
-       :transform --stringparam=date="$TODAY" \
-                 --stringparam=examples="$EXAMPLES" \
-                 --stringparam=examples_dir="$EXAMPLES_DIR" \
-                 --stringparam=package="$PACKAGE" \
-                 --stringparam=source="$SOURCE" \
-                 --stringparam=teaser="$TEASER" \
-                 --stringparam=nav="$(pwd)/web/resources/nav.htmq" \
-                 web/resources/gentypescriptapi.xslq \
+       :transform web/resources/gentypescriptapi.xslq \
+                  date="$TODAY" \
+                  examples="$EXAMPLES" \
+                  examples_dir="$EXAMPLES_DIR" \
+                  package="$PACKAGE" \
+                  source="$SOURCE" \
+                  teaser="$TEASER" \
+                  nav="$(pwd)/web/resources/nav.htmq" \
        :to-html > "$OUT.tmp" || { rm -f "$OUT.tmp"; exit 1; }
 mv "$OUT.tmp" "$OUT"
 echo "Wrote $OUT"

@@ -71,7 +71,7 @@ case " $($PROG --features) " in
 esac
 
 check params '<out who="it&apos;s"><i>2</i><i>4</i><i>6</i>1, 2
-<b>&lt;</out>' "$(run $OUTPUT/in.xml :transform --stringparam=who="it's" --param=n=1+2 $OUTPUT/a.xslq :to-xml | sed "s/it's/it\&apos;s/")"
+<b>&lt;</out>' "$(run $OUTPUT/in.xml :transform $OUTPUT/a.xslq who="it's" n:=1+2 :to-xml | sed "s/it's/it\&apos;s/")"
 
 cat > $OUTPUT/include.xslq <<END
 xsl:stylesheet(version = 2.0 $X)

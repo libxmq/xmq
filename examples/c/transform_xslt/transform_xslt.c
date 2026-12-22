@@ -1,5 +1,5 @@
 /* Transform a document with an xslt 1.0 stylesheet written as xslq, with a parameter and an
-   xsl:message, like xmq todos.xmq :transform --stringparam=who=Anna todos.xslq. The result
+   xsl:message, like xmq todos.xmq :transform todos.xslq who=Anna. The result
    is printed as xmq, and serialized as the xsl:output of the stylesheet asks for (html). */
 
 #include "xmq.h"

@@ -57,7 +57,7 @@ printf 'x if' > $OUTPUT/src.txt
 L=library/lang
 
 check html '<pre class="hilit"><code class="language-src"><span class="name">x</span> <span class="keyword">if</span></code></pre>' \
-      "$($PROG $OUTPUT/src.ixml $OUTPUT/src.txt :transform --stringparam=page=no $L/hilit-to-web.xslq :select /pre :to-html 2>&1)"
+      "$($PROG $OUTPUT/src.ixml $OUTPUT/src.txt :transform $L/hilit-to-web.xslq page=no :select /pre :to-html 2>&1)"
 check terminal 'x ^[[1;33mif^[[0m' \
       "$($PROG $OUTPUT/src.ixml $OUTPUT/src.txt :transform $L/hilit-to-terminal.xslq :to-text 2>&1 | cat -v)"
 check tex '\HLname{x} \HLkeyword{if}' \

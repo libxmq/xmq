@@ -787,3 +787,8 @@ C grammar (c_v1) is kept as tests/grammars/c_costs.ixml for the yaep speed test.
 
 Replaces make library_index: a grammar is developed in place and released (all, or NAME=lang/c alone) into its
 copies, index.xmq and build/library, which holds only released files for the upload. Only files known to git.
+
+## D154 2026-12-22 Parameters follow the arguments as NAME=VALUE, NAME:=VALUE and NAME@=FILE
+
+:transform s.xslq title=Hi n:=10 menu@=m.xmq, also :xsl:NAME and the XPath 3.1 commands: a string, an XPath expression,
+a document read by xmq (relative to the current directory). Replaces --stringparam= and --param= (D89), which are gone.

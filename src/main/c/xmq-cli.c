@@ -291,6 +291,9 @@ struct XMQCliCommand
     XMQDoc *xslt_doq; // The xmq document loaded to generate the xslt.
     XMQXslt *xslt; // The xslt transform to be used (the native xslt 1.0).
     HashMap *xslt_params; // Parameters to the xslt transform.
+    XMQDoc **param_docs; // The documents of the parameters NAME@=FILE of the XPath 3.1 commands.
+    char **param_doc_uris; // The uri xmq-param:NAME that doc() finds each of them by.
+    size_t num_param_docs;
     const char *output_dir; // Where xsl:result-document writes its files, NULL for the current directory.
     XMQDoc **packages; // The packages of --package that xsl:use-package can use.
     size_t num_packages;
@@ -721,8 +724,8 @@ void trace_(const char* fmt, ...)
 
 bool logxmq_enabled__ = false;
 
-/** The commands that evaluate XPath 3.1: they take --param, --stringparam and the global
-    --default-collation. */
+/** The commands that evaluate XPath 3.1: they take the parameters NAME=VALUE, NAME:=VALUE and
+    NAME@=FILE and the global --default-collation. */
 static bool is_xpath3_command(XMQCliCmd cmd)
 {
     return cmd == XMQ_CLI_CMD_SELECT3 || cmd == XMQ_CLI_CMD_DELETE3 ||
@@ -1009,6 +1012,16 @@ void free_cli_command(XMQCliCommand *cmd)
         hashmap_free_and_values(cmd->xslt_params, free);
         cmd->xslt_params = NULL;
     }
+    for (size_t i = 0; i < cmd->num_param_docs; i++)
+    {
+        xmqFreeDoc(cmd->param_docs[i]);
+        free(cmd->param_doc_uris[i]);
+    }
+    free(cmd->param_docs);
+    free(cmd->param_doc_uris);
+    cmd->param_docs = NULL;
+    cmd->param_doc_uris = NULL;
+    cmd->num_param_docs = 0;
     if (cmd->xslt)
     {
         xmqFreeXslt(cmd->xslt);
@@ -1157,8 +1170,9 @@ static bool load_entity_text_file(XMQCliCommand *command, const char *file)
     return true;
 }
 
-/** Parse --param=NAME=VALUE (an XPath expression) or --stringparam=NAME=VALUE (a string)
-    of transform or select3 into command->xslt_params. A string becomes a quoted literal: for
+/** Parse --param=NAME=VALUE (an XPath expression) or --stringparam=NAME=VALUE (a string),
+    the internal options that the command line makes from NAME:=VALUE and NAME=VALUE (they are
+    not in the registry), of transform or select3 into command->xslt_params. A string becomes a quoted literal: for
     XPath 1.0 in the quote it does not contain (not both), for XPath 3.1 in ' with ''. */
 static bool parse_param_option(XMQCliCommand *command, const char *arg, bool xpath31)
 {
@@ -1215,6 +1229,68 @@ static bool parse_param_option(XMQCliCommand *command, const char *arg, bool xpa
         val[1+len] = q;
         val[2+len] = 0;
         memcpy(val+1, p+1, len);
+    }
+    void *old = hashmap_get(command->xslt_params, key);
+    if (old) free(old);
+    hashmap_put(command->xslt_params, key, val);
+    free(key);
+    return true;
+}
+
+/** Parse --docparam=NAME=FILE, made by the command line from NAME@=FILE. A stylesheet reads the
+    file with document() of its absolute path (relative to the current directory, not to the
+    stylesheet). An XPath 3.1 command reads it here, as xmq reads any input (xml, xmq, json...),
+    and doc('xmq-param:NAME') returns it. */
+static bool parse_doc_param(XMQCliCommand *command, const char *arg, bool xpath31)
+{
+    const char *s = arg + 11;
+    const char *p = strchr(s, '=');
+    if (!p) return false;
+    const char *file = p + 1;
+    if (!command->xslt_params) command->xslt_params = hashmap_create(64);
+    char *key = strndup(s, p - s);
+    char *val = NULL;
+    if (xpath31)
+    {
+        XMQDoc *doq = NULL;
+        if (xmqNewDoc(&doq) != XMQ_OK)
+        {
+            free(key);
+            return false;
+        }
+        if (xmqParseFileWithType(doq, file, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
+        {
+            fprintf(stderr, "xmq: cannot read the file \"%s\" of the parameter %s: %s\n", file, key, xmqDocError(doq));
+            xmqFreeDoc(doq);
+            free(key);
+            return false;
+        }
+        size_t k = command->num_param_docs++;
+        command->param_docs = (XMQDoc**)realloc(command->param_docs, command->num_param_docs * sizeof(XMQDoc*));
+        command->param_doc_uris = (char**)realloc(command->param_doc_uris, command->num_param_docs * sizeof(char*));
+        command->param_docs[k] = doq;
+        size_t len = strlen(key) + 16;
+        command->param_doc_uris[k] = (char*)malloc(len);
+        snprintf(command->param_doc_uris[k], len, "xmq-param:%s", key);
+        len = strlen(key) + 32;
+        val = (char*)malloc(len);
+        snprintf(val, len, "doc('xmq-param:%s')", key);
+    }
+    else
+    {
+        char cwd[4096] = "";
+        bool absolute = file[0] == '/' || file[0] == '\\' || (file[0] && file[1] == ':');
+        if (!absolute && !getcwd(cwd, sizeof(cwd))) cwd[0] = 0;
+        char q = strchr(file, '\'') || strchr(cwd, '\'') ? '"' : '\'';
+        if ((strchr(file, '\'') || strchr(cwd, '\'')) && (strchr(file, '"') || strchr(cwd, '"')))
+        {
+            fprintf(stderr, "xmq: the file name of the parameter %s cannot contain both single and double quotes\n", key);
+            free(key);
+            return false;
+        }
+        size_t len = strlen(cwd) + strlen(file) + 16;
+        val = (char*)malloc(len);
+        snprintf(val, len, "document(%c%s%s%s%c)", q, cwd, cwd[0] ? "/" : "", file, q);
     }
     void *old = hashmap_get(command->xslt_params, key);
     if (old) free(old);
@@ -1502,6 +1578,10 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
     {
         return parse_param_option(command, arg, true);
     }
+    if (is_xpath3_command(command->cmd) && !strncmp(arg, "--docparam=", 11))
+    {
+        return parse_doc_param(command, arg, true);
+    }
 
     if (group == XMQ_CLI_CMD_GROUP_XPATH && !is_option)
     {
@@ -1593,6 +1673,10 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         if (!strncmp(arg, "--stringparam=", 14) || !strncmp(arg, "--param=", 8))
         {
             return parse_param_option(command, arg, false);
+        }
+        if (!strncmp(arg, "--docparam=", 11))
+        {
+            return parse_doc_param(command, arg, false);
         }
         if (!strncmp(arg, "--output-dir=", 13) && arg[13])
         {
@@ -2625,6 +2709,8 @@ static void cli_option_left(const XMQCliOptionDef *o, char *buf, size_t size)
              o->value && o->optional ? "]" : "");
 }
 
+static bool cli_takes_named_params(const XMQCliCommandDef *def);
+
 static void cli_print_usage(const XMQCliCommandDef *d, const char *name, const char *prefix)
 {
     size_t num_options;
@@ -2636,6 +2722,7 @@ static void cli_print_usage(const XMQCliCommandDef *d, const char *name, const c
         const XMQCliArgumentDef *a = &d->arguments[i];
         printf(a->optional ? " [<%s>]" : " <%s>", a->name);
     }
+    if (cli_takes_named_params(d)) printf(" [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]");
     printf("%s\n", num_options > 0 ? " [options]" : "");
 }
 
@@ -2843,7 +2930,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "  xmq data.html :select \"//tr[@class='print_list_table_content']\" \\\n"
            "                :delete //@class \\\n"
            "                :add-root Course \\\n"
-           "                :transform --stringparam=title=Welcome cols.xslq :to-text\n"
+           "                :transform cols.xslq title=Welcome :to-text\n"
            "  xmq work.xml :validate --silent work.xsd :no-output\n"
            "  xmq :ixml:data/csv data.csv :xsl:data/table-to-web :browse\n"
         );
@@ -4864,8 +4951,8 @@ static void select3_uri_path(char *out, size_t size, const char *path)
 
 #ifndef XMQ_NO_XPATH31
 /** Evaluate the XPath 3.1 expression of the command (select3, delete3, replace3, for-each3)
-    with the document as context item, the prefixes of the root element, --param and
-    --stringparam, the default collation and the current directory as static base URI.
+    with the document as context item, the prefixes of the root element, the parameters, the
+    default collation and the current directory as static base URI.
     maps_as_elements turns a map or an array into elements (D90). Prints the error and
     returns NULL when it fails. */
 static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
@@ -4898,8 +4985,9 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     // fn:transform reads the stylesheets from files.
     settings.transform = xml_xslt30_fn_transform;
 
-    // --param=NAME=EXPR and --stringparam=NAME=VALUE bind the external variables $NAME
-    // (D89), NAME is local or prefix:local with a prefix declared on the root element.
+    // NAME:=EXPR, NAME=VALUE and NAME@=FILE (--param, --stringparam and --docparam) bind the
+    // external variables $NAME (D89, D154), NAME is local or prefix:local with a prefix declared
+    // on the root element.
     Xp3Variable variables[64];
     size_t num_variables = 0;
     char *variable_names[64];
@@ -4946,6 +5034,19 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
         }
         settings.variables = variables;
         settings.num_variables = num_variables;
+    }
+    // The documents of the parameters NAME@=FILE, that doc('xmq-param:NAME') returns.
+    Xp3Document param_documents[64];
+    for (size_t i = 0; i < command->num_param_docs && i < 64; i++)
+    {
+        memset(&param_documents[i], 0, sizeof(param_documents[i]));
+        param_documents[i].uri = command->param_doc_uris[i];
+        param_documents[i].document = xml_dom_document(xmq_get_dom(command->param_docs[i]));
+    }
+    if (command->num_param_docs)
+    {
+        settings.documents = param_documents;
+        settings.num_documents = command->num_param_docs < 64 ? command->num_param_docs : 64;
     }
 
     // The static base URI is the current directory, as for an expression of the command
@@ -7871,6 +7972,74 @@ typedef struct
     size_t num_cmds, cmds_cap;
 } CliPlan;
 
+// :transform, :xsl:NAME and the XPath 3.1 commands take their parameters after their arguments:
+// NAME=VALUE (a string), NAME:=VALUE (an XPath expression) and NAME@=FILE (the document in FILE).
+static bool cli_takes_named_params(const XMQCliCommandDef *def)
+{
+    const char *n = def->name;
+    return !strcmp(n, "transform") || !strcmp(n, "xsl") || !strcmp(n, "select3") ||
+           !strcmp(n, "delete3") || !strcmp(n, "replace3") || !strcmp(n, "for-each3");
+}
+
+// The length of the xml name, with an optional prefix, at the start of a, 0 if none.
+static size_t cli_param_name_length(const char *a)
+{
+    const char *p = a;
+    for (int part = 0; part < 2; part++)
+    {
+        if (!(isalpha((unsigned char)*p) || *p == '_')) return part ? (size_t)(p - 1 - a) : 0;
+        while (isalnum((unsigned char)*p) || *p == '_' || *p == '-' || *p == '.') p++;
+        if (part == 0 && p[0] == ':' && (isalpha((unsigned char)p[1]) || p[1] == '_')) p++;
+        else break;
+    }
+    return p - a;
+}
+
+// The parameter a of the command def as the value of an option: *opt is set to stringparam for
+// NAME=VALUE, to param for NAME:=VALUE and to docparam for NAME@=FILE (an internal option, not in
+// the registry, see parse_doc_param). Returns 0 if a is not a parameter, -1 if the file is missing.
+static int cli_named_param(const XMQCliCommandDef *def, const char *a, const char **opt, const char **value)
+{
+    size_t n = cli_param_name_length(a);
+    if (n == 0) return 0;
+    const char *p = a + n;
+    if (*p == '=')
+    {
+        *opt = "stringparam";
+        *value = a;
+        return 1;
+    }
+    if (p[0] == ':' && p[1] == '=')
+    {
+        size_t len = strlen(a);
+        char *v = (char*)malloc(len);
+        memcpy(v, a, n);
+        strcpy(v + n, p + 1);
+        *opt = "param";
+        *value = cli_keep(v);
+        return 1;
+    }
+    if (p[0] == '@' && p[1] == '=')
+    {
+        const char *file = p + 2;
+        FILE *f = *file ? fopen(file, "rb") : NULL;
+        if (!f)
+        {
+            fprintf(stderr, "xmq: no such file \"%s\" for the parameter %.*s\n", file, (int)n, a);
+            return -1;
+        }
+        fclose(f);
+        size_t len = strlen(a);
+        char *v = (char*)malloc(len);
+        memcpy(v, a, n);
+        strcpy(v + n, p + 1);
+        *opt = "docparam";
+        *value = cli_keep(v);
+        return 1;
+    }
+    return 0;
+}
+
 static void cli_add_part(CliPart **parts, size_t *n, size_t *cap, bool is_arg, const char *name, const char *value)
 {
     if (*n == *cap)
@@ -8151,9 +8320,23 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             if (!strcmp(xmqGetName(p), "arg"))
             {
                 const char *a = cli_text(doq, p);
+                // After the arguments, NAME=VALUE NAME:=VALUE and NAME@=FILE are the parameters of
+                // :transform, :xsl:NAME and the XPath 3.1 commands.
+                if (nargs == def->num_arguments && cli_takes_named_params(def))
+                {
+                    const char *opt = NULL, *v = NULL;
+                    int rc = cli_named_param(def, a, &opt, &v);
+                    if (rc < 0) goto fail;
+                    if (rc > 0)
+                    {
+                        cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, false, opt, v);
+                        continue;
+                    }
+                }
                 if (nargs == def->num_arguments)
                 {
-                    fprintf(stderr, "xmq: too many arguments for :%s: %s%s\n", def->name, a, cli_colon_hint(a, hint, sizeof(hint)));
+                    fprintf(stderr, "xmq: too many arguments for :%s: %s%s%s\n", def->name, a, cli_colon_hint(a, hint, sizeof(hint)),
+                            cli_takes_named_params(def) ? " (a parameter is NAME=VALUE, NAME:=VALUE or NAME@=FILE)" : "");
                     goto fail;
                 }
                 nargs++;
@@ -8174,7 +8357,10 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
                 }
                 else
                 {
-                    fprintf(stderr, "xmq: unknown option %s for :%s\n", shown, def->name);
+                    // The parameters were --stringparam=NAME=VALUE and --param=NAME=VALUE (D154).
+                    bool old_param = name && cli_takes_named_params(def) && (!strcmp(name, "stringparam") || !strcmp(name, "param"));
+                    fprintf(stderr, "xmq: unknown option %s for :%s%s\n", shown, def->name,
+                            old_param ? ", a parameter is written NAME=VALUE, NAME:=VALUE or NAME@=FILE" : "");
                 }
                 goto fail;
             }

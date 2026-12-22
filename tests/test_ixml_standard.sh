@@ -105,8 +105,8 @@ FAILURES=$OUTPUT/failures.txt
 
 # 1. The plan.
 CATALOG=$SUITE/tests/test-catalog.xml
-if ! "$XMQ" --trim=none "$CATALOG" :transform --stringparam=catalog="$CATALOG" \
-     "$ROOT/tests/ixml_standard/catalog-to-tests.xslq" :to-text > "$OUTPUT/plan.sh"
+if ! "$XMQ" --trim=none "$CATALOG" :transform \
+     "$ROOT/tests/ixml_standard/catalog-to-tests.xslq" catalog="$CATALOG" :to-text > "$OUTPUT/plan.sh"
 then
     echo "Could not make the test plan from $CATALOG"
     exit 1
@@ -117,7 +117,7 @@ canon()
 {
     if [ -n "$2" ]
     then
-        "$XMQ" --xml --trim=none "$1" :transform --stringparam=which="$2" "$CANON" :to-text 2> /dev/null
+        "$XMQ" --xml --trim=none "$1" :transform "$CANON" which="$2" :to-text 2> /dev/null
     else
         "$XMQ" --xml --trim=none "$1" :transform "$CANON" :to-text 2> /dev/null
     fi

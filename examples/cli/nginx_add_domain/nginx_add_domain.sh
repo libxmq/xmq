@@ -17,12 +17,12 @@ XMQ=${1:-xmq}
 
 # Add two.example.com.
 "$XMQ" :ixml:conf/nginx nginx.conf \
-       :transform --stringparam=domain=two.example.com add-domain.xslq \
+       :transform add-domain.xslq domain=two.example.com \
        :xsl:conf/to-nginx :to-text > new.conf
 cat new.conf
 
 # Adding it again changes nothing.
 "$XMQ" :ixml:conf/nginx new.conf \
-       :transform --stringparam=domain=two.example.com add-domain.xslq \
+       :transform add-domain.xslq domain=two.example.com \
        :xsl:conf/to-nginx :to-text | cmp -s new.conf - && echo "two.example.com is already there."
 rm -f new.conf

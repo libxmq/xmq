@@ -157,6 +157,10 @@ html(lang = en)
                                                    # Apply an xslq transform to some json to generate a html page.
                                                    xmq todos.json :transform todos.xslq :to-html > list.html
 
+                                                   # The parameters of the transform follow it: NAME=VALUE is a string, NAME:=VALUE an XPath
+                                                   # expression and NAME@=FILE the document in the file (xml, xmq, json...).
+                                                   xmq todos.json :transform todos.xslq title='My todos' max:=10 people@=people.xmq :to-html > list.html
+
                                                    # Apply an xslq transform to generate plain text, ie keep only the text nodes.
                                                    xmq todos.json :transform todosframed.xslq :to-text > list.txt
 
@@ -192,7 +196,7 @@ html(lang = en)
 
                                                    # Highlight source code (c, c++, java, typescript, shell, xmq, xml or ixml) as a web page
                                                    # or with colors in the terminal.
-                                                   xmq :ixml:lang/c-hilit foo.c :transform --stringparam=page=yes xsl:lang/hilit-to-web :to-html > foo.html
+                                                   xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html > foo.html
                                                    xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text | less -R
 
                                                    # Highlight the ```xmq code blocks of a markdown file.

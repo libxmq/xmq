@@ -131,6 +131,72 @@ final class CliNormalize
         return s.length() > 5 && s.endsWith(".ixml");
     }
 
+    /** :transform, :xsl:NAME and the XPath 3.1 commands take their parameters after their
+        arguments: NAME=VALUE (a string), NAME:=VALUE (an XPath expression) and NAME@=FILE (the
+        document in FILE). */
+    static boolean takesNamedParams(Command def)
+    {
+        return switch (def.name())
+        {
+        case "transform", "xsl", "select3", "delete3", "replace3", "for-each3" -> true;
+        default -> false;
+        };
+    }
+
+    /** The length of the xml name, with an optional prefix, at the start of a, 0 if none. */
+    static int paramNameLength(String a)
+    {
+        int i = 0;
+        for (int part = 0; part < 2; part++)
+        {
+            if (i >= a.length() || !(isAsciiLetter(a.charAt(i)) || a.charAt(i) == '_')) return part == 0 ? 0 : i - 1;
+            while (i < a.length())
+            {
+                char ch = a.charAt(i);
+                if (!(isAsciiLetter(ch) || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.')) break;
+                i++;
+            }
+            if (part == 0 && i + 1 < a.length() && a.charAt(i) == ':' &&
+                (isAsciiLetter(a.charAt(i + 1)) || a.charAt(i + 1) == '_'))
+            {
+                i++;
+            }
+            else
+            {
+                break;
+            }
+        }
+        return i;
+    }
+
+    /** The parameter a of the command def as an option: stringparam for NAME=VALUE, param for
+        NAME:=VALUE and docparam for NAME@=FILE (an internal option, not in the registry). null if a
+        is not a parameter. */
+    static Part namedParam(Command def, String a) throws Bad
+    {
+        int n = paramNameLength(a);
+        if (n == 0) return null;
+        String name = a.substring(0, n);
+        String rest = a.substring(n);
+        if (rest.startsWith("=")) return new Part(false, "stringparam", a);
+        if (rest.startsWith(":=")) return new Part(false, "param", name + rest.substring(1));
+        if (rest.startsWith("@="))
+        {
+            String file = rest.substring(2);
+            if (file.isEmpty() || !new java.io.File(file).isFile())
+            {
+                throw new Bad("xmq: no such file \"" + file + "\" for the parameter " + name);
+            }
+            return new Part(false, "docparam", name + rest.substring(1));
+        }
+        return null;
+    }
+
+    static boolean isAsciiLetter(char ch)
+    {
+        return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+    }
+
     /** A hint when an argument is the name of a command, ie the old syntax without colon. */
     static String colonHint(String arg)
     {
@@ -292,9 +358,21 @@ final class CliNormalize
                 if (p.name().equals("arg"))
                 {
                     String a = p.textContent();
+                    // After the arguments, NAME=VALUE NAME:=VALUE and NAME@=FILE are the parameters of
+                    // :transform, :xsl:NAME and the XPath 3.1 commands.
+                    if (nargs == def.arguments().length && takesNamedParams(def))
+                    {
+                        Part param = namedParam(def, a);
+                        if (param != null)
+                        {
+                            c.parts.add(param);
+                            continue;
+                        }
+                    }
                     if (nargs == def.arguments().length)
                     {
-                        throw new Bad("xmq: too many arguments for :" + def.name() + ": " + a + colonHint(a));
+                        throw new Bad("xmq: too many arguments for :" + def.name() + ": " + a + colonHint(a) +
+                                      (takesNamedParams(def) ? " (a parameter is NAME=VALUE, NAME:=VALUE or NAME@=FILE)" : ""));
                     }
                     nargs++;
                     c.parts.add(new Part(true, null, a));
@@ -310,7 +388,10 @@ final class CliNormalize
                     {
                         throw new Bad("xmq: " + shown + " must come before the first command");
                     }
-                    throw new Bad("xmq: unknown option " + shown + " for :" + def.name());
+                    // The parameters were --stringparam=NAME=VALUE and --param=NAME=VALUE (D154).
+                    boolean old_param = name != null && takesNamedParams(def) && (name.equals("stringparam") || name.equals("param"));
+                    throw new Bad("xmq: unknown option " + shown + " for :" + def.name() +
+                                  (old_param ? ", a parameter is written NAME=VALUE, NAME:=VALUE or NAME@=FILE" : ""));
                 }
                 checkValue(o, shown, value);
                 if (library_grammar != null && o.name().equals("ixml"))

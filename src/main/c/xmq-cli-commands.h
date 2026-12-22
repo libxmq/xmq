@@ -263,24 +263,12 @@ static const XMQCliArgumentDef xmq_cli_args_replace[] = {
 static const XMQCliArgumentDef xmq_cli_args_select3[] = {
     { "xpath", "xpath", false },
 };
-static const XMQCliOptionDef xmq_cli_opts_select3[] = {
-    { "param", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the XPath 3.1 expression VALUE." },
-    { "stringparam", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the string VALUE." },
-};
 static const XMQCliArgumentDef xmq_cli_args_delete3[] = {
     { "xpath", "xpath", false },
-};
-static const XMQCliOptionDef xmq_cli_opts_delete3[] = {
-    { "param", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the XPath 3.1 expression VALUE." },
-    { "stringparam", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the string VALUE." },
 };
 static const XMQCliArgumentDef xmq_cli_args_replace3[] = {
     { "xpath", "xpath", false },
     { "text", "text", false },
-};
-static const XMQCliOptionDef xmq_cli_opts_replace3[] = {
-    { "param", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the XPath 3.1 expression VALUE." },
-    { "stringparam", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the string VALUE." },
 };
 static const XMQCliArgumentDef xmq_cli_args_add_root[] = {
     { "name", "name", false },
@@ -299,8 +287,6 @@ static const XMQCliArgumentDef xmq_cli_args_for_each3[] = {
 };
 static const XMQCliOptionDef xmq_cli_opts_for_each3[] = {
     { "shell", NULL, NULL, "COMMAND", false, "The shell command, ${...} is replaced with XPath values." },
-    { "param", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the XPath 3.1 expression VALUE." },
-    { "stringparam", NULL, NULL, "NAME=VALUE", false, "Bind $NAME to the string VALUE." },
 };
 static const XMQCliArgumentDef xmq_cli_args_delete_entity[] = {
     { "name", "name", false },
@@ -320,8 +306,10 @@ static const XMQCliArgumentDef xmq_cli_args_transform[] = {
     { "stylesheet", "file", false },
 };
 static const XMQCliOptionDef xmq_cli_opts_transform[] = {
-    { "param", NULL, NULL, "NAME=VALUE", false, "Set the parameter to the XPath expression VALUE." },
-    { "stringparam", NULL, NULL, "NAME=VALUE", false, "Set the parameter to the string VALUE." },
+    { "output-dir", NULL, NULL, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory." },
+    { "package", NULL, NULL, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated." },
+};
+static const XMQCliOptionDef xmq_cli_opts_xsl[] = {
     { "output-dir", NULL, NULL, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory." },
     { "package", NULL, NULL, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated." },
 };
@@ -446,14 +434,14 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Replace the content of the nodes matching xpath with the text, eg\n  xmq pom.xml :replace '//version=1.2' :to-xml\nsets the text of every version element to 1.2.",
       xmq_cli_args_replace, 1, NULL, 0 },
     { "select3", NULL, "xpath", false, false, false, "Select with an XPath 3.1 expression.",
-      "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\natomic types, cast, castable, instance of, treat, the xs: constructor functions,\nfor, let, some, every and if work, with the F&O 3.1 functions on sequences, strings\n(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\ndurations, and format-number, format-integer and format-date/time (English).\nInline functions, function references, maps, arrays, the lookup ? and the map,\narray and higher order functions work. A map or an array in the result becomes\nelements as when json is read (to-json prints it as json), a function is an error.\nParse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,\nunparsed-text, parse-xml, the uri functions, the environment variables and\nrandom-number-generator work; documents and texts are read from local files, the\nstatic base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\nand NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\ntailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which\nhas no xslt30); load-xquery-module gives \"select3 does not implement ... yet\".",
-      xmq_cli_args_select3, 1, xmq_cli_opts_select3, 2 },
+      "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. Not finished: paths, sequences, arithmetic, comparisons, ! || to, the\natomic types, cast, castable, instance of, treat, the xs: constructor functions,\nfor, let, some, every and if work, with the F&O 3.1 functions on sequences, strings\n(with regex), numbers, math, aggregates, QNames, nodes, dates, times and\ndurations, and format-number, format-integer and format-date/time (English).\nInline functions, function references, maps, arrays, the lookup ? and the map,\narray and higher order functions work. A map or an array in the result becomes\nelements as when json is read (to-json prints it as json), a function is an error.\nParse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection,\nunparsed-text, parse-xml, the uri functions, the environment variables and\nrandom-number-generator work; documents and texts are read from local files, the\nstatic base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\nand NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\ntailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which\nhas no xslt30); load-xquery-module gives \"select3 does not implement ... yet\".\nThe parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\nNAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\nFILE (xml, xmq, json...), eg\n  xmq books.xmq :select3 '//book[@year < $limit]/title/string()' limit:=1960 :to-text\nNAME can have a prefix declared on the root element.",
+      xmq_cli_args_select3, 1, NULL, 0 },
     { "delete3", NULL, "xpath", false, false, false, "Delete the nodes selected by an XPath 3.1 expression.",
-      "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\nnodes; the document node is kept. The options and the evaluation are those of select3.",
-      xmq_cli_args_delete3, 1, xmq_cli_opts_delete3, 2 },
+      "Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\nnodes; the document node is kept. The parameters and the evaluation are those of select3.",
+      xmq_cli_args_delete3, 1, NULL, 0 },
     { "replace3", NULL, "xpath", false, false, false, "Replace the nodes selected by an XPath 3.1 expression with the text.",
-      "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n  xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\nThe result must be nodes. The options and the evaluation are those of select3.",
-      xmq_cli_args_replace3, 2, xmq_cli_opts_replace3, 2 },
+      "Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n  xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\nThe result must be nodes. The parameters and the evaluation are those of select3.",
+      xmq_cli_args_replace3, 2, NULL, 0 },
     { "add-root", NULL, "xpath", false, false, false, "Put a new root element around the document.",
       "Place a new root node below all existing nodes. Useful after a select.",
       xmq_cli_args_add_root, 1, NULL, 0 },
@@ -465,7 +453,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       xmq_cli_args_for_each, 1, xmq_cli_opts_for_each, 1 },
     { "for-each3", NULL, "for-each", false, false, true, "Run a shell command for each node selected by an XPath 3.1 expression.",
       "Run the command for each node selected by the XPath 3.1 expression, in the order of the\nresult, like for-each. The result must be nodes. The options and the evaluation are\nthose of select3.",
-      xmq_cli_args_for_each3, 1, xmq_cli_opts_for_each3, 3 },
+      xmq_cli_args_for_each3, 1, xmq_cli_opts_for_each3, 1 },
     { "delete-entity", NULL, "entity", false, false, false, "Delete the entity references with this name.",
       "Delete the entity, its declaration and its references.",
       xmq_cli_args_delete_entity, 1, NULL, 0 },
@@ -482,11 +470,11 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Expand the references to all entities declared in the doctype, like substitute-entity.\nCharacter references, undeclared and external entities are kept.",
       NULL, 0, NULL, 0 },
     { "transform", NULL, "transform", false, false, false, "Transform with an xslt or xslq stylesheet.",
-      "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg :xsl:data/table-to-web.",
-      xmq_cli_args_transform, 1, xmq_cli_opts_transform, 4 },
+      "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg :xsl:data/table-to-web. The parameters follow the stylesheet:\nNAME=VALUE sets the parameter to the string VALUE, NAME:=VALUE to the XPath\nexpression VALUE and NAME@=FILE to the document in FILE (xml, xmq, json...), eg\n  xmq data.xml :transform page.xslq title='My page' rows:=10 menu@=menu.xmq :to-html",
+      xmq_cli_args_transform, 1, xmq_cli_opts_transform, 2 },
     { "xsl", NULL, "transform", false, true, false, "Transform with a stylesheet of the library, eg :xsl:data/table-to-html.",
-      NULL,
-      NULL, 0, NULL, 0 },
+      "Transform the document with the stylesheet NAME of the library, like :transform xsl:NAME.\nThe parameters are those of transform, NAME=VALUE NAME:=VALUE and NAME@=FILE, eg\n  xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html > foo.html",
+      NULL, 0, xmq_cli_opts_xsl, 2 },
     { "validate", NULL, "validate", false, false, false, "Validate with an xsd.",
       "Validate document against the supplied xsd. Exit with error if validation fails.",
       xmq_cli_args_validate, 1, xmq_cli_opts_validate, 1 },
@@ -879,26 +867,25 @@ static const char *xmq_cli_registry =
     "                  static base URI is the current directory. Normalize-unicode works (NFC, NFD, NFKC\n"
     "                  and NFKD), the collations are codepoint, html-ascii-case-insensitive and UCA (no\n"
     "                  tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which\n"
-    "                  has no xslt30); load-xquery-module gives \"select3 does not implement ... yet\".'''\n"
+    "                  has no xslt30); load-xquery-module gives \"select3 does not implement ... yet\".\n"
+    "                  The parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\n"
+    "                  NAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\n"
+    "                  FILE (xml, xmq, json...), eg\n"
+    "                    xmq books.xmq :select3 '//book[@year < $limit]/title/string()' limit:=1960 :to-text\n"
+    "                  NAME can have a prefix declared on the root element.'''\n"
     "        argument(name=xpath type=xpath)\n"
-    "        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')\n"
-    "        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')\n"
     "    }\n"
     "    command(name=delete3 category=xpath help='Delete the nodes selected by an XPath 3.1 expression.') {\n"
     "        text = '''Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be\n"
-    "                  nodes; the document node is kept. The options and the evaluation are those of select3.'''\n"
+    "                  nodes; the document node is kept. The parameters and the evaluation are those of select3.'''\n"
     "        argument(name=xpath type=xpath)\n"
-    "        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')\n"
-    "        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')\n"
     "    }\n"
     "    command(name=replace3 category=xpath help='Replace the nodes selected by an XPath 3.1 expression with the text.') {\n"
     "        text = '''Replace the content of every node selected by the XPath 3.1 expression with the text, eg\n"
     "                    xmq pom.xml :replace3 '//dependency[artifactId = \"junit\"]/version' 4.13 :to-xml\n"
-    "                  The result must be nodes. The options and the evaluation are those of select3.'''\n"
+    "                  The result must be nodes. The parameters and the evaluation are those of select3.'''\n"
     "        argument(name=xpath type=xpath)\n"
     "        argument(name=text type=text)\n"
-    "        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')\n"
-    "        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')\n"
     "    }\n"
     "    command(name=add-root category=xpath help='Put a new root element around the document.') {\n"
     "        text = '''Place a new root node below all existing nodes. Useful after a select.'''\n"
@@ -922,8 +909,6 @@ static const char *xmq_cli_registry =
     "                  those of select3.'''\n"
     "        argument(name=xpath type=xpath)\n"
     "        option(name=shell value=COMMAND help='The shell command, ${...} is replaced with XPath values.')\n"
-    "        option(name=param value=NAME=VALUE help='Bind $NAME to the XPath 3.1 expression VALUE.')\n"
-    "        option(name=stringparam value=NAME=VALUE help='Bind $NAME to the string VALUE.')\n"
     "    }\n"
     "\n"
     "    command(name=delete-entity category=entity help='Delete the entity references with this name.') {\n"
@@ -955,14 +940,21 @@ static const char *xmq_cli_registry =
     "\n"
     "    command(name=transform category=transform help='Transform with an xslt or xslq stylesheet.') {\n"
     "        text = '''Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\n"
-    "                  transform, eg :xsl:data/table-to-web.'''\n"
+    "                  transform, eg :xsl:data/table-to-web. The parameters follow the stylesheet:\n"
+    "                  NAME=VALUE sets the parameter to the string VALUE, NAME:=VALUE to the XPath\n"
+    "                  expression VALUE and NAME@=FILE to the document in FILE (xml, xmq, json...), eg\n"
+    "                    xmq data.xml :transform page.xslq title='My page' rows:=10 menu@=menu.xmq :to-html'''\n"
     "        argument(name=stylesheet type=file)\n"
-    "        option(name=param value=NAME=VALUE help='Set the parameter to the XPath expression VALUE.')\n"
-    "        option(name=stringparam value=NAME=VALUE help='Set the parameter to the string VALUE.')\n"
     "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')\n"
     "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')\n"
     "    }\n"
-    "    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.')\n"
+    "    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-html.') {\n"
+    "        text = '''Transform the document with the stylesheet NAME of the library, like :transform xsl:NAME.\n"
+    "                  The parameters are those of transform, NAME=VALUE NAME:=VALUE and NAME@=FILE, eg\n"
+    "                    xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html > foo.html'''\n"
+    "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')\n"
+    "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')\n"
+    "    }\n"
     "    command(name=validate category=validate help='Validate with an xsd.') {\n"
     "        text = '''Validate document against the supplied xsd. Exit with error if validation fails.'''\n"
     "        argument(name=xsd type=file)\n"

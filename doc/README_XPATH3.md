@@ -248,18 +248,19 @@ $ xmq -i r :select3 'unparsed-text-lines("books.xmq")[2]' :to-text
     book(id = b1 year = 1954) {
 ```
 
-`--param=NAME=EXPR` binds `$NAME` to the value of an XPath expression, and
-`--stringparam=NAME=VALUE` binds it to a string, as for `transform`:
+The parameters follow the expression, as for `transform`: `NAME:=EXPR` binds `$NAME` to
+the value of an XPath expression, `NAME=VALUE` to a string and `NAME@=FILE` to the document
+in the file (xml, xmq, json..., read like the input):
 
 ```
-$ xmq books.xmq :select3 --param=limit=1960 --stringparam=who=Orwell '//book[@year < $limit][author = $who]/title/string()' :to-text
+$ xmq books.xmq :select3 '//book[@year < $limit][author = $who]/title/string()' limit:=1960 who=Orwell :to-text
 Nineteen Eighty-Four
 ```
 
 ## 10. Changing the document
 
 `delete3`, `replace3` and `for-each3` are the XPath 3.1 versions of `delete`, `replace`
-and `for-each`, with the same options as select3. `replace3` takes the expression and the
+and `for-each`, with the same parameters as select3. `replace3` takes the expression and the
 text as two arguments and sets every selected node:
 
 ```

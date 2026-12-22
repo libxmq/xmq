@@ -128,8 +128,8 @@ onex()
     d=$3
     to=$4
     r="$OUT/x_${k}_${b}_${to}"
-    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" :transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
-    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" :transform --stringparam=test=passed_value --stringparam=test2=passed_value2 "$b.xsl" $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
+    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
+    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
     if cmp -s "$r.c" "$r.j"
     then
         rm "$r.c" "$r.j"

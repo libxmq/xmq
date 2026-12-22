@@ -51,7 +51,7 @@ check "delete3 keeps the document node" 0 '<library/>' \
       $B :delete3 '/, //book' :to-xml
 
 check "delete3 with a parameter and the default collation" 0 '<library><book id="b1" year="1954"><title>Fellowship</title><price>12.50</price></book></library>' \
-      --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' $B :delete3 '//book[title = ("dune", $t)]' --stringparam=t=1984 :to-xml
+      --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' $B :delete3 '//book[title = ("dune", $t)]' t=1984 :to-xml
 
 check "delete3 needs nodes" 1 'xmq: delete3 needs nodes, the result has the xs:integer 1' \
       $B :delete3 '1, //book' :to-xml
@@ -65,7 +65,7 @@ check "replace3 every node" 0 '<library><book id="X" year="1954">X</book><book i
       $B :replace3 '//book[@year < 1960]/title, //book[1], //@id' X :to-xml
 
 check "replace3 with a predicate with =" 0 '12.50 9.99 0' \
-      $B :replace3 '//book[@id = $x]/price' 0 --stringparam=x=b3 :select3 '//price/string()' :to-text
+      $B :replace3 '//book[@id = $x]/price' 0 x=b3 :select3 '//price/string()' :to-text
 
 check "replace3 needs nodes" 1 'xmq: replace3 needs nodes, the result has the map(*) map{xs:integer "1":(xs:integer "2")}' \
       $B :replace3 'map{1:2}' X :to-xml

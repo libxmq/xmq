@@ -1,5 +1,5 @@
 // The library index, made by scripts/release_library.py, see xmq :help list-library.
-library(created = 2026-12-22T19:23:51Z)
+library(created = 2026-12-22T20:41:20Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -1608,9 +1608,9 @@ library(created = 2026-12-22T19:23:51Z)
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-web.xslq
-         size        = 8756
-         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
-         mtime       = 2026-12-22T16:12:45Z
+         size        = 8743
+         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
+         mtime       = 2026-12-22T20:22:32Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1633,8 +1633,8 @@ library(created = 2026-12-22T19:23:51Z)
                           code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
-                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=no:
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, eg
+                          :xsl:lang/hilit-to-web page=no:
                             page=auto a parsed source becomes a whole web page with the colors, light or dark as
                                       the browser prefers, any other document is highlighted in place (the default)
                             page=yes  always a whole web page
@@ -1642,9 +1642,9 @@ library(created = 2026-12-22T19:23:51Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1.xslq
-         size        = 8756
-         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
-         mtime       = 2026-12-22T16:12:45Z
+         size        = 8743
+         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
+         mtime       = 2026-12-22T20:22:32Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1667,8 +1667,8 @@ library(created = 2026-12-22T19:23:51Z)
                           code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
-                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=no:
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, eg
+                          :xsl:lang/hilit-to-web page=no:
                             page=auto a parsed source becomes a whole web page with the colors, light or dark as
                                       the browser prefers, any other document is highlighted in place (the default)
                             page=yes  always a whole web page
@@ -1676,9 +1676,9 @@ library(created = 2026-12-22T19:23:51Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1a.xslq
-         size        = 8756
-         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
-         mtime       = 2026-12-22T16:12:45Z
+         size        = 8743
+         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
+         mtime       = 2026-12-22T20:22:32Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1701,8 +1701,8 @@ library(created = 2026-12-22T19:23:51Z)
                           code(class=language-NAME) inside, NAME is the name of the root, eg language-c. In any
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
-                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=no:
+                          classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, eg
+                          :xsl:lang/hilit-to-web page=no:
                             page=auto a parsed source becomes a whole web page with the colors, light or dark as
                                       the browser prefers, any other document is highlighted in place (the default)
                             page=yes  always a whole web page
@@ -2286,9 +2286,9 @@ library(created = 2026-12-22T19:23:51Z)
                           xmq :ixml:lang/java Foo.java           (uses this cleanup automatically)
                           xmq library/lang/java.ixml Foo.java :transform library/lang/java.xslq')
     file(path        = lang/markdown-to-web.xslq
-         size        = 6362
-         sha256      = ff9d916e60b867afa85edf5c4a54a1e55b227ccafa9f3230c803e476b443e4da
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6352
+         sha256      = 5c0f45b6b42908186f7706ce9fd2170b4a01d0546b227e5ffde6251ec5a39fc2
+         mtime       = 2026-12-22T20:22:28Z
          version     = 1a
          summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
          description = 'Render markdown, parsed with lang/markdown, as a web page.
@@ -2298,15 +2298,15 @@ library(created = 2026-12-22T19:23:51Z)
 
                         The headings get an id made from their text (lower case letters, digits and -), so a
                         heading can be linked to, and an autolink (a with class autolink) gets its url as href.
-                        The parameters, with a transform file eg --stringparam=toc=yes:
+                        The parameters, eg :xsl:lang/markdown-to-web toc=yes:
                           title     the title of the page, default the first h1
                           toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
                           fragment=yes  only the div(class=markdown), to put the markdown into another page,
                                         :select /div drops the doctype that the html output adds')
     file(path        = lang/markdown-to-web_v1.xslq
-         size        = 6362
-         sha256      = ff9d916e60b867afa85edf5c4a54a1e55b227ccafa9f3230c803e476b443e4da
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6352
+         sha256      = 5c0f45b6b42908186f7706ce9fd2170b4a01d0546b227e5ffde6251ec5a39fc2
+         mtime       = 2026-12-22T20:22:28Z
          version     = 1a
          summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
          description = 'Render markdown, parsed with lang/markdown, as a web page.
@@ -2316,15 +2316,15 @@ library(created = 2026-12-22T19:23:51Z)
 
                         The headings get an id made from their text (lower case letters, digits and -), so a
                         heading can be linked to, and an autolink (a with class autolink) gets its url as href.
-                        The parameters, with a transform file eg --stringparam=toc=yes:
+                        The parameters, eg :xsl:lang/markdown-to-web toc=yes:
                           title     the title of the page, default the first h1
                           toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
                           fragment=yes  only the div(class=markdown), to put the markdown into another page,
                                         :select /div drops the doctype that the html output adds')
     file(path        = lang/markdown-to-web_v1a.xslq
-         size        = 6362
-         sha256      = ff9d916e60b867afa85edf5c4a54a1e55b227ccafa9f3230c803e476b443e4da
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6352
+         sha256      = 5c0f45b6b42908186f7706ce9fd2170b4a01d0546b227e5ffde6251ec5a39fc2
+         mtime       = 2026-12-22T20:22:28Z
          version     = 1a
          summary     = 'Render markdown, parsed with lang/markdown, as a web page.'
          description = 'Render markdown, parsed with lang/markdown, as a web page.
@@ -2334,7 +2334,7 @@ library(created = 2026-12-22T19:23:51Z)
 
                         The headings get an id made from their text (lower case letters, digits and -), so a
                         heading can be linked to, and an autolink (a with class autolink) gets its url as href.
-                        The parameters, with a transform file eg --stringparam=toc=yes:
+                        The parameters, eg :xsl:lang/markdown-to-web toc=yes:
                           title     the title of the page, default the first h1
                           toc=yes   a table of contents of the h2 and h3 headings first, in nav(class=toc)
                           fragment=yes  only the div(class=markdown), to put the markdown into another page,
@@ -4140,7 +4140,7 @@ library(created = 2026-12-22T19:23:51Z)
                           - (stdin). To give such a value, write -- before it: :select -- -x
                           -i takes the next argument as it is, it is the content to parse.''')
     file(path        = xmq-utils/xmqcommands.xmq
-         size        = 37241
-         sha256      = 59c481654fc6f8a366ce3f50c47c367e1ee85df54629ce7f05c83cdfcbb8f3dd
-         mtime       = 2026-12-18T21:00:16Z)
+         size        = 37662
+         sha256      = 86022bf33b1dd686b5b543dd41539e4afc66a00822a52071903993bf763be7d0
+         mtime       = 2026-12-22T20:33:04Z)
 }

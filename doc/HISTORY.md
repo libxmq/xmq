@@ -650,3 +650,8 @@ parsed source becomes a whole page by default (page=auto), so :xsl:lang/hilit-to
 
 make deploy keeps a RELEASE written for the release as the text of the github release. examples/cli/nginx_add_domain adds a
 domain to nginx.conf with :ixml:conf/nginx and :xsl:conf/to-nginx, which no longer adds a space to each comment.
+
+## 2026-12-22: parameters as NAME=VALUE, NAME:=VALUE and NAME@=FILE
+
+:transform s.xslq title=Hi rows:=10 menu@=m.xmq replaces --stringparam/--param, also for :xsl:NAME (which took no options
+before) and the XPath 3.1 commands, in C and Java (D154). A file is read by xmq, so it can be xmq or json too.

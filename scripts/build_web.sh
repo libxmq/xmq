@@ -207,7 +207,7 @@ $XMQ library/lang/markdown.ixml FAQ_XMQ_SYNTAX.md \
      :parse --ixml=library/lang/xmq-hilit.ixml --select="//code[@class='language-xmq']" \
             --replace-content --unwrap --on-error=keep \
      :transform library/lang/hilit-to-web.xslq \
-     :transform --stringparam=fragment=yes --stringparam=toc=yes library/lang/markdown-to-web.xslq \
+     :transform library/lang/markdown-to-web.xslq fragment=yes toc=yes \
      :select /div :to-xmq > build/faq_body.xmq
 $XMQ web/faq.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
@@ -253,7 +253,7 @@ $XMQ web/ixml.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
      :to-html > build/web/ixml.html
 
-$XMQ web/resources/languages.xmq :transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlanguages.xslq :to-html > build/web/languages.html
+$XMQ web/resources/languages.xmq :transform web/resources/genlanguages.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/languages.html
 
 # The library page, one row per grammar/stylesheet name, with the files rendered as html.
 rm -rf build/web/library-src
@@ -266,7 +266,7 @@ do
     esac
 done
 cp web/resources/genlibrary.xslq build/web/resources/genlibrary.xslq
-$XMQ library/index.xmq :transform --stringparam=date="$TODAY" --stringparam=nav="$PWD/web/resources/nav.htmq" web/resources/genlibrary.xslq :to-html > build/web/library.html
+$XMQ library/index.xmq :transform web/resources/genlibrary.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/library.html
 
 # The C examples, linked from the C api page, the sources rendered with ixml:lang/c-hilit.
 rm -rf build/web/examples
@@ -279,7 +279,7 @@ do
     find "$d" -maxdepth 1 -type f ! -perm -u+x -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
     $XMQ --ixml-recover library/lang/c-hilit.ixml "$d$name.c" \
-         :transform --stringparam=page=yes --stringparam=title="$name.c" library/lang/hilit-to-web.xslq \
+         :transform library/lang/hilit-to-web.xslq page=yes title="$name.c" \
          :to-html > "$out/$name.c.html"
 done
 
@@ -293,7 +293,7 @@ do
     find "$d" -maxdepth 1 -type f ! -name '*.class' -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
     $XMQ library/lang/java-hilit.ixml "$d$class.java" \
-         :transform --stringparam=page=yes --stringparam=title="$class.java" library/lang/hilit-to-web.xslq \
+         :transform library/lang/hilit-to-web.xslq page=yes title="$class.java" \
          :to-html > "$out/$class.java.html"
 done
 
@@ -311,7 +311,7 @@ do
     # The page of the browser example only works where it is built, show its source.
     if [ -f "$out/index.html" ]; then mv "$out/index.html" "$out/index.html.txt"; fi
     $XMQ library/lang/typescript-hilit.ixml "$d$class.ts" \
-         :transform --stringparam=page=yes --stringparam=title="$class.ts" library/lang/hilit-to-web.xslq \
+         :transform library/lang/hilit-to-web.xslq page=yes title="$class.ts" \
          :to-html > "$out/$class.ts.html"
 done
 
@@ -325,13 +325,13 @@ do
     find "$d" -maxdepth 1 -type f -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
     $XMQ library/lang/bash-hilit.ixml "$d$name.sh" \
-         :transform --stringparam=page=yes --stringparam=title="$name.sh" library/lang/hilit-to-web.xslq \
+         :transform library/lang/hilit-to-web.xslq page=yes title="$name.sh" \
          :to-html > "$out/$name.sh.html"
     for x in "$d"*.xslq
     do
         [ -f "$x" ] || continue
         $XMQ library/lang/xmq-hilit.ixml "$x" \
-             :transform --stringparam=page=yes --stringparam=title="$(basename "$x")" library/lang/hilit-to-web.xslq \
+             :transform library/lang/hilit-to-web.xslq page=yes title="$(basename "$x")" \
              :to-html > "$out/$(basename "$x").html"
     done
 done

@@ -14,5 +14,5 @@ xsl:stylesheet(version   = 1.0
 EXPECTED
 'Welcome'
 END
-TARGS --stringparam=title=Welcome
-CMDS
+TARGS
+CMDS title=Welcome
