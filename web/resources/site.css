@@ -24,15 +24,15 @@
     --on-accent:  #ffffff;
     --shadow:     0 1px 2px #586e7522, 0 6px 24px #586e7514;
 
-    --t-en:  #a8390c; /* element name, orange */
-    --t-ek:  #1a64a0; /* element key, blue */
-    --t-ekv: #4a6600; /* values and quotes, green */
-    --t-ak:  #5a4eae; /* attribute key, violet */
-    --t-akv: #0f6e66; /* attribute value, cyan */
+    --t-en:  #c2410c; /* element name, orange */
+    --t-ek:  #0b5fd6; /* element key, blue */
+    --t-ekv: #3a7d00; /* values and quotes, green */
+    --t-ak:  #7b3fe4; /* attribute key, violet */
+    --t-akv: #00808b; /* attribute value, cyan */
     --t-c:   #596a6e; /* comment */
-    --t-e:   #a8215f; /* entity, compound, xsl, magenta */
-    --t-uw:  #b81d1b; /* unicode whitespace, red */
-    --t-fn:  #7d5100; /* function name in source code, brown */
+    --t-e:   #c2185b; /* entity, compound, xsl, magenta */
+    --t-uw:  #d11a1a; /* unicode whitespace, red */
+    --t-fn:  #a15c00; /* function name in source code, brown */
 
     --margin: 1.25rem;
     --band: 3.5rem;
@@ -719,15 +719,15 @@ table.apitable code { white-space: nowrap; border: none; background: none; paddi
 
 /* The tokens of the highlighting grammars (lang/*-hilit) as spans from lang/hilit-to-web,
    eg in the code blocks of a markdown page. The markup tokens have the colors of xmq. */
-code .comment, code .doc { color: var(--t-c); font-style: italic; }
-code .doctag     { color: var(--t-c); font-style: italic; font-weight: 700; }
+code .comment, code .doc { color: var(--t-akv); font-style: italic; font-weight: 600; }
+code .doctag     { color: var(--t-akv); font-style: italic; font-weight: 700; }
 code .string, code .char { color: var(--t-ekv); }
 code .escape     { color: var(--t-e); }
 code .number     { color: var(--t-uw); }
 code .constant, code .macro { color: var(--t-ak); }
 code .keyword    { color: var(--t-en); font-weight: 700; }
 code .primitive  { color: var(--t-ek); }
-code .type       { color: var(--t-akv); }
+code .type       { color: var(--t-ek); }
 code .function   { color: var(--t-fn); }
 code .annotation { color: var(--t-e); }
 code .directive  { color: var(--t-e); font-weight: 700; }

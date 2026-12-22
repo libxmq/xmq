@@ -640,3 +640,8 @@ Every grammar and transform of the library is now version 1a, with only its _v1a
 
 Developing a grammar no longer touches the index: make release_library (NAME=lang/c for one) makes the copies, writes
 index.xmq and puts the released files in build/library to upload (D153).
+
+## 2026-12-22: cyan comments and stronger light colors in the hilit transforms
+
+Comments are cyan and heavier, types blue, and the light colors brighter (hilit-to-web/-tex/-terminal, site.css). A
+parsed source becomes a whole page by default (page=auto), so :xsl:lang/hilit-to-web follows the browser's dark mode.
