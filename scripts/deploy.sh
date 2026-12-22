@@ -24,13 +24,16 @@ then
 fi
 
 # RELEASE is the text of the release on github (body_path in .github/workflows/release.yml).
-# An edited RELEASE (it differs from the last commit) is kept, otherwise it is the changelog.
-if git diff --quiet HEAD -- RELEASE
+# A RELEASE written for this release (it differs from the one of the previous release, committed
+# or not) is kept, otherwise it is the changelog.
+PREVIOUS_VERSION=$(grep -m 1 -o ': Version [0-9]\+\.[0-9]\+\.[0-9]\+$' CHANGES | grep -o '[0-9.]\+$')
+if [ -n "$PREVIOUS_VERSION" ] && git rev-parse -q --verify "refs/tags/$PREVIOUS_VERSION" > /dev/null && \
+   ! git diff --quiet "$PREVIOUS_VERSION" -- RELEASE
 then
+    echo "RELEASE was written for this release, it is kept as the release text."
+else
     cp /tmp/release_changes RELEASE
     echo "RELEASE is the changelog from CHANGES."
-else
-    echo "RELEASE was edited, it is kept as the release text."
 fi
 
 # Grab the line from CHANGES which says: Version 1.2.3-RC1 2022-12-22
