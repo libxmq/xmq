@@ -8,7 +8,7 @@
    The document is created and parsed from an xmq buffer in one call
    with of. */
 
-import org.libxmq.NotFoundException;
+import org.libxmq.BadXPathException;
 import org.libxmq.ParseException;
 import org.libxmq.Query;
 import org.libxmq.Selection;
@@ -17,7 +17,7 @@ import org.libxmq.XMQNode;
 
 public class SelectionIterator
 {
-    public static void main(String[] args) throws ParseException, NotFoundException
+    public static void main(String[] args) throws ParseException, BadXPathException
     {
         Query library = new Query(XMQ.of("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}"));
 

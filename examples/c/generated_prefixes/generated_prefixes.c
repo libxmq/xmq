@@ -16,12 +16,12 @@ int main()
     XMQNode *box = NULL;
     if (xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
 
     // The second use of urn:soft finds the ns1 prefix declared above.
-    if (xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar")) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

@@ -41,7 +41,7 @@ for (let i = 0; i < ROUNDS; ++i)
     // Called by xmqForeach for each node found by the xpath.
     xmqForeach(decode, "//B", (doc, node, t) =>
     {
-        (t as Total).sum += xmqGetIntRel(doc, ".", node);
+        (t as Total).sum += xmqGetIntRel(doc, ".", node).int ?? 0;
         return XMQ_CONTINUE;
     }, total);
     xmqFreeDoc(decode);

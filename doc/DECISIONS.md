@@ -754,3 +754,15 @@ first use case); `--id-attr=NAME` names another ID attribute.
 `:verify XPATH --cert=FILE` trusts only `--cert`, never KeyInfo. The element needs one ds:Signature child whose
 Reference is `#` its ID, with the algorithms of `:sign` (PrefixList allowed), else it fails (no signature wrapping).
 Trimmed xml input is not changed: the docs and a hint on failure point to `--trim=none`.
+
+## D148 2026-12-22 The xmqGet* getters return an XMQStatus and need exactly one match
+
+`xmqGetString(doc, xpath, &value)` etc (also Int, Long, Double, Node, *Rel); value is written only on XMQ_OK, the
+string is the first child node. New XMQ_ERROR_NOT_FOUND, _TOO_MANY, _DECODING match the Java exceptions; a bad
+xpath is XMQ_ERROR_XPATH in C and a new BadXPathException in Java. The old getters are removed at once.
+
+## D149 2026-12-22 The node builders come in pairs, the Out form gives the new node
+
+xmqAddElement, xmqAddElementWithAttrs, xmqAddKeyValue, xmqAddKeyValueWithAttrs, xmqSetAttribute and xmqWrapContent
+have no out-parameter; xmqAddElementOut etc have it last and it must not be NULL (XMQ_ERROR_BAD_VALUE).
+xmqAddRootElement keeps its node parameter. Java is unchanged, its builders return the node.

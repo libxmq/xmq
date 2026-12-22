@@ -18,8 +18,8 @@ void test_building_doc_0()
     XMQNode *car = NULL;
     rc = xmqAddRootElement(doc, "car", NS_NONE, &car);
     assert(rc == XMQ_OK);
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -58,8 +58,8 @@ void test_building_doc_1()
     XMQNode *car = NULL;
     rc = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car);
     assert(rc == XMQ_OK);
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -97,8 +97,8 @@ void test_building_doc_2()
     XMQNode *car = NULL;
     rc = xmqAddRootElement(doc, "car", NS_HERE("{abc}urn:cargo"), &car);
     assert(rc == XMQ_OK);
-    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
-    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
+    xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -137,7 +137,7 @@ void test_building_doc_3()
     XMQNode *coffee = NULL;
     rc = xmqAddRootElement(doc, "coffee", NS_HERE("urn:shop"), &coffee);
     assert(rc == XMQ_OK);
-    xmqAddKeyValue(doc, coffee, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
+    xmqAddKeyValue(doc, coffee, "price", "12.5", NS_ANCESTOR("urn:shop"));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -177,11 +177,11 @@ void test_building_doc_4()
     assert(rc == XMQ_OK);
 
     XMQNode *bar = NULL;
-    rc = xmqAddElement(doc, coffee, "bar", NS_HERE("urn:barrista"), &bar);
+    rc = xmqAddElementOut(doc, coffee, "bar", NS_HERE("urn:barrista"), &bar);
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "12.5", NS_ANCESTOR("urn:shop"), NULL);
-    xmqAddKeyValue(doc, bar, "woot", "money", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, bar, "price", "12.5", NS_ANCESTOR("urn:shop"));
+    xmqAddKeyValue(doc, bar, "woot", "money", NS_PARENT);
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -223,10 +223,10 @@ void test_building_doc_5()
     assert(rc == XMQ_OK);
 
     XMQNode *bar = NULL;
-    rc = xmqAddElement(doc, box, "bar", NS_PARENT, &bar);
+    rc = xmqAddElementOut(doc, box, "bar", NS_PARENT, &bar);
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("{c}urn:coffee"), NULL);
+    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("{c}urn:coffee"));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -268,10 +268,10 @@ void test_building_doc_6()
     assert(rc == XMQ_OK);
 
     XMQNode *bar = NULL;
-    rc = xmqAddElement(doc, box, "bar", NS_PARENT, &bar);
+    rc = xmqAddElementOut(doc, box, "bar", NS_PARENT, &bar);
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("urn:coffee"), NULL);
+    xmqAddKeyValue(doc, bar, "price", "99", NS_ANCESTOR("urn:coffee"));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -311,9 +311,9 @@ void test_building_doc_7()
     rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL); // gets the prefix ns1
-    xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL); // gets the same prefix.
-    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL); // gets a new prefix ns2.
+    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft")); // gets the prefix ns1
+    xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft")); // gets the same prefix.
+    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar")); // gets a new prefix ns2.
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -357,7 +357,7 @@ void test_building_doc_8()
     rc = xmqAddNamespace(doc, robot, NS_HERE("{s}urn:soft"));
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
+    xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -399,7 +399,7 @@ void test_building_doc_9()
 
     xmqAddKeyValueWithAttrs(doc, robot, "petals", "many", NS_PARENT,
                             XMQ_ATTRS( { "id", "123" },
-                                       { "S", "" } ), NULL);
+                                       { "S", "" } ));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -438,14 +438,14 @@ void test_building_doc_10()
     rc = xmqAddRootElement(doc, "request", NS_NONE, &request);
     assert(rc == XMQ_OK);
 
-    xmqAddKeyValueWithAttrs(doc, request, "key", "123", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
+    xmqAddKeyValueWithAttrs(doc, request, "key", "123", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
 
     XMQNode *array = NULL;
-    xmqAddElementWithAttrs(doc, request, "names", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &array);
+    xmqAddElementWithAttrsOut(doc, request, "names", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &array);
 
-    xmqAddKeyValueWithAttrs(doc, array, "_", "Bohrlaika", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
-    xmqAddKeyValueWithAttrs(doc, array, "_", "Wolfbane", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
-    xmqAddKeyValueWithAttrs(doc, array, "_", "Isildur", NS_PARENT, XMQ_ATTRS( { "S", "" } ), NULL);
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Bohrlaika", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Wolfbane", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
+    xmqAddKeyValueWithAttrs(doc, array, "_", "Isildur", NS_PARENT, XMQ_ATTRS( { "S", "" } ));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);
@@ -485,10 +485,10 @@ void test_building_doc_11()
     xmqAddRootElement(doc, "html", NS_NONE, &html);
 
     XMQNode *body = NULL;
-    xmqAddElement(doc, html, "body", NS_PARENT, &body);
+    xmqAddElementOut(doc, html, "body", NS_PARENT, &body);
 
     xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
-                           XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
+                           XMQ_ATTRS( { "href", "https://libxmq.org" } ));
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) assert(false);

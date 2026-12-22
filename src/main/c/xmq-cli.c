@@ -5653,9 +5653,15 @@ static char *cli_parse_failure(XMQDoc *doq)
         while (len > 0 && m[len-1] == '\n') m[--len] = 0;
         return m;
     }
-    XMQNode *info = xmqGetNode(doq, "/*/info");
-    if (info) return xml_node_string_value(info);
-    return strdup("the text could not be parsed");
+    // A selection, since a getter would store a not found error in the document.
+    XMQSelection *sel = NULL;
+    char *m = NULL;
+    if (xmqSelect(doq, "/*/info", &sel) == XMQ_OK && xmqSelectionCount(sel) > 0)
+    {
+        m = xml_node_string_value(xmqSelectionAt(sel, 0));
+    }
+    xmqFreeSelection(sel);
+    return m ? m : strdup("the text could not be parsed");
 }
 
 /** The name of a selected element for a message, with its line when it is known, eg house (line 3). */
@@ -7710,8 +7716,9 @@ static void cli_free_kept(void)
 // The text of an element, "" if empty.
 static const char *cli_text(XMQDoc *doq, XMQNode *n)
 {
-    const char *t = xmqGetStringRel(doq, ".", n);
-    return cli_keep(strdup(t ? t : ""));
+    const char *t = "";
+    if (xmqGetStringRel(doq, ".", n, &t) != XMQ_OK) t = "";
+    return cli_keep(strdup(t));
 }
 
 // The value of an attribute, "" if empty and NULL if not present.
@@ -7720,8 +7727,9 @@ static const char *cli_attr(XMQDoc *doq, XMQNode *n, const char *name)
     char xpath[64];
     snprintf(xpath, sizeof(xpath), "@%s", name);
     if (xmqForeachRel(doq, xpath, NULL, NULL, n) == 0) return NULL;
-    const char *v = xmqGetStringRel(doq, xpath, n);
-    return cli_keep(strdup(v ? v : ""));
+    const char *v = "";
+    if (xmqGetStringRel(doq, xpath, n, &v) != XMQ_OK) v = "";
+    return cli_keep(strdup(v));
 }
 
 typedef struct CliNodes { XMQNode **nodes; size_t n, cap; } CliNodes;

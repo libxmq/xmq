@@ -16,7 +16,9 @@
 //   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { status, doc } (D105): a trailing
 //                         out-parameter of a handle or a char ** becomes a field of the result,
 //                         named after its type (doc, node, attr, selection, xslt, xsd, settings,
-//                         callbacks, state, lc, string)
+//                         callbacks, state, lc, string); the getters give { status, string },
+//                         { status, int }, { status, long } or { status, double }, null unless
+//                         the status is XMQ_OK (D148)
 //   char **, size_t *, XMQNode **  an XMQOut { value } that receives the value
 //   callback, user_data   a javascript function and any javascript value
 //   int64_t               bigint
@@ -118,6 +120,11 @@ const OUT_RETURNS = {
     "XMQLineConfig * *": { name: "XMQReturnLineConfig", field: "lc", type: "XMQLineConfig" },
     // A string that the caller frees: it is copied into javascript and freed.
     "char * *": { name: "XMQReturnString", field: "string", type: "string" },
+    // The values of the getters (D148): a string of the document is copied, numbers are read.
+    "const char * *": { name: "XMQReturnString", field: "string", type: "string", read: "jstr(peekPtr(op))" },
+    "int32_t *": { name: "XMQReturnInt", field: "int", type: "number", read: "peek32(op)" },
+    "int64_t *": { name: "XMQReturnLong", field: "long", type: "bigint", read: "peek64(op)" },
+    "double *": { name: "XMQReturnDouble", field: "double", type: "number", read: "peekDouble(op)" },
 };
 
 const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "size_t": "number" };
@@ -448,7 +455,10 @@ function wrap(f)
     else if (outRet)
     {
         jsRet = outRet.name;
-        const value = outRet.type === "string"
+        // The value is written only on XMQ_OK, so it is null for any other status.
+        const value = outRet.read
+            ? "r === 0 ? " + outRet.read + " : null"
+            : outRet.type === "string"
             ? "jstrFree(peekPtr(op))"
             : OWNED[outRet.type]
             ? "owned(" + outRet.type + ", peekPtr(op), " + resultDeps + ")"
@@ -483,7 +493,7 @@ function wrap(f)
     const inner = [];
     inner.push(...pre);
     if (sret) inner.push("const rp = calloc(" + sret + ", a);");
-    if (outRet) inner.push("const op = calloc(4, a);");
+    if (outRet) inner.push("const op = calloc(8, a);");
     const call = "m._" + f.name + "(" + [...(sret ? ["rp"] : []), ...args, ...(outRet ? ["op"] : [])].join(", ") + ")";
     inner.push((result !== null && !sret ? "const r = " : "") + call + ";");
     if (PRINTS.has(f.name)) inner.push("printed(" + handleArgs.map(([n]) => n).join(", ") + ");");
@@ -561,7 +571,7 @@ out.push("// Generated from xmq.h by src/main/libxmq_wasm/generate.mjs, do not e
 out.push("");
 out.push("import {");
 out.push("    XMQOut, wasm, freeHandle, ptr, keep, u32, cstr, cstrKept, utf8Length, cbuf, calloc,");
-out.push("    freeAll, jstr, jstrFree, peek32, peekPtr, removeFunction, rethrow,");
+out.push("    freeAll, jstr, jstrFree, peek32, peek64, peekDouble, peekPtr, removeFunction, rethrow,");
 out.push("} from \"./runtime.js\";");
 out.push("import {");
 out.push("    owned, borrowed, deps, keepGlobal, cns, cattrs, cmark, jmark, cwriter, nodeCallback, xsdMessageCallback,");
@@ -623,7 +633,7 @@ for (const h of HANDLES)
 out.push("////////////////////////////////////////////////////////////////////////////////////////");
 out.push("// Results");
 out.push("");
-for (const s of Object.values(OUT_RETURNS))
+for (const s of Object.values(OUT_RETURNS).filter((s, i, all) => all.findIndex(o => o.name === s.name) === i))
 {
     out.push("export interface " + s.name + " { status: XMQStatus; " + s.field + ": " + s.type + " | null; }");
 }

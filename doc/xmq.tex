@@ -155,10 +155,10 @@ config file can be as simple as this:
 \end{minipage}
 \rule{5mm}{0cm}
 \begin{minipage}[b][23mm][t]{63mm}
-\verb|XMQDoc *doc = xmqNewDoc();|\\
+\verb|XMQDoc *doc; xmqNewDoc(&doc);|\\
 \verb|xmqParseFile(doc, "/etc/config.xmq", "config", 0);|\\
-\verb|name = xmqGetString(doc, "/config/name");|\\
-\verb|id = xmqGetLong(doc, "/config/id");|\\
+\verb|xmqGetString(doc, "/config/name", &name);|\\
+\verb|xmqGetLong(doc, "/config/id", &id);|\\
 \end{minipage}
 
 \vspace{-5mm}

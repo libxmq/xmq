@@ -25,12 +25,21 @@ void demonstrate_load_xmq_file()
                xmqDocError(doc));
         exit(1);
     }
-    const char *model = xmqGetString(doc, "/car/model");
-    int32_t num_wheels = xmqGetInt(doc, "/car/num_wheels");
-    double weight = xmqGetDouble(doc, "/car/weight");
-    const char *not_found = xmqGetString(doc, "/car/not_found");
-    const char *color = xmqGetString(doc, "/car/color");
-    const char *history = xmqGetString(doc, "/car/history");
+    // The getters write the value only on XMQ_OK, so a default survives XMQ_ERROR_NOT_FOUND.
+    const char *model = NULL;
+    int32_t num_wheels = 0;
+    double weight = 0;
+    const char *not_found = "default";
+    if (xmqGetString(doc, "/car/model", &model) != XMQ_OK ||
+        xmqGetInt(doc, "/car/num_wheels", &num_wheels) != XMQ_OK ||
+        xmqGetDouble(doc, "/car/weight", &weight) != XMQ_OK)
+    {
+        printf("%s", xmqDocError(doc));
+        exit(1);
+    }
+    rc = xmqGetString(doc, "/car/not_found", &not_found);
+    assert(rc == XMQ_ERROR_NOT_FOUND);
+    expect(not_found, "default");
 
     expect(model, "EsCarGo");
     expect_int(num_wheels, 36);
@@ -48,7 +57,7 @@ void demonstrate_building_dom_0()
     XMQNode *car = NULL;
     rc = xmqAddRootElement(doc, "greeting", NS_NONE, &car);
     assert(rc == XMQ_OK);
-    rc = xmqAddKeyValue(doc, car, "hello", "world", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, car, "hello", "world", NS_PARENT);
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -90,11 +99,11 @@ void demonstrate_building_html()
     assert(rc == XMQ_OK);
 
     XMQNode *body = NULL;
-    rc = xmqAddElement(doc, html, "body", NS_PARENT, &body);
+    rc = xmqAddElementOut(doc, html, "body", NS_PARENT, &body);
     assert(rc == XMQ_OK);
 
     rc = xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
-                                XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
+                                XMQ_ATTRS( { "href", "https://libxmq.org" } ));
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -131,18 +140,18 @@ void demonstrate_building_json()
     assert(rc == XMQ_OK);
 
     rc = xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
-                                 XMQ_ATTRS( { "S", "" } ), NULL);
+                                 XMQ_ATTRS( { "S", "" } ));
     assert(rc == XMQ_OK);
 
     XMQNode *names = NULL;
-    rc = xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
+    rc = xmqAddElementWithAttrsOut(doc, request, "names", NS_NONE,
                                 XMQ_ATTRS( { "A", "" } ), &names);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE, NULL);
+    rc = xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE, NULL);
+    rc = xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE);
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -179,10 +188,10 @@ void demonstrate_building_dom_1()
     rc = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -216,24 +225,24 @@ void demonstrate_building_dom_2()
     XMQNode *robot = NULL;
     rc = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"), &robot);
     assert(rc == XMQ_OK);
-    rc = xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT);
     assert(rc == XMQ_OK);
 
     XMQNode *car = NULL;
-    rc = xmqAddElement(doc, robot, "car", NS_HERE("{c}urn:cargo"), &car);
+    rc = xmqAddElementOut(doc, robot, "car", NS_HERE("{c}urn:cargo"), &car);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
     assert(rc == XMQ_OK);
 
     XMQNode *box = NULL;
-    rc = xmqAddElement(doc, robot, "box", NS_NONE, &box);
+    rc = xmqAddElementOut(doc, robot, "box", NS_NONE, &box);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT, NULL);
+    rc = xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT);
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -273,7 +282,7 @@ void demonstrate_building_dom_3()
     rc = xmqAddNamespace(doc, robot, NS_HERE("{s}urn:soft"));
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"), NULL);
+    rc = xmqAddKeyValue(doc, robot, "petals", "many", NS_ANCESTOR("urn:soft"));
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -310,13 +319,13 @@ void demonstrate_building_dom_4()
     rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL);
+    rc = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"), NULL);
+    rc = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"));
     assert(rc == XMQ_OK);
 
-    rc = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL);
+    rc = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
     assert(rc == XMQ_OK);
 
     XMQOutputSettings *os = NULL;
@@ -447,7 +456,8 @@ int main(int argc, char **argv)
 XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
 {
     int *sum = (int*)user_data;
-    int v = xmqGetIntRel(doc, ".", node);
+    int32_t v = 0;
+    if (xmqGetIntRel(doc, ".", node, &v) != XMQ_OK) return XMQ_STOP;
     *sum += v;
     return XMQ_CONTINUE;
 }

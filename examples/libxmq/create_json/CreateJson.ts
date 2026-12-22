@@ -6,7 +6,7 @@
 import { xmqInit, xmqNewDoc, xmqNewOutputSettings, xmqSetCompact, xmqSetEscapeNewlines, xmqSetColorMode,
          xmqSetOutputFormat, xmqSetRenderFormat, xmqSetupPrintMemory, xmqPrint, xmqFreeOutputSettings,
          xmqFreeDoc, XMQ_OK, XMQ_MONO, XMQ_CONTENT_JSON, XMQ_RENDER_PLAIN,
-         xmqAddRootElement, xmqAddKeyValue, xmqAddKeyValueWithAttrs, xmqAddElementWithAttrs, NS_NONE } from "libxmq";
+         xmqAddRootElement, xmqAddKeyValue, xmqAddKeyValueWithAttrs, xmqAddElementWithAttrsOut, NS_NONE } from "libxmq";
 import type { XMQOut } from "libxmq";
 
 await xmqInit();
@@ -15,22 +15,19 @@ const rd = xmqNewDoc();
 if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
-let rn = xmqAddRootElement(doc, "request", NS_NONE);
+const rn = xmqAddRootElement(doc, "request", NS_NONE);
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 const request = rn.node;
 
 // Without S the value 123 would be printed as a json number.
-rn = xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE, { array: [ { name: "S", value: "" } ] });
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE, { array: [ { name: "S", value: "" } ] }) !== XMQ_OK) process.exit(1);
 
-const names = xmqAddElementWithAttrs(doc, request, "names", NS_NONE, { array: [ { name: "A", value: "" } ] });
+const names = xmqAddElementWithAttrsOut(doc, request, "names", NS_NONE, { array: [ { name: "A", value: "" } ] });
 if (names.status !== XMQ_OK || names.node === null) process.exit(1);
 
-rn = xmqAddKeyValue(doc, names.node, "_", "samuel", NS_NONE);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, names.node, "_", "samuel", NS_NONE) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddKeyValue(doc, names.node, "_", "isildur", NS_NONE);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, names.node, "_", "isildur", NS_NONE) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

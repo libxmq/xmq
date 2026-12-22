@@ -18,7 +18,8 @@ typedef struct
 static bool on_result(void *user_data, const char *uri, XMQDoc *result, const char *text, size_t len)
 {
     Got *got = (Got*)user_data;
-    const char *a = xmqGetString(result, "/a");
+    const char *a = NULL;
+    if (xmqGetString(result, "/a", &a) != XMQ_OK) a = NULL;
     size_t n = strlen(got->text);
     n += (size_t)snprintf(got->text + n, sizeof(got->text) - n, "%s a=%s len=%zu ", uri, a ? a : "none", len);
     for (size_t i = 0; i < len; i++) n += (size_t)snprintf(got->text + n, sizeof(got->text) - n, "%02x", (unsigned char)text[i]);

@@ -5,7 +5,7 @@
 import { xmqInit, xmqNewDoc, xmqNewOutputSettings, xmqSetCompact, xmqSetEscapeNewlines, xmqSetColorMode,
          xmqSetOutputFormat, xmqSetRenderFormat, xmqSetupPrintMemory, xmqPrint, xmqFreeOutputSettings,
          xmqFreeDoc, XMQ_OK, XMQ_MONO, XMQ_CONTENT_HTML, XMQ_RENDER_PLAIN,
-         xmqSetDocType, xmqAddRootElement, xmqAddElement, xmqAddElementWithAttrs, NS_NONE, NS_PARENT } from "libxmq";
+         xmqSetDocType, xmqAddRootElement, xmqAddElementOut, xmqAddElementWithAttrs, NS_NONE, NS_PARENT } from "libxmq";
 import type { XMQOut } from "libxmq";
 
 await xmqInit();
@@ -20,13 +20,12 @@ if (status !== XMQ_OK) process.exit(1);
 const html = xmqAddRootElement(doc, "html", NS_NONE);
 if (html.status !== XMQ_OK || html.node === null) process.exit(1);
 
-const body = xmqAddElement(doc, html.node, "body", NS_PARENT);
+const body = xmqAddElementOut(doc, html.node, "body", NS_PARENT);
 if (body.status !== XMQ_OK || body.node === null) process.exit(1);
 
 // XMQ_ATTRS of C becomes an object with an array of name/value pairs.
-const a = xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
-                                 { array: [ { name: "href", value: "https://libxmq.org" } ] });
-if (a.status !== XMQ_OK || a.node === null) process.exit(1);
+if (xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,
+                           { array: [ { name: "href", value: "https://libxmq.org" } ] }) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

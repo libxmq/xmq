@@ -17,12 +17,15 @@ int main(int argc, char **argv)
     }
 
     bool ok = true;
-    const char *model = xmqGetString(doc, "/car/model");
-    int32_t speed = xmqGetInt(doc, "/car/speed");
-    double weight = xmqGetDouble(doc, "/car/weight");
-    const char *registration = xmqGetString(doc, "/car/registration");
-    const char *color = xmqGetString(doc, "/car/color");
-    const char *history = xmqGetString(doc, "/car/history");
+    const char *model = NULL, *registration = NULL, *color = NULL, *history = NULL;
+    int32_t speed = 0;
+    double weight = 0;
+    ok &= xmqGetString(doc, "/car/model", &model) == XMQ_OK;
+    ok &= xmqGetInt(doc, "/car/speed", &speed) == XMQ_OK;
+    ok &= xmqGetDouble(doc, "/car/weight", &weight) == XMQ_OK;
+    ok &= xmqGetString(doc, "/car/registration", &registration) == XMQ_OK;
+    ok &= xmqGetString(doc, "/car/color", &color) == XMQ_OK;
+    ok &= xmqGetString(doc, "/car/history", &history) == XMQ_OK;
 
     ok &= expectString(test, model, "Saab");
     ok &= expectInteger(test, speed, 123);

@@ -22,12 +22,30 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    const char *model = xmqGetString(doc, "/car/model");
-    int32_t num_wheels = xmqGetInt(doc, "/car/num_wheels");
-    double weight = xmqGetDouble(doc, "/car/weight");
-    const char *history = xmqGetString(doc, "/car/history");
-    // A missing value returns NULL.
-    const char *color = xmqGetString(doc, "/car/color");
+    const char *model = NULL, *history = NULL;
+    int32_t num_wheels = 0;
+    double weight = 0;
+    // Exactly one node must match, else the getter returns an error status, eg
+    // XMQ_ERROR_NOT_FOUND, XMQ_ERROR_TOO_MANY or XMQ_ERROR_DECODING, with the message
+    // in xmqDocError.
+    if (xmqGetString(doc, "/car/model", &model) != XMQ_OK ||
+        xmqGetInt(doc, "/car/num_wheels", &num_wheels) != XMQ_OK ||
+        xmqGetDouble(doc, "/car/weight", &weight) != XMQ_OK ||
+        xmqGetString(doc, "/car/history", &history) != XMQ_OK)
+    {
+        printf("%s", xmqDocError(doc));
+        xmqFreeDoc(doc);
+        return 1;
+    }
+    // The value is written only on XMQ_OK, so a missing value keeps its default.
+    const char *color = NULL;
+    XMQStatus rc = xmqGetString(doc, "/car/color", &color);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
+    {
+        printf("%s", xmqDocError(doc));
+        xmqFreeDoc(doc);
+        return 1;
+    }
 
     printf("model      = %s\n", model);
     printf("num_wheels = %d\n", num_wheels);

@@ -18,7 +18,7 @@ int main()
     XMQStatus rc = xmqAddNamespace(doc, flower, NS_HERE("{s}urn:soft"));
     if (rc != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, flower, "petals", "many", NS_ANCESTOR("urn:soft"), NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, flower, "petals", "many", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

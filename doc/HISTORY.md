@@ -605,3 +605,14 @@ The atomic types, casts, `xs:decimal`, the printing of doubles and dates and dur
 `make i` builds `build/xmq-i`, DOS style menus (ANSI escapes and termios) that run builds and tests in a window with
 logs in `build/i/logs/`. The menus come from `#i:` markers in the Makefile; the Configure menu finds cross compilers
 and filc (built in `build/<cpu>-filc-<os>/`) and switches hosts off and on.
+
+## 2026-12-22: the getters return an XMQStatus
+
+`xmqGetString(doc, xpath, &value)` etc could not tell a missing node from an empty one, a bad xpath or `12abc`;
+now they need exactly one match and return NOT_FOUND, TOO_MANY, DECODING, BAD_RANGE or XPATH (D148), also in wasm.
+Java throws the new BadXPathException for a bad xpath.
+
+## 2026-12-22: node builders with and without the new node
+
+Most callers passed NULL for the new node; now xmqAddElement etc give no node and xmqAddElementOut etc give it
+through a required last parameter (D149), also in wasm.

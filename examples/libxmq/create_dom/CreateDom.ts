@@ -12,12 +12,11 @@ const rd = xmqNewDoc();
 if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
-let rn = xmqAddRootElement(doc, "greeting", NS_NONE);
+const rn = xmqAddRootElement(doc, "greeting", NS_NONE);
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 const greeting = rn.node;
 
-rn = xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

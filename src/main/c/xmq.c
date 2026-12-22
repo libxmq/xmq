@@ -130,8 +130,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 void add_key_number(XmlDom *doc, XMQNode *root, const char *key, int number);
 void add_key_string(XmlDom *doc, XMQNode *root, const char *key, const char *value);
 void add_nl(XMQParseState *state);
-XMQProceed catch_single_content(XMQDoc *doc, XMQNode *node, void *user_data);
-XMQProceed catch_single_node(XMQDoc *doc, XMQNode *node, void *user_data);
 size_t calculate_buffer_size(const char *start, const char *stop, int indent, const char *pre_line, const char *post_line);
 bool check_leading_space_nl(const char *start, const char *stop);
 void copy_and_insert(MemBuffer *mb, const char *start, const char *stop, int num_prefix_spaces, const char *implicit_indentation, const char *explicit_space, const char *newline, const char *prefix_line, const char *postfix_line);
@@ -2101,7 +2099,8 @@ XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns)
     return rc;
 }
 
-XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node)
+/** Add an element, node may be NULL (D149). */
+static XMQStatus xmq_add_element(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node)
 {
     if (node) *node = NULL;
     if (!doq || !parent || !name) return XMQ_ERROR_BAD_VALUE;
@@ -2115,12 +2114,13 @@ XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns
     return XMQ_OK;
 }
 
-XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node)
+/** Add a key value, node may be NULL. */
+static XMQStatus xmq_add_key_value(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node)
 {
     if (node) *node = NULL;
     if (!key || !value) return XMQ_ERROR_BAD_VALUE;
     XMQNode *n = NULL;
-    XMQStatus rc = xmqAddElement(doq, parent, key, ns, &n);
+    XMQStatus rc = xmq_add_element(doq, parent, key, ns, &n);
     if (rc != XMQ_OK) return rc;
     xml_node_append_child(n, xml_node_new_text(doq->dom_, value));
     if (node) *node = n;
@@ -2165,7 +2165,8 @@ XMQContentMark xmqContentMark(XMQNode *node)
     return m;
 }
 
-XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element)
+/** Wrap the content after the mark, element may be NULL. */
+static XMQStatus xmq_wrap_content(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element)
 {
     XMQNode *n = node;
     if (element) *element = NULL;
@@ -2216,21 +2217,22 @@ XMQStatus xmq_add_attrs(XMQDoc *doc, XMQNode *node, const XMQAddAttr *attrs, siz
         if (!name) break;
         const char *value = aa->value;
         if (!value) value = "";
-        if (xmqSetAttribute(doc, node, name, value, NS_NONE, NULL) != XMQ_OK) break;
+        if (xmqSetAttribute(doc, node, name, value, NS_NONE) != XMQ_OK) break;
     }
     return XMQ_OK;
 }
 
-XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
-                                  XMQNode *parent,
-                                  const char *key,
-                                  const char *value,
-                                  XMQNS ns,
-                                  XMQAttrList attrs,
-                                  XMQNode **node)
+/** Add a key value with attributes, node may be NULL. */
+static XMQStatus xmq_add_key_value_with_attrs(XMQDoc *doq,
+                                              XMQNode *parent,
+                                              const char *key,
+                                              const char *value,
+                                              XMQNS ns,
+                                              XMQAttrList attrs,
+                                              XMQNode **node)
 {
     XMQNode *n = NULL;
-    XMQStatus rc = xmqAddKeyValue(doq, parent, key, value, ns, &n);
+    XMQStatus rc = xmq_add_key_value(doq, parent, key, value, ns, &n);
     if (rc == XMQ_OK)
     {
         xmq_add_attrs(doq, n, attrs.array, attrs.count);
@@ -2239,15 +2241,16 @@ XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
     return rc;
 }
 
-XMQStatus xmqAddElementWithAttrs(XMQDoc *doq,
-                                 XMQNode *parent,
-                                 const char *name,
-                                 XMQNS ns,
-                                 XMQAttrList attrs,
-                                 XMQNode **node)
+/** Add an element with attributes, node may be NULL. */
+static XMQStatus xmq_add_element_with_attrs(XMQDoc *doq,
+                                            XMQNode *parent,
+                                            const char *name,
+                                            XMQNS ns,
+                                            XMQAttrList attrs,
+                                            XMQNode **node)
 {
     XMQNode *n = NULL;
-    XMQStatus rc = xmqAddElement(doq, parent, name, ns, &n);
+    XMQStatus rc = xmq_add_element(doq, parent, name, ns, &n);
     if (rc == XMQ_OK)
     {
         xmq_add_attrs(doq, n, attrs.array, attrs.count);
@@ -2335,12 +2338,82 @@ bool xmqMoveElement(XMQDoc *from_doq,
     return false;
 }
 
-XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
+/** Set an attribute, attr may be NULL. */
+static XMQStatus xmq_set_attribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
 {
     if (attr) *attr = NULL;
     // NULLs not accepted.
     if (!doq || !node || !name || !value) return XMQ_ERROR_BAD_VALUE;
     return xml_node_set_attr_xmqns(node, name, value, ns, attr);
+}
+
+// The node builders come in pairs (D149): the plain form gives no node, the Out form gives it
+// through its last parameter, which must not be NULL.
+
+XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns)
+{
+    return xmq_add_element(doq, parent, name, ns, NULL);
+}
+
+XMQStatus xmqAddElementOut(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node)
+{
+    if (!node) return XMQ_ERROR_BAD_VALUE;
+    return xmq_add_element(doq, parent, name, ns, node);
+}
+
+XMQStatus xmqAddElementWithAttrs(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQAttrList attrs)
+{
+    return xmq_add_element_with_attrs(doq, parent, name, ns, attrs, NULL);
+}
+
+XMQStatus xmqAddElementWithAttrsOut(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQAttrList attrs, XMQNode **node)
+{
+    if (!node) return XMQ_ERROR_BAD_VALUE;
+    return xmq_add_element_with_attrs(doq, parent, name, ns, attrs, node);
+}
+
+XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns)
+{
+    return xmq_add_key_value(doq, parent, key, value, ns, NULL);
+}
+
+XMQStatus xmqAddKeyValueOut(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node)
+{
+    if (!node) return XMQ_ERROR_BAD_VALUE;
+    return xmq_add_key_value(doq, parent, key, value, ns, node);
+}
+
+XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQAttrList attrs)
+{
+    return xmq_add_key_value_with_attrs(doq, parent, key, value, ns, attrs, NULL);
+}
+
+XMQStatus xmqAddKeyValueWithAttrsOut(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQAttrList attrs, XMQNode **node)
+{
+    if (!node) return XMQ_ERROR_BAD_VALUE;
+    return xmq_add_key_value_with_attrs(doq, parent, key, value, ns, attrs, node);
+}
+
+XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name)
+{
+    return xmq_wrap_content(doq, node, mark, name, NULL);
+}
+
+XMQStatus xmqWrapContentOut(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element)
+{
+    if (!element) return XMQ_ERROR_BAD_VALUE;
+    return xmq_wrap_content(doq, node, mark, name, element);
+}
+
+XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns)
+{
+    return xmq_set_attribute(doq, node, name, value, ns, NULL);
+}
+
+XMQStatus xmqSetAttributeOut(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr)
+{
+    if (!attr) return XMQ_ERROR_BAD_VALUE;
+    return xmq_set_attribute(doq, node, name, value, ns, attr);
 }
 
 XmlDom *xmq_get_dom(XMQDoc *doq)
@@ -5231,129 +5304,194 @@ void xmqSetContent(XMQNode *node, const char *raw_content)
     xml_node_set_content(node, raw_content);
 }
 
-XMQProceed catch_single_content(XMQDoc *doc, XMQNode *node, void *user_data)
+/** Store the status and the message of a failed getter in the document. */
+static XMQStatus xmq_get_set_error(XMQDoc *doq, XMQStatus rc, const char *msg)
 {
-    const char **out = (const char **)user_data;
-    XMQNode* n = (XMQNode*)node;
-    if (n && xml_node_first_child(n))
+    doq->errno_ = rc;
+    free((void*)doq->error_);
+    doq->error_ = msg;
+    return rc;
+}
+
+/** Find the single node that matches the xpath, the common part of the getters (D148). */
+static XMQStatus xmq_get_single(XMQDoc *doq, const char *xpath, XMQNode *relative, XMQNode **out)
+{
+    XMQSelection *sel = xmq_select_rel(doq, xpath, relative);
+    if (!sel)
     {
-        *out = xml_node_content(xml_node_first_child(n));
+        return xmq_get_set_error(doq, XMQ_ERROR_OOM, NULL);
+    }
+    XMQStatus rc = XMQ_OK;
+    if (sel->status != XMQ_OK)
+    {
+        rc = xmq_get_set_error(doq, sel->status,
+                               build_error_message("%s\n", sel->error ? sel->error : "XPath error"));
+    }
+    else if (sel->count == 0)
+    {
+        rc = xmq_get_set_error(doq, XMQ_ERROR_NOT_FOUND,
+                               build_error_message("xmq: Could not find %s\n", xpath));
+    }
+    else if (sel->count > 1)
+    {
+        rc = xmq_get_set_error(doq, XMQ_ERROR_TOO_MANY,
+                               build_error_message("xmq: Found %zu matches for %s\n", sel->count, xpath));
     }
     else
     {
-        *out = NULL;
+        *out = xmqSelectionAt(sel, 0);
     }
-    return XMQ_STOP;
+    xmqFreeSelection(sel);
+    return rc;
 }
 
-XMQProceed catch_single_node(XMQDoc *doc, XMQNode *node, void *user_data)
+/** The content of a node found by a getter: the first child of an element or attribute,
+    the node itself for a text, cdata, comment or processing instruction. */
+static const char *xmq_get_node_content(XMQNode *node)
 {
-    XMQNode **out = (XMQNode**)user_data;
-    XMQNode* n = (XMQNode*)node;
-    *out = (XMQNode*)n;
-    return XMQ_STOP;
+    const char *content = NULL;
+    if (xml_node_kind(node) == XML_DOM_ELEMENT || xml_node_kind(node) == XML_DOM_ATTRIBUTE)
+    {
+        XMQNode *child = xml_node_first_child(node);
+        if (child) content = xml_node_content(child);
+    }
+    else
+    {
+        content = xml_node_content(node);
+    }
+    return content ? content : "";
 }
 
-XMQNode *xmqGetNode(XMQDoc *doq, const char *xpath)
-{
-    return xmqGetNodeRel(doq, xpath, NULL);
-}
-
-XMQNode *xmqGetNodeRel(XMQDoc *doq, const char *xpath, XMQNode *relative)
+/** Find the content of the single node that matches the xpath. */
+static XMQStatus xmq_get_content(XMQDoc *doq, const char *xpath, XMQNode *relative, const char **content)
 {
     XMQNode *node = NULL;
-
-    xmqForeachRel(doq, xpath, catch_single_node, (void*)&node, relative);
-
-    return node;
+    XMQStatus rc = xmq_get_single(doq, xpath, relative, &node);
+    if (rc == XMQ_OK) *content = xmq_get_node_content(node);
+    return rc;
 }
 
-int32_t xmqGetInt(XMQDoc *doq, const char *xpath)
+/** True if only whitespace follows p. */
+static bool xmq_get_only_space(const char *p)
 {
-    return xmqGetIntRel(doq, xpath, NULL);
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    return *p == 0;
 }
 
-int32_t xmqGetIntRel(XMQDoc *doq, const char *xpath, XMQNode *relative)
+static XMQStatus xmq_get_decoding_error(XMQDoc *doq, const char *type, const char *xpath, const char *content)
 {
-    const char *content = NULL;
-
-    xmqForeachRel(doq, xpath, catch_single_content, (void*)&content, relative);
-
-    if (!content) return 0;
-
-    if (content[0] == '0' &&
-        content[1] == 'x')
-    {
-        int64_t tmp = strtol(content, NULL, 16);
-        return tmp;
-    }
-
-    if (content[0] == '0')
-    {
-        int64_t tmp = strtol(content, NULL, 8);
-        return tmp;
-    }
-
-    return atoi(content);
+    return xmq_get_set_error(doq, XMQ_ERROR_DECODING,
+                             build_error_message("xmq: Could not decode a [%s] from the value [%s] of %s\n",
+                                                 type, content, xpath));
 }
 
-int64_t xmqGetLong(XMQDoc *doq, const char *xpath)
+static XMQStatus xmq_get_range_error(XMQDoc *doq, const char *type, const char *xpath, const char *content)
 {
-    return xmqGetLongRel(doq, xpath, NULL);
+    return xmq_get_set_error(doq, XMQ_ERROR_BAD_RANGE,
+                             build_error_message("xmq: The value [%s] of %s does not fit in a [%s]\n",
+                                                 content, xpath, type));
 }
 
-int64_t xmqGetLongRel(XMQDoc *doq, const char *xpath, XMQNode *relative)
+/** Decode the content of the single node as an integer between min and max, base 0 of
+    strtoll: a leading 0x is hex and a leading 0 octal. */
+static XMQStatus xmq_get_integer(XMQDoc *doq, const char *xpath, XMQNode *relative, const char *type,
+                                 long long min, long long max, long long *value)
 {
     const char *content = NULL;
+    XMQStatus rc = xmq_get_content(doq, xpath, relative, &content);
+    if (rc != XMQ_OK) return rc;
 
-    xmqForeachRel(doq, xpath, catch_single_content, (void*)&content, relative);
-
-    if (!content) return 0;
-
-    if (content[0] == '0' &&
-        content[1] == 'x')
+    char *end = NULL;
+    errno = 0;
+    long long v = strtoll(content, &end, 0);
+    if (end == content || !xmq_get_only_space(end))
     {
-        int64_t tmp = strtoll(content, NULL, 16);
-        return tmp;
+        return xmq_get_decoding_error(doq, type, xpath, content);
     }
-
-    if (content[0] == '0')
+    if (errno == ERANGE || v < min || v > max)
     {
-        int64_t tmp = strtoll(content, NULL, 8);
-        return tmp;
+        return xmq_get_range_error(doq, type, xpath, content);
     }
-
-    return atoll(content);
+    *value = v;
+    return XMQ_OK;
 }
 
-const char *xmqGetString(XMQDoc *doq, const char *xpath)
+XMQStatus xmqGetNode(XMQDoc *doq, const char *xpath, XMQNode **node)
 {
-    return xmqGetStringRel(doq, xpath, NULL);
+    return xmqGetNodeRel(doq, xpath, NULL, node);
 }
 
-const char *xmqGetStringRel(XMQDoc *doq, const char *xpath, XMQNode *relative)
+XMQStatus xmqGetNodeRel(XMQDoc *doq, const char *xpath, XMQNode *relative, XMQNode **node)
 {
+    if (!doq || !xpath || !node) return XMQ_ERROR_BAD_VALUE;
+    return xmq_get_single(doq, xpath, relative, node);
+}
+
+XMQStatus xmqGetInt(XMQDoc *doq, const char *xpath, int32_t *value)
+{
+    return xmqGetIntRel(doq, xpath, NULL, value);
+}
+
+XMQStatus xmqGetIntRel(XMQDoc *doq, const char *xpath, XMQNode *relative, int32_t *value)
+{
+    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    long long v = 0;
+    XMQStatus rc = xmq_get_integer(doq, xpath, relative, "int", INT32_MIN, INT32_MAX, &v);
+    if (rc == XMQ_OK) *value = (int32_t)v;
+    return rc;
+}
+
+XMQStatus xmqGetLong(XMQDoc *doq, const char *xpath, int64_t *value)
+{
+    return xmqGetLongRel(doq, xpath, NULL, value);
+}
+
+XMQStatus xmqGetLongRel(XMQDoc *doq, const char *xpath, XMQNode *relative, int64_t *value)
+{
+    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    long long v = 0;
+    XMQStatus rc = xmq_get_integer(doq, xpath, relative, "long", INT64_MIN, INT64_MAX, &v);
+    if (rc == XMQ_OK) *value = (int64_t)v;
+    return rc;
+}
+
+XMQStatus xmqGetString(XMQDoc *doq, const char *xpath, const char **value)
+{
+    return xmqGetStringRel(doq, xpath, NULL, value);
+}
+
+XMQStatus xmqGetStringRel(XMQDoc *doq, const char *xpath, XMQNode *relative, const char **value)
+{
+    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    return xmq_get_content(doq, xpath, relative, value);
+}
+
+XMQStatus xmqGetDouble(XMQDoc *doq, const char *xpath, double *value)
+{
+    return xmqGetDoubleRel(doq, xpath, NULL, value);
+}
+
+XMQStatus xmqGetDoubleRel(XMQDoc *doq, const char *xpath, XMQNode *relative, double *value)
+{
+    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
     const char *content = NULL;
+    XMQStatus rc = xmq_get_content(doq, xpath, relative, &content);
+    if (rc != XMQ_OK) return rc;
 
-    xmqForeachRel(doq, xpath, catch_single_content, (void*)&content, relative);
-
-    return content;
-}
-
-double xmqGetDouble(XMQDoc *doq, const char *xpath)
-{
-    return xmqGetDoubleRel(doq, xpath, NULL);
-}
-
-double xmqGetDoubleRel(XMQDoc *doq, const char *xpath, XMQNode *relative)
-{
-    const char *content = NULL;
-
-    xmqForeachRel(doq, xpath, catch_single_content, (void*)&content, relative);
-
-    if (!content) return 0;
-
-    return atof(content);
+    char *end = NULL;
+    errno = 0;
+    double v = strtod(content, &end);
+    if (end == content || !xmq_get_only_space(end))
+    {
+        return xmq_get_decoding_error(doq, "double", xpath, content);
+    }
+    // An underflow gives a number close to zero, which is fine, an overflow does not fit.
+    if (errno == ERANGE && (v == HUGE_VAL || v == -HUGE_VAL))
+    {
+        return xmq_get_range_error(doq, "double", xpath, content);
+    }
+    *value = v;
+    return XMQ_OK;
 }
 
 static void xmq_print_parse_message(void *user_data, const char *message)

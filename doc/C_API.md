@@ -48,9 +48,18 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
   the `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqChangePrefix`, `xmqCompileXslt`,
   `xmqTransform`, `xmqCompileXsd` and `xmqValidate`. The node builders (`xmqAddElement`
   etc) are not marked, since gcc does not let a `(void)` cast silence the warning.
-- An out-parameter for a node or an attribute that the caller does not need may be NULL,
-  like the `pzTail` of `sqlite3_prepare_v2`. The out-parameter of a function that allocates
-  must not be NULL (`XMQ_ERROR_BAD_VALUE`).
+- The node builders come in pairs (D149): `xmqAddElement`, `xmqAddElementWithAttrs`,
+  `xmqAddKeyValue`, `xmqAddKeyValueWithAttrs`, `xmqSetAttribute` and `xmqWrapContent` give no
+  node, since most callers do not need it; `xmqAddElementOut` etc give it through their last
+  parameter. `xmqAddRootElement` always gives the root.
+- An out-parameter must not be NULL (`XMQ_ERROR_BAD_VALUE`), except the node of
+  `xmqAddRootElement`, which may be NULL if not needed.
+- The getters (`xmqGetString`, `xmqGetInt`, `xmqGetLong`, `xmqGetDouble`, `xmqGetNode`) need
+  exactly one matching node, else `XMQ_ERROR_NOT_FOUND` or `XMQ_ERROR_TOO_MANY`, like the
+  `NotFoundException` and `TooManyException` of Java. Content that is not a number is
+  `XMQ_ERROR_DECODING` (`DecodingException`), a number that does not fit `XMQ_ERROR_BAD_RANGE`,
+  a bad xpath `XMQ_ERROR_XPATH` (`BadXPathException`). The value is written only on `XMQ_OK`,
+  so a default survives `XMQ_ERROR_NOT_FOUND`; the message of a failure is in `xmqDocError(doc)`.
 - The documentation of each function lists the statuses it returns. A check written
   `rc != XMQ_OK` treats a warning (`XMQ_WARNING_QUOTES_NEEDED`) as an error.
 
@@ -65,8 +74,8 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 | `XMQParseState *xmqNewParseState(callbacks, settings)` | `XMQStatus xmqNewParseState(callbacks, settings, XMQParseState **state)`, `XMQ_ERROR_BAD_VALUE` instead of `exit(1)` for callbacks that are not set up |
 | `XMQLineConfig *xmqNewLineConfig()` | `XMQStatus xmqNewLineConfig(XMQLineConfig **lc)` |
 | `XMQReturnNode xmqAddRootElement(...)` | `XMQStatus xmqAddRootElement(..., XMQNode **node)` |
-| `XMQReturnNode xmqAddElement(...)`, `xmqAddElementWithAttrs`, `xmqAddKeyValue`, `xmqAddKeyValueWithAttrs`, `xmqWrapContent` | the same with `XMQNode **node` last |
-| `XMQReturnAttr xmqSetAttribute(...)` | `XMQStatus xmqSetAttribute(..., XMQAttr **attr)` |
+| `XMQReturnNode xmqAddElement(...)`, `xmqAddElementWithAttrs`, `xmqAddKeyValue`, `xmqAddKeyValueWithAttrs`, `xmqWrapContent` | `XMQStatus xmqAddElement(...)` without the node, and `xmqAddElementOut(..., XMQNode **node)` etc with it (D149) |
+| `XMQReturnAttr xmqSetAttribute(...)` | `XMQStatus xmqSetAttribute(...)`, and `xmqSetAttributeOut(..., XMQAttr **attr)` |
 | `XMQReturnString xmqChangePrefix(...)` | `XMQStatus xmqChangePrefix(..., char **prefix)` |
 | `XMQSelection *xmqSelect(doc, xpath)` | `XMQStatus xmqSelect(XMQDoc *doc, const char *xpath, XMQSelection **selection)` |
 | `XMQSelection *xmqSelectRel(doc, xpath, rel)` | `XMQStatus xmqSelectRel(..., XMQSelection **selection)` |
@@ -74,6 +83,8 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 | `XMQReturnDoc xmqTransform(xslt, doc)` | `XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)` |
 | `XMQReturnXsd xmqCompileXsd(...)` | `XMQStatus xmqCompileXsd(..., XMQXsd **xsd)` |
 | `bool xmqParseFile(...)` and the other `bool xmqParse*` | `XMQStatus`; `xmqParseFile(doc, NULL, ...)` is `XMQ_ERROR_BAD_VALUE`, read stdin with `xmqParseFileWithType` |
+| `const char *xmqGetString(doc, xpath)`, `xmqGetStringRel` | `XMQStatus xmqGetString(XMQDoc *doc, const char *xpath, const char **value)`, `xmqGetStringRel(..., relative, &value)` (D148) |
+| `int32_t xmqGetInt(doc, xpath)`, `xmqGetLong`, `xmqGetDouble`, `xmqGetNode` and the Rel forms | the same with `int32_t *`, `int64_t *`, `double *` or `XMQNode **` last |
 | `XMQReturnDoc` ... `XMQReturnXsd` | removed |
 
 The old functions were removed at once, with a major version.

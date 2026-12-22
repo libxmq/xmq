@@ -135,8 +135,8 @@ void test_change_prefix()
     check(xmqNewDoc(&doc) == XMQ_OK, "xmqNewDoc failed");
     XMQNode *box = NULL;
     xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
-    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"), NULL);
-    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"), NULL);
+    xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
+    xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
     expect_doc(doc, "box(xmlns=urn:blue xmlns:ns1=urn:soft xmlns:ns2=urn:bar){ns1:flower=many ns2:soft=petal}", "generated");
 
     expect_change(doc, box, "urn:soft", "ns1", "soft", "soft", "a free prefix");

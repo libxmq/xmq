@@ -68,9 +68,9 @@ public class Query
      * Fetch a potentially cached compiled xpath expression.
      * @param xpath The xpath to retrieve as an expression.
      * @return The compiled xpath expression.
-     * @throws NotFoundException if the xpath is invalid.
+     * @throws BadXPathException if the xpath is invalid.
      */
-    private XPath getPath(String xpath) throws NotFoundException
+    private XPath getPath(String xpath) throws BadXPathException
     {
         try
         {
@@ -84,7 +84,7 @@ public class Query
         }
         catch (XPathException e)
         {
-            throw new NotFoundException("Invalid xpath "+xpath+" below node "+Util.getXPath(node()));
+            throw new BadXPathException("Invalid xpath "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
         }
     }
 
@@ -93,9 +93,9 @@ public class Query
        into xmq exceptions.
        @param xpath The xpath to evaluate.
        @return The nodes matching the xpath.
-       @throws NotFoundException on xpath errors.
+       @throws BadXPathException on xpath errors.
     */
-    private List<XmlNode> selectList(String xpath) throws NotFoundException
+    private List<XmlNode> selectList(String xpath) throws BadXPathException
     {
         try
         {
@@ -103,7 +103,7 @@ public class Query
         }
         catch (XPathException e)
         {
-            throw new NotFoundException("XPath error for "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
+            throw new BadXPathException("XPath error for "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
         }
     }
 
@@ -116,9 +116,9 @@ public class Query
        @param xpath An xpath, for example: //book
        @return The selected nodes in document order. An xpath that is not a node set,
                for example count(//book), selects no nodes.
-       @throws NotFoundException if the xpath cannot be compiled or evaluated.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
     */
-    public Selection select(String xpath) throws NotFoundException
+    public Selection select(String xpath) throws BadXPathException
     {
         try
         {
@@ -129,7 +129,7 @@ public class Query
         }
         catch (XPathException e)
         {
-            throw new NotFoundException("XPath error for "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
+            throw new BadXPathException("XPath error for "+xpath+" below node "+Util.getXPath(node())+": "+e.getMessage());
         }
     }
 
@@ -148,7 +148,7 @@ public class Query
         {
             sel = select(xpath);
         }
-        catch (NotFoundException e)
+        catch (BadXPathException e)
         {
             return 0;
         }
@@ -164,8 +164,9 @@ public class Query
        @param xpath An xpath that is assumed to match only a single , for example: /library
        @param cb The callback function.
        @throws NotFoundException if the expected xpath was not found.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
     */
-    public void expect(String xpath, NodeCallback cb) throws NotFoundException
+    public void expect(String xpath, NodeCallback cb) throws NotFoundException, BadXPathException
     {
         List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
@@ -180,9 +181,10 @@ public class Query
        @param xpath An xpath that is assumed to match only a single , for example: /library
        @throws NotFoundException if the expected xpath was not found.
        @throws TooManyException  if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found element.
     */
-    public XMQElement element(String xpath) throws NotFoundException, TooManyException
+    public XMQElement element(String xpath) throws NotFoundException, TooManyException, BadXPathException
     {
         List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
@@ -205,9 +207,10 @@ public class Query
        Fetches a single optional element from the xpath.
        @param xpath An xpath that is assumed to match only a single , for example: /library
        @throws TooManyException  if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found element.
     */
-    public Optional<XMQElement> optionalElement(String xpath) throws TooManyException
+    public Optional<XMQElement> optionalElement(String xpath) throws TooManyException, BadXPathException
     {
         try
         {
@@ -228,9 +231,10 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value was not 'true' or 'false'.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The boolean.
     */
-    public boolean getBoolean(String xpath) throws DecodingException,NotFoundException,TooManyException
+    public boolean getBoolean(String xpath) throws DecodingException,NotFoundException,TooManyException, BadXPathException
     {
         String s = getString(xpath, "");
         if (s.equals("true")) return true;
@@ -246,9 +250,10 @@ public class Query
        @param xpath An xpath that finds the desired boolean.
        @throws DecodingException if the value was not 'true' or 'false'.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The optional boolean.
     */
-    public Optional<Boolean> getOptionalBoolean(String xpath) throws DecodingException,TooManyException
+    public Optional<Boolean> getOptionalBoolean(String xpath) throws DecodingException,TooManyException, BadXPathException
     {
         try
         {
@@ -271,9 +276,10 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value was not an integer or if it failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
     */
     public double getDouble(String xpath, String restriction)
-        throws DecodingException, NotFoundException, TooManyException
+        throws DecodingException, NotFoundException, TooManyException, BadXPathException
     {
         String s = getString(xpath, "");
 
@@ -297,9 +303,10 @@ public class Query
        @return A double value.
        @throws DecodingException if the value was not an integer or if it failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
     */
     public Optional<Double> getOptionalDouble(String xpath, String restriction)
-        throws DecodingException, TooManyException
+        throws DecodingException, TooManyException, BadXPathException
     {
         try
         {
@@ -321,10 +328,11 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value was not an integer or if it failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The float found.
     */
     public float getFloat(String xpath, String restriction)
-        throws DecodingException, NotFoundException, TooManyException
+        throws DecodingException, NotFoundException, TooManyException, BadXPathException
     {
         String s = getString(xpath, "");
 
@@ -347,10 +355,11 @@ public class Query
        @param restriction The float can for example be restricted in range.
        @throws DecodingException if the value was not an integer or if it failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The float found.
     */
     public Optional<Float> getOptionalFloat(String xpath, String restriction)
-        throws DecodingException, TooManyException
+        throws DecodingException, TooManyException, BadXPathException
     {
         try
         {
@@ -372,9 +381,10 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value was not an integer.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The integer.
     */
-    public int getInt(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException
+    public int getInt(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException, BadXPathException
     {
         String s = getString(xpath, "");
 
@@ -397,10 +407,11 @@ public class Query
        @param restriction The float can for example be restricted in range.
        @throws DecodingException if the value was not an integer.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The integer.
     */
     public Optional<Integer> getOptionalInt(String xpath, String restriction)
-        throws DecodingException, TooManyException
+        throws DecodingException, TooManyException, BadXPathException
     {
         try
         {
@@ -422,9 +433,10 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value was not a long integer.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found long.
     */
-    public long getLong(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException
+    public long getLong(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException, BadXPathException
     {
         String s = getString(xpath, "");
 
@@ -447,10 +459,11 @@ public class Query
        @param restriction The float can for example be restricted in range.
        @throws DecodingException if the value was not a long integer.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found long.
     */
     public Optional<Long> getOptionalLong(String xpath, String restriction)
-        throws DecodingException, TooManyException
+        throws DecodingException, TooManyException, BadXPathException
     {
         try
         {
@@ -471,14 +484,19 @@ public class Query
        @throws NotFoundException if the expected xpath was not found.
        @throws DecodingException if the value failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found string.
     */
-    public String getString(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException
+    public String getString(String xpath, String restriction) throws DecodingException, NotFoundException, TooManyException, BadXPathException
     {
         List<XmlNode> nodes = selectList(xpath);
         if (nodes.isEmpty())
         {
             throw new NotFoundException("Could not find "+xpath+" below node "+Util.getXPath(node()));
+        }
+        if (nodes.size() > 1)
+        {
+            throw new TooManyException("Found "+nodes.size()+" matches for "+xpath+" below node "+Util.getXPath(node()));
         }
         XmlNode c = nodes.get(0);
         String text;
@@ -510,10 +528,11 @@ public class Query
        @param restriction The value can for example be restricted.
        @throws DecodingException if the value failed the restriction.
        @throws TooManyException if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return The found string.
     */
     public Optional<String> getOptionalString(String xpath, String restriction)
-        throws DecodingException, TooManyException
+        throws DecodingException, TooManyException, BadXPathException
     {
         try
         {
@@ -551,9 +570,10 @@ public class Query
        @param xpath An xpath that is assumed to match only a single , for example: /library
        @throws NotFoundException if the expected xpath was not found.
        @throws TooManyException  if more than one element matched the xpath.
+       @throws BadXPathException if the xpath cannot be compiled or evaluated.
        @return Query element.
     */
-    public Query query(String xpath) throws NotFoundException, TooManyException
+    public Query query(String xpath) throws NotFoundException, TooManyException, BadXPathException
     {
         XMQElement e = element(xpath);
         return new Query(e);

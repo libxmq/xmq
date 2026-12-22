@@ -17,9 +17,9 @@ int main()
     if (xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car) != XMQ_OK) return 1;
 
     // NS_PARENT uses the same namespace as the parent element.
-    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

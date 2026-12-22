@@ -7,7 +7,7 @@
 import { xmqInit, xmqNewDoc, xmqNewOutputSettings, xmqSetCompact, xmqSetEscapeNewlines, xmqSetColorMode,
          xmqSetOutputFormat, xmqSetRenderFormat, xmqSetupPrintMemory, xmqPrint, xmqFreeOutputSettings,
          xmqFreeDoc, XMQ_OK, XMQ_MONO, XMQ_CONTENT_XMQ, XMQ_RENDER_PLAIN,
-         xmqAddRootElement, xmqAddElement, xmqAddKeyValue, NS_HERE, NS_PARENT, NS_NONE } from "libxmq";
+         xmqAddRootElement, xmqAddElementOut, xmqAddKeyValue, NS_HERE, NS_PARENT, NS_NONE } from "libxmq";
 import type { XMQOut } from "libxmq";
 
 await xmqInit();
@@ -16,27 +16,23 @@ const rd = xmqNewDoc();
 if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
-let rn = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"));
+const rn = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"));
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 const robot = rn.node;
 
-rn = xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddElement(doc, robot, "car", NS_HERE("{c}urn:cargo"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+const car = xmqAddElementOut(doc, robot, "car", NS_HERE("{c}urn:cargo"));
+if (car.status !== XMQ_OK || car.node === null) process.exit(1);
 
-rn = xmqAddKeyValue(doc, rn.node, "model", "escargo", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, car.node, "model", "escargo", NS_PARENT) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddElement(doc, robot, "box", NS_NONE);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+const box = xmqAddElementOut(doc, robot, "box", NS_NONE);
+if (box.status !== XMQ_OK || box.node === null) process.exit(1);
 
-rn = xmqAddKeyValue(doc, rn.node, "color", "blue", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, box.node, "color", "blue", NS_PARENT) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

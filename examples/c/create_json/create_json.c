@@ -18,15 +18,15 @@ int main()
 
     // Without S the value 123 would be printed as a json number.
     if (xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE,
-                                XMQ_ATTRS( { "S", "" } ), NULL) != XMQ_OK) return 1;
+                                XMQ_ATTRS( { "S", "" } )) != XMQ_OK) return 1;
 
     XMQNode *names = NULL;
-    if (xmqAddElementWithAttrs(doc, request, "names", NS_NONE,
+    if (xmqAddElementWithAttrsOut(doc, request, "names", NS_NONE,
                                XMQ_ATTRS( { "A", "" } ), &names) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, names, "_", "samuel", NS_NONE) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, names, "_", "isildur", NS_NONE) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

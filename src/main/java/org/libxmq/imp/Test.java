@@ -90,6 +90,10 @@ public class Test
         {
             System.err.println(e);
         }
+        catch (BadXPathException e)
+        {
+            System.err.println(e);
+        }
         catch (DecodingException e)
         {
             System.err.println(e);

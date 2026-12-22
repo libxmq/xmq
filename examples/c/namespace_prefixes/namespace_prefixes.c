@@ -17,19 +17,19 @@ int main()
     XMQNode *robot = NULL;
     if (xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"), &robot) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT) != XMQ_OK) return 1;
 
     XMQNode *car = NULL;
-    if (xmqAddElement(doc, robot, "car", NS_HERE("{c}urn:cargo"), &car) != XMQ_OK) return 1;
+    if (xmqAddElementOut(doc, robot, "car", NS_HERE("{c}urn:cargo"), &car) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT) != XMQ_OK) return 1;
 
     XMQNode *box = NULL;
-    if (xmqAddElement(doc, robot, "box", NS_NONE, &box) != XMQ_OK) return 1;
+    if (xmqAddElementOut(doc, robot, "box", NS_NONE, &box) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, box, "color", "blue", NS_PARENT) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

@@ -58,8 +58,8 @@ static void fail(const char *what)
 // Handles a book, throws for a book without a title.
 static std::string title_of(XMQDoc *doc, XMQNode *book)
 {
-    const char *t = xmqGetStringRel(doc, "title", book);
-    if (!t) throw std::runtime_error("a book without a title");
+    const char *t = NULL;
+    if (xmqGetStringRel(doc, "title", book, &t) != XMQ_OK) throw std::runtime_error("a book without a title");
     return t;
 }
 

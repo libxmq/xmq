@@ -133,7 +133,7 @@ public interface XMQNode
     void setContent(String content);
 
     /**
-       Returns the string value of the node, like xmqGetString. For an element
+       Returns the string value of the node, like the xpath string(). For an element
        this is the concatenation of all descendant text, where entity
        references contribute nothing (entities are never expanded implicitly)
        and character references kept as nodes their character.

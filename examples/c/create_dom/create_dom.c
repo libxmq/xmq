@@ -14,7 +14,7 @@ int main()
     XMQNode *greeting = NULL;
     if (xmqAddRootElement(doc, "greeting", NS_NONE, &greeting) != XMQ_OK) return 1;
 
-    if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT, NULL) != XMQ_OK) return 1;
+    if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;

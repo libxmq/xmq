@@ -28,13 +28,13 @@ static void *xmqcli_add_root_element(void *ctx, const char *name)
 static void *xmqcli_add_element(void *ctx, void *parent, const char *name)
 {
     XMQNode *node = NULL;
-    if (xmqAddElement((XMQDoc*)ctx, (XMQNode*)parent, name, NS_NONE, &node) != XMQ_OK) return NULL;
+    if (xmqAddElementOut((XMQDoc*)ctx, (XMQNode*)parent, name, NS_NONE, &node) != XMQ_OK) return NULL;
     return node;
 }
 #define XMQ_ADD_ELEMENT(ctx, parent, name) xmqcli_add_element((ctx), (parent), (name))
 #endif
 #ifndef XMQ_SET_ATTRIBUTE
-#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE, NULL)
+#define XMQ_SET_ATTRIBUTE(ctx, node, name, value, len) xmqSetAttribute((XMQDoc*)(ctx), (XMQNode*)(node), (name), (value), NS_NONE)
 #endif
 #ifndef XMQ_ADD_TEXT
 #define XMQ_ADD_TEXT(ctx, node, text, len) xmqAddText((XMQDoc*)(ctx), (XMQNode*)(node), (text), (len))
@@ -49,7 +49,7 @@ static void *xmqcli_add_element(void *ctx, void *parent, const char *name)
 #ifndef XMQ_CONTENT_MARK
 #define XMQ_MARK_TYPE XMQContentMark
 #define XMQ_CONTENT_MARK(ctx, node) xmqContentMark((XMQNode*)(node))
-#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name), NULL)
+#define XMQ_WRAP_CONTENT(ctx, node, mark, name) xmqWrapContent((XMQDoc*)(ctx), (XMQNode*)(node), (mark), (name))
 #endif
 
 #define xmqcli_EOF 0x110000

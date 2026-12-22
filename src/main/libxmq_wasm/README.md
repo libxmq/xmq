@@ -19,7 +19,7 @@ const { status, doc } = xmqOf("car { model = Volvo year = 1999 }");
 if (status === XMQ_OK)
 {
     console.log(xmqGetName(xmqGetRootNode(doc)));   // car
-    console.log(xmqGetString(doc, "/car/model"));   // Volvo
+    console.log(xmqGetString(doc, "/car/model").string);   // Volvo
 }
 xmqFreeDoc(doc);
 ```
@@ -93,7 +93,7 @@ types of C become:
 | `int64_t` | bigint |
 | an enum | its constants with the C names, eg `XMQ_CONTENT_XML` |
 | `XMQDoc *`, `XMQNode *`... | a handle object, `null` for NULL |
-| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `settings`, `callbacks`, `state`, `lc`, `string`) |
+| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `settings`, `callbacks`, `state`, `lc`, `string`); the getters give `{ status, string }`, `{ status, int }`, `{ status, long }` (a bigint) or `{ status, double }`, the value is null unless the status is `XMQ_OK` |
 | `XMQNS` | `NS_NONE`, `NS_PARENT`, `NS_HERE(uri)`, `NS_ANCESTOR(uri)` |
 | `XMQAttrList` | `{ array: [{ name, value }, ...] }` |
 | other `char **`, `size_t *`, `XMQNode **` out parameters | an object `{ value }` that receives the value |
@@ -175,12 +175,12 @@ xmqFreeDoc(doc);
 Build a document and visit nodes with xpath:
 
 ```js
-import { xmqNewDoc, xmqAddRootElement, xmqAddElementWithAttrs, xmqAddKeyValue, xmqForeach,
+import { xmqNewDoc, xmqAddRootElement, xmqAddElementWithAttrsOut, xmqAddKeyValue, xmqForeach,
          xmqGetName, xmqGetAttr, xmqGetAttrValue, NS_NONE, XMQ_CONTINUE } from "libxmq";
 
 const { doc } = xmqNewDoc();
 const { node: cars } = xmqAddRootElement(doc, "cars", NS_NONE);
-const { node: car } = xmqAddElementWithAttrs(doc, cars, "car", NS_NONE, { array: [{ name: "id", value: "1" }] });
+const { node: car } = xmqAddElementWithAttrsOut(doc, cars, "car", NS_NONE, { array: [{ name: "id", value: "1" }] });
 xmqAddKeyValue(doc, car, "model", "Volvo", NS_NONE);
 xmqForeach(doc, "//car", (d, node, prefix) =>
 {
@@ -199,7 +199,7 @@ const grammar = xmqNewDoc().doc;
 xmqParseBufferWithType(grammar, "date = year, -'-', month. year = ['0'-'9']+. month = ['0'-'9']+.", null, XMQ_CONTENT_IXML, 0);
 const date = xmqNewDoc().doc;
 xmqParseBufferWithIXML(date, "2026-12", grammar, 0);
-console.log(xmqGetString(date, "/date/month"));   // 12
+console.log(xmqGetString(date, "/date/month").string);   // 12
 ```
 
 Transform with xslt and validate with xsd:

@@ -198,18 +198,18 @@ html(lang = en)
                                      rc = '
                                     xmqQ = xmqParseFile
                                     '(doc, "config.xmq", "myconf", 0); assert(rc == XMQ_OK);
-                                     server = '
+                                     rc = '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/server");
-                                     port = '
+                                    '(doc, "/myconf/server", &server);
+                                     rc = '
                                     xmqQ = xmqGetInt
-                                    '(doc, "/myconf/port");
-                                     file = '
+                                    '(doc, "/myconf/port", &port);
+                                     rc = '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/file");
-                                     cron = '
+                                    '(doc, "/myconf/file", &file);
+                                     rc = '
                                     xmqQ = xmqGetString
-                                    '(doc, "/myconf/cron");'
+                                    '(doc, "/myconf/cron", &cron);'
                                 }
                             } }
                             p = 'As you can see, XMQ can be trivial, which is nice for your first config file, but when your program

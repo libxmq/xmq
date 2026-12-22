@@ -14,7 +14,9 @@
 XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
 {
     int *sum = (int*)user_data;
-    *sum += xmqGetIntRel(doc, ".", node);
+    int32_t v = 0;
+    if (xmqGetIntRel(doc, ".", node, &v) != XMQ_OK) return XMQ_STOP;
+    *sum += v;
     return XMQ_CONTINUE;
 }
 

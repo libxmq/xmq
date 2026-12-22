@@ -808,10 +808,17 @@ void test_move_elements()
         return;
     }
 
-    XMQNode *root = xmqGetNode(doc, "/root");
-    XMQNode *first = xmqGetNode(doc, "/root/first");
-    XMQNode *a = xmqGetNode(doc, "/root/a");
-    XMQNode *b = xmqGetNode(doc, "/root/b");
+    XMQNode *root = NULL, *first = NULL, *a = NULL, *b = NULL;
+    if (xmqGetNode(doc, "/root", &root) != XMQ_OK ||
+        xmqGetNode(doc, "/root/first", &first) != XMQ_OK ||
+        xmqGetNode(doc, "/root/a", &a) != XMQ_OK ||
+        xmqGetNode(doc, "/root/b", &b) != XMQ_OK)
+    {
+        printf("Could not find the nodes to move!\n");
+        all_ok_ = false;
+        xmqFreeDoc(doc);
+        return;
+    }
 
     xmqMoveElement(doc, root, a, doc, root, XMQ_MOVE_AFTER, b);
     xmqMoveElement(doc, root, first, doc, root, XMQ_MOVE_LAST, NULL);

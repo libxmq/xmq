@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 import org.libxmq.InputSettings;
-import org.libxmq.NotFoundException;
+import org.libxmq.BadXPathException;
 import org.libxmq.Proceed;
 import org.libxmq.Query;
 import org.libxmq.Selection;
@@ -109,12 +109,12 @@ public class SelectionTests
     static void errors(Query q) throws Exception
     {
         boolean thrown = false;
-        try { q.select("//book["); } catch (NotFoundException e) { thrown = e.getMessage().contains("//book["); }
-        check(thrown, "a bad xpath throws NotFoundException");
+        try { q.select("//book["); } catch (BadXPathException e) { thrown = e.getMessage().contains("//book["); }
+        check(thrown, "a bad xpath throws BadXPathException");
 
         thrown = false;
-        try { q.select("nosuchfunction(1)"); } catch (NotFoundException e) { thrown = true; }
-        check(thrown, "an unknown function throws NotFoundException");
+        try { q.select("nosuchfunction(1)"); } catch (BadXPathException e) { thrown = true; }
+        check(thrown, "an unknown function throws BadXPathException");
 
         // A result that is not a node set selects nothing, like XMQSelection in C.
         Selection num = q.select("count(//book)");

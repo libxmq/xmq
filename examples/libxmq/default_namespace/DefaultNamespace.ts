@@ -15,16 +15,14 @@ if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 // NS_HERE declares the namespace on this element.
-let rn = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"));
+const rn = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"));
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 const car = rn.node;
 
 // NS_PARENT uses the same namespace as the parent element.
-rn = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

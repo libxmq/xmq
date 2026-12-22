@@ -411,6 +411,20 @@ export function peek32(p: number): number
     return wasm().getValue(p, "i32");
 }
 
+/** Read a 64 bit signed integer at p. @internal */
+export function peek64(p: number): bigint
+{
+    const m = wasm();
+    return new DataView(m.HEAPU8.buffer).getBigInt64(p, true);
+}
+
+/** Read a double at p. @internal */
+export function peekDouble(p: number): number
+{
+    const m = wasm();
+    return new DataView(m.HEAPU8.buffer).getFloat64(p, true);
+}
+
 /** Read a pointer or size_t at p. @internal */
 export function peekPtr(p: number): number
 {

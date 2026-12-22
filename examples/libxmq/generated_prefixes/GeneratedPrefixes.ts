@@ -15,19 +15,16 @@ const rd = xmqNewDoc();
 if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
-let rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
+const rn = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"));
 if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
 const box = rn.node;
 
-rn = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft")) !== XMQ_OK) process.exit(1);
 
 // The second use of urn:soft finds the ns1 prefix declared above.
-rn = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft")) !== XMQ_OK) process.exit(1);
 
-rn = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar")) !== XMQ_OK) process.exit(1);
 
 const os = xmqNewOutputSettings().settings;
 if (os === null) process.exit(1);

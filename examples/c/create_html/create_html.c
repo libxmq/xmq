@@ -19,11 +19,11 @@ int main()
     if (xmqAddRootElement(doc, "html", NS_NONE, &html) != XMQ_OK) return 1;
 
     XMQNode *body = NULL;
-    if (xmqAddElement(doc, html, "body", NS_PARENT, &body) != XMQ_OK) return 1;
+    if (xmqAddElementOut(doc, html, "body", NS_PARENT, &body) != XMQ_OK) return 1;
 
     // XMQ_ATTRS builds a list of attribute name/value pairs.
     if (xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
-                               XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL) != XMQ_OK) return 1;
+                               XMQ_ATTRS( { "href", "https://libxmq.org" } )) != XMQ_OK) return 1;
 
     XMQOutputSettings *os = NULL;
     if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
