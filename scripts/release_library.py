@@ -419,12 +419,17 @@ def main():
 
     files = library_files(library, everything)
     bases = [p for p in files if os.path.splitext(p)[1] in VERSIONED and not split_copy(p)]
+    # The other files (eg xmq-utils/xmqcommands.xmq) have no versioned copies, a release only
+    # writes their index entries.
+    others = []
     if name:
         releases = [p for p in bases if p == name or os.path.splitext(p)[0] == name]
-        if not releases:
+        others = [p for p in files if os.path.splitext(p)[1] not in VERSIONED and
+                  (p == name or os.path.splitext(p)[0] == name)]
+        if not releases and not others:
             if any(os.path.exists(os.path.join(library, name + e)) for e in ('',) + VERSIONED):
                 fail([f'{name} is not known to git, git add it before it is released'])
-            fail([f'There is no {name}.ixml or {name}.xslq in {library}'])
+            fail([f'There is no {name} in {library}'])
     else:
         releases = bases
 
@@ -435,7 +440,7 @@ def main():
 
     # The files that this release writes the index entries of, the others keep their entries.
     files = library_files(library, everything)
-    released = set(releases)
+    released = set(releases) | set(others)
     released.update(c for c in files if split_copy(c) and split_copy(c)[0] in released)
     index = os.path.join(library, 'index.xmq')
     old = old_entries(index)
