@@ -445,18 +445,38 @@ def main():
             if p in old:
                 entries.append((p, old[p]))
             continue
-        entries.append((p, new_entry(library, p)))
+        entry = new_entry(library, p)
+        # A file with the same content keeps its entry, also its mtime (a checkout changes it).
+        if p in old and old[p][1] == entry[1]:
+            entry = old[p]
+        entries.append((p, entry))
 
-    out_lines = ['// The library index, made by scripts/release_library.py, see xmq :help list-library.',
-                 f'library(created = {utc(datetime.datetime.now(datetime.timezone.utc).timestamp())})',
+    def index_with(created):
+        lines = ['// The library index, made by scripts/release_library.py, see xmq :help list-library.',
+                 f'library(created = {created})',
                  '{']
-    out_lines += [text for _, (text, _, _) in entries]
-    out_lines.append('}')
-    index_text = '\n'.join(out_lines) + '\n'
+        lines += [text for _, (text, _, _) in entries]
+        lines.append('}')
+        return '\n'.join(lines) + '\n'
+
+    # When nothing changed, the index keeps its creation time and is not written again.
+    old_text = None
+    if os.path.exists(index):
+        with open(index, encoding='utf-8') as f:
+            old_text = f.read()
+    m = re.search(r'^library\(created = ([0-9T:Z-]+)\)', old_text or '', re.M)
+    unchanged = m is not None and index_with(m.group(1)) == old_text
+    if unchanged:
+        index_text = old_text
+    else:
+        index_text = index_with(utc(datetime.datetime.now(datetime.timezone.utc).timestamp()))
 
     write_released(library, files, entries, index_text, out, errors)
     if errors:
         fail(errors)
+    if unchanged:
+        print(f'Nothing changed in {index}, wrote the released files to {os.path.normpath(out)}')
+        return
     with open(index + '.tmp', 'w', encoding='utf-8') as f:
         f.write(index_text)
     os.replace(index + '.tmp', index)

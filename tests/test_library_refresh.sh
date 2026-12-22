@@ -47,6 +47,13 @@ release()
 # The released library, not the grammars that are being developed in library/.
 scripts/release_library.py --export --out="$SRC" library > "$OUTPUT/export.txt" 2>&1 || fail "no export: $(cat "$OUTPUT/export.txt")"
 release > "$OUTPUT/release.txt" 2>&1 || fail "no index: $(cat "$OUTPUT/release.txt")"
+# A release without changes keeps the index as it is, also when it was created, even if a
+# checkout changed the modification times of the files.
+cp "$SRC/index.xmq" "$OUTPUT/index.first"
+sleep 1
+touch "$SRC/data/csv.ixml"
+release > /dev/null 2>&1 || fail "the release without changes failed"
+cmp -s "$SRC/index.xmq" "$OUTPUT/index.first" || fail "a release without changes changed the index"
 
 export HOME="$OUTPUT/home"
 export XMQ_LIBRARY_URL="file://$OUTPUT/server/"
@@ -106,6 +113,7 @@ release > /dev/null 2> "$OUTPUT/comment.err" || fail "a change in a comment was 
 cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1a.ixml" || fail "the comment was not copied to csv_v1a.ixml"
 cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1.ixml" || fail "the comment was not copied to csv_v1.ixml"
 cmp -s "$SRC/data/csv.ixml" "$SERVER/data/csv.ixml" || fail "the comment was not released"
+grep -q "^library(created = $(sed -n 's/^library(created = \(.*\))$/\1/p' "$OUTPUT/index.first"))$" "$SRC/index.xmq" && fail "a release with a change kept the creation time of the index"
 
 # A file changed on the server, more recently than the local one, without a new version is
 # refused. With the new version 1b it is copied to csv_v1b.ixml and csv_v1.ixml.
