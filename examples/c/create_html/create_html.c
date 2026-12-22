@@ -10,37 +10,45 @@
 int main()
 {
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
-
-    XMQStatus status = xmqSetDocType(doc, "html");
-    if (status != XMQ_OK) return 1;
-
     XMQNode *html = NULL;
-    if (xmqAddRootElement(doc, "html", NS_NONE, &html) != XMQ_OK) return 1;
-
     XMQNode *body = NULL;
-    if (xmqAddElementOut(doc, html, "body", NS_PARENT, &body) != XMQ_OK) return 1;
+    XMQOutputSettings *os = NULL;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqSetDocType(doc, "html");
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddRootElement(doc, "html", NS_NONE, &html);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddElementOut(doc, html, "body", NS_PARENT, &body);
+    if (rc != XMQ_OK) goto cleanup;
 
     // XMQ_ATTRS builds a list of attribute name/value pairs.
-    if (xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
-                               XMQ_ATTRS( { "href", "https://libxmq.org" } )) != XMQ_OK) return 1;
+    rc = xmqAddElementWithAttrs(doc, body, "a", NS_PARENT,
+                                XMQ_ATTRS( { "href", "https://libxmq.org" } ));
+    if (rc != XMQ_OK) goto cleanup;
 
-    XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
     xmqSetColorMode(os, XMQ_MONO);
     xmqSetOutputFormat(os, XMQ_CONTENT_HTML);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);
 
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
-    xmqFreeOutputSettings(os);
 
     printf("%s", start);
 
+cleanup:
     free(start);
+    xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

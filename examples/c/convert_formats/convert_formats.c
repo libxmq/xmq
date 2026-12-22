@@ -7,17 +7,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Print the document in a format into a new string that the caller frees. */
+/* Print the document in a format into a new string that the caller frees, NULL if it fails. */
 static char *print(XMQDoc *doc, XMQContentType format, bool compact)
 {
     XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return NULL;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetOutputFormat(os, format);
     xmqSetCompact(os, compact);
     xmqSetupDefaultColors(os);
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
+
+cleanup:
     xmqFreeOutputSettings(os);
     return start;
 }
@@ -26,16 +31,18 @@ int main()
 {
     const char *json = "{ \"id\": 17, \"customer\": \"Anna\", \"items\": "
         "[ { \"name\": \"pen\", \"count\": 2 }, { \"name\": \"ink\", \"count\": 1 } ] }";
-
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
+    XMQStatus rc;
+
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetDocSourceName(doc, "order.json");
 
-    if (xmqParseBufferWithType(doc, json, json + strlen(json), NULL, XMQ_CONTENT_JSON, 0) != XMQ_OK)
+    rc = xmqParseBufferWithType(doc, json, json + strlen(json), NULL, XMQ_CONTENT_JSON, 0);
+    if (rc != XMQ_OK)
     {
         printf("%s", xmqDocError(doc));
-        xmqFreeDoc(doc);
-        return 1;
+        goto cleanup;
     }
 
     struct { const char *title; XMQContentType format; bool compact; } outputs[] = {
@@ -47,10 +54,11 @@ int main()
     for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); i++)
     {
         char *text = print(doc, outputs[i].format, outputs[i].compact);
-        printf("== %s\n%s\n", outputs[i].title, text);
+        printf("== %s\n%s\n", outputs[i].title, text ? text : "");
         free(text);
     }
 
+cleanup:
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

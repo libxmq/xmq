@@ -9,28 +9,35 @@
 int main()
 {
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
-
     XMQNode *greeting = NULL;
-    if (xmqAddRootElement(doc, "greeting", NS_NONE, &greeting) != XMQ_OK) return 1;
-
-    if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT) != XMQ_OK) return 1;
-
     XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddRootElement(doc, "greeting", NS_NONE, &greeting);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetCompact(os, true);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);
 
     // Print into a malloced buffer, start is a null terminated string.
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
-    xmqFreeOutputSettings(os);
 
     printf("%s", start);
 
+cleanup:
     free(start);
+    xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

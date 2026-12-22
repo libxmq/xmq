@@ -10,32 +10,39 @@
 int main()
 {
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
-
     XMQNode *flower = NULL;
-    if (xmqAddRootElement(doc, "flower", NS_HERE("urn:power"), &flower) != XMQ_OK) return 1;
-
-    XMQStatus rc = xmqAddNamespace(doc, flower, NS_HERE("{s}urn:soft"));
-    if (rc != XMQ_OK) return 1;
-
-    if (xmqAddKeyValue(doc, flower, "petals", "many", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
-
     XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"), &flower);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddNamespace(doc, flower, NS_HERE("{s}urn:soft"));
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddKeyValue(doc, flower, "petals", "many", NS_ANCESTOR("urn:soft"));
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
     xmqSetColorMode(os, XMQ_MONO);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);
 
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
-    xmqFreeOutputSettings(os);
 
     printf("%s", start);
 
+cleanup:
     free(start);
+    xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

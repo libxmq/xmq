@@ -11,34 +11,43 @@
 int main()
 {
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
-
     XMQNode *box = NULL;
-    if (xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box) != XMQ_OK) return 1;
+    XMQOutputSettings *os = NULL;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
 
-    if (xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddRootElement(doc, "box", NS_HERE("urn:blue"), &box);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqAddKeyValue(doc, box, "flower", "many", NS_ANCESTOR("urn:soft"));
+    if (rc != XMQ_OK) goto cleanup;
 
     // The second use of urn:soft finds the ns1 prefix declared above.
-    if (xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft")) != XMQ_OK) return 1;
+    rc = xmqAddKeyValue(doc, box, "power", "123", NS_ANCESTOR("urn:soft"));
+    if (rc != XMQ_OK) goto cleanup;
 
-    if (xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar")) != XMQ_OK) return 1;
+    rc = xmqAddKeyValue(doc, box, "soft", "petal", NS_ANCESTOR("urn:bar"));
+    if (rc != XMQ_OK) goto cleanup;
 
-    XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetCompact(os, true);
     xmqSetEscapeNewlines(os, true);
     xmqSetColorMode(os, XMQ_MONO);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);
 
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
-    xmqFreeOutputSettings(os);
 
     printf("%s", start);
 
+cleanup:
     free(start);
+    xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

@@ -18,7 +18,7 @@ int main(void)
 {
     XMQDoc *doc = NULL;
     XMQSelection *titles = NULL;
-    int rc;
+    XMQStatus rc;
 
     rc = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ title=Ulysses } book{ title=Neuromancer }}", &doc);
     if (rc != XMQ_OK)

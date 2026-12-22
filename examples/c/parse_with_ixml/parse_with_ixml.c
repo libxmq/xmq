@@ -17,16 +17,24 @@ int sum_values(XMQDoc *doc, const char *xpath)
     int sum = 0;
     XMQQuery *q = NULL;
     XMQSelection *sel = NULL;
-    if (xmqNewQuery(doc, NULL, &q) == XMQ_OK && xmqSelect(doc, xpath, &sel) == XMQ_OK)
+    XMQNode *node = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewQuery(doc, NULL, &q);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqSelect(doc, xpath, &sel);
+    if (rc != XMQ_OK) goto cleanup;
+
+    while (xmqSelectionNext(sel, &node))
     {
-        XMQNode *node = NULL;
-        while (xmqSelectionNext(sel, &node))
-        {
-            int32_t v = 0;
-            xmqGetIntRel(q, ".", node, &v);
-            sum += v;
-        }
+        int32_t v = 0;
+        rc = xmqGetIntRel(q, ".", node, &v);
+        if (rc != XMQ_OK) goto cleanup;
+        sum += v;
     }
+
+cleanup:
     xmqFreeSelection(sel);
     xmqFreeQuery(q);
     return sum;
@@ -34,42 +42,51 @@ int sum_values(XMQDoc *doc, const char *xpath)
 
 int main()
 {
-    // The grammar: skip an a, then a comma separated list of numbers B.
     XMQDoc *ixml = NULL;
-    if (xmqNewDoc(&ixml) != XMQ_OK) return 1;
+    XMQDoc *decode = NULL;
+    struct timeval start, stop;
+    int sum = 0;
+    XMQStatus rc;
 
-    if (xmqParseBufferWithType(ixml,
-                               "decode = -'a', B++-','. B=[N]+.",
-                               NULL, NULL, XMQ_CONTENT_IXML, 0) != XMQ_OK)
+    // The grammar: skip an a, then a comma separated list of numbers B.
+    rc = xmqNewDoc(&ixml);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqParseBufferWithType(ixml,
+                                "decode = -'a', B++-','. B=[N]+.",
+                                NULL, NULL, XMQ_CONTENT_IXML, 0);
+    if (rc != XMQ_OK)
     {
         printf("Grammar error\n%s", xmqDocError(ixml));
-        return 1;
+        goto cleanup;
     }
 
-    struct timeval start, stop;
     gettimeofday(&start, NULL);
-
-    int sum = 0;
     for (int i = 0; i < ROUNDS; ++i)
     {
-        XMQDoc *decode = NULL;
-        if (xmqNewDoc(&decode) != XMQ_OK) return 1;
+        rc = xmqNewDoc(&decode);
+        if (rc != XMQ_OK) goto cleanup;
 
-        if (xmqParseBufferWithIXML(decode, "a123,2,444", NULL, ixml, 0) != XMQ_OK)
+        rc = xmqParseBufferWithIXML(decode, "a123,2,444", NULL, ixml, 0);
+        if (rc != XMQ_OK)
         {
             printf("Parse error\n%s", xmqDocError(decode));
-            return 1;
+            goto cleanup;
         }
 
         sum = sum_values(decode, "//B");
         xmqFreeDoc(decode);
+        decode = NULL;
     }
     gettimeofday(&stop, NULL);
-    xmqFreeDoc(ixml);
 
     double us = (stop.tv_sec - start.tv_sec) * 1000000.0 + (stop.tv_usec - start.tv_usec);
 
     printf("sum of a123,2,444 is %d\n", sum);
     printf("each ixml parse and sum took %d us\n", (int)(us / ROUNDS));
-    return 0;
+
+cleanup:
+    xmqFreeDoc(decode);
+    xmqFreeDoc(ixml);
+    return rc == XMQ_OK ? 0 : 1;
 }

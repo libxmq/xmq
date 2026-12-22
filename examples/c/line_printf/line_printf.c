@@ -10,18 +10,21 @@
 int main()
 {
     int num_wheels = 36;
-
     XMQLineConfig *lc = NULL;
-    if (xmqNewLineConfig(&lc) != XMQ_OK) return 1;
+    char *line = NULL;
+    XMQStatus rc;
 
-    char *line = xmqLinePrintf(lc,
-                               "car{",
-                               "nw=", "%d", num_wheels,
-                               "model=", "%s %d", "car go ", 3,
-                               "description=", "%s", "howdy\ndowdy",
-                               "more=", "'''%s'''", "===",
-                               "key=", "",
-                               "}");
+    rc = xmqNewLineConfig(&lc);
+    if (rc != XMQ_OK) goto cleanup;
+
+    line = xmqLinePrintf(lc,
+                         "car{",
+                         "nw=", "%d", num_wheels,
+                         "model=", "%s %d", "car go ", 3,
+                         "description=", "%s", "howdy\ndowdy",
+                         "more=", "'''%s'''", "===",
+                         "key=", "",
+                         "}");
     printf("%s\n", line);
     free(line);
 
@@ -34,6 +37,7 @@ int main()
     printf("%s\n", line);
     free(line);
 
+cleanup:
     xmqFreeLineConfig(lc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

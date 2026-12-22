@@ -25,44 +25,50 @@ static void collect(void *user_data, const char *message, bool is_warning)
     m->len += n;
 }
 
-/* Parse an xmq text, exit with the error message if it is not valid xmq. */
-static XMQDoc *parse(const char *text, const char *name)
+/* Parse an xmq text into *doc, print the error message if it is not valid xmq. The doc
+   is set also on an error, the caller frees it. */
+static XMQStatus parse(const char *text, const char *name, XMQDoc **doc)
 {
-    XMQDoc *doc = NULL;
-    if (xmqOf(text, &doc) != XMQ_OK)
+    XMQStatus rc = xmqOf(text, doc);
+    if (rc != XMQ_OK)
     {
-        printf("%s", xmqDocError(doc));
-        exit(1);
+        printf("%s", xmqDocError(*doc));
+        return rc;
     }
-    xmqSetDocSourceName(doc, name);
-    return doc;
+    xmqSetDocSourceName(*doc, name);
+    return XMQ_OK;
 }
 
 int main()
 {
-    XMQDoc *schema = parse(
-        "xs:schema(xmlns:xs = http://www.w3.org/2001/XMLSchema)\n"
-        "{\n"
-        "    xs:element(name = car)\n"
-        "    {\n"
-        "        xs:complexType {\n"
-        "            xs:sequence {\n"
-        "                xs:element(name = model\n"
-        "                           type = xs:string)\n"
-        "                xs:element(name = year\n"
-        "                           type = xs:integer)\n"
-        "            }\n"
-        "        }\n"
-        "    }\n"
-        "}", "car.xsq");
-
+    XMQDoc *schema = NULL;
+    XMQXsd *xsd = NULL;
+    XMQDoc *doc = NULL;
     Messages messages = { NULL, 0 };
     XMQXsdSettings settings = { NULL, NULL, collect, &messages };
-    XMQXsd *xsd = NULL;
-    if (xmqCompileXsd(schema, &settings, &xsd) != XMQ_OK)
+    XMQStatus rc;
+
+    rc = parse("xs:schema(xmlns:xs = http://www.w3.org/2001/XMLSchema)\n"
+               "{\n"
+               "    xs:element(name = car)\n"
+               "    {\n"
+               "        xs:complexType {\n"
+               "            xs:sequence {\n"
+               "                xs:element(name = model\n"
+               "                           type = xs:string)\n"
+               "                xs:element(name = year\n"
+               "                           type = xs:integer)\n"
+               "            }\n"
+               "        }\n"
+               "    }\n"
+               "}", "car.xsq", &schema);
+    if (rc != XMQ_OK) goto cleanup;
+
+    rc = xmqCompileXsd(schema, &settings, &xsd);
+    if (rc != XMQ_OK)
     {
         printf("%s", xmqDocError(schema));
-        return 1;
+        goto cleanup;
     }
 
     const char *cars[][2] = {
@@ -71,10 +77,14 @@ int main()
     };
     for (size_t i = 0; i < sizeof(cars) / sizeof(cars[0]); i++)
     {
-        XMQDoc *doc = parse(cars[i][1], cars[i][0]);
+        rc = parse(cars[i][1], cars[i][0], &doc);
+        if (rc != XMQ_OK) goto cleanup;
         messages.len = 0;
         if (messages.text) messages.text[0] = 0;
-        if (xmqValidate(xsd, doc) == XMQ_OK)
+
+        // An invalid document is a result here, not a failure of the example.
+        XMQStatus valid = xmqValidate(xsd, doc);
+        if (valid == XMQ_OK)
         {
             printf("%s is valid\n", cars[i][0]);
         }
@@ -83,10 +93,13 @@ int main()
             printf("%s is not valid:\n%s", cars[i][0], messages.text ? messages.text : "");
         }
         xmqFreeDoc(doc);
+        doc = NULL;
     }
 
+cleanup:
+    xmqFreeDoc(doc);
     free(messages.text);
     xmqFreeXsd(xsd);
     xmqFreeDoc(schema);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }

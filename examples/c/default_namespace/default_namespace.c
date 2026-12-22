@@ -10,31 +10,39 @@
 int main()
 {
     XMQDoc *doc = NULL;
-    if (xmqNewDoc(&doc) != XMQ_OK) return 1;
+    XMQNode *car = NULL;
+    XMQOutputSettings *os = NULL;
+    char *start = NULL, *stop = NULL;
+    XMQStatus rc;
+
+    rc = xmqNewDoc(&doc);
+    if (rc != XMQ_OK) goto cleanup;
 
     // NS_HERE declares the namespace on this element.
-    XMQNode *car = NULL;
-    if (xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car) != XMQ_OK) return 1;
+    rc = xmqAddRootElement(doc, "car", NS_HERE("urn:cargo"), &car);
+    if (rc != XMQ_OK) goto cleanup;
 
     // NS_PARENT uses the same namespace as the parent element.
-    if (xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT) != XMQ_OK) return 1;
+    rc = xmqAddKeyValue(doc, car, "model", "escargo", NS_PARENT);
+    if (rc != XMQ_OK) goto cleanup;
 
-    if (xmqAddKeyValue(doc, car, "color", "green", NS_PARENT) != XMQ_OK) return 1;
+    rc = xmqAddKeyValue(doc, car, "color", "green", NS_PARENT);
+    if (rc != XMQ_OK) goto cleanup;
 
-    XMQOutputSettings *os = NULL;
-    if (xmqNewOutputSettings(&os) != XMQ_OK) return 1;
+    rc = xmqNewOutputSettings(&os);
+    if (rc != XMQ_OK) goto cleanup;
     xmqSetCompact(os, true);
     xmqSetOutputFormat(os, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(os, XMQ_RENDER_PLAIN);
 
-    char *start, *stop;
     xmqSetupPrintMemory(os, &start, &stop);
     xmqPrint(doc, os);
-    xmqFreeOutputSettings(os);
 
     printf("%s", start);
 
+cleanup:
     free(start);
+    xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
-    return 0;
+    return rc == XMQ_OK ? 0 : 1;
 }
