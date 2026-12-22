@@ -1,8 +1,33 @@
+Xmq now supports xpath 3.1 and xslt 3.0.
 
-Fix bug where certain indentation inside comments caused an assertion.
-Support compilation with filcc.
-Support valgrind test.
-Support compilation to wasm.
-Fix build of xmq with static links to libxml2,libxslt and libz.
-Single line comments should keep the leading slashes except the first two.
+Xmq is now ported to Java and Typescript(wasm), there is also
+a light plain javascript library for highlighting xmq.
 
+You can test the wasm out live here: https://libxmq.org/playground.html
+It runs entirely within your browser.
+
+The libxmq API is stabilizing, there is a C api, a Java api and a Typescript api.
+You can read program examples below C-api, Java-api and TS-api on the website.
+
+Note! The command line syntax had to change because the number of commands has grown significantly.
+
+Previously you wrote: xmq page.html select //img add-root body add-root html to-html > imgs.html
+
+Now add a colon before each command, like this:
+
+xmq page.html :select //img :add-root body :add-root html :to-html > imgs.html
+
+With the new commands, you can do things like:
+
+xmq :ixml:lang/c-hilit src/main/c/xmq.h :xsl:lang/hilit-to-terminal :to-text | less -R
+
+Because xmq now also supports three ixml extensions (not part of the standard yet):
+the not operator, the cost operator and controlled ambiguities,
+which enables xmq to parse C-code and other similar languages.
+
+For a list of cli examples: https://libxmq.org/xmqcli.html
+
+Oh, xmq now also reads and writes yaml files. Not that I like them,
+but because I need to automate work on them. When everyone has
+migrated to xmq as a configuration language, we can drop yaml support
+from yaml. A goal worthy of Othar Tryggvassen.
