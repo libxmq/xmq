@@ -11,7 +11,7 @@ await xmqInit();
 const file = process.argv.length > 2 ? process.argv[2] : "car.xmq";
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 // The implicit root "car" is used if the file has no root element.
@@ -22,10 +22,10 @@ if (xmqParseFile(doc, file, "car", 0) !== XMQ_OK)
     process.exit(1);
 }
 
-// The getters read through a query. A getter gives { status, value }: exactly one node must
-// match, else the status is an error, eg XMQ_ERROR_NOT_FOUND or XMQ_ERROR_DECODING.
+// The getters read through a query. A getter gives { rc, value }: exactly one node must
+// match, else rc is an error, eg XMQ_ERROR_NOT_FOUND or XMQ_ERROR_DECODING.
 const rq = xmqNewQuery(doc, null);
-if (rq.status !== XMQ_OK || rq.query === null) process.exit(1);
+if (rq.rc !== XMQ_OK || rq.query === null) process.exit(1);
 const q = rq.query;
 const model = xmqGetString(q, "/car/model");
 const numWheels = xmqGetInt(q, "/car/num_wheels");

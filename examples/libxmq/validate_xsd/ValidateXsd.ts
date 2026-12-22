@@ -13,7 +13,7 @@ function parse(text: string, name: string): XMQDoc
 {
     const rd = xmqOf(text);
     if (rd.doc === null) process.exit(1);
-    if (rd.status !== XMQ_OK)
+    if (rd.rc !== XMQ_OK)
     {
         process.stdout.write(xmqDocError(rd.doc) ?? "cannot parse " + name + "\n");
         process.exit(1);
@@ -42,7 +42,7 @@ let messages = "";
 const rx = xmqCompileXsd(schema, {
     message_callback: (user_data, message) => { messages += message; },
 });
-if (rx.status !== XMQ_OK || rx.xsd === null)
+if (rx.rc !== XMQ_OK || rx.xsd === null)
 {
     process.stdout.write(xmqDocError(schema) ?? "cannot compile car.xsq\n");
     process.exit(1);

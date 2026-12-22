@@ -91,10 +91,10 @@ class Run
             loader: () => null,
             message_callback: (ud, m) => { this.messages += m; },
         });
-        if (rx.status !== x.XMQ_OK) throw new Error(x.xmqDocError(stylesheet) ?? this.messages);
+        if (rx.rc !== x.XMQ_OK) throw new Error(x.xmqDocError(stylesheet) ?? this.messages);
         this.xslts.push(rx.xslt);
         const rd = x.xmqTransform(rx.xslt, doc);
-        if (rd.status !== x.XMQ_OK) throw new Error(x.xmqDocError(doc) ?? this.messages);
+        if (rd.rc !== x.XMQ_OK) throw new Error(x.xmqDocError(doc) ?? this.messages);
         this.docs.push(rd.doc);
         return rd.doc;
     }

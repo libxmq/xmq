@@ -103,7 +103,7 @@ async function test(kind, x)
 
     // Strings, struct results, error messages.
     let r = x.xmqOf("car { model = Volvo year = 1999 price = 4.5 big = 9007199254740993 }");
-    eq(kind + " xmqOf status", r.status, x.XMQ_OK);
+    eq(kind + " xmqOf status", r.rc, x.XMQ_OK);
     const doc = r.doc;
     eq(kind + " root name", x.xmqGetName(x.xmqGetRootNode(doc)), "car");
     // The getters read through a query (D150).
@@ -118,24 +118,24 @@ async function test(kind, x)
     eq(kind + " xmqGetStringRel", x.xmqGetStringRel(q, "model", x.xmqGetRootNode(doc)).string, "Volvo");
     // A failed getter gives the status, a null value, and the message in the query.
     r = x.xmqGetString(q, "/car/nothing");
-    eq(kind + " xmqGetString not found", r.status, x.XMQ_ERROR_NOT_FOUND);
+    eq(kind + " xmqGetString not found", r.rc, x.XMQ_ERROR_NOT_FOUND);
     eq(kind + " xmqGetString not found value", r.string, null);
     check(kind + " xmqGetString not found message", /Could not find \/car\/nothing/.test(x.xmqQueryError(q)), x.xmqQueryError(q));
     eq(kind + " xmqQueryStatus ignores not found", x.xmqQueryStatus(q), x.XMQ_OK);
-    eq(kind + " xmqGetString too many", x.xmqGetString(q, "/car/*").status, x.XMQ_ERROR_TOO_MANY);
+    eq(kind + " xmqGetString too many", x.xmqGetString(q, "/car/*").rc, x.XMQ_ERROR_TOO_MANY);
     r = x.xmqGetInt(q, "/car/model");
-    eq(kind + " xmqGetInt decoding", r.status, x.XMQ_ERROR_DECODING);
+    eq(kind + " xmqGetInt decoding", r.rc, x.XMQ_ERROR_DECODING);
     eq(kind + " xmqGetInt decoding value", r.int, null);
-    eq(kind + " xmqGetInt range", x.xmqGetInt(q, "/car/big").status, x.XMQ_ERROR_BAD_RANGE);
-    eq(kind + " xmqGetLong xpath", x.xmqGetLong(q, "/car/[").status, x.XMQ_ERROR_XPATH);
+    eq(kind + " xmqGetInt range", x.xmqGetInt(q, "/car/big").rc, x.XMQ_ERROR_BAD_RANGE);
+    eq(kind + " xmqGetLong xpath", x.xmqGetLong(q, "/car/[").rc, x.XMQ_ERROR_XPATH);
     eq(kind + " xmqQueryStatus first error", x.xmqQueryStatus(q), x.XMQ_ERROR_TOO_MANY);
     eq(kind + " the document is untouched", x.xmqDocError(doc), null);
     x.xmqFreeQuery(q);
     r = x.xmqOf("car {");
-    check(kind + " xmqOf error status", r.status !== x.XMQ_OK, r.status);
+    check(kind + " xmqOf error status", r.rc !== x.XMQ_OK, r.rc);
     check(kind + " xmqOf error message", /:1:5: error: body is not closed\ncar \{\n    \^\n$/.test(x.xmqDocError(r.doc)), x.xmqDocError(r.doc));
-    eq(kind + " xmqDocErrno", x.xmqDocErrno(r.doc), r.status);
-    eq(kind + " xmqParseErrorToString", typeof x.xmqParseErrorToString(r.status), "string");
+    eq(kind + " xmqDocErrno", x.xmqDocErrno(r.doc), r.rc);
+    eq(kind + " xmqParseErrorToString", typeof x.xmqParseErrorToString(r.rc), "string");
     x.xmqFreeDoc(r.doc);
 
     // Buffers: a string and the same bytes.
@@ -188,7 +188,7 @@ async function test(kind, x)
 
     // Selections and out values.
     const rsel = x.xmqSelect(p, "/r/*");
-    eq(kind + " xmqSelect status", rsel.status, x.XMQ_OK);
+    eq(kind + " xmqSelect status", rsel.rc, x.XMQ_OK);
     const sel = rsel.selection;
     eq(kind + " xmqSelectionCount", x.xmqSelectionCount(sel), 3);
     eq(kind + " xmqSelectionAt", x.xmqGetName(x.xmqSelectionAt(sel, 2)), "c");
@@ -200,7 +200,7 @@ async function test(kind, x)
     x.xmqFreeSelection(sel);
     x.xmqFreeSelection(sel);
     const rbad = x.xmqSelect(p, "/r/[");
-    eq(kind + " xmqSelect bad status", rbad.status, x.XMQ_ERROR_XPATH);
+    eq(kind + " xmqSelect bad status", rbad.rc, x.XMQ_ERROR_XPATH);
     const bad = rbad.selection;
     eq(kind + " xmqSelectionStatus", x.xmqSelectionStatus(bad), x.XMQ_ERROR_XPATH);
     eq(kind + " xmqSelectionError", typeof x.xmqSelectionError(bad), "string");
@@ -295,11 +295,11 @@ async function test(kind, x)
             message_user_data: "M:",
         };
         const rx = x.xmqCompileXslt(style, settings);
-        eq(kind + " xmqCompileXslt", rx.status, x.XMQ_OK);
+        eq(kind + " xmqCompileXslt", rx.rc, x.XMQ_OK);
         check(kind + " xslt loader", loaded.length === 1 && loaded[0].startsWith("L:") && loaded[0].endsWith("imported.xsl"), loaded);
         x.xmqSetXsltParam(rx.xslt, "p", "it's \"quoted\"", false);
         const tr = x.xmqTransform(rx.xslt, p);
-        eq(kind + " xmqTransform", tr.status, x.XMQ_OK);
+        eq(kind + " xmqTransform", tr.rc, x.XMQ_OK);
         // libxslt gives the message and the newline after it in two calls.
         check(kind + " xsl:message", messages.join("") === "M:helloM:\n", messages);
         const len = { value: -1 };
@@ -311,7 +311,7 @@ async function test(kind, x)
         x.xmqFreeDoc(style);
         const broken = parse(x, `<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template/></xsl:stylesheet>`, x.XMQ_CONTENT_XML);
         const rb = x.xmqCompileXslt(broken, { message_callback: () => { } });
-        eq(kind + " xmqCompileXslt error", rb.status, x.XMQ_ERROR_XSLT_COMPILE);
+        eq(kind + " xmqCompileXslt error", rb.rc, x.XMQ_ERROR_XSLT_COMPILE);
         eq(kind + " xmqCompileXslt error no handle", rb.xslt, null);
         x.xmqFreeDoc(broken);
     }
@@ -334,17 +334,17 @@ async function test(kind, x)
             },
             result_user_data: "R:",
         });
-        eq(kind + " xmqCompileXslt 3.0", rx.status, x.XMQ_OK);
+        eq(kind + " xmqCompileXslt 3.0", rx.rc, x.XMQ_OK);
         eq(kind + " xmqSetXsltOutputDir", x.xmqSetXsltOutputDir(rx.xslt, "https://a.b/out"), x.XMQ_OK);
         const tr = x.xmqTransform(rx.xslt, p);
-        eq(kind + " xmqTransform 3.0", tr.status, x.XMQ_OK);
+        eq(kind + " xmqTransform 3.0", tr.rc, x.XMQ_OK);
         eq(kind + " result callback", got.join(" | "),
            "R:https://a.b/out/a.xml å 60,97,62,195,165,60,47,97,62 | R:https://a.b/out/b/c.txt null 229");
         eq(kind + " result is freed", kept.alive, false);
         eq(kind + " principal result", new TextDecoder().decode(x.xmqSaveXsltResult(rx.xslt, tr.doc, null)), "<main/>");
         x.xmqFreeDoc(tr.doc);
         answer = false;
-        eq(kind + " result callback fails", x.xmqTransform(rx.xslt, p).status, x.XMQ_ERROR_XSLT_TRANSFORM);
+        eq(kind + " result callback fails", x.xmqTransform(rx.xslt, p).rc, x.XMQ_ERROR_XSLT_TRANSFORM);
         x.xmqFreeXslt(rx.xslt);
         x.xmqFreeDoc(style);
     }
@@ -362,7 +362,7 @@ async function test(kind, x)
                                               "xsl:function": { "_name": "g:hi", "_visibility": "public", "xsl:sequence": { "_select": "'two'" } } }),
                           x.XMQ_CONTENT_JSON);
         const rx = x.xmqCompileXslt(style, { packages: [one, two] });
-        eq(kind + " xmqCompileXslt packages", rx.status, x.XMQ_OK);
+        eq(kind + " xmqCompileXslt packages", rx.rc, x.XMQ_OK);
         eq(kind + " packages stay", one.alive && two.alive, true);
         x.xmqFreeDoc(one);
         x.xmqFreeDoc(two);
@@ -378,7 +378,7 @@ async function test(kind, x)
         const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);
         const messages = [];
         const rs = x.xmqCompileXsd(schema, { message_callback: (ud, m, w) => messages.push([ud, w]), message_user_data: 7 });
-        eq(kind + " xmqCompileXsd", rs.status, x.XMQ_OK);
+        eq(kind + " xmqCompileXsd", rs.rc, x.XMQ_OK);
         const good = x.xmqOf("r = 12").doc;
         const wrong = x.xmqOf("r = twelve").doc;
         eq(kind + " xmqValidate valid", x.xmqValidate(rs.xsd, good), x.XMQ_OK);
@@ -415,9 +415,9 @@ async function test(kind, x)
         const ns = parse(x, "a(xmlns:p=urn:p xmlns:q=urn:q){p:b=1 q:c=2}", x.XMQ_CONTENT_XMQ);
         const root = x.xmqGetRootNode(ns);
         const r1 = x.xmqChangePrefix(ns, root, "urn:p", "p", "q");
-        eq(kind + " xmqChangePrefix counter", r1.status + " " + r1.string, x.XMQ_OK + " q1");
+        eq(kind + " xmqChangePrefix counter", r1.rc + " " + r1.string, x.XMQ_OK + " q1");
         const r2 = x.xmqChangePrefix(ns, root, "urn:nope", "p", "q");
-        eq(kind + " xmqChangePrefix not found", r2.status + " " + r2.string, x.XMQ_ERROR_NAMESPACE_NOT_FOUND + " null");
+        eq(kind + " xmqChangePrefix not found", r2.rc + " " + r2.string, x.XMQ_ERROR_NAMESPACE_NOT_FOUND + " null");
         eq(kind + " xmqChangePrefix", print(x, ns, x.XMQ_CONTENT_XMQ, compact), "a(xmlns:q1=urn:p xmlns:q=urn:q){q1:b=1 q:c=2}");
         const file = path.join(dir, "test_002_print_" + kind + ".xml");
         const os = x.xmqNewOutputSettings().settings;

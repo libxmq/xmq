@@ -4,7 +4,7 @@
 //
 //   import { xmqInit, xmqOf, xmqGetRootNode, xmqGetName, xmqFreeDoc } from "libxmq";
 //   await xmqInit();
-//   const { status, doc } = xmqOf("car { model = Volvo }");
+//   const { rc, doc } = xmqOf("car { model = Volvo }");
 //   console.log(xmqGetName(xmqGetRootNode(doc)));
 //   xmqFreeDoc(doc);
 

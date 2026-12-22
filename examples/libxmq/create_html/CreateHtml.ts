@@ -11,17 +11,17 @@ import type { XMQOut } from "libxmq";
 await xmqInit();
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
-const status = xmqSetDocType(doc, "html");
-if (status !== XMQ_OK) process.exit(1);
+const rc = xmqSetDocType(doc, "html");
+if (rc !== XMQ_OK) process.exit(1);
 
 const html = xmqAddRootElement(doc, "html", NS_NONE);
-if (html.status !== XMQ_OK || html.node === null) process.exit(1);
+if (html.rc !== XMQ_OK || html.node === null) process.exit(1);
 
 const body = xmqAddElementOut(doc, html.node, "body", NS_PARENT);
-if (body.status !== XMQ_OK || body.node === null) process.exit(1);
+if (body.rc !== XMQ_OK || body.node === null) process.exit(1);
 
 // XMQ_ATTRS of C becomes an object with an array of name/value pairs.
 if (xmqAddElementWithAttrs(doc, body.node, "a", NS_PARENT,

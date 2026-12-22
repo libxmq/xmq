@@ -143,8 +143,8 @@ function settings(x, io, o, xsd)
 function transform(x, io, o, stylesheet, doc)
 {
     const rx = x.xmqCompileXslt(stylesheet, useFiles ? null : settings(x, io, o, false));
-    putStatus(o, "compile", rx.status);
-    if (rx.status !== x.XMQ_OK)
+    putStatus(o, "compile", rx.rc);
+    if (rx.rc !== x.XMQ_OK)
     {
         putError(x, o, stylesheet);
         return;
@@ -152,8 +152,8 @@ function transform(x, io, o, stylesheet, doc)
     x.xmqSetXsltParam(rx.xslt, "test", "passed_value", false);
     x.xmqSetXsltParam(rx.xslt, "test2", "passed_value2", false);
     const rd = x.xmqTransform(rx.xslt, doc);
-    putStatus(o, "transform", rd.status);
-    if (rd.status !== x.XMQ_OK)
+    putStatus(o, "transform", rd.rc);
+    if (rd.rc !== x.XMQ_OK)
     {
         putError(x, o, doc);
     }
@@ -241,8 +241,8 @@ function caseXsd(x, io, o, f)
         else
         {
             const rs = x.xmqCompileXsd(xsd.doc, useFiles ? null : settings(x, io, o, true));
-            putStatus(o, "compile", rs.status);
-            if (rs.status !== x.XMQ_OK) putError(x, o, xsd.doc);
+            putStatus(o, "compile", rs.rc);
+            if (rs.rc !== x.XMQ_OK) putError(x, o, xsd.doc);
             else
             {
                 putStatus(o, "validate", x.xmqValidate(rs.xsd, xml.doc));

@@ -239,7 +239,7 @@ As the ixml specification says, it is a dynamic error, not "the last one wins".
 Defines like `XMQ_NO_XSLT` leave a part out, and `xmq --features` lists what is
 compiled in.
 
-## D50 2026-11-19 A versioned library
+## D50 2026-11-19 A versioned library (changed by D152)
 
 The library files carry versions, with the commands `list-library`, `describe-library`,
 `refresh-library` and `check-library`.
@@ -433,7 +433,7 @@ CompositionExclusions.txt 15.1.0 from 3rdparty/ucd; NormalizationTest.txt checks
 scripts/generate_xml_xpath31_signatures.py turns function-catalog.xml of w3c/qtspecs into a
 table of sequence type texts, which select3 parses with its own grammar when needed.
 
-## D89 2026-12-07 The external variables of select3 come from --param and --stringparam
+## D89 2026-12-07 The external variables of select3 come from --param and --stringparam (replaced by D154)
 
 As for transform, `--param=NAME=VALUE` binds `$NAME` to an XPath 3.1 expression and
 `--stringparam=NAME=VALUE` to a string; NAME may use a prefix declared on the root element.
@@ -517,7 +517,7 @@ examples/libxmq/browser shows the package in a browser page.
 The yaml output writes every attribute (id and ref of D43 too) as the key `_name: "value"`, the
 reader reads such keys back, and a top level mapping with one key becomes the root element.
 
-## D105 2026-12-11 The C api returns an XMQStatus and gives objects through out-parameters
+## D105 2026-12-11 The C api returns an XMQStatus and gives objects through out-parameters (wasm field changed by D155)
 
 Like sqlite (doc/C_API.md): no XMQReturn* structs, xmqOf(s, &doc), xmqSelect(doc, xpath, &sel),
 the xmqParse* functions return the status too; the allocating ones are XMQ_NODISCARD, the old api
@@ -755,7 +755,7 @@ first use case); `--id-attr=NAME` names another ID attribute.
 Reference is `#` its ID, with the algorithms of `:sign` (PrefixList allowed), else it fails (no signature wrapping).
 Trimmed xml input is not changed: the docs and a hint on failure point to `--trim=none`.
 
-## D148 2026-12-22 The xmqGet* getters return an XMQStatus and need exactly one match
+## D148 2026-12-22 The xmqGet* getters return an XMQStatus and need exactly one match (changed by D150)
 
 `xmqGetString(doc, xpath, &value)` etc (also Int, Long, Double, Node, *Rel); value is written only on XMQ_OK, the
 string is the first child node. New XMQ_ERROR_NOT_FOUND, _TOO_MANY, _DECODING match the Java exceptions; a bad
@@ -792,3 +792,8 @@ copies, index.xmq and build/library, which holds only released files for the upl
 
 :transform s.xslq title=Hi n:=10 menu@=m.xmq, also :xsl:NAME and the XPath 3.1 commands: a string, an XPath expression,
 a document read by xmq (relative to the current directory). Replaces --stringparam= and --param= (D89), which are gone.
+
+## D155 2026-12-22 The wasm result of an out-parameter is { rc, value }
+
+The returned XMQStatus is the field rc (was status), as rc = xmqFoo(...) in the C examples: const { rc, doc } =
+xmqOf(...), xmqGetString(q, xpath).rc. Only the field name of D105 changes.

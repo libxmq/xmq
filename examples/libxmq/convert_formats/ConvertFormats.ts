@@ -12,7 +12,7 @@ await xmqInit();
 const json = '{ "id": 17, "customer": "Anna", "items": [ { "name": "pen", "count": 2 }, { "name": "ink", "count": 1 } ] }';
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 xmqSetDocSourceName(doc, "order.json");
 

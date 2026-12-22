@@ -11,11 +11,11 @@ import type { XMQOut } from "libxmq";
 await xmqInit();
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 const rn = xmqAddRootElement(doc, "flower", NS_HERE("urn:power"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (rn.rc !== XMQ_OK || rn.node === null) process.exit(1);
 const flower = rn.node;
 
 const rc = xmqAddNamespace(doc, flower, NS_HERE("{s}urn:soft"));

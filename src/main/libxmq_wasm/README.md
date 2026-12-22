@@ -16,8 +16,8 @@ import { xmqInit, xmqOf, xmqGetRootNode, xmqGetName, xmqNewQuery, xmqGetString, 
 
 await xmqInit();
 
-const { status, doc } = xmqOf("car { model = Volvo year = 1999 }");
-if (status === XMQ_OK)
+const { rc, doc } = xmqOf("car { model = Volvo year = 1999 }");
+if (rc === XMQ_OK)
 {
     console.log(xmqGetName(xmqGetRootNode(doc)));   // car
     const { query } = xmqNewQuery(doc, null);
@@ -96,7 +96,7 @@ types of C become:
 | `int64_t` | bigint |
 | an enum | its constants with the C names, eg `XMQ_CONTENT_XML` |
 | `XMQDoc *`, `XMQNode *`... | a handle object, `null` for NULL |
-| `XMQStatus f(..., XMQDoc **doc)` | the result `{ status, doc }`: a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `settings`, `callbacks`, `state`, `lc`, `string`); the getters give `{ status, string }`, `{ status, int }`, `{ status, long }` (a bigint) or `{ status, double }`, the value is null unless the status is `XMQ_OK` |
+| `XMQStatus f(..., XMQDoc **doc)` | the result `{ rc, doc }` (rc is the returned status): a last out parameter of a handle or a `char **` becomes a field named after its type (`doc`, `node`, `attr`, `selection`, `xslt`, `xsd`, `settings`, `callbacks`, `state`, `lc`, `string`); the getters give `{ rc, string }`, `{ rc, int }`, `{ rc, long }` (a bigint) or `{ rc, double }`, the value is null unless rc is `XMQ_OK` |
 | `XMQNS` | `NS_NONE`, `NS_PARENT`, `NS_HERE(uri)`, `NS_ANCESTOR(uri)` |
 | `XMQAttrList` | `{ array: [{ name, value }, ...] }` |
 | other `char **`, `size_t *`, `XMQNode **` out parameters | an object `{ value }` that receives the value |
@@ -213,7 +213,7 @@ Transform with xslt and validate with xsd:
 import { xmqCompileXslt, xmqSetXsltParam, xmqTransform, xmqSaveXsltResult, xmqCompileXsd,
          xmqValidate, XMQ_OK } from "libxmq";
 
-const { status, xslt } = xmqCompileXslt(stylesheetDoc, {
+const { rc, xslt } = xmqCompileXslt(stylesheetDoc, {
     // xsl:import, xsl:include, document(), and doc() in XSLT 3.0: a parsed document, or null.
     loader: (user_data, uri) => loadDoc(uri),   // your function
     message_callback: (user_data, message) => console.log(message),

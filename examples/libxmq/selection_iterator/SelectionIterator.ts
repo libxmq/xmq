@@ -14,7 +14,7 @@ const rd = xmqOf("library{ book{ title=Dune } book{} book{ title=Emma } book{ ti
 
 const doc = rd.doc;
 if (doc === null) process.exit(1);
-if (rd.status !== XMQ_OK)
+if (rd.rc !== XMQ_OK)
 {
     console.error(xmqDocError(doc));
     xmqFreeDoc(doc);
@@ -23,7 +23,7 @@ if (rd.status !== XMQ_OK)
 
 const rs = xmqSelect(doc, "//title"); // Evaluated here, the selection stores the result.
 const titles = rs.selection;
-if (rs.status !== XMQ_OK)
+if (rs.rc !== XMQ_OK)
 {
     console.error(xmqSelectionError(titles));
     xmqFreeSelection(titles);

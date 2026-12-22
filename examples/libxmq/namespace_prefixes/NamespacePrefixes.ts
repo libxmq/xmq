@@ -13,11 +13,11 @@ import type { XMQOut } from "libxmq";
 await xmqInit();
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 const rn = xmqAddRootElement(doc, "robot", NS_HERE("{krf}urn:kraftwerk"));
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (rn.rc !== XMQ_OK || rn.node === null) process.exit(1);
 const robot = rn.node;
 
 if (xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT) !== XMQ_OK) process.exit(1);
@@ -25,12 +25,12 @@ if (xmqAddKeyValue(doc, robot, "who", "we are", NS_PARENT) !== XMQ_OK) process.e
 if (xmqAddKeyValue(doc, robot, "the", "robots", NS_PARENT) !== XMQ_OK) process.exit(1);
 
 const car = xmqAddElementOut(doc, robot, "car", NS_HERE("{c}urn:cargo"));
-if (car.status !== XMQ_OK || car.node === null) process.exit(1);
+if (car.rc !== XMQ_OK || car.node === null) process.exit(1);
 
 if (xmqAddKeyValue(doc, car.node, "model", "escargo", NS_PARENT) !== XMQ_OK) process.exit(1);
 
 const box = xmqAddElementOut(doc, robot, "box", NS_NONE);
-if (box.status !== XMQ_OK || box.node === null) process.exit(1);
+if (box.rc !== XMQ_OK || box.node === null) process.exit(1);
 
 if (xmqAddKeyValue(doc, box.node, "color", "blue", NS_PARENT) !== XMQ_OK) process.exit(1);
 

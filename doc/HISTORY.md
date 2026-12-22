@@ -655,3 +655,8 @@ domain to nginx.conf with :ixml:conf/nginx and :xsl:conf/to-nginx, which no long
 
 :transform s.xslq title=Hi rows:=10 menu@=m.xmq replaces --stringparam/--param, also for :xsl:NAME (which took no options
 before) and the XPath 3.1 commands, in C and Java (D154). A file is read by xmq, so it can be xmq or json too.
+
+## 2026-12-22: the wasm result field status is rc
+
+The wasm libxmq gives { rc, doc } and xmqGetString(q, xpath).rc instead of status, like rc = xmqFoo(...) in the C
+examples (D155); the examples, the playground and the wrapper tests are updated.

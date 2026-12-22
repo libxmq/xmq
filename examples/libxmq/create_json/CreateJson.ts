@@ -12,18 +12,18 @@ import type { XMQOut } from "libxmq";
 await xmqInit();
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 const rn = xmqAddRootElement(doc, "request", NS_NONE);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (rn.rc !== XMQ_OK || rn.node === null) process.exit(1);
 const request = rn.node;
 
 // Without S the value 123 would be printed as a json number.
 if (xmqAddKeyValueWithAttrs(doc, request, "id", "123", NS_NONE, { array: [ { name: "S", value: "" } ] }) !== XMQ_OK) process.exit(1);
 
 const names = xmqAddElementWithAttrsOut(doc, request, "names", NS_NONE, { array: [ { name: "A", value: "" } ] });
-if (names.status !== XMQ_OK || names.node === null) process.exit(1);
+if (names.rc !== XMQ_OK || names.node === null) process.exit(1);
 
 if (xmqAddKeyValue(doc, names.node, "_", "samuel", NS_NONE) !== XMQ_OK) process.exit(1);
 

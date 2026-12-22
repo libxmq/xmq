@@ -14,7 +14,7 @@ await xmqInit();
 
 // The grammar: skip an a, then a comma separated list of numbers B.
 let rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const ixml = rd.doc;
 
 if (xmqParseBufferWithType(ixml, "decode = -'a', B++-','. B=[N]+.", null, XMQ_CONTENT_IXML, 0) !== XMQ_OK)
@@ -48,7 +48,7 @@ let sum = 0;
 for (let i = 0; i < ROUNDS; ++i)
 {
     rd = xmqNewDoc();
-    if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+    if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
     const decode = rd.doc;
 
     if (xmqParseBufferWithIXML(decode, "a123,2,444", ixml, 0) !== XMQ_OK)

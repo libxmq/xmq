@@ -23,7 +23,7 @@ const output = document.getElementById("output") as HTMLPreElement;
 function convert(): void
 {
     const rd = xmqNewDoc();
-    if (rd.status !== XMQ_OK || rd.doc === null) return;
+    if (rd.rc !== XMQ_OK || rd.doc === null) return;
     const doc = rd.doc;
     xmqSetDocSourceName(doc, "input");
     if (xmqParseBufferWithType(doc, input.value, null, XMQ_CONTENT_DETECT, 0) !== XMQ_OK)

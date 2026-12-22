@@ -9,11 +9,11 @@ import type { XMQOut } from "libxmq";
 await xmqInit();
 
 const rd = xmqNewDoc();
-if (rd.status !== XMQ_OK || rd.doc === null) process.exit(1);
+if (rd.rc !== XMQ_OK || rd.doc === null) process.exit(1);
 const doc = rd.doc;
 
 const rn = xmqAddRootElement(doc, "greeting", NS_NONE);
-if (rn.status !== XMQ_OK || rn.node === null) process.exit(1);
+if (rn.rc !== XMQ_OK || rn.node === null) process.exit(1);
 const greeting = rn.node;
 
 if (xmqAddKeyValue(doc, greeting, "hello", "world", NS_PARENT) !== XMQ_OK) process.exit(1);

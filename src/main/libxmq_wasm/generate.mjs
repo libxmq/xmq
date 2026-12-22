@@ -13,12 +13,12 @@
 //   start, stop           one buffer parameter: a string (UTF-8) or an Uint8Array
 //   text, len             one string parameter
 //   XMQDoc * etc          a handle, see runtime.ts
-//   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { status, doc } (D105): a trailing
+//   XMQStatus f(..., XMQDoc **doc)  f(...) returns an object { rc, doc } (D105, D155): a trailing
 //                         out-parameter of a handle or a char ** becomes a field of the result,
 //                         named after its type (doc, node, attr, selection, query, xslt, xsd, settings,
-//                         callbacks, state, lc, string); the getters give { status, string },
-//                         { status, int }, { status, long } or { status, double }, null unless
-//                         the status is XMQ_OK (D148)
+//                         callbacks, state, lc, string); the getters give { rc, string },
+//                         { rc, int }, { rc, long } or { rc, double }, null unless
+//                         rc is XMQ_OK (D148)
 //   char **, size_t *, XMQNode **  an XMQOut { value } that receives the value
 //   callback, user_data   a javascript function and any javascript value
 //   int64_t               bigint
@@ -456,7 +456,7 @@ function wrap(f)
             : OWNED[outRet.type]
             ? "owned(" + outRet.type + ", peekPtr(op), " + resultDeps + ")"
             : "borrowed(" + outRet.type + ", peekPtr(op), " + ownerExpr + ")";
-        result = "{ status: r as XMQStatus, " + outRet.field + ": " + value + " }";
+        result = "{ rc: r as XMQStatus, " + outRet.field + ": " + value + " }";
         note(f, "The " + outParam.name + " of C is the " + outRet.field + " of the result.");
     }
     else if (ret === "XMQContentMark")
@@ -628,7 +628,7 @@ out.push("// Results");
 out.push("");
 for (const s of Object.values(OUT_RETURNS).filter((s, i, all) => all.findIndex(o => o.name === s.name) === i))
 {
-    out.push("export interface " + s.name + " { status: XMQStatus; " + s.field + ": " + s.type + " | null; }");
+    out.push("export interface " + s.name + " { rc: XMQStatus; " + s.field + ": " + s.type + " | null; }");
 }
 out.push("");
 
