@@ -139,7 +139,7 @@ public class Query
        @param xpath An xpath, for example: //book
        @param cb The callback function.
        @return The number of nodes matched, also when the callback stopped early (like
-               xmqForeach), 0 for a wrong xpath.
+               xmqSelect), 0 for a wrong xpath.
     */
     public int forEach(String xpath, NodeCallback cb)
     {

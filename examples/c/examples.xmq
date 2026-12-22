@@ -35,7 +35,7 @@ examples {
     }
     example(name = parse_with_ixml) {
         title = 'Parse with ixml'
-        summary = 'Parse text with an ixml grammar, sum the values with xmqForeach and time it.'
+        summary = 'Parse text with an ixml grammar, sum the values with xmqSelect and time it.'
     }
     example(name = line_printf) {
         title = 'Log lines'

@@ -1,7 +1,6 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 
-// Test XMQSelection: xmqSelect, xmqSelectRel, xmqSelectionNext and friends, and
-// xmqForeach which is built on the selection.
+// Test XMQSelection: xmqSelect, xmqSelectRel, xmqSelectionNext and friends.
 
 #include<assert.h>
 #include<stdlib.h>
@@ -103,7 +102,7 @@ void test_relative()
     }
     check(n == 3, "three titles relative to the books");
 
-    // Without a context node a relative path selects nothing, like xmqForeach.
+    // Without a context node a relative path selects nothing.
     XMQSelection *none = NULL;
     check(xmqSelect(doc, "title", &none) == XMQ_OK, "xmqSelect 'title'");
     check(xmqSelectionStatus(none) == XMQ_OK && xmqSelectionCount(none) == 0, "relative path without context node");
@@ -181,25 +180,6 @@ void test_errors()
     xmqFreeDoc(doc);
 }
 
-static XMQProceed stop_at_second(XMQDoc *doc, XMQNode *node, void *user_data)
-{
-    int *n = (int*)user_data;
-    (*n)++;
-    return *n == 2 ? XMQ_STOP : XMQ_CONTINUE;
-}
-
-void test_foreach()
-{
-    XMQDoc *doc = parse(BOOKS);
-    int n = 0;
-    int size = xmqForeach(doc, "//book", stop_at_second, &n);
-    check(size == 3, "foreach returns the number of matches");
-    check(n == 2, "foreach stops when the callback returns XMQ_STOP");
-    check(xmqForeach(doc, "//book", NULL, NULL) == 3, "foreach without callback counts");
-    check(xmqForeach(doc, "//book[", NULL, NULL) == 0, "foreach with a bad xpath");
-    xmqFreeDoc(doc);
-}
-
 int main(int argc, char **argv)
 {
     test_next_in_document_order();
@@ -207,7 +187,6 @@ int main(int argc, char **argv)
     test_relative();
     test_namespace_nodes();
     test_errors();
-    test_foreach();
     if (!all_ok) return 1;
     return 0;
 }

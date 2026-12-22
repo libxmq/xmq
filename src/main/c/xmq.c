@@ -5020,29 +5020,6 @@ char *xmq_comment(int indent, const char *start, const char *stop, XMQQuoteSetti
 
 static XMQSelection *xmq_select_rel(XMQDoc *doc, const char *xpath, XMQNode *relative);
 
-int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data)
-{
-    return xmqForeachRel(doq, xpath, cb, user_data, NULL);
-}
-
-int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative)
-{
-    // Built on the selection, the nodes are taken one at a time and handed to the callback.
-    XMQSelection *sel = xmq_select_rel(doq, xpath, relative);
-    if (!sel) return 0;
-    int size = (int)xmqSelectionCount(sel);
-    if (cb)
-    {
-        XMQNode *node;
-        while (xmqSelectionNext(sel, &node))
-        {
-            if (cb(doq, node, user_data) == XMQ_STOP) break;
-        }
-    }
-    xmqFreeSelection(sel);
-    return size;
-}
-
 struct XMQSelection
 {
     /** The xpath result, it also owns the namespace nodes it contains, so it is kept. NULL when the xpath failed. */

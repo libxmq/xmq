@@ -56,7 +56,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
   part changed. `test_generate_parser.sh` fails if they are stale.
 - `src/main/c/xmq-cli.c` is the command line. It parses argv with the
   generated parser and walks the tree with the public `xmq.h` API
-  (`xmqForeachRel`, `xmqGetName`, `xmqGetStringRel`...). The CLI uses only
+  (`xmqSelectRel`, `xmqGetName`, `xmqGetStringRel`...). The CLI uses only
   the public `xmq.h` API (eg `xmqCompileXsd`, `xmqValidate`); library
   internals reach the dom through `xmq_get_dom` in
   `parts/xmq_internals.h`; there are no implementation accessors in xmq.h.

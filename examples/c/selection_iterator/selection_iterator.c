@@ -1,6 +1,5 @@
-/* Print the book titles with the XMQSelection iterator instead of an
-   xmqForeach callback: the xpath is evaluated once, when the selection
-   is created, and the nodes are then taken one at a time with
+/* Print the book titles with the XMQSelection iterator: the xpath is
+   evaluated once, when the selection is created, and the nodes are then taken one at a time with
    xmqSelectionNext. No code of the caller ever runs inside libxmq, so
    a C++ wrapper can free the selection in a destructor (RAII) and a
    thrown exception cannot leak it.

@@ -3,7 +3,7 @@
 // Iterate over an xpath selection from C++ where the code that handles a node throws.
 // The selection is owned by a RAII wrapper, its destructor frees the selection while the
 // exception unwinds the stack. libxmq (compiled as C) never sees the exception, since no
-// C++ code runs inside libxmq, unlike a callback given to xmqForeach.
+// C++ code runs inside libxmq.
 //
 // Built with -fsanitize=address, so a selection that is not freed is reported as a leak.
 

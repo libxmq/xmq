@@ -178,18 +178,20 @@ xmqFreeDoc(doc);
 Build a document and visit nodes with xpath:
 
 ```js
-import { xmqNewDoc, xmqAddRootElement, xmqAddElementWithAttrsOut, xmqAddKeyValue, xmqForeach,
-         xmqGetName, xmqGetAttr, xmqGetAttrValue, NS_NONE, XMQ_CONTINUE } from "libxmq";
+import { xmqNewDoc, xmqAddRootElement, xmqAddElementWithAttrsOut, xmqAddKeyValue, xmqSelect,
+         xmqSelectionNext, xmqFreeSelection, xmqGetAttr, xmqGetAttrValue, NS_NONE } from "libxmq";
 
 const { doc } = xmqNewDoc();
 const { node: cars } = xmqAddRootElement(doc, "cars", NS_NONE);
 const { node: car } = xmqAddElementWithAttrsOut(doc, cars, "car", NS_NONE, { array: [{ name: "id", value: "1" }] });
 xmqAddKeyValue(doc, car, "model", "Volvo", NS_NONE);
-xmqForeach(doc, "//car", (d, node, prefix) =>
+const { selection } = xmqSelect(doc, "//car");
+const node = { value: null };
+while (xmqSelectionNext(selection, node) && node.value !== null)
 {
-    console.log(prefix + xmqGetAttrValue(xmqGetAttr(node, "id")));   // car 1
-    return XMQ_CONTINUE;
-}, "car ");
+    console.log("car " + xmqGetAttrValue(xmqGetAttr(node.value, "id")));   // car 1
+}
+xmqFreeSelection(selection);
 ```
 
 Run an ixml grammar:

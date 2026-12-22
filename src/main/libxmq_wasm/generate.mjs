@@ -353,15 +353,6 @@ function wrap(f)
             args.push(n + "_p");
             usesAlloc = true;
         }
-        else if (t === "XMQNodeCallback" && next && next.type === "void *")
-        {
-            jsParams.push(n + ": XMQNodeCallback | null", next.name + ": unknown");
-            pre.push("const " + n + "_f = nodeCallback(" + n + ", " + next.name + ", " + params[0].name + ");");
-            args.push(n + "_f", "0");
-            post.unshift("removeFunction(" + n + "_f);");
-            note(f, "The user_data is any javascript value, it is given to the callback.");
-            i++;
-        }
         else if (t === "XMQXsdMessageCallback" && next && next.type === "void *")
         {
             jsParams.push(n + ": XMQXsdMessageCallback | null", next.name + ": unknown");
@@ -576,10 +567,10 @@ out.push("    XMQOut, wasm, freeHandle, ptr, keep, u32, cstr, cstrKept, utf8Leng
 out.push("    freeAll, jstr, jstrFree, peek32, peek64, peekDouble, peekPtr, removeFunction, rethrow,");
 out.push("} from \"./runtime.js\";");
 out.push("import {");
-out.push("    owned, borrowed, deps, keepGlobal, cns, cattrs, cmark, jmark, cwriter, nodeCallback, xsdMessageCallback,");
+out.push("    owned, borrowed, deps, keepGlobal, cns, cattrs, cmark, jmark, cwriter, xsdMessageCallback,");
 out.push("    settingsXslt, settingsXsd, printMemory, printMemoryStop, printed, savedBytes,");
 out.push("    XMQNS, XMQAttrList, XMQContentMark, XMQWriter, XMQXsltSettings, XMQXsdSettings,");
-out.push("    XMQNodeCallback, XMQXsdMessageCallback,");
+out.push("    XMQXsdMessageCallback,");
 out.push("} from \"./marshal.js\";");
 out.push("import {");
 out.push("    " + [...enums.keys()].join(", ") + ",");

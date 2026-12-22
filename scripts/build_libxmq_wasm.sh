@@ -71,7 +71,7 @@ rm -f "$OUT/exports.tmp" "$OUT/declared.txt" "$OUT/defined.txt" "$OUT/not_implem
 # like the native xmq. The functions of xmq.h that read and write files see the emscripten
 # file system: in node xmqInit mounts the host file system into it with NODEFS (D72), in a
 # browser it is an empty in-memory file system. The wrapper passes
-# int64_t as BigInt (WASM_BIGINT) and adds its callbacks (xmqForeach, the writers, the
+# int64_t as BigInt (WASM_BIGINT) and adds its callbacks (the writers, the
 # xslt and xsd loaders and messages) to the function table (ALLOW_TABLE_GROWTH).
 LDFLAGS="-O3 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createLibxmqModule \
  -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB \

@@ -139,7 +139,7 @@ cleanup:
 
 The selection returns nodes (`xmqSelectionNext(titles, &node)`) instead of hiding them
 behind a sqlite style step and column api: the rest of libxmq works on nodes (`xmqGetName`,
-`xmqSelectRel`, `xmqForeachRel`), and sql rows are the end of the line where xmq nodes are
+`xmqSelectRel`, `xmqGetStringRel`), and sql rows are the end of the line where xmq nodes are
 not.
 
 ## Other languages

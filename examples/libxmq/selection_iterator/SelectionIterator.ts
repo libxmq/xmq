@@ -1,7 +1,7 @@
 // libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
-// Print the book titles with the XMQSelection iterator instead of an xmqForeach
-// callback: the xpath is evaluated once, when the selection is created, and the nodes
-// are then taken one at a time with xmqSelectionNext.
+// Print the book titles with the XMQSelection iterator: the xpath is evaluated once,
+// when the selection is created, and the nodes are then taken one at a time with
+// xmqSelectionNext.
 //
 // The document is created and parsed from an xmq buffer in one call with xmqOf.
 import { xmqInit, xmqOf, xmqDocError, xmqSelect, xmqSelectionNext, xmqSelectionError, xmqGetContent, xmqFreeSelection,

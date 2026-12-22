@@ -48,7 +48,7 @@ examples {
     example(name  = parse_with_ixml
             class = ParseWithIxml) {
         title = 'Parse with ixml'
-        summary = 'Parse text with an ixml grammar, sum the values with xmqForeach and time it.'
+        summary = 'Parse text with an ixml grammar, sum the values with xmqSelect and time it.'
     }
     example(name  = selection_iterator
             class = SelectionIterator) {

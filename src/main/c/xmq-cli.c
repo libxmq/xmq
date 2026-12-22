@@ -7742,23 +7742,19 @@ static const char *cli_attr(XMQDoc *doq, XMQNode *n, const char *name)
 
 typedef struct CliNodes { XMQNode **nodes; size_t n, cap; } CliNodes;
 
-static XMQProceed cli_collect(XMQDoc *doq, XMQNode *node, void *user_data)
-{
-    CliNodes *l = (CliNodes*)user_data;
-    if (l->n == l->cap)
-    {
-        l->cap = l->cap ? l->cap * 2 : 16;
-        l->nodes = (XMQNode**)realloc(l->nodes, l->cap * sizeof(XMQNode*));
-    }
-    l->nodes[l->n++] = node;
-    return XMQ_CONTINUE;
-}
-
 // The child elements of n in document order.
 static CliNodes cli_children(XMQDoc *doq, XMQNode *n)
 {
     CliNodes l = { NULL, 0, 0 };
-    xmqForeachRel(doq, "*", cli_collect, &l, n);
+    XMQSelection *sel = NULL;
+    if (xmqSelectRel(doq, "*", n, &sel) == XMQ_OK)
+    {
+        l.cap = xmqSelectionCount(sel);
+        if (l.cap) l.nodes = (XMQNode**)malloc(l.cap * sizeof(XMQNode*));
+        XMQNode *node;
+        while (xmqSelectionNext(sel, &node)) l.nodes[l.n++] = node;
+    }
+    xmqFreeSelection(sel);
     return l;
 }
 

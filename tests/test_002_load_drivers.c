@@ -5,20 +5,16 @@
 
 char *test = __FILE__;
 
-XMQProceed add_field(XMQDoc *doc, XMQNode *field, void *user_data)
+void add_field(XMQQuery *q, XMQNode *field)
 {
-    XMQQuery *q = (XMQQuery*)user_data;
     const char *name = NULL;
     if (xmqGetStringRel(q, "name", field, &name) != XMQ_OK) exit(1);
 
     printf("add %s %s\n", xmqGetName(field), name);
-
-    return XMQ_CONTINUE;
 }
 
-XMQProceed add_driver(XMQDoc *doc, XMQNode *driver, void *user_data)
+void add_driver(XMQDoc *doc, XMQQuery *q, XMQNode *driver)
 {
-    XMQQuery *q = (XMQQuery*)user_data;
     const char *name = NULL;
     int32_t trigger = 0;
     if (xmqGetStringRel(q, "name", driver, &name) != XMQ_OK) exit(1);
@@ -36,8 +32,11 @@ XMQProceed add_driver(XMQDoc *doc, XMQNode *driver, void *user_data)
         exit(1);
     }
 
-    xmqForeachRel(doc, "field", add_field, q, driver);
-    return XMQ_CONTINUE;
+    XMQSelection *fields = NULL;
+    if (xmqSelectRel(doc, "field", driver, &fields) != XMQ_OK) exit(1);
+    XMQNode *field;
+    while (xmqSelectionNext(fields, &field)) add_field(q, field);
+    xmqFreeSelection(fields);
 }
 
 int main(int argc, char **argv)
@@ -52,7 +51,11 @@ int main(int argc, char **argv)
 
     XMQQuery *q = NULL;
     if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
-    xmqForeach(doc, "/config/driver", add_driver, q);
+    XMQSelection *drivers = NULL;
+    if (xmqSelect(doc, "/config/driver", &drivers) != XMQ_OK) return 1;
+    XMQNode *driver;
+    while (xmqSelectionNext(drivers, &driver)) add_driver(doc, q, driver);
+    xmqFreeSelection(drivers);
 
     xmqFreeQuery(q);
     xmqFreeDoc(doc);

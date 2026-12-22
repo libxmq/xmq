@@ -621,3 +621,8 @@ through a required last parameter (D149), also in wasm.
 
 A string should join the text children of an element like Java, which allocates; the query keeps the joined
 strings, the last message and the first error, so the caller frees only the query and the document is never changed (D150).
+
+## 2026-12-22: xmqForeach is removed
+
+A callback runs caller code inside libxmq, so a C++ exception leaks; xmqForeach, xmqForeachRel, XMQNodeCallback and
+XMQProceed are gone, use xmqSelect and xmqSelectionNext (D150), also in wasm.

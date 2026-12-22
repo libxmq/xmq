@@ -9,8 +9,8 @@ import {
     peekPtr, poke32, addFunction, removeFunction, catchCallback, streamDecoder,
 } from "./runtime.js";
 import {
-    XMQDoc, XMQNode, XMQOutputSettings, NamespaceAction, XMQProceed,
-    XMQ_NS_NONE, XMQ_NS_PARENT, XMQ_NS_HERE, XMQ_NS_ANCESTOR, XMQ_CONTINUE, XMQ_STOP,
+    XMQDoc, XMQNode, XMQOutputSettings, NamespaceAction,
+    XMQ_NS_NONE, XMQ_NS_PARENT, XMQ_NS_HERE, XMQ_NS_ANCESTOR,
 } from "./types.js";
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -283,33 +283,6 @@ export function savedBytes(r: number, lenCell: number): Uint8Array | null
     const bytes = jbytes(r, r + peekPtr(lenCell));
     wasm()._free(r);
     return bytes;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////
-// Node callbacks
-
-/** The function type which is called by foreach functions, returns XMQ_CONTINUE or XMQ_STOP. */
-export type XMQNodeCallback = (doc: XMQDoc, node: XMQNode, user_data: unknown) => XMQProceed | void;
-
-/** A table entry for the callback of xmqForeach, removed after the call. @internal */
-export function nodeCallback(cb: XMQNodeCallback | null, user_data: unknown, doc: XMQDoc | null): number
-{
-    if (cb === null || cb === undefined) return 0;
-    if (typeof cb !== "function") throw new TypeError("libxmq: the callback is not a function");
-    return addFunction((_doc: number, node: number, _ud: number) =>
-    {
-        try
-        {
-            const n = borrowed<XMQNode>(XMQNode, node, doc) as XMQNode;
-            const r = cb(doc as XMQDoc, n, user_data);
-            return r === undefined ? XMQ_CONTINUE : r;
-        }
-        catch (e)
-        {
-            catchCallback(e);
-            return XMQ_STOP;
-        }
-    }, "iiii");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////

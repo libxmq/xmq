@@ -206,16 +206,6 @@ async function test(kind, x)
     eq(kind + " xmqSelectionError", typeof x.xmqSelectionError(bad), "string");
     x.xmqFreeSelection(bad);
 
-    // Callbacks: user data, stopping, an exception is thrown again after C returns.
-    const visited = [];
-    eq(kind + " xmqForeach count", x.xmqForeach(p, "//*", (d, n, ud) => { visited.push(ud + x.xmqGetName(n)); }, "-"), 4);
-    eq(kind + " xmqForeach visits", visited.join(" "), "-r -a -b -c");
-    let calls = 0;
-    x.xmqForeach(p, "//*", () => { calls++; return x.XMQ_STOP; }, null);
-    eq(kind + " xmqForeach stop", calls, 1);
-    throws(kind + " xmqForeach exception", () => x.xmqForeach(p, "//*", () => { throw new Error("from the callback"); }, null), /from the callback/);
-    eq(kind + " xmqForeachRel", x.xmqForeachRel(p, "*", null, null, r0), 3);
-    eq(kind + " still works after the exception", getString(x, p, "/r/a/@x"), "1");
 
     // Writers: the text comes in chunks. Only the xmq printer uses the writer, the xml, html
     // and json printers write only to memory (doc/TODO.md).
