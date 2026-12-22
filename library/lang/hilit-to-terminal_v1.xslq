@@ -81,16 +81,16 @@ xsl:stylesheet(version   = 1.0
         xsl:choose {
             xsl:when(test = 'not(parent::*)') { '0' }
             xsl:when(test = "$n = 'error'") { '4;31' }
-            xsl:when(test = "$n = 'comment' or $n = 'doc'") { '2;3' }
-            xsl:when(test = "$n = 'doctag'") { '1;2;3' }
+            xsl:when(test = "$n = 'comment' or $n = 'doc'") { '3;36' }
+            xsl:when(test = "$n = 'doctag'") { '1;3;36' }
             xsl:when(test = "$n = 'string' or $n = 'char' or $n = 'value'") { '32' }
             xsl:when(test = "$n = 'escape' or $n = 'annotation' or $n = 'entity'") { '35' }
             xsl:when(test = "$n = 'number'") { '31' }
             xsl:when(test = "$n = 'constant' or $n = 'macro' or $n = 'attr' or $n = 'ns'") { '35' }
             xsl:when(test = "$n = 'keyword'") { '1;33' }
             xsl:when(test = "$n = 'tag'") { '33' }
-            xsl:when(test = "$n = 'primitive' or $n = 'key'") { '34' }
-            xsl:when(test = "$n = 'type' or $n = 'attrvalue' or $n = 'nsdecl'") { '36' }
+            xsl:when(test = "$n = 'primitive' or $n = 'type' or $n = 'key'") { '34' }
+            xsl:when(test = "$n = 'attrvalue' or $n = 'nsdecl'") { '36' }
             xsl:when(test = "$n = 'function'") { '1' }
             xsl:when(test = "$n = 'directive' or $n = 'nsxsl'") { '1;35' }
             xsl:otherwise { '0' }

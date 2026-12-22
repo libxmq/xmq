@@ -19,10 +19,13 @@
 // other document the code elements are highlighted (eg the code blocks of markdown, with
 // the tokens put there by :parse --select) and the rest is copied. The style of the
 // classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-// transform file eg --stringparam=page=yes:
-//   page=yes  a whole web page with the colors, light or dark as the browser prefers
+// transform file eg --stringparam=page=no:
+//   page=auto a parsed source becomes a whole web page with the colors, light or dark as
+//             the browser prefers, any other document is highlighted in place (the default)
+//   page=yes  always a whole web page
+//   page=no   never, the colors come from the css of the page (eg site.css)
 //   title     the title of the page, default Source
-//   The html output adds a doctype, :select /pre or :select /* drops it.
+//   The html output adds a doctype, with page=no :select /pre or :select /* drops it.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform
                xmlns:xmq = https://libxmq.org/ns
@@ -33,7 +36,7 @@ xsl:stylesheet(version   = 1.0
                encoding       = utf-8
                indent         = no)
 
-    xsl:param(name = page) = no
+    xsl:param(name = page) = auto
     xsl:param(name = title) = Source
 
     // The token names, with a space before and after each.
@@ -46,7 +49,7 @@ xsl:stylesheet(version   = 1.0
     xsl:template(match = '/')
     {
         xsl:choose {
-            xsl:when(test = "$page = 'yes'")
+            xsl:when(test = "$page = 'yes' or ($page = 'auto' and $source)")
             {
                 html {
                     head {
@@ -59,9 +62,9 @@ xsl:stylesheet(version   = 1.0
                             xsl:value-of(select = $title)
                         }
                         style = ':root {
-                                   --bg: #fffcf2; --fg: #073642; --orange: #a8390c; --blue: #1a64a0; --green: #4a6600;
-                                   --violet: #5a4eae; --cyan: #0f6e66; --grey: #596a6e; --magenta: #a8215f;
-                                   --red: #b81d1b; --brown: #7d5100;
+                                   --bg: #fffcf2; --fg: #073642; --orange: #c2410c; --blue: #0b5fd6; --green: #3a7d00;
+                                   --violet: #7b3fe4; --cyan: #00808b; --grey: #596a6e; --magenta: #c2185b;
+                                   --red: #d11a1a; --brown: #a15c00;
                                  }
                                  @media (prefers-color-scheme: dark) {
                                    :root {
@@ -72,15 +75,15 @@ xsl:stylesheet(version   = 1.0
                                  }
                                  html, body { background-color: var(--bg); color: var(--fg); margin: 0; padding: 1em; min-height: 100vh; font-size: 16px; }
                                  pre { margin: 0; }
-                                 code .comment, code .doc { color: var(--grey); font-style: italic; }
-                                 code .doctag { color: var(--grey); font-style: italic; font-weight: bold; }
+                                 code .comment, code .doc { color: var(--cyan); font-style: italic; font-weight: 600; }
+                                 code .doctag { color: var(--cyan); font-style: italic; font-weight: bold; }
                                  code .string, code .char { color: var(--green); }
                                  code .escape { color: var(--magenta); }
                                  code .number { color: var(--red); }
                                  code .constant, code .macro { color: var(--violet); }
                                  code .keyword { color: var(--orange); font-weight: bold; }
                                  code .primitive { color: var(--blue); }
-                                 code .type { color: var(--cyan); }
+                                 code .type { color: var(--blue); }
                                  code .function { color: var(--brown); }
                                  code .annotation { color: var(--magenta); }
                                  code .directive { color: var(--magenta); font-weight: bold; }

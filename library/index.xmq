@@ -1,5 +1,5 @@
 // The library index, made by scripts/release_library.py, see xmq :help list-library.
-library(created = 2026-12-22T15:51:09Z)
+library(created = 2026-12-22T16:31:16Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -1500,9 +1500,9 @@ library(created = 2026-12-22T15:51:09Z)
                           xmq :ixml:lang/c foo.i           (uses this cleanup automatically)
                           xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/hilit-to-terminal.xslq
-         size        = 4025
-         sha256      = 49042d63a0019b8302db0007a2b5097c7c2f7671a0919e7532ed32d26f4e7d6e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4027
+         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1519,9 +1519,9 @@ library(created = 2026-12-22T15:51:09Z)
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1.xslq
-         size        = 4025
-         sha256      = 49042d63a0019b8302db0007a2b5097c7c2f7671a0919e7532ed32d26f4e7d6e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4027
+         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1538,9 +1538,9 @@ library(created = 2026-12-22T15:51:09Z)
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1a.xslq
-         size        = 4025
-         sha256      = 49042d63a0019b8302db0007a2b5097c7c2f7671a0919e7532ed32d26f4e7d6e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4027
+         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1558,8 +1558,8 @@ library(created = 2026-12-22T15:51:09Z)
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex.xslq
          size        = 6950
-         sha256      = 923ad24b3e60fb4d4fc7d7af4d486f9fd28e72d808d3427b144a6a68ab9c6e49
-         mtime       = 2026-12-22T15:22:29Z
+         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1575,8 +1575,8 @@ library(created = 2026-12-22T15:51:09Z)
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1.xslq
          size        = 6950
-         sha256      = 923ad24b3e60fb4d4fc7d7af4d486f9fd28e72d808d3427b144a6a68ab9c6e49
-         mtime       = 2026-12-22T15:22:29Z
+         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1592,8 +1592,8 @@ library(created = 2026-12-22T15:51:09Z)
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1a.xslq
          size        = 6950
-         sha256      = 923ad24b3e60fb4d4fc7d7af4d486f9fd28e72d808d3427b144a6a68ab9c6e49
-         mtime       = 2026-12-22T15:22:29Z
+         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
+         mtime       = 2026-12-22T16:13:12Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1608,9 +1608,9 @@ library(created = 2026-12-22T15:51:09Z)
                         parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-web.xslq
-         size        = 8479
-         sha256      = 26e9e9dac9a3496343f6221ee6cc314932fbfd1c57844fe60325691405be6aee
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8756
+         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
+         mtime       = 2026-12-22T16:12:45Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1634,14 +1634,17 @@ library(created = 2026-12-22T15:51:09Z)
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
                           classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=yes:
-                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                          transform file eg --stringparam=page=no:
+                            page=auto a parsed source becomes a whole web page with the colors, light or dark as
+                                      the browser prefers, any other document is highlighted in place (the default)
+                            page=yes  always a whole web page
+                            page=no   never, the colors come from the css of the page (eg site.css)
                             title     the title of the page, default Source
-                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+                            The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1.xslq
-         size        = 8479
-         sha256      = 26e9e9dac9a3496343f6221ee6cc314932fbfd1c57844fe60325691405be6aee
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8756
+         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
+         mtime       = 2026-12-22T16:12:45Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1665,14 +1668,17 @@ library(created = 2026-12-22T15:51:09Z)
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
                           classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=yes:
-                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                          transform file eg --stringparam=page=no:
+                            page=auto a parsed source becomes a whole web page with the colors, light or dark as
+                                      the browser prefers, any other document is highlighted in place (the default)
+                            page=yes  always a whole web page
+                            page=no   never, the colors come from the css of the page (eg site.css)
                             title     the title of the page, default Source
-                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+                            The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1a.xslq
-         size        = 8479
-         sha256      = 26e9e9dac9a3496343f6221ee6cc314932fbfd1c57844fe60325691405be6aee
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8756
+         sha256      = d88af19b2a5302ba8c5a47506c6e6a43152edf877c8d4ba2dadeb24167ed59c7
+         mtime       = 2026-12-22T16:12:45Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1696,10 +1702,13 @@ library(created = 2026-12-22T15:51:09Z)
                           other document the code elements are highlighted (eg the code blocks of markdown, with
                           the tokens put there by :parse --select) and the rest is copied. The style of the
                           classes is in web/resources/site.css (code .keyword) of libxmq. The parameters, with a
-                          transform file eg --stringparam=page=yes:
-                            page=yes  a whole web page with the colors, light or dark as the browser prefers
+                          transform file eg --stringparam=page=no:
+                            page=auto a parsed source becomes a whole web page with the colors, light or dark as
+                                      the browser prefers, any other document is highlighted in place (the default)
+                            page=yes  always a whole web page
+                            page=no   never, the colors come from the css of the page (eg site.css)
                             title     the title of the page, default Source
-                            The html output adds a doctype, :select /pre or :select /* drops it.''')
+                            The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/ixml-hilit.ixml
          size        = 4557
          sha256      = f9f99010931fa6b051ff5785dea7158e93d78c270f6509fd8afc08bb6d3a6f4b
