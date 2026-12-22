@@ -1,0 +1,41 @@
+nginx {
+    //  Two sites served from one nginx.
+    worker_processes = 2
+    events {
+        worker_connections = 1024
+    }
+    http {
+        include = mime.types
+        server {
+            listen      = 80
+            server_name = 'one.example.com www.one.example.com'
+            location(args = /)
+            {
+                root = /var/www/one.example.com
+            }
+        }
+    }
+}
+# Two sites served from one nginx.
+worker_processes 2;
+events {
+    worker_connections 1024;
+}
+http {
+    include mime.types;
+    server {
+        listen 80;
+        server_name one.example.com www.one.example.com;
+        location / {
+            root /var/www/one.example.com;
+        }
+    }
+    server {
+        listen 80;
+        server_name two.example.com;
+        location / {
+            root /var/www/two.example.com;
+        }
+    }
+}
+two.example.com is already there.

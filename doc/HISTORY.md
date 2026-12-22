@@ -645,3 +645,8 @@ index.xmq and puts the released files in build/library to upload (D153).
 
 Comments are cyan and heavier, types blue, and the light colors brighter (hilit-to-web/-tex/-terminal, site.css). A
 parsed source becomes a whole page by default (page=auto), so :xsl:lang/hilit-to-web follows the browser's dark mode.
+
+## 2026-12-22: the release text and an nginx command line example
+
+make deploy keeps a RELEASE written for the release as the text of the github release. examples/cli/nginx_add_domain adds a
+domain to nginx.conf with :ixml:conf/nginx and :xsl:conf/to-nginx, which no longer adds a space to each comment.

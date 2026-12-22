@@ -1,0 +1,43 @@
+// libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
+// Add a server block for a new domain to the http block of an nginx configuration,
+// parsed with :ixml:conf/nginx.
+//   xmq :ixml:conf/nginx nginx.conf :transform --stringparam=domain=two.example.com add-domain.xslq
+//       :xsl:conf/to-nginx :to-text
+
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    // The new domain, and the directory below which its files are.
+    xsl:param(name = domain)
+    xsl:param(name = root) = '/var/www/'
+    // Copy everything as it is.
+    xsl:template(match = '@*|node()')
+    {
+        xsl:copy {
+            xsl:apply-templates(select = '@*|node()')
+        }
+    }
+    // Append the new server to http, unless the domain is already one of the names of a server
+    // (server_name can list several names separated by spaces).
+    xsl:template(match = http)
+    {
+        xsl:copy {
+            xsl:apply-templates(select = '@*|node()')
+            xsl:if(test = "not(server[contains(concat(' ', normalize-space(server_name), ' '), concat(' ', $domain, ' '))])")
+            {
+                server {
+                    listen = 80
+                    server_name {
+                        xsl:value-of(select = $domain)
+                    }
+                    location(args = /)
+                    {
+                        root {
+                            xsl:value-of(select = 'concat($root, $domain)')
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

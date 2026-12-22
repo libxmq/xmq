@@ -1,7 +1,8 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Build the C examples in examples/c against a built libxmq.so, the Java examples in
+# Build the C examples in examples/c against a built libxmq.so, run the command line examples
+# in examples/cli with the built xmq, the Java examples in
 # examples/java against the built jar, the examples of the wasm libxmq in examples/libxmq
 # against the built package and the TypeScript examples in examples/typescript against the
 # built libxmq-lite, run them and compare their output with tests/examples/<name>.expected.
@@ -86,6 +87,22 @@ do
         FAILED=1
     else
         check "$name" C "$OUT/$name.c.output"
+    fi
+done
+
+# The command line examples in examples/cli run the xmq of LIBDIR with the library of the source tree.
+cp -r examples/cli "$OUT/cli"
+for d in "$OUT"/cli/*/
+do
+    name=$(basename "$d")
+    (cd "$d" && XMQ_LIBRARY="$ROOT/library" make -s run XMQ="$LIBDIR/xmq") > "$OUT/$name.cli.output" 2>&1
+    if [ "$?" != "0" ]
+    then
+        echo "ERROR: command line example $name failed to run"
+        cat "$OUT/$name.cli.output"
+        FAILED=1
+    else
+        check "$name" Cli "$OUT/$name.cli.output"
     fi
 done
 
