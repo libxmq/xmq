@@ -1,0 +1,26 @@
+// libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
+// The list of the command line examples (examples/cli/examples.xmq) on the command line page,
+// it replaces the entity CLI_EXAMPLES of web/xmqcli.htmq.
+
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = xml)
+    xsl:template(match = /examples)
+    {
+        p(class = examples)
+        {
+            a(class = label
+              href  = 'https://github.com/libxmq/xmq/tree/master/examples/cli') = 'Examples:'
+            xsl:for-each(select = example)
+            {
+                a(href  = 'examples/cli/{@name}/{@name}.sh.html'
+                  title = '{summary}') {
+                    xsl:value-of(select = '@name')
+                    '.sh'
+                }
+                xsl:text = ' '
+            }
+        }
+    }
+}

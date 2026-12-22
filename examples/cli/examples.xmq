@@ -1,0 +1,8 @@
+// The command line examples, listed on the command line page (xmqcli.html) by
+// web/resources/genexamples.xslq. Each example is a directory with name.sh and a Makefile.
+examples {
+    example(name = nginx_add_domain) {
+        title = 'Add a domain to nginx.conf'
+        summary = 'Parse nginx.conf with ixml:conf/nginx, add a server block with an xslq transform and write it back with xsl:conf/to-nginx.'
+    }
+}

@@ -135,8 +135,11 @@ $XMQ web/index.htmq \
 
 # The command line page, the xmq cookbook. The shell code of the cookbook is highlighted: its
 # text is parsed with lang/bash-hilit and the tokens become spans (lang/hilit-to-web).
+# The list of the command line examples at the top comes from examples/cli/examples.xmq.
+$XMQ examples/cli/examples.xmq :transform web/resources/genexamples.xslq :to-xml > build/cli_examples.xml
 $XMQ web/xmqcli.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
+     :replace-entity CLI_EXAMPLES --with-file=build/cli_examples.xml \
      :parse --ixml=library/lang/bash-hilit.ixml --select="//code[@class='language-bash']" \
             --replace-content --unwrap --on-error=keep \
      :transform library/lang/hilit-to-web.xslq \
@@ -302,6 +305,27 @@ do
     $XMQ library/lang/typescript-hilit.ixml "$d$class.ts" \
          :transform --stringparam=page=yes --stringparam=title="$class.ts" library/lang/hilit-to-web.xslq \
          :to-html > "$out/$class.ts.html"
+done
+
+# The command line examples, linked from the command line page: the script rendered with
+# ixml:lang/bash-hilit and the transforms with ixml:lang/xmq-hilit.
+for d in examples/cli/*/
+do
+    name=$(basename "$d")
+    out="build/web/examples/cli/$name"
+    mkdir -p "$out"
+    find "$d" -maxdepth 1 -type f -exec cp {} "$out" \;
+    mv "$out/Makefile" "$out/Makefile.txt"
+    $XMQ library/lang/bash-hilit.ixml "$d$name.sh" \
+         :transform --stringparam=page=yes --stringparam=title="$name.sh" library/lang/hilit-to-web.xslq \
+         :to-html > "$out/$name.sh.html"
+    for x in "$d"*.xslq
+    do
+        [ -f "$x" ] || continue
+        $XMQ library/lang/xmq-hilit.ixml "$x" \
+             :transform --stringparam=page=yes --stringparam=title="$(basename "$x")" library/lang/hilit-to-web.xslq \
+             :to-html > "$out/$(basename "$x").html"
+    done
 done
 
 # The C api page for xmq.h, made from xmq.h parsed with ixml:lang/c.

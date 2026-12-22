@@ -34,6 +34,8 @@ html(lang = en)
             {
                 div(class = wrap)
                 {
+                    // The command line examples, from examples/cli/examples.xmq.
+                    &CLI_EXAMPLES;
                     div(class = foldtools)
                     {
                         button(type    = button

@@ -5,7 +5,7 @@ XMQ_ROOT ?= ../../..
 XMQ ?= $(XMQ_ROOT)/build/xmq
 
 run:
-	./add_domain.sh $(XMQ)
+	./nginx_add_domain.sh $(XMQ)
 
 clean:
 

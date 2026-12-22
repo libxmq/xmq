@@ -8,7 +8,7 @@
 # and :xsl:conf/to-nginx writes the tree as nginx configuration again. Comments and
 # directives are kept, blank lines are not.
 #
-# Usage: ./add_domain.sh [xmq]
+# Usage: ./nginx_add_domain.sh [xmq]
 
 XMQ=${1:-xmq}
 
