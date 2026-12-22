@@ -738,3 +738,6 @@ code .attr, code .ns { color: var(--t-ak); }
 code .attrvalue, code .nsdecl { color: var(--t-akv); }
 code .entity, code .nsxsl { color: var(--t-e); }
 code .error      { text-decoration: underline wavy var(--t-uw); text-decoration-skip-ink: none; }
+
+/* The links below the rendered file in a fold of the examples page. */
+.foldlinks { font-size: 0.9rem; margin: 0 0 1rem; }

@@ -35,27 +35,335 @@ html(lang = en)
                 div(class = wrap)
                 {
                     h2 = 'What does xmq look like?'
-                    ul(class = chips)
+                    div(class = foldtools)
                     {
-                        li { a(href = resources/index.htmq_xmq.html) = 'the front page as htmq' }
-                        li { a(href = resources/pom.xml_xmq.html) = 'maven pom' }
-                        li { a(href = resources/rss.xml_xmq.html) = 'rss feed' }
-                        li { a(href = resources/diagonal.svg_xmq.html) = svg }
-                        li { a(href = resources/ibmpcjr_cart.xml_xmq.html) = 'mame cart driver' }
-                        li { a(href = resources/android_layout_main.xml_xmq.html) = 'android layout' }
-                        li { a(href = resources/jabber.xml_xmq.html) = jabber }
-                        li { a(href = resources/docx_example.xml_xmq.html) = docx }
-                        li { a(href = resources/odt_example.xml_xmq.html) = odt }
-                        li { a(href = resources/instances.json_xmq.html) = json }
-                        li { a(href = resources/xsd_example.xsd_xmq.html) = 'xsd schema' }
-                        li { a(href = resources/todos.xslt_xmq.html) = 'xslt transform' }
-                        li { a(href = resources/soap_response.xml_xmq.html) = 'soap response' }
-                        li { a(href = resources/java_pojo.xml_xmq.html) = 'java pojo jackson' }
-                        li { a(href = resources/saml_idp_metadata.xml_xmq.html) = 'saml idp metadata' }
-                        li { a(href = resources/saml_authn_response.xml_xmq.html) = 'saml authn response' }
-                        li { a(href = resources/SEQLXML26.xml_xmq.html) = 'WIPO ST.26 sequence listing' }
-                        li { a(href = resources/thresholds.xml_xmq.html) = 'imagemagick thresholds' }
-                        li { a(href = resources/crazy.xml_xmq.html) = 'heartbeat cluster config' }
+                        button(type    = button
+                               onclick = "siteFoldAll('examples', true);") = 'Open all'
+                        button(type    = button
+                               onclick = "siteFoldAll('examples', false);") = 'Close all'
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'the front page as htmq'
+                            span(class = teaser) = 'index.htmq: The html of the front page of this site, written as htmq.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_index_htmq;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/index.htmq_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/index.htmq_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'maven pom'
+                            span(class = teaser) = 'pom.xml: A maven project file for a spring boot application.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_pom_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/pom.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/pom.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'rss feed'
+                            span(class = teaser) = 'rss.xml: A news feed with channels and items.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_rss_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/rss.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/rss.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = svg
+                            span(class = teaser) = 'diagonal.svg: A small svg drawing.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_diagonal_svg;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/diagonal.svg_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/diagonal.svg_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'mame cart driver'
+                            span(class = teaser) = 'ibmpcjr_cart.xml: A software list of cartridges for the mame emulator.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_ibmpcjr_cart_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/ibmpcjr_cart.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/ibmpcjr_cart.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'android layout'
+                            span(class = teaser) = 'android_layout_main.xml: The layout of an android app screen.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_android_layout_main_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/android_layout_main.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/android_layout_main.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = jabber
+                            span(class = teaser) = 'jabber.xml: A jabber (xmpp) server configuration.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_jabber_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/jabber.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/jabber.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = docx
+                            span(class = teaser) = 'docx_example.xml: The document xml inside a Word docx file.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_docx_example_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/docx_example.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/docx_example.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = odt
+                            span(class = teaser) = 'odt_example.xml: The content xml inside an OpenDocument text file.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_odt_example_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/odt_example.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/odt_example.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = json
+                            span(class = teaser) = 'instances.json: A json document, converted to xmq.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_instances_json;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/instances.json_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/instances.json_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'xsd schema'
+                            span(class = teaser) = 'xsd_example.xsd: An xml schema.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_xsd_example_xsd;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/xsd_example.xsd_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/xsd_example.xsd_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'xslt transform'
+                            span(class = teaser) = 'todos.xslt: An xslt stylesheet, see how much shorter it is as xslq.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_todos_xslt;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/todos.xslt_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/todos.xslt_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'soap response'
+                            span(class = teaser) = 'soap_response.xml: A soap envelope with a response.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_soap_response_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/soap_response.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/soap_response.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'java pojo jackson'
+                            span(class = teaser) = 'java_pojo.xml: A java object serialized to xml by jackson.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_java_pojo_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/java_pojo.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/java_pojo.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'saml idp metadata'
+                            span(class = teaser) = 'saml_idp_metadata.xml: The metadata of a saml identity provider.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_saml_idp_metadata_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/saml_idp_metadata.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/saml_idp_metadata.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'saml authn response'
+                            span(class = teaser) = 'saml_authn_response.xml: A signed saml authentication response.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_saml_authn_response_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/saml_authn_response.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/saml_authn_response.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'WIPO ST.26 sequence listing'
+                            span(class = teaser) = 'SEQLXML26.xml: A biological sequence listing in the WIPO ST.26 format.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_SEQLXML26_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/SEQLXML26.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/SEQLXML26.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'imagemagick thresholds'
+                            span(class = teaser) = 'thresholds.xml: The dither threshold maps of imagemagick.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_thresholds_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/thresholds.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/thresholds.xml_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'heartbeat cluster config'
+                            span(class = teaser) = 'crazy.xml: A heartbeat cluster configuration.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_crazy_xml;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/crazy.xml_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/crazy.xml_xml.html) = 'Show the original'
+                            }
+                        }
                     }
                     p {
                         'Curious how XMQ compares? Read '

@@ -3,8 +3,15 @@
 TODAY=$(date +'%Y-%m-%d %H:%M')
 XMQ=build/default/release/xmq
 
+# example FILE: the page of web/resources/FILE rendered as xmq, the page of the original, and
+# for the folds of the examples page a rendering with an id of its own (EX_FILE, with _ for
+# the characters that are not letters or digits).
+EXAMPLE_ENTITIES=()
 function example {
+    local name="EX_${1//[^A-Za-z0-9]/_}"
     $XMQ web/resources/$1 :render-html --id=ex2 --class=w80 --theme=lightbg --nostyle > build/rendered_$1
+    $XMQ web/resources/$1 :render-html --id="${name,,}" --class=w80 --theme=lightbg --nostyle > build/fold_$1
+    EXAMPLE_ENTITIES+=(:replace-entity "$name" --with-file="build/fold_$1")
     $XMQ web/pre.htmq :replace-entity PRE --with-file=build/rendered_$1 :to-html > build/web/resources/$1_xmq.html
     $XMQ web/raw.htmq :replace-entity RAW --with-text-file=web/resources/$1 :to-html > build/web/resources/$1_xml.html
 }
@@ -148,6 +155,7 @@ $XMQ web/xmqcli.htmq \
 # The examples page, real world files rendered as xmq (made by example above).
 $XMQ web/examples.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
+     "${EXAMPLE_ENTITIES[@]}" \
      :to-html > build/web/examples.html
 
 # The learn page, the examples of xmq that used to be the Learn section of the index.
