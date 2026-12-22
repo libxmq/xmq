@@ -2,8 +2,9 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Test xmq :check-library, :refresh-library, :list-library and :describe-library against a library
-# served from a local directory (XMQ_LIBRARY_URL=file://...) with the versioned copies and the
-# index made by scripts/build_library_index.py.
+# served from a local directory (XMQ_LIBRARY_URL=file://...). The library is a copy (src) that is
+# released with scripts/release_library.py into the served directory (server): the versioned
+# copies, the index and the released files, also with NAME for one grammar.
 # HOME is a fresh directory, so the downloads go to OUTPUT/home/.local/share/xmq/library.
 # Usage: tests/test_library_refresh.sh <xmq binary> <output dir>
 
@@ -33,11 +34,18 @@ then
 fi
 
 rm -rf "$OUTPUT"
-mkdir -p "$OUTPUT/server" "$OUTPUT/home"
-cp -rp library/. "$OUTPUT/server/"
-# build_library_index.py uses xmq to compare grammars ignoring comments.
+mkdir -p "$OUTPUT/src" "$OUTPUT/home"
+cp -rp library/. "$OUTPUT/src/"
+# release_library.py uses xmq to compare grammars ignoring comments.
 if [ -x "$PROG" ]; then export XMQ="$PROG"; fi
-scripts/build_library_index.py "$OUTPUT/server" > /dev/null 2>&1 || fail "no index"
+SRC="$OUTPUT/src"
+SERVER="$OUTPUT/server"
+# release [--name=NAME], the copy is not in git, so every file of it is released.
+release()
+{
+    scripts/release_library.py --all-files --out="$SERVER" "$@" "$SRC"
+}
+release > /dev/null 2>&1 || fail "no index"
 
 export HOME="$OUTPUT/home"
 export XMQ_LIBRARY_URL="file://$OUTPUT/server/"
@@ -46,7 +54,7 @@ unset XMQ_LIBRARY
 mkdir -p "$OUTPUT/installed"
 export XMQ_INSTALLED_LIBRARY="$OUTPUT/installed"
 CACHE="$HOME/.local/share/xmq/library"
-# The file edits are done with python3 (needed for build_library_index.py anyway),
+# The file edits are done with python3 (needed for release_library.py anyway),
 # since sed -i and touch -d differ between GNU and BSD (macos).
 
 # replace_first <old> <new> <file>, in the first line.
@@ -79,7 +87,7 @@ s = s[:m.start()] + "sha256 = " + "0" * 64 + s[m.end():]
 open(p, "w", encoding="utf-8").write(s)' "$1" "$2"
 }
 
-TOTAL=$(grep -c 'file(path' "$OUTPUT/server/index.xmq")
+TOTAL=$(grep -c 'file(path' "$SERVER/index.xmq")
 
 # Nothing is downloaded yet, every file is new.
 "$PROG" :check-library > "$OUTPUT/check1.txt" || fail "check-library failed"
@@ -87,32 +95,34 @@ TOTAL=$(grep -c 'file(path' "$OUTPUT/server/index.xmq")
 [ -d "$CACHE/data" ] && fail "check-library downloaded files"
 
 "$PROG" :refresh-library > "$OUTPUT/refresh1.txt" || fail "refresh-library failed"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "csv.ixml was not refreshed"
+cmp -s "$SERVER/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "csv.ixml was not refreshed"
 "$PROG" :check-library > "$OUTPUT/check2.txt"
 grep -q "The library is up to date ($TOTAL files)" "$OUTPUT/check2.txt" || fail "not up to date after refresh-library"
 
 # A change in a comment only does not need a new version, it is copied to csv_v1a.ixml and csv_v1.ixml.
-echo '{a comment}' >> "$OUTPUT/server/data/csv.ixml"
-scripts/build_library_index.py "$OUTPUT/server" > /dev/null 2> "$OUTPUT/comment.err" || fail "a change in a comment was refused: $(cat "$OUTPUT/comment.err")"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1a.ixml" || fail "the comment was not copied to csv_v1a.ixml"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1.ixml" || fail "the comment was not copied to csv_v1.ixml"
+echo '{a comment}' >> "$SRC/data/csv.ixml"
+release > /dev/null 2> "$OUTPUT/comment.err" || fail "a change in a comment was refused: $(cat "$OUTPUT/comment.err")"
+cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1a.ixml" || fail "the comment was not copied to csv_v1a.ixml"
+cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1.ixml" || fail "the comment was not copied to csv_v1.ixml"
+cmp -s "$SRC/data/csv.ixml" "$SERVER/data/csv.ixml" || fail "the comment was not released"
 
 # A file changed on the server, more recently than the local one, without a new version is
 # refused. With the new version 1b it is copied to csv_v1b.ixml and csv_v1.ixml.
-echo "changed = 'x'." >> "$OUTPUT/server/data/csv.ixml"
-scripts/build_library_index.py "$OUTPUT/server" > /dev/null 2> "$OUTPUT/noversion.err" && fail "a change without a new version was accepted"
+echo "changed = 'x'." >> "$SRC/data/csv.ixml"
+release > /dev/null 2> "$OUTPUT/noversion.err" && fail "a change without a new version was accepted"
 grep -q 'give it a new version (eg v1b or v2a)' "$OUTPUT/noversion.err" || fail "no message for a change without a new version"
-replace_first '{ v1a ' '{ v1b ' "$OUTPUT/server/data/csv.ixml"
-touch_later 3600 "$OUTPUT/server/data/csv.ixml"
-scripts/build_library_index.py "$OUTPUT/server" > /dev/null 2>&1 || fail "the index with csv v1b"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1b.ixml" || fail "no csv_v1b.ixml"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$OUTPUT/server/data/csv_v1.ixml" || fail "csv_v1.ixml is not the latest 1.x"
-grep -q "changed = 'x'" "$OUTPUT/server/data/csv_v1a.ixml" && fail "csv_v1a.ixml was changed"
+replace_first '{ v1a ' '{ v1b ' "$SRC/data/csv.ixml"
+touch_later 3600 "$SRC/data/csv.ixml"
+release > /dev/null 2>&1 || fail "the index with csv v1b"
+cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1b.ixml" || fail "no csv_v1b.ixml"
+cmp -s "$SRC/data/csv.ixml" "$SRC/data/csv_v1.ixml" || fail "csv_v1.ixml is not the latest 1.x"
+cmp -s "$SRC/data/csv.ixml" "$SERVER/data/csv.ixml" || fail "csv v1b was not released"
+grep -q "changed = 'x'" "$SRC/data/csv_v1a.ixml" && fail "csv_v1a.ixml was changed"
 "$PROG" :check-library > "$OUTPUT/check3.txt"
 grep -q '^updated data/csv.ixml' "$OUTPUT/check3.txt" || fail "the changed csv.ixml is not listed"
 grep -q '^new     data/csv_v1b.ixml' "$OUTPUT/check3.txt" || fail "the new csv_v1b.ixml is not listed"
 "$PROG" :refresh-library > /dev/null || fail "refresh-library of csv.ixml failed"
-cmp -s "$OUTPUT/server/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "the changed csv.ixml was not refreshed"
+cmp -s "$SERVER/data/csv.ixml" "$CACHE/data/csv.ixml" || fail "the changed csv.ixml was not refreshed"
 
 # A file changed locally, more recently than the one on the server, is kept.
 echo '{mine}' >> "$CACHE/data/tsv.ixml"
@@ -124,7 +134,7 @@ grep -q '{mine}' "$CACHE/data/tsv.ixml" || fail "refresh-library replaced the ne
 
 # A download with another sha256 than the index is not used.
 rm "$CACHE/core/xmq.ixml"
-bad_sha256 core/xmq.ixml "$OUTPUT/server/index.xmq"
+bad_sha256 core/xmq.ixml "$SERVER/index.xmq"
 "$PROG" :refresh-library > /dev/null 2> "$OUTPUT/badsha.err" && fail "a bad sha256 exits 0"
 grep -q 'is not the one in the library index' "$OUTPUT/badsha.err" || fail "no message for a bad sha256"
 [ -f "$CACHE/core/xmq.ixml" ] && fail "a download with a bad sha256 was kept"
@@ -149,5 +159,22 @@ grep -q '^Versions of ixml:data/csv: v1ab$' "$OUTPUT/describe.txt" || fail "desc
 
 # A major version name is used like any library name.
 "$PROG" :ixml:data/csv_v1 "$OUTPUT/in.csv" :to-xmq | grep -q 'td = 1' || fail "ixml:data/csv_v1 does not parse"
+
+# A grammar in development, with its new version, is not released until it is released by name:
+# releasing another grammar keeps its entry, and the server has its released version.
+cp -p "$SRC/data/tsv.ixml" "$OUTPUT/tsv_v1a.ixml"
+replace_first '{ v1a ' '{ v1b ' "$SRC/data/tsv.ixml"
+echo "developed = 'y'." >> "$SRC/data/tsv.ixml"
+TSV_ENTRY=$(grep -A4 'path *= data/tsv.ixml$' "$SRC/index.xmq")
+release --name=data/scsv > /dev/null 2> "$OUTPUT/name.err" || fail "release of data/scsv failed: $(cat "$OUTPUT/name.err")"
+[ "$(grep -A4 'path *= data/tsv.ixml$' "$SRC/index.xmq")" = "$TSV_ENTRY" ] || fail "releasing data/scsv changed the entry of data/tsv.ixml"
+[ -f "$SRC/data/tsv_v1b.ixml" ] && fail "releasing data/scsv made tsv_v1b.ixml"
+cmp -s "$OUTPUT/tsv_v1a.ixml" "$SERVER/data/tsv.ixml" || fail "the server does not have the released tsv.ixml"
+release --name=data/nothing > /dev/null 2> "$OUTPUT/nothing.err" && fail "the release of a missing name exits 0"
+grep -q 'There is no data/nothing.ixml or data/nothing.xslq' "$OUTPUT/nothing.err" || fail "no message for a missing name"
+release --name=data/tsv > /dev/null 2> "$OUTPUT/tsv.err" || fail "release of data/tsv failed: $(cat "$OUTPUT/tsv.err")"
+cmp -s "$SRC/data/tsv.ixml" "$SRC/data/tsv_v1b.ixml" || fail "no tsv_v1b.ixml"
+cmp -s "$SRC/data/tsv.ixml" "$SERVER/data/tsv.ixml" || fail "tsv v1b was not released"
+grep -q 'path *= data/tsv_v1b.ixml$' "$SERVER/index.xmq" || fail "tsv_v1b.ixml is not in the index"
 
 echo "OK: library refresh"

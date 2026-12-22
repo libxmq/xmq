@@ -782,3 +782,8 @@ first error other than NOT_FOUND (xmqQueryStatus) are on the query, not the docu
 
 Changes D50: all versioned copies are removed and every grammar and transform is v1a, the first major version. The old
 C grammar (c_v1) is kept as tests/grammars/c_costs.ixml for the yaep speed test.
+
+## D153 2026-12-22 The library is released with make release_library
+
+Replaces make library_index: a grammar is developed in place and released (all, or NAME=lang/c alone) into its
+copies, index.xmq and build/library, which holds only released files for the upload. Only files known to git.

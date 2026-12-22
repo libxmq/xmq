@@ -7119,9 +7119,9 @@ static bool refresh_library_file(const char *path, const char *sha)
 }
 
 /** xmq :check-library and xmq :refresh-library. The library index, library_url()/index.xmq, lists
-    every file of the library with its sha256 and modification time (made by
-    scripts/build_library_index.sh). Each is compared with the file xmq uses (find_library_file):
-    a file that is missing, or that differs and is older than the one on libxmq.org, is listed
+    every file of the library with its sha256 and modification time (made by make
+    release_library, scripts/release_library.py). Each is compared with the file xmq uses
+    (find_library_file): a file that is missing, or that differs and is older than the one on libxmq.org, is listed
     and with refresh downloaded into the download dir, where it is used before the installed
     library. A file that differs but is newer locally is listed and not touched. */
 /** Fetch library_url()/index.xmq into the download dir. A failed fetch keeps the previous one. */

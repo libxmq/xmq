@@ -1,5 +1,5 @@
-// The library index, made by scripts/build_library_index.py, see xmq :help list-library.
-library(created = 2026-12-22T15:22:54Z)
+// The library index, made by scripts/release_library.py, see xmq :help list-library.
+library(created = 2026-12-22T15:51:09Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728

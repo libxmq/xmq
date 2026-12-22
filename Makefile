@@ -151,7 +151,8 @@ Build:
   web                 Build the web site in build/web.
   generate_parsers    Regenerate the committed parsers and command tables from library/xmq-utils/xmqcli.ixml and xmqcommands.xmq.
   generate_categories Regenerate the unicode categories in src/main/c/parts/text.c.
-  library_index       Rebuild the index of the grammar library.
+  release_library     Release the grammar library (NAME=lang/c only that one): copies, index
+                      and build/library for the upload.
   lcov                Build debug and generate a code coverage report.
   i                   Start xmq-i, the build and test center, a character UI (tests/i/).
 
@@ -499,8 +500,10 @@ java_install_sign:
 
 .PHONY: dist
 
-library_index:
-	@./scripts/build_library_index.py
+# Release the library (all of it, or NAME=lang/c only): the versioned copies, library/index.xmq
+# and the released files in build/library for the upload, see scripts/release_library.py.
+release_library:
+	@./scripts/release_library.py $(if $(NAME),--name=$(NAME))
 
 # Run the ixml community group test suite (cloned into 3rdparty/ixml if it is missing),
 # the catalogs are followed and the results verified with xmq, see tests/test_ixml_standard.sh.

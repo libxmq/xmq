@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Make the versioned copies of the library grammars and stylesheets and write the library
-# index, index.xmq, used by xmq :list-library, :describe-library, :check-library and
-# :refresh-library.
+# Release the library: make the versioned copies of the grammars and stylesheets, write the
+# library index, index.xmq, used by xmq :list-library, :describe-library, :check-library and
+# :refresh-library, and put the released files in build/library for the upload.
+#
+# A grammar is developed in place, eg library/lang/c.ixml, and ixml:lang/c uses it at once
+# (build/xmq sets XMQ_LIBRARY). Nothing is released until make release_library, which
+# releases every grammar and stylesheet, or make release_library NAME=lang/c, which releases
+# only lang/c.ixml and lang/c.xslq and keeps the other entries of the index as they were.
+# Only the files known to git are released (when the library is in a git work tree), so
+# untracked work in library/ is never released.
 #
 # The first comment of an ixml grammar or xslq stylesheet has its version, a major number
 # and a minor letter (a=1 b=2 ... z=26), eg v2c is version 2.3.0. There is no patch number,
@@ -35,12 +42,16 @@
 #       ...
 #   }
 #
-# Publish the library directory with index.xmq on https://libxmq.org/library/ and keep the
+# build/library holds exactly the released files, with the modification times of the index:
+# a grammar developed after its release is there in its released version (its latest
+# versioned copy). Publish that directory on https://libxmq.org/library/ and keep the
 # modification times of the files (eg rsync -t), xmq compares them with the time of the
 # local files to decide which is newer.
 #
-# Usage: scripts/build_library_index.py [library_dir]
-# The default is library, the index is written to library/index.xmq.
+# Usage: scripts/release_library.py [--name=NAME] [--out=DIR] [--all-files] [library_dir]
+# The default library is library, the index is written to library/index.xmq and the
+# released files to build/library (--out). --all-files releases every file in the directory,
+# also those that git does not know (eg a copy of the library in the tests).
 
 import datetime
 import filecmp
@@ -109,16 +120,46 @@ def version_and_description(file, ext):
     return (int(m.group(1)), m.group(2)), description
 
 
-def library_files(library):
-    """The paths, relative to the library, of the files that are installed and published."""
+def publishable(path):
+    """True for a file of the library that is installed and published."""
+    parts = path.split('/')
+    if any(d.startswith('test-') or d == 'c-tests' for d in parts[:-1]):
+        return False
+    return path.endswith(INDEXED) and path != 'index.xmq'
+
+
+def all_files(library):
+    """Every publishable file in the library directory."""
     found = []
     for root, dirs, files in os.walk(library):
-        dirs[:] = sorted(d for d in dirs if not d.startswith('test-') and d != 'c-tests')
         for name in files:
             path = os.path.relpath(os.path.join(root, name), library).replace(os.sep, '/')
-            if name.endswith(INDEXED) and path != 'index.xmq':
+            if publishable(path):
                 found.append(path)
     return sorted(found)
+
+
+def git_files(library):
+    """The publishable files that git knows, or None if the library is not in a git work tree."""
+    r = subprocess.run(['git', '-C', library, 'ls-files', '-z', '--', '.'], capture_output=True)
+    if r.returncode != 0:
+        return None
+    return sorted(p for p in r.stdout.decode('utf-8').split('\0') if p and publishable(p))
+
+
+def library_files(library, everything):
+    """The files to release: the files known to git, or every file when the library is not in a
+    git work tree (or everything is set), and the versioned copies of those files (new copies are
+    not in git yet)."""
+    files = None if everything else git_files(library)
+    if files is None:
+        return all_files(library)
+    known = set(files)
+    for p in all_files(library):
+        c = split_copy(p)
+        if c and c[0] in known:
+            known.add(p)
+    return sorted(known)
 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -170,14 +211,14 @@ def split_copy(path):
     return m.group(1) + ext, int(m.group(2)), m.group(3)
 
 
-def make_copies(library, paths, errors):
-    """Copy every versioned grammar/stylesheet to its exact and major version names."""
+def make_copies(library, paths, releases, errors):
+    """Copy every grammar/stylesheet to release to its exact and major version names."""
     copies = {}
     for p in paths:
         c = split_copy(p)
         if c and c[2]:
             copies.setdefault(c[0], []).append((c[1], c[2]))
-    for p in paths:
+    for p in releases:
         stem, ext = os.path.splitext(p)
         if ext not in VERSIONED or split_copy(p):
             continue
@@ -246,49 +287,158 @@ def sha256(file):
     return h.hexdigest()
 
 
+def old_entries(index):
+    """The entries of an index.xmq, by path: (the text of the entry, sha256, mtime)."""
+    if not os.path.exists(index):
+        return {}
+    with open(index, encoding='utf-8') as f:
+        text = f.read()
+    entries = {}
+    starts = [m.start() for m in re.finditer(r'^    file\(', text, re.M)]
+    for i, start in enumerate(starts):
+        stop = starts[i + 1] if i + 1 < len(starts) else text.rindex('\n}')
+        entry = text[start:stop].rstrip('\n')
+        path = re.search(r'path *= ([^\s)]+)', entry).group(1)
+        sha = re.search(r'sha256 *= ([0-9a-f]+)', entry).group(1)
+        mtime = re.search(r'mtime *= ([0-9T:Z-]+)', entry).group(1)
+        entries[path] = (entry, sha, mtime)
+    return entries
+
+
+def new_entry(library, p):
+    """The index entry of the file p as it is in the library: (text, sha256, mtime)."""
+    prefix = '    file('
+    keys = ['path', 'size', 'sha256', 'mtime', 'version', 'summary', 'description']
+    width = max(len(k) for k in keys)
+    file = os.path.join(library, p)
+    sha = sha256(file)
+    mtime = utc(os.path.getmtime(file))
+    attrs = [('path', p), ('size', str(os.path.getsize(file))), ('sha256', sha), ('mtime', mtime)]
+    ext = os.path.splitext(p)[1]
+    vd = version_and_description(file, ext) if ext in VERSIONED else None
+    if vd:
+        (major, letter), description = vd
+        attrs.append(('version', f'{major}{letter}'))
+        if description:
+            attrs.append(('summary', description.split('\n')[0].strip()))
+            attrs.append(('description', description))
+    lines = []
+    for i, (k, v) in enumerate(attrs):
+        start = prefix if i == 0 else ' ' * len(prefix)
+        lines.append(f'{start}{k.ljust(width)} = {quote(v, len(prefix) + width + 3)}')
+    return '\n'.join(lines) + ')', sha, mtime
+
+
+def released_source(library, files, p, sha):
+    """The file in the library with the released content of p (its sha256 is in the index): p
+    itself, or for a grammar developed after its release the versioned copy of that release."""
+    if sha256(os.path.join(library, p)) == sha:
+        return p
+    for c in files:
+        s = split_copy(c)
+        if s and s[0] == p and sha256(os.path.join(library, c)) == sha:
+            return c
+    return None
+
+
+def write_released(library, files, entries, index_text, out, errors):
+    """Write the released files, with the modification times of the index, and the index to out."""
+    tmp = out + '.tmp'
+    shutil.rmtree(tmp, ignore_errors=True)
+    for p, (_, sha, mtime) in entries:
+        src = released_source(library, files, p, sha)
+        if src is None:
+            errors.append(f'{p} has changed since it was released and its released version is not in '
+                          f'the library, release it (make release_library NAME={os.path.splitext(p)[0]})')
+            continue
+        dst = os.path.join(tmp, p)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(library, src), dst)
+        t = datetime.datetime.strptime(mtime, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+        os.utime(dst, (t, t))
+    if errors:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return
+    os.makedirs(tmp, exist_ok=True)
+    with open(os.path.join(tmp, 'index.xmq'), 'w', encoding='utf-8') as f:
+        f.write(index_text)
+    shutil.rmtree(out, ignore_errors=True)
+    os.replace(tmp, out)
+
+
+def fail(errors):
+    for e in errors:
+        print(f'Error: {e}', file=sys.stderr)
+    sys.exit(1)
+
+
 def main():
-    library = sys.argv[1] if len(sys.argv) > 1 else 'library'
+    name = None
+    out = None
+    everything = False
+    library = 'library'
+    for arg in sys.argv[1:]:
+        if arg.startswith('--name='):
+            name = arg[7:]
+        elif arg.startswith('--out='):
+            out = arg[6:]
+        elif arg == '--all-files':
+            everything = True
+        elif arg.startswith('-'):
+            print(f'Usage: {sys.argv[0]} [--name=NAME] [--out=DIR] [--all-files] [library_dir]', file=sys.stderr)
+            sys.exit(1)
+        else:
+            library = arg
+    if out is None:
+        out = os.path.join(SCRIPT_DIR, '..', 'build', 'library')
     if not os.path.isdir(library):
         print(f'No library directory {library}', file=sys.stderr)
         sys.exit(1)
 
+    files = library_files(library, everything)
+    bases = [p for p in files if os.path.splitext(p)[1] in VERSIONED and not split_copy(p)]
+    if name:
+        releases = [p for p in bases if p == name or os.path.splitext(p)[0] == name]
+        if not releases:
+            if any(os.path.exists(os.path.join(library, name + e)) for e in ('',) + VERSIONED):
+                fail([f'{name} is not known to git, git add it before it is released'])
+            fail([f'There is no {name}.ixml or {name}.xslq in {library}'])
+    else:
+        releases = bases
+
     errors = []
-    make_copies(library, library_files(library), errors)
+    make_copies(library, files, releases, errors)
     if errors:
-        for e in errors:
-            print(f'Error: {e}', file=sys.stderr)
-        sys.exit(1)
+        fail(errors)
 
-    out = ['// The library index, made by scripts/build_library_index.py, see xmq :help list-library.',
-           f'library(created = {utc(datetime.datetime.now(datetime.timezone.utc).timestamp())})',
-           '{']
-    prefix = '    file('
-    keys = ['path', 'size', 'sha256', 'mtime', 'version', 'summary', 'description']
-    width = max(len(k) for k in keys)
-    for p in library_files(library):
-        file = os.path.join(library, p)
-        attrs = [('path', p), ('size', str(os.path.getsize(file))), ('sha256', sha256(file)),
-                 ('mtime', utc(os.path.getmtime(file)))]
-        ext = os.path.splitext(p)[1]
-        vd = version_and_description(file, ext) if ext in VERSIONED else None
-        if vd:
-            (major, letter), description = vd
-            attrs.append(('version', f'{major}{letter}'))
-            if description:
-                attrs.append(('summary', description.split('\n')[0].strip()))
-                attrs.append(('description', description))
-        lines = []
-        for i, (k, v) in enumerate(attrs):
-            start = prefix if i == 0 else ' ' * len(prefix)
-            lines.append(f'{start}{k.ljust(width)} = {quote(v, len(prefix) + width + 3)}')
-        out.append('\n'.join(lines) + ')')
-    out.append('}')
-
+    # The files that this release writes the index entries of, the others keep their entries.
+    files = library_files(library, everything)
+    released = set(releases)
+    released.update(c for c in files if split_copy(c) and split_copy(c)[0] in released)
     index = os.path.join(library, 'index.xmq')
+    old = old_entries(index)
+    entries = []
+    for p in files:
+        if name and p not in released:
+            if p in old:
+                entries.append((p, old[p]))
+            continue
+        entries.append((p, new_entry(library, p)))
+
+    out_lines = ['// The library index, made by scripts/release_library.py, see xmq :help list-library.',
+                 f'library(created = {utc(datetime.datetime.now(datetime.timezone.utc).timestamp())})',
+                 '{']
+    out_lines += [text for _, (text, _, _) in entries]
+    out_lines.append('}')
+    index_text = '\n'.join(out_lines) + '\n'
+
+    write_released(library, files, entries, index_text, out, errors)
+    if errors:
+        fail(errors)
     with open(index + '.tmp', 'w', encoding='utf-8') as f:
-        f.write('\n'.join(out) + '\n')
+        f.write(index_text)
     os.replace(index + '.tmp', index)
-    print(f'Wrote {index}')
+    print(f'Wrote {index} and the released files to {os.path.normpath(out)}')
 
 
 if __name__ == '__main__':

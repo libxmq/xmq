@@ -635,3 +635,8 @@ data/table-to-web, so a command line does not say to-html twice.
 ## 2026-12-22: the library history is cleaned out
 
 Every grammar and transform of the library is now version 1a, with only its _v1a and _v1 copies (D152).
+
+## 2026-12-22: make release_library
+
+Developing a grammar no longer touches the index: make release_library (NAME=lang/c for one) makes the copies, writes
+index.xmq and puts the released files in build/library to upload (D153).
