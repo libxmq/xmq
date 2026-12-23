@@ -242,6 +242,9 @@ options follow until the next command.  A value that starts with a colon
 or a minus is written after \fB\-\-\fP, eg \fB:select \-\- \-x\fP.  A
 library stylesheet is a command with a resource, eg
 \fB:xsl:data/table-to-web\fP.  An unknown command or option is an error.
+Every command takes \fB\-h\fP or \fB\-\-help\fP, which prints the help of the
+command instead of running the command line, like \fB:help\fP, eg
+\fBxmq :select \-h\fP.
 
 The commands are executed in order.  Most document-modifying commands
 (:add, :delete, :replace, ...) must come before an output command (:to-*,

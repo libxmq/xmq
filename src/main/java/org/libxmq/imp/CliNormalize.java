@@ -234,6 +234,26 @@ final class CliNormalize
         List<XMQElement> top = root.elements();
         int k = 0;
 
+        // A command given -h or --help prints its help instead, the plan is :help COMMAND whatever
+        // else the command line holds.
+        for (XMQElement n : top)
+        {
+            if (!n.name().equals("command")) continue;
+            Command d = findCommand(n.attributeValue("name"));
+            if (d == null) continue;
+            boolean help = false;
+            for (XMQElement p : n.elements())
+            {
+                if (p.name().equals("arg")) continue;
+                if ("help".equals(attr(p, "name")) || "h".equals(attr(p, "short"))) help = true;
+            }
+            if (!help) continue;
+            Cmd c = new Cmd("help", findCommand("help"));
+            c.parts.add(new Part(true, null, d.name()));
+            cmds.add(c);
+            return;
+        }
+
         // The options and arguments before the first command.
         Cmd parse = new Cmd("parse", null);
         List<String> args = new ArrayList<>();

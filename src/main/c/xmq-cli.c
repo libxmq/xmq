@@ -2918,7 +2918,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "  -z         Do not read from stdin nor from a file. Start with an empty dom.\n"
            "  -i \"a=2\" Do not read from a file, use the next argument as the content to parse.\n"
            "\n"
-           "To get help on the commands below: xmq :help <command>\n\n"
+           "To get help on the commands below: xmq :help <command> or xmq :<command> -h\n\n"
            "COMMANDS\n");
     cli_print_command_list();
     printf("\n"
@@ -8141,6 +8141,31 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
     char hint[256];
     hint[0] = 0;
     size_t k = 0;
+
+    // A command given -h or --help prints its help instead, the plan is :help COMMAND whatever
+    // else the command line holds.
+    for (size_t i = 0; i < top.n; i++)
+    {
+        XMQNode *n = top.nodes[i];
+        if (strcmp(xmqGetName(n), "command")) continue;
+        const XMQCliCommandDef *d = cli_command_def(cli_attr(doq, n, "name"));
+        if (!d) continue;
+        CliNodes ps = cli_children(doq, n);
+        bool help = false;
+        for (size_t j = 0; j < ps.n && !help; j++)
+        {
+            if (!strcmp(xmqGetName(ps.nodes[j]), "arg")) continue;
+            const char *option_name = cli_attr(doq, ps.nodes[j], "name");
+            const char *short_name = cli_attr(doq, ps.nodes[j], "short");
+            help = (option_name && !strcmp(option_name, "help")) || (short_name && !strcmp(short_name, "h"));
+        }
+        free(ps.nodes);
+        if (!help) continue;
+        CliCmd *c = cli_add_cmd(plan, 0, "help", cli_command_def("help"));
+        cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, true, NULL, d->name);
+        free(top.nodes);
+        return true;
+    }
 
     // The options and arguments before the first command.
     CliCmd parse;

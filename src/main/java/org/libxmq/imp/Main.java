@@ -532,7 +532,7 @@ A command starts with a colon. Write -- before an argument that starts with a co
   -z         Do not read from stdin nor from a file. Start with an empty dom.
   -i "a=2" Do not read from a file, use the next argument as the content to parse.
 
-To get help on the commands below: xmq :help <command>
+To get help on the commands below: xmq :help <command> or xmq :<command> -h
 
 COMMANDS
   lsp        (xmqj lsp) Run the language server.

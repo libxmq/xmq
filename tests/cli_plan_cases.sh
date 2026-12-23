@@ -93,3 +93,7 @@ plan $'xmq: a library grammar is a command, write :ixml:data/csv instead of ixml
 plan $'xmq: a library grammar is a command, write :ixml:data/csv instead of ixml:data/csv\nrc=1' ixml:data/csv
 plan $'xmq: :ixml:data/csv already gives the grammar, it takes no --ixml=g.ixml\nrc=1' :ixml:data/csv --ixml=g.ixml data.csv
 plan $'xmq {\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/csv)\n        option(name  = as\n               value = t)\n        arg = a.csv\n    }\n    command(name = parse)\n    {\n        option(name  = ixml\n               value = ixml:data/tsv)\n        arg = b.tsv\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' :ixml:data/csv --as=t a.csv :ixml:data/tsv b.tsv
+plan $'xmq {\n    command(name = help)\n    {\n        arg = select\n    }\n}\nrc=0' data.xml :select //a -h :to-json
+plan $'xmq {\n    command(name = help)\n    {\n        arg = generate-parser\n    }\n}\nrc=0' :generate-parser --help
+plan $'xmq {\n    command(name = help)\n    {\n        arg = xsl\n    }\n}\nrc=0' data.xml :xsl:data/table-to-web -h
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = select)\n    {\n        arg = -h\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' data.xml :select -- -h
