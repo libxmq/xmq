@@ -33,6 +33,7 @@ THE SOFTWARE.
 #include"membuffer.h"
 
 #include<stdarg.h>
+#include<stdint.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
@@ -339,10 +340,12 @@ typedef struct XmlC14NNodeSet
     size_t num_ns_nodes;
 } XmlC14NNodeSet;
 
+// The node set is sorted by address, compared as integers: comparing pointers into different
+// allocations with < is undefined behaviour (ASan pointer-compare reports it).
 static int xml_c14n_ptr_compare(const void *a, const void *b)
 {
-    const XMQNode *x = *(const XMQNode * const *)a;
-    const XMQNode *y = *(const XMQNode * const *)b;
+    uintptr_t x = (uintptr_t)*(const XMQNode * const *)a;
+    uintptr_t y = (uintptr_t)*(const XMQNode * const *)b;
     return x < y ? -1 : (x > y ? 1 : 0);
 }
 

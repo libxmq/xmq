@@ -4,6 +4,7 @@
 // it through its last parameter, which must not be NULL.
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "xmq.h"
 
@@ -64,6 +65,7 @@ int main(int argc, char **argv)
     const char *expected = "r(id=7 id2=8){a b{k=v k2=v2}c(x=1)d(x=2)e(y=4)=3 f(y=6)=5 w{sum{sum=1'+2'}}}\n";
     check(start && !strcmp(start, expected), "the document");
     if (start && strcmp(start, expected)) printf("got      %sexpected %s", start, expected);
+    free(start);
     xmqFreeOutputSettings(os);
     xmqFreeDoc(doc);
     return failures ? 1 : 0;
