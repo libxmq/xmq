@@ -8161,6 +8161,15 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         }
         free(ps.nodes);
         if (!help) continue;
+        // The global options before the first command are kept, eg --show-cli prints this plan.
+        for (size_t j = 0; j < top.n && strcmp(xmqGetName(top.nodes[j]), "command"); j++)
+        {
+            XMQNode *g = top.nodes[j];
+            if (!strcmp(xmqGetName(g), "arg")) continue;
+            const XMQCliOptionDef *o = cli_find_option(xmq_cli_global_options, XMQ_CLI_NUM_GLOBAL_OPTIONS,
+                                                       cli_attr(doq, g, "name"), cli_attr(doq, g, "short"));
+            if (o) cli_add_part(&plan->globals, &plan->num_globals, &plan->globals_cap, false, o->name, cli_attr(doq, g, "value"));
+        }
         CliCmd *c = cli_add_cmd(plan, 0, "help", cli_command_def("help"));
         cli_add_part(&c->parts, &c->num_parts, &c->parts_cap, true, NULL, d->name);
         free(top.nodes);

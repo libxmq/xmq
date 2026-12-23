@@ -248,6 +248,14 @@ final class CliNormalize
                 if ("help".equals(attr(p, "name")) || "h".equals(attr(p, "short"))) help = true;
             }
             if (!help) continue;
+            // The global options before the first command are kept, eg --show-cli prints this plan.
+            for (XMQElement g : top)
+            {
+                if (g.name().equals("command")) break;
+                if (g.name().equals("arg")) continue;
+                Option o = findOption(XMQCliCommands.GLOBAL, attr(g, "name"), attr(g, "short"));
+                if (o != null) globals.add(new Part(false, o.name(), attr(g, "value")));
+            }
             Cmd c = new Cmd("help", findCommand("help"));
             c.parts.add(new Part(true, null, d.name()));
             cmds.add(c);
