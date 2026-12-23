@@ -48,6 +48,24 @@ do
         FAILED=1
     fi
 done
+# A command is written with its colon, also in a heading, and has one heading, except
+# :parse that has one for a file and one for --select.
+for c in $(grep -oE '^\.BR "?[a-z][a-z0-9-]*' $MAN | sed -E 's/^\.BR "?//')
+do
+    if [[ " $COMMANDS " == *" $c "* ]]
+    then
+        echo "ERROR: test cli man, $MAN has the heading $c without the colon, write .BR \":$c\""
+        FAILED=1
+    fi
+done
+for c in $(grep -oE '^\.BR ":[a-z0-9-]+' $MAN | sed 's/.*://' | sort | uniq -d)
+do
+    if [ "$c" != "parse" ]
+    then
+        echo "ERROR: test cli man, $MAN has more than one heading for :$c"
+        FAILED=1
+    fi
+done
 
 if [ "$FAILED" = "0" ]
 then

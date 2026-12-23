@@ -90,7 +90,7 @@ Do not merge adjacent text nodes during parsing.
 
 .TP
 .BR \-\-we-should-stop-using-yaml
-Do not start the \fBto-yaml\fP output with the comment
+Do not start the \fB:to-yaml\fP output with the comment
 \fB# we should stop using yaml\fP.
 
 .TP
@@ -180,15 +180,15 @@ Output the xml representation of the ixml parse result (debugging aid).
 
 .TP
 .BR \-\-default-collation=URI
-The default collation of the XPath 3.1 commands (\fBselect3\fP, \fBdelete3\fP, \fBreplace3\fP
-and \fBfor-each3\fP): the functions called
+The default collation of the XPath 3.1 commands (\fB:select3\fP, \fB:delete3\fP, \fB:replace3\fP
+and \fB:for-each3\fP): the functions called
 without a collation and the comparisons of strings use it. The default is the codepoint
 collation.
 
 .TP
 .BR \-\-default-element-namespace=URI
-The default element namespace of the xpath commands (\fBselect\fP, \fBdelete\fP,
-\fBreplace\fP, \fBfor-each\fP and their XPath 3.1 versions): unprefixed element names, and
+The default element namespace of the xpath commands (\fB:select\fP, \fB:delete\fP,
+\fB:replace\fP, \fB:for-each\fP and their XPath 3.1 versions): unprefixed element names, and
 in XPath 3.1 type names, are in it. The default is the default namespace (\fBxmlns\fP) of
 the root element, an empty URI means no namespace. XPath 1.0 itself has no default element
 namespace, so this differs from libxml2 and xsltproc.
@@ -371,7 +371,7 @@ Invoked without an expression the document is passed through unmodified.
 
 .TP
 .BR ":delete3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fBselect3\fP.
+Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fB:select3\fP.
 Every item of the result must be a node; the document node is kept.
 
 .TP
@@ -381,7 +381,7 @@ Keep only the node(s) matching the xpath expression (XPath 1.0).
 .TP
 .BR ":select3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Select with an XPath 3.1 expression, with the document as context item. The result
-is copied like for \fBselect\fP, an atomic value becomes a text and adjacent atomic
+is copied like for \fB:select\fP, an atomic value becomes a text and adjacent atomic
 values are separated by a space. Not finished: paths, sequences, arithmetic,
 comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types, \fBcast as\fP, \fBcastable as\fP,
 \fBinstance of\fP, \fBtreat as\fP, the xs: constructor functions (with the list types
@@ -393,7 +393,7 @@ format-time and format-dateTime (in English, other languages fall back to it). I
 functions, function references, partial application, \fB=>\fP,
 maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
 work. A map or an array in the result becomes elements as when json is read (a map is
-\fB_\fP with an element per key, an array \fB_(A)\fP), so \fBto-json\fP prints it as json; a
+\fB_\fP with an element per key, an array \fB_(A)\fP), so \fB:to-json\fP prints it as json; a
 function item in the result is an error. The parameters after the expression bind the
 external variable \fB$NAME\fP: \fBNAME=VALUE\fP to the string VALUE, \fBNAME:=VALUE\fP to the
 XPath 3.1 expression VALUE and \fBNAME@=FILE\fP to the document in FILE (xml, xmq, json...),
@@ -424,13 +424,13 @@ timezone, set by the environment variable TZ.
 .TP
 .BR ":replace" " xpath=value"
 Replace the content of the node(s) matching the xpath expression with the
-text given after the \fB=\fP. The text is not parsed, \fBreplace '//a=q{z=1}'\fP
+text given after the \fB=\fP. The text is not parsed, \fB:replace '//a=q{z=1}'\fP
 sets the content of \fIa\fP to the text \fBq{z=1}\fP.
 
 .TP
 .BR ":replace3" " xpath-expression text [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
 Replace the content of every node selected by the XPath 3.1 expression, evaluated like
-for \fBselect3\fP, with the text, eg \fBreplace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
+for \fB:select3\fP, with the text, eg \fB:replace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
 Every item of the result must be a node.
 
 .TP
@@ -440,11 +440,11 @@ entity is created if it does not already exist).
 .TP
 .BR \-\-with-file
 The second argument is a file, its parsed content (xmq, xml, html, json...)
-is the replacement: \fBreplace-entity --with-file ENTITY file\fP
+is the replacement: \fB:replace-entity --with-file ENTITY file\fP
 .TP
 .BR \-\-with-text-file
 The second argument is a file, its content is the replacement as plain text:
-\fBreplace-entity --with-text-file ENTITY file\fP
+\fB:replace-entity --with-text-file ENTITY file\fP
 
 .TP
 .BR ":delete-entity" " [ENTITY]"
@@ -463,18 +463,7 @@ document are still written on output as \fB%name%\fP.
 
 .TP
 .BR ":expand-entities"
-Expand the references to all entities declared in the doctype, like
-\fB:substitute-entity\fP.  Character references, undeclared and external
-entities are kept.
-
-.TP
-.BR ":substitute-char-entities"
-Replace the character references (\fB&#65;\fP and \fB&#x41;\fP) with the
-characters.
-
-.TP
-.BR expand-entities
-Expand all entities declared in the doctype, like \fBsubstitute-entity\fP
+Expand all entities declared in the doctype, like \fB:substitute-entity\fP
 does for one entity. Entities are never expanded when the input is parsed,
 until then a reference contributes nothing to xpath string values.
 Character references, undeclared entities and external entities (which are
@@ -482,12 +471,12 @@ never loaded) are kept. Entity loops, more than 19 nested entities and an
 expansion larger than 1MB and five times the size of the input are errors.
 
 .TP
-.BR substitute-char-entities
-Like \fBsubstitute-entity\fP but only expands character references
-(\fI&#65;\fP and \fI&#x41;\fP) to the characters they denote.
+.BR ":substitute-char-entities"
+Replace the character references (\fB&#65;\fP and \fB&#x41;\fP) with the
+characters they denote.
 
 .TP
-.BR heu
+.BR ":heu"
 Using a heuristic, rename unnamed elements (elements named \fB_\fP)
 after their parent: a child of \fIbranches\fP becomes \fIbranch\fP,
 a child of \fIsteps\fP becomes \fIstep\fP, and so on (the singular
@@ -509,13 +498,9 @@ The command is executed once per matched node.
 
 .TP
 .BR ":for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Like \fBfor-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
-\fBselect3\fP, in the order of the result. Every item of the result must be a node.
+Like \fB:for-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
+\fB:select3\fP, in the order of the result. Every item of the result must be a node.
 
-.TP
-.BR statistics
-Print statistics about the document (size, number of elements, etc.).
-This is an output command; it produces output on the terminal.
 .SS PARSE, LOAD, VALIDATE AND TRANSFORM COMMANDS
 
 .TP
@@ -701,18 +686,11 @@ completion scripts/autocompletion_for_xmq.sh with \fB$COMP_LINE\fP and
 .BR ":statistics"
 Print statistics about the document: the size of the source, the number of
 elements and text nodes and their sizes.
-
-.TP
-.BR ":heu"
-Guess, with a heuristic, the names of unnamed elements (named _, eg from json
-or yaml) from the name of the parent: an unnamed child of \fBbranches\fP is
-named \fBbranch\fP.  An unnamed root is named with \fB\-\-root=NAME\fP or after
-the input file.
 .SS LIBRARY
 
 .TP
 .BR ":check-library"
-List the library files (ixml grammars and xsl transforms) that refresh-library
+List the library files (ixml grammars and xsl transforms) that \fB:refresh-library\fP
 would download: new on https://libxmq.org/library, or changed there more
 recently than the library file xmq uses. The files are compared using the sha256
 and modification time in the library index https://libxmq.org/library/index.xmq.
@@ -720,7 +698,7 @@ A file that differs but is newer locally is listed and never replaced.
 
 .TP
 .BR ":refresh-library"
-Download the library files that check-library lists into
+Download the library files that \fB:check-library\fP lists into
 $HOME/.local/share/xmq/library, where they are used before the library installed
 with xmq. So after \fBmake install\fP the library can be refreshed without
 reinstalling xmq. A download is only kept if its sha256 is the one in the index.
@@ -746,160 +724,160 @@ script can lock a major version:
 .BR ":describe-library" " ixml:name|xsl:name"
 Print the description (the first comment) of a library grammar or transform,
 its version, the available versions and when the library index was created.
-.SH "OPTIONS FOR to-*/render-*/tokenize"
+.SH "OPTIONS FOR :to-*/:render-*/:tokenize"
 The options in this section are \fIper-command\fP options: they must be
 placed after the command they apply to, and each is only accepted by the
 commands listed.
 
 .TP
 .BR \-p ", " \-\-pretty
-(to-*/render-*) Pretty-print the output.  This is the default for
-to-xmq/to-htmq/to-yaml, while to-json and to-html are compact by
+(:to-*/:render-*) Pretty-print the output.  This is the default for
+:to-xmq/:to-htmq/:to-yaml, while :to-json and :to-html are compact by
 default.
 
 .TP
 .BR \-c ", " \-\-compact
-(to-*/render-*) Write the output as a single line.
+(:to-*/:render-*) Write the output as a single line.
 
 .TP
 .BR \-n ", " \-\-no-final-nl
-(to-*/render-*) Do not write a trailing newline.
+(:to-*/:render-*) Do not write a trailing newline.
 
 .TP
 .BR \-\-add-decl
-(to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
+(:to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
 
 .TP
 .BR \-\-key=FILE
-(sign only) The private key (pem), required.
+(:sign only) The private key (pem), required.
 
 .TP
 .BR \-\-cert=FILE
-(sign) The certificate (pem) to put in KeyInfo. (verify) The certificate of the
+(:sign) The certificate (pem) to put in KeyInfo. (:verify) The certificate of the
 signer, required.
 
 .TP
 .BR \-\-after=XPATH
-(sign only) Put the signature after this child of the signed element, eg after
+(:sign only) Put the signature after this child of the signed element, eg after
 saml:Issuer in a SAML assertion.
 
 .TP
 .BR \-\-id-attr=NAME
-(sign and verify) The name of the ID attribute, instead of ID, Id or id.
+(:sign and :verify) The name of the ID attribute, instead of ID, Id or id.
 
 .TP
 .BR \-\-c14n
-(to-xml only) Print the canonical xml, Canonical XML 1.0 without comments: no
+(:to-xml only) Print the canonical xml, Canonical XML 1.0 without comments: no
 declaration or doctype, empty elements as \fB<a></a>\fP, sorted attributes and
 namespace declarations, the entities expanded, the dtd default attributes added
 and no final newline. The document is not changed.
 
 .TP
 .BR \-\-exclusive
-(to-xml only) Print Exclusive XML Canonicalization 1.0 (implies \-\-c14n).
+(:to-xml only) Print Exclusive XML Canonicalization 1.0 (implies \-\-c14n).
 
 .TP
 .BR \-\-c14n11
-(to-xml only) Print Canonical XML 1.1 (implies \-\-c14n).
+(:to-xml only) Print Canonical XML 1.1 (implies \-\-c14n).
 
 .TP
 .BR \-\-with-comments
-(to-xml only) Keep the comments in the canonical xml (implies \-\-c14n).
+(:to-xml only) Keep the comments in the canonical xml (implies \-\-c14n).
 
 .TP
 .BR \-\-inclusive-prefixes=LIST
-(to-xml only) The space or comma separated prefixes that exclusive c14n handles
+(:to-xml only) The space or comma separated prefixes that exclusive c14n handles
 as in Canonical XML 1.0, \fB#default\fP for the default namespace.
 
 .TP
 .BR \-\-indent=NUM
-(to-xmq, to-htmq, to-yaml, render-*) Use NUM spaces for each indent
+(:to-xmq, :to-htmq, :to-yaml, :render-*) Use NUM spaces for each indent
 level (default 4 for xmq/htmq, 2 for json/yaml when pretty-printed).
 
 .TP
 .BR \-\-escape-newlines
-(to-xmq, to-htmq, to-yaml, render-*) Escape newlines inside quoted
+(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape newlines inside quoted
 values.
 
 .TP
 .BR \-\-escape-tabs
-(to-xmq, to-htmq, to-yaml, render-*) Escape tab characters.
+(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape tab characters.
 
 .TP
 .BR \-\-escape-non-7bit
-(to-xmq, to-htmq, to-yaml, render-*) Escape all non-7-bit (i.e.
+(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape all non-7-bit (i.e.
 non-ASCII) characters.
 
 .TP
 .BR \-\-prefer-double-quotes
-(to-xmq, to-htmq, to-yaml, render-*) Produce double-quoted strings in
+(:to-xmq, :to-htmq, :to-yaml, :render-*) Produce double-quoted strings in
 the output.
 
 .TP
 .BR \-\-add-nl
-(quote-c only) Append a newline after the closing quote of the quoted
+(:quote-c only) Append a newline after the closing quote of the quoted
 output.
 
 .TP
 .BR \-\-class=NAME
-(render-*) Use the given css class name instead of the default.
+(:render-*) Use the given css class name instead of the default.
 
 .TP
 .BR \-\-id=NAME
-(render-*) Add the given id to the rendered element.
+(:render-*) Add the given id to the rendered element.
 
 .TP
 .BR \-\-nostyle
-(render-*) Do not include any preamble/style (the render is \fIraw\fP).
+(:render-*) Do not include any preamble/style (the render is \fIraw\fP).
 
 .TP
 .BR \-\-onlystyle
-(render-*) Output only the preamble/style block (the css/latex
+(:render-*) Output only the preamble/style block (the css/latex
 header), not the content.
 
 .TP
 .BR \-\-theme=light|dark|SPEC
-(render-*) Force the light or dark theme, or supply a custom theme spec
+(:render-*) Force the light or dark theme, or supply a custom theme spec
 (see THEME AND COLORS below).
 
 .TP
 .BR \-\-bg=light|dark|mono
-(render-*) Force the background to be light, dark, or turn all color
+(:render-*) Force the background to be light, dark, or turn all color
 off (mono).
 Normally the background is auto-detected from the environment.
 An unknown value is reported and xmq exits with status 1.
 
 .TP
 .BR \-\-use-cr=STR
-(render-*) Use STR as the explicit carriage-return rendering.
+(:render-*) Use STR as the explicit carriage-return rendering.
 
 .TP
 .BR \-\-use-es=STR
-(render-*) Use STR as the explicit-space rendering.
+(:render-*) Use STR as the explicit-space rendering.
 
 .TP
 .BR \-\-use-et=STR
-(render-*) Use STR as the explicit-tab rendering.
+(:render-*) Use STR as the explicit-tab rendering.
 
 .TP
 .BR \-\-use-is=STR
-(render-*) Use STR as the explicit-indentation-space rendering.
+(:render-*) Use STR as the explicit-indentation-space rendering.
 
 .TP
 .BR \-\-use-nl=STR
-(render-*) Use STR as the explicit-newline rendering.
+(:render-*) Use STR as the explicit-newline rendering.
 
 .TP
 .BR \-\-type=terminal|html|tex|debugtokens|debugcontent
-(tokenize) Select the token output format (see the \fBtokenize\fP
+(:tokenize) Select the token output format (see the \fB:tokenize\fP
 entry above).
 .SH THEME AND COLORS
 
-Color is used by \fIrender-terminal\fP, \fIto-xmq\fP, \fIto-htmq\fP,
-\fIrender-html\fP and \fIrender-tex\fP .  When the output goes to a
+Color is used by \fI:render-terminal\fP, \fI:to-xmq\fP, \fI:to-htmq\fP,
+\fI:render-html\fP and \fI:render-tex\fP .  When the output goes to a
 terminal the document is rendered in color; when it is piped the
 output is plain text, unless you explicitly force a dark or light
-mode with \fB\-\-bg=dark\fP or \fB\-\-bg=light\fP (a render-* option,
+mode with \fB\-\-bg=dark\fP or \fB\-\-bg=light\fP (a :render-* option,
 placed after the command), in which case color escapes are emitted
 even when piping.  All color can be turned off explicitly with
 \fB\-\-bg=mono\fP or \fBXMQ_BG=mono\fP .
@@ -908,7 +886,7 @@ unless overridden with \fB\-\-bg=\fP or the \fBXMQ_BG\fP environment
 variable (\fBlight\fP, \fBdark\fP or \fBmono\fP).
 
 The default theme is built into xmq.  You can define and customize
-themes with the \fB\-\-theme=\fP option (render-* commands) or the
+themes with the \fB\-\-theme=\fP option (:render-* commands) or the
 \fBXMQ_THEME\fP environment variable, which applies to all rendering.
 A theme spec has the form:
 
@@ -1038,7 +1016,7 @@ value ends in \fB;0\fP the background is assumed to be dark.
 .TP
 .BI $HOME/.local/share/xmq/library/
 Library files downloaded when an \fBixml:\fP or \fBxsl:\fP name is not in the
-library, and the files downloaded by \fBrefresh-library\fP. They are used before
+library, and the files downloaded by \fB:refresh-library\fP. They are used before
 the installed library.
 .TP
 .BI PREFIX/share/xmq/library/
@@ -1079,7 +1057,7 @@ $ xmq pom.xml :tokenize \-\-type=debugcontent
 .fi
 .RE
 .TP
-Extract data with xpath / for-each:
+Extract data with xpath / :for-each:
 .RS
 .nf
 $ xmq pom.xml :select //dependency :save-to deps.xmq
@@ -1147,9 +1125,9 @@ $ echo \-n \(dqhello \\\\(cq\(dq | xmq \- :unquote-c
 .SH EXIT STATUS
 \fBxmq\fP exits with status 0 on success and with a non-zero status on
 error (parse errors, failed validation, etc.).
-The \fBvalidate\fP command exits non-zero when the document does not
+The \fB:validate\fP command exits non-zero when the document does not
 validate against the schema.
-The \fBtransform\fP command exits with status 1, without a result, when
+The \fB:transform\fP command exits with status 1, without a result, when
 the transform fails, eg with \fBxsl:message(terminate=yes)\fP or a dynamic error.
 The \fB\-\-trim=exact\fP option is not implemented: xmq prints a warning
 and exits with status 1.
