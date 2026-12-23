@@ -480,11 +480,16 @@ deploy:
 	@./scripts/deploy.sh
 
 #i:build Regenerate the amalgamation dist/xmq.c and dist/xmq.h, build the dist examples.
-dist:
-	@echo "$(DIST_VERSION)" > dist/VERSION
-	@rm -f dist/xmq.c dist/xmq.h
-	@$(MAKE) --no-print-directory -C $(FIRSTDIR) release $(shell pwd)/dist/xmq.c $(shell pwd)/dist/xmq.h
+dist: dist_files
 	@(cd dist; make example; make examplecc; make example_selection)
+
+# Bring dist/VERSION, dist/xmq.c and dist/xmq.h up to date. They are only rewritten when they
+# change, dist/xmq.c with a rename (make/Main.mk), so they never go missing while something
+# compiles them. The tests depend on it, tests/test_dist.sh only builds the dist examples.
+dist_files:
+	@echo "$(DIST_VERSION)" > dist/VERSION.tmp
+	@if cmp -s dist/VERSION.tmp dist/VERSION; then rm -f dist/VERSION.tmp; else mv dist/VERSION.tmp dist/VERSION; fi
+	@$(MAKE) --no-print-directory -C $(FIRSTDIR) release $(shell pwd)/dist/xmq.c $(shell pwd)/dist/xmq.h
 
 java:
 	@mvn -B -q package -Dgpg.skip=true
@@ -766,7 +771,10 @@ test_debug: debug
 test_asan: asan
 	$(call run_in_copy,asan)
 else
-test_release: release
+# The dist files are brought up to date before the tests, not while they run.
+TEST_DIST:=$(if $(XMQ_TEST_COPY),,dist_files)
+
+test_release: release $(TEST_DIST)
 	@echo "Running release tests"
 	@for x in $(TESTDIRS); do $(call run_tests,x,release); done
 ifeq ($(FILTER),)
@@ -784,7 +792,7 @@ endif
 	@$(MAKE) --no-print-directory test_examples
 endif
 
-test_debug: debug
+test_debug: debug $(TEST_DIST)
 	@echo "Running debug tests"
 	@for x in $(TESTDIRS); do $(call run_tests,x,debug); done
 
@@ -792,7 +800,7 @@ test_debug: debug
 # are run with "setarch -R", which disables it for them (and their children) without root.
 NO_ASLR:=$(shell if [ "$$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null)" != "0" ] && setarch $$(uname -m) -R true 2>/dev/null; then echo "setarch $$(uname -m) -R"; fi)
 
-test_asan: asan
+test_asan: asan $(TEST_DIST)
 	@echo "Running asan tests"
 	@if [ "$$(cat /proc/sys/kernel/randomize_va_space)" != "0" ] && [ -z "$(NO_ASLR)" ]; then echo "Please disable address randomization for libasan to work! make disable_address_randomization"; exit 1; fi
 	@for x in $(TESTDIRS); do $(call run_tests,x,asan); done
@@ -881,7 +889,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all all_doc release xmq libxmq debug asan fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

@@ -207,9 +207,12 @@ $(SRC_ROOT)/dist/xmq.h: $(SRC_ROOT)/src/main/c/xmq.h
 	@cp $< $@
 	@echo "Copied dist/xmq.h"
 
-$(SRC_ROOT)/dist/xmq.c: $(SRC_ROOT)/src/main/c/xmq.c $(PARTS_SOURCES)
+# dist/xmq.c is replaced with a rename, so a build that compiles it never sees it missing or half written.
+$(SRC_ROOT)/dist/xmq.c: $(SRC_ROOT)/src/main/c/xmq.c $(PARTS_SOURCES) $(wildcard $(SRC_ROOT)/src/main/c/parts/*.h) \
+                        $(SRC_ROOT)/scripts/build_xmq_from_parts.sh $(SRC_ROOT)/dist/VERSION
 	$(AT)$(SRC_ROOT)/scripts/build_xmq_from_parts.sh $(OUTPUT_ROOT) $< $(SRC_ROOT)/dist/VERSION
-	$(AT)cp $(OUTPUT_ROOT)/xmq-in-progress $(SRC_ROOT)/dist/xmq.c
+	$(AT)cp $(OUTPUT_ROOT)/xmq-in-progress $(SRC_ROOT)/dist/xmq.c.tmp
+	$(AT)mv $(SRC_ROOT)/dist/xmq.c.tmp $(SRC_ROOT)/dist/xmq.c
 	@echo "Generated dist/xmq.c"
 
 ifeq ($(CLEAN),clean)

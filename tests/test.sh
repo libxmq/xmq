@@ -404,7 +404,7 @@ then
     echo "SKIP: dist example (it builds the library, not run in a copy)"
 elif [ "$CONF_MNEMONIC" = "linux64" ]
 then
-    tests/test_dist.sh $SPEC
+    tests/test_dist.sh $SPEC || exit 1
 fi
 
 if command -v xelatex > /dev/null
