@@ -1097,3 +1097,9 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
   which is FOXT0002 "there is no package urn:p".
 - `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
   the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
+
+## The generated Java parsers have no nesting limit
+
+The generated C parsers stop with "the input nests too deeply" when more than PREFIX_MAX_DEPTH (20000) rules are
+being parsed, since each rule is a function. The parsers of `xmqj generate-parser --java` have no such limit, so a
+deeply nested input, eg 5000 `(` with a grammar of expressions, throws a StackOverflowError. Add the same counter.

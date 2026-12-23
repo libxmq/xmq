@@ -71,6 +71,7 @@ typedef struct xmqcli_Parser
     void *dyn_ctx;          // The return stack, for the adaptive prediction (if used).
     void *lr_elem;          // Handed from a left recursive rule to its loop rule.
     XMQ_MARK_TYPE lr_mark;
+    int depth;              // The number of rules being parsed, see xmqcli_MAX_DEPTH.
 } xmqcli_Parser;
 
 /** The result of a failed parse. */
@@ -181,6 +182,26 @@ static bool xmqcli_fail_dynamic(xmqcli_Parser *p, const char *message)
     p->fail_pos = p->pos;
     p->fail_message = message;
     return false;
+}
+
+// Each rule is a C function, so a deeply nested input, eg [[[[...]]]], would overflow the
+// stack. The parse stops with an error when more rules than this are being parsed.
+#ifndef xmqcli_MAX_DEPTH
+#define xmqcli_MAX_DEPTH 20000
+#endif
+
+// Enter a rule, false if the input nests too deeply.
+static bool xmqcli_enter_rule(xmqcli_Parser *p)
+{
+    if (++p->depth <= xmqcli_MAX_DEPTH) return true;
+    return xmqcli_fail_dynamic(p, "the input nests too deeply");
+}
+
+// Leave a rule that matched. A failed rule ends the parse, so it does not leave.
+static bool xmqcli_leave_rule(xmqcli_Parser *p)
+{
+    p->depth--;
+    return true;
 }
 
 // Character sets, sorted inclusive code point ranges.
@@ -873,24 +894,27 @@ static int xmqcli_predict42(xmqcli_Parser *p)
 // xmq
 static bool xmqcli_eat_xmq(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_ws(p, elem, attr)) return false; // ws
     if (!xmqcli_eat_1(p, elem, attr)) return false; // /1
     if (!xmqcli_eat_3(p, elem, attr)) return false; // /3
     if (!xmqcli_eat_5(p, elem, attr)) return false; // /5
     if (!xmqcli_eat_ws(p, elem, attr)) return false; // ws
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // ws
 static bool xmqcli_eat_ws(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_26(p, elem, attr)) return false; // /26
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /26
 static bool xmqcli_eat_26(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     // Greedy loop over a character table.
     for (;;)
     {
@@ -901,13 +925,14 @@ static bool xmqcli_eat_26(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             continue;
         }
         if (!xmqcli_inset(xmqcli_set_1, 2, xmqcli_ascii_1, c)) return xmqcli_fail(p, "ws", NULL);
-        return true;
+        return xmqcli_leave_rule(p);
     }
 }
 
 // /5
 static bool xmqcli_eat_5(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict3(p))
     {
@@ -918,7 +943,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "xmq", NULL);
@@ -928,6 +953,7 @@ start:
 // /4
 static bool xmqcli_eat_4(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_s(p, elem, attr)) return false; // s
     if (attr) { if (!xmqcli_eat_command(p, elem, attr)) return false; }
     else
@@ -936,12 +962,13 @@ static bool xmqcli_eat_4(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         void *n = elem ? XMQ_ADD_ELEMENT(p->ctx, elem, "command") : XMQ_ADD_ROOT_ELEMENT(p->ctx, "command");
         if (!xmqcli_eat_command(p, n, NULL)) return false;
     }
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // command
 static bool xmqcli_eat_command(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_2, 1, xmqcli_ascii_2, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "command", "':'");
     p->pos++;
     if (attr) { if (!xmqcli_eat_name(p, elem, attr)) return false; }
@@ -960,12 +987,13 @@ static bool xmqcli_eat_command(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
     }
     if (!xmqcli_eat_7(p, elem, attr)) return false; // /7
     if (!xmqcli_eat_9(p, elem, attr)) return false; // /9
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /9
 static bool xmqcli_eat_9(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict6(p))
     {
@@ -976,7 +1004,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "command", NULL);
@@ -986,14 +1014,16 @@ start:
 // /8
 static bool xmqcli_eat_8(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_s(p, elem, attr)) return false; // s
     if (!xmqcli_eat_operand(p, elem, attr)) return false; // operand
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // operand
 static bool xmqcli_eat_operand(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict8(p))
     {
     case 0:
@@ -1005,7 +1035,7 @@ static bool xmqcli_eat_operand(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             void *n = elem ? XMQ_ADD_ELEMENT(p->ctx, elem, "option") : XMQ_ADD_ROOT_ELEMENT(p->ctx, "option");
             if (!xmqcli_eat_option(p, n, NULL)) return false;
         }
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
@@ -1016,7 +1046,7 @@ static bool xmqcli_eat_operand(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             void *n = elem ? XMQ_ADD_ELEMENT(p->ctx, elem, "arg") : XMQ_ADD_ROOT_ELEMENT(p->ctx, "arg");
             if (!xmqcli_eat_arg(p, n, NULL)) return false;
         }
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "operand", NULL);
@@ -1026,19 +1056,20 @@ static bool xmqcli_eat_operand(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // arg
 static bool xmqcli_eat_arg(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict9(p))
     {
     case 0:
     {
         if (!xmqcli_eat_value(p, elem, attr)) return false; // value
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
         if (!xmqcli_eat_13(p, elem, attr)) return false; // /13
         if (!xmqcli_eat_s(p, elem, attr)) return false; // s
         if (!xmqcli_eat_rawvalue(p, elem, attr)) return false; // rawvalue
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "arg", NULL);
@@ -1048,17 +1079,18 @@ static bool xmqcli_eat_arg(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // rawvalue
 static bool xmqcli_eat_rawvalue(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict10(p))
     {
     case 0:
     {
         if (!xmqcli_eat_qvalue(p, elem, attr)) return false; // qvalue
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
         if (!xmqcli_eat_rbare(p, elem, attr)) return false; // rbare
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "rawvalue", NULL);
@@ -1068,21 +1100,24 @@ static bool xmqcli_eat_rawvalue(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // rbare
 static bool xmqcli_eat_rbare(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_21(p, elem, attr)) return false; // /21
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /21
 static bool xmqcli_eat_21(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_vchar(p, elem, attr)) return false; // vchar
     if (!xmqcli_eat_20(p, elem, attr)) return false; // /20
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /20
 static bool xmqcli_eat_20(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict13(p))
     {
@@ -1093,7 +1128,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "rbare", NULL);
@@ -1103,26 +1138,29 @@ start:
 // vchar
 static bool xmqcli_eat_vchar(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_3, 8, xmqcli_ascii_3, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "vchar", "not #9-#a, #d, space, '\042', #27, '\134', #d800-#dfff");
     xmqcli_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // qvalue
 static bool xmqcli_eat_qvalue(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_4, 1, xmqcli_ascii_4, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "qvalue", "'\042'");
     p->pos++;
     if (!xmqcli_eat_23(p, elem, attr)) return false; // /23
     if (!xmqcli_inset(xmqcli_set_4, 1, xmqcli_ascii_4, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "qvalue", "'\042'");
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /23
 static bool xmqcli_eat_23(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict16(p))
     {
@@ -1133,7 +1171,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "qvalue", NULL);
@@ -1143,6 +1181,7 @@ start:
 // /22
 static bool xmqcli_eat_22(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict17(p))
     {
     case 0:
@@ -1150,7 +1189,7 @@ static bool xmqcli_eat_22(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         if (!xmqcli_inset(xmqcli_set_5, 4, xmqcli_ascii_5, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "qvalue", "not '\042', '\134', #d800-#dfff");
         xmqcli_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
@@ -1159,7 +1198,7 @@ static bool xmqcli_eat_22(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         if (!xmqcli_inset(xmqcli_set_7, 2, xmqcli_ascii_7, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "qvalue", "'\042', '\134'");
         xmqcli_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "qvalue", NULL);
@@ -1169,22 +1208,25 @@ static bool xmqcli_eat_22(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // s
 static bool xmqcli_eat_s(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_25(p, elem, attr)) return false; // /25
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /25
 static bool xmqcli_eat_25(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_0, 3, xmqcli_ascii_0, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "s", "whitespace");
     p->pos++;
     if (!xmqcli_eat_24(p, elem, attr)) return false; // /24
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /24
 static bool xmqcli_eat_24(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     // Greedy loop over a character table.
     for (;;)
     {
@@ -1195,41 +1237,43 @@ static bool xmqcli_eat_24(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             continue;
         }
         if (!xmqcli_inset(xmqcli_set_8, 7, xmqcli_ascii_8, c)) return xmqcli_fail(p, "s", NULL);
-        return true;
+        return xmqcli_leave_rule(p);
     }
 }
 
 // /13
 static bool xmqcli_eat_13(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_9, 1, xmqcli_ascii_9, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "arg", "'-'");
     p->pos++;
     if (!xmqcli_inset(xmqcli_set_9, 1, xmqcli_ascii_9, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "arg", "'-'");
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // value
 static bool xmqcli_eat_value(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict22(p))
     {
     case 0:
     {
         if (!xmqcli_eat_qvalue(p, elem, attr)) return false; // qvalue
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
         if (!xmqcli_inset(xmqcli_set_9, 1, xmqcli_ascii_9, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "value", "'-'");
         xmqcli_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 2:
     {
         if (!xmqcli_eat_bare(p, elem, attr)) return false; // bare
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "value", NULL);
@@ -1239,16 +1283,18 @@ static bool xmqcli_eat_value(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // bare
 static bool xmqcli_eat_bare(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_10, 10, xmqcli_ascii_10, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "bare", "#0-#8, #b-#c, #e-#1f, '!', '#'-'&', '('-',', '.'-'9', ';'-'[' ...");
     xmqcli_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
     if (!xmqcli_eat_19(p, elem, attr)) return false; // /19
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /19
 static bool xmqcli_eat_19(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict24(p))
     {
@@ -1259,7 +1305,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "bare", NULL);
@@ -1269,6 +1315,7 @@ start:
 // option
 static bool xmqcli_eat_option(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict25(p))
     {
     case 0:
@@ -1289,7 +1336,7 @@ static bool xmqcli_eat_option(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             free(v.data);
         }
         if (!xmqcli_eat_12(p, elem, attr)) return false; // /12
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
@@ -1309,7 +1356,7 @@ static bool xmqcli_eat_option(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             if (elem) XMQ_SET_ATTRIBUTE(p->ctx, elem, "short", v.data, v.len);
             free(v.data);
         }
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 2:
     {
@@ -1344,7 +1391,7 @@ static bool xmqcli_eat_option(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             if (elem) XMQ_SET_ATTRIBUTE(p->ctx, elem, "value", v.data, v.len);
             free(v.data);
         }
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "option", NULL);
@@ -1354,15 +1401,17 @@ static bool xmqcli_eat_option(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // input
 static bool xmqcli_eat_input(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_11, 1, xmqcli_ascii_11, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "input", "'i'");
     xmqcli_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // short
 static bool xmqcli_eat_short(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict27(p))
     {
     case 0:
@@ -1371,7 +1420,7 @@ static bool xmqcli_eat_short(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         xmqcli_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
         if (!xmqcli_eat_15(p, elem, attr)) return false; // /15
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
@@ -1379,7 +1428,7 @@ static bool xmqcli_eat_short(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         xmqcli_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
         if (!xmqcli_eat_17(p, elem, attr)) return false; // /17
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "short", NULL);
@@ -1389,14 +1438,16 @@ static bool xmqcli_eat_short(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // /17
 static bool xmqcli_eat_17(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_schar(p, elem, attr)) return false; // schar
     if (!xmqcli_eat_16(p, elem, attr)) return false; // /16
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /16
 static bool xmqcli_eat_16(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict29(p))
     {
@@ -1407,7 +1458,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "short", NULL);
@@ -1417,15 +1468,17 @@ start:
 // schar
 static bool xmqcli_eat_schar(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_13, 5, xmqcli_ascii_13, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "schar", "'-', '0'-'9', 'A'-'Z', '_', 'a'-'z'");
     xmqcli_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /15
 static bool xmqcli_eat_15(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict31(p))
     {
@@ -1436,7 +1489,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "short", NULL);
@@ -1446,16 +1499,17 @@ start:
 // /12
 static bool xmqcli_eat_12(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict32(p))
     {
     case 0:
     {
         if (!xmqcli_eat_11(p, elem, attr)) return false; // /11
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "option", NULL);
@@ -1465,6 +1519,7 @@ static bool xmqcli_eat_12(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // /11
 static bool xmqcli_eat_11(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_14, 1, xmqcli_ascii_14, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "option", "'='");
     p->pos++;
     if (attr) { if (!xmqcli_eat_optvalue(p, elem, attr)) return false; }
@@ -1481,23 +1536,24 @@ static bool xmqcli_eat_11(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         if (elem) XMQ_SET_ATTRIBUTE(p->ctx, elem, "value", v.data, v.len);
         free(v.data);
     }
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // optvalue
 static bool xmqcli_eat_optvalue(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict34(p))
     {
     case 0:
     {
         if (!xmqcli_eat_qvalue(p, elem, attr)) return false; // qvalue
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
         if (!xmqcli_eat_18(p, elem, attr)) return false; // /18
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "optvalue", NULL);
@@ -1507,16 +1563,17 @@ static bool xmqcli_eat_optvalue(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // /18
 static bool xmqcli_eat_18(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict35(p))
     {
     case 0:
     {
         if (!xmqcli_eat_rbare(p, elem, attr)) return false; // rbare
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "optvalue", NULL);
@@ -1526,16 +1583,18 @@ static bool xmqcli_eat_18(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // name
 static bool xmqcli_eat_name(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_15, 2, xmqcli_ascii_15, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "name", "'A'-'Z', 'a'-'z'");
     xmqcli_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
     if (!xmqcli_eat_14(p, elem, attr)) return false; // /14
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /14
 static bool xmqcli_eat_14(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     // Greedy loop over a character table.
     for (;;)
     {
@@ -1547,33 +1606,35 @@ static bool xmqcli_eat_14(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
             continue;
         }
         if (!xmqcli_inset(xmqcli_set_16, 6, xmqcli_ascii_16, c)) return xmqcli_fail(p, "name", NULL);
-        return true;
+        return xmqcli_leave_rule(p);
     }
 }
 
 // /10
 static bool xmqcli_eat_10(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_9, 1, xmqcli_ascii_9, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "option", "'-'");
     p->pos++;
     if (!xmqcli_inset(xmqcli_set_9, 1, xmqcli_ascii_9, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "option", "'-'");
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /7
 static bool xmqcli_eat_7(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict39(p))
     {
     case 0:
     {
         if (!xmqcli_eat_6(p, elem, attr)) return false; // /6
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "command", NULL);
@@ -1583,6 +1644,7 @@ static bool xmqcli_eat_7(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // /6
 static bool xmqcli_eat_6(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_2, 1, xmqcli_ascii_2, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "command", "':'");
     p->pos++;
     if (attr) { if (!xmqcli_eat_resource(p, elem, attr)) return false; }
@@ -1599,23 +1661,24 @@ static bool xmqcli_eat_6(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
         if (elem) XMQ_SET_ATTRIBUTE(p->ctx, elem, "resource", v.data, v.len);
         free(v.data);
     }
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // resource
 static bool xmqcli_eat_resource(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     switch (xmqcli_predict41(p))
     {
     case 0:
     {
         if (!xmqcli_eat_qvalue(p, elem, attr)) return false; // qvalue
-        return true;
+        return xmqcli_leave_rule(p);
     }
     case 1:
     {
         if (!xmqcli_eat_rbare(p, elem, attr)) return false; // rbare
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "resource", NULL);
@@ -1625,6 +1688,7 @@ static bool xmqcli_eat_resource(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 // /3
 static bool xmqcli_eat_3(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
 start:
     switch (xmqcli_predict42(p))
     {
@@ -1635,7 +1699,7 @@ start:
     }
     case 1:
     {
-        return true;
+        return xmqcli_leave_rule(p);
     }
     default:
         return xmqcli_fail(p, "xmq", NULL);
@@ -1645,21 +1709,23 @@ start:
 // /2
 static bool xmqcli_eat_2(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_eat_s(p, elem, attr)) return false; // s
     if (!xmqcli_eat_operand(p, elem, attr)) return false; // operand
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // /1
 static bool xmqcli_eat_1(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
+    if (!xmqcli_enter_rule(p)) return false;
     if (!xmqcli_inset(xmqcli_set_17, 1, xmqcli_ascii_17, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "xmq", "'x'");
     p->pos++;
     if (!xmqcli_inset(xmqcli_set_18, 1, xmqcli_ascii_18, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "xmq", "'m'");
     p->pos++;
     if (!xmqcli_inset(xmqcli_set_19, 1, xmqcli_ascii_19, xmqcli_peek(p, p->pos))) return xmqcli_fail(p, "xmq", "'q'");
     p->pos++;
-    return true;
+    return xmqcli_leave_rule(p);
 }
 
 // Decode utf8 into code points, returns the number of code points or (size_t)-1 on bad utf8.

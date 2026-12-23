@@ -336,6 +336,7 @@ typedef struct %1$s_Parser
     void *dyn_ctx;          // The return stack, for the adaptive prediction (if used).
     void *lr_elem;          // Handed from a left recursive rule to its loop rule.
     XMQ_MARK_TYPE lr_mark;
+    int depth;              // The number of rules being parsed, see %1$s_MAX_DEPTH.
 } %1$s_Parser;
 
 /** The result of a failed parse. */
@@ -448,6 +449,26 @@ static bool %1$s_fail_dynamic(%1$s_Parser *p, const char *message)
     return false;
 }
 
+// Each rule is a C function, so a deeply nested input, eg [[[[...]]]], would overflow the
+// stack. The parse stops with an error when more rules than this are being parsed.
+#ifndef %1$s_MAX_DEPTH
+#define %1$s_MAX_DEPTH 20000
+#endif
+
+// Enter a rule, false if the input nests too deeply.
+static bool %1$s_enter_rule(%1$s_Parser *p)
+{
+    if (++p->depth <= %1$s_MAX_DEPTH) return true;
+    return %1$s_fail_dynamic(p, "the input nests too deeply");
+}
+
+// Leave a rule that matched. A failed rule ends the parse, so it does not leave.
+static bool %1$s_leave_rule(%1$s_Parser *p)
+{
+    p->depth--;
+    return true;
+}
+
 """, P));
     }
 
@@ -542,8 +563,9 @@ static bool %1$s_fail_dynamic(%1$s_Parser *p, const char *message)
             body.append("    default:\n        return ").append(P).append("_fail(p, ").append(cstring(displayName(r)))
                 .append(", NULL);\n    }\n");
         }
+        b.append("    if (!").append(P).append("_enter_rule(p)) return false;\n");
         if (uses_start) b.append("start:\n");
-        b.append(body);
+        b.append(body.toString().replace("return true;", "return " + P + "_leave_rule(p);"));
         b.append("}\n\n");
     }
 
