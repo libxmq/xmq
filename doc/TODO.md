@@ -1033,6 +1033,9 @@ a loop with many rules can also make that large. The default must be well above 
 (`dist/xmq.c` preprocessed) with `c.ixml` gives tens of millions of tree nodes. A limit relative to the
 length of the input, with a minimum, may fit better than a fixed number. Do the same in the Java Earley parser.
 
+The fuzzer found such a case in the tree itself: xml-hilit with `-text = ~['<'; '&']+, !~['<'; '&']*.` (a not operator
+repeated with `*`, a loop over the empty input) and 1.8 KB of xml used 66 GB in `build_tree` before it was stopped.
+
 ## The xmq parser does not record line numbers
 
 Nodes from xml and html have the line they came from, nodes from xmq have 0. Errors of xslt, xslq and xsd files
