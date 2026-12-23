@@ -1022,11 +1022,18 @@ static const char *x30_shadow_value(Xslt30Compiler *c, const XMQNode *node, cons
 {
     const Xslt30Part *parts;
     size_t n = xml_xslt30_template(c, node, st, text, &parts);
+    // Run the expressions before the value is allocated: an error raises (longjmp), which
+    // would leak it.
+    const Xp3Value **vs = (const Xp3Value**)xml_xslt30_alloc(c, (n ? n : 1) * sizeof(const Xp3Value*));
+    for (size_t i = 0; i < n; i++)
+    {
+        vs[i] = parts[i].expr ? x30_run_static(c, node, st, parts[i].expr) : NULL;
+    }
     char *value = NULL;
     size_t len = 0;
     for (size_t i = 0; i < n; i++)
     {
-        const Xp3Value *v = parts[i].expr ? x30_run_static(c, node, st, parts[i].expr) : NULL;
+        const Xp3Value *v = vs[i];
         size_t num = v ? xp3_value_size(v) : 1;
         for (size_t k = 0; k < num; k++)
         {
