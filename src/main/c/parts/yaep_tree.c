@@ -1071,27 +1071,22 @@ static int pruned_cost(YaepTreeNode *node)
     return node->type == YAEP_ANODE ? -node->val.anode.cost - 1 : 0;
 }
 
-/* Keep the cheapest alternatives, only the first one when one parse is wanted. A controlled
-   ambiguity keeps all its alternatives, whatever they cost, but only the cheapest split of
-   each. Its cost is the cost of the cheapest alternative. The list is compacted in place and
-   pruned once, since several parents (eg copies with another mark) can refer to it. */
-static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, int *cost)
+/* Keep the cheapest alternatives of the list node, whose alternatives have been pruned, only
+   the first one when one parse is wanted. A controlled ambiguity keeps all its alternatives,
+   whatever they cost, but only the cheapest split of each. Its cost is the cost of the cheapest
+   alternative. The list is compacted in place and pruned once (was_pruned is then true), since
+   several parents (eg copies with another mark) can refer to it. */
+static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, bool was_pruned, int *cost)
 {
     bool packed = node->val.alt.packed;
-    bool pruned = node->val.alt.pruned;
     int min_cost = INT_MAX;
     for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
     {
-        if (!pruned)
-        {
-            VLO_ADD_MEMORY(ps->tnodes_vlo, &alt, sizeof(alt));
-            alt->val.alt.node = prune_to_minimal(ps, alt->val.alt.node, cost);
-        }
         int c = pruned_cost(alt->val.alt.node);
         if (c < min_cost) min_cost = c;
     }
     *cost = min_cost;
-    if (!pruned)
+    if (!was_pruned)
     {
         node->val.alt.pruned = true;
         YaepTreeNode *last = NULL;
@@ -1109,100 +1104,188 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
     return node->val.alt.next == NULL ? node->val.alt.node : node;
 }
 
+/* A node that prune_to_minimal is pruning: an abstract node and the child being pruned, or a
+   list of alternatives and the alternative being pruned. */
+typedef struct YaepPruneFrame
+{
+    YaepTreeNode *node;
+    YaepTreeNode *alt;
+    int i;
+} YaepPruneFrame;
+
+/* A growing array of nodes or frames, the translation can be as deep as the input is long. */
+static void *prune_grow(void *array, size_t *cap, size_t size)
+{
+    *cap = *cap ? *cap * 2 : 256;
+    void *more = realloc(array, *cap * size);
+    if (more == NULL) exit(1);
+    return more;
+}
+
 /* The following function sets up minimal cost for each abstract node.
    The function returns minimal translation corresponding to NODE.
    The function also collects references to memory which can be
    freed. Remeber that the translation is DAG, altenatives form lists
-   (alt node may not refer for another alternative). */
+   (alt node may not refer for another alternative). The translation is
+   walked with a stack of its own, since it is as deep as the input is long. */
 static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, int *cost)
 {
-    YaepTreeNode *child;
-    int i;
+    YaepPruneFrame *stack = NULL;
+    size_t n = 0, cap = 0;
+    YaepTreeNode *result;
+    int result_cost;
 
-    assert(node != NULL);
-    switch(node->type)
+    for (;;)
     {
-    case YAEP_NIL:
-    case YAEP_TERM:
-        VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-       *cost = node->type == YAEP_NIL && node->val.nil.dead ? DEAD_COST : 0;
-        return node;
-    case YAEP_ANODE:
-        if (node->val.anode.cost >= 0)
+        // Descend into node: a leaf, or a node visited before, gives its result at once,
+        // otherwise its frame is pushed and its first child (or alternative) is next.
+        assert(node != NULL);
+        bool descend = false;
+        switch(node->type)
         {
+        case YAEP_NIL:
+        case YAEP_TERM:
             VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
-            for (i = 0; (child = node->val.anode.children[i]) != NULL; i++)
+            result = node;
+            result_cost = node->type == YAEP_NIL && node->val.nil.dead ? DEAD_COST : 0;
+            break;
+        case YAEP_ANODE:
+            if (node->val.anode.cost >= 0)
             {
-                node->val.anode.children[i] = prune_to_minimal(ps, child, cost);
-                if (*cost == DEAD_COST || node->val.anode.cost == DEAD_COST) node->val.anode.cost = DEAD_COST;
-                else node->val.anode.cost += *cost;
+                VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
+                if (n == cap) stack = (YaepPruneFrame*)prune_grow(stack, &cap, sizeof(*stack));
+                stack[n++] = (YaepPruneFrame){ node, NULL, 0 };
+                descend = true;
             }
-           *cost = node->val.anode.cost;
-            trace_tree_cost(ps, node->val.anode.trace_step, *cost);
-            node->val.anode.cost = -node->val.anode.cost - 1;        /* flag of visit*/
+            else
+            {
+                // The translation is a DAG, so this node has already been visited
+                // through another parent. Return its already computed cost,
+                // otherwise the caller would use a stale cost from a previous sibling.
+                result = node;
+                result_cost = -node->val.anode.cost - 1;
+            }
+            break;
+        case YAEP_ALT:
+            if (node->val.alt.pruned)
+            {
+                result = prune_alternatives(ps, node, true, &result_cost);
+            }
+            else
+            {
+                if (n == cap) stack = (YaepPruneFrame*)prune_grow(stack, &cap, sizeof(*stack));
+                stack[n++] = (YaepPruneFrame){ node, node, 0 };
+                VLO_ADD_MEMORY(ps->tnodes_vlo, &node, sizeof(node));
+                node = node->val.alt.node;
+                continue;
+            }
+            break;
+        default:
+            assert(false);
+            result = NULL;
+            result_cost = 0;
         }
-        else
+        // Hand the result up to the frames until one of them has another child to descend into.
+        for (;;)
         {
-            // The translation is a DAG, so this node has already been visited
-            // through another parent. Return its already computed cost,
-            // otherwise the caller would use a stale cost from a previous sibling.
-            *cost = -node->val.anode.cost - 1;
+            if (!descend)
+            {
+                if (n == 0)
+                {
+                    free(stack);
+                    *cost = result_cost;
+                    return result;
+                }
+                YaepPruneFrame *f = &stack[n-1];
+                if (f->node->type == YAEP_ANODE)
+                {
+                    YaepTreeNode *a = f->node;
+                    a->val.anode.children[f->i++] = result;
+                    if (result_cost == DEAD_COST || a->val.anode.cost == DEAD_COST) a->val.anode.cost = DEAD_COST;
+                    else a->val.anode.cost += result_cost;
+                }
+                else
+                {
+                    f->alt->val.alt.node = result;
+                    f->alt = f->alt->val.alt.next;
+                    if (f->alt != NULL)
+                    {
+                        VLO_ADD_MEMORY(ps->tnodes_vlo, &f->alt, sizeof(f->alt));
+                        node = f->alt->val.alt.node;
+                        break;
+                    }
+                    result = prune_alternatives(ps, f->node, false, &result_cost);
+                    n--;
+                    continue;
+                }
+            }
+            descend = false;
+            YaepPruneFrame *f = &stack[n-1];
+            YaepTreeNode *a = f->node;
+            if (a->val.anode.children[f->i] != NULL)
+            {
+                node = a->val.anode.children[f->i];
+                break;
+            }
+            result = a;
+            result_cost = a->val.anode.cost;
+            trace_tree_cost(ps, a->val.anode.trace_step, result_cost);
+            a->val.anode.cost = -a->val.anode.cost - 1;        /* flag of visit*/
+            n--;
         }
-        return node;
-    case YAEP_ALT:
-        return prune_alternatives(ps, node, cost);
-    default:
-        assert(false);
     }
-   *cost = 0;
-    return NULL;
 }
 
 /* The following function traverses the translation collecting
-   reference to memory which may not be freed.*/
-static void traverse_pruned_translation(YaepParseState *ps, YaepTreeNode *node, bool *ambiguous_p)
+   reference to memory which may not be freed. The translation is a DAG: a node reached again
+   through another parent has been traversed already, with all of its children and the rest of
+   its alternatives. Traversing it again would take exponential time and flip the visit flag of
+   its cost back. It is walked with a stack of its own, since it is as deep as the input is long. */
+static void traverse_pruned_translation(YaepParseState *ps, YaepTreeNode *root, bool *ambiguous_p)
 {
-    YaepTreeNode*child;
-    hash_table_entry_t*entry;
-    int i;
+    YaepTreeNode **stack = NULL;
+    size_t n = 0, cap = 0;
+    hash_table_entry_t *entry;
 
-next:
-    assert(node != NULL);
-    // The translation is a DAG: a node reached again through another parent has been traversed
-    // already, with all of its children and the rest of its alternatives. Traversing it again
-    // takes exponential time and flips the visit flag of its cost back.
-    if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) != NULL) return;
-    *entry = (hash_table_entry_t)node;
-    switch(node->type)
+    stack = (YaepTreeNode**)prune_grow(stack, &cap, sizeof(*stack));
+    stack[n++] = root;
+    while (n > 0)
     {
-    case YAEP_NIL:
-    case YAEP_TERM:
-        break;
-    case YAEP_ANODE:
-        if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node->val.anode.name, true)) == NULL)
+        YaepTreeNode *node = stack[--n];
+        assert(node != NULL);
+        if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) != NULL) continue;
+        *entry = (hash_table_entry_t)node;
+        switch(node->type)
         {
-            *entry =(hash_table_entry_t) node->val.anode.name;
+        case YAEP_NIL:
+        case YAEP_TERM:
+            break;
+        case YAEP_ANODE:
+            if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node->val.anode.name, true)) == NULL)
+            {
+                *entry = (hash_table_entry_t)node->val.anode.name;
+            }
+            for (int i = 0; node->val.anode.children[i] != NULL; i++)
+            {
+                if (n == cap) stack = (YaepTreeNode**)prune_grow(stack, &cap, sizeof(*stack));
+                stack[n++] = node->val.anode.children[i];
+            }
+            // FIXME Is this assert needed? What is its purpose?
+            node->val.anode.cost = -node->val.anode.cost - 1;
+            break;
+        case YAEP_ALT:
+            // An alt node remaining after pruning means that several parses had the same minimal cost,
+            // or that it is a controlled ambiguity.
+            if (!node->val.alt.packed || has_other_split(node->val.alt.next, node, false)) *ambiguous_p = true;
+            if (n + 2 > cap) stack = (YaepTreeNode**)prune_grow(stack, &cap, sizeof(*stack));
+            stack[n++] = node->val.alt.node;
+            if (node->val.alt.next != NULL) stack[n++] = node->val.alt.next;
+            break;
+        default:
+            assert(false);
         }
-        for(i = 0;(child = node->val.anode.children[i]) != NULL; i++)
-        {
-            traverse_pruned_translation(ps, child, ambiguous_p);
-        }
-        // FIXME Is this assert needed? What is its purpose?
-        node->val.anode.cost = -node->val.anode.cost - 1;
-        break;
-    case YAEP_ALT:
-        // An alt node remaining after pruning means that several parses had the same minimal cost,
-        // or that it is a controlled ambiguity.
-        if (!node->val.alt.packed || has_other_split(node->val.alt.next, node, false)) *ambiguous_p = true;
-        traverse_pruned_translation(ps, node->val.alt.node, ambiguous_p);
-        if ((node = node->val.alt.next) != NULL)
-            goto next;
-        break;
-    default:
-        assert(false);
     }
-
-    return;
+    free(stack);
 }
 
 /* The function finds and returns a minimal cost parse(s). */
