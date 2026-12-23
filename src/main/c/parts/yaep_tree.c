@@ -1168,10 +1168,11 @@ static void traverse_pruned_translation(YaepParseState *ps, YaepTreeNode *node, 
 
 next:
     assert(node != NULL);
-    if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) == NULL)
-    {
-       *entry = (hash_table_entry_t)node;
-    }
+    // The translation is a DAG: a node reached again through another parent has been traversed
+    // already, with all of its children and the rest of its alternatives. Traversing it again
+    // takes exponential time and flips the visit flag of its cost back.
+    if (*(entry = find_hash_table_entry(ps->set_of_reserved_memory, node, true)) != NULL) return;
+    *entry = (hash_table_entry_t)node;
     switch(node->type)
     {
     case YAEP_NIL:

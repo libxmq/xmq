@@ -1,0 +1,13 @@
+START
+s = @a.
+a = b.
+b = b, p | b, q | .
+p =< 'x'.
+q =< 'x'.
+INPUT
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+OUTPUT
+s(a          = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  ixml:state = ambiguous
+  xmlns:ixml = http://invisiblexml.org/NS)
+END
