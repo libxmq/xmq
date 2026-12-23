@@ -5,7 +5,7 @@
 
 /* The parser of XPath 3.1 expressions. xml_xpath31_parser.c is generated from the grammar
    library/lang/xpath31.ixml by scripts/generate_xpath31_parser.sh (make generate_parsers),
-   it is the parser of xmqj generate-parser --c with the prefix xp3. The parse tree is the
+   it is the parser of xmqj :generate-parser --c with the prefix xp3. The parse tree is the
    tree of the grammar, without its cleanup xpath31.xslq, so every precedence level has an
    element, eg 1 is XPath { Expr { OrExpr { ... PostfixExpr { IntegerLiteral = 1 } } } }.
    The parts are left out with XMQ_NO_XPATH31. */

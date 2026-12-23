@@ -93,27 +93,6 @@ public class Main
             return;
         }
 
-        if (args[0].equals("generate-parser"))
-        {
-            int status = runGenerateParser(args);
-            if (status != 0) System.exit(status);
-            return;
-        }
-
-        if (args[0].equals("generate-cli-commands"))
-        {
-            int status = runGenerateCliCommands(args);
-            if (status != 0) System.exit(status);
-            return;
-        }
-
-        if (args[0].equals("analyze"))
-        {
-            int status = runAnalyze(args);
-            if (status != 0) System.exit(status);
-            return;
-        }
-
         if (args.length == 1 && args[0].equals("lsp"))
         {
             startServer(System.in, System.out);
@@ -132,10 +111,29 @@ public class Main
         if (status != 0) System.exit(status);
     }
 
+    /**
+     * Run a command that only xmqj has (category xmqj in the registry), called by the command
+     * line after it has checked the arguments and options against the registry.
+     * @param args The command, eg :analyze, then its arguments and options.
+     * @return The exit code.
+     */
+    static int runTool(String[] args)
+    {
+        switch (args[0])
+        {
+        case ":generate-parser": return runGenerateParser(args);
+        case ":generate-cli-commands": return runGenerateCliCommands(args);
+        case ":analyze": return runAnalyze(args);
+        default:
+            System.err.println("xmqj: " + args[0] + " is not implemented");
+            return 1;
+        }
+    }
+
     private static int runGenerateParser(String[] args)
     {
-        // xmqj generate-parser --c grammar.ixml [--prefix=name]
-        // xmqj generate-parser --java grammar.ixml [--package=a.b] [--class=Name]
+        // xmqj :generate-parser --c grammar.ixml [--prefix=name]
+        // xmqj :generate-parser --java grammar.ixml [--package=a.b] [--class=Name]
         boolean c = false, java = false;
         String prefix = null, pkg = null, cls = null;
         String file = null;
@@ -152,8 +150,8 @@ public class Main
         }
         if (c == java || file == null || bad)
         {
-            System.err.println("Usage: xmqj generate-parser --c grammar.ixml [--prefix=name] > parser.c");
-            System.err.println("       xmqj generate-parser --java grammar.ixml [--package=a.b] [--class=Name] > Name.java");
+            System.err.println("Usage: xmqj :generate-parser --c grammar.ixml [--prefix=name] > parser.c");
+            System.err.println("       xmqj :generate-parser --java grammar.ixml [--package=a.b] [--class=Name] > Name.java");
             return 2;
         }
         // The grammar file name without .ixml, as an identifier.
@@ -175,17 +173,17 @@ public class Main
         }
         catch (java.io.IOException | IllegalArgumentException e)
         {
-            System.err.println("xmqj generate-parser: " + e.getMessage());
+            System.err.println("xmqj: :generate-parser failed: " + e.getMessage());
             return 1;
         }
     }
 
     private static int runGenerateCliCommands(String[] args)
     {
-        // xmqj generate-cli-commands --c|--java library/xmq-utils/xmqcommands.xmq
+        // xmqj :generate-cli-commands --c|--java library/xmq-utils/xmqcommands.xmq
         if (args.length != 3 || !(args[1].equals("--c") || args[1].equals("--java")))
         {
-            System.err.println("Usage: xmqj generate-cli-commands --c|--java xmqcommands.xmq > out");
+            System.err.println("Usage: xmqj :generate-cli-commands --c|--java xmqcommands.xmq > out");
             return 2;
         }
         try
@@ -198,14 +196,14 @@ public class Main
         }
         catch (java.io.IOException | ParseException | IllegalArgumentException e)
         {
-            System.err.println("xmqj generate-cli-commands: " + e.getMessage());
+            System.err.println("xmqj: :generate-cli-commands failed: " + e.getMessage());
             return 1;
         }
     }
 
     private static int runAnalyze(String[] args)
     {
-        // xmqj analyze grammar.ixml [input] [--tree]
+        // xmqj :analyze grammar.ixml [input] [--tree]
         boolean tree = false;
         java.util.List<String> files = new java.util.ArrayList<>();
         for (int k = 1; k < args.length; k++)
@@ -215,7 +213,7 @@ public class Main
         }
         if (files.isEmpty() || files.size() > 2 || (tree && files.size() != 2))
         {
-            System.err.println("Usage: xmqj analyze grammar.ixml [test.input] [--tree]");
+            System.err.println("Usage: xmqj :analyze grammar.ixml [test.input] [--tree]");
             return 2;
         }
         try
@@ -238,7 +236,7 @@ public class Main
         }
         catch (java.io.IOException | IllegalArgumentException e)
         {
-            System.err.println("xmqj analyze: " + e.getMessage());
+            System.err.println("xmqj: :analyze failed: " + e.getMessage());
             return 2;
         }
     }
@@ -528,11 +526,6 @@ A command starts with a colon. Write -- before an argument that starts with a co
   --features Print the optional parts compiled in: xmq-printing json yaml xslt xsd ixml html.
   --xmq|--htmq|--xml|--html|--ixml|--json|--clines
              The input format is auto detected for xmq/xml/json but you can force the input format here.
-  generate-parser --c grammar.ixml [--prefix=name]  Generate a C LL(*) parser with a main function.
-  generate-parser --java grammar.ixml [--package=a.b] [--class=Name]  Generate a Java LL(*) parser with a main method.
-  generate-cli-commands --c|--java xmqcommands.xmq  Generate the command table of the command line.
-  analyze grammar.ixml [test.input] [--tree]  Analyze LL(*) suitability and emit a parser DOM,
-             or with --tree parse the input with the LL(*) parser and print the parse tree.
   --ixml=grammar.ixml Parse the content using the supplied grammar file.
   --traceixml=trace.xmq Write a trace of the ixml parse (rules, Earley items, tree) to the file,
              render it with library/xmq-utils/render-trace-to-web.xslq or render-trace-to-tex.xslq.

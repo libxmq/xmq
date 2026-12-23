@@ -797,3 +797,8 @@ a document read by xmq (relative to the current directory). Replaces --stringpar
 
 The returned XMQStatus is the field rc (was status), as rc = xmqFoo(...) in the C examples: const { rc, doc } =
 xmqOf(...), xmqGetString(q, xpath).rc. Only the field name of D105 changes.
+
+## D156 2026-12-23 The commands only xmqj has are in the registry with category xmqj
+
+:generate-parser, :analyze and :generate-cli-commands are colon commands of the registry (category xmqj), so the help,
+:help and the man page list them; xmq refuses them with "use xmqj instead". The forms without a colon are gone.

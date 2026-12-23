@@ -724,6 +724,44 @@ script can lock a major version:
 .BR ":describe-library" " ixml:name|xsl:name"
 Print the description (the first comment) of a library grammar or transform,
 its version, the available versions and when the library index was created.
+.SS XMQJ COMMANDS
+These commands are only in \fBxmqj\fP, the java version of xmq, \fBxmq\fP refuses
+them and says to use xmqj instead. They must be the first command.
+
+.TP
+.BR ":generate-parser" " grammar.ixml \-\-c|\-\-java [options]"
+Generate a recursive descent LL(*) parser from the ixml grammar and print it
+on stdout. With \fB\-\-c\fP a C parser with a main function, its functions
+are named \fIPREFIX\fP_eat_\fIrule\fP; with \fB\-\-java\fP a Java class with a
+main method. Decisions that need more than LL(*) are predicted at runtime
+(ALL(*)) in C, the Java generator refuses such a grammar, eg
+\fBxmqj :generate-parser \-\-c grammar.ixml \-\-prefix=g > g.c\fP
+.TP
+.BR \-\-c ", " \-\-java
+Generate a C parser or a Java class.
+.TP
+.BR \-\-prefix=NAME
+The prefix of the C names, the default is the grammar file name.
+.TP
+.BR \-\-package=NAME ", " \-\-class=NAME
+The package and the name of the Java class, the default class name is made
+from the grammar file name.
+
+.TP
+.BR ":analyze" " grammar.ixml [test.input] [\-\-tree]"
+Analyze whether the grammar can be parsed by the parsers of
+\fB:generate-parser\fP and print the result as xml, with the decisions that
+need lookahead. Exits with 1 when the grammar is not supported. A test input
+is parsed too.
+.TP
+.BR \-\-tree
+Parse the test input with the LL(*) parser and print the parse tree as xmq.
+
+.TP
+.BR ":generate-cli-commands" " xmqcommands.xmq \-\-c|\-\-java"
+Generate the command table of xmq (\fB\-\-c\fP) or of xmqj (\fB\-\-java\fP)
+from the registry of the commands, see \fBmake generate_parsers\fP.
+
 .SH "OPTIONS FOR :to-*/:render-*/:tokenize"
 The options in this section are \fIper-command\fP options: they must be
 placed after the command they apply to, and each is only accepted by the

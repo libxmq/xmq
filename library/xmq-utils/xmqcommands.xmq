@@ -9,7 +9,8 @@
    global    Options before the first command that apply to the whole run.
    parse     Options before the first command that apply to the implicit parse
              of the input file. They are also the options of the command :parse.
-   command   name, alias (a second name), category, input=none for a command
+   command   name, alias (a second name), category (xmqj for a command that only xmqj
+             has, xmq refuses it), input=none for a command
              that needs no document (it must be the first command), resource=
              required for :name:resource, output=none for a command after which
              nothing is printed unless asked for.
@@ -512,5 +513,37 @@ commands {
     command(name=unquote-c category=quote help='Unquote a C string.') {
         text = '''Replace the document, whose text content is a quoted C string literal, with the
                   unquoted string.'''
+    }
+
+    command(name=generate-parser category=xmqj input=none help='Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).') {
+        text = '''Generate a recursive descent parser from the ixml grammar and print it on stdout. With
+                  --c a C parser with a main function, its functions are named PREFIX_eat_<rule>.
+                  With --java a Java class with a main method. Decisions that need more than LL(*)
+                  are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.
+                  Only xmqj has it, eg
+                    xmqj :generate-parser --c grammar.ixml --prefix=g > g.c'''
+        argument(name=grammar type=file)
+        option(name=c help='Generate a C parser.')
+        option(name=java help='Generate a Java parser.')
+        option(name=prefix value=NAME help='The prefix of the C names, the default is the grammar file name.')
+        option(name=package value=NAME help='The package of the Java class.')
+        option(name=class value=NAME help='The name of the Java class, the default is made from the grammar file name.')
+    }
+    command(name=analyze category=xmqj input=none help='Analyze whether an ixml grammar is LL(*) (xmqj only).') {
+        text = '''Analyze whether the ixml grammar can be parsed by the LL(*) parsers of :generate-parser
+                  and print the result as xml, with the decisions that need lookahead. Exits with 1
+                  when the grammar is not supported. With a test input it is also parsed, with --tree
+                  the parse tree of the LL(*) parser is printed as xmq. Only xmqj has it.'''
+        argument(name=grammar type=file)
+        argument(name=input type=file optional=true)
+        option(name=tree help='Parse the input with the LL(*) parser and print the parse tree.')
+    }
+    command(name=generate-cli-commands category=xmqj input=none help='Generate the command table of the command line (xmqj only).') {
+        text = '''Generate the command table of xmq (src/main/c/xmq-cli-commands.h with --c) or of
+                  xmqj (XMQCliCommands.java with --java) from this registry, see make
+                  generate_parsers. Only xmqj has it.'''
+        argument(name=registry type=file)
+        option(name=c help='Generate the C table.')
+        option(name=java help='Generate the Java class.')
     }
 }

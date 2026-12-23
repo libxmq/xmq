@@ -127,7 +127,7 @@ or not yet implemented features.
 
 ## The analyzer and generators (Java)
 
-- **Analyze first:** `build/xmqj analyze grammar.ixml` reports LL(*)
+- **Analyze first:** `build/xmqj :analyze grammar.ixml` reports LL(*)
   problems. "dynamic" decisions use runtime ALL(*) prediction in generated
   C; the Java generator refuses such grammars.
 - **Lookahead:** a grammar that needs very long lookahead is a grammar

@@ -21,9 +21,9 @@ then
     # (build/<host>/spec.mk for build/<host>/release/xmq), eg filcc, otherwise gcc.
     PARSER_CC=$(sed -n 's/^CC:=//p' "$(dirname "$(dirname "$PROG")")/spec.mk" 2>/dev/null)
     PARSER_CC=${PARSER_CC:-gcc}
-    if ! "$XMQJ" generate-parser --c "$PARSER.ixml" --prefix=cparser > "$PARSER.c" 2> "$PARSER.err"
+    if ! "$XMQJ" :generate-parser --c "$PARSER.ixml" --prefix=cparser > "$PARSER.c" 2> "$PARSER.err"
     then
-        echo "ERROR: xmqj generate-parser --c $GRAMMAR"
+        echo "ERROR: xmqj :generate-parser --c $GRAMMAR"
         head -5 "$PARSER.err"
         exit 1
     fi

@@ -95,7 +95,7 @@ done
 # Generate the C parser from the grammar.
 if [ "$GENERATED" = yes ]
 then
-    if ! "$XMQJ" generate-parser --c "$GRAMMAR" --prefix=xmqg > "$OUTPUT/xmqg.c" 2> "$OUTPUT/generate.err"
+    if ! "$XMQJ" :generate-parser --c "$GRAMMAR" --prefix=xmqg > "$OUTPUT/xmqg.c" 2> "$OUTPUT/generate.err"
     then
         echo "ERROR: cannot generate a parser from $GRAMMAR:"
         head -20 "$OUTPUT/generate.err"

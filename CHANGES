@@ -26,12 +26,12 @@ xmq :commands parses it as a document, and xmq :complete gives bash completion
 Java port of xmq working. Do "make xmqj" to build a java version of xmq.
 It will be found here: build/xmqj Do "make testj" to test it.
 
-xmqj has a new feature: xmqj generate-parser --c mygrammar.ixml > mygrammar.c
+xmqj has a new feature: xmqj :generate-parser --c mygrammar.ixml > mygrammar.c
 This will produce a c program that when compiled and linked with libxmq,
-can be run like this: mygrammar input.txt to-xml > output.xml
-or mygrammar input.txt to-json > output.json
-or mygrammar input.txt
-which will output xmq by default.
+can be run like this: mygrammar input.txt
+which prints the parse tree as xmq, eg mygrammar input.txt | xmq :to-json
+gives json. xmqj :analyze mygrammar.ixml tells if the grammar is LL(*), and
+xmqj :generate-parser --java generates a Java parser.
 
 This parser is top down LL(*) so it cannot handle all possible ixml grammars,
 but when it can, it is fast.

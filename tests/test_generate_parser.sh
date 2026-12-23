@@ -1,7 +1,7 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Test the C parser generator: xmqj generate-parser --c grammar.ixml
+# Test the C parser generator: xmqj :generate-parser --c grammar.ixml
 #
 # For every LL(*) grammar that has test inputs, generate the C parser,
 # compile it with libxmq and compare its output with the ixml engine:
@@ -36,13 +36,13 @@ compare()
     local g=$1
     shift
     local name=$(basename "$g" .ixml | tr -c 'A-Za-z0-9_\n' '_')
-    if ! "$XMQJ" analyze "$g" > /dev/null 2>&1
+    if ! "$XMQJ" :analyze "$g" > /dev/null 2>&1
     then
         skipped=$((skipped+1))
         [ -n "$VERBOSE" ] && echo "SKIP: $g"
         return
     fi
-    if ! "$XMQJ" generate-parser --c "$g" > "$OUTPUT/$name.c" 2> "$OUTPUT/$name.err"
+    if ! "$XMQJ" :generate-parser --c "$g" > "$OUTPUT/$name.c" 2> "$OUTPUT/$name.err"
     then
         echo "ERROR: generate $g: $(head -1 "$OUTPUT/$name.err")"
         failed=$((failed+1))
@@ -60,7 +60,7 @@ compare()
     then
         cls=P_$name
         mkdir -p "$OUTPUT/java_parsers"
-        "$XMQJ" generate-parser --java "$g" --class=$cls > "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jerr"
+        "$XMQJ" :generate-parser --java "$g" --class=$cls > "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jerr"
         if [ ! -s "$OUTPUT/java_parsers/$cls.java" ] \
            || ! javac -nowarn -d "$OUTPUT/java_parsers" -cp "$JAR" "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jcerr"
         then
@@ -148,7 +148,7 @@ check()
 compare library/xmq-utils/xmqcli.ixml "$OUTPUT"/cli/case*.txt
 
 # The committed command line parser must be what the generator produces.
-if "$XMQJ" generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > "$OUTPUT/xmq-cli-parser.h" \
+if "$XMQJ" :generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > "$OUTPUT/xmq-cli-parser.h" \
    && cmp -s "$OUTPUT/xmq-cli-parser.h" src/main/c/xmq-cli-parser.h
 then
     passed=$((passed+1))
@@ -156,7 +156,7 @@ else
     echo "ERROR: src/main/c/xmq-cli-parser.h is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
-if "$XMQJ" generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
+if "$XMQJ" :generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
    && cmp -s "$OUTPUT/XMQCliParser.java" src/main/java/org/libxmq/imp/XMQCliParser.java
 then
     passed=$((passed+1))
@@ -165,7 +165,7 @@ else
     failed=$((failed+1))
 fi
 # The committed XPath 3.1 parsers must be what the generator produces.
-if "$XMQJ" generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > "$OUTPUT/XPath31Parser.java" \
+if "$XMQJ" :generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > "$OUTPUT/XPath31Parser.java" \
    && cmp -s "$OUTPUT/XPath31Parser.java" src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java
 then
     passed=$((passed+1))

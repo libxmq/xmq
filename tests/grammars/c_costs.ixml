@@ -20,7 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The grammar is written for the LL(*) parser generator (xmqj generate-parser)
+The grammar is written for the LL(*) parser generator (xmqj :generate-parser)
 as well as the ixml engine: alternatives that share a long prefix are left
 factored and the dangling else is bound with !kw_else, so that most decisions
 need a short lookahead. Lists are flat, one element per item.

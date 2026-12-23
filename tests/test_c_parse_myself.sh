@@ -23,7 +23,7 @@
 # set EXCLUDE= (empty) to parse it as well. EXCLUDE is not used when FILTER is set.
 #
 # Set XMQJ to the xmqj binary (e.g. XMQJ=build/xmqj) to use a parser generated
-# from the grammar (xmqj generate-parser --c) instead of the ixml engine.
+# from the grammar (xmqj :generate-parser --c) instead of the ixml engine.
 # The generated parser is built once and parses all files in a few seconds,
 # the ixml engine needs minutes. The generated parser only detects syntax
 # errors, it is LL(*)/ALL(*) and cannot report ambiguities.

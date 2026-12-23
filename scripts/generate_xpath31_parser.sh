@@ -2,7 +2,7 @@
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Generate the part src/main/c/parts/xml_xpath31_parser.c, the parser of XPath 3.1
-# expressions, from library/lang/xpath31.ixml with xmqj generate-parser --c --prefix=xp3.
+# expressions, from library/lang/xpath31.ixml with xmqj :generate-parser --c --prefix=xp3.
 # The generated parser is wrapped like the other parts: the includes for a separate
 # compile, the module guard XML_XPATH31_PARSER_MODULE (see xml_xpath31_parser.h), no main
 # function, the function xp3_parse_expression of the header, and an #undef of every macro
@@ -23,7 +23,7 @@ fi
 GEN="$OUT.gen"
 TMP="$OUT.tmp"
 
-if ! "$XMQJ" generate-parser --c library/lang/xpath31.ixml --prefix=xp3 > "$GEN"
+if ! "$XMQJ" :generate-parser --c library/lang/xpath31.ixml --prefix=xp3 > "$GEN"
 then
     rm -f "$GEN"
     exit 1

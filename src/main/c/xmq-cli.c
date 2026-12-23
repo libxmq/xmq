@@ -7780,7 +7780,7 @@ void prepare_xsl_command(XMQCliCommand *command, const char *arg)
 // The command line parsed with the grammar library/xmq-utils/xmqcli.ixml
 //
 // argv is joined into a single line (xmq-cli-join.h) and parsed by the generated
-// parser (xmq-cli-parser.h, generated with xmqj generate-parser --c). The grammar
+// parser (xmq-cli-parser.h, generated with xmqj :generate-parser --c). The grammar
 // decides what every argument is: a global option, a grammar, the input file or
 // content, a command, a command option or a command argument. The tree is then
 // normalized with the command registry (see cli_build_plan) and each option and
@@ -8269,6 +8269,12 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         if (!def)
         {
             fprintf(stderr, "xmq: unknown command :%s\n", cname);
+            goto fail;
+        }
+        if (cli_category_is(def, "xmqj"))
+        {
+            // The commands of the parser generators are written in Java, the registry has them for the help.
+            fprintf(stderr, "xmq: :%s is a command of xmqj, the java version of xmq, use xmqj instead\n", def->name);
             goto fail;
         }
         if (def->input_none && k != first_k)

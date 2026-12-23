@@ -16,7 +16,7 @@
 # Set EXCLUDE to a regex of files to skip. EXCLUDE is not used when FILTER is set.
 #
 # Set XMQJ to the xmqj binary (e.g. XMQJ=build/xmqj) to use a parser generated
-# from the grammar (xmqj generate-parser --c) instead of the ixml engine.
+# from the grammar (xmqj :generate-parser --c) instead of the ixml engine.
 # From make: make test_java_parse_myself_fast
 #
 # When stderr is a terminal, a status line shows the progress of the

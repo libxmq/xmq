@@ -550,7 +550,7 @@ test_c_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_c_parse_myself.sh $${x}release/xmq $${x}release/test_output/c_parse_myself $${x}release || exit 1 ; done
 
 # The same as test_c_parse_myself, but with a C parser generated from c.ixml
-# (xmqj generate-parser --c) instead of the ixml engine. Takes seconds
+# (xmqj :generate-parser --c) instead of the ixml engine. Takes seconds
 # instead of minutes, but cannot detect ambiguities. Needs make xmqj.
 #i:test/parse-myself Parse the C source of xmq with a generated C parser (seconds, needs xmqj).
 test_c_parse_myself_fast: build/xmqj release
@@ -563,7 +563,7 @@ test_java_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_java_parse_myself.sh $${x}release/xmq $${x}release/test_output/java_parse_myself || exit 1 ; done
 
 # The same as test_java_parse_myself, but with a C parser generated from java.ixml
-# (xmqj generate-parser --c) instead of the ixml engine, and every tree is also cleaned
+# (xmqj :generate-parser --c) instead of the ixml engine, and every tree is also cleaned
 # with library/lang/java.xslq. Takes seconds, but cannot detect ambiguities. Needs make xmqj.
 #i:test/parse-myself Parse the Java source of xmq with a generated C parser (needs xmqj).
 test_java_parse_myself_fast: build/xmqj release
@@ -575,7 +575,7 @@ test_java_parse_myself_fast: build/xmqj release
 test_typescript_parse_myself: release
 	@for x in $(TESTDIRS); do if [ ! -f $${x}release/xmq ]; then echo "Run make first. $${x}release/xmq not found."; exit 1; fi ; FILTER="$(FILTER)" $(if $(JOBS),JOBS="$(JOBS)") ./tests/test_typescript_parse_myself.sh $${x}release/xmq $${x}release/test_output/typescript_parse_myself || exit 1 ; done
 
-# Generate C parsers (xmqj generate-parser --c) for all LL(*) grammars with
+# Generate C parsers (xmqj :generate-parser --c) for all LL(*) grammars with
 # test inputs and compare their output with the ixml engine. Needs make xmqj.
 #i:test/grammars Generated C and Java parsers against the ixml engine (>2 min, needs xmqj).
 test_generate_parser: build/xmqj release
@@ -584,22 +584,22 @@ test_generate_parser: build/xmqj release
 # Regenerate the committed generated parsers, needs build/xmqj (make xmqj).
 #i:build Regenerate the committed parsers and command tables (needs xmqj).
 generate_parsers: build/xmqj
-	build/xmqj generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
+	build/xmqj :generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
 	mv src/main/c/xmq-cli-parser.h.tmp src/main/c/xmq-cli-parser.h
 	@echo "Generated src/main/c/xmq-cli-parser.h"
 	scripts/generate_xpath31_parser.sh build/xmqj src/main/c/parts/xml_xpath31_parser.c
 	@echo "Generated src/main/c/parts/xml_xpath31_parser.c"
-	build/xmqj generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
+	build/xmqj :generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliParser.java.tmp src/main/java/org/libxmq/imp/XMQCliParser.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliParser.java"
 	@mkdir -p src/main/java/org/libxmq/imp/xml/xpath31
-	build/xmqj generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp
+	build/xmqj :generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp
 	mv src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java
 	@echo "Generated src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java"
-	build/xmqj generate-cli-commands --c library/xmq-utils/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
+	build/xmqj :generate-cli-commands --c library/xmq-utils/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
 	mv src/main/c/xmq-cli-commands.h.tmp src/main/c/xmq-cli-commands.h
 	@echo "Generated src/main/c/xmq-cli-commands.h"
-	build/xmqj generate-cli-commands --java library/xmq-utils/xmqcommands.xmq > src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp
+	build/xmqj :generate-cli-commands --java library/xmq-utils/xmqcommands.xmq > src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp src/main/java/org/libxmq/imp/XMQCliCommands.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliCommands.java"
 

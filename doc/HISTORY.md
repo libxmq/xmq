@@ -660,3 +660,8 @@ before) and the XPath 3.1 commands, in C and Java (D154). A file is read by xmq,
 
 The wasm libxmq gives { rc, doc } and xmqGetString(q, xpath).rc instead of status, like rc = xmqFoo(...) in the C
 examples (D155); the examples, the playground and the wrapper tests are updated.
+
+## 2026-12-23: the xmqj commands take a colon
+
+xmqj :generate-parser, :analyze and :generate-cli-commands are in the command registry (D156), so the help and the
+man page list them, and xmq says to use xmqj. The man page also got the colon on every command it names.

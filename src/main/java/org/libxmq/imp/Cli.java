@@ -235,6 +235,15 @@ final class Cli
         for (int i = 0; i < plan.cmds.size(); i++)
         {
             CliNormalize.Cmd c = plan.cmds.get(i);
+            if (c.def != null && "xmqj".equals(c.def.category()) && !plan.hasGlobal("check-cli"))
+            {
+                // The commands only xmqj has (the parser generators) take the rest of the command
+                // line, it was checked against the registry, they read their own arguments.
+                List<String> tool = new ArrayList<>();
+                tool.add(":" + c.name);
+                for (CliNormalize.Part p : c.parts) tool.add(p.string());
+                throw new Exit(Main.runTool(tool.toArray(new String[0])));
+            }
             if (c.name.equals("complete"))
             {
                 String complete_line = null, complete_point = null;
