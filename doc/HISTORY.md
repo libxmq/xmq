@@ -665,3 +665,8 @@ examples (D155); the examples, the playground and the wrapper tests are updated.
 
 xmqj :generate-parser, :analyze and :generate-cli-commands are in the command registry (D156), so the help and the
 man page list them, and xmq says to use xmqj. The man page also got the colon on every command it names.
+
+## 2026-12-26: a faster runtime prediction in the generated Java parsers
+
+IXMLRuntime remembers the latest pushes, the truncation and the start states in the return stack itself, instead of a
+hash lookup for each. The parser made from java.ixml is 1.5 to 1.7 times faster on five java sources, with the same trees.

@@ -18,6 +18,10 @@ import java.util.*;
  *
  * The caches live as long as the runtime, which a generated parser keeps in a static field, so
  * the methods are synchronized.
+ *
+ * Unlike the C runtime, a Stack remembers its latest pushes, its truncation and its start states,
+ * so that the common calls find them without a hash lookup. The hash maps decide what is interned,
+ * the memories are only shortcuts to what is in them.
  */
 public final class IXMLRuntime
 {
@@ -74,6 +78,16 @@ public final class IXMLRuntime
         final int rule, alt, idx;
         final Stack next;
 
+        // The latest stacks that the parser pushed on this one, by pushSlot. push reads them without
+        // a lock: a Stack has only final fields that matter to push, so a racing thread sees either
+        // null or a complete interned stack.
+        Stack[] pushed;
+        // This stack truncated to CTX_K, null until needed. Only used by predict, with the lock.
+        Stack truncated;
+        // The latest start states of the decisions predicted with this stack, by the low bits of
+        // the rule. Only used by predict, with the lock.
+        DState[] starts;
+
         Stack(int rule, int alt, int idx, Stack next)
         {
             this.rule = rule;
@@ -81,6 +95,14 @@ public final class IXMLRuntime
             this.idx = idx;
             this.next = next;
         }
+    }
+
+    private static final int PUSH_SLOTS = 8;
+    private static final int START_SLOTS = 8;
+
+    private static int pushSlot(int rule, int alt, int idx)
+    {
+        return (rule + 3 * alt + idx) & (PUSH_SLOTS - 1);
     }
 
     // The bottom of a stack whose outer context is unknown (PFX_UNKNOWN).
@@ -98,7 +120,27 @@ public final class IXMLRuntime
      * @param next The stack below, null for the empty stack.
      * @return The interned stack.
      */
-    public synchronized Stack push(int rule, int alt, int idx, Stack next)
+    public Stack push(int rule, int alt, int idx, Stack next)
+    {
+        if (next == null) return pushLocked(rule, alt, idx, null);
+        int slot = pushSlot(rule, alt, idx);
+        Stack[] pushed = next.pushed;
+        if (pushed != null)
+        {
+            Stack s = pushed[slot];
+            if (s != null && s.rule == rule && s.alt == alt && s.idx == idx) return s;
+        }
+        Stack s = pushLocked(rule, alt, idx, next);
+        if (pushed == null)
+        {
+            pushed = new Stack[PUSH_SLOTS];
+            next.pushed = pushed;
+        }
+        pushed[slot] = s;
+        return s;
+    }
+
+    private synchronized Stack pushLocked(int rule, int alt, int idx, Stack next)
     {
         return pushInterned(rule, alt, idx, next);
     }
@@ -453,14 +495,16 @@ public final class IXMLRuntime
     // alternative, -1 needs more lookahead, -2 no alternative, conflict means use LL.
     private static final class DState
     {
+        final int rule;
         final Set<Config> key;
         int predict = -1;
         boolean conflict;
         final DState[] ascii = new DState[128];
         Map<Integer, DState> other;
 
-        DState(Set<Config> key)
+        DState(int rule, Set<Config> key)
         {
+            this.rule = rule;
             this.key = key;
         }
     }
@@ -497,7 +541,7 @@ public final class IXMLRuntime
         DState d = dstates.get(k);
         if (d != null) return d;
         Set<Config> key = new LinkedHashSet<>(seeds);
-        d = new DState(key);
+        d = new DState(ri, key);
         if (!resolveSeeds(key))
         {
             d.conflict = true;
@@ -555,6 +599,20 @@ public final class IXMLRuntime
         return d;
     }
 
+    // The start state of a decision with the full return stack of the parser.
+    private DState startOf(int ri, Stack ctx)
+    {
+        if (ctx == null) return start(ri, null);
+        int slot = ri & (START_SLOTS - 1);
+        if (ctx.starts == null) ctx.starts = new DState[START_SLOTS];
+        DState d = ctx.starts[slot];
+        if (d != null && d.rule == ri) return d;
+        if (ctx.truncated == null) ctx.truncated = truncate(ctx, CTX_K);
+        d = start(ri, ctx.truncated);
+        ctx.starts[slot] = d;
+        return d;
+    }
+
     private static int peek(int[] in, int n, int i)
     {
         return i < n ? in[i] : EOF;
@@ -602,7 +660,7 @@ public final class IXMLRuntime
      */
     public synchronized int predict(int ri, Stack ctx, int[] in, int n, int pos)
     {
-        DState d = start(ri, truncate(ctx, CTX_K));
+        DState d = startOf(ri, ctx);
         for (int i = pos; ; i++)
         {
             if (d.conflict) break;

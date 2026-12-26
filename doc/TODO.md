@@ -701,6 +701,20 @@ Only the decision of a `=*` rule needs new work, the other decisions and grammar
 An ordinary ambiguity outside `=*` stays resolved by cost and then the first alternative, without
 `ixml:state="ambiguous"`, since LL(*) never follows the reading it drops.
 
+## The generated parsers predict inside tokens at run time
+
+In `lang/java.ixml` the loop of `-ident = !keyword, idstart, idchar*, !idchar.` asks the run-time prediction for every
+character of a name, although `!idchar` makes one character of lookahead enough. The same holds for the loops of
+whitespace and comments (`ws`, `lws`). For `CliNormalize.java` they are 58% of the predictions, in C and in Java:
+
+```sh
+xmqj :analyze library/lang/java.ixml    # the rule of idchar* has <decision dynamic="true" reason="non-regular">
+```
+
+The analysis (`IXMLLookahead`) follows what can come after the token into the nested expressions and gives up at a
+recursion deeper than 16, before the pending `!idchar` has settled the decision. `genCharLoop` also needs the set
+written in the loop, here it is in the rule `idchar`.
+
 ## The ixml engine is quadratic in the number of distinct characters
 
 Parsing with the ixml engine (yaep) takes time and memory that grow with the square of the
