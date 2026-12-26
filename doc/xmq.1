@@ -1000,7 +1000,8 @@ says to use xmqj instead. They must be the first command.
 Generate a recursive descent parser from the ixml grammar and print it on stdout. With
 \fB\-\-c\fR a C parser with a main function, its functions are named PREFIX_eat_<rule>.
 With \fB\-\-java\fR a Java class with a main method. Decisions that need more than LL(*)
-are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.
+are predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar
+with a controlled ambiguity (=*) are refused.
 Only xmqj has it.
 .IP
 Options: \fB\-\-c\fR, \fB\-\-java\fR, \fB\-\-prefix\fR, \fB\-\-package\fR, \fB\-\-class\fR, see COMMAND OPTIONS.

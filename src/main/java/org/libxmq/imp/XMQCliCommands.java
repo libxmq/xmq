@@ -618,7 +618,7 @@ final class XMQCliCommands
                 new Example("Print the string of a C string literal.", "xmq --text quoted.txt :unquote-c :to-text", true),
             }),
         new Command("generate-parser", null, "xmqj", true, false, false, "Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).",
-            "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.\nOnly xmqj has it.",
+            "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\nwith a controlled ambiguity (=*) are refused.\nOnly xmqj has it.",
             new Argument[] { new Argument("grammar", "file", false), },
             new Option[] {
                 new Option("c", null, null, null, false, "Generate a C parser."),
@@ -1425,7 +1425,8 @@ final class XMQCliCommands
         + "        text = '''Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n"
         + "                  --c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\n"
         + "                  With --java a Java class with a main method. Decisions that need more than LL(*)\n"
-        + "                  are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.\n"
+        + "                  are predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\n"
+        + "                  with a controlled ambiguity (=*) are refused.\n"
         + "                  Only xmqj has it.'''\n"
         + "        argument(name=grammar type=file)\n"
         + "        option(name=c help='Generate a C parser.')\n"

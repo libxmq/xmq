@@ -760,7 +760,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       NULL, 0, NULL, 0,
       xmq_cli_examples_unquote_c, 1 },
     { "generate-parser", NULL, "xmqj", true, false, false, "Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).",
-      "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.\nOnly xmqj has it.",
+      "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\nwith a controlled ambiguity (=*) are refused.\nOnly xmqj has it.",
       xmq_cli_args_generate_parser, 1, xmq_cli_opts_generate_parser, 5,
       xmq_cli_examples_generate_parser, 2 },
     { "analyze", NULL, "xmqj", true, false, false, "Analyze whether an ixml grammar is LL(*) (xmqj only).",
@@ -1547,7 +1547,8 @@ static const char *xmq_cli_registry =
     "        text = '''Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n"
     "                  --c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\n"
     "                  With --java a Java class with a main method. Decisions that need more than LL(*)\n"
-    "                  are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.\n"
+    "                  are predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\n"
+    "                  with a controlled ambiguity (=*) are refused.\n"
     "                  Only xmqj has it.'''\n"
     "        argument(name=grammar type=file)\n"
     "        option(name=c help='Generate a C parser.')\n"

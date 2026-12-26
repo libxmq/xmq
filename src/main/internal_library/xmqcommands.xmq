@@ -769,7 +769,8 @@ commands {
         text = '''Generate a recursive descent parser from the ixml grammar and print it on stdout. With
                   --c a C parser with a main function, its functions are named PREFIX_eat_<rule>.
                   With --java a Java class with a main method. Decisions that need more than LL(*)
-                  are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.
+                  are predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar
+                  with a controlled ambiguity (=*) are refused.
                   Only xmqj has it.'''
         argument(name=grammar type=file)
         option(name=c help='Generate a C parser.')
