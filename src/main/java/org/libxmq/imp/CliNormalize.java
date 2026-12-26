@@ -31,7 +31,7 @@ import org.libxmq.imp.XMQCliCommands.Option;
 
 /**
  * Normalize the parsed command line into a plan with the command registry
- * XMQCliCommands (generated from library/xmq-utils/xmqcommands.xmq): the global
+ * XMQCliCommands (generated from src/main/internal_library/xmqcommands.xmq): the global
  * options, the implicit parse of the input (the options and arguments before the
  * first command) and the commands, with every option given its long name. This
  * must be identical to cli_build_plan in src/main/c/xmq-cli.c, including the

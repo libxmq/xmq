@@ -27,890 +27,1237 @@ The most common form of use is therefore simply:
 Read from standard input when the input is the single character \fB\-\fP
 (or when no input file is given and stdin is a pipe).
 
-Command and option ordering matters: there are two kinds of options.
-\fIGlobal options\fP (the ones in the next section) are recognized before
-any input or command, and \fIper-command options\fP (most of the ones
-documented in the "OPTIONS" section) must be placed immediately after the
-command they apply to, e.g. \fBxmq pom.xml :to-json \-p\fP.
+Command and option ordering matters: the \fIglobal options\fP and the
+\fIparse options\fP come before the input and the first command, the
+\fIcommand options\fP follow the command they apply to, eg
+\fBxmq pom.xml :to-json \-p\fP.
+.\" BEGIN GENERATED from src/main/internal_library/xmqcommands.xmq, make man
+.\" Generated from src/main/internal_library/xmqcommands.xmq by commands-to-man.xslq (make man), do not edit.
 .SH GLOBAL OPTIONS
 
-Options in this section are recognized before the input file and the
-commands.  The other options, described in the ``OPTIONS'' section
-below, must be placed after the command they apply to.
+These options come before the input and the first command and apply to the whole run.
 
 .TP
-.BR \-h ", " \-\-help
-Print help.
+\fB\-h\fR, \fB\-\-help\fR
+Print the help and exit.
 
 .TP
-.BR \-z ", " \-\-no-input " (empty dom)"
-Start with an empty DOM; any input file is ignored.  Combine with
-\fB:add\fP to build a document from scratch.
+\fB\-z\fR, \fB\-\-no-input\fR
+Start with an empty document, an input file is not read. Combine with \fB:add\fR to build a
+document from scratch.
 
 .TP
-.BR \-y ", " \-\-yes
-Automatically answer yes to any questions (e.g. about downloading
-library files).
+\fB\-y\fR, \fB\-\-yes\fR
+Answer yes to the questions, eg about downloading library files.
 
 .TP
-.BR \-i " (in-is-content)"
-The next argument is the content to be parsed, not a file name, e.g.
-\fBxmq \-i 'a=2' :render-terminal\fP .
+\fB\-lx\fR, \fB\-\-log-xmq\fR
+Log in xmq format, not human readable text.
 
 .TP
-\fB\-\-xmq\fR, \fB\-\-htmq\fR, \fB\-\-xml\fR, \fB\-\-html\fR, \fB\-\-ixml\fR, \fB\-\-json\fR, \fB\-\-yaml\fR, \fB\-\-clines\fR, \fB\-\-text\fR
-Force the input content type instead of auto-detecting it.
-Normally the content type is auto-detected from the file extension (when
-a file is given) or the content itself (when reading from stdin).
+\fB\-\-verbose\fR[=\fIFILTER\fR]
+Print what is going on on stderr. \fB\-\-debug\fR prints more and \fB\-\-trace\fR even more, the optional
+FILTER limits it to the messages whose source starts with it.
 
 .TP
-.BR \-\-lines
-Treat each input line as a separate document (for formats like
-json-lines where each line is a standalone object).
+\fB\-\-debug\fR[=\fIFILTER\fR]
+Print debug output.
 
 .TP
-.BR \-\-root=NAME
-When a document has no (single) root element (e.g. a list of json
-objects), wrap it in a synthesized root element with the given name.
+\fB\-\-trace\fR[=\fIFILTER\fR]
+Print even more debug output.
 
 .TP
-.BR \-\-trim=none|heuristic|exact
-Control how whitespace is trimmed from the input.
-.br
-.BR none : " do not trim"
-.br
-.BR heuristic " use heuristics"
-.br
-.BR exact : " not implemented yet; xmq warns and exits with status 1"
+\fB\-\-progress\fR
+Print progress while parsing.
 
 .TP
-.BR \-\-no-merge ", " \-\-nomerge
-Do not merge adjacent text nodes during parsing.
-
-.TP
-.BR \-\-we-should-stop-using-yaml
-Do not start the \fB:to-yaml\fP output with the comment
-\fB# we should stop using yaml\fP.
-
-.TP
-.BR \-\-force-download
-Always download library files, even if a cached copy exists.
-
-.TP
-.BR \-\-ixml=FILE
-Load an invisible xml grammar from FILE.
-The grammar defines how the input text is parsed.
-.br
-.RS
-\fBxmq input.txt \-\-ixml=mygrammar.ixml :to-json\fP
-.RE
-.IP
-The grammar can also be given in xml form, ie the grammar parsed with the
-ixml grammar, as ixml elements like rule, alt, nonterminal and literal.
-FILE then ends with \fB.xml\fP, \fB.xmq\fP or \fB.json\fP and is read
-like any other xml, xmq or json document. For example, make the xml form of a
-grammar and use it:
-.br
-.RS
-\fBxmq :ixml:core/ixml mygrammar.ixml :to-xml > mygrammar.xml\fP
-.br
-\fBxmq input.txt \-\-ixml=mygrammar.xml :to-json\fP
-.RE
-
-.TP
-.BR \-\-ixml-all-parses
-Report all parses matched by the ixml grammar, not just the first. The element of an
-ambiguous rule gets the attribute xmq:ambiguous and a child with xmq:alternative for each
-parse. A grammar can ask for this for a single rule, name =* alternatives.
-
-.TP
-.BR \-\-ixml-fail-silent
-Do not warn if an ixml parse fails.
-
-.TP
-.BR \-\-ixml-recover
-Recover from a failed ixml parse with the %error rules of the grammar: the input is
-parsed again where %error skips as few characters as possible, the skipped text becomes
-xmq:error. Without it %error matches nothing.
-
-.TP
-.BR \-\-traceixml=FILE|terminal|br
-Write a trace of the ixml parse to FILE: the grammar rules, the input tokens,
-every Earley item and the nodes added to the tree, in the order the tree is built,
-with their costs and whether they are in the chosen tree. The trace is xmq, or xml or
-json if FILE ends with .xml or .json. xmqj parses with its Earley parser when tracing.
-Render the trace as a web page, as LaTeX or in the terminal with colors:
-.br
-.RS
-\fBxmq \-\-traceixml=trace.xmq formula.ixml \-i 1+2*3+4\fP
-.br
-\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-web :to-html > trace.html\fP
-.br
-\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-tex :to-text > trace.tex\fP
-.br
-\fBxmq trace.xmq :transform xsl:xmq-utils/render-trace-to-terminal :to-text | less -RS\fP
-.RE
-.IP
-With \fB\-\-traceixml=terminal\fP the trace is saved in trace_GRAMMAR.xmq, after the
-name of the grammar file, and shown in the terminal when the parse is done, like the
-last command above.
-With \fB\-\-traceixml=br\fP the trace is also saved in trace_GRAMMAR.xmq, rendered
-as a web page into trace_GRAMMAR.html, like the first render command above, and opened
-in the default browser.
-.RE
-
-.TP
-.BR \-\-ixml-engine=NAME
-Use the named ixml engine implementation.
-Can also be set with the \fBXMQ_IXML_ENGINE\fP environment variable.
-
-.TP
-.BR \-\-complete
-Print what could follow the input parsed with the ixml grammar, one per
-line: string, char, charset or end, a tab, the rule, a tab and the text.
-
-.TP
-.BR \-\-progress
-Print the parse progress on stderr when parsing with an ixml grammar.
-
-.TP
-.BR \-\-xml-of-ixml
-Output the xml representation of the ixml parse result (debugging aid).
-
-.TP
-.BR \-\-default-collation=URI
-The default collation of the XPath 3.1 commands (\fB:select3\fP, \fB:delete3\fP, \fB:replace3\fP
-and \fB:for-each3\fP): the functions called
-without a collation and the comparisons of strings use it. The default is the codepoint
-collation.
-
-.TP
-.BR \-\-default-element-namespace=URI
-The default element namespace of the xpath commands (\fB:select\fP, \fB:delete\fP,
-\fB:replace\fP, \fB:for-each\fP and their XPath 3.1 versions): unprefixed element names, and
-in XPath 3.1 type names, are in it. The default is the default namespace (\fBxmlns\fP) of
-the root element, an empty URI means no namespace. XPath 1.0 itself has no default element
-namespace, so this differs from libxml2 and xsltproc.
-
-.TP
-.BR \-\-trace[=filter] ", " \-\-debug[=filter] ", " \-\-verbose[=filter]
-Enable and optionally filter trace/debug/verbose diagnostic output.
-
-.TP
-.BR \-lx ", " \-\-log-xmq
-Write log output in xmq format.
-
-.TP
-.BR \-\-check-bg-dark-light
-Report whether the current terminal is configured for dark or light
-background, then exit with status 0 if the mode is mono (no color),
-1 if it is dark and 2 if it is light.
-
-.TP
-.BR \-\-check-truecolor
-Check whether the current terminal supports truecolor; exit 0 if it
-does, 1 otherwise.
-
-.TP
-.BR \-\-version
+\fB\-\-version\fR
 Print the version and exit.
 
 .TP
-.BR \-\-license
+\fB\-\-license\fR
 Print the license and exit.
 
 .TP
-.BR \-\-features
+\fB\-\-features\fR
 Print the optional parts this xmq was built with and exit, eg
-\fBxmq-printing json yaml xslt xsd ixml html\fP.
+.br
+\ \ \fBxmq\-printing json yaml xslt xsd ixml html\fR
+.br
+for a build with all of them.
 
 .TP
-.BR \-\-show-cli
-Print the normalized command line as xmq and exit: the global options, the
-parses with their options and the commands with the long option names,
-including the implicit \fB:to-xmq\fP and \fB:print\fP.
+\fB\-\-check-bg-dark-light\fR
+Report whether the terminal has a dark or a light background, then exit with 0 for
+mono (no colors), 1 for dark and 2 for light.
 
 .TP
-.BR \-\-check-cli
-Check the command line and exit with 0 if it is valid, without reading any
-input.
+\fB\-\-check-truecolor\fR
+Exit with 0 if the terminal has true color, else 1.
+
+.TP
+\fB\-\-force-download\fR
+Download the library files that a command needs even if a copy is already present.
+
+.TP
+\fB\-\-default-collation\fR=\fIURI\fR
+The default collation of the XPath 3.1 commands (:select3, \fB:delete3\fR, \fB:replace3\fR and
+\fB:for\-each3):\fR the functions called without a collation and the comparisons of strings use it.
+The default is the codepoint collation.
+
+.TP
+\fB\-\-default-element-namespace\fR=\fIURI\fR
+The default element namespace of the xpath commands (:select, \fB:delete\fR, \fB:replace\fR,
+\fB:for\-each\fR and their XPath 3.1 versions): unprefixed element names, and in XPath 3.1 type
+names, are in it. The default is the default namespace (xmlns) of the root element, an empty
+URI means no namespace. XPath 1.0 itself has no default element namespace, so this differs
+from libxml2 and xsltproc.
+
+.TP
+\fB\-\-xml-of-ixml\fR
+Print the xml of the ixml grammar instead of parsing the input.
+
+.TP
+\fB\-\-we-should-stop-using-yaml\fR
+Accept yaml input, and do not start the \fB:to\-yaml\fR output with the comment
+# we should stop using yaml.
+
+.TP
+\fB\-\-show-cli\fR
+Print the normalized command line as xmq and exit: the global options, the parses with
+their options and the commands with the long option names, including the implicit \fB:to\-xmq\fR
+and \fB:print\fR.
+
+.TP
+\fB\-\-check-cli\fR
+Check the command line and exit with 0 if it is valid, without reading any input.
+
+.SH PARSE OPTIONS
+
+These options also come before the first command, they apply to the parse of the input.
+They are also the options of \fB:parse\fR, which applies them to its own parse.
+
+.TP
+\fB\-i\fR, \fB\-\-content\fR=\fICONTENT\fR
+Parse CONTENT instead of a file, eg
+.br
+\ \ \fBxmq \-i 'a=2' :render\-terminal\fR
+.br
+renders the xmq a=2.
+
+.TP
+\fB\-\-trim\fR=\fIRULE\fR
+How whitespace is trimmed from the input: none keeps it, heuristic (the default for xml
+and html) removes the whitespace that is only indentation. exact is not implemented yet,
+xmq warns and exits with 1.
+
+.TP
+\fB\-\-root\fR=\fINAME\fR
+Put the content inside a new root element NAME, eg when a document has no single root
+element (a list of json objects). \fB:heu\fR names an unnamed root with it.
+
+.TP
+\fB\-\-lines\fR
+Parse every line of the input as a separate document, eg json lines where every line is
+an object. Only the first parse takes it, a later parse is then parsed again for every
+line, and it cannot be used with \fB\-\-as\fR.
+
+.TP
+\fB\-\-as\fR=\fINAME\fR
+Keep the parsed document with the name NAME (a letter, followed by letters, digits, \- and
+_). A name can be given once. \fB:use\fR NAME makes it the current document again, and xmq:NAME
+refers to it as the stylesheet of \fB:transform\fR, in \fB\-\-package=xmq:NAME\fR, in the href of
+xsl:include and xsl:import, and in doc() and document().
+
+.TP
+\fB\-\-no-merge\fR, \fB\-\-nomerge\fR
+Do not merge adjacent text and entity nodes when parsing.
+
+.TP
+\fB\-\-select\fR=\fIXPATH\fR
+Parse the text of every element selected by XPATH on its own, with the parser of the other
+options (eg \fB\-\-ixml=house.ixml\fR or \fB\-\-xml)\fR, and put the result into the document. Only a later
+\fB:parse\fR can select, it takes no file or content. The elements are selected once and must not
+contain each other. All texts are parsed before the document is changed.
+
+.TP
+\fB\-\-replace\fR
+The result replaces the selected element, the default.
+
+.TP
+\fB\-\-replace-content\fR
+The result replaces the content of the selected element, its name and attributes are
+kept.
+
+.TP
+\fB\-\-unwrap\fR
+With \fB\-\-replace\-content:\fR the children of the generated root replace the content. The
+result must have exactly one root element, without attributes.
+
+.TP
+\fB\-\-on-error\fR=\fIMODE\fR
+When the text of an element cannot be parsed: fail (the default) changes nothing and exits
+with 1, keep leaves the element as it is and remove removes it. The failures are printed on
+stderr.
+
+.TP
+\fB\-\-xmq\fR, \fB\-\-htmq\fR
+The input is xmq. \fB\-\-xmq\fR, \fB\-\-xml\fR, \fB\-\-html\fR, \fB\-\-json\fR, \fB\-\-yaml\fR, \fB\-\-clines\fR and \fB\-\-text\fR force the
+content type of the input, which is otherwise detected from the file extension or the
+content.
+
+.TP
+\fB\-\-xml\fR
+The input is xml.
+
+.TP
+\fB\-\-html\fR
+The input is html.
+
+.TP
+\fB\-\-json\fR
+The input is json.
+
+.TP
+\fB\-\-yaml\fR
+The input is yaml.
+
+.TP
+\fB\-\-clines\fR
+The input is clines.
+
+.TP
+\fB\-\-text\fR
+The input is text.
+
+.TP
+\fB\-\-ixml\fR[=\fIGRAMMAR\fR]
+Parse the input with the invisible xml grammar GRAMMAR, eg
+.br
+\ \ \fBxmq input.txt \-\-ixml=mygrammar.ixml :to\-json\fR
+.br
+The grammar can also be given in xml form, as the ixml elements rule, alt, nonterminal,
+literal..., in a file ending with .xml, .xmq or .json, eg
+.br
+\ \ \fBxmq :ixml:core/ixml mygrammar.ixml :to\-xml > mygrammar.xml\fR
+.br
+.br
+\ \ \fBxmq input.txt \-\-ixml=mygrammar.xml :to\-json\fR
+.br
+Without a value the input itself is an ixml grammar.
+
+.TP
+\fB\-\-ixml-engine\fR=\fIENGINE\fR
+Use the named ixml engine, also set by the environment variable XMQ_IXML_ENGINE.
+
+.TP
+\fB\-\-ixml-all-parses\fR
+Report all parses of an ambiguous input, not just the first. The element of an ambiguous
+rule gets the attribute xmq:ambiguous and a child with xmq:alternative for each parse. A
+grammar can ask for this for a single rule, name =* alternatives.
+
+.TP
+\fB\-\-ixml-fail-silent\fR
+Do not print the failure document of a failed ixml parse.
+
+.TP
+\fB\-\-ixml-recover\fR
+Recover from a failed ixml parse with the %error rules of the grammar: the input is parsed
+again where %error skips as few characters as possible, the skipped text becomes xmq:error.
+Without it %error matches nothing.
+
+.TP
+\fB\-\-traceixml\fR=\fIFILE\fR
+Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley
+item and the nodes added to the tree, in the order the tree is built, with their costs and
+whether they are in the chosen tree. The trace is xmq, or xml or json if FILE ends with .xml
+or .json. xmqj parses with its Earley parser when tracing. Render the trace as a web page,
+as LaTeX or in the terminal:
+.br
+\ \ \fBxmq \-\-traceixml=trace.xmq formula.ixml \-i 1+2*3+4\fR
+.br
+.br
+\ \ \fBxmq trace.xmq :xsl:xmq\-utils/render\-trace\-to\-web :to\-html > trace.html\fR
+.br
+.br
+\ \ \fBxmq trace.xmq :xsl:xmq\-utils/render\-trace\-to\-tex :to\-text > trace.tex\fR
+.br
+.br
+\ \ \fBxmq trace.xmq :xsl:xmq\-utils/render\-trace\-to\-terminal :to\-text | less \-RS\fR
+.br
+With \fB\-\-traceixml=terminal\fR the trace is saved in trace_GRAMMAR.xmq and shown in the terminal
+when the parse is done, with \fB\-\-traceixml=br\fR it is also rendered into trace_GRAMMAR.html and
+opened in the browser.
+
+.TP
+\fB\-\-complete\fR
+Print what could follow the input parsed with the ixml grammar, one per line: string,
+char, charset or end, a tab, the rule, a tab and the text.
+
 .SH COMMANDS
 
-A command starts with a colon, eg \fB:select\fP, and its arguments and
-options follow until the next command.  A value that starts with a colon
-or a minus is written after \fB\-\-\fP, eg \fB:select \-\- \-x\fP.  A
-library stylesheet is a command with a resource, eg
-\fB:xsl:data/table-to-web\fP.  An unknown command or option is an error.
-Every command takes \fB\-h\fP or \fB\-\-help\fP, which prints the help of the
-command instead of running the command line, like \fB:help\fP, eg
-\fBxmq :select \-h\fP.
+A command starts with a colon, eg \fB:select\fR, and its arguments and options follow until
+the next command. A value that starts with a colon or a minus is written after \fB\-\-\fR, eg
+\fB:select \-\- \-x\fR. An unknown command or option is an error. Every command takes \fB\-h\fR
+or \fB\-\-help\fR, which prints the help of the command, like \fB:help\fR, eg \fBxmq :select \-h\fR.
+The commands run in order: the commands that change the document come before an output
+command. The examples run in the directory tests/cli_examples of the source.
 
-The commands are executed in order.  Most document-modifying commands
-(:add, :delete, :replace, ...) must come before an output command (:to-*,
-:render-*, :tokenize, :save-to, :page, :browse, :print).
-.SS OUTPUT COMMANDS
-
+.SS PARSE, LOAD AND TRANSFORM COMMANDS
 .TP
-.BR ":to-xmq" " [options]"
-Write the document out as xmq.  This is the default output format when
-no output command is given.
-
-.TP
-.BR ":to-htmq" " [options]"
-Write the document out as htmq (a htmq subset of xmq).
-Output is pretty printed by default; use \fB\-c\fP for the compact
-one-line form.
-
-.TP
-.BR ":to-xml" " [options]"
-Write the document out as xml.
-The \fB<?xml ...?>\fP declaration is left out by default; use
-\fB\-\-add-decl\fP to include it.
-With \fB\-\-c14n\fP it prints the canonical xml, the exact bytes that an xml
-signature signs, eg \fBxmq login.xmq :select /app/id :to-xml \-\-c14n \-\-exclusive\fP
-shows what is signed.
-
-.TP
-.BR ":sign" " xpath --key=FILE [options]"
-Sign the element selected by the XPath 1.0 expression with an enveloped xml
-signature (XML-DSig): exclusive c14n, SHA-256 and RSA, the Reference URI is \fB#\fP
-and the value of its ID, Id or id attribute. The \fBds:Signature\fP becomes the
-last child of the element, or follows the child selected by \fB\-\-after\fP.
-SAML requires \fB\-\-after\fP, since its schema puts the signature right after
-\fBsaml:Issuer\fP, eg
-\fB:sign "//*[local-name()='Assertion']" \-\-key=key.pem
-\-\-after="//*[local-name()='Assertion']/*[local-name()='Issuer']"\fP
-(the XPath knows no prefixes, \fBlocal-name()\fP selects the saml elements). Runs
-\fBopenssl\fP for the digests and the signature. The signed xml is printed with
-\fB:to-xml\fP, also after the xmq is re-indented, and
-\fBxmq doc.xmq :select xpath :to-xml \-\-exclusive\fP shows what is digested.
-
-.TP
-.BR ":verify" " xpath --cert=FILE [options]"
-Verify the enveloped xml signature of the element selected by the XPath 1.0
-expression with the certificate of \fB\-\-cert\fP; a certificate in KeyInfo is never
-trusted. The element must have one \fBds:Signature\fP child whose Reference URI is
-\fB#\fP and the element's ID, with the algorithms of \fB:sign\fP (exclusive c14n,
-SHA-256, RSA). On success nothing is printed and the next command runs, else xmq
-prints why and exits with 1. Runs \fBopenssl\fP. xml read with the default
-whitespace trimming has lost the whitespace that another signer signed, verify such
-xml with \fBxmq \-\-trim=none\fP.
-
-.TP
-.BR ":to-html" " [options]"
-Write the document out as html (no declaration emitted).
-Output is compact by default; use \fB\-p\fP for pretty printing.
-
-.TP
-.BR ":to-json" " [options]"
-Write the document out as json.
-Output is compact by default; use \fB\-p\fP for a pretty-printed form.
-
-.TP
-.BR ":to-yaml" " [options]"
-Write the document out as yaml. The output starts with the comment
-\fB# we should stop using yaml\fP, unless the global option
-\fB\-\-we-should-stop-using-yaml\fP is given (the comment is not repeated
-when the yaml already starts with it).
-
-.TP
-.BR ":to-text" " [options]"
-Write the plain text content of the document.
-
-.TP
-.BR ":to-clines" " [options]"
-Write the document as c-lines: one path-based key=value pair per line
-with c-style quoting, e.g. \fB/_/a/@name="value"\fP or
-\fB/_/list/_="one"\fP .
-
-.TP
-.BR ":render-terminal" " [options]"
-Render the document formatted for a terminal and print it.
-This is the default rendering when the output goes to a tty.
-This command honors the \fB\-\-theme=\fP and \fB\-\-bg=\fP options (see
-THEME AND COLORS below).
-
-.TP
-.BR ":render-html" " [options]"
-Render the document as a self-contained html page with embedded css
-(both a light and a dark color scheme are included and the browser
-picks the right one with \fBprefers-color-scheme\fP).
-
-.TP
-.BR ":render-tex" " [options]"
-Render the document as a LaTeX file.
-
-.TP
-.BR ":tokenize" " [\-\-type=terminal|html|tex|debugtokens|debugcontent]"
-Tokenize the input without building a DOM and print the tokens.
+\fB:parse\fR [\fIfile\fR] [options]
+Parse the file, stdin (\-) or the content, the result replaces the document. Without a
+file or content stdin is parsed. The options are those before the first command, eg
+\fB\-\-trim=none\fR \fB\-\-xml\fR \fB\-\-ixml=grammar.ixml\fR, they apply to this parse only. A leading \fB:parse\fR
+is the parse of the input, xmq \fB:parse\fR pom.xml is xmq pom.xml, and its options come after
+it. \fB\-\-lines\fR can only be given to the first parse, and \fB:tokenize\fR cannot come after a
+later parse, eg
 .br
-.RS
-.nf
-\-\-type=terminal     print colored tokens to the terminal
-\-\-type=html         print tokens annotated with <xmqEK>... tags
-\-\-type=tex          print tokens with LaTeX markup
-\-\-type=debugtokens  print each token on one line
-\-\-type=debugcontent print token contents with positions
-.fi
-.RE
-.SS DOCUMENT MODIFICATION COMMANDS
+\ \ \fBxmq :parse \-\-trim=none \-\-xml page.xml :select //a\fR
+.br
+.IP
+With \fB\-\-select=XPATH\fR the text of every selected element is parsed instead, each on its
+own, and the result replaces the element (\-\-replace, the default) or its content
+(\-\-replace\-content, with \fB\-\-unwrap\fR the children of the generated root). The elements
+are selected once and must not contain each other. \fB\-\-on\-error\fR says what happens
+when the text of an element cannot be parsed: fail (the default, nothing changes),
+keep the element as it is, or remove it, eg
+.br
+\ \ \fBxmq city.xml :parse \-\-ixml=house.ixml \-\-select=//house \-\-replace\-content\fR
+.br
+.IP
+With \fB\-\-as=NAME\fR the document is kept with the name, it is not replaced by a later
+parse. \fB:use\fR NAME makes it current again, and xmq:NAME refers to it as the stylesheet
+of \fB:transform\fR, in \fB\-\-package=\fR, in xsl:include and xsl:import, and in document() and
+doc(). A name starts with a letter, followed by letters, digits, \- and _, eg
+.br
+\ \ \fBxmq :parse lib.xslq \-\-as=lib :parse main.xslq \-\-as=main :parse data.xml :transform xmq:main\fR
+.br
+where main.xslq has xsl:include(href=xmq:lib).
+.IP
+Options: the PARSE OPTIONS.
+.IP
+Parse xml without trimming the whitespace, then select.
+.br
+\ \ \fBxmq :parse \-\-trim=none pom.xml :select //dependency\fR
+.IP
+Keep the stylesheet as page and transform the next document with it.
+.br
+\ \ \fBxmq :parse page.xslq \-\-as=page :parse books.xmq :transform xmq:page :to\-html\fR
 
 .TP
-.BR ":add" " xmq-content"
-Parse xmq-content as xmq and append it to the document as new
-top-level content (a sibling after the document's last element).
+\fB:ixml:\fINAME\fR [\fIfile\fR]
+Parse the file, stdin (\-) or the content with the ixml grammar NAME of the library, the
+same as \fB:parse\fR \fB\-\-ixml=ixml:NAME\fR. It takes the options of \fB:parse\fR, eg \fB\-\-as=NAME\fR or
+\fB\-\-lines\fR, and the cleanup transform of the grammar in the library is applied after it,
+like for \fB\-\-ixml=ixml:NAME\fR. The library grammar is a command, xmq ixml:data/csv data.csv is an
+error.
+.IP
+Options: the PARSE OPTIONS.
+.IP
+Parse a csv file with the library grammar and print it as json.
+.br
+\ \ \fBxmq :ixml:data/csv cars.csv :to\-json\fR
+.IP
+Parse a date with your own grammar.
+.br
+\ \ \fBxmq \-\-ixml=date.ixml date.txt\fR
 
 .TP
-.BR ":add-root" " NAME"
-Wrap the (possibly rootless) document in a new root element with the
-given name.
+\fB:use\fR \fIname\fR
+The document kept with \fB:parse\fR \fB\-\-as=NAME\fR becomes the current document, the commands
+that follow work on it and change it. The current document before it is dropped,
+unless it has a name too.
+.IP
+Parse two documents and continue with the first.
+.br
+\ \ \fBxmq :parse pom.xml \-\-as=pom :parse books.xmq \-\-as=books :use pom :select /project/artifactId :to\-text\fR
 
 .TP
-.BR ":delete" " [xpath-expression]"
-Remove the node(s) matching the xpath expression.
-A non-matching expression leaves the document unchanged.
-Invoked without an expression the document is passed through unmodified.
+\fB:commands\fR
+The registry of the commands, arguments and options of xmq (xmqcommands.xmq) becomes
+the document, so it can be queried like any other document. Like \fB:parse\fR it replaces the document, and a leading \fB:commands\fR is the first parse.
+.IP
+Print the names of the to commands.
+.br
+\ \ \fBxmq :commands :select3 'string\-join(//command[@category="to"]/@name, " ")' :to\-text\fR
 
 .TP
-.BR ":delete3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Remove the nodes selected by the XPath 3.1 expression, evaluated like for \fB:select3\fP.
-Every item of the result must be a node; the document node is kept.
+\fB:load\fR [\fIfile\fR] [options]
+Load a second document and store it under the alias. If no alias is given, then the first document is replaced.
+Also: xmq <input> \fB:load\fR \fB\-\-alias=WORK\fR <file>
+.IP
+Options: \fB\-\-alias\fR, see COMMAND OPTIONS.
+.IP
+Load pom.xml, it replaces books.xmq.
+.br
+\ \ \fBxmq books.xmq :load pom.xml :select /project/artifactId :to\-text\fR
 
 .TP
-.BR ":select" " xpath-expression"
-Keep only the node(s) matching the xpath expression (XPath 1.0).
+\fB:transform\fR \fIstylesheet\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...] [options]
+Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library
+transform, eg xsl:data/table\-to\-web, from the library installed with xmq, else downloaded
+from https://libxmq.org/library. The parameters follow the stylesheet: NAME=VALUE sets the
+parameter to the string VALUE, NAME:=VALUE to the XPath expression VALUE and NAME@=FILE to
+the document in FILE (xml, xmq, json..., relative to the current directory).
+.IP
+Options: \fB\-\-output-dir\fR, \fB\-\-package\fR, see COMMAND OPTIONS.
+.IP
+Transform with a stylesheet and two parameters, a string and an XPath expression.
+.br
+\ \ \fBxmq books.xmq :transform page.xslq title='Old books' before:=1960 :to\-html\fR
 
 .TP
-.BR ":select3" " xpath-expression [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Select with an XPath 3.1 expression, with the document as context item. The result
-is copied like for \fB:select\fP, an atomic value becomes a text and adjacent atomic
-values are separated by a space. Not finished: paths, sequences, arithmetic,
-comparisons, \fB!\fP, \fB||\fP, \fBto\fP, the atomic types, \fBcast as\fP, \fBcastable as\fP,
-\fBinstance of\fP, \fBtreat as\fP, the xs: constructor functions (with the list types
-xs:NMTOKENS, xs:IDREFS and xs:ENTITIES), \fBfor\fP, \fBlet\fP,
-\fBsome\fP, \fBevery\fP and \fBif\fP work, with the F&O 3.1 functions on sequences, strings
-(with regular expressions), numbers, math, aggregates, QNames, nodes, dates, times
-and durations, and the formatting functions format-number, format-integer, format-date,
-format-time and format-dateTime (in English, other languages fall back to it). Inline
-functions, function references, partial application, \fB=>\fP,
-maps, arrays, the lookup operator \fB?\fP and the map, array and higher order functions
-work. A map or an array in the result becomes elements as when json is read (a map is
-\fB_\fP with an element per key, an array \fB_(A)\fP), so \fB:to-json\fP prints it as json; a
-function item in the result is an error. The parameters after the expression bind the
-external variable \fB$NAME\fP: \fBNAME=VALUE\fP to the string VALUE, \fBNAME:=VALUE\fP to the
-XPath 3.1 expression VALUE and \fBNAME@=FILE\fP to the document in FILE (xml, xmq, json...),
-NAME can have a prefix declared on the root element. The prefixes
+\fB:xsl:\fINAME\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...] [options]
+Transform the document with the stylesheet NAME of the library, like \fB:transform\fR xsl:NAME.
+The parameters are those of transform, NAME=VALUE NAME:=VALUE and NAME@=FILE.
+.IP
+Options: \fB\-\-output-dir\fR, \fB\-\-package\fR, see COMMAND OPTIONS.
+.IP
+Render a csv file as a web page with a library stylesheet.
+.br
+\ \ \fBxmq :ixml:data/csv cars.csv :xsl:data/table\-to\-web :to\-html > cars.html\fR
+
+.SS DOCUMENT COMMANDS
+.TP
+\fB:select\fR \fIxpath\fR
+Keep only the nodes matching the XPath 1.0 expression, in document order. A selected
+document node keeps its children.
+.IP
+Keep the titles of the books after 1950.
+.br
+\ \ \fBxmq books.xmq :select '//book[@year > 1950]/title' :to\-xml\fR
+.IP
+Keep the dependencies and put them in a new root.
+.br
+\ \ \fBxmq pom.xml :select //dependency :add\-root deps :to\-xml\fR
+
+.TP
+\fB:delete\fR \fIxpath\fR
+Delete all nodes matching the XPath 1.0 expression. An expression that matches nothing
+leaves the document unchanged.
+.IP
+Delete the junit dependency.
+.br
+\ \ \fBxmq pom.xml :delete '//dependency[artifactId="junit"]' :to\-xml\fR
+
+.TP
+\fB:replace\fR \fIxpath-value\fR
+Replace the content of the nodes matching the XPath 1.0 expression with the text after the
+=. The text is not parsed, \fB:replace\fR '//a=q{z=1}' sets the content of a to the text q{z=1}.
+.IP
+Set the version of every dependency to 1.2.
+.br
+\ \ \fBxmq pom.xml :replace '//dependency/version=1.2' :to\-xml\fR
+
+.TP
+\fB:select3\fR \fIxpath\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...]
+Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
+document. The result is copied like for \fB:select\fR, an atomic value becomes a text and adjacent
+atomic values are separated by a space. Not finished: paths, sequences, arithmetic,
+comparisons, ! || to, the atomic types, cast, castable, instance of, treat, the xs:
+constructor functions, for, let, some, every and if work, with the F&O 3.1 functions on
+sequences, strings (with regex), numbers, math, aggregates, QNames, nodes, dates, times and
+durations, and format\-number, format\-integer and format\-date/time (English).
+Inline functions, function references, partial application, =>, maps, arrays, the lookup ?
+and the map, array and higher order functions work. A map or an array in the result becomes
+elements as when json is read (a map is _ with an element per key, an array _(A)), so
+to\-json prints it as json; a function is an error.
+Parse\-json, json\-doc, json\-to\-xml, xml\-to\-json, serialize, doc, collection, unparsed\-text,
+parse\-xml, the uri functions, the environment variables and random\-number\-generator work;
+documents and texts are read from local files, the static base URI is the current
+directory. Normalize\-unicode works (NFC, NFD, NFKC and NFKD), the collations are codepoint,
+html\-ascii\-case\-insensitive and UCA (DUCET of UCA 15.1 with all its parameters, no
+tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which has no
+xslt30); load\-xquery\-module gives "select3 does not implement ... yet". An xs:decimal has at
+most 38 digits, years at most nine digits and seconds at most nine fraction digits. The
+implicit timezone is the local timezone, set by the environment variable TZ.
+The parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,
+NAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in
+FILE (xml, xmq, json...). NAME can have a prefix declared on the root element. The prefixes
 declared on the root element are in scope, and its default namespace is the default element
-namespace (see \fB--default-element-namespace\fP). The json functions
-parse-json, json-doc, json-to-xml and xml-to-json work,
-and serialize with the methods xml, xhtml, html, text, json and adaptive (the
-normalization forms none, NFC, NFD, NFKC and NFKD). The functions doc, doc-available, collection, uri-collection,
-unparsed-text, unparsed-text-lines, unparsed-text-available, parse-xml, parse-xml-fragment,
-document-uri, base-uri, static-base-uri, resolve-uri, environment-variable,
-available-environment-variables, default-language (en) and random-number-generator work.
-Documents and texts are read from local files (a relative path or a file: URI), there are
-no collections, and the static base URI is the current directory. The function
-normalize-unicode supports NFC, NFD, NFKC and NFKD (Unicode 15.1), not FULLY-NORMALIZED.
-The collations are the codepoint collation (the default), html-ascii-case-insensitive
-and the UCA collation \fBhttp://www.w3.org/2013/collation/UCA\fP with the DUCET of
-UCA 15.1 and all its parameters (strength, maxVariable, alternate, backwards, caseLevel,
-caseFirst, numeric, fallback), but no tailorings: every language collates like the root.
-The built-in functions have the signatures of F&O 3.1, which a function test such as
-\fBabs#1 instance of function(xs:integer) as xs:numeric?\fP compares. The functions
-transform runs a stylesheet of XSLT 3.0, load-xquery-module is reported as not implemented. An
-xs:decimal or xs:integer has at
-most 38 digits, years have at most nine
-digits and seconds at most nine fraction digits. The implicit timezone is the local
-timezone, set by the environment variable TZ.
+namespace (see \fB\-\-default\-element\-namespace)\fR.
+.IP
+The titles of the books before 1960, the limit is a parameter.
+.br
+\ \ \fBxmq books.xmq :select3 '//book[@year < $limit]/title/string()' limit:=1960 :to\-text\fR
+.IP
+The authors joined into one string.
+.br
+\ \ \fBxmq books.xmq :select3 'string\-join(//author, ", ")' :to\-text\fR
 
 .TP
-.BR ":replace" " xpath=value"
-Replace the content of the node(s) matching the xpath expression with the
-text given after the \fB=\fP. The text is not parsed, \fB:replace '//a=q{z=1}'\fP
-sets the content of \fIa\fP to the text \fBq{z=1}\fP.
+\fB:delete3\fR \fIxpath\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...]
+Delete the nodes selected by the XPath 3.1 expression, like delete. The result must be
+nodes; the document node is kept. The parameters and the evaluation are those of select3.
+.IP
+Delete the books before 1950.
+.br
+\ \ \fBxmq books.xmq :delete3 '//book[@year < 1950]' :to\-xml\fR
 
 .TP
-.BR ":replace3" " xpath-expression text [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Replace the content of every node selected by the XPath 3.1 expression, evaluated like
-for \fB:select3\fP, with the text, eg \fB:replace3 '//book[@id = \(dqb2\(dq]/price' 0\fP.
-Every item of the result must be a node.
+\fB:replace3\fR \fIxpath\fR \fItext\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...]
+Replace the content of every node selected by the XPath 3.1 expression with the text.
+The result must be nodes. The parameters and the evaluation are those of select3.
+.IP
+Set the version of the junit dependency.
+.br
+\ \ \fBxmq pom.xml :replace3 '//dependency[artifactId = "junit"]/version' 4.13.2 :to\-xml\fR
 
 .TP
-.BR ":replace-entity" " ENTITY new-content"
-Set the content of the named entity to the given xmq content (the
-entity is created if it does not already exist).
-.TP
-.BR \-\-with-file
-The second argument is a file, its parsed content (xmq, xml, html, json...)
-is the replacement: \fB:replace-entity --with-file ENTITY file\fP
-.TP
-.BR \-\-with-text-file
-The second argument is a file, its content is the replacement as plain text:
-\fB:replace-entity --with-text-file ENTITY file\fP
+\fB:add-root\fR \fIname\fR
+Put a new root element NAME around the document, eg after a \fB:select\fR that kept several
+elements.
+.IP
+Put the selected titles in a new root element.
+.br
+\ \ \fBxmq books.xmq :select //title :add\-root titles\fR
 
 .TP
-.BR ":delete-entity" " [ENTITY]"
-Remove the entity named ENTITY (both its definition and any
-references).
-Invoked without a name it is a harmless no-op.
+\fB:add\fR \fIxmq\fR
+Parse the xmq and append it to the document, after its last node. A document with a
+root element then gets a second root, put them in one with \fB:add\-root\fR.
+.IP
+Build a document from nothing and print it as json.
+.br
+\ \ \fBxmq \-z :add 'config { port = 8080 }' :to\-json\fR
+.IP
+Append a second root element.
+.br
+\ \ \fBxmq books.xmq :add 'note = "Updated"' :to\-xml\fR
 
 .TP
-.BR ":substitute-entity" " ENTITY"
-Expand the references to the entity ENTITY declared in the doctype: each
-reference is replaced with the replacement text of the entity, parsed as
-content (text, elements, comments...), also inside attribute values.
-References inside the replacement text are expanded too.
-Note that when the output format is xmq, references that survive in the
-document are still written on output as \fB%name%\fP.
+\fB:delete-entity\fR \fIname\fR
+Delete the entity, its declaration and its references.
+.IP
+Delete the entity company and its references.
+.br
+\ \ \fBxmq entities.xml :delete\-entity company :to\-xml\fR
 
 .TP
-.BR ":expand-entities"
-Expand all entities declared in the doctype, like \fB:substitute-entity\fP
-does for one entity. Entities are never expanded when the input is parsed,
-until then a reference contributes nothing to xpath string values.
-Character references, undeclared entities and external entities (which are
-never loaded) are kept. Entity loops, more than 19 nested entities and an
-expansion larger than 1MB and five times the size of the input are errors.
+\fB:replace-entity\fR \fIname\fR [\fItext\fR] [options]
+Replace the references to the entity with the xmq content, or with the parsed content of
+the file (xmq, xml, html, json...), or with the content of the file as text.
+Also: xmq <input> \fB:replace\-entity\fR \fB\-\-with\-file\fR <name> <file>
+Also: xmq <input> \fB:replace\-entity\fR \fB\-\-with\-text\-file\fR <name> <file>
+.IP
+Options: \fB\-\-with-file\fR, \fB\-\-with-text-file\fR, see COMMAND OPTIONS.
+.IP
+Replace the references to company with a text.
+.br
+\ \ \fBxmq entities.xml :replace\-entity company 'Example Ltd' :to\-xml\fR
+.IP
+Replace them with the text of a file.
+.br
+\ \ \fBxmq entities.xml :replace\-entity \-\-with\-text\-file company hello.txt :to\-xml\fR
 
 .TP
-.BR ":substitute-char-entities"
-Replace the character references (\fB&#65;\fP and \fB&#x41;\fP) with the
-characters they denote.
+\fB:substitute-entity\fR \fIname\fR
+Expand the references to the entity declared in the doctype with its replacement text,
+parsed as content (text, elements, comments...), also inside attribute values. References
+inside the replacement text are expanded too.
+.IP
+Expand the references to sign with its declared value.
+.br
+\ \ \fBxmq entities.xml :substitute\-entity sign :to\-xml\fR
 
 .TP
-.BR ":heu"
-Using a heuristic, rename unnamed elements (elements named \fB_\fP)
-after their parent: a child of \fIbranches\fP becomes \fIbranch\fP,
-a child of \fIsteps\fP becomes \fIstep\fP, and so on (the singular
-form of the parent's name).
-An unnamed root is named after the \fB\-\-root=NAME\fP global option
-(placed before the input file) when given, otherwise after the input
-file name (with the extension stripped).
-The input must be a valid xmq (or json) document.
-.SS DATA EXTRACTION COMMANDS
+\fB:substitute-char-entities\fR
+Replace the character references (&#65; and &#x41;) with the characters.
+.IP
+Replace &#68; with D.
+.br
+\ \ \fBxmq entities.xml :substitute\-char\-entities :to\-xml\fR
 
 .TP
-.BR ":for-each" " xpath-expression \-\-shell=\(dqcommand\(dq"
-For each node matching the xpath expression, xmq looks for
-\fB${name}\fP occurrences in the command, sets a shell environment
-variable for each one (with \fB.\fP meaning the node's text, \fB..\fP
-meaning the node's name, and any other name meaning that child element's
-text), and runs the command under \fB/bin/sh\fP .
-The command is executed once per matched node.
+\fB:expand-entities\fR
+Expand the references to all entities declared in the doctype, like substitute\-entity.
+Entities are never expanded when the input is parsed, until then a reference contributes
+nothing to the string values of xpath. Character references, undeclared and external
+entities (which are never loaded) are kept. Entity loops, more than 19 nested entities and
+an expansion larger than 1MB and five times the size of the input are errors.
+.IP
+Expand all declared entities.
+.br
+\ \ \fBxmq entities.xml :expand\-entities :to\-xml\fR
 
 .TP
-.BR ":for-each3" " xpath-expression \-\-shell=\(dqcommand\(dq [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]"
-Like \fB:for-each\fP, for each node selected by the XPath 3.1 expression, evaluated like for
-\fB:select3\fP, in the order of the result. Every item of the result must be a node.
-
-.SS PARSE, LOAD, VALIDATE AND TRANSFORM COMMANDS
-
-.TP
-.BR ":parse" " [options] file|\-|\-\-content=TEXT"
-Parse the file, stdin (\fB\-\fP) or the content, the result replaces the
-document.  Without a file or content stdin is parsed.  The options are
-the parse options that can also come before the first command, eg
-\fB\-\-trim=none\fP, \fB\-\-xml\fP or \fB\-\-ixml=grammar.ixml\fP; they
-apply to this parse only.  A leading \fB:parse\fP is the parse of the
-input: \fBxmq :parse pom.xml\fP is the same as \fBxmq pom.xml\fP, and its
-options must come after it.  A later \fB:parse\fP replaces the document,
-eg \fBxmq a.xml :select //a :parse \-\-trim=none b.xml :to-xml\fP.
-\fB\-\-lines\fP can only be given to the first parse, a later parse is
-then parsed again for every line.  \fB:tokenize\fP cannot come after a
-later parse.
-With \fB\-\-as=NAME\fP the parsed document is kept with the name NAME
-(a letter, followed by letters, digits, \- and _).  \fB:use NAME\fP makes it
-the current document again, and \fBxmq:NAME\fP refers to it as the
-stylesheet of \fB:transform\fP, in \fB\-\-package=xmq:NAME\fP, in the href
-of xsl:include and xsl:import, and in doc() and document().  A name can be
-given once, and \fB\-\-as\fP cannot be used with \fB\-\-lines\fP.  For example
-\fBxmq :parse common.xslq \-\-as=common :parse main.xslq \-\-as=main :parse data.xml :transform xmq:main\fP
-where main.xslq has xsl:include(href=xmq:common).
+\fB:statistics\fR
+Print statistics about the document: the size of the source, the number of elements and
+text nodes and their sizes.
+.IP
+Print the statistics of the pom.
+.br
+\ \ \fBxmq pom.xml :statistics\fR
 
 .TP
-.BR ":ixml:NAME" " [options] file|\-|\-\-content=TEXT"
-Parse with the ixml grammar NAME of the library, the same as
-\fB:parse \-\-ixml=ixml:NAME\fP: it takes the options of \fB:parse\fP, eg
-\fB\-\-as=NAME\fP or \fB\-\-lines\fP, and the cleanup transform of the grammar
-in the library is applied after it.  For example
-\fBxmq :ixml:data/csv data.csv :to-json\fP.  The library grammar is a
-command, \fBxmq ixml:data/csv data.csv\fP is an error.
+\fB:heu\fR
+Guess using a heuristic, names of unnamed elements (elements named _) by using the name of
+the parent: an unnamed child of an element named for example 'branches' is renamed 'branch'
+(steps \-> step, branches \-> branch, houses \-> house, cities \-> city) and an unnamed root is
+named with the \fB\-\-root=<name>\fR option if given, or after the input file name if not. The input
+must be xmq or json.
+.IP
+Name the unnamed root after the file (cities) and its children city.
+.br
+\ \ \fBxmq cities.xmq :heu\fR
+
+.SS SHELL COMMANDS
+.TP
+\fB:for-each\fR \fIxpath\fR [options]
+Run the command with /bin/sh once for each node matching xpath. In the command ${.} is the
+text of the node, ${..} its name and ${name} the text of its child element name, they are
+passed to the shell as environment variables.
+.IP
+Options: \fB\-\-shell\fR, see COMMAND OPTIONS.
+.IP
+Print the name and version of every dependency, the single quotes keep the shell from expanding ${...}.
+.br
+\ \ \fBxmq pom.xml :for\-each \-\-shell='echo ${artifactId} ${version}' //dependency\fR
 
 .TP
-.BR ":use" " NAME"
-Make the document that was parsed with \fB\-\-as=NAME\fP the current
-document.  The commands after it change that document.
+\fB:for-each3\fR \fIxpath\fR [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...] [options]
+Run the command for each node selected by the XPath 3.1 expression, in the order of the
+result, like for\-each. The result must be nodes. The options and the evaluation are
+those of select3.
+.IP
+Options: \fB\-\-shell\fR, see COMMAND OPTIONS.
+.IP
+Print the title of every book after 1950.
+.br
+\ \ \fBxmq books.xmq :for\-each3 \-\-shell='echo ${title}' '//book[@year > 1950]' :no\-output\fR
+
+.SS VALIDATE AND SIGN COMMANDS
+.TP
+\fB:validate\fR \fIxsd\fR [options]
+Validate the document against the xml schema (xsd 1.0). The schema can import or include
+other schemas, they are loaded relative to the schema file. Every validation error is
+printed on stderr and xmq exits with 1 if the document is not valid.
+.IP
+Options: \fB\-\-silent\fR, see COMMAND OPTIONS.
+.IP
+Validate against an xsd.
+.br
+\ \ \fBxmq books.xmq :validate books.xsd\fR
+.IP
+Only set the exit code.
+.br
+\ \ \fBxmq books.xmq :validate books.xsd \-\-silent :no\-output\fR
 
 .TP
-.BR ":parse" " \-\-select=XPATH [options]"
-Parse the text of every element selected by XPATH on its own, with the
-parser of the options (eg \fB\-\-ixml=house.ixml\fP or \fB\-\-xml\fP),
-and put the result into the document.  Only a later \fB:parse\fP can
-select, it takes no file or content.  The elements are selected once and
-must not contain each other.  All texts are parsed before the document is
-changed.
-.TP
-.BR \-\-replace
-The result replaces the selected element, the default.
-.TP
-.BR \-\-replace-content
-The result replaces the content of the selected element, its name and
-attributes are kept.
-.TP
-.BR \-\-unwrap
-With \fB\-\-replace-content\fP: the children of the generated root
-replace the content.  The result must have exactly one root element,
-without attributes.
-.TP
-.BR \-\-on-error=MODE
-When the text of an element cannot be parsed: \fBfail\fP (the default)
-changes nothing and exits with 1, \fBkeep\fP leaves the element as it
-is and \fBremove\fP removes it.  The failures are printed on stderr.
-For example
-\fBxmq city.xml :parse \-\-ixml=house.ixml \-\-select=//house \-\-replace-content \-\-unwrap\fP.
+\fB:sign\fR \fIxpath\fR [options]
+Sign the element selected by the XPath 1.0 expression with an enveloped xml signature
+(XML\-DSig): exclusive c14n, SHA\-256 and RSA, the Reference URI is # and the value of its
+ID, Id or id attribute. The ds:Signature becomes the last child of the element, or
+follows the child selected by \fB\-\-after\fR. SAML requires \fB\-\-after:\fR the schema puts the
+signature right after saml:Issuer, eg
+.br
+\ \ \fBxmq r.xmq :sign "//*[local\-name()='Assertion']" \-\-key=key.pem \-\-cert=cert.pem\fR
+.br
+.br
+\ \ \fB\-\-after="//*[local\-name()='Assertion']/*[local\-name()='Issuer']"\fR
+.br
+The XPath of the command line knows no prefixes, local\-name() selects saml elements.
+Runs openssl for the digests and the signature.
+The signed xml is printed with \fB:to\-xml\fR, also after the xmq is re\-indented, eg
+.br
+\ \ \fBxmq login.xmq :sign /app \-\-key=key.pem \-\-cert=cert.pem :to\-xmq > signed.xmq\fR
+.br
+.br
+\ \ \fBxmq signed.xmq :to\-xml > signed.xml\fR
+.br
+and xmq login.xmq \fB:select\fR /app \fB:to\-xml\fR \fB\-\-exclusive\fR shows what is digested.
+.IP
+Options: \fB\-\-key\fR, \fB\-\-cert\fR, \fB\-\-after\fR, \fB\-\-id-attr\fR, see COMMAND OPTIONS.
+.IP
+Sign the app element and print the signed xml.
+.br
+\ \ \fBxmq login.xmq :sign /app \-\-key=key.pem \-\-cert=cert.pem :to\-xml\fR
 
 .TP
-.BR ":commands"
-Parse the registry of the commands, arguments and options of xmq
-(library/xmq-utils/xmqcommands.xmq, built into xmq), it replaces the
-document like \fB:parse\fP, eg
-\fBxmq :commands :select3 'string-join(//command/@name, " ")' :to-text\fP.
+\fB:verify\fR \fIxpath\fR [options]
+Verify the enveloped xml signature of the element selected by the XPath 1.0 expression
+with the certificate given by \fB\-\-cert\fR. The element must have one ds:Signature child
+whose Reference URI is # and the value of the element's ID, Id or id attribute, with
+the algorithms of \fB:sign\fR (exclusive c14n, SHA\-256, RSA). A certificate in KeyInfo is
+never trusted. On success nothing is printed and the next command runs, else it
+prints why and exits with 1, eg
+.br
+\ \ \fBxmq response.xml :verify "//*[local\-name()='Assertion']" \-\-cert=idp.pem\fR
+.br
+.br
+\ \ \fB:select "//*[local\-name()='Assertion']" :to\-xmq\fR
+.br
+xml read with the default whitespace trimming has lost the whitespace that another
+signer signed, verify such xml with xmq \fB\-\-trim=none\fR response.xml \fB:verify\fR ...
+Runs openssl for the digest and the signature check.
+.IP
+Options: \fB\-\-cert\fR, \fB\-\-id-attr\fR, see COMMAND OPTIONS.
+.IP
+Sign and then verify the signature.
+.br
+\ \ \fBxmq login.xmq :sign /app \-\-key=key.pem \-\-cert=cert.pem :verify /app \-\-cert=cert.pem :to\-xml\fR
+
+.SS QUOTE COMMANDS
+.TP
+\fB:quote-c\fR [options]
+Replace the document with its text content quoted as a C string literal.
+.IP
+Options: \fB\-\-add-nl\fR, see COMMAND OPTIONS.
+.IP
+Print the text of a file as a C string literal.
+.br
+\ \ \fBxmq \-\-text hello.txt :quote\-c :to\-text\fR
 
 .TP
-.BR ":load" " file [options]"
-Read and parse another file (format auto-detected; .yml/.yaml files
-are parsed as yaml; an ixml grammar can be applied with the
-\fB\-\-ixml=\fP global option) and merge the result into the document.
+\fB:unquote-c\fR
+Replace the document, whose text content is a quoted C string literal, with the
+unquoted string.
+.IP
+Print the string of a C string literal.
+.br
+\ \ \fBxmq \-\-text quoted.txt :unquote\-c :to\-text\fR
+
+.SS OUTPUT COMMANDS
 .TP
-.BR \-\-alias=NAME
-Rename the loaded document's root element to NAME before merging.
+\fB:to-xmq\fR [options]
+Print the document as xmq. This is the default when no to/render command is given.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, see COMMAND OPTIONS.
+.IP
+Print xml as xmq, the default when no output is given.
+.br
+\ \ \fBxmq pom.xml\fR
+.IP
+Print it on a single line.
+.br
+\ \ \fBxmq pom.xml :to\-xmq \-\-compact\fR
 
 .TP
-.BR ":validate" " schema-file.xsd [options]"
-Validate the document against the given xml schema (xsd 1.0).
-The schema may import or include other schemas, they are loaded relative
-to the schema file. Every validation error is printed on stderr and xmq
-exits with status 1 if the document does not validate.
-.TP
-.BR \-\-silent
-Print no messages, exit with status 1 at the first validation error.
+\fB:to-htmq\fR [options]
+Print the document as htmq.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, see COMMAND OPTIONS.
+.IP
+Print the html that a transform makes as htmq.
+.br
+\ \ \fBxmq books.xmq :transform page.xslq :to\-htmq\fR
 
 .TP
-.BR ":transform" " xslfile.xslq|library_name [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...] [options]"
-Apply the given xsl transform (in xslq format) to the document.
-The transform can be a local file or a library name, eg
-\fBxsl:data/table-to-web\fP, from the library installed with xmq, else
-downloaded and cached from https://libxmq.org/library.
-The parameters of the transform follow it: \fBNAME=VALUE\fP sets the parameter
-NAME to the string VALUE, \fBNAME:=VALUE\fP to the XPath expression VALUE and
-\fBNAME@=FILE\fP to the document in FILE (xml, xmq, json..., relative to the current
-directory), eg
-\fBxmq data.xml :transform page.xslq title='My page' rows:=10 menu@=menu.xmq :to-html\fP
-.TP
-.BR \-\-output-dir=DIR
-Write the files of \fBxsl:result-document\fP (XSLT 3.0) below DIR instead of the current
-directory. Missing directories are made. The files are written when the transform has succeeded.
-.TP
-.BR \-\-package=FILE|DIR
-A package (an \fBxsl:package\fP in xml, xmq or json) that \fBxsl:use-package\fP (XSLT 3.0)
-can use, or all packages in the directory DIR (the files ending in .xsl, .xslt, .xslq, .xml,
-.xmq or .json). The name and version of a package are read from the package. Can be repeated.
+\fB:to-xml\fR [options]
+Print the document as xml, without the <?xml ...?> declaration unless \fB\-\-add\-decl\fR is given.
+With \fB\-\-c14n\fR it prints the canonical xml, the exact bytes that an xml signature signs: no xml
+declaration or doctype, empty elements as <a></a>, sorted attributes and namespace
+declarations, the entities expanded and no final newline. Printing does not change the
+document.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-add-decl\fR, \fB\-\-c14n\fR, \fB\-\-exclusive\fR, \fB\-\-c14n11\fR, \fB\-\-with-comments\fR, \fB\-\-inclusive-prefixes\fR, see COMMAND OPTIONS.
+.IP
+Print xmq as indented xml.
+.br
+\ \ \fBxmq books.xmq :to\-xml \-\-pretty\fR
+.IP
+Print the exclusive canonical xml, what :sign signs.
+.br
+\ \ \fBxmq login.xmq :to\-xml \-\-exclusive\fR
 
 .TP
-.BR ":xsl:NAME" " [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...] [options]"
-Transform with the library stylesheet NAME, eg \fB:xsl:data/table-to-web\fP,
-the same as \fB:transform xsl:NAME\fP, with the same parameters and options, eg
-\fBxmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web title=foo.c :to-html\fP
-.SS QUOTE / UNQUOTE
+\fB:to-html\fR [options]
+Print the document as html, without a declaration, compact unless \fB\-\-pretty\fR is given.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, see COMMAND OPTIONS.
+.IP
+Print the result of a transform as indented html.
+.br
+\ \ \fBxmq books.xmq :transform page.xslq :to\-html \-\-pretty\fR
 
 .TP
-.BR ":quote-c" " [options]"
-Output the document content as a C-quoted string literal (with quotes
-and escapes), suitable for embedding in C source.
-.TP
-.BR \-\-add-nl
-Append a newline after the closing quote of the quoted output.
+\fB:to-json\fR [options]
+Print the document as json, compact unless \fB\-\-pretty\fR is given.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, see COMMAND OPTIONS.
+.IP
+Print xmq as indented json.
+.br
+\ \ \fBxmq books.xmq :to\-json \-\-pretty\fR
+.IP
+Print the dependencies of a pom as json.
+.br
+\ \ \fBxmq pom.xml :select //dependency :to\-json\fR
 
 .TP
-.BR ":unquote-c"
-Interpret the input as a C string literal, decode its escapes and print
-the resulting plain content.
+\fB:to-yaml\fR [options]
+Print the document as yaml, starting with the comment # we should stop using yaml unless
+the global option \fB\-\-we\-should\-stop\-using\-yaml\fR is given (the comment is not repeated when the
+yaml already starts with it).
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, see COMMAND OPTIONS.
+.IP
+Print xmq as yaml.
+.br
+\ \ \fBxmq books.xmq :to\-yaml\fR
+
+.TP
+\fB:to-text\fR [options]
+Print the text content of the document.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, see COMMAND OPTIONS.
+.IP
+Print the title of the first book.
+.br
+\ \ \fBxmq books.xmq :select '/library/book[1]/title' :to\-text\fR
+
+.TP
+\fB:to-clines\fR [options]
+Print the document as clines, one path=value per line with C style quoting, eg /r/a="1"
+or /_/list/_="one".
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, see COMMAND OPTIONS.
+.IP
+Print xmq as clines.
+.br
+\ \ \fBxmq books.xmq :to\-clines\fR
+
+.TP
+\fB:render-terminal\fR [options]
+Render the document as colored xmq for the terminal. This is the default when the output
+is a terminal. \fB\-\-theme\fR and \fB\-\-bg\fR choose the colors, see THEME AND COLORS in the man page.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, \fB\-\-theme\fR, \fB\-\-bg\fR, \fB\-\-nostyle\fR, \fB\-\-onlystyle\fR, \fB\-\-class\fR, \fB\-\-id\fR, \fB\-\-use-cr\fR, \fB\-\-use-es\fR, \fB\-\-use-et\fR, \fB\-\-use-is\fR, \fB\-\-use-nl\fR, see COMMAND OPTIONS.
+.IP
+Render with colors for a light background.
+.br
+\ \ \fBxmq pom.xml :render\-terminal \-\-bg=light\fR
+
+.TP
+\fB:render-html\fR [options]
+Render the document as colored xmq in a html page with css for a light and a dark theme,
+the browser picks one with prefers\-color\-scheme.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, \fB\-\-theme\fR, \fB\-\-bg\fR, \fB\-\-nostyle\fR, \fB\-\-onlystyle\fR, \fB\-\-class\fR, \fB\-\-id\fR, \fB\-\-use-cr\fR, \fB\-\-use-es\fR, \fB\-\-use-et\fR, \fB\-\-use-is\fR, \fB\-\-use-nl\fR, see COMMAND OPTIONS.
+.IP
+Render with colors in a web page.
+.br
+\ \ \fBxmq pom.xml :render\-html > pom.html\fR
+
+.TP
+\fB:render-tex\fR [options]
+Render the document as colored xmq in a LaTeX document.
+.IP
+Options: \fB\-\-compact\fR, \fB\-\-pretty\fR, \fB\-\-no-final-nl\fR, \fB\-\-indent\fR, \fB\-\-escape-newlines\fR, \fB\-\-escape-tabs\fR, \fB\-\-escape-non-7bit\fR, \fB\-\-prefer-double-quotes\fR, \fB\-\-theme\fR, \fB\-\-bg\fR, \fB\-\-nostyle\fR, \fB\-\-onlystyle\fR, \fB\-\-class\fR, \fB\-\-id\fR, \fB\-\-use-cr\fR, \fB\-\-use-es\fR, \fB\-\-use-et\fR, \fB\-\-use-is\fR, \fB\-\-use-nl\fR, see COMMAND OPTIONS.
+.IP
+Render with colors in a LaTeX document.
+.br
+\ \ \fBxmq books.xmq :render\-tex > books.tex\fR
+
+.TP
+\fB:tokenize\fR [options]
+Print the tokens of the xmq input, without building a document: colored for the
+terminal, as html or tex markup, or one token per line for debugging.
+.IP
+Options: \fB\-\-type\fR, see COMMAND OPTIONS.
+.IP
+Print the tokens, one per line.
+.br
+\ \ \fBxmq books.xmq :tokenize \-\-type=debugtokens\fR
+
 .SS OUTPUT DESTINATION COMMANDS
+.TP
+\fB:print\fR
+Print the output of the previous to/render/tokenize command on stdout. This is what
+happens when no output command is given.
+.IP
+Print the json on stdout, the same as without :print.
+.br
+\ \ \fBxmq pom.xml :to\-json :print\fR
 
 .TP
-.BR ":print"
-Print the output (the default if no output destination is given).
+\fB:save-to\fR \fIfile\fR
+Write the output of the previous to/render/tokenize command to the file.
+.IP
+Save the json to a file.
+.br
+\ \ \fBxmq books.xmq :to\-json :save\-to books.json\fR
 
 .TP
-.BR ":no-output"
-Consume the document without producing any output at all.
+\fB:page\fR, \fB:pa\fR
+Render the document for the terminal and show it in the built\-in pager. The output
+must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow
+keys and enter move a line, < and > jump to the start and the end.
+.IP
+Show the pom in the pager.
+.br
+\ \ \fBxmq pom.xml :page\fR
 
 .TP
-.BR ":page" " (:pa)"
-Page the output in a built-in pager (requires a terminal as output;
-xmq reports an error and exits if stdout is not a tty).
-Keys:
-.nf
-    q/esc/q       quit
-    space/pagedown next page
-    pageup        previous page
-    down/up arrow next/previous line
-    enter         next line
-    <             jump to start
-    >             jump to end
-.fi
+\fB:browse\fR, \fB:br\fR
+Render the document as html and open it in the default web browser.
+.IP
+Show the pom in the browser.
+.br
+\ \ \fBxmq pom.xml :browse\fR
 
 .TP
-.BR ":browse" " (:br)"
-Open the rendered html in the default browser.
+\fB:no-output\fR
+Do not print any output, can be used after for example \fB:validate\fR.
+.IP
+Validate and print nothing, only the exit code tells the result.
+.br
+\ \ \fBxmq books.xmq :validate books.xsd :no\-output\fR
+
+.SS HELP COMMANDS
+.TP
+\fB:help\fR [\fIcommand\fR]
+Print more detailed help about the command.
+.IP
+Print the help of :select.
+.br
+\ \ \fBxmq :help select\fR
+.IP
+The same, with \-h or \-\-help after the command.
+.br
+\ \ \fBxmq :select \-h\fR
 
 .TP
-.BR ":save-to" " filename"
-Save the output to a file.
-.SS HELP
+\fB:complete\fR [options]
+Print the words that can complete the word at the cursor, one per line: the commands
+for a word that starts with a colon, the options of the current command (or the global
+and parse options before the first command) for a word that starts with a minus.
+Nothing is printed for other words, bash then completes file names. The bash
+completion script scripts/autocompletion_for_xmq.sh calls it like this:
+.br
+\ \ \fBxmq :complete \-\-line="$COMP_LINE" \-\-point="$COMP_POINT"\fR
+.br
+.IP
+Options: \fB\-\-line\fR, \fB\-\-point\fR, see COMMAND OPTIONS.
+.IP
+Print the completions of :to\-j.
+.br
+\ \ \fBxmq :complete \-\-line='xmq books.xmq :to\-j' \-\-point=19\fR
+
+.SS LIBRARY COMMANDS
+.TP
+\fB:check-library\fR
+List the library files (ixml grammars and xsl transforms) that refresh\-library would
+download: new on https://libxmq.org/library or changed there more recently. The files
+are compared with the library xmq uses (see \fB:refresh\-library\fR) using the sha256 and
+modification time listed in https://libxmq.org/library/index.xmq. A file that differs but
+is newer locally is listed and never replaced.
+.IP
+List what :refresh\-library would download.
+.br
+\ \ \fBxmq :check\-library\fR
 
 .TP
-.BR ":help" " [command]"
-Print the help text, optionally for a specific command.
+\fB:refresh-library\fR
+Download the library files (ixml grammars and xsl transforms) that are new on
+https://libxmq.org/library or changed there more recently, into ~/.local/share/xmq/library.
+Files there are used before the library installed with xmq (share/xmq/library), so
+after make install the library can be refreshed without reinstalling. A download is only
+kept if its sha256 is the one in the index.
+.IP
+Download the new and changed library files, without asking.
+.br
+\ \ \fBxmq \-y :refresh\-library\fR
 
 .TP
-.BR ":complete" " \-\-line=LINE \-\-point=N"
-Print the words that complete the word before the cursor at position N of the
-command line LINE, one per line: the commands for a word that starts with a
-colon, the options of the current command (or the global and parse options
-before the first command) for a word that starts with a minus.  Used by the bash
-completion scripts/autocompletion_for_xmq.sh with \fB$COMP_LINE\fP and
-\fB$COMP_POINT\fP.
-
-.SS INFORMATION COMMANDS
-
-.TP
-.BR ":statistics"
-Print statistics about the document: the size of the source, the number of
-elements and text nodes and their sizes.
-.SS LIBRARY
-
-.TP
-.BR ":check-library"
-List the library files (ixml grammars and xsl transforms) that \fB:refresh-library\fP
-would download: new on https://libxmq.org/library, or changed there more
-recently than the library file xmq uses. The files are compared using the sha256
-and modification time in the library index https://libxmq.org/library/index.xmq.
-A file that differs but is newer locally is listed and never replaced.
+\fB:list-library\fR
+List the ixml grammars and xsl transforms in the library on https://libxmq.org/library
+(or the last fetched or the installed library index, if libxmq.org cannot be reached) with
+their versions, and when the index was created:
+.br
+\ \ \fBixml:data/csv   v2abcd v1abc\fR
+.br
+A version is a major number and a minor letter (a=1 ... z=26), v2c is 2.3.0. A new minor
+version is compatible, a new major version is not. ixml:data/csv is the latest version,
+ixml:data/csv_v2 the latest 2.x and ixml:data/csv_v2c exactly 2c. A published version only
+changes in its comments, for example:
+.br
+\ \ \fBxmq :ixml:data/csv data.csv :xsl:work/report_v2 :to\-text\fR
+.br
+uses the latest csv grammar and the latest version 2 of the report.
+.IP
+List the grammars and transforms with their versions.
+.br
+\ \ \fBxmq :list\-library\fR
 
 .TP
-.BR ":refresh-library"
-Download the library files that \fB:check-library\fP lists into
-$HOME/.local/share/xmq/library, where they are used before the library installed
-with xmq. So after \fBmake install\fP the library can be refreshed without
-reinstalling xmq. A download is only kept if its sha256 is the one in the index.
-.TP
-.BR ":list-library"
-List the ixml grammars and xsl transforms of the library with their versions,
-for example \fBixml:data/csv  v2abcd v1abc\fP, and when the library index was
-created. The index is fetched from https://libxmq.org/library, or if that fails
-the last fetched or the installed index is used.
+\fB:describe-library\fR \fIname\fR
+Print the description (the first comment) of a library grammar or transform, its version,
+the available versions and when the library index was created.
+.IP
+Describe the csv grammar.
+.br
+\ \ \fBxmq :describe\-library ixml:data/csv\fR
 
-A version is a major number and a minor letter (a=1 ... z=26) in the first
-comment of the grammar or transform, eg \fBv2c\fP is 2.3.0. A new minor
-version is compatible, a new major version is not. \fBixml:data/csv\fP is
-the latest version, \fBixml:data/csv_v2\fP the latest 2.x and
-\fBixml:data/csv_v2c\fP exactly 2c. A published version never changes, so a
-script can lock a major version:
-
-.nf
-    xmq :ixml:data/csv data.csv :xsl:work/report_v2 :to-text > report.txt
-.fi
-
-.TP
-.BR ":describe-library" " ixml:name|xsl:name"
-Print the description (the first comment) of a library grammar or transform,
-its version, the available versions and when the library index was created.
 .SS XMQJ COMMANDS
-These commands are only in \fBxmqj\fP, the java version of xmq, \fBxmq\fP refuses
-them and says to use xmqj instead. They must be the first command.
+These commands are only in \fBxmqj\fR, the java version of xmq, \fBxmq\fR refuses them and
+says to use xmqj instead. They must be the first command.
 
 .TP
-.BR ":generate-parser" " grammar.ixml \-\-c|\-\-java [options]"
-Generate a recursive descent LL(*) parser from the ixml grammar and print it
-on stdout. With \fB\-\-c\fP a C parser with a main function, its functions
-are named \fIPREFIX\fP_eat_\fIrule\fP; with \fB\-\-java\fP a Java class with a
-main method. Decisions that need more than LL(*) are predicted at runtime
-(ALL(*)) in C, the Java generator refuses such a grammar, eg
-\fBxmqj :generate-parser \-\-c grammar.ixml \-\-prefix=g > g.c\fP
-.TP
-.BR \-\-c ", " \-\-java
-Generate a C parser or a Java class.
-.TP
-.BR \-\-prefix=NAME
-The prefix of the C names, the default is the grammar file name.
-.TP
-.BR \-\-package=NAME ", " \-\-class=NAME
-The package and the name of the Java class, the default class name is made
-from the grammar file name.
+\fB:generate-parser\fR \fIgrammar\fR [options]
+Generate a recursive descent parser from the ixml grammar and print it on stdout. With
+\fB\-\-c\fR a C parser with a main function, its functions are named PREFIX_eat_<rule>.
+With \fB\-\-java\fR a Java class with a main method. Decisions that need more than LL(*)
+are predicted at runtime (ALL(*)) in C, the Java generator refuses such a grammar.
+Only xmqj has it.
+.IP
+Options: \fB\-\-c\fR, \fB\-\-java\fR, \fB\-\-prefix\fR, \fB\-\-package\fR, \fB\-\-class\fR, see COMMAND OPTIONS.
+.IP
+Generate a C parser with the functions date_eat_<rule>.
+.br
+\ \ \fBxmqj :generate\-parser \-\-c date.ixml \-\-prefix=date > date.c\fR
+.IP
+Generate a Java parser.
+.br
+\ \ \fBxmqj :generate\-parser \-\-java date.ixml \-\-class=DateParser > DateParser.java\fR
 
 .TP
-.BR ":analyze" " grammar.ixml [test.input] [\-\-tree]"
-Analyze whether the grammar can be parsed by the parsers of
-\fB:generate-parser\fP and print the result as xml, with the decisions that
-need lookahead. Exits with 1 when the grammar is not supported. A test input
-is parsed too.
-.TP
-.BR \-\-tree
-Parse the test input with the LL(*) parser and print the parse tree as xmq.
+\fB:analyze\fR \fIgrammar\fR [\fIinput\fR] [options]
+Analyze whether the ixml grammar can be parsed by the LL(*) parsers of \fB:generate\-parser\fR
+and print the result as xml, with the decisions that need lookahead. Exits with 1
+when the grammar is not supported. With a test input it is also parsed, with \fB\-\-tree\fR
+the parse tree of the LL(*) parser is printed as xmq. Only xmqj has it.
+.IP
+Options: \fB\-\-tree\fR, see COMMAND OPTIONS.
+.IP
+Analyze a grammar, parse a test input and print the tree.
+.br
+\ \ \fBxmqj :analyze date.ixml date.txt \-\-tree\fR
 
 .TP
-.BR ":generate-cli-commands" " xmqcommands.xmq \-\-c|\-\-java"
-Generate the command table of xmq (\fB\-\-c\fP) or of xmqj (\fB\-\-java\fP)
-from the registry of the commands, see \fBmake generate_parsers\fP.
+\fB:generate-cli-commands\fR \fIregistry\fR [options]
+Generate the command table of xmq (src/main/c/xmq\-cli\-commands.h with \fB\-\-c\fR) or of
+xmqj (XMQCliCommands.java with \fB\-\-java\fR) from this registry, see make
+generate_parsers. Only xmqj has it.
+.IP
+Options: \fB\-\-c\fR, \fB\-\-java\fR, see COMMAND OPTIONS.
+.IP
+Generate the C table, as make generate_parsers does.
+.br
+\ \ \fBxmqj :generate\-cli\-commands \-\-c src/main/internal_library/xmqcommands.xmq > src/main/c/xmq\-cli\-commands.h\fR
 
-.SH "OPTIONS FOR :to-*/:render-*/:tokenize"
-The options in this section are \fIper-command\fP options: they must be
-placed after the command they apply to, and each is only accepted by the
-commands listed.
+.SH COMMAND OPTIONS
 
-.TP
-.BR \-p ", " \-\-pretty
-(:to-*/:render-*) Pretty-print the output.  This is the default for
-:to-xmq/:to-htmq/:to-yaml, while :to-json and :to-html are compact by
-default.
-
-.TP
-.BR \-c ", " \-\-compact
-(:to-*/:render-*) Write the output as a single line.
+These options follow the command they belong to, the commands that take an option are
+listed in parentheses.
 
 .TP
-.BR \-n ", " \-\-no-final-nl
-(:to-*/:render-*) Do not write a trailing newline.
+\fB\-\-line\fR=\fILINE\fR
+(:complete) The command line, the value of $COMP_LINE.
 
 .TP
-.BR \-\-add-decl
-(:to-xml only) Write the leading \fB<?xml ...?>\fP declaration line.
+\fB\-\-point\fR=\fIN\fR
+(:complete) The position of the cursor in the line, the value of $COMP_POINT.
 
 .TP
-.BR \-\-key=FILE
-(:sign only) The private key (pem), required.
+\fB\-\-alias\fR=\fINAME\fR
+(:load) Store the document under this name.
 
 .TP
-.BR \-\-cert=FILE
-(:sign) The certificate (pem) to put in KeyInfo. (:verify) The certificate of the
-signer, required.
+\fB\-c\fR, \fB\-\-compact\fR
+(:to-xmq, :to-htmq, :to-xml, :to-html, :to-json, :to-yaml, :to-text, :to-clines, :render-terminal, :render-html, :render-tex) Print on a single line.
 
 .TP
-.BR \-\-after=XPATH
-(:sign only) Put the signature after this child of the signed element, eg after
-saml:Issuer in a SAML assertion.
+\fB\-p\fR, \fB\-\-pretty\fR
+(:to-xmq, :to-htmq, :to-xml, :to-html, :to-json, :to-yaml, :to-text, :to-clines, :render-terminal, :render-html, :render-tex) Print with indentation, the default of \fB:to\-xmq\fR, \fB:to\-htmq\fR and \fB:to\-yaml\fR; \fB:to\-json\fR and
+\fB:to\-html\fR are compact unless \fB\-\-pretty\fR is given.
 
 .TP
-.BR \-\-id-attr=NAME
-(:sign and :verify) The name of the ID attribute, instead of ID, Id or id.
+\fB\-n\fR, \fB\-\-no-final-nl\fR
+(:to-xmq, :to-htmq, :to-xml, :to-html, :to-json, :to-yaml, :to-text, :to-clines, :render-terminal, :render-html, :render-tex) No newline at the end.
 
 .TP
-.BR \-\-c14n
-(:to-xml only) Print the canonical xml, Canonical XML 1.0 without comments: no
-declaration or doctype, empty elements as \fB<a></a>\fP, sorted attributes and
-namespace declarations, the entities expanded, the dtd default attributes added
-and no final newline. The document is not changed.
+\fB\-\-indent\fR=\fIN\fR
+(:to-xmq, :to-htmq, :to-yaml, :render-terminal, :render-html, :render-tex) Indent with N spaces, the default is 4 for xmq and htmq, 2 for json and yaml.
 
 .TP
-.BR \-\-exclusive
-(:to-xml only) Print Exclusive XML Canonicalization 1.0 (implies \-\-c14n).
+\fB\-\-escape-newlines\fR
+(:to-xmq, :to-htmq, :to-yaml, :render-terminal, :render-html, :render-tex) Write the newlines inside quoted values as &#10;.
 
 .TP
-.BR \-\-c14n11
-(:to-xml only) Print Canonical XML 1.1 (implies \-\-c14n).
+\fB\-\-escape-tabs\fR
+(:to-xmq, :to-htmq, :to-yaml, :render-terminal, :render-html, :render-tex) Write tabs as &#9;.
 
 .TP
-.BR \-\-with-comments
-(:to-xml only) Keep the comments in the canonical xml (implies \-\-c14n).
+\fB\-\-escape-non-7bit\fR
+(:to-xmq, :to-htmq, :to-yaml, :render-terminal, :render-html, :render-tex) Write the non\-ASCII characters (above 127) as character entities.
 
 .TP
-.BR \-\-inclusive-prefixes=LIST
-(:to-xml only) The space or comma separated prefixes that exclusive c14n handles
-as in Canonical XML 1.0, \fB#default\fP for the default namespace.
+\fB\-\-prefer-double-quotes\fR
+(:to-xmq, :to-htmq, :to-yaml, :render-terminal, :render-html, :render-tex) Use double quotes instead of single quotes.
 
 .TP
-.BR \-\-indent=NUM
-(:to-xmq, :to-htmq, :to-yaml, :render-*) Use NUM spaces for each indent
-level (default 4 for xmq/htmq, 2 for json/yaml when pretty-printed).
+\fB\-\-add-decl\fR
+(:to-xml) Write the leading <?xml ...?> declaration, it is left out by default.
 
 .TP
-.BR \-\-escape-newlines
-(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape newlines inside quoted
-values.
+\fB\-\-c14n\fR
+(:to-xml) Print the canonical xml, Canonical XML 1.0 without comments: no declaration or doctype,
+empty elements as <a></a>, sorted attributes and namespace declarations, the entities
+expanded, the dtd default attributes added and no final newline. The document is not
+changed.
 
 .TP
-.BR \-\-escape-tabs
-(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape tab characters.
+\fB\-\-exclusive\fR
+(:to-xml) Print Exclusive XML Canonicalization 1.0 (implies \fB\-\-c14n)\fR.
 
 .TP
-.BR \-\-escape-non-7bit
-(:to-xmq, :to-htmq, :to-yaml, :render-*) Escape all non-7-bit (i.e.
-non-ASCII) characters.
+\fB\-\-c14n11\fR
+(:to-xml) Print Canonical XML 1.1 (implies \fB\-\-c14n)\fR.
 
 .TP
-.BR \-\-prefer-double-quotes
-(:to-xmq, :to-htmq, :to-yaml, :render-*) Produce double-quoted strings in
-the output.
+\fB\-\-with-comments\fR
+(:to-xml) Keep the comments in the canonical xml (implies \fB\-\-c14n)\fR.
 
 .TP
-.BR \-\-add-nl
-(:quote-c only) Append a newline after the closing quote of the quoted
-output.
+\fB\-\-inclusive-prefixes\fR=\fILIST\fR
+(:to-xml) The space or comma separated prefixes that exclusive c14n handles as in Canonical XML
+1.0, #default for the default namespace.
 
 .TP
-.BR \-\-class=NAME
-(:render-*) Use the given css class name instead of the default.
+\fB\-\-theme\fR=\fITHEME\fR
+(:render-terminal, :render-html, :render-tex) Force the light or the dark theme, or give a theme spec, see THEME AND COLORS in the man
+page.
 
 .TP
-.BR \-\-id=NAME
-(:render-*) Add the given id to the rendered element.
+\fB\-\-bg\fR=\fIBG\fR
+(:render-terminal, :render-html, :render-tex) Force the background to be light or dark, or turn the colors off with mono. The background
+is otherwise detected from the environment. An unknown value is an error.
 
 .TP
-.BR \-\-nostyle
-(:render-*) Do not include any preamble/style (the render is \fIraw\fP).
+\fB\-\-nostyle\fR
+(:render-terminal, :render-html, :render-tex) Do not print the style (the css or the LaTeX preamble), only the rendered content.
 
 .TP
-.BR \-\-onlystyle
-(:render-*) Output only the preamble/style block (the css/latex
-header), not the content.
+\fB\-\-onlystyle\fR
+(:render-terminal, :render-html, :render-tex) Print only the style (the css or the LaTeX preamble), not the content.
 
 .TP
-.BR \-\-theme=light|dark|SPEC
-(:render-*) Force the light or dark theme, or supply a custom theme spec
-(see THEME AND COLORS below).
+\fB\-\-class\fR=\fINAME\fR
+(:render-terminal, :render-html, :render-tex) The css class of the rendered element.
+.IP
+(:generate-parser) The name of the Java class, the default is made from the grammar file name.
 
 .TP
-.BR \-\-bg=light|dark|mono
-(:render-*) Force the background to be light, dark, or turn all color
-off (mono).
-Normally the background is auto-detected from the environment.
-An unknown value is reported and xmq exits with status 1.
+\fB\-\-id\fR=\fINAME\fR
+(:render-terminal, :render-html, :render-tex) The id of the rendered element.
 
 .TP
-.BR \-\-use-cr=STR
-(:render-*) Use STR as the explicit carriage-return rendering.
+\fB\-\-use-cr\fR=\fITEXT\fR
+(:render-terminal, :render-html, :render-tex) Show a carriage return as TEXT.
 
 .TP
-.BR \-\-use-es=STR
-(:render-*) Use STR as the explicit-space rendering.
+\fB\-\-use-es\fR=\fITEXT\fR
+(:render-terminal, :render-html, :render-tex) Show an explicit space as TEXT.
 
 .TP
-.BR \-\-use-et=STR
-(:render-*) Use STR as the explicit-tab rendering.
+\fB\-\-use-et\fR=\fITEXT\fR
+(:render-terminal, :render-html, :render-tex) Show an explicit tab as TEXT.
 
 .TP
-.BR \-\-use-is=STR
-(:render-*) Use STR as the explicit-indentation-space rendering.
+\fB\-\-use-is\fR=\fITEXT\fR
+(:render-terminal, :render-html, :render-tex) Show an indentation space as TEXT.
 
 .TP
-.BR \-\-use-nl=STR
-(:render-*) Use STR as the explicit-newline rendering.
+\fB\-\-use-nl\fR=\fITEXT\fR
+(:render-terminal, :render-html, :render-tex) Show a newline as TEXT.
 
 .TP
-.BR \-\-type=terminal|html|tex|debugtokens|debugcontent
-(:tokenize) Select the token output format (see the \fB:tokenize\fP
-entry above).
+\fB\-\-type\fR=\fITYPE\fR
+(:tokenize) The output:
+.br
+\ \ \fBterminal       colored tokens for the terminal\fR
+.br
+.br
+\ \ \fBhtml           tokens marked with <xmqEK>... tags\fR
+.br
+.br
+\ \ \fBtex            tokens with LaTeX markup\fR
+.br
+.br
+\ \ \fBdebugtokens    one token per line\fR
+.br
+.br
+\ \ \fBdebugcontent   the token contents with their positions\fR
+.br
+The default is terminal, without colors when the output is not a terminal.
+
+.TP
+\fB\-\-shell\fR=\fICOMMAND\fR
+(:for-each, :for-each3) The shell command, ${...} is replaced with XPath values.
+
+.TP
+\fB\-\-with-file\fR[=\fIFILE\fR]
+(:replace-entity) The second argument is a file, its parsed content (xmq, xml, html, json...) is the
+replacement: \fB:replace\-entity\fR \fB\-\-with\-file\fR NAME FILE
+
+.TP
+\fB\-\-with-text-file\fR[=\fIFILE\fR]
+(:replace-entity) The second argument is a file, its content is the replacement as text:
+\fB:replace\-entity\fR \fB\-\-with\-text\-file\fR NAME FILE
+
+.TP
+\fB\-\-output-dir\fR=\fIDIR\fR
+(:transform, :xsl) Write the files of xsl:result\-document (XSLT 3.0) below DIR instead of the current
+directory. Missing directories are made. The files are written when the transform has
+succeeded.
+
+.TP
+\fB\-\-package\fR=\fIFILE|DIR\fR
+(:transform, :xsl) A package (an xsl:package in xml, xmq or json) that xsl:use\-package (XSLT 3.0) can use, or
+all packages in the directory DIR (the files ending in .xsl, .xslt, .xslq, .xml, .xmq or
+\&.json). The name and version of a package are read from the package. Can be repeated.
+.IP
+(:generate-parser) The package of the Java class.
+
+.TP
+\fB\-\-silent\fR
+(:validate) Print no messages, exit with 1 at the first validation error.
+
+.TP
+\fB\-\-key\fR=\fIFILE\fR
+(:sign) The private key (pem), required.
+
+.TP
+\fB\-\-cert\fR=\fIFILE\fR
+(:sign) The certificate (pem) to put in KeyInfo.
+.IP
+(:verify) The certificate (pem) of the signer, required.
+
+.TP
+\fB\-\-after\fR=\fIXPATH\fR
+(:sign) Put the signature after this child of the signed element.
+
+.TP
+\fB\-\-id-attr\fR=\fINAME\fR
+(:sign, :verify) The name of the ID attribute, instead of ID, Id or id.
+
+.TP
+\fB\-\-add-nl\fR
+(:quote-c) Add a newline after the closing quote.
+
+.TP
+\fB\-\-c\fR
+(:generate-parser) Generate a C parser.
+.IP
+(:generate-cli-commands) Generate the C table.
+
+.TP
+\fB\-\-java\fR
+(:generate-parser) Generate a Java parser.
+.IP
+(:generate-cli-commands) Generate the Java class.
+
+.TP
+\fB\-\-prefix\fR=\fINAME\fR
+(:generate-parser) The prefix of the C names, the default is the grammar file name.
+
+.TP
+\fB\-\-tree\fR
+(:analyze) Parse the input with the LL(*) parser and print the parse tree.
+.\" END GENERATED
 .SH THEME AND COLORS
 
 Color is used by \fI:render-terminal\fP, \fI:to-xmq\fP, \fI:to-htmq\fP,

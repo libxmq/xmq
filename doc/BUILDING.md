@@ -51,7 +51,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
   `src/main/java/org/libxmq/imp/XMQCliParser.java` and the part
   `src/main/c/parts/xml_xpath31_parser.c` (the XPath 3.1 parser, made by
   `scripts/generate_xpath31_parser.sh`). Regenerate them with
-  `make generate_parsers` after changing `library/xmq-utils/xmqcli.ixml`,
+  `make generate_parsers` after changing `src/main/internal_library/xmqcli.ixml`,
   `library/lang/xpath31.ixml` or the generators, and run `make dist` after the
   part changed. `test_generate_parser.sh` fails if they are stale.
 - `src/main/c/xmq-cli.c` is the command line. It parses argv with the

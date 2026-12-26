@@ -35,7 +35,7 @@ import org.libxmq.imp.xml.XmlTrim;
 import static org.libxmq.imp.xml.XmlDomApi.*;
 
 /**
- * The xmqj command line, parsed with the grammar library/xmq-utils/xmqcli.ixml
+ * The xmqj command line, parsed with the grammar src/main/internal_library/xmqcli.ixml
  * like the C command line.
  *
  * The arguments are joined into a single line (CliJoin), parsed by the
@@ -150,6 +150,7 @@ final class Cli
         "for-each", "statistics",
         "substitute-entity", "substitute-char-entities", "page", "pa", "browse", "br", "heu",
         "load", "xsl", "replace", "check-library", "refresh-library", "list-library", "describe-library",
+        "select3", "delete3", "replace3", "for-each3",
     };
 
     /**
@@ -671,14 +672,22 @@ final class Cli
         if (d.alias() != null) b.append(usage(d, d.alias(), "       "));
         b.append(d.text() != null ? d.text() : d.help()).append('\n');
         XMQCliCommands.Option[] options = commandOptions(d);
-        if (options.length == 0) return b.toString();
-        b.append("Options:\n");
-        int width = 0;
-        for (XMQCliCommands.Option o : options) width = Math.max(width, optionLeft(o).length());
-        for (XMQCliCommands.Option o : options)
+        if (options.length > 0)
         {
-            String left = optionLeft(o);
-            b.append("  ").append(left).append(" ".repeat(width - left.length())).append("  ").append(o.help()).append('\n');
+            b.append("Options:\n");
+            int width = 0;
+            for (XMQCliCommands.Option o : options) width = Math.max(width, optionLeft(o).length());
+            for (XMQCliCommands.Option o : options)
+            {
+                String left = optionLeft(o);
+                b.append("  ").append(left).append(" ".repeat(width - left.length())).append("  ").append(o.help()).append('\n');
+            }
+        }
+        // The examples: what it does, then the command line indented below it.
+        if (d.examples().length > 0) b.append("Examples:\n");
+        for (XMQCliCommands.Example x : d.examples())
+        {
+            b.append("  ").append(x.help()).append("\n    ").append(x.command().replace("\n", "\n    ")).append('\n');
         }
         return b.toString();
     }

@@ -30,7 +30,7 @@ import org.libxmq.imp.xml.XmlDocument;
 
 /**
  * Generate the command table of the xmq command line from the registry
- * library/xmq-utils/xmqcommands.xmq, as a C header (src/main/c/xmq-cli-commands.h)
+ * src/main/internal_library/xmqcommands.xmq, as a C header (src/main/c/xmq-cli-commands.h)
  * or as the Java class XMQCliCommands. Both are committed, make generate_parsers
  * regenerates them.
  */
@@ -38,8 +38,11 @@ final class CliCommandsGenerator
 {
     record Option(String name, String alias, String shortName, String value, boolean optional, String help) {}
     record Argument(String name, String type, boolean optional) {}
+    /** An example command line, help says what it does, test is false when the test cannot run it. */
+    record Example(String help, String command, boolean test) {}
     record Command(String name, String alias, String category, boolean inputNone, boolean resource,
-                   boolean outputNone, String help, String text, List<Argument> arguments, List<Option> options) {}
+                   boolean outputNone, String help, String text, List<Argument> arguments, List<Option> options,
+                   List<Example> examples) {}
 
     final List<Option> global = new ArrayList<>();
     final List<Option> parse = new ArrayList<>();
@@ -81,6 +84,7 @@ final class CliCommandsGenerator
             case "command" -> {
                 List<Argument> args = new ArrayList<>();
                 List<Option> opts = new ArrayList<>();
+                List<Example> examples = new ArrayList<>();
                 String text = null;
                 for (XMQElement p : e.elements())
                 {
@@ -90,11 +94,15 @@ final class CliCommandsGenerator
                         args.add(new Argument(attr(p, "name"), attr(p, "type"), "true".equals(attr(p, "optional"))));
                     }
                     else if (p.name().equals("option")) opts.add(option(p));
+                    else if (p.name().equals("example"))
+                    {
+                        examples.add(new Example(attr(p, "help"), p.textContent(), !"no".equals(attr(p, "test"))));
+                    }
                     else throw new IllegalArgumentException("unexpected " + p.name() + " in command " + attr(e, "name"));
                 }
                 commands.add(new Command(attr(e, "name"), attr(e, "alias"), attr(e, "category"),
                                          "none".equals(attr(e, "input")), "required".equals(attr(e, "resource")),
-                                         "none".equals(attr(e, "output")), attr(e, "help"), text, args, opts));
+                                         "none".equals(attr(e, "output")), attr(e, "help"), text, args, opts, examples));
             }
             default -> throw new IllegalArgumentException("unexpected " + e.name() + " in commands");
             }
@@ -158,13 +166,16 @@ final class CliCommandsGenerator
         b.append("typedef struct\n{\n    const char *name;\n    const char *alias;\n    const char *short_name;\n");
         b.append("    const char *value;\n    bool optional;\n    const char *help;\n} XMQCliOptionDef;\n\n");
         b.append("typedef struct\n{\n    const char *name;\n    const char *type;\n    bool optional;\n} XMQCliArgumentDef;\n\n");
+        b.append("// An example command line, help says what it does, test is false when the test cannot run it.\n");
+        b.append("typedef struct\n{\n    const char *help;\n    const char *command;\n    bool test;\n} XMQCliExampleDef;\n\n");
         b.append("// input_none: needs no document and must be the first command. resource: the command is\n");
         b.append("// :name:resource. output_none: nothing is printed after it unless asked for.\n");
         b.append("typedef struct\n{\n    const char *name;\n    const char *alias;\n    const char *category;\n");
         b.append("    bool input_none;\n    bool resource;\n    bool output_none;\n    const char *help;\n");
         b.append("    const char *text; // The full help, NULL if none.\n");
         b.append("    const XMQCliArgumentDef *arguments;\n    size_t num_arguments;\n");
-        b.append("    const XMQCliOptionDef *options;\n    size_t num_options;\n} XMQCliCommandDef;\n\n");
+        b.append("    const XMQCliOptionDef *options;\n    size_t num_options;\n");
+        b.append("    const XMQCliExampleDef *examples;\n    size_t num_examples;\n} XMQCliCommandDef;\n\n");
         cOptions(b, "xmq_cli_global_options", global);
         b.append("#define XMQ_CLI_NUM_GLOBAL_OPTIONS ").append(global.size()).append("\n\n");
         cOptions(b, "xmq_cli_parse_options", parse);
@@ -182,6 +193,16 @@ final class CliCommandsGenerator
                 b.append("};\n");
             }
             cOptions(b, "xmq_cli_opts_" + ident(c.name()), c.options());
+            if (!c.examples().isEmpty())
+            {
+                b.append("static const XMQCliExampleDef xmq_cli_examples_").append(ident(c.name())).append("[] = {\n");
+                for (Example x : c.examples())
+                {
+                    b.append("    { ").append(lit(x.help(), true)).append(", ").append(lit(x.command(), true)).append(", ")
+                     .append(x.test()).append(" },\n");
+                }
+                b.append("};\n");
+            }
         }
         b.append("\nstatic const XMQCliCommandDef xmq_cli_commands[] = {\n");
         for (Command c : commands)
@@ -193,7 +214,9 @@ final class CliCommandsGenerator
              .append(lit(c.text(), true)).append(",\n      ")
              .append(c.arguments().isEmpty() ? "NULL" : "xmq_cli_args_" + id).append(", ").append(c.arguments().size())
              .append(", ").append(c.options().isEmpty() ? "NULL" : "xmq_cli_opts_" + id).append(", ")
-             .append(c.options().size()).append(" },\n");
+             .append(c.options().size()).append(",\n      ")
+             .append(c.examples().isEmpty() ? "NULL" : "xmq_cli_examples_" + id).append(", ")
+             .append(c.examples().size()).append(" },\n");
         }
         b.append("};\n#define XMQ_CLI_NUM_COMMANDS ").append(commands.size()).append("\n\n");
         b.append("// The registry as written, the document of :commands.\n");
@@ -224,8 +247,11 @@ final class CliCommandsGenerator
         b.append("    /** --name or --alias, -shortName, value is the name of the value (null if none). */\n");
         b.append("    record Option(String name, String alias, String shortName, String value, boolean optional, String help) {}\n");
         b.append("    record Argument(String name, String type, boolean optional) {}\n");
+        b.append("    /** An example command line, help says what it does, test is false when the test cannot run it. */\n");
+        b.append("    record Example(String help, String command, boolean test) {}\n");
         b.append("    record Command(String name, String alias, String category, boolean inputNone, boolean resource,\n");
-        b.append("                   boolean outputNone, String help, String text, Argument[] arguments, Option[] options) {}\n\n");
+        b.append("                   boolean outputNone, String help, String text, Argument[] arguments, Option[] options,\n");
+        b.append("                   Example[] examples) {}\n\n");
         b.append("    static final Option[] GLOBAL = {\n");
         jOptions(b, global, "        ");
         b.append("    };\n\n    static final Option[] PARSE = {\n");
@@ -245,6 +271,12 @@ final class CliCommandsGenerator
             }
             b.append(" },\n            new Option[] {\n");
             jOptions(b, c.options(), "                ");
+            b.append("            },\n            new Example[] {\n");
+            for (Example x : c.examples())
+            {
+                b.append("                new Example(").append(lit(x.help(), false)).append(", ")
+                 .append(lit(x.command(), false)).append(", ").append(x.test()).append("),\n");
+            }
             b.append("            }),\n");
         }
         b.append("    };\n\n    /** The registry as written, the document of :commands. */\n");

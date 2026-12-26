@@ -1,0 +1,36 @@
+// A sample stylesheet for the examples in the help of the commands (library/xmq-utils/xmqcommands.xmq).
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = html)
+    xsl:param(name   = title
+              select = "'Books'")
+    xsl:param(name   = before
+              select = 3000)
+    xsl:template(match = /)
+    {
+        html {
+            head {
+                title {
+                    xsl:value-of(select = $title)
+                }
+            }
+            body {
+                h1 {
+                    xsl:value-of(select = $title)
+                }
+                ul {
+                    xsl:for-each(select = 'library/book[@year < $before]')
+                    {
+                        li {
+                            xsl:value-of(select = title)
+                            ' ('
+                            xsl:value-of(select = @year)
+                            ')'
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

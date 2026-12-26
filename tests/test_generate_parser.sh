@@ -145,23 +145,23 @@ check()
     "$OUTPUT/cli_join" "$@" | tr -d '\n' > "$OUTPUT/cli/case$n.txt"
 }
 . tests/cli_grammar_cases.sh
-compare library/xmq-utils/xmqcli.ixml "$OUTPUT"/cli/case*.txt
+compare src/main/internal_library/xmqcli.ixml "$OUTPUT"/cli/case*.txt
 
 # The committed command line parser must be what the generator produces.
-if "$XMQJ" :generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > "$OUTPUT/xmq-cli-parser.h" \
+if "$XMQJ" :generate-parser --c src/main/internal_library/xmqcli.ixml --prefix=xmqcli > "$OUTPUT/xmq-cli-parser.h" \
    && cmp -s "$OUTPUT/xmq-cli-parser.h" src/main/c/xmq-cli-parser.h
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/c/xmq-cli-parser.h is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
+    echo "ERROR: src/main/c/xmq-cli-parser.h is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
-if "$XMQJ" :generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
+if "$XMQJ" :generate-parser --java src/main/internal_library/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
    && cmp -s "$OUTPUT/XMQCliParser.java" src/main/java/org/libxmq/imp/XMQCliParser.java
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with library/xmq-utils/xmqcli.ixml, run make generate_parsers"
+    echo "ERROR: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 # The committed XPath 3.1 parsers must be what the generator produces.

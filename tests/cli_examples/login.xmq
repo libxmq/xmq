@@ -1,0 +1,4 @@
+app(ID=a1) {
+    user = alice
+    role = admin
+}

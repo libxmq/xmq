@@ -1618,7 +1618,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
 
     if (group == XMQ_CLI_CMD_GROUP_SUBSTITUTE)
     {
-        if (!is_option && cmd_from(arg) == XMQ_CLI_CMD_NONE && command->entity == NULL)
+        if (!is_option && command->entity == NULL)
         {
             command->entity = arg;
             return true;
@@ -2734,19 +2734,33 @@ static void cli_print_command_help(const XMQCliCommandDef *d)
     printf("%s\n", d->text ? d->text : d->help);
     size_t num_options;
     const XMQCliOptionDef *options = cli_command_options(d, &num_options);
-    if (num_options == 0) return;
-    printf("Options:\n");
-    char left[256];
-    int width = 0;
-    for (size_t i = 0; i < num_options; i++)
+    if (num_options > 0)
     {
-        cli_option_left(&options[i], left, sizeof(left));
-        if ((int)strlen(left) > width) width = (int)strlen(left);
+        printf("Options:\n");
+        char left[256];
+        int width = 0;
+        for (size_t i = 0; i < num_options; i++)
+        {
+            cli_option_left(&options[i], left, sizeof(left));
+            if ((int)strlen(left) > width) width = (int)strlen(left);
+        }
+        for (size_t i = 0; i < num_options; i++)
+        {
+            cli_option_left(&options[i], left, sizeof(left));
+            printf("  %-*s  %s\n", width, left, options[i].help);
+        }
     }
-    for (size_t i = 0; i < num_options; i++)
+    // The examples: what it does, then the command line indented below it.
+    if (d->num_examples > 0) printf("Examples:\n");
+    for (size_t i = 0; i < d->num_examples; i++)
     {
-        cli_option_left(&options[i], left, sizeof(left));
-        printf("  %-*s  %s\n", width, left, options[i].help);
+        printf("  %s\n    ", d->examples[i].help);
+        for (const char *c = d->examples[i].command; *c; c++)
+        {
+            putchar(*c);
+            if (*c == '\n' && c[1]) printf("    ");
+        }
+        printf("\n");
     }
 }
 
@@ -7777,7 +7791,7 @@ void prepare_xsl_command(XMQCliCommand *command, const char *arg)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////
-// The command line parsed with the grammar library/xmq-utils/xmqcli.ixml
+// The command line parsed with the grammar src/main/internal_library/xmqcli.ixml
 //
 // argv is joined into a single line (xmq-cli-join.h) and parsed by the generated
 // parser (xmq-cli-parser.h, generated with xmqj :generate-parser --c). The grammar
@@ -7940,7 +7954,7 @@ static bool cli_load_ixml_library(XMQCliCommand *load_command, const char *arg, 
 }
 
 // The command line is normalized into a plan with the command registry
-// (xmq-cli-commands.h, generated from library/xmq-utils/xmqcommands.xmq): the
+// (xmq-cli-commands.h, generated from src/main/internal_library/xmqcommands.xmq): the
 // global options, the implicit parse of the input (the options and arguments
 // before the first command) and the commands, with every option given its long
 // name. The registry checks command names, resources, options, option values and
@@ -9027,7 +9041,7 @@ int main(int argc, const char **argv)
     load_command->cmd = XMQ_CLI_CMD_LOAD;
     prepare_command(load_command, load_command);
 
-    // The command line is parsed with the grammar library/xmq-utils/xmqcli.ixml
+    // The command line is parsed with the grammar src/main/internal_library/xmqcli.ixml
     bool ok = xmq_parse_cmd_line(argc, argv, load_command);
     if (!ok) {
         verbose_("xmq=", "parse cmd line failed");

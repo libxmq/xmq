@@ -1,0 +1,3 @@
+The sample files of the examples in the help of the commands, the example elements in
+library/xmq-utils/xmqcommands.xmq. tests/test_cli_examples.sh runs every example in a
+copy of this directory and checks that it exits with 0.

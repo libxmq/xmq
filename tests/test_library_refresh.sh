@@ -181,10 +181,10 @@ release --name=data/scsv > /dev/null 2> "$OUTPUT/name.err" || fail "release of d
 cmp -s "$OUTPUT/tsv_v1a.ixml" "$SERVER/data/tsv.ixml" || fail "the server does not have the released tsv.ixml"
 release --name=data/nothing > /dev/null 2> "$OUTPUT/nothing.err" && fail "the release of a missing name exits 0"
 grep -q 'There is no data/nothing in' "$OUTPUT/nothing.err" || fail "no message for a missing name"
-# A library file without versions (eg xmq-utils/xmqcommands.xmq) is released by its name too.
-echo '// changed' >> "$SRC/xmq-utils/xmqcommands.xmq"
-release --name=xmq-utils/xmqcommands > /dev/null 2> "$OUTPUT/other.err" || fail "release of xmq-utils/xmqcommands failed: $(cat "$OUTPUT/other.err")"
-cmp -s "$SRC/xmq-utils/xmqcommands.xmq" "$SERVER/xmq-utils/xmqcommands.xmq" || fail "xmq-utils/xmqcommands.xmq was not released"
+# A library file without versions (eg core/ixml.xml) is released by its name too.
+echo '<!-- changed -->' >> "$SRC/core/ixml.xml"
+release --name=core/ixml.xml > /dev/null 2> "$OUTPUT/other.err" || fail "release of core/ixml.xml failed: $(cat "$OUTPUT/other.err")"
+cmp -s "$SRC/core/ixml.xml" "$SERVER/core/ixml.xml" || fail "core/ixml.xml was not released"
 release --name=data/tsv > /dev/null 2> "$OUTPUT/tsv.err" || fail "release of data/tsv failed: $(cat "$OUTPUT/tsv.err")"
 cmp -s "$SRC/data/tsv.ixml" "$SRC/data/tsv_v1b.ixml" || fail "no tsv_v1b.ixml"
 cmp -s "$SRC/data/tsv.ixml" "$SERVER/data/tsv.ixml" || fail "tsv v1b was not released"

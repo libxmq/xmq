@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!DOCTYPE letter [
+<!ENTITY company "ACME Inc.">
+<!ENTITY sign "<signature>The &company; team</signature>">
+]>
+<letter>
+  <to>&#68;ear customer</to>
+  <body>Thank you for choosing &company;!</body>
+  &sign;
+</letter>

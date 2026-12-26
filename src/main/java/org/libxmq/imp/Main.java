@@ -99,7 +99,7 @@ public class Main
             return;
         }
 
-        // The command line is parsed with the grammar library/xmq-utils/xmqcli.ixml, see Cli.
+        // The command line is parsed with the grammar src/main/internal_library/xmqcli.ixml, see Cli.
         // Like the C version (and libxslt), transforms and deep documents recurse deeply,
         // run the command line in a thread with a large stack.
         int[] result = new int[1];
@@ -180,7 +180,7 @@ public class Main
 
     private static int runGenerateCliCommands(String[] args)
     {
-        // xmqj :generate-cli-commands --c|--java library/xmq-utils/xmqcommands.xmq
+        // xmqj :generate-cli-commands --c|--java src/main/internal_library/xmqcommands.xmq
         if (args.length != 3 || !(args[1].equals("--c") || args[1].equals("--java")))
         {
             System.err.println("Usage: xmqj :generate-cli-commands --c|--java xmqcommands.xmq > out");

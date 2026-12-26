@@ -1,0 +1,8 @@
+_ {
+    _ {
+        name = Stockholm
+    }
+    _ {
+        name = Oslo
+    }
+}

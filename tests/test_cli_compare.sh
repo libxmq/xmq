@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Compare the Java command line (xmqj) with the C command line (xmq): both parse
-# the command line with library/xmq-utils/xmqcli.ixml and must give the same
+# the command line with src/main/internal_library/xmqcli.ixml and must give the same
 # output, errors and exit codes.
 #
 # Usage: tests/test_cli_compare.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR

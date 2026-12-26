@@ -666,6 +666,16 @@ examples (D155); the examples, the playground and the wrapper tests are updated.
 xmqj :generate-parser, :analyze and :generate-cli-commands are in the command registry (D156), so the help and the
 man page list them, and xmq says to use xmqj. The man page also got the colon on every command it names.
 
+## 2026-12-25: the help of every command has examples
+
+:help COMMAND and :COMMAND -h end with one or two examples (D157), run by make test on the files in tests/cli_examples.
+:substitute-entity also takes an entity named like a command, eg sign.
+
+## 2026-12-25: the man page is generated from the command registry
+
+The options and commands of doc/xmq.1 are made from xmqcommands.xmq by make man (D159), with the examples. The registry,
+the command line grammar and the transform moved to src/main/internal_library (D158).
+
 ## 2026-12-26: a faster runtime prediction in the generated Java parsers
 
 IXMLRuntime remembers the latest pushes, the truncation and the start states in the return stack itself, instead of a

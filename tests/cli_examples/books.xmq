@@ -1,0 +1,14 @@
+library {
+    book(year=1949) {
+        title  = 'Nineteen Eighty-Four'
+        author = 'George Orwell'
+    }
+    book(year=1954) {
+        title  = 'The Fellowship of the Ring'
+        author = 'J. R. R. Tolkien'
+    }
+    book(year=1965) {
+        title  = Dune
+        author = 'Frank Herbert'
+    }
+}

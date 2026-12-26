@@ -419,7 +419,7 @@ def main():
 
     files = library_files(library, everything)
     bases = [p for p in files if os.path.splitext(p)[1] in VERSIONED and not split_copy(p)]
-    # The other files (eg xmq-utils/xmqcommands.xmq) have no versioned copies, a release only
+    # The other files (eg core/ixml.xml) have no versioned copies, a release only
     # writes their index entries.
     others = []
     if name:

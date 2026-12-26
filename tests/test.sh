@@ -428,6 +428,13 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+# The examples in the help of the commands run and exit with 0.
+if [ -z $FILTER ] || [[ "cli_examples" =~ $FILTER ]]
+then
+    tests/test_cli_examples.sh "$PROG" "$OUTPUT/cli_examples"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 # The man page documents every command and option of the registry.
 if [ -z $FILTER ] || [[ "cli_man" =~ $FILTER ]]
 then

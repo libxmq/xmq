@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Test the normalization of the xmq command line with the command registry
-# library/xmq-utils/xmqcommands.xmq: every case runs xmq --show-cli with the
+# src/main/internal_library/xmqcommands.xmq: every case runs xmq --show-cli with the
 # arguments and compares the printed plan (or the error message) and the exit
 # code with the expected. The plan is the global options, the implicit parse,
 # the commands with the long option names, and the implicit to-xmq and print.

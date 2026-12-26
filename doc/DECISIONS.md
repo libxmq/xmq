@@ -802,3 +802,18 @@ xmqOf(...), xmqGetString(q, xpath).rc. Only the field name of D105 changes.
 
 :generate-parser, :analyze and :generate-cli-commands are colon commands of the registry (category xmqj), so the help,
 :help and the man page list them; xmq refuses them with "use xmqj instead". The forms without a colon are gone.
+
+## D157 2026-12-25 The examples of a command are example elements of the registry, and a test runs them
+
+example(help='...') = 'xmq ...' in xmqcommands.xmq; :help and -h print them last. tests/test_cli_examples.sh runs each in a
+copy of tests/cli_examples and fails on a non-zero exit, test=no skips one that needs the network, a browser or a pager.
+
+## D158 2026-12-25 Internal grammars and transforms are in src/main/internal_library
+
+The library is for others. xmqcli.ixml, xmqcommands.xmq and commands-to-man.xslq, which only build xmq itself, are in
+src/main/internal_library and not in the library index. The trace grammar and transforms stay, xmq loads them at runtime.
+
+## D159 2026-12-25 The commands and options of the man page are generated from the registry
+
+make man puts the output of commands-to-man.xslq between the GENERATED markers of doc/xmq.1, the rest is written by hand.
+An option can have a text child, its longer man page description. test_cli_man fails when doc/xmq.1 is stale.

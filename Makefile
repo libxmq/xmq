@@ -149,7 +149,8 @@ Build:
   javadoc_imp         Generate the javadoc of the implementation.
   doxygen             Generate the C api documentation in build/doxygen.
   web                 Build the web site in build/web.
-  generate_parsers    Regenerate the committed parsers and command tables from library/xmq-utils/xmqcli.ixml and xmqcommands.xmq.
+  generate_parsers    Regenerate the committed parsers and command tables from src/main/internal_library/xmqcli.ixml and xmqcommands.xmq.
+  man                 Regenerate the generated part of the man page doc/xmq.1 from the command registry.
   generate_categories Regenerate the unicode categories in src/main/c/parts/text.c.
   release_library     Release the grammar library (NAME=lang/c only that one): copies, index
                       and build/library for the upload.
@@ -588,23 +589,29 @@ test_generate_parser: build/xmqj release
 
 # Regenerate the committed generated parsers, needs build/xmqj (make xmqj).
 #i:build Regenerate the committed parsers and command tables (needs xmqj).
+# The generated part of the man page doc/xmq.1, from the command registry.
+man:
+	scripts/generate_man.sh $(FIRSTDIR)/release/xmq > doc/xmq.1.tmp
+	mv doc/xmq.1.tmp doc/xmq.1
+	@echo "Generated doc/xmq.1"
+
 generate_parsers: build/xmqj
-	build/xmqj :generate-parser --c library/xmq-utils/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
+	build/xmqj :generate-parser --c src/main/internal_library/xmqcli.ixml --prefix=xmqcli > src/main/c/xmq-cli-parser.h.tmp
 	mv src/main/c/xmq-cli-parser.h.tmp src/main/c/xmq-cli-parser.h
 	@echo "Generated src/main/c/xmq-cli-parser.h"
 	scripts/generate_xpath31_parser.sh build/xmqj src/main/c/parts/xml_xpath31_parser.c
 	@echo "Generated src/main/c/parts/xml_xpath31_parser.c"
-	build/xmqj :generate-parser --java library/xmq-utils/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
+	build/xmqj :generate-parser --java src/main/internal_library/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > src/main/java/org/libxmq/imp/XMQCliParser.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliParser.java.tmp src/main/java/org/libxmq/imp/XMQCliParser.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliParser.java"
 	@mkdir -p src/main/java/org/libxmq/imp/xml/xpath31
 	build/xmqj :generate-parser --java library/lang/xpath31.ixml --package=org.libxmq.imp.xml.xpath31 --class=XPath31Parser > src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp
 	mv src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java.tmp src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java
 	@echo "Generated src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java"
-	build/xmqj :generate-cli-commands --c library/xmq-utils/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
+	build/xmqj :generate-cli-commands --c src/main/internal_library/xmqcommands.xmq > src/main/c/xmq-cli-commands.h.tmp
 	mv src/main/c/xmq-cli-commands.h.tmp src/main/c/xmq-cli-commands.h
 	@echo "Generated src/main/c/xmq-cli-commands.h"
-	build/xmqj :generate-cli-commands --java library/xmq-utils/xmqcommands.xmq > src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp
+	build/xmqj :generate-cli-commands --java src/main/internal_library/xmqcommands.xmq > src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp
 	mv src/main/java/org/libxmq/imp/XMQCliCommands.java.tmp src/main/java/org/libxmq/imp/XMQCliCommands.java
 	@echo "Generated src/main/java/org/libxmq/imp/XMQCliCommands.java"
 
@@ -889,7 +896,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

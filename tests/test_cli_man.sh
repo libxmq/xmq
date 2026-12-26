@@ -1,10 +1,12 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Check that the man page doc/xmq.1 documents every command and option of the command
-# registry library/xmq-utils/xmqcommands.xmq (D101): every command has a heading
-# .BR ":name", every option (global, parse and of the commands) is written \-\-name
-# somewhere, and every command heading of the man page is a command of the registry.
+# Check that the man page doc/xmq.1 is up to date with the command registry
+# src/main/internal_library/xmqcommands.xmq: its generated part, made by
+# src/main/internal_library/commands-to-man.xslq, must be what scripts/generate_man.sh
+# makes again (run make man after changing the registry). Then check that it documents
+# every command and option of the registry (D101): every command has a heading
+# \fB:name\fR and every option (global, parse and of the commands) is written \-\-name.
 # The registry is read with xmq :commands.
 #
 # Usage: tests/test_cli_man.sh [XMQ_BINARY]
@@ -13,6 +15,13 @@ PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 MAN=doc/xmq.1
 
 FAILED=0
+if ! scripts/generate_man.sh "$PROG" "$MAN" | cmp -s - "$MAN"
+then
+    echo "ERROR: test cli man, $MAN is not up to date with src/main/internal_library/xmqcommands.xmq, run make man"
+    scripts/generate_man.sh "$PROG" "$MAN" | diff "$MAN" - | head -20
+    FAILED=1
+fi
+
 COMMANDS=$("$PROG" :commands :select3 'string-join(//command/@name, " ")' :to-text)
 OPTIONS=$("$PROG" :commands :select3 'string-join(distinct-values(//option/@name), " ")' :to-text)
 if [ -z "$COMMANDS" ] || [ -z "$OPTIONS" ]
@@ -25,9 +34,9 @@ count=0
 for c in $COMMANDS
 do
     count=$((count+1))
-    if ! grep -qE "^\.BR \":$c[\": ]" $MAN
+    if ! grep -qF "\\fB:$c\\fR" $MAN && ! grep -qF "\\fB:$c:" $MAN
     then
-        echo "ERROR: test cli man, the command :$c has no heading .BR \":$c\" in $MAN"
+        echo "ERROR: test cli man, the command :$c has no heading \\fB:$c\\fR in $MAN"
         FAILED=1
     fi
 done
@@ -37,32 +46,6 @@ do
     if ! grep -qE -- "\\\\-\\\\-$o([^a-z0-9-]|$)" $MAN
     then
         echo "ERROR: test cli man, the option --$o is not in $MAN"
-        FAILED=1
-    fi
-done
-for c in $(grep -oE '^\.BR ":[a-z0-9-]+' $MAN | sed 's/.*://')
-do
-    if ! [[ " $COMMANDS " == *" $c "* ]]
-    then
-        echo "ERROR: test cli man, $MAN has the heading :$c that is not a command of the registry"
-        FAILED=1
-    fi
-done
-# A command is written with its colon, also in a heading, and has one heading, except
-# :parse that has one for a file and one for --select.
-for c in $(grep -oE '^\.BR "?[a-z][a-z0-9-]*' $MAN | sed -E 's/^\.BR "?//')
-do
-    if [[ " $COMMANDS " == *" $c "* ]]
-    then
-        echo "ERROR: test cli man, $MAN has the heading $c without the colon, write .BR \":$c\""
-        FAILED=1
-    fi
-done
-for c in $(grep -oE '^\.BR ":[a-z0-9-]+' $MAN | sed 's/.*://' | sort | uniq -d)
-do
-    if [ "$c" != "parse" ]
-    then
-        echo "ERROR: test cli man, $MAN has more than one heading for :$c"
         FAILED=1
     fi
 done

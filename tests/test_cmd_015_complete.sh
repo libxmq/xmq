@@ -75,11 +75,19 @@ Also: xmq <input> :replace-entity --with-file <name> <file>
 Also: xmq <input> :replace-entity --with-text-file <name> <file>
 Options:
   --with-file[=FILE]       Replace with the parsed content of the file.
-  --with-text-file[=FILE]  Replace with the text of the file.' :help replace-entity
+  --with-text-file[=FILE]  Replace with the text of the file.
+Examples:
+  Replace the references to company with a text.
+    xmq entities.xml :replace-entity company '\''Example Ltd'\'' :to-xml
+  Replace them with the text of a file.
+    xmq entities.xml :replace-entity --with-text-file company hello.txt :to-xml' :help replace-entity
 
 check "help without options" 0 'Usage: xmq :describe-library <name>
-Print the description (the first comment) of a library grammar or transform and its
-versions, for example: xmq :describe-library ixml:data/csv' :help describe-library
+Print the description (the first comment) of a library grammar or transform, its version,
+the available versions and when the library index was created.
+Examples:
+  Describe the csv grammar.
+    xmq :describe-library ixml:data/csv' :help describe-library
 
 if [ "$FAILED" = "0" ]
 then

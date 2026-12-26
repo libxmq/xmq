@@ -1,0 +1,549 @@
+// v1a Render the command registry xmqcommands.xmq as the generated sections of the man page
+// doc/xmq.1: the global, parse and command options and the commands (make man).
+// by Fredrik Öhrström spdx: MIT
+
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
+{
+    xsl:output(method = text)
+    xsl:strip-space(elements = *)
+    xsl:key(name  = option-by-name
+            match = command/option
+            use   = @name)
+    xsl:template(match = /)
+    {
+        xsl:text = '.\" Generated from src/main/internal_library/xmqcommands.xmq by commands-to-man.xslq (make man), do not edit.
+
+                   '
+        xsl:text = '.SH GLOBAL OPTIONS
+
+
+                   '
+        xsl:text = 'These options come before the input and the first command and apply to the whole run.
+
+
+                   '
+        xsl:apply-templates(select = commands/global/option)
+        xsl:text = '.SH PARSE OPTIONS
+
+
+                   '
+        xsl:text = 'These options also come before the first command, they apply to the parse of the input.
+
+                   '
+        xsl:text = 'They are also the options of \fB:parse\fR, which applies them to its own parse.
+
+
+                   '
+        xsl:apply-templates(select = commands/parse/option)
+        xsl:text = '.SH COMMANDS
+
+
+                   '
+        xsl:text = 'A command starts with a colon, eg \fB:select\fR, and its arguments and options follow until
+
+                   '
+        xsl:text = 'the next command. A value that starts with a colon or a minus is written after \fB\-\-\fR, eg
+
+                   '
+        xsl:text = '\fB:select \-\- \-x\fR. An unknown command or option is an error. Every command takes \fB\-h\fR
+
+                   '
+        xsl:text = 'or \fB\-\-help\fR, which prints the help of the command, like \fB:help\fR, eg \fBxmq :select \-h\fR.
+
+                   '
+        xsl:text = 'The commands run in order: the commands that change the document come before an output
+
+                   '
+        xsl:text = 'command. The examples run in the directory tests/cli_examples of the source.
+
+
+                   '
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'parse'")
+            xsl:with-param(name   = categories
+                           select = "' parse load transform '")
+            xsl:with-param(name   = title
+                           select = "'PARSE, LOAD AND TRANSFORM COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'modify'")
+            xsl:with-param(name   = categories
+                           select = "' xpath edit entity info '")
+            xsl:with-param(name   = title
+                           select = "'DOCUMENT COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'extract'")
+            xsl:with-param(name   = categories
+                           select = "' for-each '")
+            xsl:with-param(name   = title
+                           select = "'SHELL COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'validate'")
+            xsl:with-param(name   = categories
+                           select = "' validate '")
+            xsl:with-param(name   = title
+                           select = "'VALIDATE AND SIGN COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'quote'")
+            xsl:with-param(name   = categories
+                           select = "' quote '")
+            xsl:with-param(name   = title
+                           select = "'QUOTE COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'output'")
+            xsl:with-param(name   = categories
+                           select = "' to render tokenize '")
+            xsl:with-param(name   = title
+                           select = "'OUTPUT COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'destination'")
+            xsl:with-param(name   = categories
+                           select = "' output '")
+            xsl:with-param(name   = title
+                           select = "'OUTPUT DESTINATION COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'help'")
+            xsl:with-param(name   = categories
+                           select = "' help '")
+            xsl:with-param(name   = title
+                           select = "'HELP COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'library'")
+            xsl:with-param(name   = categories
+                           select = "' library '")
+            xsl:with-param(name   = title
+                           select = "'LIBRARY COMMANDS'")
+        }
+        xsl:call-template(name = section)
+        {
+            xsl:with-param(name   = id
+                           select = "'xmqj'")
+            xsl:with-param(name   = categories
+                           select = "' xmqj '")
+            xsl:with-param(name   = title
+                           select = "'XMQJ COMMANDS'")
+        }
+        xsl:text = '.SH COMMAND OPTIONS
+
+
+                   '
+        xsl:text = 'These options follow the command they belong to, the commands that take an option are
+
+                   '
+        xsl:text = 'listed in parentheses.
+
+
+                   '
+        // Every option name once, in the order of its first use.
+        xsl:for-each(select = "commands/command/option[generate-id() = generate-id(key('option-by-name', @name)[1])]")
+        {
+            xsl:call-template(name = command-option)
+        }
+    }
+    xsl:template(name = section)
+    {
+        xsl:param(name = id)
+        xsl:param(name = title)
+        xsl:param(name = categories)
+        xsl:text = '.SS '
+        xsl:value-of(select = $title)
+        xsl:text = &#10;
+        xsl:if(test = "$id = 'xmqj'")
+        {
+            xsl:text = 'These commands are only in \fBxmqj\fR, the java version of xmq, \fBxmq\fR refuses them and
+
+                       '
+            xsl:text = 'says to use xmqj instead. They must be the first command.
+
+
+                       '
+        }
+        xsl:apply-templates(select = "/commands/command[contains($categories, concat(' ', @category, ' '))]")
+    }
+    // A global or parse option.
+    xsl:template(match = option)
+    {
+        xsl:text = '.TP
+
+                   '
+        xsl:call-template(name = option-left)
+        xsl:text = &#10;
+        xsl:call-template(name = body)
+        xsl:text = &#10;
+    }
+    // The option as -c, --compact or --indent=N, with its alias.
+    xsl:template(name = option-left)
+    {
+        xsl:if(test = @short)
+        {
+            xsl:text = \fB\-
+            xsl:value-of(select = @short)
+            xsl:text = '\fR, '
+        }
+        xsl:text = \fB\-\-
+        xsl:value-of(select = @name)
+        xsl:text = \fR
+        xsl:if(test = @value)
+        {
+            xsl:if(test = "@optional = 'true'") = [
+            xsl:text = '=\fI'
+            xsl:value-of(select = @value)
+            xsl:text = \fR
+            xsl:if(test = "@optional = 'true'") = ]
+        }
+        xsl:if(test = @alias)
+        {
+            xsl:text = ', \fB\-\-'
+            xsl:value-of(select = @alias)
+            xsl:text = \fR
+        }
+    }
+    // The text of an option or command if it has one, else its one line help.
+    xsl:template(name = body)
+    {
+        xsl:choose {
+            xsl:when(test = text)
+            {
+                xsl:call-template(name = lines)
+                {
+                    xsl:with-param(name   = s
+                                   select = 'string(text)')
+                }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = lines)
+                {
+                    xsl:with-param(name   = s
+                                   select = 'string(@help)')
+                }
+            }
+        }
+    }
+    xsl:template(match = command)
+    {
+        xsl:text = '.TP
+
+                   '
+        xsl:call-template(name = usage)
+        {
+            xsl:with-param(name   = name
+                           select = @name)
+        }
+        xsl:call-template(name = body)
+        xsl:if(test = "option or @name = 'parse' or @resource = 'required' and @category = 'parse'")
+        {
+            xsl:text = '.IP
+                        Options: '
+            xsl:choose {
+                xsl:when(test = option)
+                {
+                    xsl:for-each(select = option)
+                    {
+                        xsl:if(test = 'position() > 1') = ', '
+                        xsl:text = \fB\-\-
+                        xsl:value-of(select = @name)
+                        xsl:text = \fR
+                    }
+                    xsl:text = ', see COMMAND OPTIONS.
+
+                               '
+                }
+                xsl:otherwise {
+                    xsl:text = 'the PARSE OPTIONS.
+
+                               '
+                }
+            }
+        }
+        xsl:for-each(select = example)
+        {
+            xsl:text = '.IP
+
+                       '
+            xsl:call-template(name = escape)
+            {
+                xsl:with-param(name   = s
+                               select = @help)
+            }
+            xsl:text = '
+
+                        .br
+                        \ \ \fB'
+            xsl:call-template(name = escape)
+            {
+                xsl:with-param(name   = s
+                               select = .)
+            }
+            xsl:text = '\fR
+
+                       '
+        }
+        xsl:text = &#10;
+    }
+    // The usage line, like :help prints it: :name:<name> <arg> [<arg>] [NAME=VALUE...] [options]
+    xsl:template(name = usage)
+    {
+        xsl:param(name = name)
+        xsl:text = \fB:
+        xsl:value-of(select = $name)
+        xsl:if(test = "@resource = 'required'") = :\fINAME
+        xsl:text = \fR
+        xsl:for-each(select = argument)
+        {
+            xsl:text = ' '
+            xsl:if(test = "@optional = 'true'") = [
+            xsl:text = \fI
+            xsl:value-of(select = @name)
+            xsl:text = \fR
+            xsl:if(test = "@optional = 'true'") = ]
+        }
+        xsl:if(test = "@name = 'transform' or @name = 'xsl' or (@category = 'xpath' and substring(@name, string-length(@name)) = '3') or @name = 'for-each3'")
+        {
+            xsl:text = ' [\fINAME\fR=\fIVALUE\fR|\fINAME\fR:=\fIVALUE\fR|\fINAME\fR@=\fIFILE\fR ...]'
+        }
+        xsl:if(test = "option or @name = 'parse'") = ' [options]'
+        xsl:if(test = @alias)
+        {
+            xsl:text = ', \fB:'
+            xsl:value-of(select = @alias)
+            xsl:text = \fR
+        }
+        xsl:text = &#10;
+    }
+    /* An option of the commands, with the commands that take it. Commands that give the
+       option another meaning get their own paragraph. */
+    xsl:template(name = command-option)
+    {
+        xsl:variable(name   = all
+                     select = "key('option-by-name', @name)")
+        xsl:text = '.TP
+
+                   '
+        xsl:call-template(name = option-left)
+        xsl:text = &#10;
+        xsl:for-each(select = $all)
+        {
+            xsl:variable(name   = help
+                         select = 'string(@help)')
+            xsl:if(test = 'generate-id() = generate-id($all[string(@help) = $help][1])')
+            {
+                xsl:if(test = 'generate-id() != generate-id($all[1])')
+                {
+                    xsl:text = '.IP
+
+                               '
+                }
+                xsl:text = '('
+                xsl:for-each(select = '$all[string(@help) = $help]')
+                {
+                    xsl:if(test = 'position() > 1') = ', '
+                    xsl:text = :
+                    xsl:value-of(select = ../@name)
+                }
+                xsl:text = ') '
+                xsl:variable(name   = with-text
+                             select = '$all[string(@help) = $help][text][1]')
+                xsl:choose {
+                    xsl:when(test = $with-text)
+                    {
+                        xsl:for-each(select = $with-text)
+                        {
+                            xsl:call-template(name = body)
+                        }
+                    }
+                    xsl:otherwise {
+                        xsl:call-template(name = body)
+                    }
+                }
+            }
+        }
+        xsl:text = &#10;
+    }
+    /* A text of the registry as roff: a line indented by spaces is an example, kept as it
+       is in bold, an empty line starts a new paragraph, the other lines are filled. */
+    xsl:template(name = lines)
+    {
+        xsl:param(name = s)
+        xsl:variable(name = line)
+        {
+            xsl:choose {
+                xsl:when(test = "contains($s, '
+                                 ')")
+                {
+                    xsl:value-of(select = "substring-before($s, '
+                                           ')")
+                }
+                xsl:otherwise {
+                    xsl:value-of(select = $s)
+                }
+            }
+        }
+        xsl:choose {
+            xsl:when(test = "normalize-space($line) = ''")
+            {
+                xsl:text = '.IP
+
+                           '
+            }
+            xsl:when(test = "starts-with($line, ' ')")
+            {
+                /* On a line of its own, indented with unpaddable spaces, in fill mode a .RS block
+                   would end the indentation of the paragraph. */
+                xsl:text = '.br
+                            \ \ \fB'
+                // Without the leading spaces, the spaces inside are kept, eg the columns of a table.
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = 'substring($line, string-length(substring-before($line, substring(normalize-space($line), 1, 1))) + 1)')
+                }
+                xsl:text = '\fR
+                            .br
+
+                           '
+            }
+            xsl:otherwise {
+                xsl:call-template(name = words)
+                {
+                    xsl:with-param(name   = s
+                                   select = 'normalize-space($line)')
+                }
+                xsl:text = &#10;
+            }
+        }
+        xsl:if(test = "contains($s, '
+                       ')")
+        {
+            xsl:call-template(name = lines)
+            {
+                xsl:with-param(name   = s
+                               select = "substring-after($s, '
+                                         ')")
+            }
+        }
+    }
+    /* The words of a line, a command (:name) or an option (a word that starts with a minus) in bold. A line
+       must not start with a dot or a quote, roff would take it as a request. */
+    xsl:template(name = words)
+    {
+        xsl:param(name = s)
+        xsl:param(name   = first
+                  select = 'true()')
+        xsl:variable(name = word)
+        {
+            xsl:choose {
+                xsl:when(test = "contains($s, ' ')")
+                {
+                    xsl:value-of(select = "substring-before($s, ' ')")
+                }
+                xsl:otherwise {
+                    xsl:value-of(select = $s)
+                }
+            }
+        }
+        xsl:if(test = '''$first and (starts-with($word, '.') or starts-with($word, "'"))''') = \&
+        xsl:variable(name   = c1
+                     select = 'substring($word, 1, 1)')
+        xsl:variable(name   = c2
+                     select = 'substring($word, 2, 1)')
+        xsl:choose {
+            xsl:when(test = "($c1 = ':' or $c1 = '-') and contains('abcdefghijklmnopqrstuvwxyz-', $c2) and $c2 != ''")
+            {
+                // Keep a trailing comma, period or parenthesis outside the bold.
+                xsl:variable(name   = last
+                             select = 'substring($word, string-length($word))')
+                xsl:variable(name   = punct
+                             select = "contains(',.);', $last)")
+                xsl:text = \fB
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = 'substring($word, 1, string-length($word) - number($punct))')
+                }
+                xsl:text = \fR
+                xsl:if(test = $punct)
+                {
+                    xsl:value-of(select = $last)
+                }
+            }
+            xsl:otherwise {
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = $word)
+                }
+            }
+        }
+        xsl:if(test = "contains($s, ' ')")
+        {
+            xsl:text = ' '
+            xsl:call-template(name = words)
+            {
+                xsl:with-param(name   = s
+                               select = "substring-after($s, ' ')")
+                xsl:with-param(name   = first
+                               select = 'false()')
+            }
+        }
+    }
+    // Escape a backslash as \e and a minus as \-.
+    xsl:template(name = escape)
+    {
+        xsl:param(name = s)
+        xsl:choose {
+            xsl:when(test = "contains($s, '\')")
+            {
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = "substring-before($s, '\')")
+                }
+                xsl:text = \e
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = "substring-after($s, '\')")
+                }
+            }
+            xsl:when(test = "contains($s, '-')")
+            {
+                xsl:value-of(select = "substring-before($s, '-')")
+                xsl:text = \-
+                xsl:call-template(name = escape)
+                {
+                    xsl:with-param(name   = s
+                                   select = "substring-after($s, '-')")
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $s)
+            }
+        }
+    }
+}

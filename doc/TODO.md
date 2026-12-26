@@ -363,7 +363,7 @@ xmqj p.xmq :replace-entity calc --with-file=w.xmq :to-xmq --compact  # xmq: opti
 ```
 
 C handles the older form in `xmq-cli.c` ("The old forms --with-file=FILE and
---with-text-file=FILE"), the grammar `library/xmq-utils/xmqcli.ixml` has it as
+--with-text-file=FILE"), the grammar `src/main/internal_library/xmqcli.ixml` has it as
 `withopt`, but `commandOption` in `src/main/java/org/libxmq/imp/Cli.java` only accepts
 `with-file` and `with-text-file` without a value. Either add the older form to Java
 (load the file like `with_file` 1 and 2 do), or drop it from C and the grammar.
@@ -971,7 +971,7 @@ the string length.
 
 ## The command line: the later parts of doc/NEW_CLI_GRAMMAR.md
 
-The colon commands, the registry `library/xmq-utils/xmqcommands.xmq`, `:parse`,
+The colon commands, the registry `src/main/internal_library/xmqcommands.xmq`, `:parse`,
 `:commands`, `:complete` and the help made from the registry are done (D99-D101). These
 parts of the design are not started, each needs its own plan:
 
