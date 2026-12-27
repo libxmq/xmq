@@ -690,3 +690,8 @@ rules like idchar can be table loops. java.ixml has 61 runtime decisions instead
 
 The first comment of a generated C or Java parser has the ixml grammar with its comments, and the normalized grammar with
 the rule names of the generated functions. The compile line for C names only the libraries that are still needed.
+
+## 2026-12-27: arrays in the runtime prediction of the generated Java parsers
+
+`IXMLRuntime` keeps its configurations in reused array based hash sets like the C runtime, instead of
+nested HashMap and TreeMap. A warm parse of a Java file is 12-28% faster, the predictions are the same.

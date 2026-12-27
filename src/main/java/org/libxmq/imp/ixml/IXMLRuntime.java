@@ -22,6 +22,9 @@ import java.util.*;
  * Unlike the C runtime, a Stack remembers its latest pushes, its truncation and its start states,
  * so that the common calls find them without a hash lookup. The hash maps decide what is interned,
  * the memories are only shortcuts to what is in them.
+ *
+ * The sets of configurations are arrays with an open addressing hash, like in C, and are reused
+ * between the predictions. This is safe since predict is synchronized.
  */
 public final class IXMLRuntime
 {
@@ -77,6 +80,7 @@ public final class IXMLRuntime
     {
         final int rule, alt, idx;
         final Stack next;
+        final int hash;
 
         // The latest stacks that the parser pushed on this one, by pushSlot. push reads them without
         // a lock: a Stack has only final fields that matter to push, so a racing thread sees either
@@ -94,7 +98,23 @@ public final class IXMLRuntime
             this.alt = alt;
             this.idx = idx;
             this.next = next;
+            this.hash = positionHash(rule, alt, idx, next);
         }
+
+        // The content decides the hash, but an interned stack is only equal to itself.
+        @Override public int hashCode()
+        {
+            return hash;
+        }
+    }
+
+    // PFX_stack_hash: of a position and the stack below it.
+    private static int positionHash(int rule, int alt, int idx, Stack stack)
+    {
+        int h = stack == null ? 17 : stack.hash;
+        h = (h ^ rule) * 0x9E3779B1;
+        h = (h ^ (h >>> 15) ^ (alt << 8) ^ idx) * 0x85EBCA77;
+        return h ^ (h >>> 13);
     }
 
     private static final int PUSH_SLOTS = 8;
@@ -179,10 +199,12 @@ public final class IXMLRuntime
     static final class Neg
     {
         final int[] pairs;
+        final int hash;
 
         Neg(int[] pairs)
         {
             this.pairs = pairs;
+            this.hash = Arrays.hashCode(pairs) * 0xC2B2AE35;
         }
     }
 
@@ -309,7 +331,126 @@ public final class IXMLRuntime
     // ------------------------------------------------------------ the ATN closure
 
     /** A configuration, rule WAIT_EOF: the start rule has ended, rule DONE: EOF has been read. */
-    record Config(int rule, int alt, int idx, int predicted, int cost, Stack stack, Neg neg) { }
+    static final class Config
+    {
+        final int rule, alt, idx, predicted, cost;
+        final Stack stack;
+        final Neg neg;
+        // Of the position, the stack and the constraints, where alternatives can conflict.
+        final int key_hash;
+        final int hash;
+
+        Config(int rule, int alt, int idx, int predicted, int cost, Stack stack, Neg neg)
+        {
+            this.rule = rule;
+            this.alt = alt;
+            this.idx = idx;
+            this.predicted = predicted;
+            this.cost = cost;
+            this.stack = stack;
+            this.neg = neg;
+            int h = positionHash(rule, alt, idx, stack);
+            if (neg != null) h ^= neg.hash;
+            key_hash = h;
+            h = (h ^ (predicted << 16) ^ cost) * 0x27D4EB2F;
+            hash = h ^ (h >>> 15);
+        }
+
+        // PFX_key_cmp
+        boolean sameKey(Config c)
+        {
+            return rule == c.rule && alt == c.alt && idx == c.idx && stack == c.stack && neg == c.neg;
+        }
+
+        // PFX_config_eq
+        boolean same(Config c)
+        {
+            return predicted == c.predicted && cost == c.cost && sameKey(c);
+        }
+    }
+
+    /** A growing array of configurations (PFX_Vec). */
+    private static final class ConfigVec
+    {
+        Config[] v = new Config[64];
+        int n;
+
+        void add(Config c)
+        {
+            if (n == v.length) v = Arrays.copyOf(v, 2 * n);
+            v[n++] = c;
+        }
+    }
+
+    /** A set of configurations that keeps the order they were added in (PFX_Set). */
+    private static final class ConfigSet
+    {
+        Config[] v = new Config[32];
+        int n;
+        // Open addressing hash of indexes into v, a slot is used if its generation is gen.
+        private int[] slot = new int[64];
+        private int[] slot_gen = new int[64];
+        private int gen = 1;
+
+        // PFX_set_clear: empty the set but keep its memory, the generation makes all slots unused.
+        void clear()
+        {
+            n = 0;
+            gen++;
+            if (gen == 0)
+            {
+                Arrays.fill(slot_gen, 0);
+                gen = 1;
+            }
+        }
+
+        // PFX_set_add: returns false if the configuration was already there.
+        boolean add(Config c)
+        {
+            if ((n + 1) * 2 > slot.length) rehash();
+            int mask = slot.length - 1;
+            int b = c.hash & mask;
+            while (slot_gen[b] == gen)
+            {
+                Config x = v[slot[b]];
+                if (x.hash == c.hash && x.same(c)) return false;
+                b = (b + 1) & mask;
+            }
+            if (n == v.length) v = Arrays.copyOf(v, 2 * n);
+            slot_gen[b] = gen;
+            slot[b] = n;
+            v[n++] = c;
+            return true;
+        }
+
+        // PFX_set_contains
+        boolean contains(Config c)
+        {
+            int mask = slot.length - 1;
+            for (int b = c.hash & mask; slot_gen[b] == gen; b = (b + 1) & mask)
+            {
+                Config x = v[slot[b]];
+                if (x.hash == c.hash && x.same(c)) return true;
+            }
+            return false;
+        }
+
+        // PFX_set_rehash
+        private void rehash()
+        {
+            int mask = 2 * slot.length - 1;
+            slot = new int[mask + 1];
+            slot_gen = new int[mask + 1];
+            gen = 1;
+            for (int i = 0; i < n; i++)
+            {
+                int b = v[i].hash & mask;
+                while (slot_gen[b] == gen) b = (b + 1) & mask;
+                slot_gen[b] = gen;
+                slot[b] = i;
+            }
+        }
+    }
 
     // PFX_is_transition
     private boolean isTransition(Config c)
@@ -321,14 +462,18 @@ public final class IXMLRuntime
     }
 
     // PFX_closure_raw: follow calls, returns, insertions, negative lookaheads and rule ends.
-    private void closureRaw(Config seed, Set<Config> result)
+    // Each configuration is seen once, so the result has no duplicates.
+    private final ConfigSet seen = new ConfigSet();
+    private final ConfigVec todo = new ConfigVec();
+
+    private void closureRaw(Config seed, ConfigVec result)
     {
-        Set<Config> seen = new HashSet<>();
-        ArrayList<Config> todo = new ArrayList<>();
+        seen.clear();
+        todo.n = 0;
         todo.add(seed);
-        while (!todo.isEmpty())
+        while (todo.n > 0)
         {
-            Config c = todo.remove(todo.size() - 1);
+            Config c = todo.v[--todo.n];
             if (!seen.add(c)) continue;
             if (isTransition(c))
             {
@@ -386,28 +531,68 @@ public final class IXMLRuntime
 
     // PFX_memo: the closure of a single configuration only depends on its position and stack, so
     // it is computed once with cost 0, no constraints and predicted 0, and adjusted for each use.
-    private record MemoKey(int rule, int alt, int idx, Stack stack) { }
-    private final Map<MemoKey, Config[]> memos = new HashMap<>();
+    private static final class Memo
+    {
+        final int hash;
+        final Config seed;
+        final Config[] v;
+        Memo chain;
+
+        Memo(int hash, Config seed, Config[] v)
+        {
+            this.hash = hash;
+            this.seed = seed;
+            this.v = v;
+        }
+    }
+    private Memo[] memos = new Memo[1024];
+    private int num_memos;
+    private final ConfigVec memo_result = new ConfigVec();
 
     private Config[] memo(Config c)
     {
-        MemoKey k = new MemoKey(c.rule, c.alt, c.idx, c.stack);
-        Config[] m = memos.get(k);
-        if (m == null)
+        int h = positionHash(c.rule, c.alt, c.idx, c.stack);
+        for (Memo m = memos[h & (memos.length - 1)]; m != null; m = m.chain)
         {
-            Set<Config> set = new LinkedHashSet<>();
-            closureRaw(new Config(c.rule, c.alt, c.idx, 0, 0, c.stack, null), set);
-            m = set.toArray(new Config[0]);
-            memos.put(k, m);
+            Config s = m.seed;
+            if (m.hash == h && s.rule == c.rule && s.alt == c.alt && s.idx == c.idx && s.stack == c.stack) return m.v;
         }
-        return m;
+        if (num_memos * 2 > memos.length)
+        {
+            Memo[] old = memos;
+            memos = new Memo[2 * old.length];
+            for (Memo m : old)
+            {
+                while (m != null)
+                {
+                    Memo next = m.chain;
+                    addMemo(m);
+                    m = next;
+                }
+            }
+        }
+        Config seed = new Config(c.rule, c.alt, c.idx, 0, 0, c.stack, null);
+        memo_result.n = 0;
+        closureRaw(seed, memo_result);
+        Memo m = new Memo(h, seed, Arrays.copyOf(memo_result.v, memo_result.n));
+        addMemo(m);
+        num_memos++;
+        return m.v;
     }
 
-    // PFX_closure
-    private void closure(Collection<Config> seeds, Set<Config> result)
+    private void addMemo(Memo m)
     {
-        for (Config c : seeds)
+        int b = m.hash & (memos.length - 1);
+        m.chain = memos[b];
+        memos[b] = m;
+    }
+
+    // PFX_closure: of the first n seeds.
+    private void closure(Config[] seeds, int n, ConfigSet result)
+    {
+        for (int i = 0; i < n; i++)
         {
+            Config c = seeds[i];
             if (c.rule < 0)
             {
                 result.add(c);
@@ -415,7 +600,8 @@ public final class IXMLRuntime
             }
             for (Config x : memo(c))
             {
-                result.add(new Config(x.rule, x.alt, x.idx, c.predicted, x.cost + c.cost, x.stack, negUnion(c.neg, x.neg)));
+                if (c.predicted == 0 && c.cost == 0 && c.neg == null) result.add(x);
+                else result.add(new Config(x.rule, x.alt, x.idx, c.predicted, x.cost + c.cost, x.stack, negUnion(c.neg, x.neg)));
             }
         }
     }
@@ -429,64 +615,139 @@ public final class IXMLRuntime
         return setHas(arg[term0[k] + c.idx], sym);
     }
 
-    // PFX_advance: the configurations that move on sym, advanced (not closed), added to out.
-    private void advance(Collection<Config> v, int sym, Collection<Config> out)
+    // The configuration after reading sym, null if it does not move on sym.
+    private Config step(Config c, int sym)
     {
-        for (Config c : v)
+        if (!matches(c, sym)) return null;
+        Neg g = negStep(c.neg, sym);
+        if (g == DEAD) return null;
+        if (c.rule == WAIT_EOF) return new Config(DONE, c.alt, c.idx, c.predicted, c.cost, null, g);
+        return new Config(c.rule, c.alt, c.idx + 1, c.predicted, c.cost, c.stack, g);
+    }
+
+    // PFX_advance: the configurations that move on sym, advanced (not closed), added to out.
+    private void advance(ConfigVec v, int sym, ConfigSet out)
+    {
+        for (int i = 0; i < v.n; i++)
         {
-            if (!matches(c, sym)) continue;
-            Neg g = negStep(c.neg, sym);
-            if (g == DEAD) continue;
-            if (c.rule == WAIT_EOF) out.add(new Config(DONE, c.alt, c.idx, c.predicted, c.cost, null, g));
-            else out.add(new Config(c.rule, c.alt, c.idx + 1, c.predicted, c.cost, c.stack, g));
+            Config c = step(v.v[i], sym);
+            if (c != null) out.add(c);
         }
     }
 
     // PFX_move: advanced and closed.
-    private void move(Collection<Config> v, int sym, Set<Config> out)
+    private final ConfigVec moved = new ConfigVec();
+
+    private void move(ConfigVec v, int sym, ConfigSet out)
     {
-        List<Config> moved = new ArrayList<>();
-        advance(v, sym, moved);
-        closure(moved, out);
+        moved.n = 0;
+        for (int i = 0; i < v.n; i++)
+        {
+            Config c = step(v.v[i], sym);
+            if (c != null) moved.add(c);
+        }
+        closure(moved.v, moved.n, out);
     }
 
     // ------------------------------------------------------------ resolving conflicts with costs
 
-    private record Key(int rule, int alt, int idx, Stack stack, Neg neg) { }
+    // The groups of configurations with the same position, stack and constraints, for resolve:
+    // a hash table of the first configuration of each group, and for each configuration the first
+    // one of its group. The other arrays are indexed with the first configuration.
+    private int[] group_slot = new int[64];
+    private int[] group = new int[32];
+    private int[] group_min = new int[32], group_first = new int[32], group_ties = new int[32];
+    private boolean[] group_many = new boolean[32];
 
     // PFX_resolve: where two alternatives reach the same position, stack and constraints, only the
     // cheapest survives (the first of equally cheap ones). With sll, a tie at a stack with an
-    // UNKNOWN bottom is a conflict: returns null. The kept configurations keep their order.
-    private static List<Config> resolve(Collection<Config> v, boolean sll)
+    // UNKNOWN bottom is a conflict: returns false. The kept configurations are stored in out, in
+    // their order. C sorts to find the groups. All configurations of a set differ, so within a
+    // group two that cost the same are different alternatives.
+    private boolean resolve(ConfigSet set, boolean sll, ConfigVec out)
     {
-        // The cheapest cost of each alternative at each key.
-        Map<Key, TreeMap<Integer, Integer>> at = new HashMap<>();
-        for (Config c : v)
+        Config[] v = set.v;
+        int n = set.n;
+        out.n = 0;
+        if (n > group.length)
         {
-            at.computeIfAbsent(new Key(c.rule, c.alt, c.idx, c.stack, c.neg), k -> new TreeMap<>())
-                .merge(c.predicted, c.cost, Math::min);
+            int size = Math.max(n, 2 * group.length);
+            group = new int[size];
+            group_min = new int[size];
+            group_first = new int[size];
+            group_ties = new int[size];
+            group_many = new boolean[size];
         }
-        Map<Key, Integer> keep = new HashMap<>();
-        for (Map.Entry<Key, TreeMap<Integer, Integer>> e : at.entrySet())
+        int slots = 64;
+        while (slots < 2 * n) slots *= 2;
+        if (slots > group_slot.length) group_slot = new int[slots];
+        else Arrays.fill(group_slot, 0, slots, 0);
+        boolean many = false;
+        for (int i = 0; i < n; i++)
         {
-            TreeMap<Integer, Integer> m = e.getValue();
-            if (m.size() < 2) continue;
-            int min = Integer.MAX_VALUE, first = -1, cheapest = 0;
-            for (Map.Entry<Integer, Integer> a : m.entrySet())
+            Config c = v[i];
+            int b = c.key_hash & (slots - 1);
+            int g = -1;
+            while (group_slot[b] != 0)
             {
-                if (a.getValue() < min) { min = a.getValue(); first = a.getKey(); cheapest = 1; }
-                else if (a.getValue() == min) cheapest++;
+                int x = group_slot[b] - 1;
+                if (v[x].key_hash == c.key_hash && v[x].sameKey(c))
+                {
+                    g = x;
+                    break;
+                }
+                b = (b + 1) & (slots - 1);
             }
-            if (cheapest > 1 && sll && hasUnknown(e.getKey().stack)) return null;
-            keep.put(e.getKey(), first);
+            if (g < 0)
+            {
+                group_slot[b] = i + 1;
+                group[i] = i;
+                group_min[i] = c.cost;
+                group_first[i] = c.predicted;
+                group_ties[i] = 1;
+                group_many[i] = false;
+                continue;
+            }
+            group[i] = g;
+            if (c.predicted != v[g].predicted)
+            {
+                group_many[g] = true;
+                many = true;
+            }
+            if (c.cost < group_min[g])
+            {
+                group_min[g] = c.cost;
+                group_first[g] = c.predicted;
+                group_ties[g] = 1;
+            }
+            else if (c.cost == group_min[g])
+            {
+                group_first[g] = Math.min(group_first[g], c.predicted);
+                group_ties[g]++;
+            }
         }
-        List<Config> r = new ArrayList<>(v.size());
-        for (Config c : v)
+        if (many && sll)
         {
-            Integer first = keep.isEmpty() ? null : keep.get(new Key(c.rule, c.alt, c.idx, c.stack, c.neg));
-            if (first == null || first == c.predicted) r.add(c);
+            for (int i = 0; i < n; i++)
+            {
+                if (group[i] == i && group_ties[i] > 1 && hasUnknown(v[i].stack)) return false;
+            }
         }
-        return r;
+        for (int i = 0; i < n; i++)
+        {
+            int g = group[i];
+            if (!group_many[g] || group_first[g] == v[i].predicted) out.add(v[i]);
+        }
+        return true;
+    }
+
+    // The alternative that all configurations predict, -1 if there are none, -2 if they differ.
+    private static int unique(ConfigVec c)
+    {
+        if (c.n == 0) return -1;
+        int predicted = c.v[0].predicted;
+        for (int i = 1; i < c.n; i++) if (c.v[i].predicted != predicted) return -2;
+        return predicted;
     }
 
     // ------------------------------------------------------------ the runtime SLL DFA
@@ -496,34 +757,37 @@ public final class IXMLRuntime
     private static final class DState
     {
         final int rule;
-        final Set<Config> key;
+        final Config[] key;
+        final int hash;
+        DState chain;
         int predict = -1;
         boolean conflict;
         final DState[] ascii = new DState[128];
         Map<Integer, DState> other;
 
-        DState(int rule, Set<Config> key)
+        DState(int rule, Config[] key, int hash)
         {
             this.rule = rule;
             this.key = key;
+            this.hash = hash;
         }
     }
 
-    private record DKey(int rule, Set<Config> seeds) { }
-    private final Map<DKey, DState> dstates = new HashMap<>();
+    private DState[] dstates = new DState[1024];
+    private int num_dstates;
 
     // The resolved closure of the most recently used state, the configurations that move on.
     private DState cfg_state;
-    private List<Config> cfg;
+    private final ConfigVec cfg = new ConfigVec();
+    private final ConfigSet cfg_closure = new ConfigSet();
 
     // PFX_resolve_seeds: compute the closure of the seeds and resolve it into cfg, false on a conflict.
-    private boolean resolveSeeds(Set<Config> seeds)
+    private boolean resolveSeeds(Config[] seeds)
     {
-        Set<Config> set = new LinkedHashSet<>();
-        closure(seeds, set);
+        cfg_closure.clear();
+        closure(seeds, seeds.length, cfg_closure);
         cfg_state = null;
-        cfg = resolve(set, true);
-        return cfg != null;
+        return resolve(cfg_closure, true, cfg);
     }
 
     // PFX_state_cfg
@@ -535,32 +799,56 @@ public final class IXMLRuntime
     }
 
     // PFX_dstate: the cached DFA state for the seeds, its prediction from the resolved closure.
-    private DState dstate(int ri, Set<Config> seeds)
+    // The identity is the set of seeds, hashed independently of the order.
+    private DState dstate(int ri, ConfigSet seeds)
     {
-        DKey k = new DKey(ri, seeds);
-        DState d = dstates.get(k);
-        if (d != null) return d;
-        Set<Config> key = new LinkedHashSet<>(seeds);
-        d = new DState(ri, key);
-        if (!resolveSeeds(key))
+        int h = 0;
+        for (int i = 0; i < seeds.n; i++) h += seeds.v[i].hash;
+        h = (h ^ ri) * 0x9E3779B1;
+        h ^= h >>> 15;
+        for (DState d = dstates[h & (dstates.length - 1)]; d != null; d = d.chain)
+        {
+            if (d.hash != h || d.rule != ri || d.key.length != seeds.n) continue;
+            int i = 0;
+            while (i < seeds.n && seeds.contains(d.key[i])) i++;
+            if (i == seeds.n) return d;
+        }
+        if (num_dstates * 2 > dstates.length)
+        {
+            DState[] old = dstates;
+            dstates = new DState[2 * old.length];
+            for (DState d : old)
+            {
+                while (d != null)
+                {
+                    DState next = d.chain;
+                    addDState(d);
+                    d = next;
+                }
+            }
+        }
+        DState d = new DState(ri, Arrays.copyOf(seeds.v, seeds.n), h);
+        if (!resolveSeeds(d.key))
         {
             d.conflict = true;
         }
         else
         {
             cfg_state = d;
-            int predicted = -1;
-            boolean unique = true;
-            for (Config c : cfg)
-            {
-                if (predicted == -1) predicted = c.predicted;
-                else if (predicted != c.predicted) { unique = false; break; }
-            }
+            int predicted = unique(cfg);
             if (predicted == -1) d.predict = -2;
-            else if (unique) d.predict = predicted;
+            else if (predicted >= 0) d.predict = predicted;
         }
-        dstates.put(new DKey(ri, key), d);
+        addDState(d);
+        num_dstates++;
         return d;
+    }
+
+    private void addDState(DState d)
+    {
+        int b = d.hash & (dstates.length - 1);
+        d.chain = dstates[b];
+        dstates[b] = d;
     }
 
     // PFX_edge
@@ -585,16 +873,18 @@ public final class IXMLRuntime
     // PFX_start: the start states per decision and truncated context.
     private record StartKey(int rule, Stack ctx) { }
     private final Map<StartKey, DState> starts = new HashMap<>();
+    // The seeds of the state being looked up.
+    private final ConfigSet seeds = new ConfigSet();
 
     private DState start(int ri, Stack tctx)
     {
         StartKey k = new StartKey(ri, tctx);
         DState d = starts.get(k);
         if (d != null) return d;
-        Set<Config> set = new LinkedHashSet<>();
+        seeds.clear();
         int nalts = alt0[ri+1] - alt0[ri];
-        for (int a = 0; a < nalts; a++) set.add(new Config(ri, a, 0, a, 0, tctx, null));
-        d = dstate(ri, set);
+        for (int a = 0; a < nalts; a++) seeds.add(new Config(ri, a, 0, a, 0, tctx, null));
+        d = dstate(ri, seeds);
         starts.put(k, d);
         return d;
     }
@@ -619,33 +909,30 @@ public final class IXMLRuntime
     }
 
     // PFX_ll: the exact LL simulation with the full return stack.
+    private final ConfigSet ll_set = new ConfigSet();
+    private final ConfigVec ll_cfg = new ConfigVec();
+
     private int ll(int ri, Stack ctx, int[] in, int n, int pos)
     {
         int nalts = alt0[ri+1] - alt0[ri];
-        List<Config> seeds = new ArrayList<>();
-        for (int a = 0; a < nalts; a++) seeds.add(new Config(ri, a, 0, a, 0, ctx, null));
-        Set<Config> set = new LinkedHashSet<>();
-        closure(seeds, set);
+        Config[] alternatives = new Config[nalts];
+        for (int a = 0; a < nalts; a++) alternatives[a] = new Config(ri, a, 0, a, 0, ctx, null);
+        ll_set.clear();
+        closure(alternatives, nalts, ll_set);
         for (int i = pos; ; i++)
         {
-            List<Config> c = resolve(set, false);
-            int predicted = -1;
-            boolean unique = true;
-            for (Config x : c)
-            {
-                if (predicted == -1) predicted = x.predicted;
-                else if (predicted != x.predicted) { unique = false; break; }
-            }
-            if (predicted == -1 || unique) return predicted;
+            resolve(ll_set, false, ll_cfg);
+            int predicted = unique(ll_cfg);
+            if (predicted != -2) return predicted;
             if (i > n)
             {
                 // All input consumed and still ambiguous, pick the first.
                 int min = Integer.MAX_VALUE;
-                for (Config x : c) min = Math.min(min, x.predicted);
+                for (int k = 0; k < ll_cfg.n; k++) min = Math.min(min, ll_cfg.v[k].predicted);
                 return min;
             }
-            set = new LinkedHashSet<>();
-            move(c, peek(in, n, i), set);
+            ll_set.clear();
+            move(ll_cfg, peek(in, n, i), ll_set);
         }
     }
 
@@ -672,7 +959,7 @@ public final class IXMLRuntime
             if (next == null)
             {
                 stateCfg(d);
-                Set<Config> seeds = new LinkedHashSet<>();
+                seeds.clear();
                 advance(cfg, sym, seeds);
                 next = dstate(ri, seeds);
                 addEdge(d, sym, next);
