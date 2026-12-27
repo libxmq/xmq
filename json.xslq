@@ -1,0 +1,480 @@
+/* v1.0.0 Build the document that xmq gives for json from the parse tree of json.ixml.
+   by Fredrik Öhrström spdx: MIT
+
+       xmq input.json --ixml=json.ixml :transform json.xslq
+
+   See parse_json in src/main/c/parts/json.c. The empty texts, the characters written
+   as \uXXXX, the attributes and the comments are markers that xmq replaces after the
+   transform, see xmq_replace_transform_markers.
+
+   A \uXXXX outside ascii in a comment, a doctype or a namespace uri becomes U+FFFD,
+   since the markers for these only take text. */
+xsl:stylesheet(version   = 1.0
+               xmlns:xsl = http://www.w3.org/1999/XSL/Transform
+               xmlns:xmq = https://libxmq.org/ns)
+{
+    xsl:variable(name   = START
+                 select = "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_'")
+    xsl:variable(name   = NAME
+                 select = "concat($START,'0123456789-.:#')")
+    xsl:variable(name = ASCII) = ''' !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'''
+    xsl:template(match = /)
+    {
+        xsl:apply-templates(select = json/*)
+    }
+    // A value becomes an element named by its key, or _ if the key is missing or not a name.
+    xsl:template(match = object|array|string|number|boolean|null)
+    {
+        xsl:param(name = key)
+        // An object can store its element name as "_":"name".
+        xsl:variable(name   = stored
+                     select = "member[key='_'][string[.!='' and not(u) and translate(.,$NAME,'')='' and translate(substring(.,1,1),$START,'')='']][last()]/string")
+        xsl:variable(name   = safe
+                     select = "$key!='' and translate($key,$NAME,'')='' and translate(substring($key,1,1),$START,'')=''")
+        xsl:variable(name = name)
+        {
+            xsl:choose {
+                xsl:when(test = $stored)
+                {
+                    xsl:value-of(select = $stored)
+                }
+                xsl:when(test = $safe)
+                {
+                    xsl:value-of(select = $key)
+                }
+                xsl:otherwise = _
+            }
+        }
+        xsl:variable(name = unsafe)
+        {
+            xsl:if(test = "$key!='' and not($safe)")
+            {
+                xsl:value-of(select = $key)
+            }
+        }
+        xsl:variable(name   = prefix
+                     select = "substring-before($name,':')")
+        xsl:variable(name = ns)
+        {
+            xsl:call-template(name = ns-uri)
+            {
+                xsl:with-param(name   = prefix
+                               select = $prefix)
+            }
+        }
+        xsl:apply-templates(select = "self::object/member[string and (starts-with(key,'_//') or key='!DOCTYPE')]"
+                            mode   = before)
+        xsl:choose {
+            // xsl:element refuses an undeclared prefix and the names that are not xml names.
+            xsl:when(test = "contains($name,'#') or (contains($name,':') and (string($ns)='' or contains(substring-after($name,':'),':') or translate(substring(substring-after($name,':'),1,1),$START,'')!='' or substring-after($name,':')=''))")
+            {
+                xmq:element(name = '{$name}')
+                {
+                    xsl:call-template(name = content)
+                    {
+                        xsl:with-param(name   = unsafe
+                                       select = 'string($unsafe)')
+                    }
+                }
+            }
+            xsl:otherwise {
+                xsl:element(name      = '{$name}'
+                            namespace = '{$ns}')
+                {
+                    xsl:call-template(name = content)
+                    {
+                        xsl:with-param(name   = unsafe
+                                       select = 'string($unsafe)')
+                    }
+                }
+            }
+        }
+        xsl:apply-templates(select = "self::object/member[string and starts-with(key,'_//')]"
+                            mode   = after)
+        {
+            xsl:sort(select    = 'position()'
+                     data-type = number
+                     order     = descending)
+        }
+    }
+    xsl:template(name = content)
+    {
+        xsl:param(name = unsafe)
+        xsl:if(test = "$unsafe!=''")
+        {
+            xsl:choose {
+                xsl:when(test = ../key/u)
+                {
+                    xmq:attribute(name = _)
+                    {
+                        xsl:apply-templates(select = '../key/node()'
+                                            mode   = chars)
+                    }
+                }
+                xsl:otherwise {
+                    xsl:attribute(name = _)
+                    {
+                        xsl:value-of(select = $unsafe)
+                    }
+                }
+            }
+        }
+        xsl:choose {
+            xsl:when(test = self::object)
+            {
+                xsl:apply-templates(select = "member[(string or null) and (starts-with(key,'_') or key/u)]"
+                                    mode   = attribute)
+                xsl:apply-templates(select = member)
+            }
+            xsl:when(test = self::array)
+            {
+                xsl:choose {
+                    xsl:when(test = "$unsafe!='' and ../key/u")
+                    {
+                        xmq:attribute(name = A)
+                    }
+                    xsl:otherwise {
+                        xsl:attribute(name = A)
+                    }
+                }
+                xsl:apply-templates(select = *)
+            }
+            xsl:when(test = self::string)
+            {
+                // S marks a string that looks like a number, a boolean or null.
+                xsl:variable(name = s)
+                {
+                    xsl:apply-templates(select = 'node()'
+                                        mode   = ascii)
+                }
+                xsl:variable(name = number)
+                {
+                    xsl:call-template(name = is-number)
+                    {
+                        xsl:with-param(name   = s
+                                       select = 'string($s)')
+                    }
+                }
+                xsl:if(test = "$s='true' or $s='false' or $s='null' or $number='yes'")
+                {
+                    xsl:choose {
+                        xsl:when(test = "$unsafe!='' and ../key/u")
+                        {
+                            xmq:attribute(name = S)
+                        }
+                        xsl:otherwise {
+                            xsl:attribute(name = S)
+                        }
+                    }
+                }
+                xsl:apply-templates(select = .
+                                    mode   = text)
+            }
+            xsl:otherwise {
+                xsl:value-of(select = .)
+            }
+        }
+    }
+    // The members that are not elements: "|" is a text, "//" a comment, "_name" an attribute.
+    xsl:template(match = member)
+    {
+        xsl:variable(name = key)
+        {
+            xsl:call-template(name = key)
+        }
+        xsl:choose {
+            xsl:when(test = "string and $key='|'")
+            {
+                xsl:apply-templates(select = string
+                                    mode   = text)
+            }
+            xsl:when(test = "string and $key='//'")
+            {
+                xmq:comment {
+                    xsl:apply-templates(select = 'string/node()'
+                                        mode   = ascii)
+                }
+            }
+            xsl:when(test = "string and $key='_//'")
+            xsl:when(test = "$key='_' and string[.!='' and not(u) and translate(.,$NAME,'')='' and translate(substring(.,1,1),$START,'')='']")
+            xsl:when(test = "$key='!DOCTYPE' and string and not(preceding::member[key='!DOCTYPE' and string])")
+            xsl:when(test = "starts-with($key,'_') and $key!='_' and (null or (string and translate($key,$NAME,'')=''))")
+            xsl:otherwise {
+                xsl:apply-templates(select = *[2])
+                {
+                    xsl:with-param(name   = key
+                                   select = 'string($key)')
+                }
+            }
+        }
+    }
+    xsl:template(match = member
+                 mode  = attribute)
+    {
+        xsl:variable(name = key)
+        {
+            xsl:call-template(name = key)
+        }
+        xsl:variable(name   = name
+                     select = 'substring($key,2)')
+        xsl:choose {
+            xsl:when(test = "$name='' or not(starts-with($key,'_')) or (string and translate($key,$NAME,'')!='')")
+            xsl:when(test = "string and ($name='xmlns' or starts-with($name,'xmlns:'))")
+            {
+                xsl:if(test = 'not(following-sibling::member[string and key=current()/key])')
+                {
+                    xmq:xmlns(prefix = "{substring-after($name,':')}")
+                    {
+                        xsl:apply-templates(select = 'string/node()'
+                                            mode   = ascii)
+                    }
+                }
+            }
+            xsl:otherwise {
+                xsl:variable(name = ns)
+                {
+                    xsl:if(test = "contains($name,':')")
+                    {
+                        xsl:for-each(select = ..)
+                        {
+                            xsl:call-template(name = ns-uri)
+                            {
+                                xsl:with-param(name   = prefix
+                                               select = "substring-before($name,':')")
+                            }
+                        }
+                    }
+                }
+                xmq:attribute(name = '{$name}'
+                              ns   = '{$ns}')
+                {
+                    xsl:apply-templates(select = 'string/node()'
+                                        mode   = chars)
+                }
+            }
+        }
+    }
+    // The comments "_//" and the doctype belong outside the element, after it when a stored element name has been seen.
+    xsl:template(match = member
+                 mode  = before)
+    {
+        xsl:variable(name = key)
+        {
+            xsl:call-template(name = key)
+        }
+        xsl:if(test = "$key='_//' and not(preceding::member[key='_'][string[.!='' and not(u) and translate(.,$NAME,'')='' and translate(substring(.,1,1),$START,'')='']])")
+        {
+            xmq:comment {
+                xsl:apply-templates(select = 'string/node()'
+                                    mode   = ascii)
+            }
+        }
+        xsl:if(test = "$key='!DOCTYPE' and string and not(preceding::member[key='!DOCTYPE' and string])")
+        {
+            xmq:doctype {
+                xsl:apply-templates(select = 'string/node()'
+                                    mode   = ascii)
+            }
+        }
+    }
+    xsl:template(match = member
+                 mode  = after)
+    {
+        xsl:variable(name = key)
+        {
+            xsl:call-template(name = key)
+        }
+        xsl:if(test = "$key='_//' and preceding::member[key='_'][string[.!='' and not(u) and translate(.,$NAME,'')='' and translate(substring(.,1,1),$START,'')='']]")
+        {
+            xmq:comment {
+                xsl:apply-templates(select = 'string/node()'
+                                    mode   = ascii)
+            }
+        }
+    }
+    // The key without an index suffix, path[32] is path.
+    xsl:template(name = key)
+    {
+        xsl:variable(name = k)
+        {
+            xsl:apply-templates(select = 'key/node()'
+                                mode   = ascii)
+        }
+        xsl:variable(name   = n
+                     select = 'string-length($k)')
+        xsl:choose {
+            xsl:when(test = "substring($k,$n)=']' and contains(substring($k,2),'[')")
+            {
+                xsl:call-template(name = trim-index)
+                {
+                    xsl:with-param(name   = k
+                                   select = 'string($k)')
+                    xsl:with-param(name   = i
+                                   select = '$n - 1')
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $k)
+            }
+        }
+    }
+    xsl:template(name = trim-index)
+    {
+        xsl:param(name = k)
+        xsl:param(name = i)
+        xsl:variable(name   = c
+                     select = 'substring($k,$i,1)')
+        xsl:choose {
+            xsl:when(test = "$i > 1 and $c='['")
+            {
+                xsl:value-of(select = 'substring($k,1,$i - 1)')
+            }
+            xsl:when(test = "$i > 1 and translate($c,'0123456789','')=''")
+            {
+                xsl:call-template(name = trim-index)
+                {
+                    xsl:with-param(name   = k
+                                   select = $k)
+                    xsl:with-param(name   = i
+                                   select = '$i - 1')
+                }
+            }
+            xsl:otherwise {
+                xsl:value-of(select = $k)
+            }
+        }
+    }
+    // The namespace of a prefix, from the closest "_xmlns:prefix" (or "_xmlns").
+    xsl:template(name = ns-uri)
+    {
+        xsl:param(name = prefix)
+        xsl:variable(name = decl)
+        {
+            xsl:choose {
+                xsl:when(test = "$prefix=''") = _xmlns
+                xsl:otherwise {
+                    xsl:value-of(select = "concat('_xmlns:',$prefix)")
+                }
+            }
+        }
+        xsl:choose {
+            xsl:when(test = "$prefix='xml'") = http://www.w3.org/XML/1998/namespace
+            xsl:otherwise {
+                xsl:apply-templates(select = '(ancestor-or-self::object/member[key=string($decl)]/string)[last()]/node()'
+                                    mode   = ascii)
+            }
+        }
+    }
+    // The same rules as is_jnumber, that are looser than json: 1. .5
+    xsl:template(name = is-number)
+    {
+        xsl:param(name = s)
+        xsl:if(test = "$s!='' and translate($s,'0123456789.eE+-','')=''")
+        {
+            xsl:variable(name   = t
+                         select = "translate($s,'123456789E+','000000000e-')")
+            xsl:variable(name   = rest
+                         select = 'substring($t,2)')
+            xsl:if(test = "substring($t,string-length($t))='0' and ($s='0' or starts-with($s,'0.') or translate(substring($s,1,1),'-123456789','')='') and not(contains(substring-after($t,'.'),'.')) and not(contains(substring-after($t,'e'),'e')) and not(contains($t,'--')) and not(contains($t,'-.-')) and not(contains(translate(substring-before(concat($rest,'e'),'e'),'.0',''),'-'))") = yes
+        }
+    }
+    // The text of a string. xslt cannot create an empty text, or a character from its code point, but xmq does it for these markers.
+    xsl:template(match = string
+                 mode  = text)
+    {
+        xsl:choose {
+            xsl:when(test = 'node()')
+            {
+                xsl:apply-templates(select = 'node()'
+                                    mode   = chars)
+            }
+            xsl:otherwise {
+                xmq:empty
+            }
+        }
+    }
+    xsl:template(match = 'text()'
+                 mode  = chars)
+    {
+        xsl:value-of(select = .)
+    }
+    xsl:template(match = u
+                 mode  = chars)
+    {
+        xsl:variable(name = c)
+        {
+            xsl:call-template(name = code)
+        }
+        xsl:variable(name   = next
+                     select = 'following-sibling::node()[1][self::u]')
+        xsl:variable(name   = previous
+                     select = 'preceding-sibling::node()[1][self::u]')
+        xsl:variable(name = low)
+        {
+            xsl:for-each(select = $next)
+            {
+                xsl:call-template(name = code)
+            }
+        }
+        xsl:variable(name = high)
+        {
+            xsl:for-each(select = $previous)
+            {
+                xsl:call-template(name = code)
+            }
+        }
+        xsl:choose {
+            // Two surrogates are one character.
+            xsl:when(test = '$c >= 55296 and $c < 56320 and $low >= 56320 and $low < 57344')
+            {
+                xmq:entity(name = '#{($c - 55296) * 1024 + $low - 56320 + 65536}')
+            }
+            xsl:when(test = '$c >= 56320 and $c < 57344 and $high >= 55296 and $high < 56320')
+            xsl:when(test = '$c > 0')
+            {
+                xmq:entity(name = '#{$c}')
+            }
+        }
+    }
+    // As a string where markers cannot be used, a u outside ascii becomes the replacement character.
+    xsl:template(match = 'text()'
+                 mode  = ascii)
+    {
+        xsl:value-of(select = .)
+    }
+    xsl:template(match = u
+                 mode  = ascii)
+    {
+        xsl:variable(name = c)
+        {
+            xsl:call-template(name = code)
+        }
+        xsl:choose {
+            xsl:when(test = '$c >= 32 and $c < 127')
+            {
+                xsl:value-of(select = 'substring($ASCII,$c - 31,1)')
+            }
+            xsl:when(test = $c=9)
+            {
+                xsl:text
+            }
+            xsl:when(test = $c=10)
+            {
+                xsl:text
+            }
+            xsl:when(test = $c=13)
+            {
+                xsl:text
+            }
+            xsl:otherwise = �
+        }
+    }
+    xsl:template(name = code)
+    {
+        xsl:variable(name   = h
+                     select = "translate(.,'ABCDEF','abcdef')")
+        xsl:variable(name   = d
+                     select = "'0123456789abcdef'")
+        xsl:value-of(select = 'string-length(substring-before($d,substring($h,1,1))) * 4096 + string-length(substring-before($d,substring($h,2,1))) * 256 + string-length(substring-before($d,substring($h,3,1))) * 16 + string-length(substring-before($d,substring($h,4,1)))')
+    }
+}
