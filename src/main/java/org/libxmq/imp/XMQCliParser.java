@@ -697,6 +697,14 @@ public final class XMQCliParser
     {
         start: for (;;)
         {
+            // Fast path, these characters need no other rule.
+            for (;;)
+            {
+                int c = peek(pos);
+                if (inset(S6, A6, c)) chr(elem, attr, c);
+                else break;
+                pos++;
+            }
             switch (predict(D16))
             {
             case 0:

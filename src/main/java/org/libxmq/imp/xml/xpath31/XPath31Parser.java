@@ -2134,6 +2134,13 @@ public final class XPath31Parser
     {
         start: for (;;)
         {
+            // Fast path, these characters need no other rule.
+            for (;;)
+            {
+                int c = peek(pos);
+                if (!inset(S1, A1, c)) break;
+                pos++;
+            }
             switch (predict(D39))
             {
             case 0:
@@ -2202,6 +2209,13 @@ public final class XPath31Parser
     {
         start: for (;;)
         {
+            // Fast path, these characters need no other rule.
+            for (;;)
+            {
+                int c = peek(pos);
+                if (!inset(S5, A5, c)) break;
+                pos++;
+            }
             switch (predict(D43))
             {
             case 0:
@@ -3174,6 +3188,14 @@ public final class XPath31Parser
     {
         start: for (;;)
         {
+            // Fast path, these characters need no other rule.
+            for (;;)
+            {
+                int c = peek(pos);
+                if (inset(S34, A34, c)) chr(elem, attr, c);
+                else break;
+                pos++;
+            }
             switch (predict(D94))
             {
             case 0:
@@ -3224,6 +3246,14 @@ public final class XPath31Parser
     {
         start: for (;;)
         {
+            // Fast path, these characters need no other rule.
+            for (;;)
+            {
+                int c = peek(pos);
+                if (inset(S35, A35, c)) chr(elem, attr, c);
+                else break;
+                pos++;
+            }
             switch (predict(D96))
             {
             case 0:

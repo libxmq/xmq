@@ -1311,6 +1311,14 @@ static bool xmqcli_eat_23(xmqcli_Parser *p, void *elem, xmqcli_Buf *attr)
 {
     if (!xmqcli_enter_rule(p)) return false;
 start:
+    // Fast path, these characters need no other rule.
+    for (;;)
+    {
+        int c = xmqcli_peek(p, p->pos);
+        if (xmqcli_inset(xmqcli_set_6, 4, xmqcli_ascii_6, c)) xmqcli_char(p, elem, attr, c);
+        else break;
+        p->pos++;
+    }
     switch (xmqcli_predict16(p))
     {
     case 0:

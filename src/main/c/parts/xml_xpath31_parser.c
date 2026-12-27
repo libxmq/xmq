@@ -6619,6 +6619,13 @@ static bool xp3_eat_190(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
+    // Fast path, these characters need no other rule.
+    for (;;)
+    {
+        int c = xp3_peek(p, p->pos);
+        if (!xp3_inset(xp3_set_1, 3, xp3_ascii_1, c)) break;
+        p->pos++;
+    }
     switch (xp3_predict39(p))
     {
     case 0:
@@ -6689,6 +6696,13 @@ static bool xp3_eat_194(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
+    // Fast path, these characters need no other rule.
+    for (;;)
+    {
+        int c = xp3_peek(p, p->pos);
+        if (!xp3_inset(xp3_set_5, 4, xp3_ascii_5, c)) break;
+        p->pos++;
+    }
     switch (xp3_predict43(p))
     {
     case 0:
@@ -7853,6 +7867,14 @@ static bool xp3_eat_188(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
+    // Fast path, these characters need no other rule.
+    for (;;)
+    {
+        int c = xp3_peek(p, p->pos);
+        if (xp3_inset(xp3_set_34, 3, xp3_ascii_34, c)) xp3_char(p, elem, attr, c);
+        else break;
+        p->pos++;
+    }
     switch (xp3_predict94(p))
     {
     case 0:
@@ -7903,6 +7925,14 @@ static bool xp3_eat_186(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
+    // Fast path, these characters need no other rule.
+    for (;;)
+    {
+        int c = xp3_peek(p, p->pos);
+        if (xp3_inset(xp3_set_35, 3, xp3_ascii_35, c)) xp3_char(p, elem, attr, c);
+        else break;
+        p->pos++;
+    }
     switch (xp3_predict96(p))
     {
     case 0:

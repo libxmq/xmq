@@ -537,6 +537,7 @@ public final class %1$s
         else
         {
             loops = false;
+            genFastChars(body, r);
             body.append("            switch (").append(predictCall(name)).append(")\n            {\n");
             for (int a = 0; a < r.alternatives.size(); a++)
             {
@@ -614,6 +615,27 @@ public final class %1$s
         }
         b.append("                return true;\n            }\n");
         return true;
+    }
+
+    /** The fast path of a repetition, see IXMLGenerateC.fastChars. */
+    void genFastChars(StringBuilder b, Rule r)
+    {
+        IXMLGenerateC.FastChars fast = IXMLGenerateC.fastChars(analyzer, r);
+        if (fast == null) return;
+        b.append("            // Fast path, these characters need no other rule.\n");
+        b.append("            for (;;)\n            {\n");
+        b.append("                int c = peek(pos);\n");
+        if (fast.keep().isEmpty())
+        {
+            b.append("                if (!").append(inset(setId(fast.drop()), "c")).append(") break;\n");
+        }
+        else
+        {
+            b.append("                if (").append(inset(setId(fast.keep()), "c")).append(") chr(elem, attr, c);\n");
+            if (fast.drop().isEmpty()) b.append("                else break;\n");
+            else b.append("                else if (!").append(inset(setId(fast.drop()), "c")).append(") break;\n");
+        }
+        b.append("                pos++;\n            }\n");
     }
 
     /** Generate the code for one alternative. Returns true if it loops back to start. */

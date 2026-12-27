@@ -630,6 +630,7 @@ static bool %1$s_leave_rule(%1$s_Parser *p)
         }
         else
         {
+            genFastChars(body, r);
             body.append("    switch (").append(P).append("_predict").append(id).append("(p))\n    {\n");
             for (int a = 0; a < r.alternatives.size(); a++)
             {
@@ -754,6 +755,93 @@ static bool %1$s_leave_rule(%1$s_Parser *p)
         }
         b.append("        return true;\n    }\n");
         return true;
+    }
+
+    /** The characters that a repetition can read in a loop, those that are text and those that are dropped. */
+    record FastChars(BitSet keep, BitSet drop) { }
+
+    /**
+     * The fast path of a repetition X* where X is often, but not always, a single character, eg
+     * the string content char* with -char = ~['"\'] | -'\', escape. It is a hidden rule
+     * R = X, R | (). A character is in the fast path when it alone decides (in the lookahead dfas)
+     * that R takes another turn and that X matches just this character, without making an
+     * element. Reading these characters in a loop then does what the calls would have done. Null
+     * if there are no such characters.
+     */
+    static FastChars fastChars(IXMLAnalyzer analyzer, Rule r)
+    {
+        IXMLLookahead.Dfa dfa = analyzer.dfas().get(r.name);
+        if (dfa == null || r.lr_owner != null || r.lr_tail != null || r.lr_wrap != null) return null;
+        FastChars fast = new FastChars(new BitSet(), new BitSet());
+        for (int a = 0; a < r.alternatives.size(); a++)
+        {
+            List<Term> t = r.alternatives.get(a);
+            if (t.size() != 2 || t.get(1).ref == null || !t.get(1).ref.equals(r.name) || !mark(t.get(1), r).equals("-")) continue;
+            addFastChars(analyzer, t.get(0), decided(dfa, a), fast, new HashSet<>());
+        }
+        return fast.keep.isEmpty() && fast.drop.isEmpty() ? null : fast;
+    }
+
+    // Add the characters in from that the term matches as a single character.
+    private static void addFastChars(IXMLAnalyzer analyzer, Term t, BitSet from, FastChars fast, Set<String> visiting)
+    {
+        if (from.isEmpty()) return;
+        if (t.chars != null)
+        {
+            BitSet s = (BitSet)from.clone();
+            s.and(t.chars);
+            (t.mark.equals("-") ? fast.drop : fast.keep).or(s);
+            return;
+        }
+        if (t.ref == null) return;
+        Rule callee = analyzer.grammar().rules.get(t.ref);
+        if (!mark(t, callee).equals("-") || callee.lr_owner != null || callee.lr_tail != null || callee.lr_wrap != null) return;
+        IXMLLookahead.Dfa dfa = analyzer.dfas().get(t.ref);
+        if (callee.alternatives.size() > 1 && dfa == null) return;
+        if (!visiting.add(t.ref)) return;
+        for (int a = 0; a < callee.alternatives.size(); a++)
+        {
+            List<Term> alt = callee.alternatives.get(a);
+            if (alt.size() != 1) continue;
+            BitSet s = (BitSet)from.clone();
+            if (callee.alternatives.size() > 1) s.and(decided(dfa, a));
+            addFastChars(analyzer, alt.get(0), s, fast, visiting);
+        }
+        visiting.remove(t.ref);
+    }
+
+    // The characters that alone decide the alternative.
+    private static BitSet decided(IXMLLookahead.Dfa dfa, int alternative)
+    {
+        BitSet s = new BitSet();
+        for (IXMLLookahead.Edge e : dfa.states.get(0).edges)
+        {
+            if (e.target().predict == alternative) s.set(e.lo(), e.hi() + 1);
+        }
+        s.clear(IXMLGrammar.EOF);
+        return s;
+    }
+
+    /** Generate the fast path before the decision of a repetition, see fastChars. */
+    void genFastChars(StringBuilder b, Rule r)
+    {
+        FastChars fast = fastChars(analyzer, r);
+        if (fast == null) return;
+        String P = prefix;
+        b.append("    // Fast path, these characters need no other rule.\n");
+        b.append("    for (;;)\n    {\n");
+        b.append("        int c = ").append(P).append("_peek(p, p->pos);\n");
+        if (fast.keep.isEmpty())
+        {
+            b.append("        if (!").append(inset(setId(fast.drop), "c")).append(") break;\n");
+        }
+        else
+        {
+            b.append("        if (").append(inset(setId(fast.keep), "c")).append(") ").append(P).append("_char(p, elem, attr, c);\n");
+            if (fast.drop.isEmpty()) b.append("        else break;\n");
+            else b.append("        else if (!").append(inset(setId(fast.drop), "c")).append(") break;\n");
+        }
+        b.append("        p->pos++;\n    }\n");
     }
 
     /**

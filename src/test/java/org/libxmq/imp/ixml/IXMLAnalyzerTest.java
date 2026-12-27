@@ -79,6 +79,29 @@ public class IXMLAnalyzerTest {
             for (var d : r.elements())
                 if (d.name().equals("decision")) assertNull(r.attributeValue("name") + " " + d, d.attributeValue("dynamic"));
     }
+    private String fastChars(String grammar) {
+        // The characters that the generated parsers read in a loop, kept/dropped for each repetition.
+        IXMLAnalyzer a = IXMLAnalyzer.compileParser(grammar);
+        StringBuilder r = new StringBuilder();
+        for (var rule : a.grammar().rules.values()) {
+            IXMLGenerateC.FastChars f = IXMLGenerateC.fastChars(a, rule);
+            if (f != null) r.append(f.keep()).append('/').append(f.drop()).append(' ');
+        }
+        return r.toString().trim();
+    }
+    @Test public void fastCharsOfRepetitions() {
+        // The escape is not a single character.
+        assertEquals("{97, 98}/{}", fastChars("s: -'q', c*, -'q'. -c: ['ab']; -'e', ['ab']."));
+        // Kept and dropped characters.
+        assertEquals("{97}/{98}", fastChars("s: (c; 'e', 'f')*. -c: 'a'; -'b'."));
+        // A character that needs more lookahead (* or */) is not in the loop.
+        assertEquals("{97}/{}", fastChars("s: '/*', c*, '*/'. -c: 'a'; '*', !'/'."));
+        // An element, or an attribute, is not read as text.
+        assertEquals("", fastChars("s: (c; 'e', 'f')*. c: 'a'."));
+        assertEquals("", fastChars("s: (^c; 'e', 'f')*. -c: 'a'."));
+        // The same first character in both alternatives does not decide.
+        assertEquals("{98}/{}", fastChars("s: (c; 'a', 'f')*. -c: 'a'; 'b'."));
+    }
     @Test public void costs() {
         // The alternative with the least cost wins an ambiguity.
         accepts("s: a; b. a: 'x'. b =< 'x'.", "x");

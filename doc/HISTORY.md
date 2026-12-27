@@ -695,3 +695,8 @@ the rule names of the generated functions. The compile line for C names only the
 
 `IXMLRuntime` keeps its configurations in reused array based hash sets like the C runtime, instead of
 nested HashMap and TreeMap. A warm parse of a Java file is 12-28% faster, the predictions are the same.
+
+## 2026-12-27: a fast path for characters in the repetitions of the generated parsers
+
+A repetition like `char*` where a char can also be an escape reads its plain characters in a loop, in C and Java, with the
+same trees and messages. 1 MB of json is 9 to 31% faster in C and 29 to 51% in Java, java sources 7 to 52% and 8 to 40%.
