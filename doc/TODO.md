@@ -729,6 +729,39 @@ python3 -c "print(\"'\" + ''.join(chr(0x4e00+i) for i in range(4000)) + \"'\", e
 time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
 ```
 
+## The generated Java parser does not compile when the grammar inserts a newline
+
+`IXMLGenerateJava` writes an inserted `#a` as `"\u000a"` (and `#d` as `"\u000d"`). Java decodes `\u000a` before it reads
+the string, so javac reports `unclosed string literal`. Write `\n` and `\r`. Then add a grammar with `+#a` to the tests.
+
+```sh
+printf "s = -'n', +#a." > nl.ixml
+xmqj :generate-parser --java nl.ixml --class=Nl > Nl.java && javac -cp build/classes Nl.java
+```
+
+## xmqj: parse ixml only with the Earley parser
+
+`xmqj` analyzes the grammar as LL(*) and interprets it (`IXMLAnalyzer`), while `xmq` always uses its Earley engine. The
+analysis runs for every command and takes about 10 s for java.ixml, and `xmqj` refuses a grammar that is not LL(*), eg an
+ambiguous one. Use the Earley parser (`imp/ixml/earley`) for all ixml parsing in `xmqj` and in the api (`IXML.java`, which
+now uses it only when the grammar is not LL(*)), and drop the analyze step there. `:analyze` and `:generate-parser` still
+need the analysis.
+
+```sh
+time xmqj src/main/java/org/libxmq/XMQAttr.java --ixml=library/lang/java.ixml :to-xml > /dev/null   # 11 s
+time xmq  src/main/java/org/libxmq/XMQAttr.java --ixml=library/lang/java.ixml :to-xml > /dev/null   # 0.02 s
+```
+
+The Java Earley parser first needs:
+
+- **The not operator.** `EarleyParser.removeForbiddenByNots` is not implemented, so a `!` is ignored:
+  `s = 'a', !'b', ['a'-'z'].` accepts `ab`, which `xmq` rejects.
+- **Speed.** A repetition takes more than quadratic time: `s = c*. -c = ['a'-'z'].` takes 2 s for 1000 characters and
+  12 s for 2000, and XMQAttr.java (2.4 KB) takes 29 s after the grammar is read. The time is in `EarleyParser.complete`.
+
+Then compare the trees and the error messages with `xmq` on the ixml tests (`make testcj` has only xml, html, xslt and xsd).
+When it is done the entry below about the LL(*) interpreter can be removed.
+
 ## xmqj: the LL(*) interpreter is quadratic in the length of a repetition
 
 A repetition becomes a right-recursive rule (`tail = x, tail | ()`), so every repeated item
@@ -784,6 +817,21 @@ every array (`_{_=a}` is how the json object `{"":"a"}` reads, so `["a","b","c"]
 (`_(A){_=a _{_=b _=c}}`, plain arrays stay as json). For reference, Saxon-HE serializes
 `[("a"), ("b", "c")]` as `a b c` with the xml method, `["a",("b","c")]` with the adaptive
 method and fails with SERE0023 with the json method.
+
+## A surrogate pair in a json string gives invalid UTF-8 in C
+
+`eat_json_quote` in `parts/json.c` encodes each `\uXXXX` on its own, so a pair becomes two encoded surrogates. The Java
+version gives the right character.
+
+```sh
+printf '%s' '{"a":"\ud83d\ude00"}' > x.json
+xmq x.json --json :to-xml | iconv -f utf-8 -t utf-8     # invalid, expected <_><a>😀</a></_>
+```
+
+## A json document that is a negative number is rejected
+
+`printf '%s' '-1' | xmq --json - :to-xml` gives `expected json source`, in C and Java, while `1` and `[-1]` work. The
+detection of json content does not accept a leading `-`.
 
 ## The json key _ is printed as ""
 
