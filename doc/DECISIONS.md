@@ -817,3 +817,8 @@ src/main/internal_library and not in the library index. The trace grammar and tr
 
 make man puts the output of commands-to-man.xslq between the GENERATED markers of doc/xmq.1, the rest is written by hand.
 An option can have a text child, its longer man page description. test_cli_man fails when doc/xmq.1 is stale.
+
+## D160 2026-12-27 The generators detect the characters of a repetition that can be read in a greedy loop
+
+The source grammar is not changed and not rewritten internally, so rule names, trees and error messages stay the same. A
+character is read in the loop only when the lookahead tables decide it alone, everything else goes to the ordinary code.
