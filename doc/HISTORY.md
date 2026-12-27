@@ -680,3 +680,13 @@ the command line grammar and the transform moved to src/main/internal_library (D
 
 IXMLRuntime remembers the latest pushes, the truncation and the start states in the return stack itself, instead of a
 hash lookup for each. The parser made from java.ixml is 1.5 to 1.7 times faster on five java sources, with the same trees.
+
+## 2026-12-27: no runtime prediction inside tokens in the generated parsers
+
+The lookahead analysis tries again with only the innermost return positions when it needs a too deep recursion, and hidden
+rules like idchar can be table loops. java.ixml has 61 runtime decisions instead of 94, its C parser uses 23 to 49% less cpu.
+
+## 2026-12-27: the generated parsers contain their grammar
+
+The first comment of a generated C or Java parser has the ixml grammar with its comments, and the normalized grammar with
+the rule names of the generated functions. The compile line for C names only the libraries that are still needed.

@@ -67,6 +67,18 @@ public class IXMLAnalyzerTest {
         assertEquals("a", IXMLAnalyzer.parse(g, "(())x").rootElement().firstChild().name());
         assertEquals("rejected", analyze(g, "(()x").element("test").attributeValue("status"));
     }
+    @Test public void tokensBeforeDeepRules() {
+        // What can follow a name is more than 16 calls deep, but !c ends the name after one symbol.
+        StringBuilder g = new StringBuilder("s: e0. n: ['a'-'z'], c*, !c, w. -c: ['a'-'z'; '0'-'9']. -w: (' '; '/*', ['a'-'z']*, '*/')*. ");
+        for (int i = 0; i < 20; i++) g.append("e" + i + ": e" + (i + 1) + ", ('" + (char)('A' + i) + "', w, e" + (i + 1) + ")*. ");
+        g.append("e20: n; '(', w, e0, ')', w.");
+        accepts(g.toString(), "ab1 /*x*/A(b B c)Tq");
+        rejects(g.toString(), "ab1 /*x*A(b B c)Tq");
+        XmlElement parser = analyze(g.toString(), null).element("parser");
+        for (var r : parser.elements())
+            for (var d : r.elements())
+                if (d.name().equals("decision")) assertNull(r.attributeValue("name") + " " + d, d.attributeValue("dynamic"));
+    }
     @Test public void costs() {
         // The alternative with the least cost wins an ambiguity.
         accepts("s: a; b. a: 'x'. b =< 'x'.", "x");

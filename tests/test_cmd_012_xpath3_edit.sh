@@ -56,7 +56,7 @@ check "delete3 with a parameter and the default collation" 0 '<library><book id=
 check "delete3 needs nodes" 1 'xmq: delete3 needs nodes, the result has the xs:integer 1' \
       $B :delete3 '1, //book' :to-xml
 
-check "delete3 syntax error" 1 'XPath error : XPST0003 no alternative of ws matches, found end of input
+check "delete3 syntax error" 1 'XPath error : XPST0003 no alternative of ExprSingle matches, found end of input
 //book[
        ^' \
       $B :delete3 '//book[' :to-xml

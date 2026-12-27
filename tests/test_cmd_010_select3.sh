@@ -98,7 +98,7 @@ check "param with a prefix of the root element" 0 '3' \
 check "param with an undeclared prefix" 1 'xmq: the prefix of the parameter q:v is not declared on the root element' \
       $OUTPUT/doc.xml :select3 '1' q:v:=1 :to-text
 
-check "param that is not an expression" 1 'XPath error : XPST0003 the value of the variable $v: no alternative of ws matches, found '"'"')'"'"'' \
+check "param that is not an expression" 1 'XPath error : XPST0003 the value of the variable $v: no alternative of ExprSingle matches, found '"'"')'"'"'' \
       $OUTPUT/doc.xml :select3 '$v' v:=')' :to-text
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'

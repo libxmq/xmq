@@ -30,6 +30,10 @@ import org.libxmq.imp.ixml.IXMLGrammar.Term;
  * the limit is needed (the lookahead language is not regular), or when the
  * DFA grows too large.
  *
+ * When the lookahead language is not regular, the decision is analyzed again with only
+ * the innermost return positions of each stack (buildApproximate). This settles the end of
+ * a token, eg idchar*, !idchar, where the recursion is in what can follow the token.
+ *
  * A negative lookahead !'abc' or ![set] is a zero width term. When the
  * closure passes it, the configuration gets a pending constraint (predicate,
  * offset): the next input symbols must not match the sets of the predicate.
@@ -45,6 +49,11 @@ final class IXMLLookahead {
     static final int STATE_LIMIT = 5000;
     static final long WORK_LIMIT = 150_000;
     static final long STEP_LIMIT = 3_000_000;
+    // The limits of each attempt with approximated recursion.
+    static final int[] APPROX_DEPTHS = { 1, 3 };
+    static final int APPROX_STATE_LIMIT = 200;
+    static final long APPROX_WORK_LIMIT = 30_000;
+    static final long APPROX_STEP_LIMIT = 300_000;
     private long steps; // Closure steps of the current decision attempt.
     // Runtime prediction (predictDynamic): no limits, and an ambiguity picks the
     // first of the cheapest alternatives instead of failing.
@@ -52,6 +61,9 @@ final class IXMLLookahead {
     // Runtime SLL: a conflict with an exact stack is resolved like LL would, only
     // a conflict with an UNKNOWN bottom is a failure (fall back to LL).
     private boolean sll_runtime;
+    // Static analysis with approximated recursion (buildApproximate): the number of return
+    // positions that are kept, or -1 for the exact stacks.
+    private int keep = -1;
 
     // ------------------------------------------------------------ char sets
 
@@ -258,9 +270,10 @@ final class IXMLLookahead {
         while (!todo.isEmpty()) {
             Config c = todo.pop();
             if (!seen.add(c)) continue;
-            if (++steps > STEP_LIMIT && !dynamic && !sll_runtime)
+            long step_limit = keep >= 0 ? APPROX_STEP_LIMIT : STEP_LIMIT;
+            if (++steps > step_limit && !dynamic && !sll_runtime)
                 throw new Failure("too-large", "The lookahead analysis needs too much work, more than "
-                                  + STEP_LIMIT + " steps.");
+                                  + step_limit + " steps.");
             if (isTransition(c)) { result.add(c); continue; }
             Term[] terms = alts[c.rule][c.alt];
             if (c.idx == terms.length) {
@@ -284,7 +297,8 @@ final class IXMLLookahead {
                 Stack s = c.stack;
                 if (c.idx + 1 < terms.length) {
                     s = push(c.rule, c.alt, c.idx + 1, c.stack);
-                    if (s.depth > STACK_LIMIT && !dynamic && !sll_runtime)
+                    if (keep >= 0) s = truncate(s, keep);
+                    else if (s.depth > STACK_LIMIT && !dynamic && !sll_runtime)
                         throw new Failure("non-regular", "The lookahead needs a recursion deeper than "
                                           + STACK_LIMIT + ", it is not a regular language. The recursion: "
                                           + recursion(s) + ".");
@@ -459,6 +473,41 @@ final class IXMLLookahead {
      */
     Dfa build(String rule) throws Failure {
         try {
+            return buildExact(rule);
+        } catch (Failure f) {
+            if (f.code.equals("ambiguous")) throw f;
+            Dfa dfa = buildApproximate(rule);
+            if (dfa == null) throw f;
+            return dfa;
+        }
+    }
+
+    /**
+     * Build the lookahead DFA with stacks that keep only the innermost return positions, a
+     * return beyond them continues at all call sites. The stacks are then finitely many, also
+     * for a recursive grammar, and the configurations of each alternative are a superset of the
+     * exact ones. So when the alternatives can be told apart the DFA is correct. Any conflict,
+     * also one that the costs could resolve, can come from the approximation and is a failure.
+     * Returns null if no DFA was found, the decision is then predicted at runtime.
+     */
+    private Dfa buildApproximate(String rule) {
+        try {
+            for (int depth : APPROX_DEPTHS) {
+                keep = depth;
+                try {
+                    return build(rule, Set.of(UNKNOWN));
+                } catch (Failure f) {
+                    // Try again with more return positions.
+                }
+            }
+            return null;
+        } finally {
+            keep = -1;
+        }
+    }
+
+    private Dfa buildExact(String rule) throws Failure {
+        try {
             return build(rule, Set.of(UNKNOWN));
         } catch (Failure f) {
             if (f.code.equals("too-large")) {
@@ -590,9 +639,10 @@ final class IXMLLookahead {
                     }
                     closures.put(signature, target);
                     work += target.size();
-                    if (work > WORK_LIMIT)
+                    long work_limit = keep >= 0 ? APPROX_WORK_LIMIT : WORK_LIMIT;
+                    if (work > work_limit)
                         throw new Failure("too-large", "The lookahead analysis needs too much work, more than "
-                                          + WORK_LIMIT + " configurations.");
+                                          + work_limit + " configurations.");
                 }
                 if (target == prev_target && lo == prev_hi + 1) {
                     prev_hi = hi;
@@ -604,8 +654,9 @@ final class IXMLLookahead {
                 prev_target = target; prev_state = ts; prev_lo = lo; prev_hi = hi;
             }
             if (prev_target != null) state.edges.add(new Edge(prev_lo, prev_hi, prev_state));
-            if (dfa.states.size() > STATE_LIMIT)
-                throw new Failure("too-large", "The lookahead DFA needs more than " + STATE_LIMIT + " states.");
+            int state_limit = keep >= 0 ? APPROX_STATE_LIMIT : STATE_LIMIT;
+            if (dfa.states.size() > state_limit)
+                throw new Failure("too-large", "The lookahead DFA needs more than " + state_limit + " states.");
         }
         return dfa;
     }
@@ -638,6 +689,7 @@ final class IXMLLookahead {
         for (Map.Entry<List<Object>, Map<Integer, Integer>> e : at.entrySet()) {
             Map<Integer, Integer> m = e.getValue();
             if (m.size() < 2) continue;
+            if (keep >= 0) throw new Failure("context-limit", "The alternatives meet with approximated recursion.");
             int min = Collections.min(m.values());
             List<Integer> cheapest = new ArrayList<>();
             for (Map.Entry<Integer, Integer> a : m.entrySet()) if (a.getValue() == min) cheapest.add(a.getKey());
