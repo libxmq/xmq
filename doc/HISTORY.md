@@ -700,3 +700,8 @@ nested HashMap and TreeMap. A warm parse of a Java file is 12-28% faster, the pr
 
 A repetition like `char*` where a char can also be an escape reads its plain characters in a loop, in C and Java, with the
 same trees and messages. 1 MB of json is 9 to 31% faster in C and 29 to 51% in Java, java sources 7 to 52% and 8 to 40%.
+
+## 2026-12-28: the generated helper rules are named |0, |1, ... in Java too
+
+The rules made for groups, repetitions and options were named /1, /2, ... in the Java analyzer and the generated parsers.
+Now they start with | and at 0 like in C, but the numbers can differ since the repetitions are built differently.

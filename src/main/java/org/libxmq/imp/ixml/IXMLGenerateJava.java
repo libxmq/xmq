@@ -93,7 +93,7 @@ public final class IXMLGenerateJava
 
     /**
      * The method that parses a rule: eat_ followed by the rule name, mangled like
-     * in IXMLGenerateC (a generated rule /1 gives 1, characters not allowed in
+     * in IXMLGenerateC (a generated rule |1 gives 1, characters not allowed in
      * a C identifier become _, a name already taken gets _2, _3...).
      */
     String ruleFn(String name)
@@ -108,7 +108,7 @@ public final class IXMLGenerateJava
         Set<String> taken = new HashSet<>();
         for (String name : ids.keySet())
         {
-            String base = name.startsWith("/") ? name.substring(1) : name;
+            String base = IXMLGrammar.isGenerated(name) ? name.substring(1) : name;
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < base.length(); i++)
             {

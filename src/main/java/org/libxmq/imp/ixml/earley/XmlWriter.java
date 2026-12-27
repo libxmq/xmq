@@ -203,10 +203,10 @@ public final class XmlWriter
         return isGenerated(call) || call.effectiveMark() == '@' ? null : single;
     }
 
-    /** A rule made for a group, a repetition or an option (/1) or for %error. */
+    /** A rule made for a group, a repetition or an option (|1) or for %error. */
     private static boolean isGenerated(Call call)
     {
-        return call.effectiveName().startsWith("/") || call.effectiveName().startsWith("%");
+        return IXMLGrammar.isGenerated(call.effectiveName()) || call.effectiveName().startsWith("%");
     }
 
     /** Add the element of an ambiguity or of an alternative: the rule of the call, or xmq:_ when

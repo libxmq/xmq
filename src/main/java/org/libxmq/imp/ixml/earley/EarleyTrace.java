@@ -33,8 +33,6 @@ import org.libxmq.imp.xml.XmlText;
  * none (nothing matched yet, a prediction), part (partly matched) or full
  * (complete), and n, the number of tokens. Like in C the input ends with an
  * extra token ω (end of input), so n is the input length plus one.
- *
- * The generated rules /1, /2, ... are written |1, |2, ... like in C.
  */
 public final class EarleyTrace
 {
@@ -114,7 +112,7 @@ public final class EarleyTrace
         for (Production p : grammar.productions)
         {
             XmlElement rule = child(rules, "rule");
-            rule.setAttribute("name", traceName(p.rule.name));
+            rule.setAttribute("name", p.rule.name);
             rule.setAttribute("rhs", t.symbolsText(p, 0, p.symbols.size()));
         }
         for (int k = 0; k <= chart.length(); k++)
@@ -147,7 +145,7 @@ public final class EarleyTrace
             e.setAttribute("from", Integer.toString(item.origin()));
             e.setAttribute("to", Integer.toString(k));
             e.setAttribute("state", item.isComplete() ? "complete" : item.dot() == 0 ? "predicted" : "partial");
-            e.setAttribute("rule", traceName(item.production().rule.name));
+            e.setAttribute("rule", item.production().rule.name);
             e.setAttribute("matched", symbolsText(item.production(), 0, item.dot()));
             e.setAttribute("expected", symbolsText(item.production(), item.dot(), item.production().symbols.size()));
         }
@@ -164,7 +162,7 @@ public final class EarleyTrace
         e.setAttribute("id", id.substring(2, id.indexOf(',')));
         e.setAttribute("from", Integer.toString(s.from()));
         e.setAttribute("to", Integer.toString(s.to()));
-        e.setAttribute("rule", traceName(p.rule.name));
+        e.setAttribute("rule", p.rule.name);
         e.setAttribute("rhs", symbolsText(p, 0, p.symbols.size()));
         e.setAttribute("chosen", s.chosen() ? "yes" : "no");
         if (s.chosen()) e.setAttribute("tree-parent", Integer.toString(s.tree_parent()));
@@ -224,7 +222,7 @@ public final class EarleyTrace
     /** The production as "name →  a · b c", with the dot before symbol dot, or no dot if dot is -1. */
     private String ruleText(Production p, int dot)
     {
-        StringBuilder b = new StringBuilder(traceName(p.rule.name)).append(" → ");
+        StringBuilder b = new StringBuilder(p.rule.name).append(" → ");
         List<Symbol> symbols = p.symbols;
         for (int i = 0; i < symbols.size(); i++)
         {
@@ -236,14 +234,8 @@ public final class EarleyTrace
 
     private static String symbolText(Symbol s)
     {
-        if (s instanceof Call c) return traceName(c.rule().name);
+        if (s instanceof Call c) return c.rule().name;
         if (s instanceof Chars c) return c.text();
         return Item.show(s);
-    }
-
-    /** The generated rules /1 are written |1 like in C. */
-    private static String traceName(String name)
-    {
-        return name.startsWith("/") ? "|" + name.substring(1) : name;
     }
 }

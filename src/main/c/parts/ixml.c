@@ -3039,10 +3039,10 @@ char *generate_charset_rule_name(IXMLCharset *cs, char mark)
 void make_last_term_optional(XMQParseState *state)
 {
     // Compose an anonymous rule.
-    // 'a'? is replaced with the nonterminal /17 (for example)
-    // Then /17 can be either 'a' or the empty string.
-    // /17 : 'a'.
-    // /17 : .
+    // 'a'? is replaced with the nonterminal |17 (for example)
+    // Then |17 can be either 'a' or the empty string.
+    // |17 : 'a'.
+    // |17 : .
 
     // Pop the last term.
     IXMLTerm *term = (IXMLTerm*)vector_pop_back(state->ixml_rule->rhs_terms);
@@ -3084,10 +3084,10 @@ void make_last_term_optional(XMQParseState *state)
 void make_last_term_repeat(XMQParseState *state)
 {
     // Compose an anonymous rule.
-    // 'a'+ is replaced with the nonterminal /17 (for example)
-    // Then /17 can be either 'a' or the /17, 'a'
-    // /17 = "a".
-    // /17 = /17, "a".
+    // 'a'+ is replaced with the nonterminal |17 (for example)
+    // Then |17 can be either 'a' or the |17, 'a'
+    // |17 = "a".
+    // |17 = |17, "a".
 
     // Pop the last term.
     IXMLTerm *term = (IXMLTerm*)vector_pop_back(state->ixml_rule->rhs_terms);
@@ -3100,7 +3100,7 @@ void make_last_term_repeat(XMQParseState *state)
 
     stack_push(state->ixml_rule_stack, state->ixml_rule);
 
-    // Build first alternative rule: /17 = 'a'.
+    // Build first alternative rule: |17 = 'a'.
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3111,7 +3111,7 @@ void make_last_term_repeat(XMQParseState *state)
     // 'a'
     add_yaep_term_to_rule(state, term->mark, term->t, term->nt);
 
-    // Build second alternative rule: /17 = /17, 'a'.
+    // Build second alternative rule: |17 = |17, 'a'.
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3119,7 +3119,7 @@ void make_last_term_repeat(XMQParseState *state)
     free_ixml_nonterminal(state->ixml_rule->rule_name);
     state->ixml_rule->rule_name = copy_ixml_nonterminal(nt);
 
-    // /17, 'a'
+    // |17, 'a'
     add_yaep_term_to_rule(state, '-', NULL, nt);
     add_yaep_term_to_rule(state, term->mark, term->t, term->nt);
 
@@ -3132,10 +3132,10 @@ void make_last_term_repeat(XMQParseState *state)
 void make_last_term_repeat_infix(XMQParseState *state)
 {
     // Compose an anonymous rule.
-    // 'a'++'b' is replaced with the nonterminal /17 (for example)
-    // Then /17 can be either 'a' or the /17, 'a'
-    // /17 = "a".
-    // /17 = /17, "b", "a".
+    // 'a'++'b' is replaced with the nonterminal |17 (for example)
+    // Then |17 can be either 'a' or the |17, 'a'
+    // |17 = "a".
+    // |17 = |17, "b", "a".
 
     // Pop the last two terms.
     IXMLTerm *infix = (IXMLTerm*)vector_pop_back(state->ixml_rule->rhs_terms);
@@ -3149,7 +3149,7 @@ void make_last_term_repeat_infix(XMQParseState *state)
 
     stack_push(state->ixml_rule_stack, state->ixml_rule);
 
-    // Build first alternative rule: /17 = 'a'.
+    // Build first alternative rule: |17 = 'a'.
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3160,7 +3160,7 @@ void make_last_term_repeat_infix(XMQParseState *state)
     // 'a'
     add_yaep_term_to_rule(state, term->mark, term->t, term->nt);
 
-    // Build second alternative rule: /17 = /17, 'b', 'a'.
+    // Build second alternative rule: |17 = |17, 'b', 'a'.
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3168,7 +3168,7 @@ void make_last_term_repeat_infix(XMQParseState *state)
     free_ixml_nonterminal(state->ixml_rule->rule_name);
     state->ixml_rule->rule_name = copy_ixml_nonterminal(nt);
 
-    // /17, 'b', 'a'
+    // |17, 'b', 'a'
     add_yaep_term_to_rule(state, '-', NULL, nt);
     add_yaep_term_to_rule(state, infix->mark, infix->t, infix->nt);
     add_yaep_term_to_rule(state, term->mark, term->t, term->nt);
@@ -3184,10 +3184,10 @@ void make_last_term_repeat_infix(XMQParseState *state)
 void make_last_term_repeat_zero(XMQParseState *state)
 {
     // Compose an anonymous rule.
-    // 'a'+ is replaced with the nonterminal /17 (for example)
-    // Then /17 can be either 'a' or the /17, 'a'
-    // /17 = .
-    // /17 = /17 | "a".
+    // 'a'+ is replaced with the nonterminal |17 (for example)
+    // Then |17 can be either 'a' or the |17, 'a'
+    // |17 = .
+    // |17 = |17 | "a".
 
     // Pop the last term.
     IXMLTerm *term = (IXMLTerm*)vector_pop_back(state->ixml_rule->rhs_terms);
@@ -3200,7 +3200,7 @@ void make_last_term_repeat_zero(XMQParseState *state)
 
     stack_push(state->ixml_rule_stack, state->ixml_rule);
 
-    // Build first alternative rule: /17 = .
+    // Build first alternative rule: |17 = .
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3208,7 +3208,7 @@ void make_last_term_repeat_zero(XMQParseState *state)
     free_ixml_nonterminal(state->ixml_rule->rule_name);
     state->ixml_rule->rule_name = copy_ixml_nonterminal(nt);
 
-    // Build second alternative rule: /17 = /17, 'a'.
+    // Build second alternative rule: |17 = |17, 'a'.
     state->ixml_rule = new_ixml_rule();
     state->ixml_rule->mark = '-';
     vector_push_back(state->ixml_rules, state->ixml_rule);
@@ -3216,7 +3216,7 @@ void make_last_term_repeat_zero(XMQParseState *state)
     free_ixml_nonterminal(state->ixml_rule->rule_name);
     state->ixml_rule->rule_name = copy_ixml_nonterminal(nt);
 
-    // /17, 'a'
+    // |17, 'a'
     add_yaep_term_to_rule(state, '-', NULL, nt);
     add_yaep_term_to_rule(state, term->mark, term->t, term->nt);
 

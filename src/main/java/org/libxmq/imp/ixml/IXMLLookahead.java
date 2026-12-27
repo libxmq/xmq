@@ -323,7 +323,7 @@ final class IXMLLookahead {
         List<String> l = new ArrayList<>();
         for (Stack i = s; i != null && i != UNKNOWN; i = i.next) {
             String n = names[i.rule];
-            if (n.startsWith("/")) continue;
+            if (IXMLGrammar.isGenerated(n)) continue;
             if (l.isEmpty() || !l.get(l.size() - 1).equals(n)) l.add(n);
         }
         // Show one turn of the cycle: stop when the innermost rule comes back.

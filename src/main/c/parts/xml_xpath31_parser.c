@@ -362,239 +362,239 @@ StringLiteral = -'"', (~['"'] | -'"', '"')*, -'"', !'"', ws
 
    ---------------- The normalized grammar ----------------
 
-   The rules that the parser is generated from, one line for each alternative. The rules /1 /2 ...
+   The rules that the parser is generated from, one line for each alternative. The rules |0 |1 ...
    are made from the groups and repetitions, |! is a not and |+ an insertion. A mark - or @
    is written before the name, the cost < after the arrow.
 
 XPath → -ws Expr
-Expr → -/2
--/1 → -COMMA -ExprSingle -/1
--/1 →
--/2 → -ExprSingle -/1
+Expr → -|1
+-|0 → -COMMA -ExprSingle -|0
+-|0 →
+-|1 → -ExprSingle -|0
 -ExprSingle → ForExpr
 -ExprSingle → LetExpr
 -ExprSingle → QuantifiedExpr
 -ExprSingle → IfExpr
 -ExprSingle → OrExpr
-ForExpr → -FOR -/4 -RETURN -ExprSingle
--/3 → -COMMA SimpleForBinding -/3
--/3 →
--/4 → SimpleForBinding -/3
+ForExpr → -FOR -|3 -RETURN -ExprSingle
+-|2 → -COMMA SimpleForBinding -|2
+-|2 →
+-|3 → SimpleForBinding -|2
 SimpleForBinding → -DOLLAR -EQName -IN -ExprSingle
-LetExpr → -LET -/6 -RETURN -ExprSingle
--/5 → -COMMA SimpleLetBinding -/5
--/5 →
--/6 → SimpleLetBinding -/5
+LetExpr → -LET -|5 -RETURN -ExprSingle
+-|4 → -COMMA SimpleLetBinding -|4
+-|4 →
+-|5 → SimpleLetBinding -|4
 SimpleLetBinding → -DOLLAR -EQName -ASSIGN -ExprSingle
-QuantifiedExpr → Quantifier -/8 -SATISFIES -ExprSingle
--/7 → -COMMA QuantifiedBinding -/7
--/7 →
--/8 → QuantifiedBinding -/7
-Quantifier → -/9 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/9 → -/10
--/9 → -/11
--/10 → 's' 'o' 'm' 'e'
--/11 → 'e' 'v' 'e' 'r' 'y'
+QuantifiedExpr → Quantifier -|7 -SATISFIES -ExprSingle
+-|6 → -COMMA QuantifiedBinding -|6
+-|6 →
+-|7 → QuantifiedBinding -|6
+Quantifier → -|8 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|8 → -|9
+-|8 → -|10
+-|9 → 's' 'o' 'm' 'e'
+-|10 → 'e' 'v' 'e' 'r' 'y'
 QuantifiedBinding → -DOLLAR -EQName -IN -ExprSingle
 IfExpr → -IF -LPAREN Expr -RPAREN -THEN -ExprSingle -ELSE -ExprSingle
-OrExpr → AndExpr -/13
--/12 → -OR AndExpr
--/13 → -/12 -/13
--/13 →
-AndExpr → ComparisonExpr -/15
--/14 → -AND ComparisonExpr
--/15 → -/14 -/15
--/15 →
-ComparisonExpr → StringConcatExpr -/18
--/16 → -/17 StringConcatExpr
--/17 → ValueComp
--/17 → GeneralComp
--/17 → NodeComp
--/18 → -/16
--/18 →
-StringConcatExpr → RangeExpr -/20
--/19 → -CONCAT RangeExpr
--/20 → -/19 -/20
--/20 →
-RangeExpr → AdditiveExpr -/22
--/21 → -TO AdditiveExpr
--/22 → -/21
--/22 →
-AdditiveExpr → MultiplicativeExpr -/24
--/23 → additive_op>op MultiplicativeExpr
--/24 → -/23 -/24
--/24 →
-MultiplicativeExpr → UnionExpr -/26
--/25 → multiplicative_op>op UnionExpr
--/26 → -/25 -/26
--/26 →
-UnionExpr → IntersectExceptExpr -/28
--/27 → -UNION IntersectExceptExpr
--/28 → -/27 -/28
--/28 →
-IntersectExceptExpr → InstanceofExpr -/30
--/29 → intersect_op>op InstanceofExpr
--/30 → -/29 -/30
--/30 →
-InstanceofExpr → TreatExpr -/32
--/31 → -INSTANCE -OF SequenceType
--/32 → -/31
--/32 →
-TreatExpr → CastableExpr -/34
--/33 → -TREAT -AS SequenceType
--/34 → -/33
--/34 →
-CastableExpr → CastExpr -/36
--/35 → -CASTABLE -AS SingleType
--/36 → -/35
--/36 →
-CastExpr → ArrowExpr -/38
--/37 → -CAST -AS SingleType
--/38 → -/37
--/38 →
-ArrowExpr → UnaryExpr -/40
--/39 → -ARROW ArrowFunctionSpecifier ArgumentList
--/40 → -/39 -/40
--/40 →
-UnaryExpr → -/41 SimpleMapExpr
--/41 → sign_op>op -/41
--/41 →
-SimpleMapExpr → PathExpr -/43
--/42 → -BANG PathExpr
--/43 → -/42 -/43
--/43 →
--additive_op → -/44 -ws
--/44 → '+'
--/44 → '-'
+OrExpr → AndExpr -|12
+-|11 → -OR AndExpr
+-|12 → -|11 -|12
+-|12 →
+AndExpr → ComparisonExpr -|14
+-|13 → -AND ComparisonExpr
+-|14 → -|13 -|14
+-|14 →
+ComparisonExpr → StringConcatExpr -|17
+-|15 → -|16 StringConcatExpr
+-|16 → ValueComp
+-|16 → GeneralComp
+-|16 → NodeComp
+-|17 → -|15
+-|17 →
+StringConcatExpr → RangeExpr -|19
+-|18 → -CONCAT RangeExpr
+-|19 → -|18 -|19
+-|19 →
+RangeExpr → AdditiveExpr -|21
+-|20 → -TO AdditiveExpr
+-|21 → -|20
+-|21 →
+AdditiveExpr → MultiplicativeExpr -|23
+-|22 → additive_op>op MultiplicativeExpr
+-|23 → -|22 -|23
+-|23 →
+MultiplicativeExpr → UnionExpr -|25
+-|24 → multiplicative_op>op UnionExpr
+-|25 → -|24 -|25
+-|25 →
+UnionExpr → IntersectExceptExpr -|27
+-|26 → -UNION IntersectExceptExpr
+-|27 → -|26 -|27
+-|27 →
+IntersectExceptExpr → InstanceofExpr -|29
+-|28 → intersect_op>op InstanceofExpr
+-|29 → -|28 -|29
+-|29 →
+InstanceofExpr → TreatExpr -|31
+-|30 → -INSTANCE -OF SequenceType
+-|31 → -|30
+-|31 →
+TreatExpr → CastableExpr -|33
+-|32 → -TREAT -AS SequenceType
+-|33 → -|32
+-|33 →
+CastableExpr → CastExpr -|35
+-|34 → -CASTABLE -AS SingleType
+-|35 → -|34
+-|35 →
+CastExpr → ArrowExpr -|37
+-|36 → -CAST -AS SingleType
+-|37 → -|36
+-|37 →
+ArrowExpr → UnaryExpr -|39
+-|38 → -ARROW ArrowFunctionSpecifier ArgumentList
+-|39 → -|38 -|39
+-|39 →
+UnaryExpr → -|40 SimpleMapExpr
+-|40 → sign_op>op -|40
+-|40 →
+SimpleMapExpr → PathExpr -|42
+-|41 → -BANG PathExpr
+-|42 → -|41 -|42
+-|42 →
+-additive_op → -|43 -ws
+-|43 → '+'
+-|43 → '-'
 -multiplicative_op → '*' -ws
--multiplicative_op → -/45 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/45 → -/46
--/45 → -/47
--/45 → -/48
--/46 → 'd' 'i' 'v'
--/47 → 'i' 'd' 'i' 'v'
--/48 → 'm' 'o' 'd'
--intersect_op → -/49 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/49 → -/50
--/49 → -/51
--/50 → 'i' 'n' 't' 'e' 'r' 's' 'e' 'c' 't'
--/51 → 'e' 'x' 'c' 'e' 'p' 't'
--sign_op → -/52 -ws
--/52 → '+'
--/52 → '-'
-GeneralComp → -/53 -ws
--/53 → '=' |!'>'
--/53 → -/54
--/53 → '<' |!['<'-'=']
--/53 → -/55
--/53 → '>' |!['='-'>']
--/53 → -/56
--/54 → '!' '='
--/55 → '<' '='
--/56 → '>' '='
-ValueComp → -/57 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/57 → -/58
--/57 → -/59
--/57 → -/60
--/57 → -/61
--/57 → -/62
--/57 → -/63
--/58 → 'e' 'q'
--/59 → 'n' 'e'
--/60 → 'l' 't'
--/61 → 'l' 'e'
--/62 → 'g' 't'
--/63 → 'g' 'e'
-NodeComp → -/64 -ws
--/64 → -/65 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/64 → -/66
--/64 → -/67
--/65 → 'i' 's'
--/66 → '<' '<'
--/67 → '>' '>'
-PathExpr → slash>op -/68
+-multiplicative_op → -|44 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|44 → -|45
+-|44 → -|46
+-|44 → -|47
+-|45 → 'd' 'i' 'v'
+-|46 → 'i' 'd' 'i' 'v'
+-|47 → 'm' 'o' 'd'
+-intersect_op → -|48 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|48 → -|49
+-|48 → -|50
+-|49 → 'i' 'n' 't' 'e' 'r' 's' 'e' 'c' 't'
+-|50 → 'e' 'x' 'c' 'e' 'p' 't'
+-sign_op → -|51 -ws
+-|51 → '+'
+-|51 → '-'
+GeneralComp → -|52 -ws
+-|52 → '=' |!'>'
+-|52 → -|53
+-|52 → '<' |!['<'-'=']
+-|52 → -|54
+-|52 → '>' |!['='-'>']
+-|52 → -|55
+-|53 → '!' '='
+-|54 → '<' '='
+-|55 → '>' '='
+ValueComp → -|56 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|56 → -|57
+-|56 → -|58
+-|56 → -|59
+-|56 → -|60
+-|56 → -|61
+-|56 → -|62
+-|57 → 'e' 'q'
+-|58 → 'n' 'e'
+-|59 → 'l' 't'
+-|60 → 'l' 'e'
+-|61 → 'g' 't'
+-|62 → 'g' 'e'
+NodeComp → -|63 -ws
+-|63 → -|64 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|63 → -|65
+-|63 → -|66
+-|64 → 'i' 's'
+-|65 → '<' '<'
+-|66 → '>' '>'
+PathExpr → slash>op -|67
 PathExpr → dslash>op RelativePathExpr
 PathExpr → RelativePathExpr
--/68 → RelativePathExpr
--/68 → |!['"', '$', #27-'(', '*', '.', '0'-'9', '?'-'[', '_' ...]
-RelativePathExpr → -StepExpr -/71
--/69 → -/70 -StepExpr
--/70 → slash>op
--/70 → dslash>op
--/71 → -/69 -/71
--/71 →
+-|67 → RelativePathExpr
+-|67 → |!['"', '$', #27-'(', '*', '.', '0'-'9', '?'-'[', '_' ...]
+RelativePathExpr → -StepExpr -|70
+-|68 → -|69 -StepExpr
+-|69 → slash>op
+-|69 → dslash>op
+-|70 → -|68 -|70
+-|70 →
 -slash → '/' |!'/' -ws
--dslash → -/72 -ws
--/72 → '/' '/'
+-dslash → -|71 -ws
+-|71 → '/' '/'
 -StepExpr → PostfixExpr
 -StepExpr → AxisStep
-AxisStep → -/73 -/74
--/73 → -ReverseStep
--/73 → -ForwardStep
--/74 → Predicate -/74
--/74 →
+AxisStep → -|72 -|73
+-|72 → -ReverseStep
+-|72 → -ForwardStep
+-|73 → Predicate -|73
+-|73 →
 -ForwardStep → ForwardAxis -AXIS -NodeTest
 -ForwardStep → AbbrevForwardStep
-ForwardAxis → -/75 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/75 → -/76
--/75 → -/77
--/75 → -/78
--/75 → -/79
--/75 → -/80
--/75 → -/81
--/75 → -/82
--/75 → -/83
--/76 → 'c' 'h' 'i' 'l' 'd'
--/77 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't'
--/78 → 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e'
--/79 → 's' 'e' 'l' 'f'
--/80 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
--/81 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
--/82 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g'
--/83 → 'n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e'
-AbbrevForwardStep → -/84 -NodeTest
--/84 → AbbrevAttribute
--/84 →
+ForwardAxis → -|74 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|74 → -|75
+-|74 → -|76
+-|74 → -|77
+-|74 → -|78
+-|74 → -|79
+-|74 → -|80
+-|74 → -|81
+-|74 → -|82
+-|75 → 'c' 'h' 'i' 'l' 'd'
+-|76 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't'
+-|77 → 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e'
+-|78 → 's' 'e' 'l' 'f'
+-|79 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
+-|80 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
+-|81 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g'
+-|82 → 'n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e'
+AbbrevForwardStep → -|83 -NodeTest
+-|83 → AbbrevAttribute
+-|83 →
 AbbrevAttribute → -'@' -ws
 -ReverseStep → ReverseAxis -AXIS -NodeTest
 -ReverseStep → AbbrevReverseStep
-ReverseAxis → -/85 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/85 → -/86
--/85 → -/87
--/85 → -/88
--/85 → -/89
--/85 → -/90
--/86 → 'p' 'a' 'r' 'e' 'n' 't'
--/87 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r'
--/88 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
--/89 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g'
--/90 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
-AbbrevReverseStep → -/91 -ws
--/91 → -'.' -'.'
+ReverseAxis → -|84 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|84 → -|85
+-|84 → -|86
+-|84 → -|87
+-|84 → -|88
+-|84 → -|89
+-|85 → 'p' 'a' 'r' 'e' 'n' 't'
+-|86 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r'
+-|87 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
+-|88 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g'
+-|89 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
+AbbrevReverseStep → -|90 -ws
+-|90 → -'.' -'.'
 -NodeTest → -KindTest
 -NodeTest → NameTest
 NameTest → -EQName
 NameTest → Wildcard
-Wildcard → -/92 -ws
--/92 → -'*' |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
--/92 → ncname>prefix -/93
--/92 → -/94 ncname>local
--/92 → braced_uri>uri -'*'
--/93 → -':' -'*'
--/94 → -'*' -':'
-PostfixExpr → -PrimaryExpr -/97
--/96 → Predicate
--/96 → ArgumentList
--/96 → Lookup
--/97 → -/96 -/97
--/97 →
-ArgumentList → -LPAREN -/101 -RPAREN
--/98 → -/100
--/99 → -COMMA -Argument -/99
--/99 →
--/100 → -Argument -/99
--/101 → -/98
--/101 →
+Wildcard → -|91 -ws
+-|91 → -'*' |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
+-|91 → ncname>prefix -|92
+-|91 → -|93 ncname>local
+-|91 → braced_uri>uri -'*'
+-|92 → -':' -'*'
+-|93 → -'*' -':'
+PostfixExpr → -PrimaryExpr -|96
+-|95 → Predicate
+-|95 → ArgumentList
+-|95 → Lookup
+-|96 → -|95 -|96
+-|96 →
+ArgumentList → -LPAREN -|100 -RPAREN
+-|97 → -|99
+-|98 → -COMMA -Argument -|98
+-|98 →
+-|99 → -Argument -|98
+-|100 → -|97
+-|100 →
 -Argument → -ExprSingle
 -Argument → ArgumentPlaceholder
 ArgumentPlaceholder → -'?' -ws
@@ -623,58 +623,58 @@ ArrowFunctionSpecifier → ParenthesizedExpr
 -PrimaryExpr → CurlyArrayConstructor
 -PrimaryExpr → UnaryLookup
 VarRef → -DOLLAR -EQName
-ParenthesizedExpr → -LPAREN -/102 -RPAREN
--/102 → Expr
--/102 →
+ParenthesizedExpr → -LPAREN -|101 -RPAREN
+-|101 → Expr
+-|101 →
 ContextItemExpr → -'.' |!['.', '0'-'9'] -ws
 FunctionCall → |!('a' 'r' 'r' 'a' 'y' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('c' 'o' 'm' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('d' 'o' 'c' 'u' 'm' 'e' 'n' 't' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'm' 'p' 't' 'y' '-' 's' 'e' 'q' 'u' 'e' 'n' 'c' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('f' 'u' 'n' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 'f' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 't' 'e' 'm' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('m' 'a' 'p' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('p' 'r' 'o' 'c' 'e' 's' 's' 'i' 'n' 'g' '-' 'i' 'n' 's' 't' 'r' 'u' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'e' 'x' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'y' 'p' 'e' 's' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) -EQName ArgumentList
 NamedFunctionRef → |!('a' 'r' 'r' 'a' 'y' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('c' 'o' 'm' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('d' 'o' 'c' 'u' 'm' 'e' 'n' 't' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'm' 'p' 't' 'y' '-' 's' 'e' 'q' 'u' 'e' 'n' 'c' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('f' 'u' 'n' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 'f' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 't' 'e' 'm' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('m' 'a' 'p' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('p' 'r' 'o' 'c' 'e' 's' 's' 'i' 'n' 'g' '-' 'i' 'n' 's' 't' 'r' 'u' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'e' 'x' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'y' 'p' 'e' 's' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) -EQName -'#' -ws IntegerLiteral
-InlineFunctionExpr → -FUNCTION -LPAREN -/106 -RPAREN -/108 FunctionBody
--/103 → -/105
--/104 → -COMMA Param -/104
--/104 →
--/105 → Param -/104
--/106 → -/103
--/106 →
--/107 → -AS SequenceType
--/108 → -/107
--/108 →
-Param → -DOLLAR -EQName -/109
--/109 → TypeDeclaration
--/109 →
+InlineFunctionExpr → -FUNCTION -LPAREN -|105 -RPAREN -|107 FunctionBody
+-|102 → -|104
+-|103 → -COMMA Param -|103
+-|103 →
+-|104 → Param -|103
+-|105 → -|102
+-|105 →
+-|106 → -AS SequenceType
+-|107 → -|106
+-|107 →
+Param → -DOLLAR -EQName -|108
+-|108 → TypeDeclaration
+-|108 →
 TypeDeclaration → -AS SequenceType
-FunctionBody → -LBRACE -/110 -RBRACE
--/110 → Expr
--/110 →
-MapConstructor → -MAP -LBRACE -/114 -RBRACE
--/111 → -/113
--/112 → -COMMA MapConstructorEntry -/112
--/112 →
--/113 → MapConstructorEntry -/112
--/114 → -/111
--/114 →
+FunctionBody → -LBRACE -|109 -RBRACE
+-|109 → Expr
+-|109 →
+MapConstructor → -MAP -LBRACE -|113 -RBRACE
+-|110 → -|112
+-|111 → -COMMA MapConstructorEntry -|111
+-|111 →
+-|112 → MapConstructorEntry -|111
+-|113 → -|110
+-|113 →
 MapConstructorEntry → -ExprSingle -COLON -ExprSingle
-SquareArrayConstructor → -LBRACKET -/118 -RBRACKET
--/115 → -/117
--/116 → -COMMA -ExprSingle -/116
--/116 →
--/117 → -ExprSingle -/116
--/118 → -/115
--/118 →
-CurlyArrayConstructor → -ARRAY -LBRACE -/119 -RBRACE
--/119 → Expr
--/119 →
+SquareArrayConstructor → -LBRACKET -|117 -RBRACKET
+-|114 → -|116
+-|115 → -COMMA -ExprSingle -|115
+-|115 →
+-|116 → -ExprSingle -|115
+-|117 → -|114
+-|117 →
+CurlyArrayConstructor → -ARRAY -LBRACE -|118 -RBRACE
+-|118 → Expr
+-|118 →
 UnaryLookup → -'?' -ws KeySpecifier
-SingleType → -EQName -/120
--/120 → optional>OccurrenceIndicator
--/120 → |!'?'
+SingleType → -EQName -|119
+-|119 → optional>OccurrenceIndicator
+-|119 → |!'?'
 -optional → '?' -ws
 SequenceType → EmptySequenceTest
-SequenceType → -ItemType -/121
--/121 → OccurrenceIndicator
--/121 → |!['*'-'+', '?']
-EmptySequenceTest → -/122 -ws -LPAREN -RPAREN
--/122 → -'e' -'m' -'p' -'t' -'y' -'-' -'s' -'e' -'q' -'u' -'e' -'n' -'c' -'e'
+SequenceType → -ItemType -|120
+-|120 → OccurrenceIndicator
+-|120 → |!['*'-'+', '?']
+EmptySequenceTest → -|121 -ws -LPAREN -RPAREN
+-|121 → -'e' -'m' -'p' -'t' -'y' -'-' -'s' -'e' -'q' -'u' -'e' -'n' -'c' -'e'
 OccurrenceIndicator → ['?'; '*'; '+'] -ws
 -ItemType → -KindTest
 -ItemType → AnyItemTest
@@ -686,8 +686,8 @@ OccurrenceIndicator → ['?'; '*'; '+'] -ws
 -ItemType → TypedArrayTest
 -ItemType → AtomicOrUnionType
 -ItemType → ParenthesizedItemType
-AnyItemTest → -/123 -ws -LPAREN -RPAREN
--/123 → -'i' -'t' -'e' -'m'
+AnyItemTest → -|122 -ws -LPAREN -RPAREN
+-|122 → -'i' -'t' -'e' -'m'
 AtomicOrUnionType → -EQName
 ParenthesizedItemType → -LPAREN -ItemType -RPAREN
 -KindTest → DocumentTest
@@ -700,62 +700,62 @@ ParenthesizedItemType → -LPAREN -ItemType -RPAREN
 -KindTest → TextTest
 -KindTest → NamespaceNodeTest
 -KindTest → AnyKindTest
-AnyKindTest → -/124 -ws -LPAREN -RPAREN
--/124 → -'n' -'o' -'d' -'e'
-DocumentTest → -/125 -ws -LPAREN -/127 -RPAREN
--/125 → -'d' -'o' -'c' -'u' -'m' -'e' -'n' -'t' -'-' -'n' -'o' -'d' -'e'
--/126 → ElementTest
--/126 → SchemaElementTest
--/127 → -/126
--/127 →
-TextTest → -/128 -ws -LPAREN -RPAREN
--/128 → -'t' -'e' -'x' -'t'
-CommentTest → -/129 -ws -LPAREN -RPAREN
--/129 → -'c' -'o' -'m' -'m' -'e' -'n' -'t'
-NamespaceNodeTest → -/130 -ws -LPAREN -RPAREN
--/130 → -'n' -'a' -'m' -'e' -'s' -'p' -'a' -'c' -'e' -'-' -'n' -'o' -'d' -'e'
-PITest → -/131 -ws -LPAREN -/133 -RPAREN
--/131 → -'p' -'r' -'o' -'c' -'e' -'s' -'s' -'i' -'n' -'g' -'-' -'i' -'n' -'s' -'t' -'r' -'u' -'c' -'t' -'i' -'o' -'n'
--/132 → ncname>NCName -ws
--/132 → StringLiteral
--/133 → -/132
--/133 →
-AttributeTest → -/134 -ws -LPAREN -/139 -RPAREN
--/134 → -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
--/135 → -/136 -/138
--/136 → -EQName
--/136 → star>Wildcard
--/137 → -COMMA TypeName
--/138 → -/137
--/138 →
--/139 → -/135
--/139 →
-SchemaAttributeTest → -/140 -ws -LPAREN -EQName -RPAREN
--/140 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
-ElementTest → -/141 -ws -LPAREN -/147 -RPAREN
--/141 → -'e' -'l' -'e' -'m' -'e' -'n' -'t'
--/142 → -/143 -/146
--/143 → -EQName
--/143 → star>Wildcard
--/144 → -COMMA TypeName -/145
--/145 → Nillable
--/145 →
--/146 → -/144
--/146 →
--/147 → -/142
--/147 →
+AnyKindTest → -|123 -ws -LPAREN -RPAREN
+-|123 → -'n' -'o' -'d' -'e'
+DocumentTest → -|124 -ws -LPAREN -|126 -RPAREN
+-|124 → -'d' -'o' -'c' -'u' -'m' -'e' -'n' -'t' -'-' -'n' -'o' -'d' -'e'
+-|125 → ElementTest
+-|125 → SchemaElementTest
+-|126 → -|125
+-|126 →
+TextTest → -|127 -ws -LPAREN -RPAREN
+-|127 → -'t' -'e' -'x' -'t'
+CommentTest → -|128 -ws -LPAREN -RPAREN
+-|128 → -'c' -'o' -'m' -'m' -'e' -'n' -'t'
+NamespaceNodeTest → -|129 -ws -LPAREN -RPAREN
+-|129 → -'n' -'a' -'m' -'e' -'s' -'p' -'a' -'c' -'e' -'-' -'n' -'o' -'d' -'e'
+PITest → -|130 -ws -LPAREN -|132 -RPAREN
+-|130 → -'p' -'r' -'o' -'c' -'e' -'s' -'s' -'i' -'n' -'g' -'-' -'i' -'n' -'s' -'t' -'r' -'u' -'c' -'t' -'i' -'o' -'n'
+-|131 → ncname>NCName -ws
+-|131 → StringLiteral
+-|132 → -|131
+-|132 →
+AttributeTest → -|133 -ws -LPAREN -|138 -RPAREN
+-|133 → -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
+-|134 → -|135 -|137
+-|135 → -EQName
+-|135 → star>Wildcard
+-|136 → -COMMA TypeName
+-|137 → -|136
+-|137 →
+-|138 → -|134
+-|138 →
+SchemaAttributeTest → -|139 -ws -LPAREN -EQName -RPAREN
+-|139 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
+ElementTest → -|140 -ws -LPAREN -|146 -RPAREN
+-|140 → -'e' -'l' -'e' -'m' -'e' -'n' -'t'
+-|141 → -|142 -|145
+-|142 → -EQName
+-|142 → star>Wildcard
+-|143 → -COMMA TypeName -|144
+-|144 → Nillable
+-|144 →
+-|145 → -|143
+-|145 →
+-|146 → -|141
+-|146 →
 Nillable → -'?' -ws
-SchemaElementTest → -/148 -ws -LPAREN -EQName -RPAREN
--/148 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'e' -'l' -'e' -'m' -'e' -'n' -'t'
+SchemaElementTest → -|147 -ws -LPAREN -EQName -RPAREN
+-|147 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'e' -'l' -'e' -'m' -'e' -'n' -'t'
 TypeName → -EQName
 AnyFunctionTest → -FUNCTION -LPAREN -'*' -ws -RPAREN
-TypedFunctionTest → -FUNCTION -LPAREN -/152 -RPAREN -AS SequenceType
--/149 → -/151
--/150 → -COMMA SequenceType -/150
--/150 →
--/151 → SequenceType -/150
--/152 → -/149
--/152 →
+TypedFunctionTest → -FUNCTION -LPAREN -|151 -RPAREN -AS SequenceType
+-|148 → -|150
+-|149 → -COMMA SequenceType -|149
+-|149 →
+-|150 → SequenceType -|149
+-|151 → -|148
+-|151 →
 AnyMapTest → -MAP -LPAREN -'*' -ws -RPAREN
 TypedMapTest → -MAP -LPAREN AtomicOrUnionType -COMMA SequenceType -RPAREN
 AnyArrayTest → -ARRAY -LPAREN -'*' -ws -RPAREN
@@ -764,63 +764,63 @@ TypedArrayTest → -ARRAY -LPAREN SequenceType -RPAREN
 -EQName → URIQualifiedName -ws
 QName → -ncname ':' -ncname
 QName → -ncname |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
-URIQualifiedName → -/153 -/154 '}' -ncname
--/153 → 'Q' '{'
--/154 → ~['{'; '}'] -/154
--/154 →
--braced_uri → -/155 -/156 -'}'
--/155 → -'Q' -'{'
--/156 → ~['{'; '}'] -/156
--/156 →
--ncname → |!('Q' '{') -namestart -/157 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/157 → -namechar -/157
--/157 →
+URIQualifiedName → -|152 -|153 '}' -ncname
+-|152 → 'Q' '{'
+-|153 → ~['{'; '}'] -|153
+-|153 →
+-braced_uri → -|154 -|155 -'}'
+-|154 → -'Q' -'{'
+-|155 → ~['{'; '}'] -|155
+-|155 →
+-ncname → |!('Q' '{') -namestart -|156 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|156 → -namechar -|156
+-|156 →
 -namestart → ['A'-'Z'; '_'; 'a'-'z'; 'À'-'Ö'; 'Ø'-'ö'; 'ø'-'˿'; 'Ͱ'-'ͽ'; 'Ϳ'-'῿'; '#200c'-'#200d'; '⁰'-'↏'; 'Ⰰ'-'⿯'; '、'-'퟿'; '豈'-'﷏'; 'ﷰ'-'�'; '𐀀'-'󯿽']
 -namechar → ['A'-'Z'; '_'; 'a'-'z'; 'À'-'Ö'; 'Ø'-'ö'; 'ø'-'˿'; 'Ͱ'-'ͽ'; 'Ϳ'-'῿'; '#200c'-'#200d'; '⁰'-'↏'; 'Ⰰ'-'⿯'; '、'-'퟿'; '豈'-'﷏'; 'ﷰ'-'�'; '𐀀'-'󯿽'; '-'; '.'; '0'-'9'; '·'; '̀'-'ͯ'; '‿'-'⁀']
 IntegerLiteral → -digits |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
-DecimalLiteral → -/176 |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
--/176 → '.' -digits
--/176 → -digits '.' -/177
--/177 → ['0'-'9'] -/177
--/177 →
-DoubleLiteral → -/178 ['e'; 'E'] -/182 -digits |!['.', '0'-'9'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
--/178 → '.' -digits
--/178 → -digits -/181
--/179 → '.' -/180
--/180 → ['0'-'9'] -/180
--/180 →
--/181 → -/179
--/181 →
--/182 → ['+'; '-']
--/182 →
--digits → -/184
--/183 → ['0'-'9'] -/183
--/183 →
--/184 → ['0'-'9'] -/183
-StringLiteral → -'"' -/186 -'"' |!'"' -ws
-StringLiteral → -"'" -/188 -"'" |!"'" -ws
--/185 → ~['"']
--/185 → -'"' '"'
--/186 → -/185 -/186
--/186 →
--/187 → ~["'"]
--/187 → -"'" "'"
--/188 → -/187 -/188
--/188 →
--ws → -/190 |![whitespace] |!('(' ':')
--/189 → -[#20; #9; #a; #d]
--/189 → -comment
--/190 → -/189 -/190
--/190 →
--comment → -/192 -/194 -/195
--/192 → -'(' -':'
--/193 → -~['('; ':']
--/193 → -'(' |!':'
--/193 → -':' |!')'
--/193 → -comment
--/194 → -/193 -/194
--/194 →
--/195 → -':' -')'
+DecimalLiteral → -|175 |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
+-|175 → '.' -digits
+-|175 → -digits '.' -|176
+-|176 → ['0'-'9'] -|176
+-|176 →
+DoubleLiteral → -|177 ['e'; 'E'] -|181 -digits |!['.', '0'-'9'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
+-|177 → '.' -digits
+-|177 → -digits -|180
+-|178 → '.' -|179
+-|179 → ['0'-'9'] -|179
+-|179 →
+-|180 → -|178
+-|180 →
+-|181 → ['+'; '-']
+-|181 →
+-digits → -|183
+-|182 → ['0'-'9'] -|182
+-|182 →
+-|183 → ['0'-'9'] -|182
+StringLiteral → -'"' -|185 -'"' |!'"' -ws
+StringLiteral → -"'" -|187 -"'" |!"'" -ws
+-|184 → ~['"']
+-|184 → -'"' '"'
+-|185 → -|184 -|185
+-|185 →
+-|186 → ~["'"]
+-|186 → -"'" "'"
+-|187 → -|186 -|187
+-|187 →
+-ws → -|189 |![whitespace] |!('(' ':')
+-|188 → -[#20; #9; #a; #d]
+-|188 → -comment
+-|189 → -|188 -|189
+-|189 →
+-comment → -|191 -|193 -|194
+-|191 → -'(' -':'
+-|192 → -~['('; ':']
+-|192 → -'(' |!':'
+-|192 → -':' |!')'
+-|192 → -comment
+-|193 → -|192 -|193
+-|193 →
+-|194 → -':' -')'
 -COMMA → -',' -ws
 -DOLLAR → -'$' -ws
 -LPAREN → -'(' |!':' -ws
@@ -830,59 +830,59 @@ StringLiteral → -"'" -/188 -"'" |!"'" -ws
 -LBRACE → -'{' -ws
 -RBRACE → -'}' -ws
 -COLON → -':' |![':', '='] -ws
--ASSIGN → -/196 -ws
--/196 → -':' -'='
--AXIS → -/197 -ws
--/197 → -':' -':'
--CONCAT → -/198 -ws
--/198 → -'|' -'|'
--UNION → -/199 -ws
--/199 → -'|' |!'|'
--/199 → -/200 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/200 → -'u' -'n' -'i' -'o' -'n'
+-ASSIGN → -|195 -ws
+-|195 → -':' -'='
+-AXIS → -|196 -ws
+-|196 → -':' -':'
+-CONCAT → -|197 -ws
+-|197 → -'|' -'|'
+-UNION → -|198 -ws
+-|198 → -'|' |!'|'
+-|198 → -|199 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|199 → -'u' -'n' -'i' -'o' -'n'
 -BANG → -'!' |!'=' -ws
--ARROW → -/201 -ws
--/201 → -'=' -'>'
--AND → -/202 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/202 → -'a' -'n' -'d'
--ARRAY → -/203 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/203 → -'a' -'r' -'r' -'a' -'y'
--AS → -/204 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/204 → -'a' -'s'
--CAST → -/205 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/205 → -'c' -'a' -'s' -'t'
--CASTABLE → -/206 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/206 → -'c' -'a' -'s' -'t' -'a' -'b' -'l' -'e'
--ELSE → -/207 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/207 → -'e' -'l' -'s' -'e'
--FOR → -/208 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/208 → -'f' -'o' -'r'
--FUNCTION → -/209 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/209 → -'f' -'u' -'n' -'c' -'t' -'i' -'o' -'n'
--IF → -/210 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/210 → -'i' -'f'
--IN → -/211 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/211 → -'i' -'n'
--INSTANCE → -/212 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/212 → -'i' -'n' -'s' -'t' -'a' -'n' -'c' -'e'
--LET → -/213 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/213 → -'l' -'e' -'t'
--MAP → -/214 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/214 → -'m' -'a' -'p'
--OF → -/215 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/215 → -'o' -'f'
--OR → -/216 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/216 → -'o' -'r'
--RETURN → -/217 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/217 → -'r' -'e' -'t' -'u' -'r' -'n'
--SATISFIES → -/218 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/218 → -'s' -'a' -'t' -'i' -'s' -'f' -'i' -'e' -'s'
--THEN → -/219 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/219 → -'t' -'h' -'e' -'n'
--TO → -/220 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/220 → -'t' -'o'
--TREAT → -/221 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/221 → -'t' -'r' -'e' -'a' -'t'
+-ARROW → -|200 -ws
+-|200 → -'=' -'>'
+-AND → -|201 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|201 → -'a' -'n' -'d'
+-ARRAY → -|202 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|202 → -'a' -'r' -'r' -'a' -'y'
+-AS → -|203 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|203 → -'a' -'s'
+-CAST → -|204 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|204 → -'c' -'a' -'s' -'t'
+-CASTABLE → -|205 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|205 → -'c' -'a' -'s' -'t' -'a' -'b' -'l' -'e'
+-ELSE → -|206 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|206 → -'e' -'l' -'s' -'e'
+-FOR → -|207 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|207 → -'f' -'o' -'r'
+-FUNCTION → -|208 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|208 → -'f' -'u' -'n' -'c' -'t' -'i' -'o' -'n'
+-IF → -|209 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|209 → -'i' -'f'
+-IN → -|210 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|210 → -'i' -'n'
+-INSTANCE → -|211 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|211 → -'i' -'n' -'s' -'t' -'a' -'n' -'c' -'e'
+-LET → -|212 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|212 → -'l' -'e' -'t'
+-MAP → -|213 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|213 → -'m' -'a' -'p'
+-OF → -|214 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|214 → -'o' -'f'
+-OR → -|215 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|215 → -'o' -'r'
+-RETURN → -|216 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|216 → -'r' -'e' -'t' -'u' -'r' -'n'
+-SATISFIES → -|217 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|217 → -'s' -'a' -'t' -'i' -'s' -'f' -'i' -'e' -'s'
+-THEN → -|218 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|218 → -'t' -'h' -'e' -'n'
+-TO → -|219 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|219 → -'t' -'o'
+-TREAT → -|220 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|220 → -'t' -'r' -'e' -'a' -'t'
 */
 
 #include <stdbool.h>
@@ -2743,50 +2743,50 @@ static int xp3_adaptive(xp3_Parser *p, int ri)
 
 static bool xp3_eat_XPath(xp3_Parser *p, void *elem, xp3_Buf *attr); // XPath
 static bool xp3_eat_Expr(xp3_Parser *p, void *elem, xp3_Buf *attr); // Expr
-static bool xp3_eat_2(xp3_Parser *p, void *elem, xp3_Buf *attr); // /2
-static bool xp3_eat_1(xp3_Parser *p, void *elem, xp3_Buf *attr); // /1
+static bool xp3_eat_1(xp3_Parser *p, void *elem, xp3_Buf *attr); // |1
+static bool xp3_eat_0(xp3_Parser *p, void *elem, xp3_Buf *attr); // |0
 static bool xp3_eat_ExprSingle(xp3_Parser *p, void *elem, xp3_Buf *attr); // ExprSingle
 static bool xp3_eat_OrExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // OrExpr
-static bool xp3_eat_13(xp3_Parser *p, void *elem, xp3_Buf *attr); // /13
-static bool xp3_eat_12(xp3_Parser *p, void *elem, xp3_Buf *attr); // /12
+static bool xp3_eat_12(xp3_Parser *p, void *elem, xp3_Buf *attr); // |12
+static bool xp3_eat_11(xp3_Parser *p, void *elem, xp3_Buf *attr); // |11
 static bool xp3_eat_AndExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // AndExpr
-static bool xp3_eat_15(xp3_Parser *p, void *elem, xp3_Buf *attr); // /15
-static bool xp3_eat_14(xp3_Parser *p, void *elem, xp3_Buf *attr); // /14
+static bool xp3_eat_14(xp3_Parser *p, void *elem, xp3_Buf *attr); // |14
+static bool xp3_eat_13(xp3_Parser *p, void *elem, xp3_Buf *attr); // |13
 static bool xp3_eat_ComparisonExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // ComparisonExpr
-static bool xp3_eat_18(xp3_Parser *p, void *elem, xp3_Buf *attr); // /18
-static bool xp3_eat_16(xp3_Parser *p, void *elem, xp3_Buf *attr); // /16
+static bool xp3_eat_17(xp3_Parser *p, void *elem, xp3_Buf *attr); // |17
+static bool xp3_eat_15(xp3_Parser *p, void *elem, xp3_Buf *attr); // |15
 static bool xp3_eat_StringConcatExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // StringConcatExpr
-static bool xp3_eat_20(xp3_Parser *p, void *elem, xp3_Buf *attr); // /20
-static bool xp3_eat_19(xp3_Parser *p, void *elem, xp3_Buf *attr); // /19
+static bool xp3_eat_19(xp3_Parser *p, void *elem, xp3_Buf *attr); // |19
+static bool xp3_eat_18(xp3_Parser *p, void *elem, xp3_Buf *attr); // |18
 static bool xp3_eat_RangeExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // RangeExpr
-static bool xp3_eat_22(xp3_Parser *p, void *elem, xp3_Buf *attr); // /22
-static bool xp3_eat_21(xp3_Parser *p, void *elem, xp3_Buf *attr); // /21
+static bool xp3_eat_21(xp3_Parser *p, void *elem, xp3_Buf *attr); // |21
+static bool xp3_eat_20(xp3_Parser *p, void *elem, xp3_Buf *attr); // |20
 static bool xp3_eat_AdditiveExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // AdditiveExpr
-static bool xp3_eat_24(xp3_Parser *p, void *elem, xp3_Buf *attr); // /24
-static bool xp3_eat_23(xp3_Parser *p, void *elem, xp3_Buf *attr); // /23
+static bool xp3_eat_23(xp3_Parser *p, void *elem, xp3_Buf *attr); // |23
+static bool xp3_eat_22(xp3_Parser *p, void *elem, xp3_Buf *attr); // |22
 static bool xp3_eat_MultiplicativeExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // MultiplicativeExpr
-static bool xp3_eat_26(xp3_Parser *p, void *elem, xp3_Buf *attr); // /26
-static bool xp3_eat_25(xp3_Parser *p, void *elem, xp3_Buf *attr); // /25
+static bool xp3_eat_25(xp3_Parser *p, void *elem, xp3_Buf *attr); // |25
+static bool xp3_eat_24(xp3_Parser *p, void *elem, xp3_Buf *attr); // |24
 static bool xp3_eat_UnionExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // UnionExpr
-static bool xp3_eat_28(xp3_Parser *p, void *elem, xp3_Buf *attr); // /28
-static bool xp3_eat_27(xp3_Parser *p, void *elem, xp3_Buf *attr); // /27
+static bool xp3_eat_27(xp3_Parser *p, void *elem, xp3_Buf *attr); // |27
+static bool xp3_eat_26(xp3_Parser *p, void *elem, xp3_Buf *attr); // |26
 static bool xp3_eat_IntersectExceptExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // IntersectExceptExpr
-static bool xp3_eat_30(xp3_Parser *p, void *elem, xp3_Buf *attr); // /30
-static bool xp3_eat_29(xp3_Parser *p, void *elem, xp3_Buf *attr); // /29
+static bool xp3_eat_29(xp3_Parser *p, void *elem, xp3_Buf *attr); // |29
+static bool xp3_eat_28(xp3_Parser *p, void *elem, xp3_Buf *attr); // |28
 static bool xp3_eat_InstanceofExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // InstanceofExpr
-static bool xp3_eat_32(xp3_Parser *p, void *elem, xp3_Buf *attr); // /32
-static bool xp3_eat_31(xp3_Parser *p, void *elem, xp3_Buf *attr); // /31
+static bool xp3_eat_31(xp3_Parser *p, void *elem, xp3_Buf *attr); // |31
+static bool xp3_eat_30(xp3_Parser *p, void *elem, xp3_Buf *attr); // |30
 static bool xp3_eat_SequenceType(xp3_Parser *p, void *elem, xp3_Buf *attr); // SequenceType
-static bool xp3_eat_121(xp3_Parser *p, void *elem, xp3_Buf *attr); // /121
+static bool xp3_eat_120(xp3_Parser *p, void *elem, xp3_Buf *attr); // |120
 static bool xp3_eat_OccurrenceIndicator(xp3_Parser *p, void *elem, xp3_Buf *attr); // OccurrenceIndicator
 static bool xp3_eat_ws(xp3_Parser *p, void *elem, xp3_Buf *attr); // ws
-static bool xp3_eat_190(xp3_Parser *p, void *elem, xp3_Buf *attr); // /190
-static bool xp3_eat_189(xp3_Parser *p, void *elem, xp3_Buf *attr); // /189
+static bool xp3_eat_189(xp3_Parser *p, void *elem, xp3_Buf *attr); // |189
+static bool xp3_eat_188(xp3_Parser *p, void *elem, xp3_Buf *attr); // |188
 static bool xp3_eat_comment(xp3_Parser *p, void *elem, xp3_Buf *attr); // comment
-static bool xp3_eat_195(xp3_Parser *p, void *elem, xp3_Buf *attr); // /195
-static bool xp3_eat_194(xp3_Parser *p, void *elem, xp3_Buf *attr); // /194
-static bool xp3_eat_193(xp3_Parser *p, void *elem, xp3_Buf *attr); // /193
-static bool xp3_eat_192(xp3_Parser *p, void *elem, xp3_Buf *attr); // /192
+static bool xp3_eat_194(xp3_Parser *p, void *elem, xp3_Buf *attr); // |194
+static bool xp3_eat_193(xp3_Parser *p, void *elem, xp3_Buf *attr); // |193
+static bool xp3_eat_192(xp3_Parser *p, void *elem, xp3_Buf *attr); // |192
+static bool xp3_eat_191(xp3_Parser *p, void *elem, xp3_Buf *attr); // |191
 static bool xp3_eat_ItemType(xp3_Parser *p, void *elem, xp3_Buf *attr); // ItemType
 static bool xp3_eat_ParenthesizedItemType(xp3_Parser *p, void *elem, xp3_Buf *attr); // ParenthesizedItemType
 static bool xp3_eat_RPAREN(xp3_Parser *p, void *elem, xp3_Buf *attr); // RPAREN
@@ -2795,309 +2795,309 @@ static bool xp3_eat_AtomicOrUnionType(xp3_Parser *p, void *elem, xp3_Buf *attr);
 static bool xp3_eat_EQName(xp3_Parser *p, void *elem, xp3_Buf *attr); // EQName
 static bool xp3_eat_URIQualifiedName(xp3_Parser *p, void *elem, xp3_Buf *attr); // URIQualifiedName
 static bool xp3_eat_ncname(xp3_Parser *p, void *elem, xp3_Buf *attr); // ncname
-static bool xp3_eat_157(xp3_Parser *p, void *elem, xp3_Buf *attr); // /157
+static bool xp3_eat_156(xp3_Parser *p, void *elem, xp3_Buf *attr); // |156
 static bool xp3_eat_namechar(xp3_Parser *p, void *elem, xp3_Buf *attr); // namechar
 static bool xp3_eat_namestart(xp3_Parser *p, void *elem, xp3_Buf *attr); // namestart
-static bool xp3_eat_154(xp3_Parser *p, void *elem, xp3_Buf *attr); // /154
-static bool xp3_eat_153(xp3_Parser *p, void *elem, xp3_Buf *attr); // /153
+static bool xp3_eat_153(xp3_Parser *p, void *elem, xp3_Buf *attr); // |153
+static bool xp3_eat_152(xp3_Parser *p, void *elem, xp3_Buf *attr); // |152
 static bool xp3_eat_QName(xp3_Parser *p, void *elem, xp3_Buf *attr); // QName
 static bool xp3_eat_TypedArrayTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // TypedArrayTest
 static bool xp3_eat_ARRAY(xp3_Parser *p, void *elem, xp3_Buf *attr); // ARRAY
-static bool xp3_eat_203(xp3_Parser *p, void *elem, xp3_Buf *attr); // /203
+static bool xp3_eat_202(xp3_Parser *p, void *elem, xp3_Buf *attr); // |202
 static bool xp3_eat_AnyArrayTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AnyArrayTest
 static bool xp3_eat_TypedMapTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // TypedMapTest
 static bool xp3_eat_COMMA(xp3_Parser *p, void *elem, xp3_Buf *attr); // COMMA
 static bool xp3_eat_MAP(xp3_Parser *p, void *elem, xp3_Buf *attr); // MAP
-static bool xp3_eat_214(xp3_Parser *p, void *elem, xp3_Buf *attr); // /214
+static bool xp3_eat_213(xp3_Parser *p, void *elem, xp3_Buf *attr); // |213
 static bool xp3_eat_AnyMapTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AnyMapTest
 static bool xp3_eat_TypedFunctionTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // TypedFunctionTest
 static bool xp3_eat_AS(xp3_Parser *p, void *elem, xp3_Buf *attr); // AS
-static bool xp3_eat_204(xp3_Parser *p, void *elem, xp3_Buf *attr); // /204
-static bool xp3_eat_152(xp3_Parser *p, void *elem, xp3_Buf *attr); // /152
-static bool xp3_eat_149(xp3_Parser *p, void *elem, xp3_Buf *attr); // /149
-static bool xp3_eat_151(xp3_Parser *p, void *elem, xp3_Buf *attr); // /151
-static bool xp3_eat_150(xp3_Parser *p, void *elem, xp3_Buf *attr); // /150
+static bool xp3_eat_203(xp3_Parser *p, void *elem, xp3_Buf *attr); // |203
+static bool xp3_eat_151(xp3_Parser *p, void *elem, xp3_Buf *attr); // |151
+static bool xp3_eat_148(xp3_Parser *p, void *elem, xp3_Buf *attr); // |148
+static bool xp3_eat_150(xp3_Parser *p, void *elem, xp3_Buf *attr); // |150
+static bool xp3_eat_149(xp3_Parser *p, void *elem, xp3_Buf *attr); // |149
 static bool xp3_eat_FUNCTION(xp3_Parser *p, void *elem, xp3_Buf *attr); // FUNCTION
-static bool xp3_eat_209(xp3_Parser *p, void *elem, xp3_Buf *attr); // /209
+static bool xp3_eat_208(xp3_Parser *p, void *elem, xp3_Buf *attr); // |208
 static bool xp3_eat_AnyFunctionTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AnyFunctionTest
 static bool xp3_eat_AnyItemTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AnyItemTest
-static bool xp3_eat_123(xp3_Parser *p, void *elem, xp3_Buf *attr); // /123
+static bool xp3_eat_122(xp3_Parser *p, void *elem, xp3_Buf *attr); // |122
 static bool xp3_eat_KindTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // KindTest
 static bool xp3_eat_AnyKindTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AnyKindTest
-static bool xp3_eat_124(xp3_Parser *p, void *elem, xp3_Buf *attr); // /124
+static bool xp3_eat_123(xp3_Parser *p, void *elem, xp3_Buf *attr); // |123
 static bool xp3_eat_NamespaceNodeTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // NamespaceNodeTest
-static bool xp3_eat_130(xp3_Parser *p, void *elem, xp3_Buf *attr); // /130
+static bool xp3_eat_129(xp3_Parser *p, void *elem, xp3_Buf *attr); // |129
 static bool xp3_eat_TextTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // TextTest
-static bool xp3_eat_128(xp3_Parser *p, void *elem, xp3_Buf *attr); // /128
+static bool xp3_eat_127(xp3_Parser *p, void *elem, xp3_Buf *attr); // |127
 static bool xp3_eat_CommentTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // CommentTest
-static bool xp3_eat_129(xp3_Parser *p, void *elem, xp3_Buf *attr); // /129
+static bool xp3_eat_128(xp3_Parser *p, void *elem, xp3_Buf *attr); // |128
 static bool xp3_eat_PITest(xp3_Parser *p, void *elem, xp3_Buf *attr); // PITest
-static bool xp3_eat_133(xp3_Parser *p, void *elem, xp3_Buf *attr); // /133
-static bool xp3_eat_132(xp3_Parser *p, void *elem, xp3_Buf *attr); // /132
+static bool xp3_eat_132(xp3_Parser *p, void *elem, xp3_Buf *attr); // |132
+static bool xp3_eat_131(xp3_Parser *p, void *elem, xp3_Buf *attr); // |131
 static bool xp3_eat_StringLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr); // StringLiteral
-static bool xp3_eat_188(xp3_Parser *p, void *elem, xp3_Buf *attr); // /188
-static bool xp3_eat_187(xp3_Parser *p, void *elem, xp3_Buf *attr); // /187
-static bool xp3_eat_186(xp3_Parser *p, void *elem, xp3_Buf *attr); // /186
-static bool xp3_eat_185(xp3_Parser *p, void *elem, xp3_Buf *attr); // /185
-static bool xp3_eat_131(xp3_Parser *p, void *elem, xp3_Buf *attr); // /131
+static bool xp3_eat_187(xp3_Parser *p, void *elem, xp3_Buf *attr); // |187
+static bool xp3_eat_186(xp3_Parser *p, void *elem, xp3_Buf *attr); // |186
+static bool xp3_eat_185(xp3_Parser *p, void *elem, xp3_Buf *attr); // |185
+static bool xp3_eat_184(xp3_Parser *p, void *elem, xp3_Buf *attr); // |184
+static bool xp3_eat_130(xp3_Parser *p, void *elem, xp3_Buf *attr); // |130
 static bool xp3_eat_SchemaAttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // SchemaAttributeTest
-static bool xp3_eat_140(xp3_Parser *p, void *elem, xp3_Buf *attr); // /140
+static bool xp3_eat_139(xp3_Parser *p, void *elem, xp3_Buf *attr); // |139
 static bool xp3_eat_SchemaElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // SchemaElementTest
-static bool xp3_eat_148(xp3_Parser *p, void *elem, xp3_Buf *attr); // /148
+static bool xp3_eat_147(xp3_Parser *p, void *elem, xp3_Buf *attr); // |147
 static bool xp3_eat_AttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // AttributeTest
-static bool xp3_eat_139(xp3_Parser *p, void *elem, xp3_Buf *attr); // /139
-static bool xp3_eat_135(xp3_Parser *p, void *elem, xp3_Buf *attr); // /135
-static bool xp3_eat_138(xp3_Parser *p, void *elem, xp3_Buf *attr); // /138
-static bool xp3_eat_137(xp3_Parser *p, void *elem, xp3_Buf *attr); // /137
+static bool xp3_eat_138(xp3_Parser *p, void *elem, xp3_Buf *attr); // |138
+static bool xp3_eat_134(xp3_Parser *p, void *elem, xp3_Buf *attr); // |134
+static bool xp3_eat_137(xp3_Parser *p, void *elem, xp3_Buf *attr); // |137
+static bool xp3_eat_136(xp3_Parser *p, void *elem, xp3_Buf *attr); // |136
 static bool xp3_eat_TypeName(xp3_Parser *p, void *elem, xp3_Buf *attr); // TypeName
-static bool xp3_eat_136(xp3_Parser *p, void *elem, xp3_Buf *attr); // /136
+static bool xp3_eat_135(xp3_Parser *p, void *elem, xp3_Buf *attr); // |135
 static bool xp3_eat_star(xp3_Parser *p, void *elem, xp3_Buf *attr); // star
-static bool xp3_eat_134(xp3_Parser *p, void *elem, xp3_Buf *attr); // /134
+static bool xp3_eat_133(xp3_Parser *p, void *elem, xp3_Buf *attr); // |133
 static bool xp3_eat_ElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // ElementTest
-static bool xp3_eat_147(xp3_Parser *p, void *elem, xp3_Buf *attr); // /147
-static bool xp3_eat_142(xp3_Parser *p, void *elem, xp3_Buf *attr); // /142
-static bool xp3_eat_146(xp3_Parser *p, void *elem, xp3_Buf *attr); // /146
-static bool xp3_eat_144(xp3_Parser *p, void *elem, xp3_Buf *attr); // /144
-static bool xp3_eat_145(xp3_Parser *p, void *elem, xp3_Buf *attr); // /145
+static bool xp3_eat_146(xp3_Parser *p, void *elem, xp3_Buf *attr); // |146
+static bool xp3_eat_141(xp3_Parser *p, void *elem, xp3_Buf *attr); // |141
+static bool xp3_eat_145(xp3_Parser *p, void *elem, xp3_Buf *attr); // |145
+static bool xp3_eat_143(xp3_Parser *p, void *elem, xp3_Buf *attr); // |143
+static bool xp3_eat_144(xp3_Parser *p, void *elem, xp3_Buf *attr); // |144
 static bool xp3_eat_Nillable(xp3_Parser *p, void *elem, xp3_Buf *attr); // Nillable
-static bool xp3_eat_143(xp3_Parser *p, void *elem, xp3_Buf *attr); // /143
-static bool xp3_eat_141(xp3_Parser *p, void *elem, xp3_Buf *attr); // /141
+static bool xp3_eat_142(xp3_Parser *p, void *elem, xp3_Buf *attr); // |142
+static bool xp3_eat_140(xp3_Parser *p, void *elem, xp3_Buf *attr); // |140
 static bool xp3_eat_DocumentTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // DocumentTest
-static bool xp3_eat_127(xp3_Parser *p, void *elem, xp3_Buf *attr); // /127
-static bool xp3_eat_126(xp3_Parser *p, void *elem, xp3_Buf *attr); // /126
-static bool xp3_eat_125(xp3_Parser *p, void *elem, xp3_Buf *attr); // /125
+static bool xp3_eat_126(xp3_Parser *p, void *elem, xp3_Buf *attr); // |126
+static bool xp3_eat_125(xp3_Parser *p, void *elem, xp3_Buf *attr); // |125
+static bool xp3_eat_124(xp3_Parser *p, void *elem, xp3_Buf *attr); // |124
 static bool xp3_eat_EmptySequenceTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // EmptySequenceTest
-static bool xp3_eat_122(xp3_Parser *p, void *elem, xp3_Buf *attr); // /122
+static bool xp3_eat_121(xp3_Parser *p, void *elem, xp3_Buf *attr); // |121
 static bool xp3_eat_OF(xp3_Parser *p, void *elem, xp3_Buf *attr); // OF
-static bool xp3_eat_215(xp3_Parser *p, void *elem, xp3_Buf *attr); // /215
+static bool xp3_eat_214(xp3_Parser *p, void *elem, xp3_Buf *attr); // |214
 static bool xp3_eat_INSTANCE(xp3_Parser *p, void *elem, xp3_Buf *attr); // INSTANCE
-static bool xp3_eat_212(xp3_Parser *p, void *elem, xp3_Buf *attr); // /212
+static bool xp3_eat_211(xp3_Parser *p, void *elem, xp3_Buf *attr); // |211
 static bool xp3_eat_TreatExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // TreatExpr
-static bool xp3_eat_34(xp3_Parser *p, void *elem, xp3_Buf *attr); // /34
-static bool xp3_eat_33(xp3_Parser *p, void *elem, xp3_Buf *attr); // /33
+static bool xp3_eat_33(xp3_Parser *p, void *elem, xp3_Buf *attr); // |33
+static bool xp3_eat_32(xp3_Parser *p, void *elem, xp3_Buf *attr); // |32
 static bool xp3_eat_TREAT(xp3_Parser *p, void *elem, xp3_Buf *attr); // TREAT
-static bool xp3_eat_221(xp3_Parser *p, void *elem, xp3_Buf *attr); // /221
+static bool xp3_eat_220(xp3_Parser *p, void *elem, xp3_Buf *attr); // |220
 static bool xp3_eat_CastableExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // CastableExpr
-static bool xp3_eat_36(xp3_Parser *p, void *elem, xp3_Buf *attr); // /36
-static bool xp3_eat_35(xp3_Parser *p, void *elem, xp3_Buf *attr); // /35
+static bool xp3_eat_35(xp3_Parser *p, void *elem, xp3_Buf *attr); // |35
+static bool xp3_eat_34(xp3_Parser *p, void *elem, xp3_Buf *attr); // |34
 static bool xp3_eat_SingleType(xp3_Parser *p, void *elem, xp3_Buf *attr); // SingleType
-static bool xp3_eat_120(xp3_Parser *p, void *elem, xp3_Buf *attr); // /120
+static bool xp3_eat_119(xp3_Parser *p, void *elem, xp3_Buf *attr); // |119
 static bool xp3_eat_optional(xp3_Parser *p, void *elem, xp3_Buf *attr); // optional
 static bool xp3_eat_CASTABLE(xp3_Parser *p, void *elem, xp3_Buf *attr); // CASTABLE
-static bool xp3_eat_206(xp3_Parser *p, void *elem, xp3_Buf *attr); // /206
+static bool xp3_eat_205(xp3_Parser *p, void *elem, xp3_Buf *attr); // |205
 static bool xp3_eat_CastExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // CastExpr
-static bool xp3_eat_38(xp3_Parser *p, void *elem, xp3_Buf *attr); // /38
-static bool xp3_eat_37(xp3_Parser *p, void *elem, xp3_Buf *attr); // /37
+static bool xp3_eat_37(xp3_Parser *p, void *elem, xp3_Buf *attr); // |37
+static bool xp3_eat_36(xp3_Parser *p, void *elem, xp3_Buf *attr); // |36
 static bool xp3_eat_CAST(xp3_Parser *p, void *elem, xp3_Buf *attr); // CAST
-static bool xp3_eat_205(xp3_Parser *p, void *elem, xp3_Buf *attr); // /205
+static bool xp3_eat_204(xp3_Parser *p, void *elem, xp3_Buf *attr); // |204
 static bool xp3_eat_ArrowExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // ArrowExpr
-static bool xp3_eat_40(xp3_Parser *p, void *elem, xp3_Buf *attr); // /40
-static bool xp3_eat_39(xp3_Parser *p, void *elem, xp3_Buf *attr); // /39
+static bool xp3_eat_39(xp3_Parser *p, void *elem, xp3_Buf *attr); // |39
+static bool xp3_eat_38(xp3_Parser *p, void *elem, xp3_Buf *attr); // |38
 static bool xp3_eat_ArgumentList(xp3_Parser *p, void *elem, xp3_Buf *attr); // ArgumentList
-static bool xp3_eat_101(xp3_Parser *p, void *elem, xp3_Buf *attr); // /101
-static bool xp3_eat_98(xp3_Parser *p, void *elem, xp3_Buf *attr); // /98
-static bool xp3_eat_100(xp3_Parser *p, void *elem, xp3_Buf *attr); // /100
-static bool xp3_eat_99(xp3_Parser *p, void *elem, xp3_Buf *attr); // /99
+static bool xp3_eat_100(xp3_Parser *p, void *elem, xp3_Buf *attr); // |100
+static bool xp3_eat_97(xp3_Parser *p, void *elem, xp3_Buf *attr); // |97
+static bool xp3_eat_99(xp3_Parser *p, void *elem, xp3_Buf *attr); // |99
+static bool xp3_eat_98(xp3_Parser *p, void *elem, xp3_Buf *attr); // |98
 static bool xp3_eat_Argument(xp3_Parser *p, void *elem, xp3_Buf *attr); // Argument
 static bool xp3_eat_ArgumentPlaceholder(xp3_Parser *p, void *elem, xp3_Buf *attr); // ArgumentPlaceholder
 static bool xp3_eat_ArrowFunctionSpecifier(xp3_Parser *p, void *elem, xp3_Buf *attr); // ArrowFunctionSpecifier
 static bool xp3_eat_ParenthesizedExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // ParenthesizedExpr
-static bool xp3_eat_102(xp3_Parser *p, void *elem, xp3_Buf *attr); // /102
+static bool xp3_eat_101(xp3_Parser *p, void *elem, xp3_Buf *attr); // |101
 static bool xp3_eat_VarRef(xp3_Parser *p, void *elem, xp3_Buf *attr); // VarRef
 static bool xp3_eat_DOLLAR(xp3_Parser *p, void *elem, xp3_Buf *attr); // DOLLAR
 static bool xp3_eat_ARROW(xp3_Parser *p, void *elem, xp3_Buf *attr); // ARROW
-static bool xp3_eat_201(xp3_Parser *p, void *elem, xp3_Buf *attr); // /201
+static bool xp3_eat_200(xp3_Parser *p, void *elem, xp3_Buf *attr); // |200
 static bool xp3_eat_UnaryExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // UnaryExpr
 static bool xp3_eat_SimpleMapExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // SimpleMapExpr
-static bool xp3_eat_43(xp3_Parser *p, void *elem, xp3_Buf *attr); // /43
-static bool xp3_eat_42(xp3_Parser *p, void *elem, xp3_Buf *attr); // /42
+static bool xp3_eat_42(xp3_Parser *p, void *elem, xp3_Buf *attr); // |42
+static bool xp3_eat_41(xp3_Parser *p, void *elem, xp3_Buf *attr); // |41
 static bool xp3_eat_PathExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // PathExpr
 static bool xp3_eat_RelativePathExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // RelativePathExpr
-static bool xp3_eat_71(xp3_Parser *p, void *elem, xp3_Buf *attr); // /71
-static bool xp3_eat_69(xp3_Parser *p, void *elem, xp3_Buf *attr); // /69
+static bool xp3_eat_70(xp3_Parser *p, void *elem, xp3_Buf *attr); // |70
+static bool xp3_eat_68(xp3_Parser *p, void *elem, xp3_Buf *attr); // |68
 static bool xp3_eat_StepExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // StepExpr
 static bool xp3_eat_AxisStep(xp3_Parser *p, void *elem, xp3_Buf *attr); // AxisStep
-static bool xp3_eat_74(xp3_Parser *p, void *elem, xp3_Buf *attr); // /74
+static bool xp3_eat_73(xp3_Parser *p, void *elem, xp3_Buf *attr); // |73
 static bool xp3_eat_Predicate(xp3_Parser *p, void *elem, xp3_Buf *attr); // Predicate
 static bool xp3_eat_RBRACKET(xp3_Parser *p, void *elem, xp3_Buf *attr); // RBRACKET
 static bool xp3_eat_LBRACKET(xp3_Parser *p, void *elem, xp3_Buf *attr); // LBRACKET
-static bool xp3_eat_73(xp3_Parser *p, void *elem, xp3_Buf *attr); // /73
+static bool xp3_eat_72(xp3_Parser *p, void *elem, xp3_Buf *attr); // |72
 static bool xp3_eat_ForwardStep(xp3_Parser *p, void *elem, xp3_Buf *attr); // ForwardStep
 static bool xp3_eat_AbbrevForwardStep(xp3_Parser *p, void *elem, xp3_Buf *attr); // AbbrevForwardStep
 static bool xp3_eat_NodeTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // NodeTest
 static bool xp3_eat_NameTest(xp3_Parser *p, void *elem, xp3_Buf *attr); // NameTest
 static bool xp3_eat_Wildcard(xp3_Parser *p, void *elem, xp3_Buf *attr); // Wildcard
-static bool xp3_eat_92(xp3_Parser *p, void *elem, xp3_Buf *attr); // /92
+static bool xp3_eat_91(xp3_Parser *p, void *elem, xp3_Buf *attr); // |91
 static bool xp3_eat_braced_uri(xp3_Parser *p, void *elem, xp3_Buf *attr); // braced_uri
-static bool xp3_eat_156(xp3_Parser *p, void *elem, xp3_Buf *attr); // /156
-static bool xp3_eat_155(xp3_Parser *p, void *elem, xp3_Buf *attr); // /155
-static bool xp3_eat_94(xp3_Parser *p, void *elem, xp3_Buf *attr); // /94
-static bool xp3_eat_93(xp3_Parser *p, void *elem, xp3_Buf *attr); // /93
-static bool xp3_eat_84(xp3_Parser *p, void *elem, xp3_Buf *attr); // /84
+static bool xp3_eat_155(xp3_Parser *p, void *elem, xp3_Buf *attr); // |155
+static bool xp3_eat_154(xp3_Parser *p, void *elem, xp3_Buf *attr); // |154
+static bool xp3_eat_93(xp3_Parser *p, void *elem, xp3_Buf *attr); // |93
+static bool xp3_eat_92(xp3_Parser *p, void *elem, xp3_Buf *attr); // |92
+static bool xp3_eat_83(xp3_Parser *p, void *elem, xp3_Buf *attr); // |83
 static bool xp3_eat_AbbrevAttribute(xp3_Parser *p, void *elem, xp3_Buf *attr); // AbbrevAttribute
 static bool xp3_eat_AXIS(xp3_Parser *p, void *elem, xp3_Buf *attr); // AXIS
-static bool xp3_eat_197(xp3_Parser *p, void *elem, xp3_Buf *attr); // /197
+static bool xp3_eat_196(xp3_Parser *p, void *elem, xp3_Buf *attr); // |196
 static bool xp3_eat_ForwardAxis(xp3_Parser *p, void *elem, xp3_Buf *attr); // ForwardAxis
-static bool xp3_eat_75(xp3_Parser *p, void *elem, xp3_Buf *attr); // /75
-static bool xp3_eat_83(xp3_Parser *p, void *elem, xp3_Buf *attr); // /83
-static bool xp3_eat_82(xp3_Parser *p, void *elem, xp3_Buf *attr); // /82
-static bool xp3_eat_81(xp3_Parser *p, void *elem, xp3_Buf *attr); // /81
-static bool xp3_eat_80(xp3_Parser *p, void *elem, xp3_Buf *attr); // /80
-static bool xp3_eat_79(xp3_Parser *p, void *elem, xp3_Buf *attr); // /79
-static bool xp3_eat_78(xp3_Parser *p, void *elem, xp3_Buf *attr); // /78
-static bool xp3_eat_77(xp3_Parser *p, void *elem, xp3_Buf *attr); // /77
-static bool xp3_eat_76(xp3_Parser *p, void *elem, xp3_Buf *attr); // /76
+static bool xp3_eat_74(xp3_Parser *p, void *elem, xp3_Buf *attr); // |74
+static bool xp3_eat_82(xp3_Parser *p, void *elem, xp3_Buf *attr); // |82
+static bool xp3_eat_81(xp3_Parser *p, void *elem, xp3_Buf *attr); // |81
+static bool xp3_eat_80(xp3_Parser *p, void *elem, xp3_Buf *attr); // |80
+static bool xp3_eat_79(xp3_Parser *p, void *elem, xp3_Buf *attr); // |79
+static bool xp3_eat_78(xp3_Parser *p, void *elem, xp3_Buf *attr); // |78
+static bool xp3_eat_77(xp3_Parser *p, void *elem, xp3_Buf *attr); // |77
+static bool xp3_eat_76(xp3_Parser *p, void *elem, xp3_Buf *attr); // |76
+static bool xp3_eat_75(xp3_Parser *p, void *elem, xp3_Buf *attr); // |75
 static bool xp3_eat_ReverseStep(xp3_Parser *p, void *elem, xp3_Buf *attr); // ReverseStep
 static bool xp3_eat_AbbrevReverseStep(xp3_Parser *p, void *elem, xp3_Buf *attr); // AbbrevReverseStep
-static bool xp3_eat_91(xp3_Parser *p, void *elem, xp3_Buf *attr); // /91
+static bool xp3_eat_90(xp3_Parser *p, void *elem, xp3_Buf *attr); // |90
 static bool xp3_eat_ReverseAxis(xp3_Parser *p, void *elem, xp3_Buf *attr); // ReverseAxis
-static bool xp3_eat_85(xp3_Parser *p, void *elem, xp3_Buf *attr); // /85
-static bool xp3_eat_90(xp3_Parser *p, void *elem, xp3_Buf *attr); // /90
-static bool xp3_eat_89(xp3_Parser *p, void *elem, xp3_Buf *attr); // /89
-static bool xp3_eat_88(xp3_Parser *p, void *elem, xp3_Buf *attr); // /88
-static bool xp3_eat_87(xp3_Parser *p, void *elem, xp3_Buf *attr); // /87
-static bool xp3_eat_86(xp3_Parser *p, void *elem, xp3_Buf *attr); // /86
+static bool xp3_eat_84(xp3_Parser *p, void *elem, xp3_Buf *attr); // |84
+static bool xp3_eat_89(xp3_Parser *p, void *elem, xp3_Buf *attr); // |89
+static bool xp3_eat_88(xp3_Parser *p, void *elem, xp3_Buf *attr); // |88
+static bool xp3_eat_87(xp3_Parser *p, void *elem, xp3_Buf *attr); // |87
+static bool xp3_eat_86(xp3_Parser *p, void *elem, xp3_Buf *attr); // |86
+static bool xp3_eat_85(xp3_Parser *p, void *elem, xp3_Buf *attr); // |85
 static bool xp3_eat_PostfixExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // PostfixExpr
-static bool xp3_eat_97(xp3_Parser *p, void *elem, xp3_Buf *attr); // /97
-static bool xp3_eat_96(xp3_Parser *p, void *elem, xp3_Buf *attr); // /96
+static bool xp3_eat_96(xp3_Parser *p, void *elem, xp3_Buf *attr); // |96
+static bool xp3_eat_95(xp3_Parser *p, void *elem, xp3_Buf *attr); // |95
 static bool xp3_eat_Lookup(xp3_Parser *p, void *elem, xp3_Buf *attr); // Lookup
 static bool xp3_eat_KeySpecifier(xp3_Parser *p, void *elem, xp3_Buf *attr); // KeySpecifier
 static bool xp3_eat_IntegerLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr); // IntegerLiteral
 static bool xp3_eat_digits(xp3_Parser *p, void *elem, xp3_Buf *attr); // digits
-static bool xp3_eat_184(xp3_Parser *p, void *elem, xp3_Buf *attr); // /184
-static bool xp3_eat_183(xp3_Parser *p, void *elem, xp3_Buf *attr); // /183
+static bool xp3_eat_183(xp3_Parser *p, void *elem, xp3_Buf *attr); // |183
+static bool xp3_eat_182(xp3_Parser *p, void *elem, xp3_Buf *attr); // |182
 static bool xp3_eat_PrimaryExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // PrimaryExpr
 static bool xp3_eat_UnaryLookup(xp3_Parser *p, void *elem, xp3_Buf *attr); // UnaryLookup
 static bool xp3_eat_CurlyArrayConstructor(xp3_Parser *p, void *elem, xp3_Buf *attr); // CurlyArrayConstructor
 static bool xp3_eat_RBRACE(xp3_Parser *p, void *elem, xp3_Buf *attr); // RBRACE
-static bool xp3_eat_119(xp3_Parser *p, void *elem, xp3_Buf *attr); // /119
+static bool xp3_eat_118(xp3_Parser *p, void *elem, xp3_Buf *attr); // |118
 static bool xp3_eat_LBRACE(xp3_Parser *p, void *elem, xp3_Buf *attr); // LBRACE
 static bool xp3_eat_SquareArrayConstructor(xp3_Parser *p, void *elem, xp3_Buf *attr); // SquareArrayConstructor
-static bool xp3_eat_118(xp3_Parser *p, void *elem, xp3_Buf *attr); // /118
-static bool xp3_eat_115(xp3_Parser *p, void *elem, xp3_Buf *attr); // /115
-static bool xp3_eat_117(xp3_Parser *p, void *elem, xp3_Buf *attr); // /117
-static bool xp3_eat_116(xp3_Parser *p, void *elem, xp3_Buf *attr); // /116
+static bool xp3_eat_117(xp3_Parser *p, void *elem, xp3_Buf *attr); // |117
+static bool xp3_eat_114(xp3_Parser *p, void *elem, xp3_Buf *attr); // |114
+static bool xp3_eat_116(xp3_Parser *p, void *elem, xp3_Buf *attr); // |116
+static bool xp3_eat_115(xp3_Parser *p, void *elem, xp3_Buf *attr); // |115
 static bool xp3_eat_MapConstructor(xp3_Parser *p, void *elem, xp3_Buf *attr); // MapConstructor
-static bool xp3_eat_114(xp3_Parser *p, void *elem, xp3_Buf *attr); // /114
-static bool xp3_eat_111(xp3_Parser *p, void *elem, xp3_Buf *attr); // /111
-static bool xp3_eat_113(xp3_Parser *p, void *elem, xp3_Buf *attr); // /113
-static bool xp3_eat_112(xp3_Parser *p, void *elem, xp3_Buf *attr); // /112
+static bool xp3_eat_113(xp3_Parser *p, void *elem, xp3_Buf *attr); // |113
+static bool xp3_eat_110(xp3_Parser *p, void *elem, xp3_Buf *attr); // |110
+static bool xp3_eat_112(xp3_Parser *p, void *elem, xp3_Buf *attr); // |112
+static bool xp3_eat_111(xp3_Parser *p, void *elem, xp3_Buf *attr); // |111
 static bool xp3_eat_MapConstructorEntry(xp3_Parser *p, void *elem, xp3_Buf *attr); // MapConstructorEntry
 static bool xp3_eat_COLON(xp3_Parser *p, void *elem, xp3_Buf *attr); // COLON
 static bool xp3_eat_InlineFunctionExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // InlineFunctionExpr
 static bool xp3_eat_FunctionBody(xp3_Parser *p, void *elem, xp3_Buf *attr); // FunctionBody
-static bool xp3_eat_110(xp3_Parser *p, void *elem, xp3_Buf *attr); // /110
-static bool xp3_eat_108(xp3_Parser *p, void *elem, xp3_Buf *attr); // /108
-static bool xp3_eat_107(xp3_Parser *p, void *elem, xp3_Buf *attr); // /107
-static bool xp3_eat_106(xp3_Parser *p, void *elem, xp3_Buf *attr); // /106
-static bool xp3_eat_103(xp3_Parser *p, void *elem, xp3_Buf *attr); // /103
-static bool xp3_eat_105(xp3_Parser *p, void *elem, xp3_Buf *attr); // /105
-static bool xp3_eat_104(xp3_Parser *p, void *elem, xp3_Buf *attr); // /104
+static bool xp3_eat_109(xp3_Parser *p, void *elem, xp3_Buf *attr); // |109
+static bool xp3_eat_107(xp3_Parser *p, void *elem, xp3_Buf *attr); // |107
+static bool xp3_eat_106(xp3_Parser *p, void *elem, xp3_Buf *attr); // |106
+static bool xp3_eat_105(xp3_Parser *p, void *elem, xp3_Buf *attr); // |105
+static bool xp3_eat_102(xp3_Parser *p, void *elem, xp3_Buf *attr); // |102
+static bool xp3_eat_104(xp3_Parser *p, void *elem, xp3_Buf *attr); // |104
+static bool xp3_eat_103(xp3_Parser *p, void *elem, xp3_Buf *attr); // |103
 static bool xp3_eat_Param(xp3_Parser *p, void *elem, xp3_Buf *attr); // Param
-static bool xp3_eat_109(xp3_Parser *p, void *elem, xp3_Buf *attr); // /109
+static bool xp3_eat_108(xp3_Parser *p, void *elem, xp3_Buf *attr); // |108
 static bool xp3_eat_TypeDeclaration(xp3_Parser *p, void *elem, xp3_Buf *attr); // TypeDeclaration
 static bool xp3_eat_NamedFunctionRef(xp3_Parser *p, void *elem, xp3_Buf *attr); // NamedFunctionRef
 static bool xp3_eat_FunctionCall(xp3_Parser *p, void *elem, xp3_Buf *attr); // FunctionCall
 static bool xp3_eat_ContextItemExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // ContextItemExpr
 static bool xp3_eat_DoubleLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr); // DoubleLiteral
-static bool xp3_eat_182(xp3_Parser *p, void *elem, xp3_Buf *attr); // /182
-static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr); // /178
-static bool xp3_eat_181(xp3_Parser *p, void *elem, xp3_Buf *attr); // /181
-static bool xp3_eat_179(xp3_Parser *p, void *elem, xp3_Buf *attr); // /179
-static bool xp3_eat_180(xp3_Parser *p, void *elem, xp3_Buf *attr); // /180
+static bool xp3_eat_181(xp3_Parser *p, void *elem, xp3_Buf *attr); // |181
+static bool xp3_eat_177(xp3_Parser *p, void *elem, xp3_Buf *attr); // |177
+static bool xp3_eat_180(xp3_Parser *p, void *elem, xp3_Buf *attr); // |180
+static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr); // |178
+static bool xp3_eat_179(xp3_Parser *p, void *elem, xp3_Buf *attr); // |179
 static bool xp3_eat_DecimalLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr); // DecimalLiteral
-static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr); // /176
-static bool xp3_eat_177(xp3_Parser *p, void *elem, xp3_Buf *attr); // /177
-static bool xp3_eat_70(xp3_Parser *p, void *elem, xp3_Buf *attr); // /70
+static bool xp3_eat_175(xp3_Parser *p, void *elem, xp3_Buf *attr); // |175
+static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr); // |176
+static bool xp3_eat_69(xp3_Parser *p, void *elem, xp3_Buf *attr); // |69
 static bool xp3_eat_dslash(xp3_Parser *p, void *elem, xp3_Buf *attr); // dslash
-static bool xp3_eat_72(xp3_Parser *p, void *elem, xp3_Buf *attr); // /72
+static bool xp3_eat_71(xp3_Parser *p, void *elem, xp3_Buf *attr); // |71
 static bool xp3_eat_slash(xp3_Parser *p, void *elem, xp3_Buf *attr); // slash
-static bool xp3_eat_68(xp3_Parser *p, void *elem, xp3_Buf *attr); // /68
+static bool xp3_eat_67(xp3_Parser *p, void *elem, xp3_Buf *attr); // |67
 static bool xp3_eat_BANG(xp3_Parser *p, void *elem, xp3_Buf *attr); // BANG
-static bool xp3_eat_41(xp3_Parser *p, void *elem, xp3_Buf *attr); // /41
+static bool xp3_eat_40(xp3_Parser *p, void *elem, xp3_Buf *attr); // |40
 static bool xp3_eat_sign_op(xp3_Parser *p, void *elem, xp3_Buf *attr); // sign_op
-static bool xp3_eat_52(xp3_Parser *p, void *elem, xp3_Buf *attr); // /52
+static bool xp3_eat_51(xp3_Parser *p, void *elem, xp3_Buf *attr); // |51
 static bool xp3_eat_intersect_op(xp3_Parser *p, void *elem, xp3_Buf *attr); // intersect_op
-static bool xp3_eat_49(xp3_Parser *p, void *elem, xp3_Buf *attr); // /49
-static bool xp3_eat_51(xp3_Parser *p, void *elem, xp3_Buf *attr); // /51
-static bool xp3_eat_50(xp3_Parser *p, void *elem, xp3_Buf *attr); // /50
+static bool xp3_eat_48(xp3_Parser *p, void *elem, xp3_Buf *attr); // |48
+static bool xp3_eat_50(xp3_Parser *p, void *elem, xp3_Buf *attr); // |50
+static bool xp3_eat_49(xp3_Parser *p, void *elem, xp3_Buf *attr); // |49
 static bool xp3_eat_UNION(xp3_Parser *p, void *elem, xp3_Buf *attr); // UNION
-static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr); // /199
-static bool xp3_eat_200(xp3_Parser *p, void *elem, xp3_Buf *attr); // /200
+static bool xp3_eat_198(xp3_Parser *p, void *elem, xp3_Buf *attr); // |198
+static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr); // |199
 static bool xp3_eat_multiplicative_op(xp3_Parser *p, void *elem, xp3_Buf *attr); // multiplicative_op
-static bool xp3_eat_45(xp3_Parser *p, void *elem, xp3_Buf *attr); // /45
-static bool xp3_eat_48(xp3_Parser *p, void *elem, xp3_Buf *attr); // /48
-static bool xp3_eat_47(xp3_Parser *p, void *elem, xp3_Buf *attr); // /47
-static bool xp3_eat_46(xp3_Parser *p, void *elem, xp3_Buf *attr); // /46
+static bool xp3_eat_44(xp3_Parser *p, void *elem, xp3_Buf *attr); // |44
+static bool xp3_eat_47(xp3_Parser *p, void *elem, xp3_Buf *attr); // |47
+static bool xp3_eat_46(xp3_Parser *p, void *elem, xp3_Buf *attr); // |46
+static bool xp3_eat_45(xp3_Parser *p, void *elem, xp3_Buf *attr); // |45
 static bool xp3_eat_additive_op(xp3_Parser *p, void *elem, xp3_Buf *attr); // additive_op
-static bool xp3_eat_44(xp3_Parser *p, void *elem, xp3_Buf *attr); // /44
+static bool xp3_eat_43(xp3_Parser *p, void *elem, xp3_Buf *attr); // |43
 static bool xp3_eat_TO(xp3_Parser *p, void *elem, xp3_Buf *attr); // TO
-static bool xp3_eat_220(xp3_Parser *p, void *elem, xp3_Buf *attr); // /220
+static bool xp3_eat_219(xp3_Parser *p, void *elem, xp3_Buf *attr); // |219
 static bool xp3_eat_CONCAT(xp3_Parser *p, void *elem, xp3_Buf *attr); // CONCAT
-static bool xp3_eat_198(xp3_Parser *p, void *elem, xp3_Buf *attr); // /198
-static bool xp3_eat_17(xp3_Parser *p, void *elem, xp3_Buf *attr); // /17
+static bool xp3_eat_197(xp3_Parser *p, void *elem, xp3_Buf *attr); // |197
+static bool xp3_eat_16(xp3_Parser *p, void *elem, xp3_Buf *attr); // |16
 static bool xp3_eat_NodeComp(xp3_Parser *p, void *elem, xp3_Buf *attr); // NodeComp
-static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr); // /64
-static bool xp3_eat_67(xp3_Parser *p, void *elem, xp3_Buf *attr); // /67
-static bool xp3_eat_66(xp3_Parser *p, void *elem, xp3_Buf *attr); // /66
-static bool xp3_eat_65(xp3_Parser *p, void *elem, xp3_Buf *attr); // /65
+static bool xp3_eat_63(xp3_Parser *p, void *elem, xp3_Buf *attr); // |63
+static bool xp3_eat_66(xp3_Parser *p, void *elem, xp3_Buf *attr); // |66
+static bool xp3_eat_65(xp3_Parser *p, void *elem, xp3_Buf *attr); // |65
+static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr); // |64
 static bool xp3_eat_GeneralComp(xp3_Parser *p, void *elem, xp3_Buf *attr); // GeneralComp
-static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr); // /53
-static bool xp3_eat_56(xp3_Parser *p, void *elem, xp3_Buf *attr); // /56
-static bool xp3_eat_55(xp3_Parser *p, void *elem, xp3_Buf *attr); // /55
-static bool xp3_eat_54(xp3_Parser *p, void *elem, xp3_Buf *attr); // /54
+static bool xp3_eat_52(xp3_Parser *p, void *elem, xp3_Buf *attr); // |52
+static bool xp3_eat_55(xp3_Parser *p, void *elem, xp3_Buf *attr); // |55
+static bool xp3_eat_54(xp3_Parser *p, void *elem, xp3_Buf *attr); // |54
+static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr); // |53
 static bool xp3_eat_ValueComp(xp3_Parser *p, void *elem, xp3_Buf *attr); // ValueComp
-static bool xp3_eat_57(xp3_Parser *p, void *elem, xp3_Buf *attr); // /57
-static bool xp3_eat_63(xp3_Parser *p, void *elem, xp3_Buf *attr); // /63
-static bool xp3_eat_62(xp3_Parser *p, void *elem, xp3_Buf *attr); // /62
-static bool xp3_eat_61(xp3_Parser *p, void *elem, xp3_Buf *attr); // /61
-static bool xp3_eat_60(xp3_Parser *p, void *elem, xp3_Buf *attr); // /60
-static bool xp3_eat_59(xp3_Parser *p, void *elem, xp3_Buf *attr); // /59
-static bool xp3_eat_58(xp3_Parser *p, void *elem, xp3_Buf *attr); // /58
+static bool xp3_eat_56(xp3_Parser *p, void *elem, xp3_Buf *attr); // |56
+static bool xp3_eat_62(xp3_Parser *p, void *elem, xp3_Buf *attr); // |62
+static bool xp3_eat_61(xp3_Parser *p, void *elem, xp3_Buf *attr); // |61
+static bool xp3_eat_60(xp3_Parser *p, void *elem, xp3_Buf *attr); // |60
+static bool xp3_eat_59(xp3_Parser *p, void *elem, xp3_Buf *attr); // |59
+static bool xp3_eat_58(xp3_Parser *p, void *elem, xp3_Buf *attr); // |58
+static bool xp3_eat_57(xp3_Parser *p, void *elem, xp3_Buf *attr); // |57
 static bool xp3_eat_AND(xp3_Parser *p, void *elem, xp3_Buf *attr); // AND
-static bool xp3_eat_202(xp3_Parser *p, void *elem, xp3_Buf *attr); // /202
+static bool xp3_eat_201(xp3_Parser *p, void *elem, xp3_Buf *attr); // |201
 static bool xp3_eat_OR(xp3_Parser *p, void *elem, xp3_Buf *attr); // OR
-static bool xp3_eat_216(xp3_Parser *p, void *elem, xp3_Buf *attr); // /216
+static bool xp3_eat_215(xp3_Parser *p, void *elem, xp3_Buf *attr); // |215
 static bool xp3_eat_IfExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // IfExpr
 static bool xp3_eat_ELSE(xp3_Parser *p, void *elem, xp3_Buf *attr); // ELSE
-static bool xp3_eat_207(xp3_Parser *p, void *elem, xp3_Buf *attr); // /207
+static bool xp3_eat_206(xp3_Parser *p, void *elem, xp3_Buf *attr); // |206
 static bool xp3_eat_THEN(xp3_Parser *p, void *elem, xp3_Buf *attr); // THEN
-static bool xp3_eat_219(xp3_Parser *p, void *elem, xp3_Buf *attr); // /219
+static bool xp3_eat_218(xp3_Parser *p, void *elem, xp3_Buf *attr); // |218
 static bool xp3_eat_IF(xp3_Parser *p, void *elem, xp3_Buf *attr); // IF
-static bool xp3_eat_210(xp3_Parser *p, void *elem, xp3_Buf *attr); // /210
+static bool xp3_eat_209(xp3_Parser *p, void *elem, xp3_Buf *attr); // |209
 static bool xp3_eat_QuantifiedExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // QuantifiedExpr
 static bool xp3_eat_SATISFIES(xp3_Parser *p, void *elem, xp3_Buf *attr); // SATISFIES
-static bool xp3_eat_218(xp3_Parser *p, void *elem, xp3_Buf *attr); // /218
-static bool xp3_eat_8(xp3_Parser *p, void *elem, xp3_Buf *attr); // /8
-static bool xp3_eat_7(xp3_Parser *p, void *elem, xp3_Buf *attr); // /7
+static bool xp3_eat_217(xp3_Parser *p, void *elem, xp3_Buf *attr); // |217
+static bool xp3_eat_7(xp3_Parser *p, void *elem, xp3_Buf *attr); // |7
+static bool xp3_eat_6(xp3_Parser *p, void *elem, xp3_Buf *attr); // |6
 static bool xp3_eat_QuantifiedBinding(xp3_Parser *p, void *elem, xp3_Buf *attr); // QuantifiedBinding
 static bool xp3_eat_IN(xp3_Parser *p, void *elem, xp3_Buf *attr); // IN
-static bool xp3_eat_211(xp3_Parser *p, void *elem, xp3_Buf *attr); // /211
+static bool xp3_eat_210(xp3_Parser *p, void *elem, xp3_Buf *attr); // |210
 static bool xp3_eat_Quantifier(xp3_Parser *p, void *elem, xp3_Buf *attr); // Quantifier
-static bool xp3_eat_9(xp3_Parser *p, void *elem, xp3_Buf *attr); // /9
-static bool xp3_eat_11(xp3_Parser *p, void *elem, xp3_Buf *attr); // /11
-static bool xp3_eat_10(xp3_Parser *p, void *elem, xp3_Buf *attr); // /10
+static bool xp3_eat_8(xp3_Parser *p, void *elem, xp3_Buf *attr); // |8
+static bool xp3_eat_10(xp3_Parser *p, void *elem, xp3_Buf *attr); // |10
+static bool xp3_eat_9(xp3_Parser *p, void *elem, xp3_Buf *attr); // |9
 static bool xp3_eat_LetExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // LetExpr
 static bool xp3_eat_RETURN(xp3_Parser *p, void *elem, xp3_Buf *attr); // RETURN
-static bool xp3_eat_217(xp3_Parser *p, void *elem, xp3_Buf *attr); // /217
-static bool xp3_eat_6(xp3_Parser *p, void *elem, xp3_Buf *attr); // /6
-static bool xp3_eat_5(xp3_Parser *p, void *elem, xp3_Buf *attr); // /5
+static bool xp3_eat_216(xp3_Parser *p, void *elem, xp3_Buf *attr); // |216
+static bool xp3_eat_5(xp3_Parser *p, void *elem, xp3_Buf *attr); // |5
+static bool xp3_eat_4(xp3_Parser *p, void *elem, xp3_Buf *attr); // |4
 static bool xp3_eat_SimpleLetBinding(xp3_Parser *p, void *elem, xp3_Buf *attr); // SimpleLetBinding
 static bool xp3_eat_ASSIGN(xp3_Parser *p, void *elem, xp3_Buf *attr); // ASSIGN
-static bool xp3_eat_196(xp3_Parser *p, void *elem, xp3_Buf *attr); // /196
+static bool xp3_eat_195(xp3_Parser *p, void *elem, xp3_Buf *attr); // |195
 static bool xp3_eat_LET(xp3_Parser *p, void *elem, xp3_Buf *attr); // LET
-static bool xp3_eat_213(xp3_Parser *p, void *elem, xp3_Buf *attr); // /213
+static bool xp3_eat_212(xp3_Parser *p, void *elem, xp3_Buf *attr); // |212
 static bool xp3_eat_ForExpr(xp3_Parser *p, void *elem, xp3_Buf *attr); // ForExpr
-static bool xp3_eat_4(xp3_Parser *p, void *elem, xp3_Buf *attr); // /4
-static bool xp3_eat_3(xp3_Parser *p, void *elem, xp3_Buf *attr); // /3
+static bool xp3_eat_3(xp3_Parser *p, void *elem, xp3_Buf *attr); // |3
+static bool xp3_eat_2(xp3_Parser *p, void *elem, xp3_Buf *attr); // |2
 static bool xp3_eat_SimpleForBinding(xp3_Parser *p, void *elem, xp3_Buf *attr); // SimpleForBinding
 static bool xp3_eat_FOR(xp3_Parser *p, void *elem, xp3_Buf *attr); // FOR
-static bool xp3_eat_208(xp3_Parser *p, void *elem, xp3_Buf *attr); // /208
+static bool xp3_eat_207(xp3_Parser *p, void *elem, xp3_Buf *attr); // |207
 
 static const int xp3_d3_0[] = {
     41,41,1,44,44,2,93,93,1,125,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /1, 0 based, -1 if none matches.
+// Predict the alternative of |0, 0 based, -1 if none matches.
 static int xp3_predict3(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3120,7 +3120,7 @@ static const int xp3_d6_0[] = {
     41,41,1,44,44,1,58,58,1,93,93,1,101,101,1,111,111,2,
     114,115,1,125,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /13, 0 based, -1 if none matches.
+// Predict the alternative of |12, 0 based, -1 if none matches.
 static int xp3_predict6(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3143,7 +3143,7 @@ static const int xp3_d9_0[] = {
     41,41,1,44,44,1,58,58,1,93,93,1,97,97,2,101,101,1,
     111,111,1,114,115,1,125,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /15, 0 based, -1 if none matches.
+// Predict the alternative of |14, 0 based, -1 if none matches.
 static int xp3_predict9(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3170,7 +3170,7 @@ static const int xp3_d12_0[] = {
 static const int xp3_d12_3[] = {
     108,108,2,113,113,1,
 };
-// Predict the alternative of /18, 0 based, -1 if none matches.
+// Predict the alternative of |17, 0 based, -1 if none matches.
 static int xp3_predict12(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3195,7 +3195,7 @@ static const int xp3_d15_0[] = {
     97,97,1,101,101,1,103,103,1,105,105,1,108,108,1,110,111,1,
     114,115,1,124,124,2,125,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /20, 0 based, -1 if none matches.
+// Predict the alternative of |19, 0 based, -1 if none matches.
 static int xp3_predict15(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3219,7 +3219,7 @@ static const int xp3_d18_0[] = {
     97,97,1,101,101,1,103,103,1,105,105,1,108,108,1,110,111,1,
     114,115,1,116,116,2,124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /22, 0 based, -1 if none matches.
+// Predict the alternative of |21, 0 based, -1 if none matches.
 static int xp3_predict18(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3243,7 +3243,7 @@ static const int xp3_d21_0[] = {
     60,62,1,93,93,1,97,97,1,101,101,1,103,103,1,105,105,1,
     108,108,1,110,111,1,114,116,1,124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /24, 0 based, -1 if none matches.
+// Predict the alternative of |23, 0 based, -1 if none matches.
 static int xp3_predict21(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3270,7 +3270,7 @@ static const int xp3_d24_0[] = {
 static const int xp3_d24_3[] = {
     100,100,2,115,115,1,
 };
-// Predict the alternative of /26, 0 based, -1 if none matches.
+// Predict the alternative of |25, 0 based, -1 if none matches.
 static int xp3_predict24(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3301,7 +3301,7 @@ static const int xp3_d27_3[] = {
     192,214,2,216,246,2,248,767,2,880,893,2,895,8191,2,8204,8205,2,
     8304,8591,2,11264,12271,2,12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /28, 0 based, -1 if none matches.
+// Predict the alternative of |27, 0 based, -1 if none matches.
 static int xp3_predict27(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3332,7 +3332,7 @@ static const int xp3_d30_2[] = {
 static const int xp3_d30_3[] = {
     100,100,1,110,110,4,115,115,1,
 };
-// Predict the alternative of /30, 0 based, -1 if none matches.
+// Predict the alternative of |29, 0 based, -1 if none matches.
 static int xp3_predict30(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3364,7 +3364,7 @@ static const int xp3_d33_2[] = {
 static const int xp3_d33_3[] = {
     115,115,4,116,116,1,
 };
-// Predict the alternative of /32, 0 based, -1 if none matches.
+// Predict the alternative of |31, 0 based, -1 if none matches.
 static int xp3_predict33(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3390,7 +3390,7 @@ static const int xp3_d36_0[] = {
     63,63,2,93,93,1,97,97,1,100,101,1,103,103,1,105,105,1,
     108,111,1,114,117,1,123,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /121, 0 based, -1 if none matches.
+// Predict the alternative of |120, 0 based, -1 if none matches.
 static int xp3_predict36(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3421,7 +3421,7 @@ static const int xp3_d39_3[] = {
     880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,12289,55295,2,
     63744,64975,2,65008,65533,2,65536,983037,2,1114112,1114112,2,
 };
-// Predict the alternative of /190, 0 based, -1 if none matches.
+// Predict the alternative of |189, 0 based, -1 if none matches.
 static int xp3_predict39(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3444,7 +3444,7 @@ static int xp3_predict39(xp3_Parser *p)
 static const int xp3_d40_0[] = {
     9,10,1,13,13,1,32,32,1,40,40,2,
 };
-// Predict the alternative of /189, 0 based, -1 if none matches.
+// Predict the alternative of |188, 0 based, -1 if none matches.
 static int xp3_predict40(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3469,7 +3469,7 @@ static const int xp3_d43_0[] = {
 static const int xp3_d43_2[] = {
     0,40,1,41,41,3,42,55295,1,57344,1114111,1,
 };
-// Predict the alternative of /194, 0 based, -1 if none matches.
+// Predict the alternative of |193, 0 based, -1 if none matches.
 static int xp3_predict43(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3495,7 +3495,7 @@ static const int xp3_d44_0[] = {
 static const int xp3_d44_2[] = {
     0,57,4,58,58,5,59,55295,4,57344,1114111,4,
 };
-// Predict the alternative of /193, 0 based, -1 if none matches.
+// Predict the alternative of |192, 0 based, -1 if none matches.
 static int xp3_predict44(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3555,7 +3555,7 @@ static const int xp3_d54_0[] = {
     248,893,2,895,8191,2,8204,8205,2,8255,8256,2,8304,8591,2,11264,12271,2,
     12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,1114112,1114112,1,
 };
-// Predict the alternative of /157, 0 based, -1 if none matches.
+// Predict the alternative of |156, 0 based, -1 if none matches.
 static int xp3_predict54(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3577,7 +3577,7 @@ static int xp3_predict54(xp3_Parser *p)
 static const int xp3_d57_0[] = {
     0,122,1,124,124,1,125,125,2,126,55295,1,57344,1114111,1,
 };
-// Predict the alternative of /154, 0 based, -1 if none matches.
+// Predict the alternative of |153, 0 based, -1 if none matches.
 static int xp3_predict57(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3659,7 +3659,7 @@ static const int xp3_d72_0[] = {
     216,246,1,248,767,1,880,893,1,895,8191,1,8204,8205,1,8304,8591,1,
     11264,12271,1,12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /152, 0 based, -1 if none matches.
+// Predict the alternative of |151, 0 based, -1 if none matches.
 static int xp3_predict72(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3681,7 +3681,7 @@ static int xp3_predict72(xp3_Parser *p)
 static const int xp3_d75_0[] = {
     41,41,1,44,44,2,
 };
-// Predict the alternative of /150, 0 based, -1 if none matches.
+// Predict the alternative of |149, 0 based, -1 if none matches.
 static int xp3_predict75(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3768,7 +3768,7 @@ static const int xp3_d91_0[] = {
     192,214,1,216,246,1,248,767,1,880,893,1,895,8191,1,8204,8205,1,
     8304,8591,1,11264,12271,1,12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /133, 0 based, -1 if none matches.
+// Predict the alternative of |132, 0 based, -1 if none matches.
 static int xp3_predict91(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3792,7 +3792,7 @@ static const int xp3_d92_0[] = {
     216,246,2,248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,
     11264,12271,2,12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /132, 0 based, -1 if none matches.
+// Predict the alternative of |131, 0 based, -1 if none matches.
 static int xp3_predict92(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3842,7 +3842,7 @@ static const int xp3_d94_2[] = {
     880,893,3,895,8191,3,8204,8205,3,8304,8591,3,11264,12271,3,12289,55295,3,
     63744,64975,3,65008,65533,3,65536,983037,3,1114112,1114112,3,
 };
-// Predict the alternative of /188, 0 based, -1 if none matches.
+// Predict the alternative of |187, 0 based, -1 if none matches.
 static int xp3_predict94(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3865,7 +3865,7 @@ static int xp3_predict94(xp3_Parser *p)
 static const int xp3_d95_0[] = {
     0,38,1,39,39,2,40,55295,1,57344,1114111,1,
 };
-// Predict the alternative of /187, 0 based, -1 if none matches.
+// Predict the alternative of |186, 0 based, -1 if none matches.
 static int xp3_predict95(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3893,7 +3893,7 @@ static const int xp3_d96_2[] = {
     248,767,3,880,893,3,895,8191,3,8204,8205,3,8304,8591,3,11264,12271,3,
     12289,55295,3,63744,64975,3,65008,65533,3,65536,983037,3,1114112,1114112,3,
 };
-// Predict the alternative of /186, 0 based, -1 if none matches.
+// Predict the alternative of |185, 0 based, -1 if none matches.
 static int xp3_predict96(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3916,7 +3916,7 @@ static int xp3_predict96(xp3_Parser *p)
 static const int xp3_d97_0[] = {
     0,33,1,34,34,2,35,55295,1,57344,1114111,1,
 };
-// Predict the alternative of /185, 0 based, -1 if none matches.
+// Predict the alternative of |184, 0 based, -1 if none matches.
 static int xp3_predict97(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3940,7 +3940,7 @@ static const int xp3_d104_0[] = {
     216,246,2,248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,
     11264,12271,2,12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /139, 0 based, -1 if none matches.
+// Predict the alternative of |138, 0 based, -1 if none matches.
 static int xp3_predict104(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3962,7 +3962,7 @@ static int xp3_predict104(xp3_Parser *p)
 static const int xp3_d106_0[] = {
     41,41,1,44,44,2,
 };
-// Predict the alternative of /138, 0 based, -1 if none matches.
+// Predict the alternative of |137, 0 based, -1 if none matches.
 static int xp3_predict106(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -3986,7 +3986,7 @@ static const int xp3_d109_0[] = {
     248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,
     12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /136, 0 based, -1 if none matches.
+// Predict the alternative of |135, 0 based, -1 if none matches.
 static int xp3_predict109(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4010,7 +4010,7 @@ static const int xp3_d113_0[] = {
     216,246,2,248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,
     11264,12271,2,12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /147, 0 based, -1 if none matches.
+// Predict the alternative of |146, 0 based, -1 if none matches.
 static int xp3_predict113(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4032,7 +4032,7 @@ static int xp3_predict113(xp3_Parser *p)
 static const int xp3_d115_0[] = {
     41,41,1,44,44,2,
 };
-// Predict the alternative of /146, 0 based, -1 if none matches.
+// Predict the alternative of |145, 0 based, -1 if none matches.
 static int xp3_predict115(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4054,7 +4054,7 @@ static int xp3_predict115(xp3_Parser *p)
 static const int xp3_d117_0[] = {
     41,41,1,63,63,2,
 };
-// Predict the alternative of /145, 0 based, -1 if none matches.
+// Predict the alternative of |144, 0 based, -1 if none matches.
 static int xp3_predict117(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4078,7 +4078,7 @@ static const int xp3_d119_0[] = {
     248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,
     12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,
 };
-// Predict the alternative of /143, 0 based, -1 if none matches.
+// Predict the alternative of |142, 0 based, -1 if none matches.
 static int xp3_predict119(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4100,7 +4100,7 @@ static int xp3_predict119(xp3_Parser *p)
 static const int xp3_d122_0[] = {
     41,41,1,101,101,2,115,115,2,
 };
-// Predict the alternative of /127, 0 based, -1 if none matches.
+// Predict the alternative of |126, 0 based, -1 if none matches.
 static int xp3_predict122(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4122,7 +4122,7 @@ static int xp3_predict122(xp3_Parser *p)
 static const int xp3_d123_0[] = {
     101,101,1,115,115,2,
 };
-// Predict the alternative of /126, 0 based, -1 if none matches.
+// Predict the alternative of |125, 0 based, -1 if none matches.
 static int xp3_predict123(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4149,7 +4149,7 @@ static const int xp3_d132_0[] = {
 static const int xp3_d132_2[] = {
     111,111,1,114,114,3,
 };
-// Predict the alternative of /34, 0 based, -1 if none matches.
+// Predict the alternative of |33, 0 based, -1 if none matches.
 static int xp3_predict132(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4174,7 +4174,7 @@ static const int xp3_d137_0[] = {
     99,99,2,100,101,1,103,103,1,105,105,1,108,111,1,114,117,1,
     124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /36, 0 based, -1 if none matches.
+// Predict the alternative of |35, 0 based, -1 if none matches.
 static int xp3_predict137(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4198,7 +4198,7 @@ static const int xp3_d140_0[] = {
     97,97,1,99,101,1,103,103,1,105,105,1,108,111,1,114,117,1,
     124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /120, 0 based, -1 if none matches.
+// Predict the alternative of |119, 0 based, -1 if none matches.
 static int xp3_predict140(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4237,7 +4237,7 @@ static const int xp3_d145_5[] = {
     216,246,7,248,893,7,895,8191,7,8204,8205,7,8255,8256,7,8304,8591,7,
     11264,12271,7,12289,55295,7,63744,64975,7,65008,65533,7,65536,983037,7,
 };
-// Predict the alternative of /38, 0 based, -1 if none matches.
+// Predict the alternative of |37, 0 based, -1 if none matches.
 static int xp3_predict145(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4272,7 +4272,7 @@ static const int xp3_d150_2[] = {
     248,767,1,880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,
     12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,1114112,1114112,1,
 };
-// Predict the alternative of /40, 0 based, -1 if none matches.
+// Predict the alternative of |39, 0 based, -1 if none matches.
 static int xp3_predict150(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4298,7 +4298,7 @@ static const int xp3_d153_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /101, 0 based, -1 if none matches.
+// Predict the alternative of |100, 0 based, -1 if none matches.
 static int xp3_predict153(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4320,7 +4320,7 @@ static int xp3_predict153(xp3_Parser *p)
 static const int xp3_d156_0[] = {
     41,41,1,44,44,2,
 };
-// Predict the alternative of /99, 0 based, -1 if none matches.
+// Predict the alternative of |98, 0 based, -1 if none matches.
 static int xp3_predict156(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4370,7 +4370,7 @@ static const int xp3_d161_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /102, 0 based, -1 if none matches.
+// Predict the alternative of |101, 0 based, -1 if none matches.
 static int xp3_predict161(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4400,7 +4400,7 @@ static const int xp3_d168_1[] = {
     192,214,3,216,246,3,248,767,3,880,893,3,895,8191,3,8204,8205,3,
     8304,8591,3,11264,12271,3,12289,55295,3,63744,64975,3,65008,65533,3,65536,983037,3,
 };
-// Predict the alternative of /43, 0 based, -1 if none matches.
+// Predict the alternative of |42, 0 based, -1 if none matches.
 static int xp3_predict168(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4459,7 +4459,7 @@ static const int xp3_d172_0[] = {
     97,97,1,99,101,1,103,103,1,105,105,1,108,111,1,114,117,1,
     124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /71, 0 based, -1 if none matches.
+// Predict the alternative of |70, 0 based, -1 if none matches.
 static int xp3_predict172(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4483,7 +4483,7 @@ static const int xp3_d176_0[] = {
     93,93,1,97,97,1,99,101,1,103,103,1,105,105,1,108,111,1,
     114,117,1,124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /74, 0 based, -1 if none matches.
+// Predict the alternative of |73, 0 based, -1 if none matches.
 static int xp3_predict176(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4526,7 +4526,7 @@ static const int xp3_d186_5[] = {
     8204,8205,8,8304,8591,8,11264,12271,8,12289,55295,8,63744,64975,8,65008,65533,8,
     65536,983037,8,1114112,1114112,4,
 };
-// Predict the alternative of /92, 0 based, -1 if none matches.
+// Predict the alternative of |91, 0 based, -1 if none matches.
 static int xp3_predict186(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4554,7 +4554,7 @@ static int xp3_predict186(xp3_Parser *p)
 static const int xp3_d188_0[] = {
     0,122,1,124,124,1,125,125,2,126,55295,1,57344,1114111,1,
 };
-// Predict the alternative of /156, 0 based, -1 if none matches.
+// Predict the alternative of |155, 0 based, -1 if none matches.
 static int xp3_predict188(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4578,7 +4578,7 @@ static const int xp3_d192_0[] = {
     216,246,1,248,767,1,880,893,1,895,8191,1,8204,8205,1,8304,8591,1,
     11264,12271,1,12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /84, 0 based, -1 if none matches.
+// Predict the alternative of |83, 0 based, -1 if none matches.
 static int xp3_predict192(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4673,7 +4673,7 @@ static const int xp3_d197_23[] = {
     768,879,26,880,893,26,895,8191,26,8204,8205,26,8255,8256,26,8304,8591,26,
     11264,12271,26,12289,55295,26,63744,64975,26,65008,65533,26,65536,983037,26,1114112,1114112,27,
 };
-// Predict the alternative of /75, 0 based, -1 if none matches.
+// Predict the alternative of |74, 0 based, -1 if none matches.
 static int xp3_predict197(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4810,7 +4810,7 @@ static const int xp3_d210_21[] = {
     768,879,20,880,893,20,895,8191,20,8204,8205,20,8255,8256,20,8304,8591,20,
     11264,12271,20,12289,55295,20,63744,64975,20,65008,65533,20,65536,983037,20,1114112,1114112,22,
 };
-// Predict the alternative of /85, 0 based, -1 if none matches.
+// Predict the alternative of |84, 0 based, -1 if none matches.
 static int xp3_predict210(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4855,7 +4855,7 @@ static const int xp3_d217_0[] = {
     63,63,2,91,91,2,93,93,1,97,97,1,99,101,1,103,103,1,
     105,105,1,108,111,1,114,117,1,124,125,1,1114112,1114112,1,
 };
-// Predict the alternative of /97, 0 based, -1 if none matches.
+// Predict the alternative of |96, 0 based, -1 if none matches.
 static int xp3_predict217(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4877,7 +4877,7 @@ static int xp3_predict217(xp3_Parser *p)
 static const int xp3_d218_0[] = {
     40,40,1,63,63,2,91,91,3,
 };
-// Predict the alternative of /96, 0 based, -1 if none matches.
+// Predict the alternative of |95, 0 based, -1 if none matches.
 static int xp3_predict218(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4934,7 +4934,7 @@ static const int xp3_d224_0[] = {
     8204,8205,3,8304,8591,3,11264,12271,3,12289,55295,3,63744,64975,3,65008,65533,3,
     65536,983037,3,1114112,1114112,1,
 };
-// Predict the alternative of /183, 0 based, -1 if none matches.
+// Predict the alternative of |182, 0 based, -1 if none matches.
 static int xp3_predict224(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4960,7 +4960,7 @@ static const int xp3_d229_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /119, 0 based, -1 if none matches.
+// Predict the alternative of |118, 0 based, -1 if none matches.
 static int xp3_predict229(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -4985,7 +4985,7 @@ static const int xp3_d232_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /118, 0 based, -1 if none matches.
+// Predict the alternative of |117, 0 based, -1 if none matches.
 static int xp3_predict232(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5007,7 +5007,7 @@ static int xp3_predict232(xp3_Parser *p)
 static const int xp3_d235_0[] = {
     44,44,1,93,93,2,
 };
-// Predict the alternative of /116, 0 based, -1 if none matches.
+// Predict the alternative of |115, 0 based, -1 if none matches.
 static int xp3_predict235(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5032,7 +5032,7 @@ static const int xp3_d237_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /114, 0 based, -1 if none matches.
+// Predict the alternative of |113, 0 based, -1 if none matches.
 static int xp3_predict237(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5054,7 +5054,7 @@ static int xp3_predict237(xp3_Parser *p)
 static const int xp3_d240_0[] = {
     44,44,1,125,125,2,
 };
-// Predict the alternative of /112, 0 based, -1 if none matches.
+// Predict the alternative of |111, 0 based, -1 if none matches.
 static int xp3_predict240(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5079,7 +5079,7 @@ static const int xp3_d245_0[] = {
     880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,12289,55295,1,
     63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /110, 0 based, -1 if none matches.
+// Predict the alternative of |109, 0 based, -1 if none matches.
 static int xp3_predict245(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5101,7 +5101,7 @@ static int xp3_predict245(xp3_Parser *p)
 static const int xp3_d246_0[] = {
     97,97,1,123,123,2,
 };
-// Predict the alternative of /108, 0 based, -1 if none matches.
+// Predict the alternative of |107, 0 based, -1 if none matches.
 static int xp3_predict246(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5123,7 +5123,7 @@ static int xp3_predict246(xp3_Parser *p)
 static const int xp3_d248_0[] = {
     36,36,1,41,41,2,
 };
-// Predict the alternative of /106, 0 based, -1 if none matches.
+// Predict the alternative of |105, 0 based, -1 if none matches.
 static int xp3_predict248(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5145,7 +5145,7 @@ static int xp3_predict248(xp3_Parser *p)
 static const int xp3_d251_0[] = {
     41,41,1,44,44,2,
 };
-// Predict the alternative of /104, 0 based, -1 if none matches.
+// Predict the alternative of |103, 0 based, -1 if none matches.
 static int xp3_predict251(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5167,7 +5167,7 @@ static int xp3_predict251(xp3_Parser *p)
 static const int xp3_d253_0[] = {
     41,41,1,44,44,1,97,97,2,
 };
-// Predict the alternative of /109, 0 based, -1 if none matches.
+// Predict the alternative of |108, 0 based, -1 if none matches.
 static int xp3_predict253(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5189,7 +5189,7 @@ static int xp3_predict253(xp3_Parser *p)
 static const int xp3_d259_0[] = {
     43,43,1,45,45,1,48,57,2,
 };
-// Predict the alternative of /182, 0 based, -1 if none matches.
+// Predict the alternative of |181, 0 based, -1 if none matches.
 static int xp3_predict259(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5211,7 +5211,7 @@ static int xp3_predict259(xp3_Parser *p)
 static const int xp3_d260_0[] = {
     46,46,1,48,57,2,
 };
-// Predict the alternative of /178, 0 based, -1 if none matches.
+// Predict the alternative of |177, 0 based, -1 if none matches.
 static int xp3_predict260(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5233,7 +5233,7 @@ static int xp3_predict260(xp3_Parser *p)
 static const int xp3_d261_0[] = {
     46,46,1,69,69,2,101,101,2,
 };
-// Predict the alternative of /181, 0 based, -1 if none matches.
+// Predict the alternative of |180, 0 based, -1 if none matches.
 static int xp3_predict261(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5255,7 +5255,7 @@ static int xp3_predict261(xp3_Parser *p)
 static const int xp3_d263_0[] = {
     48,57,1,69,69,2,101,101,2,
 };
-// Predict the alternative of /180, 0 based, -1 if none matches.
+// Predict the alternative of |179, 0 based, -1 if none matches.
 static int xp3_predict263(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5277,7 +5277,7 @@ static int xp3_predict263(xp3_Parser *p)
 static const int xp3_d265_0[] = {
     46,46,1,48,57,2,
 };
-// Predict the alternative of /176, 0 based, -1 if none matches.
+// Predict the alternative of |175, 0 based, -1 if none matches.
 static int xp3_predict265(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5307,7 +5307,7 @@ static const int xp3_d266_0[] = {
     880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,12289,55295,2,
     63744,64975,2,65008,65533,2,65536,983037,2,1114112,1114112,1,
 };
-// Predict the alternative of /177, 0 based, -1 if none matches.
+// Predict the alternative of |176, 0 based, -1 if none matches.
 static int xp3_predict266(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5336,7 +5336,7 @@ static const int xp3_d267_1[] = {
     248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,
     12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,1114112,1114112,2,
 };
-// Predict the alternative of /70, 0 based, -1 if none matches.
+// Predict the alternative of |69, 0 based, -1 if none matches.
 static int xp3_predict267(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5363,7 +5363,7 @@ static const int xp3_d271_0[] = {
     248,767,2,880,893,2,895,8191,2,8204,8205,2,8304,8591,2,11264,12271,2,
     12289,55295,2,63744,64975,2,65008,65533,2,65536,983037,2,1114112,1114112,1,
 };
-// Predict the alternative of /68, 0 based, -1 if none matches.
+// Predict the alternative of |67, 0 based, -1 if none matches.
 static int xp3_predict271(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5388,7 +5388,7 @@ static const int xp3_d273_0[] = {
     248,767,1,880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,
     12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,
 };
-// Predict the alternative of /41, 0 based, -1 if none matches.
+// Predict the alternative of |40, 0 based, -1 if none matches.
 static int xp3_predict273(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5410,7 +5410,7 @@ static int xp3_predict273(xp3_Parser *p)
 static const int xp3_d275_0[] = {
     43,43,1,45,45,2,
 };
-// Predict the alternative of /52, 0 based, -1 if none matches.
+// Predict the alternative of |51, 0 based, -1 if none matches.
 static int xp3_predict275(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5432,7 +5432,7 @@ static int xp3_predict275(xp3_Parser *p)
 static const int xp3_d277_0[] = {
     101,101,1,105,105,2,
 };
-// Predict the alternative of /49, 0 based, -1 if none matches.
+// Predict the alternative of |48, 0 based, -1 if none matches.
 static int xp3_predict277(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5454,7 +5454,7 @@ static int xp3_predict277(xp3_Parser *p)
 static const int xp3_d281_0[] = {
     117,117,1,124,124,2,
 };
-// Predict the alternative of /199, 0 based, -1 if none matches.
+// Predict the alternative of |198, 0 based, -1 if none matches.
 static int xp3_predict281(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5498,7 +5498,7 @@ static int xp3_predict283(xp3_Parser *p)
 static const int xp3_d284_0[] = {
     100,100,1,105,105,2,109,109,3,
 };
-// Predict the alternative of /45, 0 based, -1 if none matches.
+// Predict the alternative of |44, 0 based, -1 if none matches.
 static int xp3_predict284(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5521,7 +5521,7 @@ static int xp3_predict284(xp3_Parser *p)
 static const int xp3_d289_0[] = {
     43,43,1,45,45,2,
 };
-// Predict the alternative of /44, 0 based, -1 if none matches.
+// Predict the alternative of |43, 0 based, -1 if none matches.
 static int xp3_predict289(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5556,7 +5556,7 @@ static const int xp3_d294_3[] = {
     248,767,1,880,893,1,895,8191,1,8204,8205,1,8304,8591,1,11264,12271,1,
     12289,55295,1,63744,64975,1,65008,65533,1,65536,983037,1,1114112,1114112,1,
 };
-// Predict the alternative of /17, 0 based, -1 if none matches.
+// Predict the alternative of |16, 0 based, -1 if none matches.
 static int xp3_predict294(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5581,7 +5581,7 @@ static int xp3_predict294(xp3_Parser *p)
 static const int xp3_d296_0[] = {
     60,60,1,62,62,2,105,105,3,
 };
-// Predict the alternative of /64, 0 based, -1 if none matches.
+// Predict the alternative of |63, 0 based, -1 if none matches.
 static int xp3_predict296(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5616,7 +5616,7 @@ static const int xp3_d301_4[] = {
     216,246,8,248,767,8,880,893,8,895,8191,8,8204,8205,8,8304,8591,8,
     11264,12271,8,12289,55295,8,63744,64975,8,65008,65533,8,65536,983037,8,1114112,1114112,8,
 };
-// Predict the alternative of /53, 0 based, -1 if none matches.
+// Predict the alternative of |52, 0 based, -1 if none matches.
 static int xp3_predict301(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5651,7 +5651,7 @@ static const int xp3_d306_2[] = {
 static const int xp3_d306_3[] = {
     101,101,7,116,116,8,
 };
-// Predict the alternative of /57, 0 based, -1 if none matches.
+// Predict the alternative of |56, 0 based, -1 if none matches.
 static int xp3_predict306(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5679,7 +5679,7 @@ static int xp3_predict306(xp3_Parser *p)
 static const int xp3_d328_0[] = {
     44,44,1,115,115,2,
 };
-// Predict the alternative of /7, 0 based, -1 if none matches.
+// Predict the alternative of |6, 0 based, -1 if none matches.
 static int xp3_predict328(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5701,7 +5701,7 @@ static int xp3_predict328(xp3_Parser *p)
 static const int xp3_d333_0[] = {
     101,101,1,115,115,2,
 };
-// Predict the alternative of /9, 0 based, -1 if none matches.
+// Predict the alternative of |8, 0 based, -1 if none matches.
 static int xp3_predict333(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5723,7 +5723,7 @@ static int xp3_predict333(xp3_Parser *p)
 static const int xp3_d340_0[] = {
     44,44,1,114,114,2,
 };
-// Predict the alternative of /5, 0 based, -1 if none matches.
+// Predict the alternative of |4, 0 based, -1 if none matches.
 static int xp3_predict340(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5745,7 +5745,7 @@ static int xp3_predict340(xp3_Parser *p)
 static const int xp3_d348_0[] = {
     44,44,1,114,114,2,
 };
-// Predict the alternative of /3, 0 based, -1 if none matches.
+// Predict the alternative of |2, 0 based, -1 if none matches.
 static int xp3_predict348(xp3_Parser *p)
 {
     size_t i = p->pos;
@@ -5794,7 +5794,7 @@ static int xp3_predict174(xp3_Parser *p)
     return xp3_adaptive(p, 111);
 }
 
-// Predict the alternative of /73 at runtime (non-regular for a static DFA).
+// Predict the alternative of |72 at runtime (non-regular for a static DFA).
 static int xp3_predict180(xp3_Parser *p)
 {
     return xp3_adaptive(p, 113);
@@ -5845,23 +5845,23 @@ static bool xp3_eat_XPath(xp3_Parser *p, void *elem, xp3_Buf *attr)
 static bool xp3_eat_Expr(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_2(p, elem, attr)) return false; // /2
+    if (!xp3_eat_1(p, elem, attr)) return false; // |1
     return xp3_leave_rule(p);
 }
 
-// /2
-static bool xp3_eat_2(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |1
+static bool xp3_eat_1(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(3, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ExprSingle(p, elem, attr)) return false; // ExprSingle
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_1(p, elem, attr)) return false; // /1
+    if (!xp3_eat_0(p, elem, attr)) return false; // |0
     return xp3_leave_rule(p);
 }
 
-// /1
-static bool xp3_eat_1(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |0
+static bool xp3_eat_0(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -5875,7 +5875,7 @@ start:
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(2, 0, 2, (xp3_Stack*)p->dyn_ctx);
         if (!xp3_eat_ExprSingle(p, elem, attr)) return false; // ExprSingle
         p->dyn_ctx = dyn_saved; }
-        goto start; // /1
+        goto start; // |0
     }
     case 1:
     {
@@ -5965,12 +5965,12 @@ static bool xp3_eat_OrExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_AndExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_13(p, elem, attr)) return false; // /13
+    if (!xp3_eat_12(p, elem, attr)) return false; // |12
     return xp3_leave_rule(p);
 }
 
-// /13
-static bool xp3_eat_13(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |12
+static bool xp3_eat_12(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -5979,9 +5979,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(24, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_12(p, elem, attr)) return false; // /12
+        if (!xp3_eat_11(p, elem, attr)) return false; // |11
         p->dyn_ctx = dyn_saved; }
-        goto start; // /13
+        goto start; // |12
     }
     case 1:
     {
@@ -5992,8 +5992,8 @@ start:
     }
 }
 
-// /12
-static bool xp3_eat_12(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |11
+static bool xp3_eat_11(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(23, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6022,12 +6022,12 @@ static bool xp3_eat_AndExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_ComparisonExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_15(p, elem, attr)) return false; // /15
+    if (!xp3_eat_14(p, elem, attr)) return false; // |14
     return xp3_leave_rule(p);
 }
 
-// /15
-static bool xp3_eat_15(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |14
+static bool xp3_eat_14(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6036,9 +6036,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(27, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_14(p, elem, attr)) return false; // /14
+        if (!xp3_eat_13(p, elem, attr)) return false; // |13
         p->dyn_ctx = dyn_saved; }
-        goto start; // /15
+        goto start; // |14
     }
     case 1:
     {
@@ -6049,8 +6049,8 @@ start:
     }
 }
 
-// /14
-static bool xp3_eat_14(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |13
+static bool xp3_eat_13(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(26, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6079,19 +6079,19 @@ static bool xp3_eat_ComparisonExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_StringConcatExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_18(p, elem, attr)) return false; // /18
+    if (!xp3_eat_17(p, elem, attr)) return false; // |17
     return xp3_leave_rule(p);
 }
 
-// /18
-static bool xp3_eat_18(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |17
+static bool xp3_eat_17(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict12(p))
     {
     case 0:
     {
-        if (!xp3_eat_16(p, elem, attr)) return false; // /16
+        if (!xp3_eat_15(p, elem, attr)) return false; // |15
         return xp3_leave_rule(p);
     }
     case 1:
@@ -6103,12 +6103,12 @@ static bool xp3_eat_18(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /16
-static bool xp3_eat_16(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |15
+static bool xp3_eat_15(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(29, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_17(p, elem, attr)) return false; // /17
+    if (!xp3_eat_16(p, elem, attr)) return false; // |16
     p->dyn_ctx = dyn_saved; }
     if (attr) { if (!xp3_eat_StringConcatExpr(p, elem, attr)) return false; }
     else
@@ -6133,12 +6133,12 @@ static bool xp3_eat_StringConcatExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_RangeExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_20(p, elem, attr)) return false; // /20
+    if (!xp3_eat_19(p, elem, attr)) return false; // |19
     return xp3_leave_rule(p);
 }
 
-// /20
-static bool xp3_eat_20(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |19
+static bool xp3_eat_19(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6147,9 +6147,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(34, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_19(p, elem, attr)) return false; // /19
+        if (!xp3_eat_18(p, elem, attr)) return false; // |18
         p->dyn_ctx = dyn_saved; }
-        goto start; // /20
+        goto start; // |19
     }
     case 1:
     {
@@ -6160,8 +6160,8 @@ start:
     }
 }
 
-// /19
-static bool xp3_eat_19(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |18
+static bool xp3_eat_18(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(33, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6190,19 +6190,19 @@ static bool xp3_eat_RangeExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_AdditiveExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_22(p, elem, attr)) return false; // /22
+    if (!xp3_eat_21(p, elem, attr)) return false; // |21
     return xp3_leave_rule(p);
 }
 
-// /22
-static bool xp3_eat_22(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |21
+static bool xp3_eat_21(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict18(p))
     {
     case 0:
     {
-        if (!xp3_eat_21(p, elem, attr)) return false; // /21
+        if (!xp3_eat_20(p, elem, attr)) return false; // |20
         return xp3_leave_rule(p);
     }
     case 1:
@@ -6214,8 +6214,8 @@ static bool xp3_eat_22(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /21
-static bool xp3_eat_21(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |20
+static bool xp3_eat_20(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(36, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6244,12 +6244,12 @@ static bool xp3_eat_AdditiveExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_MultiplicativeExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_24(p, elem, attr)) return false; // /24
+    if (!xp3_eat_23(p, elem, attr)) return false; // |23
     return xp3_leave_rule(p);
 }
 
-// /24
-static bool xp3_eat_24(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |23
+static bool xp3_eat_23(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6258,9 +6258,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(40, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_23(p, elem, attr)) return false; // /23
+        if (!xp3_eat_22(p, elem, attr)) return false; // |22
         p->dyn_ctx = dyn_saved; }
-        goto start; // /24
+        goto start; // |23
     }
     case 1:
     {
@@ -6271,8 +6271,8 @@ start:
     }
 }
 
-// /23
-static bool xp3_eat_23(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |22
+static bool xp3_eat_22(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(39, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6307,12 +6307,12 @@ static bool xp3_eat_MultiplicativeExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_UnionExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_26(p, elem, attr)) return false; // /26
+    if (!xp3_eat_25(p, elem, attr)) return false; // |25
     return xp3_leave_rule(p);
 }
 
-// /26
-static bool xp3_eat_26(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |25
+static bool xp3_eat_25(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6321,9 +6321,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(43, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_25(p, elem, attr)) return false; // /25
+        if (!xp3_eat_24(p, elem, attr)) return false; // |24
         p->dyn_ctx = dyn_saved; }
-        goto start; // /26
+        goto start; // |25
     }
     case 1:
     {
@@ -6334,8 +6334,8 @@ start:
     }
 }
 
-// /25
-static bool xp3_eat_25(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |24
+static bool xp3_eat_24(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(42, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6370,12 +6370,12 @@ static bool xp3_eat_UnionExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_IntersectExceptExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_28(p, elem, attr)) return false; // /28
+    if (!xp3_eat_27(p, elem, attr)) return false; // |27
     return xp3_leave_rule(p);
 }
 
-// /28
-static bool xp3_eat_28(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |27
+static bool xp3_eat_27(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6384,9 +6384,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(46, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_27(p, elem, attr)) return false; // /27
+        if (!xp3_eat_26(p, elem, attr)) return false; // |26
         p->dyn_ctx = dyn_saved; }
-        goto start; // /28
+        goto start; // |27
     }
     case 1:
     {
@@ -6397,8 +6397,8 @@ start:
     }
 }
 
-// /27
-static bool xp3_eat_27(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |26
+static bool xp3_eat_26(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(45, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6427,12 +6427,12 @@ static bool xp3_eat_IntersectExceptExpr(xp3_Parser *p, void *elem, xp3_Buf *attr
         if (!xp3_eat_InstanceofExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_30(p, elem, attr)) return false; // /30
+    if (!xp3_eat_29(p, elem, attr)) return false; // |29
     return xp3_leave_rule(p);
 }
 
-// /30
-static bool xp3_eat_30(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |29
+static bool xp3_eat_29(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6441,9 +6441,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(49, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_29(p, elem, attr)) return false; // /29
+        if (!xp3_eat_28(p, elem, attr)) return false; // |28
         p->dyn_ctx = dyn_saved; }
-        goto start; // /30
+        goto start; // |29
     }
     case 1:
     {
@@ -6454,8 +6454,8 @@ start:
     }
 }
 
-// /29
-static bool xp3_eat_29(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |28
+static bool xp3_eat_28(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(48, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6490,19 +6490,19 @@ static bool xp3_eat_InstanceofExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_TreatExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_32(p, elem, attr)) return false; // /32
+    if (!xp3_eat_31(p, elem, attr)) return false; // |31
     return xp3_leave_rule(p);
 }
 
-// /32
-static bool xp3_eat_32(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |31
+static bool xp3_eat_31(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict33(p))
     {
     case 0:
     {
-        if (!xp3_eat_31(p, elem, attr)) return false; // /31
+        if (!xp3_eat_30(p, elem, attr)) return false; // |30
         return xp3_leave_rule(p);
     }
     case 1:
@@ -6514,8 +6514,8 @@ static bool xp3_eat_32(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /31
-static bool xp3_eat_31(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |30
+static bool xp3_eat_30(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(51, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -6556,7 +6556,7 @@ static bool xp3_eat_SequenceType(xp3_Parser *p, void *elem, xp3_Buf *attr)
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(198, 1, 1, (xp3_Stack*)p->dyn_ctx);
         if (!xp3_eat_ItemType(p, elem, attr)) return false; // ItemType
         p->dyn_ctx = dyn_saved; }
-        if (!xp3_eat_121(p, elem, attr)) return false; // /121
+        if (!xp3_eat_120(p, elem, attr)) return false; // |120
         return xp3_leave_rule(p);
     }
     default:
@@ -6564,8 +6564,8 @@ static bool xp3_eat_SequenceType(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /121
-static bool xp3_eat_121(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |120
+static bool xp3_eat_120(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict36(p))
@@ -6607,15 +6607,15 @@ static bool xp3_eat_ws(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(306, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_190(p, elem, attr)) return false; // /190
+    if (!xp3_eat_189(p, elem, attr)) return false; // |189
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_1, 3, xp3_ascii_1, p->in[p->pos + 0])) return xp3_fail(p, "ws", "not whitespace");
     if (p->pos + 2 <= p->n && xp3_inset(xp3_set_2, 1, xp3_ascii_2, p->in[p->pos + 0]) && xp3_inset(xp3_set_3, 1, xp3_ascii_3, p->in[p->pos + 1])) return xp3_fail(p, "ws", "not '(' ':'");
     return xp3_leave_rule(p);
 }
 
-// /190
-static bool xp3_eat_190(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |189
+static bool xp3_eat_189(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6631,9 +6631,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(308, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_189(p, elem, attr)) return false; // /189
+        if (!xp3_eat_188(p, elem, attr)) return false; // |188
         p->dyn_ctx = dyn_saved; }
-        goto start; // /190
+        goto start; // |189
     }
     case 1:
     {
@@ -6644,8 +6644,8 @@ start:
     }
 }
 
-// /189
-static bool xp3_eat_189(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |188
+static bool xp3_eat_188(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict40(p))
@@ -6671,17 +6671,17 @@ static bool xp3_eat_comment(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(311, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_192(p, elem, attr)) return false; // /192
+    if (!xp3_eat_191(p, elem, attr)) return false; // |191
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(311, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_194(p, elem, attr)) return false; // /194
+    if (!xp3_eat_193(p, elem, attr)) return false; // |193
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_195(p, elem, attr)) return false; // /195
+    if (!xp3_eat_194(p, elem, attr)) return false; // |194
     return xp3_leave_rule(p);
 }
 
-// /195
-static bool xp3_eat_195(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |194
+static bool xp3_eat_194(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "comment", "':'");
@@ -6691,8 +6691,8 @@ static bool xp3_eat_195(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /194
-static bool xp3_eat_194(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |193
+static bool xp3_eat_193(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -6708,9 +6708,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(314, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_193(p, elem, attr)) return false; // /193
+        if (!xp3_eat_192(p, elem, attr)) return false; // |192
         p->dyn_ctx = dyn_saved; }
-        goto start; // /194
+        goto start; // |193
     }
     case 1:
     {
@@ -6721,8 +6721,8 @@ start:
     }
 }
 
-// /193
-static bool xp3_eat_193(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |192
+static bool xp3_eat_192(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict44(p))
@@ -6757,8 +6757,8 @@ static bool xp3_eat_193(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /192
-static bool xp3_eat_192(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |191
+static bool xp3_eat_191(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_2, 1, xp3_ascii_2, xp3_peek(p, p->pos))) return xp3_fail(p, "comment", "'('");
@@ -6970,10 +6970,10 @@ static bool xp3_eat_URIQualifiedName(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(258, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_153(p, elem, attr)) return false; // /153
+    if (!xp3_eat_152(p, elem, attr)) return false; // |152
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(258, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_154(p, elem, attr)) return false; // /154
+    if (!xp3_eat_153(p, elem, attr)) return false; // |153
     p->dyn_ctx = dyn_saved; }
     if (!xp3_inset(xp3_set_6, 1, xp3_ascii_6, xp3_peek(p, p->pos))) return xp3_fail(p, "URIQualifiedName", "'}'");
     xp3_char(p, elem, attr, p->in[p->pos]);
@@ -6991,14 +6991,14 @@ static bool xp3_eat_ncname(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_namestart(p, elem, attr)) return false; // namestart
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(264, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_157(p, elem, attr)) return false; // /157
+    if (!xp3_eat_156(p, elem, attr)) return false; // |156
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ncname", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     return xp3_leave_rule(p);
 }
 
-// /157
-static bool xp3_eat_157(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |156
+static bool xp3_eat_156(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -7036,8 +7036,8 @@ static bool xp3_eat_namestart(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /154
-static bool xp3_eat_154(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |153
+static bool xp3_eat_153(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -7055,8 +7055,8 @@ static bool xp3_eat_154(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /153
-static bool xp3_eat_153(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |152
+static bool xp3_eat_152(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_7, 1, xp3_ascii_7, xp3_peek(p, p->pos))) return xp3_fail(p, "URIQualifiedName", "'Q'");
@@ -7127,15 +7127,15 @@ static bool xp3_eat_ARRAY(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(339, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_203(p, elem, attr)) return false; // /203
+    if (!xp3_eat_202(p, elem, attr)) return false; // |202
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ARRAY", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /203
-static bool xp3_eat_203(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |202
+static bool xp3_eat_202(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "ARRAY", "'a'");
@@ -7220,15 +7220,15 @@ static bool xp3_eat_MAP(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(361, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_214(p, elem, attr)) return false; // /214
+    if (!xp3_eat_213(p, elem, attr)) return false; // |213
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "MAP", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /214
-static bool xp3_eat_214(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |213
+static bool xp3_eat_213(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_18, 1, xp3_ascii_18, xp3_peek(p, p->pos))) return xp3_fail(p, "MAP", "'m'");
@@ -7270,7 +7270,7 @@ static bool xp3_eat_TypedFunctionTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(247, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_152(p, elem, attr)) return false; // /152
+    if (!xp3_eat_151(p, elem, attr)) return false; // |151
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(247, 0, 4, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
@@ -7293,15 +7293,15 @@ static bool xp3_eat_AS(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(341, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_204(p, elem, attr)) return false; // /204
+    if (!xp3_eat_203(p, elem, attr)) return false; // |203
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "AS", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /204
-static bool xp3_eat_204(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |203
+static bool xp3_eat_203(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "AS", "'a'");
@@ -7311,15 +7311,15 @@ static bool xp3_eat_204(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /152
-static bool xp3_eat_152(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |151
+static bool xp3_eat_151(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict72(p))
     {
     case 0:
     {
-        if (!xp3_eat_149(p, elem, attr)) return false; // /149
+        if (!xp3_eat_148(p, elem, attr)) return false; // |148
         return xp3_leave_rule(p);
     }
     case 1:
@@ -7331,16 +7331,16 @@ static bool xp3_eat_152(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /149
-static bool xp3_eat_149(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |148
+static bool xp3_eat_148(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_151(p, elem, attr)) return false; // /151
+    if (!xp3_eat_150(p, elem, attr)) return false; // |150
     return xp3_leave_rule(p);
 }
 
-// /151
-static bool xp3_eat_151(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |150
+static bool xp3_eat_150(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(250, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -7352,12 +7352,12 @@ static bool xp3_eat_151(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_SequenceType(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_150(p, elem, attr)) return false; // /150
+    if (!xp3_eat_149(p, elem, attr)) return false; // |149
     return xp3_leave_rule(p);
 }
 
-// /150
-static bool xp3_eat_150(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |149
+static bool xp3_eat_149(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -7377,7 +7377,7 @@ start:
             if (!xp3_eat_SequenceType(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /150
+        goto start; // |149
     }
     case 1:
     {
@@ -7393,15 +7393,15 @@ static bool xp3_eat_FUNCTION(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(351, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_209(p, elem, attr)) return false; // /209
+    if (!xp3_eat_208(p, elem, attr)) return false; // |208
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "FUNCTION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /209
-static bool xp3_eat_209(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |208
+static bool xp3_eat_208(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_21, 1, xp3_ascii_21, xp3_peek(p, p->pos))) return xp3_fail(p, "FUNCTION", "'f'");
@@ -7447,7 +7447,7 @@ static bool xp3_eat_AnyItemTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(204, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_123(p, elem, attr)) return false; // /123
+    if (!xp3_eat_122(p, elem, attr)) return false; // |122
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(204, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7459,8 +7459,8 @@ static bool xp3_eat_AnyItemTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /123
-static bool xp3_eat_123(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |122
+static bool xp3_eat_122(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "AnyItemTest", "'i'");
@@ -7600,7 +7600,7 @@ static bool xp3_eat_AnyKindTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(209, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_124(p, elem, attr)) return false; // /124
+    if (!xp3_eat_123(p, elem, attr)) return false; // |123
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(209, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7612,8 +7612,8 @@ static bool xp3_eat_AnyKindTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /124
-static bool xp3_eat_124(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |123
+static bool xp3_eat_123(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_23, 1, xp3_ascii_23, xp3_peek(p, p->pos))) return xp3_fail(p, "AnyKindTest", "'n'");
@@ -7632,7 +7632,7 @@ static bool xp3_eat_NamespaceNodeTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(219, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_130(p, elem, attr)) return false; // /130
+    if (!xp3_eat_129(p, elem, attr)) return false; // |129
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(219, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7644,8 +7644,8 @@ static bool xp3_eat_NamespaceNodeTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /130
-static bool xp3_eat_130(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |129
+static bool xp3_eat_129(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_23, 1, xp3_ascii_23, xp3_peek(p, p->pos))) return xp3_fail(p, "NamespaceNodeTest", "'n'");
@@ -7684,7 +7684,7 @@ static bool xp3_eat_TextTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(215, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_128(p, elem, attr)) return false; // /128
+    if (!xp3_eat_127(p, elem, attr)) return false; // |127
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(215, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7696,8 +7696,8 @@ static bool xp3_eat_TextTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /128
-static bool xp3_eat_128(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |127
+static bool xp3_eat_127(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_25, 1, xp3_ascii_25, xp3_peek(p, p->pos))) return xp3_fail(p, "TextTest", "'t'");
@@ -7716,7 +7716,7 @@ static bool xp3_eat_CommentTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(217, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_129(p, elem, attr)) return false; // /129
+    if (!xp3_eat_128(p, elem, attr)) return false; // |128
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(217, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7728,8 +7728,8 @@ static bool xp3_eat_CommentTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /129
-static bool xp3_eat_129(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |128
+static bool xp3_eat_128(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_24, 1, xp3_ascii_24, xp3_peek(p, p->pos))) return xp3_fail(p, "CommentTest", "'c'");
@@ -7754,7 +7754,7 @@ static bool xp3_eat_PITest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(221, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_131(p, elem, attr)) return false; // /131
+    if (!xp3_eat_130(p, elem, attr)) return false; // |130
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(221, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -7763,21 +7763,21 @@ static bool xp3_eat_PITest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(221, 0, 4, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_133(p, elem, attr)) return false; // /133
+    if (!xp3_eat_132(p, elem, attr)) return false; // |132
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /133
-static bool xp3_eat_133(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |132
+static bool xp3_eat_132(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict91(p))
     {
     case 0:
     {
-        if (!xp3_eat_132(p, elem, attr)) return false; // /132
+        if (!xp3_eat_131(p, elem, attr)) return false; // |131
         return xp3_leave_rule(p);
     }
     case 1:
@@ -7789,8 +7789,8 @@ static bool xp3_eat_133(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /132
-static bool xp3_eat_132(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |131
+static bool xp3_eat_131(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict92(p))
@@ -7836,7 +7836,7 @@ static bool xp3_eat_StringLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_inset(xp3_set_32, 1, xp3_ascii_32, xp3_peek(p, p->pos))) return xp3_fail(p, "StringLiteral", "'\042'");
         p->pos++;
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(301, 0, 2, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_186(p, elem, attr)) return false; // /186
+        if (!xp3_eat_185(p, elem, attr)) return false; // |185
         p->dyn_ctx = dyn_saved; }
         if (!xp3_inset(xp3_set_32, 1, xp3_ascii_32, xp3_peek(p, p->pos))) return xp3_fail(p, "StringLiteral", "'\042'");
         p->pos++;
@@ -7849,7 +7849,7 @@ static bool xp3_eat_StringLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_inset(xp3_set_33, 1, xp3_ascii_33, xp3_peek(p, p->pos))) return xp3_fail(p, "StringLiteral", "#27");
         p->pos++;
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(301, 1, 2, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_188(p, elem, attr)) return false; // /188
+        if (!xp3_eat_187(p, elem, attr)) return false; // |187
         p->dyn_ctx = dyn_saved; }
         if (!xp3_inset(xp3_set_33, 1, xp3_ascii_33, xp3_peek(p, p->pos))) return xp3_fail(p, "StringLiteral", "#27");
         p->pos++;
@@ -7862,8 +7862,8 @@ static bool xp3_eat_StringLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /188
-static bool xp3_eat_188(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |187
+static bool xp3_eat_187(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -7880,9 +7880,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(305, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_187(p, elem, attr)) return false; // /187
+        if (!xp3_eat_186(p, elem, attr)) return false; // |186
         p->dyn_ctx = dyn_saved; }
-        goto start; // /188
+        goto start; // |187
     }
     case 1:
     {
@@ -7893,8 +7893,8 @@ start:
     }
 }
 
-// /187
-static bool xp3_eat_187(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |186
+static bool xp3_eat_186(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict95(p))
@@ -7920,8 +7920,8 @@ static bool xp3_eat_187(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /186
-static bool xp3_eat_186(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |185
+static bool xp3_eat_185(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -7938,9 +7938,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(303, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_185(p, elem, attr)) return false; // /185
+        if (!xp3_eat_184(p, elem, attr)) return false; // |184
         p->dyn_ctx = dyn_saved; }
-        goto start; // /186
+        goto start; // |185
     }
     case 1:
     {
@@ -7951,8 +7951,8 @@ start:
     }
 }
 
-// /185
-static bool xp3_eat_185(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |184
+static bool xp3_eat_184(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict97(p))
@@ -7978,8 +7978,8 @@ static bool xp3_eat_185(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /131
-static bool xp3_eat_131(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |130
+static bool xp3_eat_130(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_19, 1, xp3_ascii_19, xp3_peek(p, p->pos))) return xp3_fail(p, "PITest", "'p'");
@@ -8034,7 +8034,7 @@ static bool xp3_eat_SchemaAttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(232, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_140(p, elem, attr)) return false; // /140
+    if (!xp3_eat_139(p, elem, attr)) return false; // |139
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(232, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8049,8 +8049,8 @@ static bool xp3_eat_SchemaAttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr
     return xp3_leave_rule(p);
 }
 
-// /140
-static bool xp3_eat_140(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |139
+static bool xp3_eat_139(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_20, 1, xp3_ascii_20, xp3_peek(p, p->pos))) return xp3_fail(p, "SchemaAttributeTest", "'s'");
@@ -8093,7 +8093,7 @@ static bool xp3_eat_SchemaElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(243, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_148(p, elem, attr)) return false; // /148
+    if (!xp3_eat_147(p, elem, attr)) return false; // |147
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(243, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8108,8 +8108,8 @@ static bool xp3_eat_SchemaElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /148
-static bool xp3_eat_148(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |147
+static bool xp3_eat_147(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_20, 1, xp3_ascii_20, xp3_peek(p, p->pos))) return xp3_fail(p, "SchemaElementTest", "'s'");
@@ -8148,7 +8148,7 @@ static bool xp3_eat_AttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(225, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_134(p, elem, attr)) return false; // /134
+    if (!xp3_eat_133(p, elem, attr)) return false; // |133
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(225, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8157,21 +8157,21 @@ static bool xp3_eat_AttributeTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(225, 0, 4, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_139(p, elem, attr)) return false; // /139
+    if (!xp3_eat_138(p, elem, attr)) return false; // |138
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /139
-static bool xp3_eat_139(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |138
+static bool xp3_eat_138(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict104(p))
     {
     case 0:
     {
-        if (!xp3_eat_135(p, elem, attr)) return false; // /135
+        if (!xp3_eat_134(p, elem, attr)) return false; // |134
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8183,26 +8183,26 @@ static bool xp3_eat_139(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /135
-static bool xp3_eat_135(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |134
+static bool xp3_eat_134(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(227, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_136(p, elem, attr)) return false; // /136
+    if (!xp3_eat_135(p, elem, attr)) return false; // |135
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_138(p, elem, attr)) return false; // /138
+    if (!xp3_eat_137(p, elem, attr)) return false; // |137
     return xp3_leave_rule(p);
 }
 
-// /138
-static bool xp3_eat_138(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |137
+static bool xp3_eat_137(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict106(p))
     {
     case 0:
     {
-        if (!xp3_eat_137(p, elem, attr)) return false; // /137
+        if (!xp3_eat_136(p, elem, attr)) return false; // |136
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8214,8 +8214,8 @@ static bool xp3_eat_138(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /137
-static bool xp3_eat_137(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |136
+static bool xp3_eat_136(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(229, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -8239,8 +8239,8 @@ static bool xp3_eat_TypeName(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /136
-static bool xp3_eat_136(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |135
+static bool xp3_eat_135(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict109(p))
@@ -8276,8 +8276,8 @@ static bool xp3_eat_star(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /134
-static bool xp3_eat_134(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |133
+static bool xp3_eat_133(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "AttributeTest", "'a'");
@@ -8306,7 +8306,7 @@ static bool xp3_eat_ElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(234, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_141(p, elem, attr)) return false; // /141
+    if (!xp3_eat_140(p, elem, attr)) return false; // |140
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(234, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8315,21 +8315,21 @@ static bool xp3_eat_ElementTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(234, 0, 4, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_147(p, elem, attr)) return false; // /147
+    if (!xp3_eat_146(p, elem, attr)) return false; // |146
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /147
-static bool xp3_eat_147(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |146
+static bool xp3_eat_146(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict113(p))
     {
     case 0:
     {
-        if (!xp3_eat_142(p, elem, attr)) return false; // /142
+        if (!xp3_eat_141(p, elem, attr)) return false; // |141
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8341,26 +8341,26 @@ static bool xp3_eat_147(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /142
-static bool xp3_eat_142(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |141
+static bool xp3_eat_141(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(236, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_143(p, elem, attr)) return false; // /143
+    if (!xp3_eat_142(p, elem, attr)) return false; // |142
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_146(p, elem, attr)) return false; // /146
+    if (!xp3_eat_145(p, elem, attr)) return false; // |145
     return xp3_leave_rule(p);
 }
 
-// /146
-static bool xp3_eat_146(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |145
+static bool xp3_eat_145(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict115(p))
     {
     case 0:
     {
-        if (!xp3_eat_144(p, elem, attr)) return false; // /144
+        if (!xp3_eat_143(p, elem, attr)) return false; // |143
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8372,8 +8372,8 @@ static bool xp3_eat_146(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /144
-static bool xp3_eat_144(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |143
+static bool xp3_eat_143(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(238, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -8388,12 +8388,12 @@ static bool xp3_eat_144(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_TypeName(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_145(p, elem, attr)) return false; // /145
+    if (!xp3_eat_144(p, elem, attr)) return false; // |144
     return xp3_leave_rule(p);
 }
 
-// /145
-static bool xp3_eat_145(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |144
+static bool xp3_eat_144(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict117(p))
@@ -8428,8 +8428,8 @@ static bool xp3_eat_Nillable(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /143
-static bool xp3_eat_143(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |142
+static bool xp3_eat_142(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict119(p))
@@ -8455,8 +8455,8 @@ static bool xp3_eat_143(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /141
-static bool xp3_eat_141(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |140
+static bool xp3_eat_140(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "ElementTest", "'e'");
@@ -8481,7 +8481,7 @@ static bool xp3_eat_DocumentTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(211, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_125(p, elem, attr)) return false; // /125
+    if (!xp3_eat_124(p, elem, attr)) return false; // |124
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(211, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8490,21 +8490,21 @@ static bool xp3_eat_DocumentTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(211, 0, 4, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_127(p, elem, attr)) return false; // /127
+    if (!xp3_eat_126(p, elem, attr)) return false; // |126
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /127
-static bool xp3_eat_127(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |126
+static bool xp3_eat_126(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict122(p))
     {
     case 0:
     {
-        if (!xp3_eat_126(p, elem, attr)) return false; // /126
+        if (!xp3_eat_125(p, elem, attr)) return false; // |125
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8516,8 +8516,8 @@ static bool xp3_eat_127(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /126
-static bool xp3_eat_126(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |125
+static bool xp3_eat_125(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict123(p))
@@ -8549,8 +8549,8 @@ static bool xp3_eat_126(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /125
-static bool xp3_eat_125(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |124
+static bool xp3_eat_124(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_29, 1, xp3_ascii_29, xp3_peek(p, p->pos))) return xp3_fail(p, "DocumentTest", "'d'");
@@ -8587,7 +8587,7 @@ static bool xp3_eat_EmptySequenceTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(200, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_122(p, elem, attr)) return false; // /122
+    if (!xp3_eat_121(p, elem, attr)) return false; // |121
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(200, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -8599,8 +8599,8 @@ static bool xp3_eat_EmptySequenceTest(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /122
-static bool xp3_eat_122(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |121
+static bool xp3_eat_121(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "EmptySequenceTest", "'e'");
@@ -8639,15 +8639,15 @@ static bool xp3_eat_OF(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(363, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_215(p, elem, attr)) return false; // /215
+    if (!xp3_eat_214(p, elem, attr)) return false; // |214
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "OF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /215
-static bool xp3_eat_215(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |214
+static bool xp3_eat_214(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_27, 1, xp3_ascii_27, xp3_peek(p, p->pos))) return xp3_fail(p, "OF", "'o'");
@@ -8662,15 +8662,15 @@ static bool xp3_eat_INSTANCE(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(357, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_212(p, elem, attr)) return false; // /212
+    if (!xp3_eat_211(p, elem, attr)) return false; // |211
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "INSTANCE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /212
-static bool xp3_eat_212(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |211
+static bool xp3_eat_211(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "INSTANCE", "'i'");
@@ -8705,19 +8705,19 @@ static bool xp3_eat_TreatExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_CastableExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_34(p, elem, attr)) return false; // /34
+    if (!xp3_eat_33(p, elem, attr)) return false; // |33
     return xp3_leave_rule(p);
 }
 
-// /34
-static bool xp3_eat_34(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |33
+static bool xp3_eat_33(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict132(p))
     {
     case 0:
     {
-        if (!xp3_eat_33(p, elem, attr)) return false; // /33
+        if (!xp3_eat_32(p, elem, attr)) return false; // |32
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8729,8 +8729,8 @@ static bool xp3_eat_34(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /33
-static bool xp3_eat_33(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |32
+static bool xp3_eat_32(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(54, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -8754,15 +8754,15 @@ static bool xp3_eat_TREAT(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(375, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_221(p, elem, attr)) return false; // /221
+    if (!xp3_eat_220(p, elem, attr)) return false; // |220
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "TREAT", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /221
-static bool xp3_eat_221(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |220
+static bool xp3_eat_220(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_25, 1, xp3_ascii_25, xp3_peek(p, p->pos))) return xp3_fail(p, "TREAT", "'t'");
@@ -8791,19 +8791,19 @@ static bool xp3_eat_CastableExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_CastExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_36(p, elem, attr)) return false; // /36
+    if (!xp3_eat_35(p, elem, attr)) return false; // |35
     return xp3_leave_rule(p);
 }
 
-// /36
-static bool xp3_eat_36(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |35
+static bool xp3_eat_35(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict137(p))
     {
     case 0:
     {
-        if (!xp3_eat_35(p, elem, attr)) return false; // /35
+        if (!xp3_eat_34(p, elem, attr)) return false; // |34
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8815,8 +8815,8 @@ static bool xp3_eat_36(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /35
-static bool xp3_eat_35(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |34
+static bool xp3_eat_34(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(57, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -8842,12 +8842,12 @@ static bool xp3_eat_SingleType(xp3_Parser *p, void *elem, xp3_Buf *attr)
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(195, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_EQName(p, elem, attr)) return false; // EQName
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_120(p, elem, attr)) return false; // /120
+    if (!xp3_eat_119(p, elem, attr)) return false; // |119
     return xp3_leave_rule(p);
 }
 
-// /120
-static bool xp3_eat_120(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |119
+static bool xp3_eat_119(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict140(p))
@@ -8889,15 +8889,15 @@ static bool xp3_eat_CASTABLE(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(345, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_206(p, elem, attr)) return false; // /206
+    if (!xp3_eat_205(p, elem, attr)) return false; // |205
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "CASTABLE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /206
-static bool xp3_eat_206(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |205
+static bool xp3_eat_205(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_24, 1, xp3_ascii_24, xp3_peek(p, p->pos))) return xp3_fail(p, "CASTABLE", "'c'");
@@ -8932,19 +8932,19 @@ static bool xp3_eat_CastExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_ArrowExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_38(p, elem, attr)) return false; // /38
+    if (!xp3_eat_37(p, elem, attr)) return false; // |37
     return xp3_leave_rule(p);
 }
 
-// /38
-static bool xp3_eat_38(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |37
+static bool xp3_eat_37(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict145(p))
     {
     case 0:
     {
-        if (!xp3_eat_37(p, elem, attr)) return false; // /37
+        if (!xp3_eat_36(p, elem, attr)) return false; // |36
         return xp3_leave_rule(p);
     }
     case 1:
@@ -8956,8 +8956,8 @@ static bool xp3_eat_38(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /37
-static bool xp3_eat_37(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |36
+static bool xp3_eat_36(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(60, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -8981,15 +8981,15 @@ static bool xp3_eat_CAST(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(343, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_205(p, elem, attr)) return false; // /205
+    if (!xp3_eat_204(p, elem, attr)) return false; // |204
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "CAST", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /205
-static bool xp3_eat_205(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |204
+static bool xp3_eat_204(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_24, 1, xp3_ascii_24, xp3_peek(p, p->pos))) return xp3_fail(p, "CAST", "'c'");
@@ -9016,12 +9016,12 @@ static bool xp3_eat_ArrowExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_UnaryExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_40(p, elem, attr)) return false; // /40
+    if (!xp3_eat_39(p, elem, attr)) return false; // |39
     return xp3_leave_rule(p);
 }
 
-// /40
-static bool xp3_eat_40(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |39
+static bool xp3_eat_39(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -9030,9 +9030,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(64, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_39(p, elem, attr)) return false; // /39
+        if (!xp3_eat_38(p, elem, attr)) return false; // |38
         p->dyn_ctx = dyn_saved; }
-        goto start; // /40
+        goto start; // |39
     }
     case 1:
     {
@@ -9043,8 +9043,8 @@ start:
     }
 }
 
-// /39
-static bool xp3_eat_39(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |38
+static bool xp3_eat_38(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(63, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -9077,21 +9077,21 @@ static bool xp3_eat_ArgumentList(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(150, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_101(p, elem, attr)) return false; // /101
+    if (!xp3_eat_100(p, elem, attr)) return false; // |100
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /101
-static bool xp3_eat_101(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |100
+static bool xp3_eat_100(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict153(p))
     {
     case 0:
     {
-        if (!xp3_eat_98(p, elem, attr)) return false; // /98
+        if (!xp3_eat_97(p, elem, attr)) return false; // |97
         return xp3_leave_rule(p);
     }
     case 1:
@@ -9103,27 +9103,27 @@ static bool xp3_eat_101(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /98
-static bool xp3_eat_98(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |97
+static bool xp3_eat_97(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_100(p, elem, attr)) return false; // /100
+    if (!xp3_eat_99(p, elem, attr)) return false; // |99
     return xp3_leave_rule(p);
 }
 
-// /100
-static bool xp3_eat_100(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |99
+static bool xp3_eat_99(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(153, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_Argument(p, elem, attr)) return false; // Argument
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_99(p, elem, attr)) return false; // /99
+    if (!xp3_eat_98(p, elem, attr)) return false; // |98
     return xp3_leave_rule(p);
 }
 
-// /99
-static bool xp3_eat_99(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |98
+static bool xp3_eat_98(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -9137,7 +9137,7 @@ start:
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(152, 0, 2, (xp3_Stack*)p->dyn_ctx);
         if (!xp3_eat_Argument(p, elem, attr)) return false; // Argument
         p->dyn_ctx = dyn_saved; }
-        goto start; // /99
+        goto start; // |98
     }
     case 1:
     {
@@ -9231,14 +9231,14 @@ static bool xp3_eat_ParenthesizedExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(164, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_102(p, elem, attr)) return false; // /102
+    if (!xp3_eat_101(p, elem, attr)) return false; // |101
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     return xp3_leave_rule(p);
 }
 
-// /102
-static bool xp3_eat_102(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |101
+static bool xp3_eat_101(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict161(p))
@@ -9289,14 +9289,14 @@ static bool xp3_eat_ARROW(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(335, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_201(p, elem, attr)) return false; // /201
+    if (!xp3_eat_200(p, elem, attr)) return false; // |200
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /201
-static bool xp3_eat_201(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |200
+static bool xp3_eat_200(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_43, 1, xp3_ascii_43, xp3_peek(p, p->pos))) return xp3_fail(p, "ARROW", "'='");
@@ -9311,7 +9311,7 @@ static bool xp3_eat_UnaryExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(65, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_41(p, elem, attr)) return false; // /41
+    if (!xp3_eat_40(p, elem, attr)) return false; // |40
     p->dyn_ctx = dyn_saved; }
     if (attr) { if (!xp3_eat_SimpleMapExpr(p, elem, attr)) return false; }
     else
@@ -9336,12 +9336,12 @@ static bool xp3_eat_SimpleMapExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_PathExpr(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_43(p, elem, attr)) return false; // /43
+    if (!xp3_eat_42(p, elem, attr)) return false; // |42
     return xp3_leave_rule(p);
 }
 
-// /43
-static bool xp3_eat_43(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |42
+static bool xp3_eat_42(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -9350,9 +9350,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(69, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_42(p, elem, attr)) return false; // /42
+        if (!xp3_eat_41(p, elem, attr)) return false; // |41
         p->dyn_ctx = dyn_saved; }
-        goto start; // /43
+        goto start; // |42
     }
     case 1:
     {
@@ -9363,8 +9363,8 @@ start:
     }
 }
 
-// /42
-static bool xp3_eat_42(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |41
+static bool xp3_eat_41(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(68, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -9397,7 +9397,7 @@ static bool xp3_eat_PathExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
             if (!xp3_eat_slash(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        if (!xp3_eat_68(p, elem, attr)) return false; // /68
+        if (!xp3_eat_67(p, elem, attr)) return false; // |67
         return xp3_leave_rule(p);
     }
     case 1:
@@ -9443,12 +9443,12 @@ static bool xp3_eat_RelativePathExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(103, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_StepExpr(p, elem, attr)) return false; // StepExpr
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_71(p, elem, attr)) return false; // /71
+    if (!xp3_eat_70(p, elem, attr)) return false; // |70
     return xp3_leave_rule(p);
 }
 
-// /71
-static bool xp3_eat_71(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |70
+static bool xp3_eat_70(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -9457,9 +9457,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(106, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_69(p, elem, attr)) return false; // /69
+        if (!xp3_eat_68(p, elem, attr)) return false; // |68
         p->dyn_ctx = dyn_saved; }
-        goto start; // /71
+        goto start; // |70
     }
     case 1:
     {
@@ -9470,12 +9470,12 @@ start:
     }
 }
 
-// /69
-static bool xp3_eat_69(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |68
+static bool xp3_eat_68(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(104, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_70(p, elem, attr)) return false; // /70
+    if (!xp3_eat_69(p, elem, attr)) return false; // |69
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_StepExpr(p, elem, attr)) return false; // StepExpr
     return xp3_leave_rule(p);
@@ -9519,14 +9519,14 @@ static bool xp3_eat_AxisStep(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(112, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_73(p, elem, attr)) return false; // /73
+    if (!xp3_eat_72(p, elem, attr)) return false; // |72
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_74(p, elem, attr)) return false; // /74
+    if (!xp3_eat_73(p, elem, attr)) return false; // |73
     return xp3_leave_rule(p);
 }
 
-// /74
-static bool xp3_eat_74(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |73
+static bool xp3_eat_73(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -9543,7 +9543,7 @@ start:
             if (!xp3_eat_Predicate(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /74
+        goto start; // |73
     }
     case 1:
     {
@@ -9594,8 +9594,8 @@ static bool xp3_eat_LBRACKET(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /73
-static bool xp3_eat_73(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |72
+static bool xp3_eat_72(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict180(p))
@@ -9659,7 +9659,7 @@ static bool xp3_eat_AbbrevForwardStep(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(126, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_84(p, elem, attr)) return false; // /84
+    if (!xp3_eat_83(p, elem, attr)) return false; // |83
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_NodeTest(p, elem, attr)) return false; // NodeTest
     return xp3_leave_rule(p);
@@ -9724,14 +9724,14 @@ static bool xp3_eat_Wildcard(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(141, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_92(p, elem, attr)) return false; // /92
+    if (!xp3_eat_91(p, elem, attr)) return false; // |91
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /92
-static bool xp3_eat_92(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |91
+static bool xp3_eat_91(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict186(p))
@@ -9755,13 +9755,13 @@ static bool xp3_eat_92(xp3_Parser *p, void *elem, xp3_Buf *attr)
             if (!xp3_eat_ncname(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        if (!xp3_eat_93(p, elem, attr)) return false; // /93
+        if (!xp3_eat_92(p, elem, attr)) return false; // |92
         return xp3_leave_rule(p);
     }
     case 2:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(142, 2, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_94(p, elem, attr)) return false; // /94
+        if (!xp3_eat_93(p, elem, attr)) return false; // |93
         p->dyn_ctx = dyn_saved; }
         if (attr) { if (!xp3_eat_ncname(p, elem, attr)) return false; }
         else
@@ -9797,18 +9797,18 @@ static bool xp3_eat_braced_uri(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(261, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_155(p, elem, attr)) return false; // /155
+    if (!xp3_eat_154(p, elem, attr)) return false; // |154
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(261, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_156(p, elem, attr)) return false; // /156
+    if (!xp3_eat_155(p, elem, attr)) return false; // |155
     p->dyn_ctx = dyn_saved; }
     if (!xp3_inset(xp3_set_6, 1, xp3_ascii_6, xp3_peek(p, p->pos))) return xp3_fail(p, "braced_uri", "'}'");
     p->pos++;
     return xp3_leave_rule(p);
 }
 
-// /156
-static bool xp3_eat_156(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |155
+static bool xp3_eat_155(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -9826,8 +9826,8 @@ static bool xp3_eat_156(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /155
-static bool xp3_eat_155(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |154
+static bool xp3_eat_154(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_7, 1, xp3_ascii_7, xp3_peek(p, p->pos))) return xp3_fail(p, "braced_uri", "'Q'");
@@ -9837,21 +9837,21 @@ static bool xp3_eat_155(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /94
-static bool xp3_eat_94(xp3_Parser *p, void *elem, xp3_Buf *attr)
-{
-    if (!xp3_enter_rule(p)) return false;
-    if (!xp3_inset(xp3_set_13, 1, xp3_ascii_13, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "'*'");
-    p->pos++;
-    if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "':'");
-    p->pos++;
-    return xp3_leave_rule(p);
-}
-
-// /93
+// |93
 static bool xp3_eat_93(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
+    if (!xp3_inset(xp3_set_13, 1, xp3_ascii_13, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "'*'");
+    p->pos++;
+    if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "':'");
+    p->pos++;
+    return xp3_leave_rule(p);
+}
+
+// |92
+static bool xp3_eat_92(xp3_Parser *p, void *elem, xp3_Buf *attr)
+{
+    if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "':'");
     p->pos++;
     if (!xp3_inset(xp3_set_13, 1, xp3_ascii_13, xp3_peek(p, p->pos))) return xp3_fail(p, "Wildcard", "'*'");
@@ -9859,8 +9859,8 @@ static bool xp3_eat_93(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /84
-static bool xp3_eat_84(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |83
+static bool xp3_eat_83(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict192(p))
@@ -9900,14 +9900,14 @@ static bool xp3_eat_AXIS(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(327, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_197(p, elem, attr)) return false; // /197
+    if (!xp3_eat_196(p, elem, attr)) return false; // |196
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /197
-static bool xp3_eat_197(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |196
+static bool xp3_eat_196(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "AXIS", "':'");
@@ -9922,57 +9922,57 @@ static bool xp3_eat_ForwardAxis(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(116, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_75(p, elem, attr)) return false; // /75
+    if (!xp3_eat_74(p, elem, attr)) return false; // |74
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ForwardAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /75
-static bool xp3_eat_75(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |74
+static bool xp3_eat_74(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict197(p))
     {
     case 0:
     {
-        if (!xp3_eat_76(p, elem, attr)) return false; // /76
+        if (!xp3_eat_75(p, elem, attr)) return false; // |75
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_77(p, elem, attr)) return false; // /77
+        if (!xp3_eat_76(p, elem, attr)) return false; // |76
         return xp3_leave_rule(p);
     }
     case 2:
     {
-        if (!xp3_eat_78(p, elem, attr)) return false; // /78
+        if (!xp3_eat_77(p, elem, attr)) return false; // |77
         return xp3_leave_rule(p);
     }
     case 3:
     {
-        if (!xp3_eat_79(p, elem, attr)) return false; // /79
+        if (!xp3_eat_78(p, elem, attr)) return false; // |78
         return xp3_leave_rule(p);
     }
     case 4:
     {
-        if (!xp3_eat_80(p, elem, attr)) return false; // /80
+        if (!xp3_eat_79(p, elem, attr)) return false; // |79
         return xp3_leave_rule(p);
     }
     case 5:
     {
-        if (!xp3_eat_81(p, elem, attr)) return false; // /81
+        if (!xp3_eat_80(p, elem, attr)) return false; // |80
         return xp3_leave_rule(p);
     }
     case 6:
     {
-        if (!xp3_eat_82(p, elem, attr)) return false; // /82
+        if (!xp3_eat_81(p, elem, attr)) return false; // |81
         return xp3_leave_rule(p);
     }
     case 7:
     {
-        if (!xp3_eat_83(p, elem, attr)) return false; // /83
+        if (!xp3_eat_82(p, elem, attr)) return false; // |82
         return xp3_leave_rule(p);
     }
     default:
@@ -9980,8 +9980,8 @@ static bool xp3_eat_75(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /83
-static bool xp3_eat_83(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |82
+static bool xp3_eat_82(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_23, 1, xp3_ascii_23, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'n'");
@@ -10014,8 +10014,8 @@ static bool xp3_eat_83(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /82
-static bool xp3_eat_82(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |81
+static bool xp3_eat_81(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_21, 1, xp3_ascii_21, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'f'");
@@ -10048,8 +10048,8 @@ static bool xp3_eat_82(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /81
-static bool xp3_eat_81(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |80
+static bool xp3_eat_80(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_21, 1, xp3_ascii_21, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'f'");
@@ -10106,8 +10106,8 @@ static bool xp3_eat_81(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /80
-static bool xp3_eat_80(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |79
+static bool xp3_eat_79(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_29, 1, xp3_ascii_29, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'d'");
@@ -10167,8 +10167,8 @@ static bool xp3_eat_80(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /79
-static bool xp3_eat_79(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |78
+static bool xp3_eat_78(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_20, 1, xp3_ascii_20, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'s'");
@@ -10186,8 +10186,8 @@ static bool xp3_eat_79(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /78
-static bool xp3_eat_78(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |77
+static bool xp3_eat_77(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'a'");
@@ -10220,8 +10220,8 @@ static bool xp3_eat_78(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /77
-static bool xp3_eat_77(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |76
+static bool xp3_eat_76(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_29, 1, xp3_ascii_29, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'d'");
@@ -10257,8 +10257,8 @@ static bool xp3_eat_77(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /76
-static bool xp3_eat_76(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |75
+static bool xp3_eat_75(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_24, 1, xp3_ascii_24, xp3_peek(p, p->pos))) return xp3_fail(p, "ForwardAxis", "'c'");
@@ -10323,14 +10323,14 @@ static bool xp3_eat_AbbrevReverseStep(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(137, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_91(p, elem, attr)) return false; // /91
+    if (!xp3_eat_90(p, elem, attr)) return false; // |90
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /91
-static bool xp3_eat_91(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |90
+static bool xp3_eat_90(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_49, 1, xp3_ascii_49, xp3_peek(p, p->pos))) return xp3_fail(p, "AbbrevReverseStep", "'.'");
@@ -10345,42 +10345,42 @@ static bool xp3_eat_ReverseAxis(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(130, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_85(p, elem, attr)) return false; // /85
+    if (!xp3_eat_84(p, elem, attr)) return false; // |84
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ReverseAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /85
-static bool xp3_eat_85(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |84
+static bool xp3_eat_84(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict210(p))
     {
     case 0:
     {
-        if (!xp3_eat_86(p, elem, attr)) return false; // /86
+        if (!xp3_eat_85(p, elem, attr)) return false; // |85
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_87(p, elem, attr)) return false; // /87
+        if (!xp3_eat_86(p, elem, attr)) return false; // |86
         return xp3_leave_rule(p);
     }
     case 2:
     {
-        if (!xp3_eat_88(p, elem, attr)) return false; // /88
+        if (!xp3_eat_87(p, elem, attr)) return false; // |87
         return xp3_leave_rule(p);
     }
     case 3:
     {
-        if (!xp3_eat_89(p, elem, attr)) return false; // /89
+        if (!xp3_eat_88(p, elem, attr)) return false; // |88
         return xp3_leave_rule(p);
     }
     case 4:
     {
-        if (!xp3_eat_90(p, elem, attr)) return false; // /90
+        if (!xp3_eat_89(p, elem, attr)) return false; // |89
         return xp3_leave_rule(p);
     }
     default:
@@ -10388,8 +10388,8 @@ static bool xp3_eat_85(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /90
-static bool xp3_eat_90(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |89
+static bool xp3_eat_89(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "ReverseAxis", "'a'");
@@ -10443,8 +10443,8 @@ static bool xp3_eat_90(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /89
-static bool xp3_eat_89(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |88
+static bool xp3_eat_88(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_19, 1, xp3_ascii_19, xp3_peek(p, p->pos))) return xp3_fail(p, "ReverseAxis", "'p'");
@@ -10477,8 +10477,8 @@ static bool xp3_eat_89(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /88
-static bool xp3_eat_88(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |87
+static bool xp3_eat_87(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_19, 1, xp3_ascii_19, xp3_peek(p, p->pos))) return xp3_fail(p, "ReverseAxis", "'p'");
@@ -10535,8 +10535,8 @@ static bool xp3_eat_88(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /87
-static bool xp3_eat_87(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |86
+static bool xp3_eat_86(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "ReverseAxis", "'a'");
@@ -10566,8 +10566,8 @@ static bool xp3_eat_87(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /86
-static bool xp3_eat_86(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |85
+static bool xp3_eat_85(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_19, 1, xp3_ascii_19, xp3_peek(p, p->pos))) return xp3_fail(p, "ReverseAxis", "'p'");
@@ -10598,12 +10598,12 @@ static bool xp3_eat_PostfixExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(147, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_PrimaryExpr(p, elem, attr)) return false; // PrimaryExpr
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_97(p, elem, attr)) return false; // /97
+    if (!xp3_eat_96(p, elem, attr)) return false; // |96
     return xp3_leave_rule(p);
 }
 
-// /97
-static bool xp3_eat_97(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |96
+static bool xp3_eat_96(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -10612,9 +10612,9 @@ start:
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(149, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_96(p, elem, attr)) return false; // /96
+        if (!xp3_eat_95(p, elem, attr)) return false; // |95
         p->dyn_ctx = dyn_saved; }
-        goto start; // /97
+        goto start; // |96
     }
     case 1:
     {
@@ -10625,8 +10625,8 @@ start:
     }
 }
 
-// /96
-static bool xp3_eat_96(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |95
+static bool xp3_eat_95(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict218(p))
@@ -10763,23 +10763,23 @@ static bool xp3_eat_IntegerLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
 static bool xp3_eat_digits(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_184(p, elem, attr)) return false; // /184
+    if (!xp3_eat_183(p, elem, attr)) return false; // |183
     return xp3_leave_rule(p);
 }
 
-// /184
-static bool xp3_eat_184(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |183
+static bool xp3_eat_183(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_51, 1, xp3_ascii_51, xp3_peek(p, p->pos))) return xp3_fail(p, "digits", "'0'-'9'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
-    if (!xp3_eat_183(p, elem, attr)) return false; // /183
+    if (!xp3_eat_182(p, elem, attr)) return false; // |182
     return xp3_leave_rule(p);
 }
 
-// /183
-static bool xp3_eat_183(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |182
+static bool xp3_eat_182(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -10992,7 +10992,7 @@ static bool xp3_eat_CurlyArrayConstructor(xp3_Parser *p, void *elem, xp3_Buf *at
     if (!xp3_eat_LBRACE(p, elem, attr)) return false; // LBRACE
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(192, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_119(p, elem, attr)) return false; // /119
+    if (!xp3_eat_118(p, elem, attr)) return false; // |118
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RBRACE(p, elem, attr)) return false; // RBRACE
     return xp3_leave_rule(p);
@@ -11008,8 +11008,8 @@ static bool xp3_eat_RBRACE(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /119
-static bool xp3_eat_119(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |118
+static bool xp3_eat_118(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict229(p))
@@ -11052,21 +11052,21 @@ static bool xp3_eat_SquareArrayConstructor(xp3_Parser *p, void *elem, xp3_Buf *a
     if (!xp3_eat_LBRACKET(p, elem, attr)) return false; // LBRACKET
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(187, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_118(p, elem, attr)) return false; // /118
+    if (!xp3_eat_117(p, elem, attr)) return false; // |117
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RBRACKET(p, elem, attr)) return false; // RBRACKET
     return xp3_leave_rule(p);
 }
 
-// /118
-static bool xp3_eat_118(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |117
+static bool xp3_eat_117(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict232(p))
     {
     case 0:
     {
-        if (!xp3_eat_115(p, elem, attr)) return false; // /115
+        if (!xp3_eat_114(p, elem, attr)) return false; // |114
         return xp3_leave_rule(p);
     }
     case 1:
@@ -11078,27 +11078,27 @@ static bool xp3_eat_118(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /115
-static bool xp3_eat_115(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |114
+static bool xp3_eat_114(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_117(p, elem, attr)) return false; // /117
+    if (!xp3_eat_116(p, elem, attr)) return false; // |116
     return xp3_leave_rule(p);
 }
 
-// /117
-static bool xp3_eat_117(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |116
+static bool xp3_eat_116(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(190, 0, 1, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_ExprSingle(p, elem, attr)) return false; // ExprSingle
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_116(p, elem, attr)) return false; // /116
+    if (!xp3_eat_115(p, elem, attr)) return false; // |115
     return xp3_leave_rule(p);
 }
 
-// /116
-static bool xp3_eat_116(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |115
+static bool xp3_eat_115(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -11112,7 +11112,7 @@ start:
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(189, 0, 2, (xp3_Stack*)p->dyn_ctx);
         if (!xp3_eat_ExprSingle(p, elem, attr)) return false; // ExprSingle
         p->dyn_ctx = dyn_saved; }
-        goto start; // /116
+        goto start; // |115
     }
     case 1:
     {
@@ -11134,21 +11134,21 @@ static bool xp3_eat_MapConstructor(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LBRACE(p, elem, attr)) return false; // LBRACE
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(181, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_114(p, elem, attr)) return false; // /114
+    if (!xp3_eat_113(p, elem, attr)) return false; // |113
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RBRACE(p, elem, attr)) return false; // RBRACE
     return xp3_leave_rule(p);
 }
 
-// /114
-static bool xp3_eat_114(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |113
+static bool xp3_eat_113(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict237(p))
     {
     case 0:
     {
-        if (!xp3_eat_111(p, elem, attr)) return false; // /111
+        if (!xp3_eat_110(p, elem, attr)) return false; // |110
         return xp3_leave_rule(p);
     }
     case 1:
@@ -11160,16 +11160,16 @@ static bool xp3_eat_114(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /111
-static bool xp3_eat_111(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |110
+static bool xp3_eat_110(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_113(p, elem, attr)) return false; // /113
+    if (!xp3_eat_112(p, elem, attr)) return false; // |112
     return xp3_leave_rule(p);
 }
 
-// /113
-static bool xp3_eat_113(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |112
+static bool xp3_eat_112(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(184, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -11181,12 +11181,12 @@ static bool xp3_eat_113(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_MapConstructorEntry(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_112(p, elem, attr)) return false; // /112
+    if (!xp3_eat_111(p, elem, attr)) return false; // |111
     return xp3_leave_rule(p);
 }
 
-// /112
-static bool xp3_eat_112(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |111
+static bool xp3_eat_111(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -11206,7 +11206,7 @@ start:
             if (!xp3_eat_MapConstructorEntry(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /112
+        goto start; // |111
     }
     case 1:
     {
@@ -11253,13 +11253,13 @@ static bool xp3_eat_InlineFunctionExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LPAREN(p, elem, attr)) return false; // LPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(169, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_106(p, elem, attr)) return false; // /106
+    if (!xp3_eat_105(p, elem, attr)) return false; // |105
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(169, 0, 4, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_RPAREN(p, elem, attr)) return false; // RPAREN
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(169, 0, 5, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_108(p, elem, attr)) return false; // /108
+    if (!xp3_eat_107(p, elem, attr)) return false; // |107
     p->dyn_ctx = dyn_saved; }
     if (attr) { if (!xp3_eat_FunctionBody(p, elem, attr)) return false; }
     else
@@ -11279,14 +11279,14 @@ static bool xp3_eat_FunctionBody(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LBRACE(p, elem, attr)) return false; // LBRACE
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(179, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_110(p, elem, attr)) return false; // /110
+    if (!xp3_eat_109(p, elem, attr)) return false; // |109
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_RBRACE(p, elem, attr)) return false; // RBRACE
     return xp3_leave_rule(p);
 }
 
-// /110
-static bool xp3_eat_110(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |109
+static bool xp3_eat_109(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict245(p))
@@ -11311,15 +11311,15 @@ static bool xp3_eat_110(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /108
-static bool xp3_eat_108(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |107
+static bool xp3_eat_107(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict246(p))
     {
     case 0:
     {
-        if (!xp3_eat_107(p, elem, attr)) return false; // /107
+        if (!xp3_eat_106(p, elem, attr)) return false; // |106
         return xp3_leave_rule(p);
     }
     case 1:
@@ -11331,8 +11331,8 @@ static bool xp3_eat_108(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /107
-static bool xp3_eat_107(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |106
+static bool xp3_eat_106(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(174, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -11348,15 +11348,15 @@ static bool xp3_eat_107(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /106
-static bool xp3_eat_106(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |105
+static bool xp3_eat_105(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict248(p))
     {
     case 0:
     {
-        if (!xp3_eat_103(p, elem, attr)) return false; // /103
+        if (!xp3_eat_102(p, elem, attr)) return false; // |102
         return xp3_leave_rule(p);
     }
     case 1:
@@ -11368,16 +11368,16 @@ static bool xp3_eat_106(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /103
-static bool xp3_eat_103(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |102
+static bool xp3_eat_102(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
-    if (!xp3_eat_105(p, elem, attr)) return false; // /105
+    if (!xp3_eat_104(p, elem, attr)) return false; // |104
     return xp3_leave_rule(p);
 }
 
-// /105
-static bool xp3_eat_105(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |104
+static bool xp3_eat_104(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(172, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -11389,12 +11389,12 @@ static bool xp3_eat_105(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_Param(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_104(p, elem, attr)) return false; // /104
+    if (!xp3_eat_103(p, elem, attr)) return false; // |103
     return xp3_leave_rule(p);
 }
 
-// /104
-static bool xp3_eat_104(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |103
+static bool xp3_eat_103(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -11414,7 +11414,7 @@ start:
             if (!xp3_eat_Param(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /104
+        goto start; // |103
     }
     case 1:
     {
@@ -11435,12 +11435,12 @@ static bool xp3_eat_Param(xp3_Parser *p, void *elem, xp3_Buf *attr)
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(176, 0, 2, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_EQName(p, elem, attr)) return false; // EQName
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_109(p, elem, attr)) return false; // /109
+    if (!xp3_eat_108(p, elem, attr)) return false; // |108
     return xp3_leave_rule(p);
 }
 
-// /109
-static bool xp3_eat_109(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |108
+static bool xp3_eat_108(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict253(p))
@@ -11573,13 +11573,13 @@ static bool xp3_eat_DoubleLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(292, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_178(p, elem, attr)) return false; // /178
+    if (!xp3_eat_177(p, elem, attr)) return false; // |177
     p->dyn_ctx = dyn_saved; }
     if (!xp3_inset(xp3_set_57, 2, xp3_ascii_57, xp3_peek(p, p->pos))) return xp3_fail(p, "DoubleLiteral", "'E', 'e'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(292, 0, 3, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_182(p, elem, attr)) return false; // /182
+    if (!xp3_eat_181(p, elem, attr)) return false; // |181
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(292, 0, 4, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_digits(p, elem, attr)) return false; // digits
@@ -11590,8 +11590,8 @@ static bool xp3_eat_DoubleLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /182
-static bool xp3_eat_182(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |181
+static bool xp3_eat_181(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict259(p))
@@ -11612,8 +11612,8 @@ static bool xp3_eat_182(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /178
-static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |177
+static bool xp3_eat_177(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict260(p))
@@ -11631,7 +11631,7 @@ static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr)
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(293, 1, 1, (xp3_Stack*)p->dyn_ctx);
         if (!xp3_eat_digits(p, elem, attr)) return false; // digits
         p->dyn_ctx = dyn_saved; }
-        if (!xp3_eat_181(p, elem, attr)) return false; // /181
+        if (!xp3_eat_180(p, elem, attr)) return false; // |180
         return xp3_leave_rule(p);
     }
     default:
@@ -11639,15 +11639,15 @@ static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /181
-static bool xp3_eat_181(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |180
+static bool xp3_eat_180(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict261(p))
     {
     case 0:
     {
-        if (!xp3_eat_179(p, elem, attr)) return false; // /179
+        if (!xp3_eat_178(p, elem, attr)) return false; // |178
         return xp3_leave_rule(p);
     }
     case 1:
@@ -11659,19 +11659,19 @@ static bool xp3_eat_181(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /179
-static bool xp3_eat_179(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |178
+static bool xp3_eat_178(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_49, 1, xp3_ascii_49, xp3_peek(p, p->pos))) return xp3_fail(p, "DoubleLiteral", "'.'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
-    if (!xp3_eat_180(p, elem, attr)) return false; // /180
+    if (!xp3_eat_179(p, elem, attr)) return false; // |179
     return xp3_leave_rule(p);
 }
 
-// /180
-static bool xp3_eat_180(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |179
+static bool xp3_eat_179(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -11694,7 +11694,7 @@ static bool xp3_eat_DecimalLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(289, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_176(p, elem, attr)) return false; // /176
+    if (!xp3_eat_175(p, elem, attr)) return false; // |175
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_50, 4, xp3_ascii_50, p->in[p->pos + 0])) return xp3_fail(p, "DecimalLiteral", "not '.', '0'-'9', 'E', 'e'");
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_11, 15, xp3_ascii_11, p->in[p->pos + 0])) return xp3_fail(p, "DecimalLiteral", "not 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
@@ -11702,8 +11702,8 @@ static bool xp3_eat_DecimalLiteral(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /176
-static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |175
+static bool xp3_eat_175(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict265(p))
@@ -11724,7 +11724,7 @@ static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_inset(xp3_set_49, 1, xp3_ascii_49, xp3_peek(p, p->pos))) return xp3_fail(p, "DecimalLiteral", "'.'");
         xp3_char(p, elem, attr, p->in[p->pos]);
         p->pos++;
-        if (!xp3_eat_177(p, elem, attr)) return false; // /177
+        if (!xp3_eat_176(p, elem, attr)) return false; // |176
         return xp3_leave_rule(p);
     }
     default:
@@ -11732,8 +11732,8 @@ static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /177
-static bool xp3_eat_177(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |176
+static bool xp3_eat_176(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     // Greedy loop over a character table.
@@ -11751,8 +11751,8 @@ static bool xp3_eat_177(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /70
-static bool xp3_eat_70(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |69
+static bool xp3_eat_69(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict267(p))
@@ -11789,14 +11789,14 @@ static bool xp3_eat_dslash(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(108, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_72(p, elem, attr)) return false; // /72
+    if (!xp3_eat_71(p, elem, attr)) return false; // |71
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /72
-static bool xp3_eat_72(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |71
+static bool xp3_eat_71(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_59, 1, xp3_ascii_59, xp3_peek(p, p->pos))) return xp3_fail(p, "dslash", "'/'");
@@ -11820,8 +11820,8 @@ static bool xp3_eat_slash(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /68
-static bool xp3_eat_68(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |67
+static bool xp3_eat_67(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict271(p))
@@ -11858,8 +11858,8 @@ static bool xp3_eat_BANG(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /41
-static bool xp3_eat_41(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |40
+static bool xp3_eat_40(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -11876,7 +11876,7 @@ start:
             if (!xp3_eat_sign_op(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /41
+        goto start; // |40
     }
     case 1:
     {
@@ -11892,14 +11892,14 @@ static bool xp3_eat_sign_op(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(81, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_52(p, elem, attr)) return false; // /52
+    if (!xp3_eat_51(p, elem, attr)) return false; // |51
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /52
-static bool xp3_eat_52(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |51
+static bool xp3_eat_51(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict275(p))
@@ -11928,27 +11928,27 @@ static bool xp3_eat_intersect_op(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(77, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_49(p, elem, attr)) return false; // /49
+    if (!xp3_eat_48(p, elem, attr)) return false; // |48
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "intersect_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /49
-static bool xp3_eat_49(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |48
+static bool xp3_eat_48(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict277(p))
     {
     case 0:
     {
-        if (!xp3_eat_50(p, elem, attr)) return false; // /50
+        if (!xp3_eat_49(p, elem, attr)) return false; // |49
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_51(p, elem, attr)) return false; // /51
+        if (!xp3_eat_50(p, elem, attr)) return false; // |50
         return xp3_leave_rule(p);
     }
     default:
@@ -11956,8 +11956,8 @@ static bool xp3_eat_49(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /51
-static bool xp3_eat_51(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |50
+static bool xp3_eat_50(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "intersect_op", "'e'");
@@ -11981,8 +11981,8 @@ static bool xp3_eat_51(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /50
-static bool xp3_eat_50(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |49
+static bool xp3_eat_49(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "intersect_op", "'i'");
@@ -12020,14 +12020,14 @@ static bool xp3_eat_UNION(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(331, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_199(p, elem, attr)) return false; // /199
+    if (!xp3_eat_198(p, elem, attr)) return false; // |198
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /199
-static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |198
+static bool xp3_eat_198(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict281(p))
@@ -12042,7 +12042,7 @@ static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr)
     case 1:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(332, 1, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_200(p, elem, attr)) return false; // /200
+        if (!xp3_eat_199(p, elem, attr)) return false; // |199
         p->dyn_ctx = dyn_saved; }
         if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "UNION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         return xp3_leave_rule(p);
@@ -12052,8 +12052,8 @@ static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /200
-static bool xp3_eat_200(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |199
+static bool xp3_eat_199(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_22, 1, xp3_ascii_22, xp3_peek(p, p->pos))) return xp3_fail(p, "UNION", "'u'");
@@ -12086,7 +12086,7 @@ static bool xp3_eat_multiplicative_op(xp3_Parser *p, void *elem, xp3_Buf *attr)
     case 1:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(72, 1, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_45(p, elem, attr)) return false; // /45
+        if (!xp3_eat_44(p, elem, attr)) return false; // |44
         p->dyn_ctx = dyn_saved; }
         if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "multiplicative_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!xp3_eat_ws(p, elem, attr)) return false; // ws
@@ -12097,25 +12097,25 @@ static bool xp3_eat_multiplicative_op(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /45
-static bool xp3_eat_45(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |44
+static bool xp3_eat_44(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict284(p))
     {
     case 0:
     {
-        if (!xp3_eat_46(p, elem, attr)) return false; // /46
+        if (!xp3_eat_45(p, elem, attr)) return false; // |45
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_47(p, elem, attr)) return false; // /47
+        if (!xp3_eat_46(p, elem, attr)) return false; // |46
         return xp3_leave_rule(p);
     }
     case 2:
     {
-        if (!xp3_eat_48(p, elem, attr)) return false; // /48
+        if (!xp3_eat_47(p, elem, attr)) return false; // |47
         return xp3_leave_rule(p);
     }
     default:
@@ -12123,8 +12123,8 @@ static bool xp3_eat_45(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /48
-static bool xp3_eat_48(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |47
+static bool xp3_eat_47(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_18, 1, xp3_ascii_18, xp3_peek(p, p->pos))) return xp3_fail(p, "multiplicative_op", "'m'");
@@ -12139,8 +12139,8 @@ static bool xp3_eat_48(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /47
-static bool xp3_eat_47(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |46
+static bool xp3_eat_46(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "multiplicative_op", "'i'");
@@ -12158,8 +12158,8 @@ static bool xp3_eat_47(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /46
-static bool xp3_eat_46(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |45
+static bool xp3_eat_45(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_29, 1, xp3_ascii_29, xp3_peek(p, p->pos))) return xp3_fail(p, "multiplicative_op", "'d'");
@@ -12179,14 +12179,14 @@ static bool xp3_eat_additive_op(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(70, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_44(p, elem, attr)) return false; // /44
+    if (!xp3_eat_43(p, elem, attr)) return false; // |43
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /44
-static bool xp3_eat_44(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |43
+static bool xp3_eat_43(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict289(p))
@@ -12215,15 +12215,15 @@ static bool xp3_eat_TO(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(373, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_220(p, elem, attr)) return false; // /220
+    if (!xp3_eat_219(p, elem, attr)) return false; // |219
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "TO", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /220
-static bool xp3_eat_220(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |219
+static bool xp3_eat_219(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_25, 1, xp3_ascii_25, xp3_peek(p, p->pos))) return xp3_fail(p, "TO", "'t'");
@@ -12238,14 +12238,14 @@ static bool xp3_eat_CONCAT(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(329, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_198(p, elem, attr)) return false; // /198
+    if (!xp3_eat_197(p, elem, attr)) return false; // |197
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /198
-static bool xp3_eat_198(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |197
+static bool xp3_eat_197(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_63, 1, xp3_ascii_63, xp3_peek(p, p->pos))) return xp3_fail(p, "CONCAT", "'|'");
@@ -12255,8 +12255,8 @@ static bool xp3_eat_198(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /17
-static bool xp3_eat_17(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |16
+static bool xp3_eat_16(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict294(p))
@@ -12304,14 +12304,14 @@ static bool xp3_eat_NodeComp(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(96, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_64(p, elem, attr)) return false; // /64
+    if (!xp3_eat_63(p, elem, attr)) return false; // |63
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /64
-static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |63
+static bool xp3_eat_63(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict296(p))
@@ -12319,19 +12319,19 @@ static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr)
     case 0:
     {
         { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(97, 0, 1, (xp3_Stack*)p->dyn_ctx);
-        if (!xp3_eat_65(p, elem, attr)) return false; // /65
+        if (!xp3_eat_64(p, elem, attr)) return false; // |64
         p->dyn_ctx = dyn_saved; }
         if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "NodeComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_66(p, elem, attr)) return false; // /66
+        if (!xp3_eat_65(p, elem, attr)) return false; // |65
         return xp3_leave_rule(p);
     }
     case 2:
     {
-        if (!xp3_eat_67(p, elem, attr)) return false; // /67
+        if (!xp3_eat_66(p, elem, attr)) return false; // |66
         return xp3_leave_rule(p);
     }
     default:
@@ -12339,23 +12339,23 @@ static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /67
-static bool xp3_eat_67(xp3_Parser *p, void *elem, xp3_Buf *attr)
-{
-    if (!xp3_enter_rule(p)) return false;
-    if (!xp3_inset(xp3_set_44, 1, xp3_ascii_44, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'>'");
-    xp3_char(p, elem, attr, p->in[p->pos]);
-    p->pos++;
-    if (!xp3_inset(xp3_set_44, 1, xp3_ascii_44, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'>'");
-    xp3_char(p, elem, attr, p->in[p->pos]);
-    p->pos++;
-    return xp3_leave_rule(p);
-}
-
-// /66
+// |66
 static bool xp3_eat_66(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
+    if (!xp3_inset(xp3_set_44, 1, xp3_ascii_44, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'>'");
+    xp3_char(p, elem, attr, p->in[p->pos]);
+    p->pos++;
+    if (!xp3_inset(xp3_set_44, 1, xp3_ascii_44, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'>'");
+    xp3_char(p, elem, attr, p->in[p->pos]);
+    p->pos++;
+    return xp3_leave_rule(p);
+}
+
+// |65
+static bool xp3_eat_65(xp3_Parser *p, void *elem, xp3_Buf *attr)
+{
+    if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_65, 1, xp3_ascii_65, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'<'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
@@ -12365,8 +12365,8 @@ static bool xp3_eat_66(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /65
-static bool xp3_eat_65(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |64
+static bool xp3_eat_64(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "NodeComp", "'i'");
@@ -12383,14 +12383,14 @@ static bool xp3_eat_GeneralComp(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(83, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_53(p, elem, attr)) return false; // /53
+    if (!xp3_eat_52(p, elem, attr)) return false; // |52
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /53
-static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |52
+static bool xp3_eat_52(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict301(p))
@@ -12405,7 +12405,7 @@ static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
     case 1:
     {
-        if (!xp3_eat_54(p, elem, attr)) return false; // /54
+        if (!xp3_eat_53(p, elem, attr)) return false; // |53
         return xp3_leave_rule(p);
     }
     case 2:
@@ -12418,7 +12418,7 @@ static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
     case 3:
     {
-        if (!xp3_eat_55(p, elem, attr)) return false; // /55
+        if (!xp3_eat_54(p, elem, attr)) return false; // |54
         return xp3_leave_rule(p);
     }
     case 4:
@@ -12431,7 +12431,7 @@ static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
     case 5:
     {
-        if (!xp3_eat_56(p, elem, attr)) return false; // /56
+        if (!xp3_eat_55(p, elem, attr)) return false; // |55
         return xp3_leave_rule(p);
     }
     default:
@@ -12439,8 +12439,8 @@ static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /56
-static bool xp3_eat_56(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |55
+static bool xp3_eat_55(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_44, 1, xp3_ascii_44, xp3_peek(p, p->pos))) return xp3_fail(p, "GeneralComp", "'>'");
@@ -12452,8 +12452,8 @@ static bool xp3_eat_56(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /55
-static bool xp3_eat_55(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |54
+static bool xp3_eat_54(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_65, 1, xp3_ascii_65, xp3_peek(p, p->pos))) return xp3_fail(p, "GeneralComp", "'<'");
@@ -12465,8 +12465,8 @@ static bool xp3_eat_55(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /54
-static bool xp3_eat_54(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |53
+static bool xp3_eat_53(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_61, 1, xp3_ascii_61, xp3_peek(p, p->pos))) return xp3_fail(p, "GeneralComp", "'!'");
@@ -12483,47 +12483,47 @@ static bool xp3_eat_ValueComp(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(88, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_57(p, elem, attr)) return false; // /57
+    if (!xp3_eat_56(p, elem, attr)) return false; // |56
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ValueComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /57
-static bool xp3_eat_57(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |56
+static bool xp3_eat_56(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict306(p))
     {
     case 0:
     {
-        if (!xp3_eat_58(p, elem, attr)) return false; // /58
+        if (!xp3_eat_57(p, elem, attr)) return false; // |57
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_59(p, elem, attr)) return false; // /59
+        if (!xp3_eat_58(p, elem, attr)) return false; // |58
         return xp3_leave_rule(p);
     }
     case 2:
     {
-        if (!xp3_eat_60(p, elem, attr)) return false; // /60
+        if (!xp3_eat_59(p, elem, attr)) return false; // |59
         return xp3_leave_rule(p);
     }
     case 3:
     {
-        if (!xp3_eat_61(p, elem, attr)) return false; // /61
+        if (!xp3_eat_60(p, elem, attr)) return false; // |60
         return xp3_leave_rule(p);
     }
     case 4:
     {
-        if (!xp3_eat_62(p, elem, attr)) return false; // /62
+        if (!xp3_eat_61(p, elem, attr)) return false; // |61
         return xp3_leave_rule(p);
     }
     case 5:
     {
-        if (!xp3_eat_63(p, elem, attr)) return false; // /63
+        if (!xp3_eat_62(p, elem, attr)) return false; // |62
         return xp3_leave_rule(p);
     }
     default:
@@ -12531,34 +12531,34 @@ static bool xp3_eat_57(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /63
-static bool xp3_eat_63(xp3_Parser *p, void *elem, xp3_Buf *attr)
-{
-    if (!xp3_enter_rule(p)) return false;
-    if (!xp3_inset(xp3_set_36, 1, xp3_ascii_36, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'g'");
-    xp3_char(p, elem, attr, p->in[p->pos]);
-    p->pos++;
-    if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'e'");
-    xp3_char(p, elem, attr, p->in[p->pos]);
-    p->pos++;
-    return xp3_leave_rule(p);
-}
-
-// /62
+// |62
 static bool xp3_eat_62(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_36, 1, xp3_ascii_36, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'g'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
+    if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'e'");
+    xp3_char(p, elem, attr, p->in[p->pos]);
+    p->pos++;
+    return xp3_leave_rule(p);
+}
+
+// |61
+static bool xp3_eat_61(xp3_Parser *p, void *elem, xp3_Buf *attr)
+{
+    if (!xp3_enter_rule(p)) return false;
+    if (!xp3_inset(xp3_set_36, 1, xp3_ascii_36, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'g'");
+    xp3_char(p, elem, attr, p->in[p->pos]);
+    p->pos++;
     if (!xp3_inset(xp3_set_25, 1, xp3_ascii_25, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'t'");
     xp3_char(p, elem, attr, p->in[p->pos]);
     p->pos++;
     return xp3_leave_rule(p);
 }
 
-// /61
-static bool xp3_eat_61(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |60
+static bool xp3_eat_60(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_39, 1, xp3_ascii_39, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'l'");
@@ -12570,8 +12570,8 @@ static bool xp3_eat_61(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /60
-static bool xp3_eat_60(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |59
+static bool xp3_eat_59(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_39, 1, xp3_ascii_39, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'l'");
@@ -12583,8 +12583,8 @@ static bool xp3_eat_60(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /59
-static bool xp3_eat_59(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |58
+static bool xp3_eat_58(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_23, 1, xp3_ascii_23, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'n'");
@@ -12596,8 +12596,8 @@ static bool xp3_eat_59(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /58
-static bool xp3_eat_58(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |57
+static bool xp3_eat_57(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "ValueComp", "'e'");
@@ -12614,15 +12614,15 @@ static bool xp3_eat_AND(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(337, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_202(p, elem, attr)) return false; // /202
+    if (!xp3_eat_201(p, elem, attr)) return false; // |201
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "AND", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /202
-static bool xp3_eat_202(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |201
+static bool xp3_eat_201(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_14, 1, xp3_ascii_14, xp3_peek(p, p->pos))) return xp3_fail(p, "AND", "'a'");
@@ -12639,15 +12639,15 @@ static bool xp3_eat_OR(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(365, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_216(p, elem, attr)) return false; // /216
+    if (!xp3_eat_215(p, elem, attr)) return false; // |215
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "OR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /216
-static bool xp3_eat_216(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |215
+static bool xp3_eat_215(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_27, 1, xp3_ascii_27, xp3_peek(p, p->pos))) return xp3_fail(p, "OR", "'o'");
@@ -12697,15 +12697,15 @@ static bool xp3_eat_ELSE(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(347, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_207(p, elem, attr)) return false; // /207
+    if (!xp3_eat_206(p, elem, attr)) return false; // |206
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "ELSE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /207
-static bool xp3_eat_207(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |206
+static bool xp3_eat_206(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "ELSE", "'e'");
@@ -12724,15 +12724,15 @@ static bool xp3_eat_THEN(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(371, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_219(p, elem, attr)) return false; // /219
+    if (!xp3_eat_218(p, elem, attr)) return false; // |218
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "THEN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /219
-static bool xp3_eat_219(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |218
+static bool xp3_eat_218(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_25, 1, xp3_ascii_25, xp3_peek(p, p->pos))) return xp3_fail(p, "THEN", "'t'");
@@ -12751,15 +12751,15 @@ static bool xp3_eat_IF(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(353, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_210(p, elem, attr)) return false; // /210
+    if (!xp3_eat_209(p, elem, attr)) return false; // |209
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "IF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /210
-static bool xp3_eat_210(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |209
+static bool xp3_eat_209(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "IF", "'i'");
@@ -12783,7 +12783,7 @@ static bool xp3_eat_QuantifiedExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(13, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_8(p, elem, attr)) return false; // /8
+    if (!xp3_eat_7(p, elem, attr)) return false; // |7
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(13, 0, 3, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_SATISFIES(p, elem, attr)) return false; // SATISFIES
@@ -12797,15 +12797,15 @@ static bool xp3_eat_SATISFIES(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(369, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_218(p, elem, attr)) return false; // /218
+    if (!xp3_eat_217(p, elem, attr)) return false; // |217
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "SATISFIES", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /218
-static bool xp3_eat_218(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |217
+static bool xp3_eat_217(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_20, 1, xp3_ascii_20, xp3_peek(p, p->pos))) return xp3_fail(p, "SATISFIES", "'s'");
@@ -12829,8 +12829,8 @@ static bool xp3_eat_218(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /8
-static bool xp3_eat_8(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |7
+static bool xp3_eat_7(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(15, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -12842,12 +12842,12 @@ static bool xp3_eat_8(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_QuantifiedBinding(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_7(p, elem, attr)) return false; // /7
+    if (!xp3_eat_6(p, elem, attr)) return false; // |6
     return xp3_leave_rule(p);
 }
 
-// /7
-static bool xp3_eat_7(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |6
+static bool xp3_eat_6(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -12867,7 +12867,7 @@ start:
             if (!xp3_eat_QuantifiedBinding(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /7
+        goto start; // |6
     }
     case 1:
     {
@@ -12900,15 +12900,15 @@ static bool xp3_eat_IN(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(355, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_211(p, elem, attr)) return false; // /211
+    if (!xp3_eat_210(p, elem, attr)) return false; // |210
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "IN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /211
-static bool xp3_eat_211(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |210
+static bool xp3_eat_210(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_26, 1, xp3_ascii_26, xp3_peek(p, p->pos))) return xp3_fail(p, "IN", "'i'");
@@ -12923,27 +12923,27 @@ static bool xp3_eat_Quantifier(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(16, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_9(p, elem, attr)) return false; // /9
+    if (!xp3_eat_8(p, elem, attr)) return false; // |8
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "Quantifier", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /9
-static bool xp3_eat_9(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |8
+static bool xp3_eat_8(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     switch (xp3_predict333(p))
     {
     case 0:
     {
-        if (!xp3_eat_10(p, elem, attr)) return false; // /10
+        if (!xp3_eat_9(p, elem, attr)) return false; // |9
         return xp3_leave_rule(p);
     }
     case 1:
     {
-        if (!xp3_eat_11(p, elem, attr)) return false; // /11
+        if (!xp3_eat_10(p, elem, attr)) return false; // |10
         return xp3_leave_rule(p);
     }
     default:
@@ -12951,8 +12951,8 @@ static bool xp3_eat_9(xp3_Parser *p, void *elem, xp3_Buf *attr)
     }
 }
 
-// /11
-static bool xp3_eat_11(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |10
+static bool xp3_eat_10(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_28, 1, xp3_ascii_28, xp3_peek(p, p->pos))) return xp3_fail(p, "Quantifier", "'e'");
@@ -12973,8 +12973,8 @@ static bool xp3_eat_11(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /10
-static bool xp3_eat_10(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |9
+static bool xp3_eat_9(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_20, 1, xp3_ascii_20, xp3_peek(p, p->pos))) return xp3_fail(p, "Quantifier", "'s'");
@@ -13000,7 +13000,7 @@ static bool xp3_eat_LetExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_LET(p, elem, attr)) return false; // LET
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(9, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_6(p, elem, attr)) return false; // /6
+    if (!xp3_eat_5(p, elem, attr)) return false; // |5
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(9, 0, 3, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_RETURN(p, elem, attr)) return false; // RETURN
@@ -13014,15 +13014,15 @@ static bool xp3_eat_RETURN(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(367, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_217(p, elem, attr)) return false; // /217
+    if (!xp3_eat_216(p, elem, attr)) return false; // |216
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "RETURN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /217
-static bool xp3_eat_217(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |216
+static bool xp3_eat_216(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_15, 1, xp3_ascii_15, xp3_peek(p, p->pos))) return xp3_fail(p, "RETURN", "'r'");
@@ -13040,8 +13040,8 @@ static bool xp3_eat_217(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /6
-static bool xp3_eat_6(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |5
+static bool xp3_eat_5(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(11, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -13053,12 +13053,12 @@ static bool xp3_eat_6(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_SimpleLetBinding(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_5(p, elem, attr)) return false; // /5
+    if (!xp3_eat_4(p, elem, attr)) return false; // |4
     return xp3_leave_rule(p);
 }
 
-// /5
-static bool xp3_eat_5(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |4
+static bool xp3_eat_4(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -13078,7 +13078,7 @@ start:
             if (!xp3_eat_SimpleLetBinding(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /5
+        goto start; // |4
     }
     case 1:
     {
@@ -13111,14 +13111,14 @@ static bool xp3_eat_ASSIGN(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(325, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_196(p, elem, attr)) return false; // /196
+    if (!xp3_eat_195(p, elem, attr)) return false; // |195
     p->dyn_ctx = dyn_saved; }
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /196
-static bool xp3_eat_196(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |195
+static bool xp3_eat_195(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_3, 1, xp3_ascii_3, xp3_peek(p, p->pos))) return xp3_fail(p, "ASSIGN", "':'");
@@ -13133,15 +13133,15 @@ static bool xp3_eat_LET(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(359, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_213(p, elem, attr)) return false; // /213
+    if (!xp3_eat_212(p, elem, attr)) return false; // |212
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "LET", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /213
-static bool xp3_eat_213(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |212
+static bool xp3_eat_212(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_39, 1, xp3_ascii_39, xp3_peek(p, p->pos))) return xp3_fail(p, "LET", "'l'");
@@ -13161,7 +13161,7 @@ static bool xp3_eat_ForExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     if (!xp3_eat_FOR(p, elem, attr)) return false; // FOR
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(5, 0, 2, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_4(p, elem, attr)) return false; // /4
+    if (!xp3_eat_3(p, elem, attr)) return false; // |3
     p->dyn_ctx = dyn_saved; }
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(5, 0, 3, (xp3_Stack*)p->dyn_ctx);
     if (!xp3_eat_RETURN(p, elem, attr)) return false; // RETURN
@@ -13170,8 +13170,8 @@ static bool xp3_eat_ForExpr(xp3_Parser *p, void *elem, xp3_Buf *attr)
     return xp3_leave_rule(p);
 }
 
-// /4
-static bool xp3_eat_4(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |3
+static bool xp3_eat_3(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(7, 0, 1, (xp3_Stack*)p->dyn_ctx);
@@ -13183,12 +13183,12 @@ static bool xp3_eat_4(xp3_Parser *p, void *elem, xp3_Buf *attr)
         if (!xp3_eat_SimpleForBinding(p, n, NULL)) return false;
     }
     p->dyn_ctx = dyn_saved; }
-    if (!xp3_eat_3(p, elem, attr)) return false; // /3
+    if (!xp3_eat_2(p, elem, attr)) return false; // |2
     return xp3_leave_rule(p);
 }
 
-// /3
-static bool xp3_eat_3(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |2
+static bool xp3_eat_2(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
 start:
@@ -13208,7 +13208,7 @@ start:
             if (!xp3_eat_SimpleForBinding(p, n, NULL)) return false;
         }
         p->dyn_ctx = dyn_saved; }
-        goto start; // /3
+        goto start; // |2
     }
     case 1:
     {
@@ -13241,15 +13241,15 @@ static bool xp3_eat_FOR(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     { void *dyn_saved = p->dyn_ctx; p->dyn_ctx = xp3_push(349, 0, 1, (xp3_Stack*)p->dyn_ctx);
-    if (!xp3_eat_208(p, elem, attr)) return false; // /208
+    if (!xp3_eat_207(p, elem, attr)) return false; // |207
     p->dyn_ctx = dyn_saved; }
     if (p->pos + 1 <= p->n && xp3_inset(xp3_set_9, 18, xp3_ascii_9, p->in[p->pos + 0])) return xp3_fail(p, "FOR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
     if (!xp3_eat_ws(p, elem, attr)) return false; // ws
     return xp3_leave_rule(p);
 }
 
-// /208
-static bool xp3_eat_208(xp3_Parser *p, void *elem, xp3_Buf *attr)
+// |207
+static bool xp3_eat_207(xp3_Parser *p, void *elem, xp3_Buf *attr)
 {
     if (!xp3_enter_rule(p)) return false;
     if (!xp3_inset(xp3_set_21, 1, xp3_ascii_21, xp3_peek(p, p->pos))) return xp3_fail(p, "FOR", "'f'");

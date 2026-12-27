@@ -343,239 +343,239 @@ StringLiteral = -'"', (~['"'] | -'"', '"')*, -'"', !'"', ws
 
    ---------------- The normalized grammar ----------------
 
-   The rules that the parser is generated from, one line for each alternative. The rules /1 /2 ...
+   The rules that the parser is generated from, one line for each alternative. The rules |0 |1 ...
    are made from the groups and repetitions, |! is a not and |+ an insertion. A mark - or @
    is written before the name, the cost < after the arrow.
 
 XPath → -ws Expr
-Expr → -/2
--/1 → -COMMA -ExprSingle -/1
--/1 →
--/2 → -ExprSingle -/1
+Expr → -|1
+-|0 → -COMMA -ExprSingle -|0
+-|0 →
+-|1 → -ExprSingle -|0
 -ExprSingle → ForExpr
 -ExprSingle → LetExpr
 -ExprSingle → QuantifiedExpr
 -ExprSingle → IfExpr
 -ExprSingle → OrExpr
-ForExpr → -FOR -/4 -RETURN -ExprSingle
--/3 → -COMMA SimpleForBinding -/3
--/3 →
--/4 → SimpleForBinding -/3
+ForExpr → -FOR -|3 -RETURN -ExprSingle
+-|2 → -COMMA SimpleForBinding -|2
+-|2 →
+-|3 → SimpleForBinding -|2
 SimpleForBinding → -DOLLAR -EQName -IN -ExprSingle
-LetExpr → -LET -/6 -RETURN -ExprSingle
--/5 → -COMMA SimpleLetBinding -/5
--/5 →
--/6 → SimpleLetBinding -/5
+LetExpr → -LET -|5 -RETURN -ExprSingle
+-|4 → -COMMA SimpleLetBinding -|4
+-|4 →
+-|5 → SimpleLetBinding -|4
 SimpleLetBinding → -DOLLAR -EQName -ASSIGN -ExprSingle
-QuantifiedExpr → Quantifier -/8 -SATISFIES -ExprSingle
--/7 → -COMMA QuantifiedBinding -/7
--/7 →
--/8 → QuantifiedBinding -/7
-Quantifier → -/9 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/9 → -/10
--/9 → -/11
--/10 → 's' 'o' 'm' 'e'
--/11 → 'e' 'v' 'e' 'r' 'y'
+QuantifiedExpr → Quantifier -|7 -SATISFIES -ExprSingle
+-|6 → -COMMA QuantifiedBinding -|6
+-|6 →
+-|7 → QuantifiedBinding -|6
+Quantifier → -|8 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|8 → -|9
+-|8 → -|10
+-|9 → 's' 'o' 'm' 'e'
+-|10 → 'e' 'v' 'e' 'r' 'y'
 QuantifiedBinding → -DOLLAR -EQName -IN -ExprSingle
 IfExpr → -IF -LPAREN Expr -RPAREN -THEN -ExprSingle -ELSE -ExprSingle
-OrExpr → AndExpr -/13
--/12 → -OR AndExpr
--/13 → -/12 -/13
--/13 →
-AndExpr → ComparisonExpr -/15
--/14 → -AND ComparisonExpr
--/15 → -/14 -/15
--/15 →
-ComparisonExpr → StringConcatExpr -/18
--/16 → -/17 StringConcatExpr
--/17 → ValueComp
--/17 → GeneralComp
--/17 → NodeComp
--/18 → -/16
--/18 →
-StringConcatExpr → RangeExpr -/20
--/19 → -CONCAT RangeExpr
--/20 → -/19 -/20
--/20 →
-RangeExpr → AdditiveExpr -/22
--/21 → -TO AdditiveExpr
--/22 → -/21
--/22 →
-AdditiveExpr → MultiplicativeExpr -/24
--/23 → additive_op>op MultiplicativeExpr
--/24 → -/23 -/24
--/24 →
-MultiplicativeExpr → UnionExpr -/26
--/25 → multiplicative_op>op UnionExpr
--/26 → -/25 -/26
--/26 →
-UnionExpr → IntersectExceptExpr -/28
--/27 → -UNION IntersectExceptExpr
--/28 → -/27 -/28
--/28 →
-IntersectExceptExpr → InstanceofExpr -/30
--/29 → intersect_op>op InstanceofExpr
--/30 → -/29 -/30
--/30 →
-InstanceofExpr → TreatExpr -/32
--/31 → -INSTANCE -OF SequenceType
--/32 → -/31
--/32 →
-TreatExpr → CastableExpr -/34
--/33 → -TREAT -AS SequenceType
--/34 → -/33
--/34 →
-CastableExpr → CastExpr -/36
--/35 → -CASTABLE -AS SingleType
--/36 → -/35
--/36 →
-CastExpr → ArrowExpr -/38
--/37 → -CAST -AS SingleType
--/38 → -/37
--/38 →
-ArrowExpr → UnaryExpr -/40
--/39 → -ARROW ArrowFunctionSpecifier ArgumentList
--/40 → -/39 -/40
--/40 →
-UnaryExpr → -/41 SimpleMapExpr
--/41 → sign_op>op -/41
--/41 →
-SimpleMapExpr → PathExpr -/43
--/42 → -BANG PathExpr
--/43 → -/42 -/43
--/43 →
--additive_op → -/44 -ws
--/44 → '+'
--/44 → '-'
+OrExpr → AndExpr -|12
+-|11 → -OR AndExpr
+-|12 → -|11 -|12
+-|12 →
+AndExpr → ComparisonExpr -|14
+-|13 → -AND ComparisonExpr
+-|14 → -|13 -|14
+-|14 →
+ComparisonExpr → StringConcatExpr -|17
+-|15 → -|16 StringConcatExpr
+-|16 → ValueComp
+-|16 → GeneralComp
+-|16 → NodeComp
+-|17 → -|15
+-|17 →
+StringConcatExpr → RangeExpr -|19
+-|18 → -CONCAT RangeExpr
+-|19 → -|18 -|19
+-|19 →
+RangeExpr → AdditiveExpr -|21
+-|20 → -TO AdditiveExpr
+-|21 → -|20
+-|21 →
+AdditiveExpr → MultiplicativeExpr -|23
+-|22 → additive_op>op MultiplicativeExpr
+-|23 → -|22 -|23
+-|23 →
+MultiplicativeExpr → UnionExpr -|25
+-|24 → multiplicative_op>op UnionExpr
+-|25 → -|24 -|25
+-|25 →
+UnionExpr → IntersectExceptExpr -|27
+-|26 → -UNION IntersectExceptExpr
+-|27 → -|26 -|27
+-|27 →
+IntersectExceptExpr → InstanceofExpr -|29
+-|28 → intersect_op>op InstanceofExpr
+-|29 → -|28 -|29
+-|29 →
+InstanceofExpr → TreatExpr -|31
+-|30 → -INSTANCE -OF SequenceType
+-|31 → -|30
+-|31 →
+TreatExpr → CastableExpr -|33
+-|32 → -TREAT -AS SequenceType
+-|33 → -|32
+-|33 →
+CastableExpr → CastExpr -|35
+-|34 → -CASTABLE -AS SingleType
+-|35 → -|34
+-|35 →
+CastExpr → ArrowExpr -|37
+-|36 → -CAST -AS SingleType
+-|37 → -|36
+-|37 →
+ArrowExpr → UnaryExpr -|39
+-|38 → -ARROW ArrowFunctionSpecifier ArgumentList
+-|39 → -|38 -|39
+-|39 →
+UnaryExpr → -|40 SimpleMapExpr
+-|40 → sign_op>op -|40
+-|40 →
+SimpleMapExpr → PathExpr -|42
+-|41 → -BANG PathExpr
+-|42 → -|41 -|42
+-|42 →
+-additive_op → -|43 -ws
+-|43 → '+'
+-|43 → '-'
 -multiplicative_op → '*' -ws
--multiplicative_op → -/45 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/45 → -/46
--/45 → -/47
--/45 → -/48
--/46 → 'd' 'i' 'v'
--/47 → 'i' 'd' 'i' 'v'
--/48 → 'm' 'o' 'd'
--intersect_op → -/49 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/49 → -/50
--/49 → -/51
--/50 → 'i' 'n' 't' 'e' 'r' 's' 'e' 'c' 't'
--/51 → 'e' 'x' 'c' 'e' 'p' 't'
--sign_op → -/52 -ws
--/52 → '+'
--/52 → '-'
-GeneralComp → -/53 -ws
--/53 → '=' |!'>'
--/53 → -/54
--/53 → '<' |!['<'-'=']
--/53 → -/55
--/53 → '>' |!['='-'>']
--/53 → -/56
--/54 → '!' '='
--/55 → '<' '='
--/56 → '>' '='
-ValueComp → -/57 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/57 → -/58
--/57 → -/59
--/57 → -/60
--/57 → -/61
--/57 → -/62
--/57 → -/63
--/58 → 'e' 'q'
--/59 → 'n' 'e'
--/60 → 'l' 't'
--/61 → 'l' 'e'
--/62 → 'g' 't'
--/63 → 'g' 'e'
-NodeComp → -/64 -ws
--/64 → -/65 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/64 → -/66
--/64 → -/67
--/65 → 'i' 's'
--/66 → '<' '<'
--/67 → '>' '>'
-PathExpr → slash>op -/68
+-multiplicative_op → -|44 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|44 → -|45
+-|44 → -|46
+-|44 → -|47
+-|45 → 'd' 'i' 'v'
+-|46 → 'i' 'd' 'i' 'v'
+-|47 → 'm' 'o' 'd'
+-intersect_op → -|48 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|48 → -|49
+-|48 → -|50
+-|49 → 'i' 'n' 't' 'e' 'r' 's' 'e' 'c' 't'
+-|50 → 'e' 'x' 'c' 'e' 'p' 't'
+-sign_op → -|51 -ws
+-|51 → '+'
+-|51 → '-'
+GeneralComp → -|52 -ws
+-|52 → '=' |!'>'
+-|52 → -|53
+-|52 → '<' |!['<'-'=']
+-|52 → -|54
+-|52 → '>' |!['='-'>']
+-|52 → -|55
+-|53 → '!' '='
+-|54 → '<' '='
+-|55 → '>' '='
+ValueComp → -|56 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|56 → -|57
+-|56 → -|58
+-|56 → -|59
+-|56 → -|60
+-|56 → -|61
+-|56 → -|62
+-|57 → 'e' 'q'
+-|58 → 'n' 'e'
+-|59 → 'l' 't'
+-|60 → 'l' 'e'
+-|61 → 'g' 't'
+-|62 → 'g' 'e'
+NodeComp → -|63 -ws
+-|63 → -|64 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|63 → -|65
+-|63 → -|66
+-|64 → 'i' 's'
+-|65 → '<' '<'
+-|66 → '>' '>'
+PathExpr → slash>op -|67
 PathExpr → dslash>op RelativePathExpr
 PathExpr → RelativePathExpr
--/68 → RelativePathExpr
--/68 → |!['"', '$', #27-'(', '*', '.', '0'-'9', '?'-'[', '_' ...]
-RelativePathExpr → -StepExpr -/71
--/69 → -/70 -StepExpr
--/70 → slash>op
--/70 → dslash>op
--/71 → -/69 -/71
--/71 →
+-|67 → RelativePathExpr
+-|67 → |!['"', '$', #27-'(', '*', '.', '0'-'9', '?'-'[', '_' ...]
+RelativePathExpr → -StepExpr -|70
+-|68 → -|69 -StepExpr
+-|69 → slash>op
+-|69 → dslash>op
+-|70 → -|68 -|70
+-|70 →
 -slash → '/' |!'/' -ws
--dslash → -/72 -ws
--/72 → '/' '/'
+-dslash → -|71 -ws
+-|71 → '/' '/'
 -StepExpr → PostfixExpr
 -StepExpr → AxisStep
-AxisStep → -/73 -/74
--/73 → -ReverseStep
--/73 → -ForwardStep
--/74 → Predicate -/74
--/74 →
+AxisStep → -|72 -|73
+-|72 → -ReverseStep
+-|72 → -ForwardStep
+-|73 → Predicate -|73
+-|73 →
 -ForwardStep → ForwardAxis -AXIS -NodeTest
 -ForwardStep → AbbrevForwardStep
-ForwardAxis → -/75 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/75 → -/76
--/75 → -/77
--/75 → -/78
--/75 → -/79
--/75 → -/80
--/75 → -/81
--/75 → -/82
--/75 → -/83
--/76 → 'c' 'h' 'i' 'l' 'd'
--/77 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't'
--/78 → 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e'
--/79 → 's' 'e' 'l' 'f'
--/80 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
--/81 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
--/82 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g'
--/83 → 'n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e'
-AbbrevForwardStep → -/84 -NodeTest
--/84 → AbbrevAttribute
--/84 →
+ForwardAxis → -|74 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|74 → -|75
+-|74 → -|76
+-|74 → -|77
+-|74 → -|78
+-|74 → -|79
+-|74 → -|80
+-|74 → -|81
+-|74 → -|82
+-|75 → 'c' 'h' 'i' 'l' 'd'
+-|76 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't'
+-|77 → 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e'
+-|78 → 's' 'e' 'l' 'f'
+-|79 → 'd' 'e' 's' 'c' 'e' 'n' 'd' 'a' 'n' 't' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
+-|80 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
+-|81 → 'f' 'o' 'l' 'l' 'o' 'w' 'i' 'n' 'g'
+-|82 → 'n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e'
+AbbrevForwardStep → -|83 -NodeTest
+-|83 → AbbrevAttribute
+-|83 →
 AbbrevAttribute → -'@' -ws
 -ReverseStep → ReverseAxis -AXIS -NodeTest
 -ReverseStep → AbbrevReverseStep
-ReverseAxis → -/85 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/85 → -/86
--/85 → -/87
--/85 → -/88
--/85 → -/89
--/85 → -/90
--/86 → 'p' 'a' 'r' 'e' 'n' 't'
--/87 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r'
--/88 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
--/89 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g'
--/90 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
-AbbrevReverseStep → -/91 -ws
--/91 → -'.' -'.'
+ReverseAxis → -|84 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|84 → -|85
+-|84 → -|86
+-|84 → -|87
+-|84 → -|88
+-|84 → -|89
+-|85 → 'p' 'a' 'r' 'e' 'n' 't'
+-|86 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r'
+-|87 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g' '-' 's' 'i' 'b' 'l' 'i' 'n' 'g'
+-|88 → 'p' 'r' 'e' 'c' 'e' 'd' 'i' 'n' 'g'
+-|89 → 'a' 'n' 'c' 'e' 's' 't' 'o' 'r' '-' 'o' 'r' '-' 's' 'e' 'l' 'f'
+AbbrevReverseStep → -|90 -ws
+-|90 → -'.' -'.'
 -NodeTest → -KindTest
 -NodeTest → NameTest
 NameTest → -EQName
 NameTest → Wildcard
-Wildcard → -/92 -ws
--/92 → -'*' |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
--/92 → ncname>prefix -/93
--/92 → -/94 ncname>local
--/92 → braced_uri>uri -'*'
--/93 → -':' -'*'
--/94 → -'*' -':'
-PostfixExpr → -PrimaryExpr -/97
--/96 → Predicate
--/96 → ArgumentList
--/96 → Lookup
--/97 → -/96 -/97
--/97 →
-ArgumentList → -LPAREN -/101 -RPAREN
--/98 → -/100
--/99 → -COMMA -Argument -/99
--/99 →
--/100 → -Argument -/99
--/101 → -/98
--/101 →
+Wildcard → -|91 -ws
+-|91 → -'*' |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
+-|91 → ncname>prefix -|92
+-|91 → -|93 ncname>local
+-|91 → braced_uri>uri -'*'
+-|92 → -':' -'*'
+-|93 → -'*' -':'
+PostfixExpr → -PrimaryExpr -|96
+-|95 → Predicate
+-|95 → ArgumentList
+-|95 → Lookup
+-|96 → -|95 -|96
+-|96 →
+ArgumentList → -LPAREN -|100 -RPAREN
+-|97 → -|99
+-|98 → -COMMA -Argument -|98
+-|98 →
+-|99 → -Argument -|98
+-|100 → -|97
+-|100 →
 -Argument → -ExprSingle
 -Argument → ArgumentPlaceholder
 ArgumentPlaceholder → -'?' -ws
@@ -604,58 +604,58 @@ ArrowFunctionSpecifier → ParenthesizedExpr
 -PrimaryExpr → CurlyArrayConstructor
 -PrimaryExpr → UnaryLookup
 VarRef → -DOLLAR -EQName
-ParenthesizedExpr → -LPAREN -/102 -RPAREN
--/102 → Expr
--/102 →
+ParenthesizedExpr → -LPAREN -|101 -RPAREN
+-|101 → Expr
+-|101 →
 ContextItemExpr → -'.' |!['.', '0'-'9'] -ws
 FunctionCall → |!('a' 'r' 'r' 'a' 'y' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('c' 'o' 'm' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('d' 'o' 'c' 'u' 'm' 'e' 'n' 't' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'm' 'p' 't' 'y' '-' 's' 'e' 'q' 'u' 'e' 'n' 'c' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('f' 'u' 'n' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 'f' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 't' 'e' 'm' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('m' 'a' 'p' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('p' 'r' 'o' 'c' 'e' 's' 's' 'i' 'n' 'g' '-' 'i' 'n' 's' 't' 'r' 'u' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'e' 'x' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'y' 'p' 'e' 's' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) -EQName ArgumentList
 NamedFunctionRef → |!('a' 'r' 'r' 'a' 'y' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('c' 'o' 'm' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('d' 'o' 'c' 'u' 'm' 'e' 'n' 't' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('e' 'm' 'p' 't' 'y' '-' 's' 'e' 'q' 'u' 'e' 'n' 'c' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('f' 'u' 'n' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 'f' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('i' 't' 'e' 'm' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('m' 'a' 'p' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'a' 'm' 'e' 's' 'p' 'a' 'c' 'e' '-' 'n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('n' 'o' 'd' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('p' 'r' 'o' 'c' 'e' 's' 's' 'i' 'n' 'g' '-' 'i' 'n' 's' 't' 'r' 'u' 'c' 't' 'i' 'o' 'n' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'c' 'h' 'e' 'm' 'a' '-' 'e' 'l' 'e' 'm' 'e' 'n' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('s' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'e' 'x' 't' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) |!('t' 'y' 'p' 'e' 's' 'w' 'i' 't' 'c' 'h' [#0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...]) -EQName -'#' -ws IntegerLiteral
-InlineFunctionExpr → -FUNCTION -LPAREN -/106 -RPAREN -/108 FunctionBody
--/103 → -/105
--/104 → -COMMA Param -/104
--/104 →
--/105 → Param -/104
--/106 → -/103
--/106 →
--/107 → -AS SequenceType
--/108 → -/107
--/108 →
-Param → -DOLLAR -EQName -/109
--/109 → TypeDeclaration
--/109 →
+InlineFunctionExpr → -FUNCTION -LPAREN -|105 -RPAREN -|107 FunctionBody
+-|102 → -|104
+-|103 → -COMMA Param -|103
+-|103 →
+-|104 → Param -|103
+-|105 → -|102
+-|105 →
+-|106 → -AS SequenceType
+-|107 → -|106
+-|107 →
+Param → -DOLLAR -EQName -|108
+-|108 → TypeDeclaration
+-|108 →
 TypeDeclaration → -AS SequenceType
-FunctionBody → -LBRACE -/110 -RBRACE
--/110 → Expr
--/110 →
-MapConstructor → -MAP -LBRACE -/114 -RBRACE
--/111 → -/113
--/112 → -COMMA MapConstructorEntry -/112
--/112 →
--/113 → MapConstructorEntry -/112
--/114 → -/111
--/114 →
+FunctionBody → -LBRACE -|109 -RBRACE
+-|109 → Expr
+-|109 →
+MapConstructor → -MAP -LBRACE -|113 -RBRACE
+-|110 → -|112
+-|111 → -COMMA MapConstructorEntry -|111
+-|111 →
+-|112 → MapConstructorEntry -|111
+-|113 → -|110
+-|113 →
 MapConstructorEntry → -ExprSingle -COLON -ExprSingle
-SquareArrayConstructor → -LBRACKET -/118 -RBRACKET
--/115 → -/117
--/116 → -COMMA -ExprSingle -/116
--/116 →
--/117 → -ExprSingle -/116
--/118 → -/115
--/118 →
-CurlyArrayConstructor → -ARRAY -LBRACE -/119 -RBRACE
--/119 → Expr
--/119 →
+SquareArrayConstructor → -LBRACKET -|117 -RBRACKET
+-|114 → -|116
+-|115 → -COMMA -ExprSingle -|115
+-|115 →
+-|116 → -ExprSingle -|115
+-|117 → -|114
+-|117 →
+CurlyArrayConstructor → -ARRAY -LBRACE -|118 -RBRACE
+-|118 → Expr
+-|118 →
 UnaryLookup → -'?' -ws KeySpecifier
-SingleType → -EQName -/120
--/120 → optional>OccurrenceIndicator
--/120 → |!'?'
+SingleType → -EQName -|119
+-|119 → optional>OccurrenceIndicator
+-|119 → |!'?'
 -optional → '?' -ws
 SequenceType → EmptySequenceTest
-SequenceType → -ItemType -/121
--/121 → OccurrenceIndicator
--/121 → |!['*'-'+', '?']
-EmptySequenceTest → -/122 -ws -LPAREN -RPAREN
--/122 → -'e' -'m' -'p' -'t' -'y' -'-' -'s' -'e' -'q' -'u' -'e' -'n' -'c' -'e'
+SequenceType → -ItemType -|120
+-|120 → OccurrenceIndicator
+-|120 → |!['*'-'+', '?']
+EmptySequenceTest → -|121 -ws -LPAREN -RPAREN
+-|121 → -'e' -'m' -'p' -'t' -'y' -'-' -'s' -'e' -'q' -'u' -'e' -'n' -'c' -'e'
 OccurrenceIndicator → ['?'; '*'; '+'] -ws
 -ItemType → -KindTest
 -ItemType → AnyItemTest
@@ -667,8 +667,8 @@ OccurrenceIndicator → ['?'; '*'; '+'] -ws
 -ItemType → TypedArrayTest
 -ItemType → AtomicOrUnionType
 -ItemType → ParenthesizedItemType
-AnyItemTest → -/123 -ws -LPAREN -RPAREN
--/123 → -'i' -'t' -'e' -'m'
+AnyItemTest → -|122 -ws -LPAREN -RPAREN
+-|122 → -'i' -'t' -'e' -'m'
 AtomicOrUnionType → -EQName
 ParenthesizedItemType → -LPAREN -ItemType -RPAREN
 -KindTest → DocumentTest
@@ -681,62 +681,62 @@ ParenthesizedItemType → -LPAREN -ItemType -RPAREN
 -KindTest → TextTest
 -KindTest → NamespaceNodeTest
 -KindTest → AnyKindTest
-AnyKindTest → -/124 -ws -LPAREN -RPAREN
--/124 → -'n' -'o' -'d' -'e'
-DocumentTest → -/125 -ws -LPAREN -/127 -RPAREN
--/125 → -'d' -'o' -'c' -'u' -'m' -'e' -'n' -'t' -'-' -'n' -'o' -'d' -'e'
--/126 → ElementTest
--/126 → SchemaElementTest
--/127 → -/126
--/127 →
-TextTest → -/128 -ws -LPAREN -RPAREN
--/128 → -'t' -'e' -'x' -'t'
-CommentTest → -/129 -ws -LPAREN -RPAREN
--/129 → -'c' -'o' -'m' -'m' -'e' -'n' -'t'
-NamespaceNodeTest → -/130 -ws -LPAREN -RPAREN
--/130 → -'n' -'a' -'m' -'e' -'s' -'p' -'a' -'c' -'e' -'-' -'n' -'o' -'d' -'e'
-PITest → -/131 -ws -LPAREN -/133 -RPAREN
--/131 → -'p' -'r' -'o' -'c' -'e' -'s' -'s' -'i' -'n' -'g' -'-' -'i' -'n' -'s' -'t' -'r' -'u' -'c' -'t' -'i' -'o' -'n'
--/132 → ncname>NCName -ws
--/132 → StringLiteral
--/133 → -/132
--/133 →
-AttributeTest → -/134 -ws -LPAREN -/139 -RPAREN
--/134 → -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
--/135 → -/136 -/138
--/136 → -EQName
--/136 → star>Wildcard
--/137 → -COMMA TypeName
--/138 → -/137
--/138 →
--/139 → -/135
--/139 →
-SchemaAttributeTest → -/140 -ws -LPAREN -EQName -RPAREN
--/140 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
-ElementTest → -/141 -ws -LPAREN -/147 -RPAREN
--/141 → -'e' -'l' -'e' -'m' -'e' -'n' -'t'
--/142 → -/143 -/146
--/143 → -EQName
--/143 → star>Wildcard
--/144 → -COMMA TypeName -/145
--/145 → Nillable
--/145 →
--/146 → -/144
--/146 →
--/147 → -/142
--/147 →
+AnyKindTest → -|123 -ws -LPAREN -RPAREN
+-|123 → -'n' -'o' -'d' -'e'
+DocumentTest → -|124 -ws -LPAREN -|126 -RPAREN
+-|124 → -'d' -'o' -'c' -'u' -'m' -'e' -'n' -'t' -'-' -'n' -'o' -'d' -'e'
+-|125 → ElementTest
+-|125 → SchemaElementTest
+-|126 → -|125
+-|126 →
+TextTest → -|127 -ws -LPAREN -RPAREN
+-|127 → -'t' -'e' -'x' -'t'
+CommentTest → -|128 -ws -LPAREN -RPAREN
+-|128 → -'c' -'o' -'m' -'m' -'e' -'n' -'t'
+NamespaceNodeTest → -|129 -ws -LPAREN -RPAREN
+-|129 → -'n' -'a' -'m' -'e' -'s' -'p' -'a' -'c' -'e' -'-' -'n' -'o' -'d' -'e'
+PITest → -|130 -ws -LPAREN -|132 -RPAREN
+-|130 → -'p' -'r' -'o' -'c' -'e' -'s' -'s' -'i' -'n' -'g' -'-' -'i' -'n' -'s' -'t' -'r' -'u' -'c' -'t' -'i' -'o' -'n'
+-|131 → ncname>NCName -ws
+-|131 → StringLiteral
+-|132 → -|131
+-|132 →
+AttributeTest → -|133 -ws -LPAREN -|138 -RPAREN
+-|133 → -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
+-|134 → -|135 -|137
+-|135 → -EQName
+-|135 → star>Wildcard
+-|136 → -COMMA TypeName
+-|137 → -|136
+-|137 →
+-|138 → -|134
+-|138 →
+SchemaAttributeTest → -|139 -ws -LPAREN -EQName -RPAREN
+-|139 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'a' -'t' -'t' -'r' -'i' -'b' -'u' -'t' -'e'
+ElementTest → -|140 -ws -LPAREN -|146 -RPAREN
+-|140 → -'e' -'l' -'e' -'m' -'e' -'n' -'t'
+-|141 → -|142 -|145
+-|142 → -EQName
+-|142 → star>Wildcard
+-|143 → -COMMA TypeName -|144
+-|144 → Nillable
+-|144 →
+-|145 → -|143
+-|145 →
+-|146 → -|141
+-|146 →
 Nillable → -'?' -ws
-SchemaElementTest → -/148 -ws -LPAREN -EQName -RPAREN
--/148 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'e' -'l' -'e' -'m' -'e' -'n' -'t'
+SchemaElementTest → -|147 -ws -LPAREN -EQName -RPAREN
+-|147 → -'s' -'c' -'h' -'e' -'m' -'a' -'-' -'e' -'l' -'e' -'m' -'e' -'n' -'t'
 TypeName → -EQName
 AnyFunctionTest → -FUNCTION -LPAREN -'*' -ws -RPAREN
-TypedFunctionTest → -FUNCTION -LPAREN -/152 -RPAREN -AS SequenceType
--/149 → -/151
--/150 → -COMMA SequenceType -/150
--/150 →
--/151 → SequenceType -/150
--/152 → -/149
--/152 →
+TypedFunctionTest → -FUNCTION -LPAREN -|151 -RPAREN -AS SequenceType
+-|148 → -|150
+-|149 → -COMMA SequenceType -|149
+-|149 →
+-|150 → SequenceType -|149
+-|151 → -|148
+-|151 →
 AnyMapTest → -MAP -LPAREN -'*' -ws -RPAREN
 TypedMapTest → -MAP -LPAREN AtomicOrUnionType -COMMA SequenceType -RPAREN
 AnyArrayTest → -ARRAY -LPAREN -'*' -ws -RPAREN
@@ -745,63 +745,63 @@ TypedArrayTest → -ARRAY -LPAREN SequenceType -RPAREN
 -EQName → URIQualifiedName -ws
 QName → -ncname ':' -ncname
 QName → -ncname |!(':' ['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...]) |!(':' '*')
-URIQualifiedName → -/153 -/154 '}' -ncname
--/153 → 'Q' '{'
--/154 → ~['{'; '}'] -/154
--/154 →
--braced_uri → -/155 -/156 -'}'
--/155 → -'Q' -'{'
--/156 → ~['{'; '}'] -/156
--/156 →
--ncname → |!('Q' '{') -namestart -/157 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/157 → -namechar -/157
--/157 →
+URIQualifiedName → -|152 -|153 '}' -ncname
+-|152 → 'Q' '{'
+-|153 → ~['{'; '}'] -|153
+-|153 →
+-braced_uri → -|154 -|155 -'}'
+-|154 → -'Q' -'{'
+-|155 → ~['{'; '}'] -|155
+-|155 →
+-ncname → |!('Q' '{') -namestart -|156 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|156 → -namechar -|156
+-|156 →
 -namestart → ['A'-'Z'; '_'; 'a'-'z'; 'À'-'Ö'; 'Ø'-'ö'; 'ø'-'˿'; 'Ͱ'-'ͽ'; 'Ϳ'-'῿'; '#200c'-'#200d'; '⁰'-'↏'; 'Ⰰ'-'⿯'; '、'-'퟿'; '豈'-'﷏'; 'ﷰ'-'�'; '𐀀'-'󯿽']
 -namechar → ['A'-'Z'; '_'; 'a'-'z'; 'À'-'Ö'; 'Ø'-'ö'; 'ø'-'˿'; 'Ͱ'-'ͽ'; 'Ϳ'-'῿'; '#200c'-'#200d'; '⁰'-'↏'; 'Ⰰ'-'⿯'; '、'-'퟿'; '豈'-'﷏'; 'ﷰ'-'�'; '𐀀'-'󯿽'; '-'; '.'; '0'-'9'; '·'; '̀'-'ͯ'; '‿'-'⁀']
 IntegerLiteral → -digits |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
-DecimalLiteral → -/176 |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
--/176 → '.' -digits
--/176 → -digits '.' -/177
--/177 → ['0'-'9'] -/177
--/177 →
-DoubleLiteral → -/178 ['e'; 'E'] -/182 -digits |!['.', '0'-'9'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
--/178 → '.' -digits
--/178 → -digits -/181
--/179 → '.' -/180
--/180 → ['0'-'9'] -/180
--/180 →
--/181 → -/179
--/181 →
--/182 → ['+'; '-']
--/182 →
--digits → -/184
--/183 → ['0'-'9'] -/183
--/183 →
--/184 → ['0'-'9'] -/183
-StringLiteral → -'"' -/186 -'"' |!'"' -ws
-StringLiteral → -"'" -/188 -"'" |!"'" -ws
--/185 → ~['"']
--/185 → -'"' '"'
--/186 → -/185 -/186
--/186 →
--/187 → ~["'"]
--/187 → -"'" "'"
--/188 → -/187 -/188
--/188 →
--ws → -/190 |![whitespace] |!('(' ':')
--/189 → -[#20; #9; #a; #d]
--/189 → -comment
--/190 → -/189 -/190
--/190 →
--comment → -/192 -/194 -/195
--/192 → -'(' -':'
--/193 → -~['('; ':']
--/193 → -'(' |!':'
--/193 → -':' |!')'
--/193 → -comment
--/194 → -/193 -/194
--/194 →
--/195 → -':' -')'
+DecimalLiteral → -|175 |!['.', '0'-'9', 'E', 'e'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
+-|175 → '.' -digits
+-|175 → -digits '.' -|176
+-|176 → ['0'-'9'] -|176
+-|176 →
+DoubleLiteral → -|177 ['e'; 'E'] -|181 -digits |!['.', '0'-'9'] |!['A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...] -ws
+-|177 → '.' -digits
+-|177 → -digits -|180
+-|178 → '.' -|179
+-|179 → ['0'-'9'] -|179
+-|179 →
+-|180 → -|178
+-|180 →
+-|181 → ['+'; '-']
+-|181 →
+-digits → -|183
+-|182 → ['0'-'9'] -|182
+-|182 →
+-|183 → ['0'-'9'] -|182
+StringLiteral → -'"' -|185 -'"' |!'"' -ws
+StringLiteral → -"'" -|187 -"'" |!"'" -ws
+-|184 → ~['"']
+-|184 → -'"' '"'
+-|185 → -|184 -|185
+-|185 →
+-|186 → ~["'"]
+-|186 → -"'" "'"
+-|187 → -|186 -|187
+-|187 →
+-ws → -|189 |![whitespace] |!('(' ':')
+-|188 → -[#20; #9; #a; #d]
+-|188 → -comment
+-|189 → -|188 -|189
+-|189 →
+-comment → -|191 -|193 -|194
+-|191 → -'(' -':'
+-|192 → -~['('; ':']
+-|192 → -'(' |!':'
+-|192 → -':' |!')'
+-|192 → -comment
+-|193 → -|192 -|193
+-|193 →
+-|194 → -':' -')'
 -COMMA → -',' -ws
 -DOLLAR → -'$' -ws
 -LPAREN → -'(' |!':' -ws
@@ -811,59 +811,59 @@ StringLiteral → -"'" -/188 -"'" |!"'" -ws
 -LBRACE → -'{' -ws
 -RBRACE → -'}' -ws
 -COLON → -':' |![':', '='] -ws
--ASSIGN → -/196 -ws
--/196 → -':' -'='
--AXIS → -/197 -ws
--/197 → -':' -':'
--CONCAT → -/198 -ws
--/198 → -'|' -'|'
--UNION → -/199 -ws
--/199 → -'|' |!'|'
--/199 → -/200 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
--/200 → -'u' -'n' -'i' -'o' -'n'
+-ASSIGN → -|195 -ws
+-|195 → -':' -'='
+-AXIS → -|196 -ws
+-|196 → -':' -':'
+-CONCAT → -|197 -ws
+-|197 → -'|' -'|'
+-UNION → -|198 -ws
+-|198 → -'|' |!'|'
+-|198 → -|199 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...]
+-|199 → -'u' -'n' -'i' -'o' -'n'
 -BANG → -'!' |!'=' -ws
--ARROW → -/201 -ws
--/201 → -'=' -'>'
--AND → -/202 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/202 → -'a' -'n' -'d'
--ARRAY → -/203 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/203 → -'a' -'r' -'r' -'a' -'y'
--AS → -/204 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/204 → -'a' -'s'
--CAST → -/205 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/205 → -'c' -'a' -'s' -'t'
--CASTABLE → -/206 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/206 → -'c' -'a' -'s' -'t' -'a' -'b' -'l' -'e'
--ELSE → -/207 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/207 → -'e' -'l' -'s' -'e'
--FOR → -/208 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/208 → -'f' -'o' -'r'
--FUNCTION → -/209 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/209 → -'f' -'u' -'n' -'c' -'t' -'i' -'o' -'n'
--IF → -/210 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/210 → -'i' -'f'
--IN → -/211 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/211 → -'i' -'n'
--INSTANCE → -/212 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/212 → -'i' -'n' -'s' -'t' -'a' -'n' -'c' -'e'
--LET → -/213 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/213 → -'l' -'e' -'t'
--MAP → -/214 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/214 → -'m' -'a' -'p'
--OF → -/215 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/215 → -'o' -'f'
--OR → -/216 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/216 → -'o' -'r'
--RETURN → -/217 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/217 → -'r' -'e' -'t' -'u' -'r' -'n'
--SATISFIES → -/218 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/218 → -'s' -'a' -'t' -'i' -'s' -'f' -'i' -'e' -'s'
--THEN → -/219 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/219 → -'t' -'h' -'e' -'n'
--TO → -/220 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/220 → -'t' -'o'
--TREAT → -/221 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
--/221 → -'t' -'r' -'e' -'a' -'t'
+-ARROW → -|200 -ws
+-|200 → -'=' -'>'
+-AND → -|201 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|201 → -'a' -'n' -'d'
+-ARRAY → -|202 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|202 → -'a' -'r' -'r' -'a' -'y'
+-AS → -|203 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|203 → -'a' -'s'
+-CAST → -|204 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|204 → -'c' -'a' -'s' -'t'
+-CASTABLE → -|205 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|205 → -'c' -'a' -'s' -'t' -'a' -'b' -'l' -'e'
+-ELSE → -|206 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|206 → -'e' -'l' -'s' -'e'
+-FOR → -|207 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|207 → -'f' -'o' -'r'
+-FUNCTION → -|208 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|208 → -'f' -'u' -'n' -'c' -'t' -'i' -'o' -'n'
+-IF → -|209 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|209 → -'i' -'f'
+-IN → -|210 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|210 → -'i' -'n'
+-INSTANCE → -|211 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|211 → -'i' -'n' -'s' -'t' -'a' -'n' -'c' -'e'
+-LET → -|212 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|212 → -'l' -'e' -'t'
+-MAP → -|213 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|213 → -'m' -'a' -'p'
+-OF → -|214 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|214 → -'o' -'f'
+-OR → -|215 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|215 → -'o' -'r'
+-RETURN → -|216 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|216 → -'r' -'e' -'t' -'u' -'r' -'n'
+-SATISFIES → -|217 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|217 → -'s' -'a' -'t' -'i' -'s' -'f' -'i' -'e' -'s'
+-THEN → -|218 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|218 → -'t' -'h' -'e' -'n'
+-TO → -|219 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|219 → -'t' -'o'
+-TREAT → -|220 |!['-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...] -ws
+-|220 → -'t' -'r' -'e' -'a' -'t'
 */
 
 package org.libxmq.imp.xml.xpath31;
@@ -1232,289 +1232,289 @@ public final class XPath31Parser
     // The return stack of the adaptive prediction, null is empty.
     private org.libxmq.imp.ixml.IXMLRuntime.Stack dyn;
 
-    // The lookahead dfa of /1.
+    // The lookahead dfa of |0.
     private static final int[][] D3 = dfa("-1,15,15,1,18,18,2,2l,2l,1,3h,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /13.
+    // The lookahead dfa of |12.
     private static final int[][] D6 = dfa("-1,15,15,1,18,18,1,1m,1m,1,2l,2l,1,2t,2t,1,33,33,2,36,37,1,3h,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /15.
+    // The lookahead dfa of |14.
     private static final int[][] D9 = dfa("-1,15,15,1,18,18,1,1m,1m,1,2l,2l,1,2p,2p,2,2t,2t,1,33,33,1,36,37,1,3h,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /18.
+    // The lookahead dfa of |17.
     private static final int[][] D12 = dfa("-1,x,x,1,15,15,2,18,18,2,1m,1m,2,1o,1q,1,2l,2l,2,2p,2p,2,2t,2t,3,2v,2v,1,2x,2x,1,30,30,1,32,32,1,33,33,2,36,37,2,3h,3h,2,nvnk,nvnk,2;0;1;-1,30,30,2,35,35,1");
 
-    // The lookahead dfa of /20.
+    // The lookahead dfa of |19.
     private static final int[][] D15 = dfa("-1,x,x,1,15,15,1,18,18,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2t,2t,1,2v,2v,1,2x,2x,1,30,30,1,32,33,1,36,37,1,3g,3g,2,3h,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /22.
+    // The lookahead dfa of |21.
     private static final int[][] D18 = dfa("-1,x,x,1,15,15,1,18,18,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2t,2t,1,2v,2v,1,2x,2x,1,30,30,1,32,33,1,36,37,1,38,38,2,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /24.
+    // The lookahead dfa of |23.
     private static final int[][] D21 = dfa("-1,x,x,1,15,15,1,17,17,2,18,18,1,19,19,2,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2t,2t,1,2v,2v,1,2x,2x,1,30,30,1,32,33,1,36,38,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /26.
+    // The lookahead dfa of |25.
     private static final int[][] D24 = dfa("-1,x,x,1,15,15,1,16,16,2,17,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2s,2s,2,2t,2t,1,2v,2v,1,2x,2x,3,30,30,1,31,31,2,32,33,1,36,38,1,3g,3h,1,nvnk,nvnk,1;1;0;-1,2s,2s,2,37,37,1");
 
-    // The lookahead dfa of /28.
+    // The lookahead dfa of |27.
     private static final int[][] D27 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2s,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,38,1,39,39,2,3g,3g,3,3h,3h,1,nvnk,nvnk,1;1;0;-1,9,a,2,d,d,2,w,w,2,y,y,2,10,10,2,13,14,2,16,17,2,19,1l,2,1r,2j,2,2n,2n,2,2p,3e,2,3g,3g,1,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2");
 
-    // The lookahead dfa of /30.
+    // The lookahead dfa of |29.
     private static final int[][] D30 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2s,2s,1,2t,2t,2,2v,2v,1,2x,2x,3,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;-1,30,30,1,35,35,1,3c,3c,4;-1,2s,2s,1,32,32,4,37,37,1;0");
 
-    // The lookahead dfa of /32.
+    // The lookahead dfa of |31.
     private static final int[][] D33 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2s,2t,1,2v,2v,1,2x,2x,2,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;-1,2s,2s,1,32,32,3,37,37,1;-1,37,37,4,38,38,1;0");
 
-    // The lookahead dfa of /121.
+    // The lookahead dfa of |120.
     private static final int[][] D36 = dfa("-1,x,x,1,15,15,1,16,17,2,18,19,1,1m,1m,1,1o,1q,1,1r,1r,2,2l,2l,1,2p,2p,1,2s,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3f,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /190.
+    // The lookahead dfa of |189.
     private static final int[][] D39 = dfa("-1,9,a,1,d,d,1,w,w,1,x,10,2,13,13,2,14,14,3,15,1m,2,1o,2j,2,2l,2l,2,2n,2n,2,2p,3h,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,2;0;1;-1,9,a,2,d,d,2,w,10,2,13,1l,2,1m,1m,1,1o,2j,2,2l,2l,2,2n,2n,2,2p,3h,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,2");
 
-    // The lookahead dfa of /189.
+    // The lookahead dfa of |188.
     private static final int[][] D40 = dfa("-1,9,a,1,d,d,1,w,w,1,14,14,2;0;1");
 
-    // The lookahead dfa of /194.
+    // The lookahead dfa of |193.
     private static final int[][] D43 = dfa("-1,0,1l,1,1m,1m,2,1n,16nz,1,188w,nvnj,1;0;-1,0,14,1,15,15,3,16,16nz,1,188w,nvnj,1;1");
 
-    // The lookahead dfa of /193.
+    // The lookahead dfa of |192.
     private static final int[][] D44 = dfa("-1,0,13,1,14,14,2,15,1l,1,1m,1m,3,1n,16nz,1,188w,nvnj,1;0;-1,0,1l,4,1m,1m,5,1n,16nz,4,188w,nvnj,4;2;1;3");
 
     // The lookahead dfa of EQName.
     private static final int[][] D51 = dfa("-1,1t,28,1,29,29,2,2a,2i,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;-1,9,a,1,d,d,1,w,10,1,13,1m,1,1o,2j,1,2l,2l,1,2n,2n,1,2p,3e,1,3f,3f,3,3g,3h,1,53,53,1,5c,5y,1,60,6u,1,6w,ot,1,ov,6bj,1,6bw,6bx,1,6db,6dc,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,1;1");
 
-    // The lookahead dfa of /157.
+    // The lookahead dfa of |156.
     private static final int[][] D54 = dfa("-1,9,a,1,d,d,1,w,10,1,13,18,1,19,1a,2,1b,1b,1,1c,1l,2,1m,1m,1,1o,1s,1,1t,2i,2,2j,2j,1,2l,2l,1,2n,2n,2,2p,3e,2,3f,3h,1,53,53,2,5c,5y,2,60,6u,2,6w,ot,2,ov,6bj,2,6bw,6bx,2,6db,6dc,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /154.
+    // The lookahead dfa of |153.
     private static final int[][] D57 = dfa("-1,0,3e,1,3g,3g,1,3h,3h,2,3i,16nz,1,188w,nvnj,1;0;1");
 
     // The lookahead dfa of QName.
     private static final int[][] D59 = dfa("-1,1t,28,1,29,29,2,2a,2i,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;-1,9,a,3,d,d,3,w,10,3,13,18,3,19,19,1,1a,1a,1,1b,1b,3,1c,1l,1,1m,1m,4,1o,1s,3,1t,28,1,29,29,1,2a,2i,1,2j,2j,3,2l,2l,3,2n,2n,1,2p,2p,1,2q,2q,1,2r,2r,1,2s,2s,1,2t,2t,1,2u,2u,1,2v,2v,1,2w,2w,1,2x,2x,1,2y,2z,1,30,30,1,31,31,1,32,32,1,33,33,1,34,34,1,35,35,1,36,36,1,37,37,1,38,38,1,39,39,1,3a,3e,1,3f,3h,3,53,53,1,5c,5y,1,60,6u,1,6w,lb,1,lc,of,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6db,6dc,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,3;-1,9,a,3,d,d,3,w,10,3,13,18,3,19,19,1,1a,1a,1,1b,1b,3,1c,1l,1,1m,1m,4,1o,1s,3,1t,28,1,29,29,1,2a,2i,1,2j,2j,3,2l,2l,3,2n,2n,1,2p,2p,1,2q,2q,1,2r,2r,1,2s,2s,1,2t,2t,1,2u,2u,1,2v,2v,1,2w,2w,1,2x,2x,1,2y,2z,1,30,30,1,31,31,1,32,32,1,33,33,1,34,34,1,35,35,1,36,36,1,37,37,1,38,38,1,39,39,1,3a,3e,1,3f,3f,5,3g,3h,3,53,53,1,5c,5y,1,60,6u,1,6w,lb,1,lc,of,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6db,6dc,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,3;1;-1,9,a,3,d,d,3,w,w,3,y,y,3,10,10,3,13,14,3,16,16,5,17,17,3,19,1m,3,1p,1p,3,1r,1s,3,1t,2i,6,2j,2j,3,2n,2n,6,2p,3e,6,5c,5y,6,60,6u,6,6w,lb,6,og,ot,6,ov,6bj,6,6bw,6bx,6,6eo,6mn,6,8ow,9gv,6,9hd,16nz,6,1d6o,1e4v,6,1e5s,1ekd,6,1ekg,l2il,6;-1;0");
 
-    // The lookahead dfa of /152.
+    // The lookahead dfa of |151.
     private static final int[][] D72 = dfa("-1,14,14,1,15,15,2,1t,2i,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /150.
+    // The lookahead dfa of |149.
     private static final int[][] D75 = dfa("-1,15,15,1,18,18,2;1;0");
 
     // The lookahead dfa of KindTest.
     private static final int[][] D81 = dfa("-1,2p,2p,1,2r,2r,2,2s,2s,3,2t,2t,4,32,32,5,34,34,6,37,37,7,38,38,8;2;6;0;1;-1,2p,2p,9,33,33,a;5;-1,2r,2r,b;7;8;9;-1,2w,2w,c;-1,2t,2t,d;-1,31,31,e;-1,2p,2p,f;-1,19,19,g;-1,2p,2p,h,2t,2t,i;4;3");
 
-    // The lookahead dfa of /133.
+    // The lookahead dfa of |132.
     private static final int[][] D91 = dfa("-1,y,y,1,13,13,1,15,15,2,1t,2i,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /132.
+    // The lookahead dfa of |131.
     private static final int[][] D92 = dfa("-1,y,y,1,13,13,1,1t,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;1;0");
 
     // The lookahead dfa of StringLiteral.
     private static final int[][] D93 = dfa("-1,y,y,1,13,13,2;0;1");
 
-    // The lookahead dfa of /188.
+    // The lookahead dfa of |187.
     private static final int[][] D94 = dfa("-1,0,12,1,13,13,2,14,16nz,1,188w,nvnj,1;0;-1,9,a,3,d,d,3,w,10,3,13,13,1,14,1m,3,1o,2j,3,2l,2l,3,2n,2n,3,2p,3h,3,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3,nvnk,nvnk,3;1");
 
-    // The lookahead dfa of /187.
+    // The lookahead dfa of |186.
     private static final int[][] D95 = dfa("-1,0,12,1,13,13,2,14,16nz,1,188w,nvnj,1;0;1");
 
-    // The lookahead dfa of /186.
+    // The lookahead dfa of |185.
     private static final int[][] D96 = dfa("-1,0,x,1,y,y,2,z,16nz,1,188w,nvnj,1;0;-1,9,a,3,d,d,3,w,x,3,y,y,1,z,10,3,13,1m,3,1o,2j,3,2l,2l,3,2n,2n,3,2p,3h,3,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3,nvnk,nvnk,3;1");
 
-    // The lookahead dfa of /185.
+    // The lookahead dfa of |184.
     private static final int[][] D97 = dfa("-1,0,x,1,y,y,2,z,16nz,1,188w,nvnj,1;0;1");
 
-    // The lookahead dfa of /139.
+    // The lookahead dfa of |138.
     private static final int[][] D104 = dfa("-1,15,15,1,16,16,2,1t,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;1;0");
 
-    // The lookahead dfa of /138.
+    // The lookahead dfa of |137.
     private static final int[][] D106 = dfa("-1,15,15,1,18,18,2;1;0");
 
-    // The lookahead dfa of /136.
+    // The lookahead dfa of |135.
     private static final int[][] D109 = dfa("-1,16,16,1,1t,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;1;0");
 
-    // The lookahead dfa of /147.
+    // The lookahead dfa of |146.
     private static final int[][] D113 = dfa("-1,15,15,1,16,16,2,1t,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;1;0");
 
-    // The lookahead dfa of /146.
+    // The lookahead dfa of |145.
     private static final int[][] D115 = dfa("-1,15,15,1,18,18,2;1;0");
 
-    // The lookahead dfa of /145.
+    // The lookahead dfa of |144.
     private static final int[][] D117 = dfa("-1,15,15,1,1r,1r,2;1;0");
 
-    // The lookahead dfa of /143.
+    // The lookahead dfa of |142.
     private static final int[][] D119 = dfa("-1,16,16,1,1t,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;1;0");
 
-    // The lookahead dfa of /127.
+    // The lookahead dfa of |126.
     private static final int[][] D122 = dfa("-1,15,15,1,2t,2t,2,37,37,2;1;0");
 
-    // The lookahead dfa of /126.
+    // The lookahead dfa of |125.
     private static final int[][] D123 = dfa("-1,2t,2t,1,37,37,2;0;1");
 
-    // The lookahead dfa of /34.
+    // The lookahead dfa of |33.
     private static final int[][] D132 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2s,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,37,1,38,38,2,39,39,1,3g,3h,1,nvnk,nvnk,1;1;-1,33,33,1,36,36,3;0");
 
-    // The lookahead dfa of /36.
+    // The lookahead dfa of |35.
     private static final int[][] D137 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2r,2r,2,2s,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /120.
+    // The lookahead dfa of |119.
     private static final int[][] D140 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,1r,1r,2,2l,2l,1,2p,2p,1,2r,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /38.
+    // The lookahead dfa of |37.
     private static final int[][] D145 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2r,2r,2,2s,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;-1,2p,2p,3;-1,37,37,4;-1,38,38,5;-1,9,a,6,d,d,6,w,w,6,14,14,6,19,1a,7,1c,1l,7,1t,2i,7,2n,2n,7,2p,2p,1,2q,3e,7,53,53,7,5c,5y,7,60,6u,7,6w,ot,7,ov,6bj,7,6bw,6bx,7,6db,6dc,7,6eo,6mn,7,8ow,9gv,7,9hd,16nz,7,1d6o,1e4v,7,1e5s,1ekd,7,1ekg,l2il,7;0;-1");
 
-    // The lookahead dfa of /40.
+    // The lookahead dfa of |39.
     private static final int[][] D150 = dfa("-1,x,x,1,15,19,1,1m,1m,1,1o,1o,1,1p,1p,2,1q,1q,1,2l,2l,1,2p,2p,1,2r,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;-1,9,a,1,d,d,1,w,10,1,13,1m,1,1o,1p,1,1q,1q,3,1r,2j,1,2l,2l,1,2n,2n,1,2p,3h,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,1;0");
 
-    // The lookahead dfa of /101.
+    // The lookahead dfa of |100.
     private static final int[][] D153 = dfa("-1,y,y,1,10,10,1,13,14,1,15,15,2,16,17,1,19,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /99.
+    // The lookahead dfa of |98.
     private static final int[][] D156 = dfa("-1,15,15,1,18,18,2;1;0");
 
     // The lookahead dfa of ArrowFunctionSpecifier.
     private static final int[][] D159 = dfa("-1,10,10,1,14,14,2,1t,2i,3,2n,2n,3,2p,3e,3,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3;1;2;0");
 
-    // The lookahead dfa of /102.
+    // The lookahead dfa of |101.
     private static final int[][] D161 = dfa("-1,y,y,1,10,10,1,13,14,1,15,15,2,16,17,1,19,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /43.
+    // The lookahead dfa of |42.
     private static final int[][] D168 = dfa("-1,x,x,1,15,19,2,1m,1m,2,1o,1q,2,2l,2l,2,2p,2p,2,2r,2t,2,2v,2v,2,2x,2x,2,30,33,2,36,39,2,3g,3h,2,nvnk,nvnk,2;-1,9,a,3,d,d,3,w,w,3,y,y,3,10,10,3,13,14,3,16,16,3,1a,1l,3,1p,1p,2,1r,2j,3,2n,2n,3,2p,3e,3,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3;1;0");
 
     // The lookahead dfa of PathExpr.
     private static final int[][] D170 = dfa("-1,y,y,1,10,10,1,13,14,1,16,16,1,1a,1a,1,1b,1b,2,1c,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;2;-1,9,a,3,d,d,3,w,y,3,10,10,3,13,1a,3,1b,1b,4,1c,1m,3,1o,2j,3,2l,2l,3,2n,2n,3,2p,3e,3,3g,3h,3,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3,nvnk,nvnk,3;0;1");
 
-    // The lookahead dfa of /71.
+    // The lookahead dfa of |70.
     private static final int[][] D172 = dfa("-1,x,x,1,15,19,1,1b,1b,2,1m,1m,1,1o,1q,1,2l,2l,1,2p,2p,1,2r,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /74.
+    // The lookahead dfa of |73.
     private static final int[][] D176 = dfa("-1,x,x,1,15,19,1,1b,1b,1,1m,1m,1,1o,1q,1,2j,2j,2,2l,2l,1,2p,2p,1,2r,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /92.
+    // The lookahead dfa of |91.
     private static final int[][] D186 = dfa("-1,16,16,1,1t,28,2,29,29,3,2a,2i,2,2n,2n,2,2p,3e,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2;-1,9,a,4,d,d,4,w,10,4,13,1l,4,1m,1m,5,1o,2j,4,2l,2l,4,2n,2n,4,2p,3h,4,5c,5y,4,60,6u,4,6w,lb,4,og,ot,4,ov,6bj,4,6bw,6bx,4,6eo,6mn,4,8ow,9gv,4,9hd,16nz,4,1d6o,1e4v,4,1e5s,1ekd,4,1ekg,l2il,4,nvnk,nvnk,4;1;-1,9,a,2,d,d,2,w,10,2,13,1m,2,1o,2j,2,2l,2l,2,2n,2n,2,2p,3e,2,3f,3f,6,3g,3h,2,53,53,2,5c,5y,2,60,6u,2,6w,ot,2,ov,6bj,2,6bw,6bx,2,6db,6dc,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,2;0;-1,9,a,4,d,d,4,w,10,4,13,15,4,16,16,7,17,1m,4,1o,1s,4,1t,2i,8,2j,2j,4,2l,2l,4,2n,2n,8,2p,3e,8,3f,3h,4,5c,5y,8,60,6u,8,6w,lb,8,og,ot,8,ov,6bj,8,6bw,6bx,8,6eo,6mn,8,8ow,9gv,8,9hd,16nz,8,1d6o,1e4v,8,1e5s,1ekd,8,1ekg,l2il,8,nvnk,nvnk,4;3;-1;2");
 
-    // The lookahead dfa of /156.
+    // The lookahead dfa of |155.
     private static final int[][] D188 = dfa("-1,0,3e,1,3g,3g,1,3h,3h,2,3i,16nz,1,188w,nvnj,1;0;1");
 
-    // The lookahead dfa of /84.
+    // The lookahead dfa of |83.
     private static final int[][] D192 = dfa("-1,16,16,1,1s,1s,2,1t,2i,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;1;0");
 
-    // The lookahead dfa of /75.
+    // The lookahead dfa of |74.
     private static final int[][] D197 = dfa("-1,2p,2p,1,2r,2r,2,2s,2s,3,2u,2u,4,32,32,5,37,37,6;2;0;-1,2t,2t,7;-1,33,33,8;7;3;-1,37,37,9;-1,30,30,a;-1,2r,2r,b;-1,30,30,c;-1,2t,2t,d;-1,33,33,e;-1,32,32,f;-1,3b,3b,g;-1,2s,2s,h;-1,2x,2x,i;-1,2p,2p,j;-1,32,32,k;-1,32,32,l;-1,2v,2v,m;-1,38,38,n;-1,9,a,o,d,d,o,w,10,o,13,18,o,19,19,p,1a,1a,q,1b,1b,o,1c,1l,q,1m,1m,o,1o,1s,o,1t,28,q,29,29,q,2a,2i,q,2j,2j,o,2l,2l,o,2n,2n,q,2p,2p,q,2q,2q,q,2r,2r,q,2s,2s,q,2t,2t,q,2u,2u,q,2v,2v,q,2w,2w,q,2x,2x,q,2y,2z,q,30,30,q,31,31,q,32,32,q,33,33,q,34,34,q,35,35,q,36,36,q,37,37,q,38,38,q,39,39,q,3a,3e,q,3f,3h,o,53,53,q,5c,5y,q,60,6u,q,6w,lb,q,lc,of,q,og,ot,q,ov,6bj,q,6bw,6bx,q,6db,6dc,q,6eo,6mn,q,8ow,9gv,q,9hd,16nz,q,1d6o,1e4v,q,1e5s,1ekd,q,1ekg,l2il,q,nvnk,nvnk,o;-1,9,a,r,d,d,r,w,10,r,13,18,r,19,19,s,1a,1a,q,1b,1b,r,1c,1l,q,1m,1m,r,1o,1s,r,1t,28,q,29,29,q,2a,2i,q,2j,2j,r,2l,2l,r,2n,2n,q,2p,2p,q,2q,2q,q,2r,2r,q,2s,2s,q,2t,2t,q,2u,2u,q,2v,2v,q,2w,2w,q,2x,2x,q,2y,2z,q,30,30,q,31,31,q,32,32,q,33,33,q,34,34,q,35,35,q,36,36,q,37,37,q,38,38,q,39,39,q,3a,3e,q,3f,3h,r,53,53,q,5c,5y,q,60,6u,q,6w,lb,q,lc,of,q,og,ot,q,ov,6bj,q,6bw,6bx,q,6db,6dc,q,6eo,6mn,q,8ow,9gv,q,9hd,16nz,q,1d6o,1e4v,q,1e5s,1ekd,q,1ekg,l2il,q,nvnk,nvnk,r;6;5;-1;1;4");
 
     // The lookahead dfa of ReverseStep.
     private static final int[][] D206 = dfa("-1,1a,1a,1,2p,2p,2,34,34,2;1;0");
 
-    // The lookahead dfa of /85.
+    // The lookahead dfa of |84.
     private static final int[][] D210 = dfa("-1,2p,2p,1,34,34,2;-1,32,32,3;-1,2p,2p,4,36,36,5;-1,2r,2r,6;0;-1,2t,2t,7;-1,2t,2t,8;-1,2r,2r,9;-1,37,37,a;-1,2t,2t,b;-1,38,38,c;-1,2s,2s,d;-1,33,33,e;-1,2x,2x,f;-1,36,36,g;-1,32,32,h;-1,9,a,i,d,d,i,w,10,i,13,18,i,19,19,j,1a,1a,k,1b,1b,i,1c,1l,k,1m,1m,i,1o,1s,i,1t,28,k,29,29,k,2a,2i,k,2j,2j,i,2l,2l,i,2n,2n,k,2p,2p,k,2q,2q,k,2r,2r,k,2s,2s,k,2t,2t,k,2u,2u,k,2v,2v,k,2w,2w,k,2x,2x,k,2y,2z,k,30,30,k,31,31,k,32,32,k,33,33,k,34,34,k,35,35,k,36,36,k,37,37,k,38,38,k,39,39,k,3a,3e,k,3f,3h,i,53,53,k,5c,5y,k,60,6u,k,6w,lb,k,lc,of,k,og,ot,k,ov,6bj,k,6bw,6bx,k,6db,6dc,k,6eo,6mn,k,8ow,9gv,k,9hd,16nz,k,1d6o,1e4v,k,1e5s,1ekd,k,1ekg,l2il,k,nvnk,nvnk,i;-1,2v,2v,l;1;4;-1;-1,9,a,m,d,d,m,w,10,m,13,18,m,19,19,n,1a,1a,k,1b,1b,m,1c,1l,k,1m,1m,m,1o,1s,m,1t,28,k,29,29,k,2a,2i,k,2j,2j,m,2l,2l,m,2n,2n,k,2p,2p,k,2q,2q,k,2r,2r,k,2s,2s,k,2t,2t,k,2u,2u,k,2v,2v,k,2w,2w,k,2x,2x,k,2y,2z,k,30,30,k,31,31,k,32,32,k,33,33,k,34,34,k,35,35,k,36,36,k,37,37,k,38,38,k,39,39,k,3a,3e,k,3f,3h,m,53,53,k,5c,5y,k,60,6u,k,6w,lb,k,lc,of,k,og,ot,k,ov,6bj,k,6bw,6bx,k,6db,6dc,k,6eo,6mn,k,8ow,9gv,k,9hd,16nz,k,1d6o,1e4v,k,1e5s,1ekd,k,1ekg,l2il,k,nvnk,nvnk,m;3;2");
 
-    // The lookahead dfa of /97.
+    // The lookahead dfa of |96.
     private static final int[][] D217 = dfa("-1,x,x,1,14,14,2,15,19,1,1b,1b,1,1m,1m,1,1o,1q,1,1r,1r,2,2j,2j,2,2l,2l,1,2p,2p,1,2r,2t,1,2v,2v,1,2x,2x,1,30,33,1,36,39,1,3g,3h,1,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /96.
+    // The lookahead dfa of |95.
     private static final int[][] D218 = dfa("-1,14,14,1,1r,1r,2,2j,2j,3;1;2;0");
 
     // The lookahead dfa of KeySpecifier.
     private static final int[][] D220 = dfa("-1,14,14,1,16,16,2,1c,1l,3,1t,2i,4,2n,2n,4,2p,3e,4,5c,5y,4,60,6u,4,6w,lb,4,og,ot,4,ov,6bj,4,6bw,6bx,4,6eo,6mn,4,8ow,9gv,4,9hd,16nz,4,1d6o,1e4v,4,1e5s,1ekd,4,1ekg,l2il,4;2;3;1;0");
 
-    // The lookahead dfa of /183.
+    // The lookahead dfa of |182.
     private static final int[][] D224 = dfa("-1,9,a,1,d,d,1,w,10,1,13,1b,1,1c,1l,2,1m,1m,1,1o,1s,1,1t,1w,3,1x,1x,1,1y,28,3,29,29,3,2a,2i,3,2j,2j,1,2l,2l,1,2n,2n,3,2p,2p,3,2q,2q,3,2r,2r,3,2s,2s,3,2t,2t,1,2u,2u,3,2v,2v,3,2w,2w,3,2x,2x,3,2y,2z,3,30,30,3,31,31,3,32,32,3,33,33,3,34,34,3,35,35,3,36,36,3,37,37,3,38,38,3,39,39,3,3a,3e,3,3f,3h,1,5c,5y,3,60,6u,3,6w,lb,3,og,ot,3,ov,6bj,3,6bw,6bx,3,6eo,6mn,3,8ow,9gv,3,9hd,16nz,3,1d6o,1e4v,3,1e5s,1ekd,3,1ekg,l2il,3,nvnk,nvnk,1;1;0;-1");
 
-    // The lookahead dfa of /119.
+    // The lookahead dfa of |118.
     private static final int[][] D229 = dfa("-1,y,y,1,10,10,1,13,14,1,16,17,1,19,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,3h,3h,2,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /118.
+    // The lookahead dfa of |117.
     private static final int[][] D232 = dfa("-1,y,y,1,10,10,1,13,14,1,16,17,1,19,1l,1,1r,2j,1,2l,2l,2,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /116.
+    // The lookahead dfa of |115.
     private static final int[][] D235 = dfa("-1,18,18,1,2l,2l,2;0;1");
 
-    // The lookahead dfa of /114.
+    // The lookahead dfa of |113.
     private static final int[][] D237 = dfa("-1,y,y,1,10,10,1,13,14,1,16,17,1,19,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,3h,3h,2,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /112.
+    // The lookahead dfa of |111.
     private static final int[][] D240 = dfa("-1,18,18,1,3h,3h,2;0;1");
 
-    // The lookahead dfa of /110.
+    // The lookahead dfa of |109.
     private static final int[][] D245 = dfa("-1,y,y,1,10,10,1,13,14,1,16,17,1,19,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,3h,3h,2,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;0;1");
 
-    // The lookahead dfa of /108.
+    // The lookahead dfa of |107.
     private static final int[][] D246 = dfa("-1,2p,2p,1,3f,3f,2;0;1");
 
-    // The lookahead dfa of /106.
+    // The lookahead dfa of |105.
     private static final int[][] D248 = dfa("-1,10,10,1,15,15,2;0;1");
 
-    // The lookahead dfa of /104.
+    // The lookahead dfa of |103.
     private static final int[][] D251 = dfa("-1,15,15,1,18,18,2;1;0");
 
-    // The lookahead dfa of /109.
+    // The lookahead dfa of |108.
     private static final int[][] D253 = dfa("-1,15,15,1,18,18,1,2p,2p,2;1;0");
 
-    // The lookahead dfa of /182.
+    // The lookahead dfa of |181.
     private static final int[][] D259 = dfa("-1,17,17,1,19,19,1,1c,1l,2;0;1");
 
-    // The lookahead dfa of /178.
+    // The lookahead dfa of |177.
     private static final int[][] D260 = dfa("-1,1a,1a,1,1c,1l,2;0;1");
 
-    // The lookahead dfa of /181.
+    // The lookahead dfa of |180.
     private static final int[][] D261 = dfa("-1,1a,1a,1,1x,1x,2,2t,2t,2;0;1");
 
-    // The lookahead dfa of /180.
+    // The lookahead dfa of |179.
     private static final int[][] D263 = dfa("-1,1c,1l,1,1x,1x,2,2t,2t,2;0;1");
 
-    // The lookahead dfa of /176.
+    // The lookahead dfa of |175.
     private static final int[][] D265 = dfa("-1,1a,1a,1,1c,1l,2;0;1");
 
-    // The lookahead dfa of /177.
+    // The lookahead dfa of |176.
     private static final int[][] D266 = dfa("-1,9,a,1,d,d,1,w,10,1,13,19,1,1a,1a,2,1b,1b,1,1c,1l,3,1m,1m,1,1o,1s,1,1t,1w,2,1x,1x,2,1y,28,2,29,29,2,2a,2i,2,2j,2j,1,2l,2l,1,2n,2n,2,2p,2p,2,2q,2q,2,2r,2r,2,2s,2s,2,2t,2t,2,2u,2u,2,2v,2v,2,2w,2w,2,2x,2x,2,2y,2z,2,30,30,2,31,31,2,32,32,2,33,33,2,34,34,2,35,35,2,36,36,2,37,37,2,38,38,2,39,39,2,3a,3e,2,3f,3h,1,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,1;1;-1;0");
 
-    // The lookahead dfa of /70.
+    // The lookahead dfa of |69.
     private static final int[][] D267 = dfa("-1,1b,1b,1;-1,9,a,2,d,d,2,w,10,2,13,1a,2,1b,1b,3,1c,1m,2,1o,2j,2,2l,2l,2,2n,2n,2,2p,3h,2,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,2;0;1");
 
-    // The lookahead dfa of /68.
+    // The lookahead dfa of |67.
     private static final int[][] D271 = dfa("-1,x,x,1,y,y,2,10,10,2,13,14,2,15,15,1,16,16,2,17,19,1,1a,1a,2,1c,1l,2,1m,1m,1,1o,1q,1,1r,2j,2,2l,2l,1,2n,2n,2,2p,3e,2,3g,3h,1,5c,5y,2,60,6u,2,6w,lb,2,og,ot,2,ov,6bj,2,6bw,6bx,2,6eo,6mn,2,8ow,9gv,2,9hd,16nz,2,1d6o,1e4v,2,1e5s,1ekd,2,1ekg,l2il,2,nvnk,nvnk,1;1;0");
 
-    // The lookahead dfa of /41.
+    // The lookahead dfa of |40.
     private static final int[][] D273 = dfa("-1,y,y,1,10,10,1,13,14,1,16,16,1,17,17,2,19,19,2,1a,1l,1,1r,2j,1,2n,2n,1,2p,3e,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1;1;0");
 
-    // The lookahead dfa of /52.
+    // The lookahead dfa of |51.
     private static final int[][] D275 = dfa("-1,17,17,1,19,19,2;0;1");
 
-    // The lookahead dfa of /49.
+    // The lookahead dfa of |48.
     private static final int[][] D277 = dfa("-1,2t,2t,1,2x,2x,2;1;0");
 
-    // The lookahead dfa of /199.
+    // The lookahead dfa of |198.
     private static final int[][] D281 = dfa("-1,39,39,1,3g,3g,2;1;0");
 
     // The lookahead dfa of multiplicative_op.
     private static final int[][] D283 = dfa("-1,16,16,1,2s,2s,2,2x,2x,2,31,31,2;0;1");
 
-    // The lookahead dfa of /45.
+    // The lookahead dfa of |44.
     private static final int[][] D284 = dfa("-1,2s,2s,1,2x,2x,2,31,31,3;0;1;2");
 
-    // The lookahead dfa of /44.
+    // The lookahead dfa of |43.
     private static final int[][] D289 = dfa("-1,17,17,1,19,19,2;0;1");
 
-    // The lookahead dfa of /17.
+    // The lookahead dfa of |16.
     private static final int[][] D294 = dfa("-1,x,x,1,1o,1o,2,1p,1p,1,1q,1q,3,2t,2t,4,2v,2v,4,2x,2x,5,30,30,4,32,32,4;1;-1,9,a,1,d,d,1,w,10,1,13,1m,1,1o,1o,5,1p,2j,1,2l,2l,1,2n,2n,1,2p,3h,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,1;-1,9,a,1,d,d,1,w,10,1,13,1m,1,1o,1p,1,1q,1q,5,1r,2j,1,2l,2l,1,2n,2n,1,2p,3h,1,5c,5y,1,60,6u,1,6w,lb,1,og,ot,1,ov,6bj,1,6bw,6bx,1,6eo,6mn,1,8ow,9gv,1,9hd,16nz,1,1d6o,1e4v,1,1e5s,1ekd,1,1ekg,l2il,1,nvnk,nvnk,1;0;2");
 
-    // The lookahead dfa of /64.
+    // The lookahead dfa of |63.
     private static final int[][] D296 = dfa("-1,1o,1o,1,1q,1q,2,2x,2x,3;1;2;0");
 
-    // The lookahead dfa of /53.
+    // The lookahead dfa of |52.
     private static final int[][] D301 = dfa("-1,x,x,1,1o,1o,2,1p,1p,3,1q,1q,4;1;-1,9,a,5,d,d,5,w,10,5,13,1m,5,1o,1o,6,1p,1p,7,1q,2j,5,2l,2l,5,2n,2n,5,2p,3h,5,5c,5y,5,60,6u,5,6w,lb,5,og,ot,5,ov,6bj,5,6bw,6bx,5,6eo,6mn,5,8ow,9gv,5,9hd,16nz,5,1d6o,1e4v,5,1e5s,1ekd,5,1ekg,l2il,5,nvnk,nvnk,5;0;-1,9,a,8,d,d,8,w,10,8,13,1m,8,1o,1o,8,1p,1p,9,1q,1q,6,1r,2j,8,2l,2l,8,2n,2n,8,2p,3h,8,5c,5y,8,60,6u,8,6w,lb,8,og,ot,8,ov,6bj,8,6bw,6bx,8,6eo,6mn,8,8ow,9gv,8,9hd,16nz,8,1d6o,1e4v,8,1e5s,1ekd,8,1ekg,l2il,8,nvnk,nvnk,8;2;-1;3;4;5");
 
-    // The lookahead dfa of /57.
+    // The lookahead dfa of |56.
     private static final int[][] D306 = dfa("-1,2t,2t,1,2v,2v,2,30,30,3,32,32,4;0;-1,2t,2t,5,38,38,6;-1,2t,2t,7,38,38,8;1;5;4;3;2");
 
-    // The lookahead dfa of /7.
+    // The lookahead dfa of |6.
     private static final int[][] D328 = dfa("-1,18,18,1,37,37,2;0;1");
 
-    // The lookahead dfa of /9.
+    // The lookahead dfa of |8.
     private static final int[][] D333 = dfa("-1,2t,2t,1,37,37,2;1;0");
 
-    // The lookahead dfa of /5.
+    // The lookahead dfa of |4.
     private static final int[][] D340 = dfa("-1,18,18,1,36,36,2;0;1");
 
-    // The lookahead dfa of /3.
+    // The lookahead dfa of |2.
     private static final int[][] D348 = dfa("-1,18,18,1,36,36,2;0;1");
 
     // XPath
@@ -1531,22 +1531,22 @@ public final class XPath31Parser
     // Expr
     private boolean eat_Expr(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_2(elem, attr)) return false; // /2
+        if (!eat_1(elem, attr)) return false; // |1
         return true;
     }
 
-    // /2
-    private boolean eat_2(XmlElement elem, StringBuilder attr)
+    // |1
+    private boolean eat_1(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(3, 0, 1, dyn);
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
         dyn = dyn_saved; }
-        if (!eat_1(elem, attr)) return false; // /1
+        if (!eat_0(elem, attr)) return false; // |0
         return true;
     }
 
-    // /1
-    private boolean eat_1(XmlElement elem, StringBuilder attr)
+    // |0
+    private boolean eat_0(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1560,7 +1560,7 @@ public final class XPath31Parser
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(2, 0, 2, dyn);
                 if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
                 dyn = dyn_saved; }
-                continue start; // /1
+                continue start; // |0
             }
             case 1:
             {
@@ -1619,12 +1619,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_AndExpr(elem, attr)) return false; }
         else if (!eat_AndExpr(element(elem, "AndExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_13(elem, attr)) return false; // /13
+        if (!eat_12(elem, attr)) return false; // |12
         return true;
     }
 
-    // /13
-    private boolean eat_13(XmlElement elem, StringBuilder attr)
+    // |12
+    private boolean eat_12(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1633,9 +1633,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(24, 0, 1, dyn);
-                if (!eat_12(elem, attr)) return false; // /12
+                if (!eat_11(elem, attr)) return false; // |11
                 dyn = dyn_saved; }
-                continue start; // /13
+                continue start; // |12
             }
             case 1:
             {
@@ -1647,8 +1647,8 @@ public final class XPath31Parser
         }
     }
 
-    // /12
-    private boolean eat_12(XmlElement elem, StringBuilder attr)
+    // |11
+    private boolean eat_11(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(23, 0, 1, dyn);
         if (!eat_OR(elem, attr)) return false; // OR
@@ -1665,12 +1665,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_ComparisonExpr(elem, attr)) return false; }
         else if (!eat_ComparisonExpr(element(elem, "ComparisonExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_15(elem, attr)) return false; // /15
+        if (!eat_14(elem, attr)) return false; // |14
         return true;
     }
 
-    // /15
-    private boolean eat_15(XmlElement elem, StringBuilder attr)
+    // |14
+    private boolean eat_14(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1679,9 +1679,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(27, 0, 1, dyn);
-                if (!eat_14(elem, attr)) return false; // /14
+                if (!eat_13(elem, attr)) return false; // |13
                 dyn = dyn_saved; }
-                continue start; // /15
+                continue start; // |14
             }
             case 1:
             {
@@ -1693,8 +1693,8 @@ public final class XPath31Parser
         }
     }
 
-    // /14
-    private boolean eat_14(XmlElement elem, StringBuilder attr)
+    // |13
+    private boolean eat_13(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(26, 0, 1, dyn);
         if (!eat_AND(elem, attr)) return false; // AND
@@ -1711,18 +1711,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_StringConcatExpr(elem, attr)) return false; }
         else if (!eat_StringConcatExpr(element(elem, "StringConcatExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_18(elem, attr)) return false; // /18
+        if (!eat_17(elem, attr)) return false; // |17
         return true;
     }
 
-    // /18
-    private boolean eat_18(XmlElement elem, StringBuilder attr)
+    // |17
+    private boolean eat_17(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D12))
         {
         case 0:
         {
-            if (!eat_16(elem, attr)) return false; // /16
+            if (!eat_15(elem, attr)) return false; // |15
             return true;
         }
         case 1:
@@ -1734,11 +1734,11 @@ public final class XPath31Parser
         }
     }
 
-    // /16
-    private boolean eat_16(XmlElement elem, StringBuilder attr)
+    // |15
+    private boolean eat_15(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(29, 0, 1, dyn);
-        if (!eat_17(elem, attr)) return false; // /17
+        if (!eat_16(elem, attr)) return false; // |16
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_StringConcatExpr(elem, attr)) return false; }
         else if (!eat_StringConcatExpr(element(elem, "StringConcatExpr"), null)) return false;
@@ -1752,12 +1752,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_RangeExpr(elem, attr)) return false; }
         else if (!eat_RangeExpr(element(elem, "RangeExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_20(elem, attr)) return false; // /20
+        if (!eat_19(elem, attr)) return false; // |19
         return true;
     }
 
-    // /20
-    private boolean eat_20(XmlElement elem, StringBuilder attr)
+    // |19
+    private boolean eat_19(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1766,9 +1766,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(34, 0, 1, dyn);
-                if (!eat_19(elem, attr)) return false; // /19
+                if (!eat_18(elem, attr)) return false; // |18
                 dyn = dyn_saved; }
-                continue start; // /20
+                continue start; // |19
             }
             case 1:
             {
@@ -1780,8 +1780,8 @@ public final class XPath31Parser
         }
     }
 
-    // /19
-    private boolean eat_19(XmlElement elem, StringBuilder attr)
+    // |18
+    private boolean eat_18(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(33, 0, 1, dyn);
         if (!eat_CONCAT(elem, attr)) return false; // CONCAT
@@ -1798,18 +1798,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_AdditiveExpr(elem, attr)) return false; }
         else if (!eat_AdditiveExpr(element(elem, "AdditiveExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_22(elem, attr)) return false; // /22
+        if (!eat_21(elem, attr)) return false; // |21
         return true;
     }
 
-    // /22
-    private boolean eat_22(XmlElement elem, StringBuilder attr)
+    // |21
+    private boolean eat_21(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D18))
         {
         case 0:
         {
-            if (!eat_21(elem, attr)) return false; // /21
+            if (!eat_20(elem, attr)) return false; // |20
             return true;
         }
         case 1:
@@ -1821,8 +1821,8 @@ public final class XPath31Parser
         }
     }
 
-    // /21
-    private boolean eat_21(XmlElement elem, StringBuilder attr)
+    // |20
+    private boolean eat_20(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(36, 0, 1, dyn);
         if (!eat_TO(elem, attr)) return false; // TO
@@ -1839,12 +1839,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_MultiplicativeExpr(elem, attr)) return false; }
         else if (!eat_MultiplicativeExpr(element(elem, "MultiplicativeExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_24(elem, attr)) return false; // /24
+        if (!eat_23(elem, attr)) return false; // |23
         return true;
     }
 
-    // /24
-    private boolean eat_24(XmlElement elem, StringBuilder attr)
+    // |23
+    private boolean eat_23(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1853,9 +1853,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(40, 0, 1, dyn);
-                if (!eat_23(elem, attr)) return false; // /23
+                if (!eat_22(elem, attr)) return false; // |22
                 dyn = dyn_saved; }
-                continue start; // /24
+                continue start; // |23
             }
             case 1:
             {
@@ -1867,8 +1867,8 @@ public final class XPath31Parser
         }
     }
 
-    // /23
-    private boolean eat_23(XmlElement elem, StringBuilder attr)
+    // |22
+    private boolean eat_22(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(39, 0, 1, dyn);
         if (attr != null) { if (!eat_additive_op(elem, attr)) return false; }
@@ -1886,12 +1886,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_UnionExpr(elem, attr)) return false; }
         else if (!eat_UnionExpr(element(elem, "UnionExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_26(elem, attr)) return false; // /26
+        if (!eat_25(elem, attr)) return false; // |25
         return true;
     }
 
-    // /26
-    private boolean eat_26(XmlElement elem, StringBuilder attr)
+    // |25
+    private boolean eat_25(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1900,9 +1900,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(43, 0, 1, dyn);
-                if (!eat_25(elem, attr)) return false; // /25
+                if (!eat_24(elem, attr)) return false; // |24
                 dyn = dyn_saved; }
-                continue start; // /26
+                continue start; // |25
             }
             case 1:
             {
@@ -1914,8 +1914,8 @@ public final class XPath31Parser
         }
     }
 
-    // /25
-    private boolean eat_25(XmlElement elem, StringBuilder attr)
+    // |24
+    private boolean eat_24(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(42, 0, 1, dyn);
         if (attr != null) { if (!eat_multiplicative_op(elem, attr)) return false; }
@@ -1933,12 +1933,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_IntersectExceptExpr(elem, attr)) return false; }
         else if (!eat_IntersectExceptExpr(element(elem, "IntersectExceptExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_28(elem, attr)) return false; // /28
+        if (!eat_27(elem, attr)) return false; // |27
         return true;
     }
 
-    // /28
-    private boolean eat_28(XmlElement elem, StringBuilder attr)
+    // |27
+    private boolean eat_27(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1947,9 +1947,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(46, 0, 1, dyn);
-                if (!eat_27(elem, attr)) return false; // /27
+                if (!eat_26(elem, attr)) return false; // |26
                 dyn = dyn_saved; }
-                continue start; // /28
+                continue start; // |27
             }
             case 1:
             {
@@ -1961,8 +1961,8 @@ public final class XPath31Parser
         }
     }
 
-    // /27
-    private boolean eat_27(XmlElement elem, StringBuilder attr)
+    // |26
+    private boolean eat_26(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(45, 0, 1, dyn);
         if (!eat_UNION(elem, attr)) return false; // UNION
@@ -1979,12 +1979,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_InstanceofExpr(elem, attr)) return false; }
         else if (!eat_InstanceofExpr(element(elem, "InstanceofExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_30(elem, attr)) return false; // /30
+        if (!eat_29(elem, attr)) return false; // |29
         return true;
     }
 
-    // /30
-    private boolean eat_30(XmlElement elem, StringBuilder attr)
+    // |29
+    private boolean eat_29(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -1993,9 +1993,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(49, 0, 1, dyn);
-                if (!eat_29(elem, attr)) return false; // /29
+                if (!eat_28(elem, attr)) return false; // |28
                 dyn = dyn_saved; }
-                continue start; // /30
+                continue start; // |29
             }
             case 1:
             {
@@ -2007,8 +2007,8 @@ public final class XPath31Parser
         }
     }
 
-    // /29
-    private boolean eat_29(XmlElement elem, StringBuilder attr)
+    // |28
+    private boolean eat_28(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(48, 0, 1, dyn);
         if (attr != null) { if (!eat_intersect_op(elem, attr)) return false; }
@@ -2026,18 +2026,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_TreatExpr(elem, attr)) return false; }
         else if (!eat_TreatExpr(element(elem, "TreatExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_32(elem, attr)) return false; // /32
+        if (!eat_31(elem, attr)) return false; // |31
         return true;
     }
 
-    // /32
-    private boolean eat_32(XmlElement elem, StringBuilder attr)
+    // |31
+    private boolean eat_31(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D33))
         {
         case 0:
         {
-            if (!eat_31(elem, attr)) return false; // /31
+            if (!eat_30(elem, attr)) return false; // |30
             return true;
         }
         case 1:
@@ -2049,8 +2049,8 @@ public final class XPath31Parser
         }
     }
 
-    // /31
-    private boolean eat_31(XmlElement elem, StringBuilder attr)
+    // |30
+    private boolean eat_30(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(51, 0, 1, dyn);
         if (!eat_INSTANCE(elem, attr)) return false; // INSTANCE
@@ -2079,7 +2079,7 @@ public final class XPath31Parser
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(198, 1, 1, dyn);
             if (!eat_ItemType(elem, attr)) return false; // ItemType
             dyn = dyn_saved; }
-            if (!eat_121(elem, attr)) return false; // /121
+            if (!eat_120(elem, attr)) return false; // |120
             return true;
         }
         default:
@@ -2087,8 +2087,8 @@ public final class XPath31Parser
         }
     }
 
-    // /121
-    private boolean eat_121(XmlElement elem, StringBuilder attr)
+    // |120
+    private boolean eat_120(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D36))
         {
@@ -2122,15 +2122,15 @@ public final class XPath31Parser
     private boolean eat_ws(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(306, 0, 1, dyn);
-        if (!eat_190(elem, attr)) return false; // /190
+        if (!eat_189(elem, attr)) return false; // |189
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S1, A1, in[pos + 0])) return fail("ws", "not whitespace");
         if (pos + 2 <= n && inset(S2, A2, in[pos + 0]) && inset(S3, A3, in[pos + 1])) return fail("ws", "not '(' ':'");
         return true;
     }
 
-    // /190
-    private boolean eat_190(XmlElement elem, StringBuilder attr)
+    // |189
+    private boolean eat_189(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -2146,9 +2146,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(308, 0, 1, dyn);
-                if (!eat_189(elem, attr)) return false; // /189
+                if (!eat_188(elem, attr)) return false; // |188
                 dyn = dyn_saved; }
-                continue start; // /190
+                continue start; // |189
             }
             case 1:
             {
@@ -2160,8 +2160,8 @@ public final class XPath31Parser
         }
     }
 
-    // /189
-    private boolean eat_189(XmlElement elem, StringBuilder attr)
+    // |188
+    private boolean eat_188(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D40))
         {
@@ -2185,17 +2185,17 @@ public final class XPath31Parser
     private boolean eat_comment(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(311, 0, 1, dyn);
-        if (!eat_192(elem, attr)) return false; // /192
+        if (!eat_191(elem, attr)) return false; // |191
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(311, 0, 2, dyn);
-        if (!eat_194(elem, attr)) return false; // /194
+        if (!eat_193(elem, attr)) return false; // |193
         dyn = dyn_saved; }
-        if (!eat_195(elem, attr)) return false; // /195
+        if (!eat_194(elem, attr)) return false; // |194
         return true;
     }
 
-    // /195
-    private boolean eat_195(XmlElement elem, StringBuilder attr)
+    // |194
+    private boolean eat_194(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S3, A3, peek(pos))) return fail("comment", "':'");
         pos++;
@@ -2204,8 +2204,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /194
-    private boolean eat_194(XmlElement elem, StringBuilder attr)
+    // |193
+    private boolean eat_193(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -2221,9 +2221,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(314, 0, 1, dyn);
-                if (!eat_193(elem, attr)) return false; // /193
+                if (!eat_192(elem, attr)) return false; // |192
                 dyn = dyn_saved; }
-                continue start; // /194
+                continue start; // |193
             }
             case 1:
             {
@@ -2235,8 +2235,8 @@ public final class XPath31Parser
         }
     }
 
-    // /193
-    private boolean eat_193(XmlElement elem, StringBuilder attr)
+    // |192
+    private boolean eat_192(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D44))
         {
@@ -2270,8 +2270,8 @@ public final class XPath31Parser
         }
     }
 
-    // /192
-    private boolean eat_192(XmlElement elem, StringBuilder attr)
+    // |191
+    private boolean eat_191(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S2, A2, peek(pos))) return fail("comment", "'('");
         pos++;
@@ -2420,10 +2420,10 @@ public final class XPath31Parser
     private boolean eat_URIQualifiedName(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(258, 0, 1, dyn);
-        if (!eat_153(elem, attr)) return false; // /153
+        if (!eat_152(elem, attr)) return false; // |152
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(258, 0, 2, dyn);
-        if (!eat_154(elem, attr)) return false; // /154
+        if (!eat_153(elem, attr)) return false; // |153
         dyn = dyn_saved; }
         if (!inset(S6, A6, peek(pos))) return fail("URIQualifiedName", "'}'");
         chr(elem, attr, in[pos]);
@@ -2440,14 +2440,14 @@ public final class XPath31Parser
         if (!eat_namestart(elem, attr)) return false; // namestart
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(264, 0, 3, dyn);
-        if (!eat_157(elem, attr)) return false; // /157
+        if (!eat_156(elem, attr)) return false; // |156
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ncname", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         return true;
     }
 
-    // /157
-    private boolean eat_157(XmlElement elem, StringBuilder attr)
+    // |156
+    private boolean eat_156(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -2482,8 +2482,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /154
-    private boolean eat_154(XmlElement elem, StringBuilder attr)
+    // |153
+    private boolean eat_153(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -2500,8 +2500,8 @@ public final class XPath31Parser
         }
     }
 
-    // /153
-    private boolean eat_153(XmlElement elem, StringBuilder attr)
+    // |152
+    private boolean eat_152(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S7, A7, peek(pos))) return fail("URIQualifiedName", "'Q'");
         chr(elem, attr, in[pos]);
@@ -2563,15 +2563,15 @@ public final class XPath31Parser
     private boolean eat_ARRAY(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(339, 0, 1, dyn);
-        if (!eat_203(elem, attr)) return false; // /203
+        if (!eat_202(elem, attr)) return false; // |202
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ARRAY", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /203
-    private boolean eat_203(XmlElement elem, StringBuilder attr)
+    // |202
+    private boolean eat_202(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("ARRAY", "'a'");
         pos++;
@@ -2641,15 +2641,15 @@ public final class XPath31Parser
     private boolean eat_MAP(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(361, 0, 1, dyn);
-        if (!eat_214(elem, attr)) return false; // /214
+        if (!eat_213(elem, attr)) return false; // |213
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("MAP", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /214
-    private boolean eat_214(XmlElement elem, StringBuilder attr)
+    // |213
+    private boolean eat_213(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S18, A18, peek(pos))) return fail("MAP", "'m'");
         pos++;
@@ -2688,7 +2688,7 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(247, 0, 3, dyn);
-        if (!eat_152(elem, attr)) return false; // /152
+        if (!eat_151(elem, attr)) return false; // |151
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(247, 0, 4, dyn);
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
@@ -2705,15 +2705,15 @@ public final class XPath31Parser
     private boolean eat_AS(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(341, 0, 1, dyn);
-        if (!eat_204(elem, attr)) return false; // /204
+        if (!eat_203(elem, attr)) return false; // |203
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("AS", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /204
-    private boolean eat_204(XmlElement elem, StringBuilder attr)
+    // |203
+    private boolean eat_203(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("AS", "'a'");
         pos++;
@@ -2722,14 +2722,14 @@ public final class XPath31Parser
         return true;
     }
 
-    // /152
-    private boolean eat_152(XmlElement elem, StringBuilder attr)
+    // |151
+    private boolean eat_151(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D72))
         {
         case 0:
         {
-            if (!eat_149(elem, attr)) return false; // /149
+            if (!eat_148(elem, attr)) return false; // |148
             return true;
         }
         case 1:
@@ -2741,26 +2741,26 @@ public final class XPath31Parser
         }
     }
 
-    // /149
-    private boolean eat_149(XmlElement elem, StringBuilder attr)
+    // |148
+    private boolean eat_148(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_151(elem, attr)) return false; // /151
+        if (!eat_150(elem, attr)) return false; // |150
         return true;
     }
 
-    // /151
-    private boolean eat_151(XmlElement elem, StringBuilder attr)
+    // |150
+    private boolean eat_150(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(250, 0, 1, dyn);
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_150(elem, attr)) return false; // /150
+        if (!eat_149(elem, attr)) return false; // |149
         return true;
     }
 
-    // /150
-    private boolean eat_150(XmlElement elem, StringBuilder attr)
+    // |149
+    private boolean eat_149(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -2775,7 +2775,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
                 else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /150
+                continue start; // |149
             }
             case 1:
             {
@@ -2791,15 +2791,15 @@ public final class XPath31Parser
     private boolean eat_FUNCTION(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(351, 0, 1, dyn);
-        if (!eat_209(elem, attr)) return false; // /209
+        if (!eat_208(elem, attr)) return false; // |208
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("FUNCTION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /209
-    private boolean eat_209(XmlElement elem, StringBuilder attr)
+    // |208
+    private boolean eat_208(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S21, A21, peek(pos))) return fail("FUNCTION", "'f'");
         pos++;
@@ -2842,7 +2842,7 @@ public final class XPath31Parser
     private boolean eat_AnyItemTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(204, 0, 1, dyn);
-        if (!eat_123(elem, attr)) return false; // /123
+        if (!eat_122(elem, attr)) return false; // |122
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(204, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -2854,8 +2854,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /123
-    private boolean eat_123(XmlElement elem, StringBuilder attr)
+    // |122
+    private boolean eat_122(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("AnyItemTest", "'i'");
         pos++;
@@ -2942,7 +2942,7 @@ public final class XPath31Parser
     private boolean eat_AnyKindTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(209, 0, 1, dyn);
-        if (!eat_124(elem, attr)) return false; // /124
+        if (!eat_123(elem, attr)) return false; // |123
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(209, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -2954,8 +2954,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /124
-    private boolean eat_124(XmlElement elem, StringBuilder attr)
+    // |123
+    private boolean eat_123(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S23, A23, peek(pos))) return fail("AnyKindTest", "'n'");
         pos++;
@@ -2972,7 +2972,7 @@ public final class XPath31Parser
     private boolean eat_NamespaceNodeTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(219, 0, 1, dyn);
-        if (!eat_130(elem, attr)) return false; // /130
+        if (!eat_129(elem, attr)) return false; // |129
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(219, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -2984,8 +2984,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /130
-    private boolean eat_130(XmlElement elem, StringBuilder attr)
+    // |129
+    private boolean eat_129(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S23, A23, peek(pos))) return fail("NamespaceNodeTest", "'n'");
         pos++;
@@ -3022,7 +3022,7 @@ public final class XPath31Parser
     private boolean eat_TextTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(215, 0, 1, dyn);
-        if (!eat_128(elem, attr)) return false; // /128
+        if (!eat_127(elem, attr)) return false; // |127
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(215, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3034,8 +3034,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /128
-    private boolean eat_128(XmlElement elem, StringBuilder attr)
+    // |127
+    private boolean eat_127(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S25, A25, peek(pos))) return fail("TextTest", "'t'");
         pos++;
@@ -3052,7 +3052,7 @@ public final class XPath31Parser
     private boolean eat_CommentTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(217, 0, 1, dyn);
-        if (!eat_129(elem, attr)) return false; // /129
+        if (!eat_128(elem, attr)) return false; // |128
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(217, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3064,8 +3064,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /129
-    private boolean eat_129(XmlElement elem, StringBuilder attr)
+    // |128
+    private boolean eat_128(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S24, A24, peek(pos))) return fail("CommentTest", "'c'");
         pos++;
@@ -3088,7 +3088,7 @@ public final class XPath31Parser
     private boolean eat_PITest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(221, 0, 1, dyn);
-        if (!eat_131(elem, attr)) return false; // /131
+        if (!eat_130(elem, attr)) return false; // |130
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(221, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3097,20 +3097,20 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(221, 0, 4, dyn);
-        if (!eat_133(elem, attr)) return false; // /133
+        if (!eat_132(elem, attr)) return false; // |132
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /133
-    private boolean eat_133(XmlElement elem, StringBuilder attr)
+    // |132
+    private boolean eat_132(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D91))
         {
         case 0:
         {
-            if (!eat_132(elem, attr)) return false; // /132
+            if (!eat_131(elem, attr)) return false; // |131
             return true;
         }
         case 1:
@@ -3122,8 +3122,8 @@ public final class XPath31Parser
         }
     }
 
-    // /132
-    private boolean eat_132(XmlElement elem, StringBuilder attr)
+    // |131
+    private boolean eat_131(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D92))
         {
@@ -3157,7 +3157,7 @@ public final class XPath31Parser
             if (!inset(S32, A32, peek(pos))) return fail("StringLiteral", "'\"'");
             pos++;
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(301, 0, 2, dyn);
-            if (!eat_186(elem, attr)) return false; // /186
+            if (!eat_185(elem, attr)) return false; // |185
             dyn = dyn_saved; }
             if (!inset(S32, A32, peek(pos))) return fail("StringLiteral", "'\"'");
             pos++;
@@ -3170,7 +3170,7 @@ public final class XPath31Parser
             if (!inset(S33, A33, peek(pos))) return fail("StringLiteral", "#27");
             pos++;
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(301, 1, 2, dyn);
-            if (!eat_188(elem, attr)) return false; // /188
+            if (!eat_187(elem, attr)) return false; // |187
             dyn = dyn_saved; }
             if (!inset(S33, A33, peek(pos))) return fail("StringLiteral", "#27");
             pos++;
@@ -3183,8 +3183,8 @@ public final class XPath31Parser
         }
     }
 
-    // /188
-    private boolean eat_188(XmlElement elem, StringBuilder attr)
+    // |187
+    private boolean eat_187(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -3201,9 +3201,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(305, 0, 1, dyn);
-                if (!eat_187(elem, attr)) return false; // /187
+                if (!eat_186(elem, attr)) return false; // |186
                 dyn = dyn_saved; }
-                continue start; // /188
+                continue start; // |187
             }
             case 1:
             {
@@ -3215,8 +3215,8 @@ public final class XPath31Parser
         }
     }
 
-    // /187
-    private boolean eat_187(XmlElement elem, StringBuilder attr)
+    // |186
+    private boolean eat_186(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D95))
         {
@@ -3241,8 +3241,8 @@ public final class XPath31Parser
         }
     }
 
-    // /186
-    private boolean eat_186(XmlElement elem, StringBuilder attr)
+    // |185
+    private boolean eat_185(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -3259,9 +3259,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(303, 0, 1, dyn);
-                if (!eat_185(elem, attr)) return false; // /185
+                if (!eat_184(elem, attr)) return false; // |184
                 dyn = dyn_saved; }
-                continue start; // /186
+                continue start; // |185
             }
             case 1:
             {
@@ -3273,8 +3273,8 @@ public final class XPath31Parser
         }
     }
 
-    // /185
-    private boolean eat_185(XmlElement elem, StringBuilder attr)
+    // |184
+    private boolean eat_184(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D97))
         {
@@ -3299,8 +3299,8 @@ public final class XPath31Parser
         }
     }
 
-    // /131
-    private boolean eat_131(XmlElement elem, StringBuilder attr)
+    // |130
+    private boolean eat_130(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S19, A19, peek(pos))) return fail("PITest", "'p'");
         pos++;
@@ -3353,7 +3353,7 @@ public final class XPath31Parser
     private boolean eat_SchemaAttributeTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(232, 0, 1, dyn);
-        if (!eat_140(elem, attr)) return false; // /140
+        if (!eat_139(elem, attr)) return false; // |139
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(232, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3368,8 +3368,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /140
-    private boolean eat_140(XmlElement elem, StringBuilder attr)
+    // |139
+    private boolean eat_139(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S20, A20, peek(pos))) return fail("SchemaAttributeTest", "'s'");
         pos++;
@@ -3410,7 +3410,7 @@ public final class XPath31Parser
     private boolean eat_SchemaElementTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(243, 0, 1, dyn);
-        if (!eat_148(elem, attr)) return false; // /148
+        if (!eat_147(elem, attr)) return false; // |147
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(243, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3425,8 +3425,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /148
-    private boolean eat_148(XmlElement elem, StringBuilder attr)
+    // |147
+    private boolean eat_147(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S20, A20, peek(pos))) return fail("SchemaElementTest", "'s'");
         pos++;
@@ -3463,7 +3463,7 @@ public final class XPath31Parser
     private boolean eat_AttributeTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(225, 0, 1, dyn);
-        if (!eat_134(elem, attr)) return false; // /134
+        if (!eat_133(elem, attr)) return false; // |133
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(225, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3472,20 +3472,20 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(225, 0, 4, dyn);
-        if (!eat_139(elem, attr)) return false; // /139
+        if (!eat_138(elem, attr)) return false; // |138
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /139
-    private boolean eat_139(XmlElement elem, StringBuilder attr)
+    // |138
+    private boolean eat_138(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D104))
         {
         case 0:
         {
-            if (!eat_135(elem, attr)) return false; // /135
+            if (!eat_134(elem, attr)) return false; // |134
             return true;
         }
         case 1:
@@ -3497,24 +3497,24 @@ public final class XPath31Parser
         }
     }
 
-    // /135
-    private boolean eat_135(XmlElement elem, StringBuilder attr)
+    // |134
+    private boolean eat_134(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(227, 0, 1, dyn);
-        if (!eat_136(elem, attr)) return false; // /136
+        if (!eat_135(elem, attr)) return false; // |135
         dyn = dyn_saved; }
-        if (!eat_138(elem, attr)) return false; // /138
+        if (!eat_137(elem, attr)) return false; // |137
         return true;
     }
 
-    // /138
-    private boolean eat_138(XmlElement elem, StringBuilder attr)
+    // |137
+    private boolean eat_137(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D106))
         {
         case 0:
         {
-            if (!eat_137(elem, attr)) return false; // /137
+            if (!eat_136(elem, attr)) return false; // |136
             return true;
         }
         case 1:
@@ -3526,8 +3526,8 @@ public final class XPath31Parser
         }
     }
 
-    // /137
-    private boolean eat_137(XmlElement elem, StringBuilder attr)
+    // |136
+    private boolean eat_136(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(229, 0, 1, dyn);
         if (!eat_COMMA(elem, attr)) return false; // COMMA
@@ -3544,8 +3544,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /136
-    private boolean eat_136(XmlElement elem, StringBuilder attr)
+    // |135
+    private boolean eat_135(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D109))
         {
@@ -3574,8 +3574,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /134
-    private boolean eat_134(XmlElement elem, StringBuilder attr)
+    // |133
+    private boolean eat_133(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("AttributeTest", "'a'");
         pos++;
@@ -3602,7 +3602,7 @@ public final class XPath31Parser
     private boolean eat_ElementTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(234, 0, 1, dyn);
-        if (!eat_141(elem, attr)) return false; // /141
+        if (!eat_140(elem, attr)) return false; // |140
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(234, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3611,20 +3611,20 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(234, 0, 4, dyn);
-        if (!eat_147(elem, attr)) return false; // /147
+        if (!eat_146(elem, attr)) return false; // |146
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /147
-    private boolean eat_147(XmlElement elem, StringBuilder attr)
+    // |146
+    private boolean eat_146(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D113))
         {
         case 0:
         {
-            if (!eat_142(elem, attr)) return false; // /142
+            if (!eat_141(elem, attr)) return false; // |141
             return true;
         }
         case 1:
@@ -3636,24 +3636,24 @@ public final class XPath31Parser
         }
     }
 
-    // /142
-    private boolean eat_142(XmlElement elem, StringBuilder attr)
+    // |141
+    private boolean eat_141(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(236, 0, 1, dyn);
-        if (!eat_143(elem, attr)) return false; // /143
+        if (!eat_142(elem, attr)) return false; // |142
         dyn = dyn_saved; }
-        if (!eat_146(elem, attr)) return false; // /146
+        if (!eat_145(elem, attr)) return false; // |145
         return true;
     }
 
-    // /146
-    private boolean eat_146(XmlElement elem, StringBuilder attr)
+    // |145
+    private boolean eat_145(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D115))
         {
         case 0:
         {
-            if (!eat_144(elem, attr)) return false; // /144
+            if (!eat_143(elem, attr)) return false; // |143
             return true;
         }
         case 1:
@@ -3665,8 +3665,8 @@ public final class XPath31Parser
         }
     }
 
-    // /144
-    private boolean eat_144(XmlElement elem, StringBuilder attr)
+    // |143
+    private boolean eat_143(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(238, 0, 1, dyn);
         if (!eat_COMMA(elem, attr)) return false; // COMMA
@@ -3675,12 +3675,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_TypeName(elem, attr)) return false; }
         else if (!eat_TypeName(element(elem, "TypeName"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_145(elem, attr)) return false; // /145
+        if (!eat_144(elem, attr)) return false; // |144
         return true;
     }
 
-    // /145
-    private boolean eat_145(XmlElement elem, StringBuilder attr)
+    // |144
+    private boolean eat_144(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D117))
         {
@@ -3708,8 +3708,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /143
-    private boolean eat_143(XmlElement elem, StringBuilder attr)
+    // |142
+    private boolean eat_142(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D119))
         {
@@ -3729,8 +3729,8 @@ public final class XPath31Parser
         }
     }
 
-    // /141
-    private boolean eat_141(XmlElement elem, StringBuilder attr)
+    // |140
+    private boolean eat_140(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("ElementTest", "'e'");
         pos++;
@@ -3753,7 +3753,7 @@ public final class XPath31Parser
     private boolean eat_DocumentTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(211, 0, 1, dyn);
-        if (!eat_125(elem, attr)) return false; // /125
+        if (!eat_124(elem, attr)) return false; // |124
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(211, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3762,20 +3762,20 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(211, 0, 4, dyn);
-        if (!eat_127(elem, attr)) return false; // /127
+        if (!eat_126(elem, attr)) return false; // |126
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /127
-    private boolean eat_127(XmlElement elem, StringBuilder attr)
+    // |126
+    private boolean eat_126(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D122))
         {
         case 0:
         {
-            if (!eat_126(elem, attr)) return false; // /126
+            if (!eat_125(elem, attr)) return false; // |125
             return true;
         }
         case 1:
@@ -3787,8 +3787,8 @@ public final class XPath31Parser
         }
     }
 
-    // /126
-    private boolean eat_126(XmlElement elem, StringBuilder attr)
+    // |125
+    private boolean eat_125(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D123))
         {
@@ -3809,8 +3809,8 @@ public final class XPath31Parser
         }
     }
 
-    // /125
-    private boolean eat_125(XmlElement elem, StringBuilder attr)
+    // |124
+    private boolean eat_124(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S29, A29, peek(pos))) return fail("DocumentTest", "'d'");
         pos++;
@@ -3845,7 +3845,7 @@ public final class XPath31Parser
     private boolean eat_EmptySequenceTest(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(200, 0, 1, dyn);
-        if (!eat_122(elem, attr)) return false; // /122
+        if (!eat_121(elem, attr)) return false; // |121
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(200, 0, 2, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
@@ -3857,8 +3857,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /122
-    private boolean eat_122(XmlElement elem, StringBuilder attr)
+    // |121
+    private boolean eat_121(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("EmptySequenceTest", "'e'");
         pos++;
@@ -3895,15 +3895,15 @@ public final class XPath31Parser
     private boolean eat_OF(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(363, 0, 1, dyn);
-        if (!eat_215(elem, attr)) return false; // /215
+        if (!eat_214(elem, attr)) return false; // |214
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("OF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /215
-    private boolean eat_215(XmlElement elem, StringBuilder attr)
+    // |214
+    private boolean eat_214(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S27, A27, peek(pos))) return fail("OF", "'o'");
         pos++;
@@ -3916,15 +3916,15 @@ public final class XPath31Parser
     private boolean eat_INSTANCE(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(357, 0, 1, dyn);
-        if (!eat_212(elem, attr)) return false; // /212
+        if (!eat_211(elem, attr)) return false; // |211
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("INSTANCE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /212
-    private boolean eat_212(XmlElement elem, StringBuilder attr)
+    // |211
+    private boolean eat_211(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("INSTANCE", "'i'");
         pos++;
@@ -3952,18 +3952,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_CastableExpr(elem, attr)) return false; }
         else if (!eat_CastableExpr(element(elem, "CastableExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_34(elem, attr)) return false; // /34
+        if (!eat_33(elem, attr)) return false; // |33
         return true;
     }
 
-    // /34
-    private boolean eat_34(XmlElement elem, StringBuilder attr)
+    // |33
+    private boolean eat_33(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D132))
         {
         case 0:
         {
-            if (!eat_33(elem, attr)) return false; // /33
+            if (!eat_32(elem, attr)) return false; // |32
             return true;
         }
         case 1:
@@ -3975,8 +3975,8 @@ public final class XPath31Parser
         }
     }
 
-    // /33
-    private boolean eat_33(XmlElement elem, StringBuilder attr)
+    // |32
+    private boolean eat_32(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(54, 0, 1, dyn);
         if (!eat_TREAT(elem, attr)) return false; // TREAT
@@ -3993,15 +3993,15 @@ public final class XPath31Parser
     private boolean eat_TREAT(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(375, 0, 1, dyn);
-        if (!eat_221(elem, attr)) return false; // /221
+        if (!eat_220(elem, attr)) return false; // |220
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("TREAT", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /221
-    private boolean eat_221(XmlElement elem, StringBuilder attr)
+    // |220
+    private boolean eat_220(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S25, A25, peek(pos))) return fail("TREAT", "'t'");
         pos++;
@@ -4023,18 +4023,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_CastExpr(elem, attr)) return false; }
         else if (!eat_CastExpr(element(elem, "CastExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_36(elem, attr)) return false; // /36
+        if (!eat_35(elem, attr)) return false; // |35
         return true;
     }
 
-    // /36
-    private boolean eat_36(XmlElement elem, StringBuilder attr)
+    // |35
+    private boolean eat_35(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D137))
         {
         case 0:
         {
-            if (!eat_35(elem, attr)) return false; // /35
+            if (!eat_34(elem, attr)) return false; // |34
             return true;
         }
         case 1:
@@ -4046,8 +4046,8 @@ public final class XPath31Parser
         }
     }
 
-    // /35
-    private boolean eat_35(XmlElement elem, StringBuilder attr)
+    // |34
+    private boolean eat_34(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(57, 0, 1, dyn);
         if (!eat_CASTABLE(elem, attr)) return false; // CASTABLE
@@ -4066,12 +4066,12 @@ public final class XPath31Parser
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(195, 0, 1, dyn);
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
-        if (!eat_120(elem, attr)) return false; // /120
+        if (!eat_119(elem, attr)) return false; // |119
         return true;
     }
 
-    // /120
-    private boolean eat_120(XmlElement elem, StringBuilder attr)
+    // |119
+    private boolean eat_119(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D140))
         {
@@ -4105,15 +4105,15 @@ public final class XPath31Parser
     private boolean eat_CASTABLE(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(345, 0, 1, dyn);
-        if (!eat_206(elem, attr)) return false; // /206
+        if (!eat_205(elem, attr)) return false; // |205
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("CASTABLE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /206
-    private boolean eat_206(XmlElement elem, StringBuilder attr)
+    // |205
+    private boolean eat_205(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S24, A24, peek(pos))) return fail("CASTABLE", "'c'");
         pos++;
@@ -4141,18 +4141,18 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_ArrowExpr(elem, attr)) return false; }
         else if (!eat_ArrowExpr(element(elem, "ArrowExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_38(elem, attr)) return false; // /38
+        if (!eat_37(elem, attr)) return false; // |37
         return true;
     }
 
-    // /38
-    private boolean eat_38(XmlElement elem, StringBuilder attr)
+    // |37
+    private boolean eat_37(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D145))
         {
         case 0:
         {
-            if (!eat_37(elem, attr)) return false; // /37
+            if (!eat_36(elem, attr)) return false; // |36
             return true;
         }
         case 1:
@@ -4164,8 +4164,8 @@ public final class XPath31Parser
         }
     }
 
-    // /37
-    private boolean eat_37(XmlElement elem, StringBuilder attr)
+    // |36
+    private boolean eat_36(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(60, 0, 1, dyn);
         if (!eat_CAST(elem, attr)) return false; // CAST
@@ -4182,15 +4182,15 @@ public final class XPath31Parser
     private boolean eat_CAST(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(343, 0, 1, dyn);
-        if (!eat_205(elem, attr)) return false; // /205
+        if (!eat_204(elem, attr)) return false; // |204
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("CAST", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /205
-    private boolean eat_205(XmlElement elem, StringBuilder attr)
+    // |204
+    private boolean eat_204(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S24, A24, peek(pos))) return fail("CAST", "'c'");
         pos++;
@@ -4210,12 +4210,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_UnaryExpr(elem, attr)) return false; }
         else if (!eat_UnaryExpr(element(elem, "UnaryExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_40(elem, attr)) return false; // /40
+        if (!eat_39(elem, attr)) return false; // |39
         return true;
     }
 
-    // /40
-    private boolean eat_40(XmlElement elem, StringBuilder attr)
+    // |39
+    private boolean eat_39(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -4224,9 +4224,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(64, 0, 1, dyn);
-                if (!eat_39(elem, attr)) return false; // /39
+                if (!eat_38(elem, attr)) return false; // |38
                 dyn = dyn_saved; }
-                continue start; // /40
+                continue start; // |39
             }
             case 1:
             {
@@ -4238,8 +4238,8 @@ public final class XPath31Parser
         }
     }
 
-    // /39
-    private boolean eat_39(XmlElement elem, StringBuilder attr)
+    // |38
+    private boolean eat_38(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(63, 0, 1, dyn);
         if (!eat_ARROW(elem, attr)) return false; // ARROW
@@ -4260,20 +4260,20 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(150, 0, 2, dyn);
-        if (!eat_101(elem, attr)) return false; // /101
+        if (!eat_100(elem, attr)) return false; // |100
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /101
-    private boolean eat_101(XmlElement elem, StringBuilder attr)
+    // |100
+    private boolean eat_100(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D153))
         {
         case 0:
         {
-            if (!eat_98(elem, attr)) return false; // /98
+            if (!eat_97(elem, attr)) return false; // |97
             return true;
         }
         case 1:
@@ -4285,25 +4285,25 @@ public final class XPath31Parser
         }
     }
 
-    // /98
-    private boolean eat_98(XmlElement elem, StringBuilder attr)
+    // |97
+    private boolean eat_97(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_100(elem, attr)) return false; // /100
+        if (!eat_99(elem, attr)) return false; // |99
         return true;
     }
 
-    // /100
-    private boolean eat_100(XmlElement elem, StringBuilder attr)
+    // |99
+    private boolean eat_99(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(153, 0, 1, dyn);
         if (!eat_Argument(elem, attr)) return false; // Argument
         dyn = dyn_saved; }
-        if (!eat_99(elem, attr)) return false; // /99
+        if (!eat_98(elem, attr)) return false; // |98
         return true;
     }
 
-    // /99
-    private boolean eat_99(XmlElement elem, StringBuilder attr)
+    // |98
+    private boolean eat_98(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -4317,7 +4317,7 @@ public final class XPath31Parser
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(152, 0, 2, dyn);
                 if (!eat_Argument(elem, attr)) return false; // Argument
                 dyn = dyn_saved; }
-                continue start; // /99
+                continue start; // |98
             }
             case 1:
             {
@@ -4393,14 +4393,14 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(164, 0, 2, dyn);
-        if (!eat_102(elem, attr)) return false; // /102
+        if (!eat_101(elem, attr)) return false; // |101
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         return true;
     }
 
-    // /102
-    private boolean eat_102(XmlElement elem, StringBuilder attr)
+    // |101
+    private boolean eat_101(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D161))
         {
@@ -4442,14 +4442,14 @@ public final class XPath31Parser
     private boolean eat_ARROW(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(335, 0, 1, dyn);
-        if (!eat_201(elem, attr)) return false; // /201
+        if (!eat_200(elem, attr)) return false; // |200
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /201
-    private boolean eat_201(XmlElement elem, StringBuilder attr)
+    // |200
+    private boolean eat_200(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S43, A43, peek(pos))) return fail("ARROW", "'='");
         pos++;
@@ -4462,7 +4462,7 @@ public final class XPath31Parser
     private boolean eat_UnaryExpr(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(65, 0, 1, dyn);
-        if (!eat_41(elem, attr)) return false; // /41
+        if (!eat_40(elem, attr)) return false; // |40
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SimpleMapExpr(elem, attr)) return false; }
         else if (!eat_SimpleMapExpr(element(elem, "SimpleMapExpr"), null)) return false;
@@ -4476,12 +4476,12 @@ public final class XPath31Parser
         if (attr != null) { if (!eat_PathExpr(elem, attr)) return false; }
         else if (!eat_PathExpr(element(elem, "PathExpr"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_43(elem, attr)) return false; // /43
+        if (!eat_42(elem, attr)) return false; // |42
         return true;
     }
 
-    // /43
-    private boolean eat_43(XmlElement elem, StringBuilder attr)
+    // |42
+    private boolean eat_42(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -4490,9 +4490,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(69, 0, 1, dyn);
-                if (!eat_42(elem, attr)) return false; // /42
+                if (!eat_41(elem, attr)) return false; // |41
                 dyn = dyn_saved; }
-                continue start; // /43
+                continue start; // |42
             }
             case 1:
             {
@@ -4504,8 +4504,8 @@ public final class XPath31Parser
         }
     }
 
-    // /42
-    private boolean eat_42(XmlElement elem, StringBuilder attr)
+    // |41
+    private boolean eat_41(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(68, 0, 1, dyn);
         if (!eat_BANG(elem, attr)) return false; // BANG
@@ -4526,7 +4526,7 @@ public final class XPath31Parser
             if (attr != null) { if (!eat_slash(elem, attr)) return false; }
             else if (!eat_slash(element(elem, "op"), null)) return false;
             dyn = dyn_saved; }
-            if (!eat_68(elem, attr)) return false; // /68
+            if (!eat_67(elem, attr)) return false; // |67
             return true;
         }
         case 1:
@@ -4556,12 +4556,12 @@ public final class XPath31Parser
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(103, 0, 1, dyn);
         if (!eat_StepExpr(elem, attr)) return false; // StepExpr
         dyn = dyn_saved; }
-        if (!eat_71(elem, attr)) return false; // /71
+        if (!eat_70(elem, attr)) return false; // |70
         return true;
     }
 
-    // /71
-    private boolean eat_71(XmlElement elem, StringBuilder attr)
+    // |70
+    private boolean eat_70(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -4570,9 +4570,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(106, 0, 1, dyn);
-                if (!eat_69(elem, attr)) return false; // /69
+                if (!eat_68(elem, attr)) return false; // |68
                 dyn = dyn_saved; }
-                continue start; // /71
+                continue start; // |70
             }
             case 1:
             {
@@ -4584,11 +4584,11 @@ public final class XPath31Parser
         }
     }
 
-    // /69
-    private boolean eat_69(XmlElement elem, StringBuilder attr)
+    // |68
+    private boolean eat_68(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(104, 0, 1, dyn);
-        if (!eat_70(elem, attr)) return false; // /70
+        if (!eat_69(elem, attr)) return false; // |69
         dyn = dyn_saved; }
         if (!eat_StepExpr(elem, attr)) return false; // StepExpr
         return true;
@@ -4620,14 +4620,14 @@ public final class XPath31Parser
     private boolean eat_AxisStep(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(112, 0, 1, dyn);
-        if (!eat_73(elem, attr)) return false; // /73
+        if (!eat_72(elem, attr)) return false; // |72
         dyn = dyn_saved; }
-        if (!eat_74(elem, attr)) return false; // /74
+        if (!eat_73(elem, attr)) return false; // |73
         return true;
     }
 
-    // /74
-    private boolean eat_74(XmlElement elem, StringBuilder attr)
+    // |73
+    private boolean eat_73(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -4639,7 +4639,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_Predicate(elem, attr)) return false; }
                 else if (!eat_Predicate(element(elem, "Predicate"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /74
+                continue start; // |73
             }
             case 1:
             {
@@ -4683,8 +4683,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /73
-    private boolean eat_73(XmlElement elem, StringBuilder attr)
+    // |72
+    private boolean eat_72(XmlElement elem, StringBuilder attr)
     {
         switch (RT.predict(113, dyn, in, n, pos))
         {
@@ -4735,7 +4735,7 @@ public final class XPath31Parser
     private boolean eat_AbbrevForwardStep(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(126, 0, 1, dyn);
-        if (!eat_84(elem, attr)) return false; // /84
+        if (!eat_83(elem, attr)) return false; // |83
         dyn = dyn_saved; }
         if (!eat_NodeTest(elem, attr)) return false; // NodeTest
         return true;
@@ -4787,14 +4787,14 @@ public final class XPath31Parser
     private boolean eat_Wildcard(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(141, 0, 1, dyn);
-        if (!eat_92(elem, attr)) return false; // /92
+        if (!eat_91(elem, attr)) return false; // |91
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /92
-    private boolean eat_92(XmlElement elem, StringBuilder attr)
+    // |91
+    private boolean eat_91(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D186))
         {
@@ -4812,13 +4812,13 @@ public final class XPath31Parser
             if (attr != null) { if (!eat_ncname(elem, attr)) return false; }
             else if (!eat_ncname(element(elem, "prefix"), null)) return false;
             dyn = dyn_saved; }
-            if (!eat_93(elem, attr)) return false; // /93
+            if (!eat_92(elem, attr)) return false; // |92
             return true;
         }
         case 2:
         {
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(142, 2, 1, dyn);
-            if (!eat_94(elem, attr)) return false; // /94
+            if (!eat_93(elem, attr)) return false; // |93
             dyn = dyn_saved; }
             if (attr != null) { if (!eat_ncname(elem, attr)) return false; }
             else if (!eat_ncname(element(elem, "local"), null)) return false;
@@ -4843,18 +4843,18 @@ public final class XPath31Parser
     private boolean eat_braced_uri(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(261, 0, 1, dyn);
-        if (!eat_155(elem, attr)) return false; // /155
+        if (!eat_154(elem, attr)) return false; // |154
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(261, 0, 2, dyn);
-        if (!eat_156(elem, attr)) return false; // /156
+        if (!eat_155(elem, attr)) return false; // |155
         dyn = dyn_saved; }
         if (!inset(S6, A6, peek(pos))) return fail("braced_uri", "'}'");
         pos++;
         return true;
     }
 
-    // /156
-    private boolean eat_156(XmlElement elem, StringBuilder attr)
+    // |155
+    private boolean eat_155(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -4871,8 +4871,8 @@ public final class XPath31Parser
         }
     }
 
-    // /155
-    private boolean eat_155(XmlElement elem, StringBuilder attr)
+    // |154
+    private boolean eat_154(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S7, A7, peek(pos))) return fail("braced_uri", "'Q'");
         pos++;
@@ -4881,19 +4881,19 @@ public final class XPath31Parser
         return true;
     }
 
-    // /94
-    private boolean eat_94(XmlElement elem, StringBuilder attr)
-    {
-        if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
-        pos++;
-        if (!inset(S3, A3, peek(pos))) return fail("Wildcard", "':'");
-        pos++;
-        return true;
-    }
-
-    // /93
+    // |93
     private boolean eat_93(XmlElement elem, StringBuilder attr)
     {
+        if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
+        pos++;
+        if (!inset(S3, A3, peek(pos))) return fail("Wildcard", "':'");
+        pos++;
+        return true;
+    }
+
+    // |92
+    private boolean eat_92(XmlElement elem, StringBuilder attr)
+    {
         if (!inset(S3, A3, peek(pos))) return fail("Wildcard", "':'");
         pos++;
         if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
@@ -4901,8 +4901,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /84
-    private boolean eat_84(XmlElement elem, StringBuilder attr)
+    // |83
+    private boolean eat_83(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D192))
         {
@@ -4934,14 +4934,14 @@ public final class XPath31Parser
     private boolean eat_AXIS(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(327, 0, 1, dyn);
-        if (!eat_197(elem, attr)) return false; // /197
+        if (!eat_196(elem, attr)) return false; // |196
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /197
-    private boolean eat_197(XmlElement elem, StringBuilder attr)
+    // |196
+    private boolean eat_196(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S3, A3, peek(pos))) return fail("AXIS", "':'");
         pos++;
@@ -4954,56 +4954,56 @@ public final class XPath31Parser
     private boolean eat_ForwardAxis(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(116, 0, 1, dyn);
-        if (!eat_75(elem, attr)) return false; // /75
+        if (!eat_74(elem, attr)) return false; // |74
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ForwardAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /75
-    private boolean eat_75(XmlElement elem, StringBuilder attr)
+    // |74
+    private boolean eat_74(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D197))
         {
         case 0:
         {
-            if (!eat_76(elem, attr)) return false; // /76
+            if (!eat_75(elem, attr)) return false; // |75
             return true;
         }
         case 1:
         {
-            if (!eat_77(elem, attr)) return false; // /77
+            if (!eat_76(elem, attr)) return false; // |76
             return true;
         }
         case 2:
         {
-            if (!eat_78(elem, attr)) return false; // /78
+            if (!eat_77(elem, attr)) return false; // |77
             return true;
         }
         case 3:
         {
-            if (!eat_79(elem, attr)) return false; // /79
+            if (!eat_78(elem, attr)) return false; // |78
             return true;
         }
         case 4:
         {
-            if (!eat_80(elem, attr)) return false; // /80
+            if (!eat_79(elem, attr)) return false; // |79
             return true;
         }
         case 5:
         {
-            if (!eat_81(elem, attr)) return false; // /81
+            if (!eat_80(elem, attr)) return false; // |80
             return true;
         }
         case 6:
         {
-            if (!eat_82(elem, attr)) return false; // /82
+            if (!eat_81(elem, attr)) return false; // |81
             return true;
         }
         case 7:
         {
-            if (!eat_83(elem, attr)) return false; // /83
+            if (!eat_82(elem, attr)) return false; // |82
             return true;
         }
         default:
@@ -5011,8 +5011,8 @@ public final class XPath31Parser
         }
     }
 
-    // /83
-    private boolean eat_83(XmlElement elem, StringBuilder attr)
+    // |82
+    private boolean eat_82(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S23, A23, peek(pos))) return fail("ForwardAxis", "'n'");
         chr(elem, attr, in[pos]);
@@ -5044,8 +5044,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /82
-    private boolean eat_82(XmlElement elem, StringBuilder attr)
+    // |81
+    private boolean eat_81(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
@@ -5077,8 +5077,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /81
-    private boolean eat_81(XmlElement elem, StringBuilder attr)
+    // |80
+    private boolean eat_80(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
@@ -5134,8 +5134,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /80
-    private boolean eat_80(XmlElement elem, StringBuilder attr)
+    // |79
+    private boolean eat_79(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S29, A29, peek(pos))) return fail("ForwardAxis", "'d'");
         chr(elem, attr, in[pos]);
@@ -5194,8 +5194,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /79
-    private boolean eat_79(XmlElement elem, StringBuilder attr)
+    // |78
+    private boolean eat_78(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S20, A20, peek(pos))) return fail("ForwardAxis", "'s'");
         chr(elem, attr, in[pos]);
@@ -5212,8 +5212,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /78
-    private boolean eat_78(XmlElement elem, StringBuilder attr)
+    // |77
+    private boolean eat_77(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("ForwardAxis", "'a'");
         chr(elem, attr, in[pos]);
@@ -5245,8 +5245,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /77
-    private boolean eat_77(XmlElement elem, StringBuilder attr)
+    // |76
+    private boolean eat_76(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S29, A29, peek(pos))) return fail("ForwardAxis", "'d'");
         chr(elem, attr, in[pos]);
@@ -5281,8 +5281,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /76
-    private boolean eat_76(XmlElement elem, StringBuilder attr)
+    // |75
+    private boolean eat_75(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S24, A24, peek(pos))) return fail("ForwardAxis", "'c'");
         chr(elem, attr, in[pos]);
@@ -5334,14 +5334,14 @@ public final class XPath31Parser
     private boolean eat_AbbrevReverseStep(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(137, 0, 1, dyn);
-        if (!eat_91(elem, attr)) return false; // /91
+        if (!eat_90(elem, attr)) return false; // |90
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /91
-    private boolean eat_91(XmlElement elem, StringBuilder attr)
+    // |90
+    private boolean eat_90(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S49, A49, peek(pos))) return fail("AbbrevReverseStep", "'.'");
         pos++;
@@ -5354,41 +5354,41 @@ public final class XPath31Parser
     private boolean eat_ReverseAxis(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(130, 0, 1, dyn);
-        if (!eat_85(elem, attr)) return false; // /85
+        if (!eat_84(elem, attr)) return false; // |84
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ReverseAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /85
-    private boolean eat_85(XmlElement elem, StringBuilder attr)
+    // |84
+    private boolean eat_84(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D210))
         {
         case 0:
         {
-            if (!eat_86(elem, attr)) return false; // /86
+            if (!eat_85(elem, attr)) return false; // |85
             return true;
         }
         case 1:
         {
-            if (!eat_87(elem, attr)) return false; // /87
+            if (!eat_86(elem, attr)) return false; // |86
             return true;
         }
         case 2:
         {
-            if (!eat_88(elem, attr)) return false; // /88
+            if (!eat_87(elem, attr)) return false; // |87
             return true;
         }
         case 3:
         {
-            if (!eat_89(elem, attr)) return false; // /89
+            if (!eat_88(elem, attr)) return false; // |88
             return true;
         }
         case 4:
         {
-            if (!eat_90(elem, attr)) return false; // /90
+            if (!eat_89(elem, attr)) return false; // |89
             return true;
         }
         default:
@@ -5396,8 +5396,8 @@ public final class XPath31Parser
         }
     }
 
-    // /90
-    private boolean eat_90(XmlElement elem, StringBuilder attr)
+    // |89
+    private boolean eat_89(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("ReverseAxis", "'a'");
         chr(elem, attr, in[pos]);
@@ -5450,8 +5450,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /89
-    private boolean eat_89(XmlElement elem, StringBuilder attr)
+    // |88
+    private boolean eat_88(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
@@ -5483,8 +5483,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /88
-    private boolean eat_88(XmlElement elem, StringBuilder attr)
+    // |87
+    private boolean eat_87(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
@@ -5540,8 +5540,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /87
-    private boolean eat_87(XmlElement elem, StringBuilder attr)
+    // |86
+    private boolean eat_86(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("ReverseAxis", "'a'");
         chr(elem, attr, in[pos]);
@@ -5570,8 +5570,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /86
-    private boolean eat_86(XmlElement elem, StringBuilder attr)
+    // |85
+    private boolean eat_85(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
@@ -5600,12 +5600,12 @@ public final class XPath31Parser
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(147, 0, 1, dyn);
         if (!eat_PrimaryExpr(elem, attr)) return false; // PrimaryExpr
         dyn = dyn_saved; }
-        if (!eat_97(elem, attr)) return false; // /97
+        if (!eat_96(elem, attr)) return false; // |96
         return true;
     }
 
-    // /97
-    private boolean eat_97(XmlElement elem, StringBuilder attr)
+    // |96
+    private boolean eat_96(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -5614,9 +5614,9 @@ public final class XPath31Parser
             case 0:
             {
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(149, 0, 1, dyn);
-                if (!eat_96(elem, attr)) return false; // /96
+                if (!eat_95(elem, attr)) return false; // |95
                 dyn = dyn_saved; }
-                continue start; // /97
+                continue start; // |96
             }
             case 1:
             {
@@ -5628,8 +5628,8 @@ public final class XPath31Parser
         }
     }
 
-    // /96
-    private boolean eat_96(XmlElement elem, StringBuilder attr)
+    // |95
+    private boolean eat_95(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D218))
         {
@@ -5721,22 +5721,22 @@ public final class XPath31Parser
     // digits
     private boolean eat_digits(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_184(elem, attr)) return false; // /184
+        if (!eat_183(elem, attr)) return false; // |183
         return true;
     }
 
-    // /184
-    private boolean eat_184(XmlElement elem, StringBuilder attr)
+    // |183
+    private boolean eat_183(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S51, A51, peek(pos))) return fail("digits", "'0'-'9'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!eat_183(elem, attr)) return false; // /183
+        if (!eat_182(elem, attr)) return false; // |182
         return true;
     }
 
-    // /183
-    private boolean eat_183(XmlElement elem, StringBuilder attr)
+    // |182
+    private boolean eat_182(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -5870,7 +5870,7 @@ public final class XPath31Parser
         if (!eat_LBRACE(elem, attr)) return false; // LBRACE
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(192, 0, 3, dyn);
-        if (!eat_119(elem, attr)) return false; // /119
+        if (!eat_118(elem, attr)) return false; // |118
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
         return true;
@@ -5885,8 +5885,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /119
-    private boolean eat_119(XmlElement elem, StringBuilder attr)
+    // |118
+    private boolean eat_118(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D229))
         {
@@ -5921,20 +5921,20 @@ public final class XPath31Parser
         if (!eat_LBRACKET(elem, attr)) return false; // LBRACKET
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(187, 0, 2, dyn);
-        if (!eat_118(elem, attr)) return false; // /118
+        if (!eat_117(elem, attr)) return false; // |117
         dyn = dyn_saved; }
         if (!eat_RBRACKET(elem, attr)) return false; // RBRACKET
         return true;
     }
 
-    // /118
-    private boolean eat_118(XmlElement elem, StringBuilder attr)
+    // |117
+    private boolean eat_117(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D232))
         {
         case 0:
         {
-            if (!eat_115(elem, attr)) return false; // /115
+            if (!eat_114(elem, attr)) return false; // |114
             return true;
         }
         case 1:
@@ -5946,25 +5946,25 @@ public final class XPath31Parser
         }
     }
 
-    // /115
-    private boolean eat_115(XmlElement elem, StringBuilder attr)
+    // |114
+    private boolean eat_114(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_117(elem, attr)) return false; // /117
+        if (!eat_116(elem, attr)) return false; // |116
         return true;
     }
 
-    // /117
-    private boolean eat_117(XmlElement elem, StringBuilder attr)
+    // |116
+    private boolean eat_116(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(190, 0, 1, dyn);
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
         dyn = dyn_saved; }
-        if (!eat_116(elem, attr)) return false; // /116
+        if (!eat_115(elem, attr)) return false; // |115
         return true;
     }
 
-    // /116
-    private boolean eat_116(XmlElement elem, StringBuilder attr)
+    // |115
+    private boolean eat_115(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -5978,7 +5978,7 @@ public final class XPath31Parser
                 { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(189, 0, 2, dyn);
                 if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
                 dyn = dyn_saved; }
-                continue start; // /116
+                continue start; // |115
             }
             case 1:
             {
@@ -6000,20 +6000,20 @@ public final class XPath31Parser
         if (!eat_LBRACE(elem, attr)) return false; // LBRACE
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(181, 0, 3, dyn);
-        if (!eat_114(elem, attr)) return false; // /114
+        if (!eat_113(elem, attr)) return false; // |113
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
         return true;
     }
 
-    // /114
-    private boolean eat_114(XmlElement elem, StringBuilder attr)
+    // |113
+    private boolean eat_113(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D237))
         {
         case 0:
         {
-            if (!eat_111(elem, attr)) return false; // /111
+            if (!eat_110(elem, attr)) return false; // |110
             return true;
         }
         case 1:
@@ -6025,26 +6025,26 @@ public final class XPath31Parser
         }
     }
 
-    // /111
-    private boolean eat_111(XmlElement elem, StringBuilder attr)
+    // |110
+    private boolean eat_110(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_113(elem, attr)) return false; // /113
+        if (!eat_112(elem, attr)) return false; // |112
         return true;
     }
 
-    // /113
-    private boolean eat_113(XmlElement elem, StringBuilder attr)
+    // |112
+    private boolean eat_112(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(184, 0, 1, dyn);
         if (attr != null) { if (!eat_MapConstructorEntry(elem, attr)) return false; }
         else if (!eat_MapConstructorEntry(element(elem, "MapConstructorEntry"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_112(elem, attr)) return false; // /112
+        if (!eat_111(elem, attr)) return false; // |111
         return true;
     }
 
-    // /112
-    private boolean eat_112(XmlElement elem, StringBuilder attr)
+    // |111
+    private boolean eat_111(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -6059,7 +6059,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_MapConstructorEntry(elem, attr)) return false; }
                 else if (!eat_MapConstructorEntry(element(elem, "MapConstructorEntry"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /112
+                continue start; // |111
             }
             case 1:
             {
@@ -6104,13 +6104,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(169, 0, 3, dyn);
-        if (!eat_106(elem, attr)) return false; // /106
+        if (!eat_105(elem, attr)) return false; // |105
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(169, 0, 4, dyn);
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(169, 0, 5, dyn);
-        if (!eat_108(elem, attr)) return false; // /108
+        if (!eat_107(elem, attr)) return false; // |107
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_FunctionBody(elem, attr)) return false; }
         else if (!eat_FunctionBody(element(elem, "FunctionBody"), null)) return false;
@@ -6124,14 +6124,14 @@ public final class XPath31Parser
         if (!eat_LBRACE(elem, attr)) return false; // LBRACE
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(179, 0, 2, dyn);
-        if (!eat_110(elem, attr)) return false; // /110
+        if (!eat_109(elem, attr)) return false; // |109
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
         return true;
     }
 
-    // /110
-    private boolean eat_110(XmlElement elem, StringBuilder attr)
+    // |109
+    private boolean eat_109(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D245))
         {
@@ -6150,14 +6150,14 @@ public final class XPath31Parser
         }
     }
 
-    // /108
-    private boolean eat_108(XmlElement elem, StringBuilder attr)
+    // |107
+    private boolean eat_107(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D246))
         {
         case 0:
         {
-            if (!eat_107(elem, attr)) return false; // /107
+            if (!eat_106(elem, attr)) return false; // |106
             return true;
         }
         case 1:
@@ -6169,8 +6169,8 @@ public final class XPath31Parser
         }
     }
 
-    // /107
-    private boolean eat_107(XmlElement elem, StringBuilder attr)
+    // |106
+    private boolean eat_106(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(174, 0, 1, dyn);
         if (!eat_AS(elem, attr)) return false; // AS
@@ -6180,14 +6180,14 @@ public final class XPath31Parser
         return true;
     }
 
-    // /106
-    private boolean eat_106(XmlElement elem, StringBuilder attr)
+    // |105
+    private boolean eat_105(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D248))
         {
         case 0:
         {
-            if (!eat_103(elem, attr)) return false; // /103
+            if (!eat_102(elem, attr)) return false; // |102
             return true;
         }
         case 1:
@@ -6199,26 +6199,26 @@ public final class XPath31Parser
         }
     }
 
-    // /103
-    private boolean eat_103(XmlElement elem, StringBuilder attr)
+    // |102
+    private boolean eat_102(XmlElement elem, StringBuilder attr)
     {
-        if (!eat_105(elem, attr)) return false; // /105
+        if (!eat_104(elem, attr)) return false; // |104
         return true;
     }
 
-    // /105
-    private boolean eat_105(XmlElement elem, StringBuilder attr)
+    // |104
+    private boolean eat_104(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(172, 0, 1, dyn);
         if (attr != null) { if (!eat_Param(elem, attr)) return false; }
         else if (!eat_Param(element(elem, "Param"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_104(elem, attr)) return false; // /104
+        if (!eat_103(elem, attr)) return false; // |103
         return true;
     }
 
-    // /104
-    private boolean eat_104(XmlElement elem, StringBuilder attr)
+    // |103
+    private boolean eat_103(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -6233,7 +6233,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_Param(elem, attr)) return false; }
                 else if (!eat_Param(element(elem, "Param"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /104
+                continue start; // |103
             }
             case 1:
             {
@@ -6254,12 +6254,12 @@ public final class XPath31Parser
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(176, 0, 2, dyn);
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
-        if (!eat_109(elem, attr)) return false; // /109
+        if (!eat_108(elem, attr)) return false; // |108
         return true;
     }
 
-    // /109
-    private boolean eat_109(XmlElement elem, StringBuilder attr)
+    // |108
+    private boolean eat_108(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D253))
         {
@@ -6366,13 +6366,13 @@ public final class XPath31Parser
     private boolean eat_DoubleLiteral(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(292, 0, 1, dyn);
-        if (!eat_178(elem, attr)) return false; // /178
+        if (!eat_177(elem, attr)) return false; // |177
         dyn = dyn_saved; }
         if (!inset(S57, A57, peek(pos))) return fail("DoubleLiteral", "'E', 'e'");
         chr(elem, attr, in[pos]);
         pos++;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(292, 0, 3, dyn);
-        if (!eat_182(elem, attr)) return false; // /182
+        if (!eat_181(elem, attr)) return false; // |181
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(292, 0, 4, dyn);
         if (!eat_digits(elem, attr)) return false; // digits
@@ -6383,8 +6383,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /182
-    private boolean eat_182(XmlElement elem, StringBuilder attr)
+    // |181
+    private boolean eat_181(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D259))
         {
@@ -6404,8 +6404,8 @@ public final class XPath31Parser
         }
     }
 
-    // /178
-    private boolean eat_178(XmlElement elem, StringBuilder attr)
+    // |177
+    private boolean eat_177(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D260))
         {
@@ -6422,7 +6422,7 @@ public final class XPath31Parser
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(293, 1, 1, dyn);
             if (!eat_digits(elem, attr)) return false; // digits
             dyn = dyn_saved; }
-            if (!eat_181(elem, attr)) return false; // /181
+            if (!eat_180(elem, attr)) return false; // |180
             return true;
         }
         default:
@@ -6430,14 +6430,14 @@ public final class XPath31Parser
         }
     }
 
-    // /181
-    private boolean eat_181(XmlElement elem, StringBuilder attr)
+    // |180
+    private boolean eat_180(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D261))
         {
         case 0:
         {
-            if (!eat_179(elem, attr)) return false; // /179
+            if (!eat_178(elem, attr)) return false; // |178
             return true;
         }
         case 1:
@@ -6449,18 +6449,18 @@ public final class XPath31Parser
         }
     }
 
-    // /179
-    private boolean eat_179(XmlElement elem, StringBuilder attr)
+    // |178
+    private boolean eat_178(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S49, A49, peek(pos))) return fail("DoubleLiteral", "'.'");
         chr(elem, attr, in[pos]);
         pos++;
-        if (!eat_180(elem, attr)) return false; // /180
+        if (!eat_179(elem, attr)) return false; // |179
         return true;
     }
 
-    // /180
-    private boolean eat_180(XmlElement elem, StringBuilder attr)
+    // |179
+    private boolean eat_179(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -6481,7 +6481,7 @@ public final class XPath31Parser
     private boolean eat_DecimalLiteral(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(289, 0, 1, dyn);
-        if (!eat_176(elem, attr)) return false; // /176
+        if (!eat_175(elem, attr)) return false; // |175
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S50, A50, in[pos + 0])) return fail("DecimalLiteral", "not '.', '0'-'9', 'E', 'e'");
         if (pos + 1 <= n && inset(S11, A11, in[pos + 0])) return fail("DecimalLiteral", "not 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
@@ -6489,8 +6489,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /176
-    private boolean eat_176(XmlElement elem, StringBuilder attr)
+    // |175
+    private boolean eat_175(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D265))
         {
@@ -6510,7 +6510,7 @@ public final class XPath31Parser
             if (!inset(S49, A49, peek(pos))) return fail("DecimalLiteral", "'.'");
             chr(elem, attr, in[pos]);
             pos++;
-            if (!eat_177(elem, attr)) return false; // /177
+            if (!eat_176(elem, attr)) return false; // |176
             return true;
         }
         default:
@@ -6518,8 +6518,8 @@ public final class XPath31Parser
         }
     }
 
-    // /177
-    private boolean eat_177(XmlElement elem, StringBuilder attr)
+    // |176
+    private boolean eat_176(XmlElement elem, StringBuilder attr)
     {
         // Greedy loop over a character table.
         for (;;)
@@ -6536,8 +6536,8 @@ public final class XPath31Parser
         }
     }
 
-    // /70
-    private boolean eat_70(XmlElement elem, StringBuilder attr)
+    // |69
+    private boolean eat_69(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D267))
         {
@@ -6562,14 +6562,14 @@ public final class XPath31Parser
     private boolean eat_dslash(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(108, 0, 1, dyn);
-        if (!eat_72(elem, attr)) return false; // /72
+        if (!eat_71(elem, attr)) return false; // |71
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /72
-    private boolean eat_72(XmlElement elem, StringBuilder attr)
+    // |71
+    private boolean eat_71(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S59, A59, peek(pos))) return fail("dslash", "'/'");
         chr(elem, attr, in[pos]);
@@ -6591,8 +6591,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /68
-    private boolean eat_68(XmlElement elem, StringBuilder attr)
+    // |67
+    private boolean eat_67(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D271))
         {
@@ -6622,8 +6622,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /41
-    private boolean eat_41(XmlElement elem, StringBuilder attr)
+    // |40
+    private boolean eat_40(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -6635,7 +6635,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_sign_op(elem, attr)) return false; }
                 else if (!eat_sign_op(element(elem, "op"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /41
+                continue start; // |40
             }
             case 1:
             {
@@ -6651,14 +6651,14 @@ public final class XPath31Parser
     private boolean eat_sign_op(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(81, 0, 1, dyn);
-        if (!eat_52(elem, attr)) return false; // /52
+        if (!eat_51(elem, attr)) return false; // |51
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /52
-    private boolean eat_52(XmlElement elem, StringBuilder attr)
+    // |51
+    private boolean eat_51(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D275))
         {
@@ -6685,26 +6685,26 @@ public final class XPath31Parser
     private boolean eat_intersect_op(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(77, 0, 1, dyn);
-        if (!eat_49(elem, attr)) return false; // /49
+        if (!eat_48(elem, attr)) return false; // |48
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("intersect_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /49
-    private boolean eat_49(XmlElement elem, StringBuilder attr)
+    // |48
+    private boolean eat_48(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D277))
         {
         case 0:
         {
-            if (!eat_50(elem, attr)) return false; // /50
+            if (!eat_49(elem, attr)) return false; // |49
             return true;
         }
         case 1:
         {
-            if (!eat_51(elem, attr)) return false; // /51
+            if (!eat_50(elem, attr)) return false; // |50
             return true;
         }
         default:
@@ -6712,8 +6712,8 @@ public final class XPath31Parser
         }
     }
 
-    // /51
-    private boolean eat_51(XmlElement elem, StringBuilder attr)
+    // |50
+    private boolean eat_50(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("intersect_op", "'e'");
         chr(elem, attr, in[pos]);
@@ -6736,8 +6736,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /50
-    private boolean eat_50(XmlElement elem, StringBuilder attr)
+    // |49
+    private boolean eat_49(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("intersect_op", "'i'");
         chr(elem, attr, in[pos]);
@@ -6773,14 +6773,14 @@ public final class XPath31Parser
     private boolean eat_UNION(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(331, 0, 1, dyn);
-        if (!eat_199(elem, attr)) return false; // /199
+        if (!eat_198(elem, attr)) return false; // |198
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /199
-    private boolean eat_199(XmlElement elem, StringBuilder attr)
+    // |198
+    private boolean eat_198(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D281))
         {
@@ -6794,7 +6794,7 @@ public final class XPath31Parser
         case 1:
         {
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(332, 1, 1, dyn);
-            if (!eat_200(elem, attr)) return false; // /200
+            if (!eat_199(elem, attr)) return false; // |199
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("UNION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
             return true;
@@ -6804,8 +6804,8 @@ public final class XPath31Parser
         }
     }
 
-    // /200
-    private boolean eat_200(XmlElement elem, StringBuilder attr)
+    // |199
+    private boolean eat_199(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S22, A22, peek(pos))) return fail("UNION", "'u'");
         pos++;
@@ -6836,7 +6836,7 @@ public final class XPath31Parser
         case 1:
         {
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(72, 1, 1, dyn);
-            if (!eat_45(elem, attr)) return false; // /45
+            if (!eat_44(elem, attr)) return false; // |44
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("multiplicative_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
             if (!eat_ws(elem, attr)) return false; // ws
@@ -6847,24 +6847,24 @@ public final class XPath31Parser
         }
     }
 
-    // /45
-    private boolean eat_45(XmlElement elem, StringBuilder attr)
+    // |44
+    private boolean eat_44(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D284))
         {
         case 0:
         {
-            if (!eat_46(elem, attr)) return false; // /46
+            if (!eat_45(elem, attr)) return false; // |45
             return true;
         }
         case 1:
         {
-            if (!eat_47(elem, attr)) return false; // /47
+            if (!eat_46(elem, attr)) return false; // |46
             return true;
         }
         case 2:
         {
-            if (!eat_48(elem, attr)) return false; // /48
+            if (!eat_47(elem, attr)) return false; // |47
             return true;
         }
         default:
@@ -6872,8 +6872,8 @@ public final class XPath31Parser
         }
     }
 
-    // /48
-    private boolean eat_48(XmlElement elem, StringBuilder attr)
+    // |47
+    private boolean eat_47(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S18, A18, peek(pos))) return fail("multiplicative_op", "'m'");
         chr(elem, attr, in[pos]);
@@ -6887,8 +6887,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /47
-    private boolean eat_47(XmlElement elem, StringBuilder attr)
+    // |46
+    private boolean eat_46(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("multiplicative_op", "'i'");
         chr(elem, attr, in[pos]);
@@ -6905,8 +6905,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /46
-    private boolean eat_46(XmlElement elem, StringBuilder attr)
+    // |45
+    private boolean eat_45(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S29, A29, peek(pos))) return fail("multiplicative_op", "'d'");
         chr(elem, attr, in[pos]);
@@ -6924,14 +6924,14 @@ public final class XPath31Parser
     private boolean eat_additive_op(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(70, 0, 1, dyn);
-        if (!eat_44(elem, attr)) return false; // /44
+        if (!eat_43(elem, attr)) return false; // |43
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /44
-    private boolean eat_44(XmlElement elem, StringBuilder attr)
+    // |43
+    private boolean eat_43(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D289))
         {
@@ -6958,15 +6958,15 @@ public final class XPath31Parser
     private boolean eat_TO(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(373, 0, 1, dyn);
-        if (!eat_220(elem, attr)) return false; // /220
+        if (!eat_219(elem, attr)) return false; // |219
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("TO", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /220
-    private boolean eat_220(XmlElement elem, StringBuilder attr)
+    // |219
+    private boolean eat_219(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S25, A25, peek(pos))) return fail("TO", "'t'");
         pos++;
@@ -6979,14 +6979,14 @@ public final class XPath31Parser
     private boolean eat_CONCAT(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(329, 0, 1, dyn);
-        if (!eat_198(elem, attr)) return false; // /198
+        if (!eat_197(elem, attr)) return false; // |197
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /198
-    private boolean eat_198(XmlElement elem, StringBuilder attr)
+    // |197
+    private boolean eat_197(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S63, A63, peek(pos))) return fail("CONCAT", "'|'");
         pos++;
@@ -6995,8 +6995,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /17
-    private boolean eat_17(XmlElement elem, StringBuilder attr)
+    // |16
+    private boolean eat_16(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D294))
         {
@@ -7027,33 +7027,33 @@ public final class XPath31Parser
     private boolean eat_NodeComp(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(96, 0, 1, dyn);
-        if (!eat_64(elem, attr)) return false; // /64
+        if (!eat_63(elem, attr)) return false; // |63
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /64
-    private boolean eat_64(XmlElement elem, StringBuilder attr)
+    // |63
+    private boolean eat_63(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D296))
         {
         case 0:
         {
             { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(97, 0, 1, dyn);
-            if (!eat_65(elem, attr)) return false; // /65
+            if (!eat_64(elem, attr)) return false; // |64
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("NodeComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
             return true;
         }
         case 1:
         {
-            if (!eat_66(elem, attr)) return false; // /66
+            if (!eat_65(elem, attr)) return false; // |65
             return true;
         }
         case 2:
         {
-            if (!eat_67(elem, attr)) return false; // /67
+            if (!eat_66(elem, attr)) return false; // |66
             return true;
         }
         default:
@@ -7061,21 +7061,21 @@ public final class XPath31Parser
         }
     }
 
-    // /67
-    private boolean eat_67(XmlElement elem, StringBuilder attr)
-    {
-        if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
-        chr(elem, attr, in[pos]);
-        pos++;
-        if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
-        chr(elem, attr, in[pos]);
-        pos++;
-        return true;
-    }
-
-    // /66
+    // |66
     private boolean eat_66(XmlElement elem, StringBuilder attr)
     {
+        if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
+        chr(elem, attr, in[pos]);
+        pos++;
+        if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
+        chr(elem, attr, in[pos]);
+        pos++;
+        return true;
+    }
+
+    // |65
+    private boolean eat_65(XmlElement elem, StringBuilder attr)
+    {
         if (!inset(S65, A65, peek(pos))) return fail("NodeComp", "'<'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -7085,8 +7085,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /65
-    private boolean eat_65(XmlElement elem, StringBuilder attr)
+    // |64
+    private boolean eat_64(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("NodeComp", "'i'");
         chr(elem, attr, in[pos]);
@@ -7101,14 +7101,14 @@ public final class XPath31Parser
     private boolean eat_GeneralComp(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(83, 0, 1, dyn);
-        if (!eat_53(elem, attr)) return false; // /53
+        if (!eat_52(elem, attr)) return false; // |52
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /53
-    private boolean eat_53(XmlElement elem, StringBuilder attr)
+    // |52
+    private boolean eat_52(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D301))
         {
@@ -7122,7 +7122,7 @@ public final class XPath31Parser
         }
         case 1:
         {
-            if (!eat_54(elem, attr)) return false; // /54
+            if (!eat_53(elem, attr)) return false; // |53
             return true;
         }
         case 2:
@@ -7135,7 +7135,7 @@ public final class XPath31Parser
         }
         case 3:
         {
-            if (!eat_55(elem, attr)) return false; // /55
+            if (!eat_54(elem, attr)) return false; // |54
             return true;
         }
         case 4:
@@ -7148,7 +7148,7 @@ public final class XPath31Parser
         }
         case 5:
         {
-            if (!eat_56(elem, attr)) return false; // /56
+            if (!eat_55(elem, attr)) return false; // |55
             return true;
         }
         default:
@@ -7156,8 +7156,8 @@ public final class XPath31Parser
         }
     }
 
-    // /56
-    private boolean eat_56(XmlElement elem, StringBuilder attr)
+    // |55
+    private boolean eat_55(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S44, A44, peek(pos))) return fail("GeneralComp", "'>'");
         chr(elem, attr, in[pos]);
@@ -7168,8 +7168,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /55
-    private boolean eat_55(XmlElement elem, StringBuilder attr)
+    // |54
+    private boolean eat_54(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S65, A65, peek(pos))) return fail("GeneralComp", "'<'");
         chr(elem, attr, in[pos]);
@@ -7180,8 +7180,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /54
-    private boolean eat_54(XmlElement elem, StringBuilder attr)
+    // |53
+    private boolean eat_53(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S61, A61, peek(pos))) return fail("GeneralComp", "'!'");
         chr(elem, attr, in[pos]);
@@ -7196,46 +7196,46 @@ public final class XPath31Parser
     private boolean eat_ValueComp(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(88, 0, 1, dyn);
-        if (!eat_57(elem, attr)) return false; // /57
+        if (!eat_56(elem, attr)) return false; // |56
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ValueComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /57
-    private boolean eat_57(XmlElement elem, StringBuilder attr)
+    // |56
+    private boolean eat_56(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D306))
         {
         case 0:
         {
-            if (!eat_58(elem, attr)) return false; // /58
+            if (!eat_57(elem, attr)) return false; // |57
             return true;
         }
         case 1:
         {
-            if (!eat_59(elem, attr)) return false; // /59
+            if (!eat_58(elem, attr)) return false; // |58
             return true;
         }
         case 2:
         {
-            if (!eat_60(elem, attr)) return false; // /60
+            if (!eat_59(elem, attr)) return false; // |59
             return true;
         }
         case 3:
         {
-            if (!eat_61(elem, attr)) return false; // /61
+            if (!eat_60(elem, attr)) return false; // |60
             return true;
         }
         case 4:
         {
-            if (!eat_62(elem, attr)) return false; // /62
+            if (!eat_61(elem, attr)) return false; // |61
             return true;
         }
         case 5:
         {
-            if (!eat_63(elem, attr)) return false; // /63
+            if (!eat_62(elem, attr)) return false; // |62
             return true;
         }
         default:
@@ -7243,32 +7243,32 @@ public final class XPath31Parser
         }
     }
 
-    // /63
-    private boolean eat_63(XmlElement elem, StringBuilder attr)
-    {
-        if (!inset(S36, A36, peek(pos))) return fail("ValueComp", "'g'");
-        chr(elem, attr, in[pos]);
-        pos++;
-        if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
-        chr(elem, attr, in[pos]);
-        pos++;
-        return true;
-    }
-
-    // /62
+    // |62
     private boolean eat_62(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S36, A36, peek(pos))) return fail("ValueComp", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
+        if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
+        chr(elem, attr, in[pos]);
+        pos++;
+        return true;
+    }
+
+    // |61
+    private boolean eat_61(XmlElement elem, StringBuilder attr)
+    {
+        if (!inset(S36, A36, peek(pos))) return fail("ValueComp", "'g'");
+        chr(elem, attr, in[pos]);
+        pos++;
         if (!inset(S25, A25, peek(pos))) return fail("ValueComp", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
         return true;
     }
 
-    // /61
-    private boolean eat_61(XmlElement elem, StringBuilder attr)
+    // |60
+    private boolean eat_60(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S39, A39, peek(pos))) return fail("ValueComp", "'l'");
         chr(elem, attr, in[pos]);
@@ -7279,8 +7279,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /60
-    private boolean eat_60(XmlElement elem, StringBuilder attr)
+    // |59
+    private boolean eat_59(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S39, A39, peek(pos))) return fail("ValueComp", "'l'");
         chr(elem, attr, in[pos]);
@@ -7291,8 +7291,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /59
-    private boolean eat_59(XmlElement elem, StringBuilder attr)
+    // |58
+    private boolean eat_58(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S23, A23, peek(pos))) return fail("ValueComp", "'n'");
         chr(elem, attr, in[pos]);
@@ -7303,8 +7303,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /58
-    private boolean eat_58(XmlElement elem, StringBuilder attr)
+    // |57
+    private boolean eat_57(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
         chr(elem, attr, in[pos]);
@@ -7319,15 +7319,15 @@ public final class XPath31Parser
     private boolean eat_AND(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(337, 0, 1, dyn);
-        if (!eat_202(elem, attr)) return false; // /202
+        if (!eat_201(elem, attr)) return false; // |201
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("AND", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /202
-    private boolean eat_202(XmlElement elem, StringBuilder attr)
+    // |201
+    private boolean eat_201(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S14, A14, peek(pos))) return fail("AND", "'a'");
         pos++;
@@ -7342,15 +7342,15 @@ public final class XPath31Parser
     private boolean eat_OR(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(365, 0, 1, dyn);
-        if (!eat_216(elem, attr)) return false; // /216
+        if (!eat_215(elem, attr)) return false; // |215
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("OR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /216
-    private boolean eat_216(XmlElement elem, StringBuilder attr)
+    // |215
+    private boolean eat_215(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S27, A27, peek(pos))) return fail("OR", "'o'");
         pos++;
@@ -7392,15 +7392,15 @@ public final class XPath31Parser
     private boolean eat_ELSE(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(347, 0, 1, dyn);
-        if (!eat_207(elem, attr)) return false; // /207
+        if (!eat_206(elem, attr)) return false; // |206
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ELSE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /207
-    private boolean eat_207(XmlElement elem, StringBuilder attr)
+    // |206
+    private boolean eat_206(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("ELSE", "'e'");
         pos++;
@@ -7417,15 +7417,15 @@ public final class XPath31Parser
     private boolean eat_THEN(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(371, 0, 1, dyn);
-        if (!eat_219(elem, attr)) return false; // /219
+        if (!eat_218(elem, attr)) return false; // |218
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("THEN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /219
-    private boolean eat_219(XmlElement elem, StringBuilder attr)
+    // |218
+    private boolean eat_218(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S25, A25, peek(pos))) return fail("THEN", "'t'");
         pos++;
@@ -7442,15 +7442,15 @@ public final class XPath31Parser
     private boolean eat_IF(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(353, 0, 1, dyn);
-        if (!eat_210(elem, attr)) return false; // /210
+        if (!eat_209(elem, attr)) return false; // |209
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("IF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /210
-    private boolean eat_210(XmlElement elem, StringBuilder attr)
+    // |209
+    private boolean eat_209(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("IF", "'i'");
         pos++;
@@ -7467,7 +7467,7 @@ public final class XPath31Parser
         else if (!eat_Quantifier(element(elem, "Quantifier"), null)) return false;
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(13, 0, 2, dyn);
-        if (!eat_8(elem, attr)) return false; // /8
+        if (!eat_7(elem, attr)) return false; // |7
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(13, 0, 3, dyn);
         if (!eat_SATISFIES(elem, attr)) return false; // SATISFIES
@@ -7480,15 +7480,15 @@ public final class XPath31Parser
     private boolean eat_SATISFIES(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(369, 0, 1, dyn);
-        if (!eat_218(elem, attr)) return false; // /218
+        if (!eat_217(elem, attr)) return false; // |217
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("SATISFIES", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /218
-    private boolean eat_218(XmlElement elem, StringBuilder attr)
+    // |217
+    private boolean eat_217(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S20, A20, peek(pos))) return fail("SATISFIES", "'s'");
         pos++;
@@ -7511,19 +7511,19 @@ public final class XPath31Parser
         return true;
     }
 
-    // /8
-    private boolean eat_8(XmlElement elem, StringBuilder attr)
+    // |7
+    private boolean eat_7(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(15, 0, 1, dyn);
         if (attr != null) { if (!eat_QuantifiedBinding(elem, attr)) return false; }
         else if (!eat_QuantifiedBinding(element(elem, "QuantifiedBinding"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_7(elem, attr)) return false; // /7
+        if (!eat_6(elem, attr)) return false; // |6
         return true;
     }
 
-    // /7
-    private boolean eat_7(XmlElement elem, StringBuilder attr)
+    // |6
+    private boolean eat_6(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -7538,7 +7538,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_QuantifiedBinding(elem, attr)) return false; }
                 else if (!eat_QuantifiedBinding(element(elem, "QuantifiedBinding"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /7
+                continue start; // |6
             }
             case 1:
             {
@@ -7570,15 +7570,15 @@ public final class XPath31Parser
     private boolean eat_IN(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(355, 0, 1, dyn);
-        if (!eat_211(elem, attr)) return false; // /211
+        if (!eat_210(elem, attr)) return false; // |210
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("IN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /211
-    private boolean eat_211(XmlElement elem, StringBuilder attr)
+    // |210
+    private boolean eat_210(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S26, A26, peek(pos))) return fail("IN", "'i'");
         pos++;
@@ -7591,26 +7591,26 @@ public final class XPath31Parser
     private boolean eat_Quantifier(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(16, 0, 1, dyn);
-        if (!eat_9(elem, attr)) return false; // /9
+        if (!eat_8(elem, attr)) return false; // |8
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("Quantifier", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /9
-    private boolean eat_9(XmlElement elem, StringBuilder attr)
+    // |8
+    private boolean eat_8(XmlElement elem, StringBuilder attr)
     {
         switch (predict(D333))
         {
         case 0:
         {
-            if (!eat_10(elem, attr)) return false; // /10
+            if (!eat_9(elem, attr)) return false; // |9
             return true;
         }
         case 1:
         {
-            if (!eat_11(elem, attr)) return false; // /11
+            if (!eat_10(elem, attr)) return false; // |10
             return true;
         }
         default:
@@ -7618,8 +7618,8 @@ public final class XPath31Parser
         }
     }
 
-    // /11
-    private boolean eat_11(XmlElement elem, StringBuilder attr)
+    // |10
+    private boolean eat_10(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S28, A28, peek(pos))) return fail("Quantifier", "'e'");
         chr(elem, attr, in[pos]);
@@ -7639,8 +7639,8 @@ public final class XPath31Parser
         return true;
     }
 
-    // /10
-    private boolean eat_10(XmlElement elem, StringBuilder attr)
+    // |9
+    private boolean eat_9(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S20, A20, peek(pos))) return fail("Quantifier", "'s'");
         chr(elem, attr, in[pos]);
@@ -7664,7 +7664,7 @@ public final class XPath31Parser
         if (!eat_LET(elem, attr)) return false; // LET
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(9, 0, 2, dyn);
-        if (!eat_6(elem, attr)) return false; // /6
+        if (!eat_5(elem, attr)) return false; // |5
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(9, 0, 3, dyn);
         if (!eat_RETURN(elem, attr)) return false; // RETURN
@@ -7677,15 +7677,15 @@ public final class XPath31Parser
     private boolean eat_RETURN(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(367, 0, 1, dyn);
-        if (!eat_217(elem, attr)) return false; // /217
+        if (!eat_216(elem, attr)) return false; // |216
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("RETURN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /217
-    private boolean eat_217(XmlElement elem, StringBuilder attr)
+    // |216
+    private boolean eat_216(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S15, A15, peek(pos))) return fail("RETURN", "'r'");
         pos++;
@@ -7702,19 +7702,19 @@ public final class XPath31Parser
         return true;
     }
 
-    // /6
-    private boolean eat_6(XmlElement elem, StringBuilder attr)
+    // |5
+    private boolean eat_5(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(11, 0, 1, dyn);
         if (attr != null) { if (!eat_SimpleLetBinding(elem, attr)) return false; }
         else if (!eat_SimpleLetBinding(element(elem, "SimpleLetBinding"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_5(elem, attr)) return false; // /5
+        if (!eat_4(elem, attr)) return false; // |4
         return true;
     }
 
-    // /5
-    private boolean eat_5(XmlElement elem, StringBuilder attr)
+    // |4
+    private boolean eat_4(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -7729,7 +7729,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_SimpleLetBinding(elem, attr)) return false; }
                 else if (!eat_SimpleLetBinding(element(elem, "SimpleLetBinding"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /5
+                continue start; // |4
             }
             case 1:
             {
@@ -7761,14 +7761,14 @@ public final class XPath31Parser
     private boolean eat_ASSIGN(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(325, 0, 1, dyn);
-        if (!eat_196(elem, attr)) return false; // /196
+        if (!eat_195(elem, attr)) return false; // |195
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /196
-    private boolean eat_196(XmlElement elem, StringBuilder attr)
+    // |195
+    private boolean eat_195(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S3, A3, peek(pos))) return fail("ASSIGN", "':'");
         pos++;
@@ -7781,15 +7781,15 @@ public final class XPath31Parser
     private boolean eat_LET(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(359, 0, 1, dyn);
-        if (!eat_213(elem, attr)) return false; // /213
+        if (!eat_212(elem, attr)) return false; // |212
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("LET", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /213
-    private boolean eat_213(XmlElement elem, StringBuilder attr)
+    // |212
+    private boolean eat_212(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S39, A39, peek(pos))) return fail("LET", "'l'");
         pos++;
@@ -7807,7 +7807,7 @@ public final class XPath31Parser
         if (!eat_FOR(elem, attr)) return false; // FOR
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(5, 0, 2, dyn);
-        if (!eat_4(elem, attr)) return false; // /4
+        if (!eat_3(elem, attr)) return false; // |3
         dyn = dyn_saved; }
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(5, 0, 3, dyn);
         if (!eat_RETURN(elem, attr)) return false; // RETURN
@@ -7816,19 +7816,19 @@ public final class XPath31Parser
         return true;
     }
 
-    // /4
-    private boolean eat_4(XmlElement elem, StringBuilder attr)
+    // |3
+    private boolean eat_3(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(7, 0, 1, dyn);
         if (attr != null) { if (!eat_SimpleForBinding(elem, attr)) return false; }
         else if (!eat_SimpleForBinding(element(elem, "SimpleForBinding"), null)) return false;
         dyn = dyn_saved; }
-        if (!eat_3(elem, attr)) return false; // /3
+        if (!eat_2(elem, attr)) return false; // |2
         return true;
     }
 
-    // /3
-    private boolean eat_3(XmlElement elem, StringBuilder attr)
+    // |2
+    private boolean eat_2(XmlElement elem, StringBuilder attr)
     {
         start: for (;;)
         {
@@ -7843,7 +7843,7 @@ public final class XPath31Parser
                 if (attr != null) { if (!eat_SimpleForBinding(elem, attr)) return false; }
                 else if (!eat_SimpleForBinding(element(elem, "SimpleForBinding"), null)) return false;
                 dyn = dyn_saved; }
-                continue start; // /3
+                continue start; // |2
             }
             case 1:
             {
@@ -7875,15 +7875,15 @@ public final class XPath31Parser
     private boolean eat_FOR(XmlElement elem, StringBuilder attr)
     {
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(349, 0, 1, dyn);
-        if (!eat_208(elem, attr)) return false; // /208
+        if (!eat_207(elem, attr)) return false; // |207
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("FOR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
         return true;
     }
 
-    // /208
-    private boolean eat_208(XmlElement elem, StringBuilder attr)
+    // |207
+    private boolean eat_207(XmlElement elem, StringBuilder attr)
     {
         if (!inset(S21, A21, peek(pos))) return fail("FOR", "'f'");
         pos++;

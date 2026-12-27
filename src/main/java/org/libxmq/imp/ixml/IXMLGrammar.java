@@ -10,7 +10,7 @@ import java.util.*;
 public final class IXMLGrammar {
     /** The code point after the last unicode code point, used for end of input. */
     public static final int EOF = 0x110000;
-    /** The rules, in grammar order, followed by the generated rules /1, /2, ... */
+    /** The rules, in grammar order, followed by the generated rules |0, |1, ... */
     public final Map<String, Rule> rules = new LinkedHashMap<>();
     /** The name of the start rule, the first rule of the grammar. */
     public String start;
@@ -28,7 +28,7 @@ public final class IXMLGrammar {
     private int pos, serial;
     private String current; // The rule being read.
 
-    /** A rule, name = alternatives. A generated rule (/1, /2, ...) is hidden. */
+    /** A rule, name = alternatives. A generated rule (|0, |1, ...) is hidden. */
     public static final class Rule {
         /** The rule name. */
         public final String name;
@@ -48,7 +48,7 @@ public final class IXMLGrammar {
         // each alternative of the loop rule the element name that wraps the
         // content of A so far, or null for no wrapping.
         String lr_tail, lr_owner;
-        /** For a generated rule (/1, /2, ...) the named rule it was made for, used in error messages. */
+        /** For a generated rule (|0, |1, ...) the named rule it was made for, used in error messages. */
         public String origin;
         List<String> lr_wrap;
         Rule(String name) { this.name = name; }
@@ -72,6 +72,12 @@ public final class IXMLGrammar {
         static Term call(String ref) { Term t = new Term(); t.ref = ref; return t; }
         static Term match(BitSet chars) { Term t = new Term(); t.chars = chars; return t; }
     }
+    /** Whether the rule was made for a group, a repetition or an option. These are named |0, |1, ... like
+     *  in C, a | cannot be in the name of a rule in the grammar.
+     * @param name the rule name
+     * @return true if the grammar does not have the rule itself */
+    public static boolean isGenerated(String name) { return name.startsWith("|"); }
+
     private IXMLGrammar(String source, boolean recovery) { this.source = source; this.recovery = recovery; }
 
     /** The grammar source.
@@ -167,7 +173,7 @@ public final class IXMLGrammar {
     }
     // If t calls a generated rule G = A | () (in any order), return the call of A in G.
     private Term optionalOf(Term t, String a) {
-        if (t.ref == null || !t.ref.startsWith("/")) return null;
+        if (t.ref == null || !isGenerated(t.ref)) return null;
         Rule g = rules.get(t.ref);
         if (g.alternatives.size() != 2) return null;
         Term found = null;
@@ -351,7 +357,7 @@ public final class IXMLGrammar {
         return result;
     }
     private Rule generated() {
-        Rule r = new Rule("/" + (++serial)); r.mark = "-"; r.origin = current; rules.put(r.name, r); return r;
+        Rule r = new Rule("|" + serial++); r.mark = "-"; r.origin = current; rules.put(r.name, r); return r;
     }
     private Term call(Rule r) { Term t = Term.call(r.name); t.mark = "-"; return t; }
     // make_last_term_*: same anonymous-rule lowering, but repetitions are

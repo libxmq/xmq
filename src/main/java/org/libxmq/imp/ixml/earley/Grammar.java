@@ -15,7 +15,7 @@ import org.libxmq.imp.ixml.IXMLGrammar;
  * where each production is a sequence of symbols.
  *
  * The grammar is read by IXMLGrammar, which has already rewritten the ixml
- * repetitions, options and groups into hidden generated rules (/1, /2, ...).
+ * repetitions, options and groups into hidden generated rules (|0, |1, ...).
  * So here there are only four kinds of symbols:
  *
  * - Call     a nonterminal, a call of another rule, eg the M in S = M, '+', M.
@@ -31,7 +31,7 @@ public final class Grammar
     /** A rule: the left hand side of its productions. */
     public static final class Rule
     {
-        /** The rule name, eg S, or /1 for a generated rule. */
+        /** The rule name, eg S, or |1 for a generated rule. */
         public final String name;
         /** The mark of the rule: '^' element, '@' attribute, '-' hidden, or 0 for none. */
         public final char mark;

@@ -111,7 +111,7 @@ public final class IXMLGenerateC
         String source = commentBlock(grammar.source()).stripTrailing();
         b.append(source);
         b.append("\n\n   ---------------- The normalized grammar ----------------\n\n");
-        b.append("   The rules that the parser is generated from, one line for each alternative. The rules /1 /2 ...\n");
+        b.append("   The rules that the parser is generated from, one line for each alternative. The rules |0 |1 ...\n");
         b.append("   are made from the groups and repetitions, |! is a not and |+ an insertion. A mark - or @\n");
         b.append("   is written before the name, the cost < after the arrow.\n\n");
         for (Rule r : grammar.rules.values())
@@ -165,7 +165,7 @@ public final class IXMLGenerateC
 
     /**
      * The C function that parses a rule: prefix_eat_ followed by the rule name,
-     * where a generated rule /1 gives 1 and every character that is not allowed
+     * where a generated rule |1 gives 1 and every character that is not allowed
      * in a C identifier becomes _. A name that is already taken gets _2, _3...
      */
     String ruleFn(String name)
@@ -180,7 +180,7 @@ public final class IXMLGenerateC
         Set<String> taken = new HashSet<>();
         for (String name : ids.keySet())
         {
-            String base = name.startsWith("/") ? name.substring(1) : name;
+            String base = IXMLGrammar.isGenerated(name) ? name.substring(1) : name;
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < base.length(); i++)
             {
