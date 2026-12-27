@@ -55,7 +55,7 @@ const sources = ["dist/xmq.c", "dist/xmq.h", "tests/libxmq_wasm/driver.c"];
 if (!fs.existsSync(driver) || sources.some(s => fs.statSync(s).mtimeMs > fs.statSync(driver).mtimeMs))
 {
     fs.mkdirSync(path.dirname(driver), { recursive: true });
-    const r = spawnSync(CC, ["-O2", "-g", "-Idist", "-o", driver, "dist/xmq.c", "tests/libxmq_wasm/driver.c", "-lm", "-lpthread"], { stdio: "inherit" });
+    const r = spawnSync(CC, ["-O2", "-g", "-Idist", "-o", driver, "dist/xmq.c", "tests/libxmq_wasm/driver.c", "-lm"], { stdio: "inherit" });
     if (r.status !== 0)
     {
         console.log("ERROR: compare: cannot compile the native driver");

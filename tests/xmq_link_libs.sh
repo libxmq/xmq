@@ -9,4 +9,4 @@
 
 LIBDIR=${1:-build/x86_64-pc-linux-gnu/release}
 
-echo "$LIBDIR/libxmq.a -lpthread -lm"
+echo "$LIBDIR/libxmq.a -lm"

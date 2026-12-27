@@ -66,6 +66,6 @@ OBJS=$(ls "$REL"/obj/*.o)
 $CC -shared -o "$REL/libxmq.so" $OBJS -lm || exit 1
 rm -f "$REL/libxmq.a"
 ar rcs "$REL/libxmq.a" $OBJS || exit 1
-$CC $CFLAGS -I"$ROOT/src/main/c" -o "$REL/xmq" "$ROOT/src/main/c/xmq-cli.c" $OBJS -lm -lpthread || exit 1
+$CC $CFLAGS -I"$ROOT/src/main/c" -o "$REL/xmq" "$ROOT/src/main/c/xmq-cli.c" $OBJS -lm || exit 1
 
 echo "Built $REL/xmq without:$DEFINES (features: $("$REL/xmq" --features))"

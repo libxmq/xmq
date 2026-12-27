@@ -155,7 +155,7 @@ ifeq ($(ENABLE_STATIC_XMQ),no)
 $(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
 	@echo Linking $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) \
-                      $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
+                      $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lm
 	$(AT)cp $@ $@.g
 	$(AT)$(STRIP_COMMAND) $@
 ifeq ($(WINAPI_INSTALLER),yes)
@@ -168,7 +168,7 @@ else
 $(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) $(EXTRA_LIBS)
 	@echo Linking static $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -static -o $@ $(LDFLAGS_$(TYPE)) $(LDFLAGS) $(OUTPUT_ROOT)/$(TYPE)/xmq-cli.o $(LIBXMQ_OBJS) \
-                      $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
+                      $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lm
 ifeq ($(WINAPI_INSTALLER),yes)
 	$(AT)mkdir -p $(OUTPUT_ROOT)/windows_installer
 	$(AT)cp $(OUTPUT_ROOT)/$(TYPE)/xmq.exe $(OUTPUT_ROOT)/$(TYPE)/*.dll $(OUTPUT_ROOT)/windows_installer
@@ -181,14 +181,14 @@ $(OUTPUT_ROOT)/$(TYPE)/testinternals$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/testintern
 	@echo Linking $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) \
 	    $(OUTPUT_ROOT)/$(TYPE)/testinternals.o $(TESTINTERNALS_OBJS) \
-	    $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
+	    $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lm
 	$(AT)$(STRIP_COMMAND) $@
 
 $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals$(SUFFIX): $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals.o $(TESTINTERNALS_OBJS)
 	@echo Linking parts $(TYPE) $(CONF_MNEMONIC) $@
 	$(AT)$(CC) -o $@ -g $(LDFLAGS_$(TYPE)) $(LDFLAGS) \
 	    $(OUTPUT_ROOT)/$(TYPE)/parts/testinternals.o $(TESTINTERNALS_OBJS) \
-            $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lpthread -lm
+            $(LDFLAGSBEGIN_$(TYPE)) $(LDFLAGSEND_$(TYPE)) -lm
 	$(AT)$(STRIP_COMMAND) $@
 
 # Copy a runtime dll of the compiler, the compiler knows where its own (32 or 64 bit) dlls are.

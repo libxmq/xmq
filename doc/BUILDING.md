@@ -146,7 +146,7 @@ configured, `make test arm32` tests only the 32 bit build, while a plain
 ### On the Pi
 
 Copy `xmq` (and `libxmq.so`, `libxmq.a`, `src/main/c/xmq.h` for the C api)
-to the Pi. `xmq` links only with the C library, `-lpthread` and `-lm`, so it
+to the Pi. `xmq` links only with the C library and `-lm`, so it
 needs nothing else installed. Building natively on the Pi works too: a plain
 `./configure && make && sudo make install`.
 
