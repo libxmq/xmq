@@ -55,6 +55,10 @@ then
             -days 1 -subj "/CN=example" > /dev/null 2>&1 || KEYS=""
 fi
 
+# timeout is gtimeout (coreutils) on macOS, without either the examples run without a limit.
+TIMEOUT=""
+if command -v timeout > /dev/null; then TIMEOUT="timeout 60"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 60"; fi
+
 ok=0
 failed=0
 skipped=0
@@ -71,7 +75,7 @@ run()
     mkdir -p "$dir"
     cp -r "$ROOT"/tests/cli_examples/. "$dir"
     if [ -n "$KEYS" ]; then cp "$KEYS"/*.pem "$dir"; fi
-    (cd "$dir" && timeout 60 bash -c "xmq() { \"$bin\" \"\$@\"; }; xmqj() { \"$bin\" \"\$@\"; }; $cmd" > out.txt 2>&1 < /dev/null)
+    (cd "$dir" && $TIMEOUT bash -c "xmq() { \"$bin\" \"\$@\"; }; xmqj() { \"$bin\" \"\$@\"; }; $cmd" > out.txt 2>&1 < /dev/null)
     local rc=$?
     if [ "$rc" = "0" ]
     then
