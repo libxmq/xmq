@@ -35,7 +35,7 @@ THE SOFTWARE.
 #include"xml_xsd10_build.h"
 #include"xml_dom.h"
 #include"xml_parser.h"
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_pattern.h"
 #include"xml_uri.h"
 #include"xml_xsd10_types.h"
@@ -63,9 +63,9 @@ THE SOFTWARE.
  *
  * @returns 1 if nillable, 0 otherwise
  */
-int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle *particle, int counter, XmlAutomataState *end)
+int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle *particle, int counter, XmlXsd10AutomataState *end)
 {
-    XmlAutomataState *start, *tmp;
+    XmlXsd10AutomataState *start, *tmp;
     XmlXsd10Element *elemDecl, *member;
     XmlXsd10SubstGroup *substGroup;
     int i;
@@ -77,7 +77,7 @@ int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, Xml
     */
     start = pctxt->state;
     if (end == NULL)
-	end = xml_automata_new_state(pctxt->am);
+	end = xml_xsd10_automata_new_state(pctxt->am);
     substGroup = xml_xsd10_subst_group_get(pctxt, elemDecl);
     if (substGroup == NULL) {
 	xml_xsd10_p_err(pctxt, XSD10_WXS_ITEM_NODE(particle),
@@ -94,23 +94,23 @@ int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, Xml
 	* information item shall be validated against an abstract element
 	* declaration.
 	*/
-	tmp = xml_automata_new_counted_trans(pctxt->am, start, NULL, counter);
-        xml_automata_new_transition2(pctxt->am, tmp, end,
+	tmp = xml_xsd10_automata_new_counted_trans(pctxt->am, start, NULL, counter);
+        xml_xsd10_automata_new_transition2(pctxt->am, tmp, end,
 	            elemDecl->name, elemDecl->targetNamespace, elemDecl);
 	/*
 	* Add subst. group members.
 	*/
 	for (i = 0; i < substGroup->members->nbItems; i++) {
 	    member = (XmlXsd10Element *) substGroup->members->items[i];
-            xml_automata_new_transition2(pctxt->am, tmp, end,
+            xml_xsd10_automata_new_transition2(pctxt->am, tmp, end,
 		               member->name, member->targetNamespace, member);
 	}
     } else if (particle->maxOccurs == 1) {
 	/*
 	* NOTE that we put the declaration in, even if it's abstract,
 	*/
-	xml_automata_new_epsilon(pctxt->am,
-	    xml_automata_new_transition2(pctxt->am,
+	xml_xsd10_automata_new_epsilon(pctxt->am,
+	    xml_xsd10_automata_new_transition2(pctxt->am,
 	    start, NULL,
 	    elemDecl->name, elemDecl->targetNamespace, elemDecl), end);
 	/*
@@ -131,23 +131,23 @@ int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, Xml
 	    *	               member->name, member->targetNamespace,
 	    *		       1, 1, member);
 	    */
-	    tmp = xml_automata_new_transition2(pctxt->am, start, NULL,
+	    tmp = xml_xsd10_automata_new_transition2(pctxt->am, start, NULL,
 		member->name, member->targetNamespace, member);
-	    xml_automata_new_epsilon(pctxt->am, tmp, end);
+	    xml_xsd10_automata_new_epsilon(pctxt->am, tmp, end);
 	}
     } else {
-	XmlAutomataState *hop;
+	XmlXsd10AutomataState *hop;
 	int maxOccurs = particle->maxOccurs == XML_XSD10_UNBOUNDED ?
 	    XML_XSD10_UNBOUNDED : particle->maxOccurs - 1;
 	int minOccurs = particle->minOccurs < 1 ? 0 : particle->minOccurs - 1;
 
 	counter =
-	    xml_automata_new_counter(pctxt->am, minOccurs,
+	    xml_xsd10_automata_new_counter(pctxt->am, minOccurs,
 	    maxOccurs);
-	hop = xml_automata_new_state(pctxt->am);
+	hop = xml_xsd10_automata_new_state(pctxt->am);
 
-	xml_automata_new_epsilon(pctxt->am,
-	    xml_automata_new_transition2(pctxt->am,
+	xml_xsd10_automata_new_epsilon(pctxt->am,
+	    xml_xsd10_automata_new_transition2(pctxt->am,
 	    start, NULL,
 	    elemDecl->name, elemDecl->targetNamespace, elemDecl),
 	    hop);
@@ -156,17 +156,17 @@ int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, Xml
 	 */
 	for (i = 0; i < substGroup->members->nbItems; i++) {
 	    member = (XmlXsd10Element *) substGroup->members->items[i];
-	    xml_automata_new_epsilon(pctxt->am,
-		xml_automata_new_transition2(pctxt->am,
+	    xml_xsd10_automata_new_epsilon(pctxt->am,
+		xml_xsd10_automata_new_transition2(pctxt->am,
 		start, NULL,
 		member->name, member->targetNamespace, member),
 		hop);
 	}
-	xml_automata_new_counted_trans(pctxt->am, hop, start, counter);
-	xml_automata_new_counter_trans(pctxt->am, hop, end, counter);
+	xml_xsd10_automata_new_counted_trans(pctxt->am, hop, start, counter);
+	xml_xsd10_automata_new_counter_trans(pctxt->am, hop, end, counter);
     }
     if (particle->minOccurs == 0) {
-	xml_automata_new_epsilon(pctxt->am, start, end);
+	xml_xsd10_automata_new_epsilon(pctxt->am, start, end);
         ret = 1;
     }
     pctxt->state = end;
@@ -190,7 +190,7 @@ int xml_xsd10_build_content_model_for_element(XmlXsd10ParserCtxt *ctxt, XmlXsd10
 	ret = xml_xsd10_build_content_model_for_subst_group(ctxt, particle, -1, NULL);
     } else {
 	XmlXsd10Element *elemDecl;
-	XmlAutomataState *start;
+	XmlXsd10AutomataState *start;
 
 	elemDecl = (XmlXsd10Element *) particle->children;
 
@@ -198,15 +198,15 @@ int xml_xsd10_build_content_model_for_element(XmlXsd10ParserCtxt *ctxt, XmlXsd10
 	    return(0);
 	if (particle->maxOccurs == 1) {
 	    start = ctxt->state;
-	    ctxt->state = xml_automata_new_transition2(ctxt->am, start, NULL,
+	    ctxt->state = xml_xsd10_automata_new_transition2(ctxt->am, start, NULL,
 		    elemDecl->name, elemDecl->targetNamespace, elemDecl);
 	} else if ((particle->maxOccurs >= XML_XSD10_UNBOUNDED) &&
 	           (particle->minOccurs < 2)) {
 	    /* Special case. */
 	    start = ctxt->state;
-	    ctxt->state = xml_automata_new_transition2(ctxt->am, start, NULL,
+	    ctxt->state = xml_xsd10_automata_new_transition2(ctxt->am, start, NULL,
 		elemDecl->name, elemDecl->targetNamespace, elemDecl);
-	    ctxt->state = xml_automata_new_transition2(ctxt->am, ctxt->state, ctxt->state,
+	    ctxt->state = xml_xsd10_automata_new_transition2(ctxt->am, ctxt->state, ctxt->state,
 		elemDecl->name, elemDecl->targetNamespace, elemDecl);
 	} else {
 	    int counter;
@@ -215,16 +215,16 @@ int xml_xsd10_build_content_model_for_element(XmlXsd10ParserCtxt *ctxt, XmlXsd10
 	    int minOccurs = particle->minOccurs < 1 ?
 			    0 : particle->minOccurs - 1;
 
-	    start = xml_automata_new_epsilon(ctxt->am, ctxt->state, NULL);
-	    counter = xml_automata_new_counter(ctxt->am, minOccurs, maxOccurs);
-	    ctxt->state = xml_automata_new_transition2(ctxt->am, start, NULL,
+	    start = xml_xsd10_automata_new_epsilon(ctxt->am, ctxt->state, NULL);
+	    counter = xml_xsd10_automata_new_counter(ctxt->am, minOccurs, maxOccurs);
+	    ctxt->state = xml_xsd10_automata_new_transition2(ctxt->am, start, NULL,
 		elemDecl->name, elemDecl->targetNamespace, elemDecl);
-	    xml_automata_new_counted_trans(ctxt->am, ctxt->state, start, counter);
-	    ctxt->state = xml_automata_new_counter_trans(ctxt->am, ctxt->state,
+	    xml_xsd10_automata_new_counted_trans(ctxt->am, ctxt->state, start, counter);
+	    ctxt->state = xml_xsd10_automata_new_counter_trans(ctxt->am, ctxt->state,
 		NULL, counter);
 	}
 	if (particle->minOccurs == 0) {
-	    xml_automata_new_epsilon(ctxt->am, start, ctxt->state);
+	    xml_xsd10_automata_new_epsilon(ctxt->am, start, ctxt->state);
             ret = 1;
         }
     }
@@ -258,14 +258,14 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
 
     switch (particle->children->type) {
 	case XML_XSD10_SCHEMA_TYPE_ANY: {
-	    XmlAutomataState *start, *end;
+	    XmlXsd10AutomataState *start, *end;
 	    XmlXsd10Wildcard *wild;
 	    XmlXsd10WildcardNs *ns;
 
 	    wild = (XmlXsd10Wildcard *) particle->children;
 
 	    start = pctxt->state;
-	    end = xml_automata_new_state(pctxt->am);
+	    end = xml_xsd10_automata_new_state(pctxt->am);
 
 	    if (particle->maxOccurs == 1) {
 		if (wild->any == 1) {
@@ -275,72 +275,72 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
 		    * 1. the {"*", "*"} for elements in a namespace.
 		    */
 		    pctxt->state =
-			xml_automata_new_transition2(pctxt->am,
+			xml_xsd10_automata_new_transition2(pctxt->am,
 			start, NULL, "*", "*", wild);
-		    xml_automata_new_epsilon(pctxt->am, pctxt->state, end);
+		    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, end);
 		    /*
 		    * 2. the {"*"} for elements in no namespace.
 		    */
 		    pctxt->state =
-			xml_automata_new_transition2(pctxt->am,
+			xml_xsd10_automata_new_transition2(pctxt->am,
 			start, NULL, "*", NULL, wild);
-		    xml_automata_new_epsilon(pctxt->am, pctxt->state, end);
+		    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, end);
 
 		} else if (wild->nsSet != NULL) {
 		    ns = wild->nsSet;
 		    do {
 			pctxt->state = start;
-			pctxt->state = xml_automata_new_transition2(pctxt->am,
+			pctxt->state = xml_xsd10_automata_new_transition2(pctxt->am,
 			    pctxt->state, NULL, "*", ns->value, wild);
-			xml_automata_new_epsilon(pctxt->am, pctxt->state, end);
+			xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, end);
 			ns = ns->next;
 		    } while (ns != NULL);
 
 		} else if (wild->negNsSet != NULL) {
-		    pctxt->state = xml_automata_new_neg_trans(pctxt->am,
+		    pctxt->state = xml_xsd10_automata_new_neg_trans(pctxt->am,
 			start, end, "*", wild->negNsSet->value,
 			wild);
 		}
 	    } else {
 		int counter;
-		XmlAutomataState *hop;
+		XmlXsd10AutomataState *hop;
 		int maxOccurs =
 		    particle->maxOccurs == XML_XSD10_UNBOUNDED ? XML_XSD10_UNBOUNDED :
                                            particle->maxOccurs - 1;
 		int minOccurs =
 		    particle->minOccurs < 1 ? 0 : particle->minOccurs - 1;
 
-		counter = xml_automata_new_counter(pctxt->am, minOccurs, maxOccurs);
-		hop = xml_automata_new_state(pctxt->am);
+		counter = xml_xsd10_automata_new_counter(pctxt->am, minOccurs, maxOccurs);
+		hop = xml_xsd10_automata_new_state(pctxt->am);
 		if (wild->any == 1) {
 		    pctxt->state =
-			xml_automata_new_transition2(pctxt->am,
+			xml_xsd10_automata_new_transition2(pctxt->am,
 			start, NULL, "*", "*", wild);
-		    xml_automata_new_epsilon(pctxt->am, pctxt->state, hop);
+		    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, hop);
 		    pctxt->state =
-			xml_automata_new_transition2(pctxt->am,
+			xml_xsd10_automata_new_transition2(pctxt->am,
 			start, NULL, "*", NULL, wild);
-		    xml_automata_new_epsilon(pctxt->am, pctxt->state, hop);
+		    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, hop);
 		} else if (wild->nsSet != NULL) {
 		    ns = wild->nsSet;
 		    do {
 			pctxt->state =
-			    xml_automata_new_transition2(pctxt->am,
+			    xml_xsd10_automata_new_transition2(pctxt->am,
 				start, NULL, "*", ns->value, wild);
-			xml_automata_new_epsilon(pctxt->am, pctxt->state, hop);
+			xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, hop);
 			ns = ns->next;
 		    } while (ns != NULL);
 
 		} else if (wild->negNsSet != NULL) {
-		    pctxt->state = xml_automata_new_neg_trans(pctxt->am,
+		    pctxt->state = xml_xsd10_automata_new_neg_trans(pctxt->am,
 			start, hop, "*", wild->negNsSet->value,
 			wild);
 		}
-		xml_automata_new_counted_trans(pctxt->am, hop, start, counter);
-		xml_automata_new_counter_trans(pctxt->am, hop, end, counter);
+		xml_xsd10_automata_new_counted_trans(pctxt->am, hop, start, counter);
+		xml_xsd10_automata_new_counter_trans(pctxt->am, hop, end, counter);
 	    }
 	    if (particle->minOccurs == 0) {
-		xml_automata_new_epsilon(pctxt->am, start, end);
+		xml_xsd10_automata_new_epsilon(pctxt->am, start, end);
                 ret = 1;
 	    }
 	    pctxt->state = end;
@@ -367,18 +367,18 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                     sub = sub->next;
                 }
             } else {
-                XmlAutomataState *oldstate = pctxt->state;
+                XmlXsd10AutomataState *oldstate = pctxt->state;
 
                 if (particle->maxOccurs >= XML_XSD10_UNBOUNDED) {
                     if (particle->minOccurs > 1) {
-                        XmlAutomataState *tmp;
+                        XmlXsd10AutomataState *tmp;
                         int counter;
 
-                        pctxt->state = xml_automata_new_epsilon(pctxt->am,
+                        pctxt->state = xml_xsd10_automata_new_epsilon(pctxt->am,
                             oldstate, NULL);
                         oldstate = pctxt->state;
 
-                        counter = xml_automata_new_counter(pctxt->am,
+                        counter = xml_xsd10_automata_new_counter(pctxt->am,
                             particle->minOccurs - 1, XML_XSD10_UNBOUNDED);
 
                         sub = particle->children->children;
@@ -389,17 +389,17 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                             sub = sub->next;
                         }
                         tmp = pctxt->state;
-                        xml_automata_new_counted_trans(pctxt->am, tmp,
+                        xml_xsd10_automata_new_counted_trans(pctxt->am, tmp,
                                                    oldstate, counter);
                         pctxt->state =
-                            xml_automata_new_counter_trans(pctxt->am, tmp,
+                            xml_xsd10_automata_new_counter_trans(pctxt->am, tmp,
                                                        NULL, counter);
                         if (ret == 1)
-                            xml_automata_new_epsilon(pctxt->am,
+                            xml_xsd10_automata_new_epsilon(pctxt->am,
                                                 oldstate, pctxt->state);
 
                     } else {
-                        pctxt->state = xml_automata_new_epsilon(pctxt->am,
+                        pctxt->state = xml_xsd10_automata_new_epsilon(pctxt->am,
                             oldstate, NULL);
                         oldstate = pctxt->state;
 
@@ -410,31 +410,31 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                             if (tmp2 != 1) ret = 0;
                             sub = sub->next;
                         }
-                        xml_automata_new_epsilon(pctxt->am, pctxt->state,
+                        xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state,
                                               oldstate);
                         /*
                          * epsilon needed to block previous trans from
                          * being allowed to enter back from another
                          * construct
                          */
-                        pctxt->state = xml_automata_new_epsilon(pctxt->am,
+                        pctxt->state = xml_xsd10_automata_new_epsilon(pctxt->am,
                                             pctxt->state, NULL);
                         if (particle->minOccurs == 0) {
-                            xml_automata_new_epsilon(pctxt->am,
+                            xml_xsd10_automata_new_epsilon(pctxt->am,
                                 oldstate, pctxt->state);
                             ret = 1;
                         }
                     }
                 } else if ((particle->maxOccurs > 1)
                            || (particle->minOccurs > 1)) {
-                    XmlAutomataState *tmp;
+                    XmlXsd10AutomataState *tmp;
                     int counter;
 
-                    pctxt->state = xml_automata_new_epsilon(pctxt->am,
+                    pctxt->state = xml_xsd10_automata_new_epsilon(pctxt->am,
                         oldstate, NULL);
                     oldstate = pctxt->state;
 
-                    counter = xml_automata_new_counter(pctxt->am,
+                    counter = xml_xsd10_automata_new_counter(pctxt->am,
                         particle->minOccurs - 1,
                         particle->maxOccurs - 1);
 
@@ -446,13 +446,13 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                         sub = sub->next;
                     }
                     tmp = pctxt->state;
-                    xml_automata_new_counted_trans(pctxt->am,
+                    xml_xsd10_automata_new_counted_trans(pctxt->am,
                         tmp, oldstate, counter);
                     pctxt->state =
-                        xml_automata_new_counter_trans(pctxt->am, tmp, NULL,
+                        xml_xsd10_automata_new_counter_trans(pctxt->am, tmp, NULL,
                                                    counter);
                     if ((particle->minOccurs == 0) || (ret == 1)) {
-                        xml_automata_new_epsilon(pctxt->am,
+                        xml_xsd10_automata_new_epsilon(pctxt->am,
                                             oldstate, pctxt->state);
                         ret = 1;
                     }
@@ -470,11 +470,11 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
 		     * being allowed to enter back from another
 		     * construct
 		     */
-		    pctxt->state = xml_automata_new_epsilon(pctxt->am,
+		    pctxt->state = xml_xsd10_automata_new_epsilon(pctxt->am,
 					pctxt->state, NULL);
 
                     if (particle->minOccurs == 0) {
-                        xml_automata_new_epsilon(pctxt->am, oldstate,
+                        xml_xsd10_automata_new_epsilon(pctxt->am, oldstate,
                                               pctxt->state);
                         ret = 1;
                     }
@@ -484,11 +484,11 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
         }
         case XML_XSD10_SCHEMA_TYPE_CHOICE:{
             XmlXsd10TreeItem *sub;
-            XmlAutomataState *start, *end;
+            XmlXsd10AutomataState *start, *end;
 
             ret = 0;
             start = pctxt->state;
-            end = xml_automata_new_state(pctxt->am);
+            end = xml_xsd10_automata_new_state(pctxt->am);
 
             /*
              * iterate over the subtypes and remerge the end with an
@@ -501,12 +501,12 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                     tmp2 = xml_xsd10_build_a_content_model(pctxt,
                                         (XmlXsd10Particle *) sub);
                     if (tmp2 == 1) ret = 1;
-                    xml_automata_new_epsilon(pctxt->am, pctxt->state, end);
+                    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, end);
                     sub = sub->next;
                 }
             } else {
                 int counter;
-                XmlAutomataState *hop, *base;
+                XmlXsd10AutomataState *hop, *base;
                 int maxOccurs = particle->maxOccurs == XML_XSD10_UNBOUNDED ?
                     XML_XSD10_UNBOUNDED : particle->maxOccurs - 1;
                 int minOccurs =
@@ -517,9 +517,9 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                  * which went through the choice.
                  */
                 counter =
-                    xml_automata_new_counter(pctxt->am, minOccurs, maxOccurs);
-                hop = xml_automata_new_state(pctxt->am);
-                base = xml_automata_new_state(pctxt->am);
+                    xml_xsd10_automata_new_counter(pctxt->am, minOccurs, maxOccurs);
+                hop = xml_xsd10_automata_new_state(pctxt->am);
+                base = xml_xsd10_automata_new_state(pctxt->am);
 
                 sub = particle->children->children;
                 while (sub != NULL) {
@@ -527,24 +527,24 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                     tmp2 = xml_xsd10_build_a_content_model(pctxt,
                                         (XmlXsd10Particle *) sub);
                     if (tmp2 == 1) ret = 1;
-                    xml_automata_new_epsilon(pctxt->am, pctxt->state, hop);
+                    xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, hop);
                     sub = sub->next;
                 }
-                xml_automata_new_epsilon(pctxt->am, start, base);
-                xml_automata_new_counted_trans(pctxt->am, hop, base, counter);
-                xml_automata_new_counter_trans(pctxt->am, hop, end, counter);
+                xml_xsd10_automata_new_epsilon(pctxt->am, start, base);
+                xml_xsd10_automata_new_counted_trans(pctxt->am, hop, base, counter);
+                xml_xsd10_automata_new_counter_trans(pctxt->am, hop, end, counter);
                 if (ret == 1)
-                    xml_automata_new_epsilon(pctxt->am, base, end);
+                    xml_xsd10_automata_new_epsilon(pctxt->am, base, end);
             }
             if (particle->minOccurs == 0) {
-                xml_automata_new_epsilon(pctxt->am, start, end);
+                xml_xsd10_automata_new_epsilon(pctxt->am, start, end);
                 ret = 1;
             }
             pctxt->state = end;
             break;
         }
         case XML_XSD10_SCHEMA_TYPE_ALL:{
-            XmlAutomataState *start, *tmp;
+            XmlXsd10AutomataState *start, *tmp;
             XmlXsd10Particle *sub;
             XmlXsd10Element *elemDecl;
 
@@ -557,8 +557,8 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
             ret = 0;
 
             start = pctxt->state;
-            tmp = xml_automata_new_state(pctxt->am);
-            xml_automata_new_epsilon(pctxt->am, pctxt->state, tmp);
+            tmp = xml_xsd10_automata_new_state(pctxt->am);
+            xml_xsd10_automata_new_epsilon(pctxt->am, pctxt->state, tmp);
             pctxt->state = tmp;
             while (sub != NULL) {
                 pctxt->state = tmp;
@@ -583,14 +583,14 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                      * the same counter for all the element transitions
                      * derived from the group
                      */
-                    counter = xml_automata_new_counter(pctxt->am,
+                    counter = xml_xsd10_automata_new_counter(pctxt->am,
                                        sub->minOccurs, sub->maxOccurs);
                     xml_xsd10_build_content_model_for_subst_group(pctxt,
                                        sub, counter, pctxt->state);
                 } else {
                     if ((sub->minOccurs == 1) &&
                         (sub->maxOccurs == 1)) {
-                        xml_automata_new_once_trans2(pctxt->am, pctxt->state,
+                        xml_xsd10_automata_new_once_trans2(pctxt->am, pctxt->state,
                                                 pctxt->state,
                                                 elemDecl->name,
                                                 elemDecl->targetNamespace,
@@ -598,7 +598,7 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                     } else if ((sub->minOccurs == 0) &&
                         (sub->maxOccurs == 1)) {
 
-                        xml_automata_new_count_trans2(pctxt->am, pctxt->state,
+                        xml_xsd10_automata_new_count_trans2(pctxt->am, pctxt->state,
                                                  pctxt->state,
                                                  elemDecl->name,
                                                  elemDecl->targetNamespace,
@@ -610,9 +610,9 @@ int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle 
                 sub = (XmlXsd10Particle *) sub->next;
             }
             pctxt->state =
-                xml_automata_new_all_trans(pctxt->am, pctxt->state, NULL, 0);
+                xml_xsd10_automata_new_all_trans(pctxt->am, pctxt->state, NULL, 0);
             if (particle->minOccurs == 0) {
-                xml_automata_new_epsilon(pctxt->am, start, pctxt->state);
+                xml_xsd10_automata_new_epsilon(pctxt->am, start, pctxt->state);
                 ret = 1;
             }
             break;
@@ -654,24 +654,24 @@ void xml_xsd10_build_content_model(XmlXsd10Type *type, XmlXsd10ParserCtxt *ctxt)
 	return;
 
     ctxt->am = NULL;
-    ctxt->am = xml_automata_new();
+    ctxt->am = xml_xsd10_automata_new();
     if (ctxt->am == NULL) {
 	xml_xsd10_p_err_memory(ctxt);
         return;
     }
-    ctxt->state = xml_automata_get_init_state(ctxt->am);
+    ctxt->state = xml_xsd10_automata_get_init_state(ctxt->am);
     /*
     * Build the automaton.
     */
     xml_xsd10_build_a_content_model(ctxt, XSD10_WXS_TYPE_PARTICLE(type));
-    xml_automata_set_final_state(ctxt->am, ctxt->state);
-    type->contModel = xml_automata_compile(ctxt->am);
+    xml_xsd10_automata_set_final_state(ctxt->am, ctxt->state);
+    type->contModel = xml_xsd10_automata_compile(ctxt->am);
     if (type->contModel == NULL) {
         xml_xsd10_p_custom_err(ctxt,
 	    XML_XSD10_SCHEMAP_INTERNAL,
 	    XSD10_WXS_BASIC_CAST type, type->node,
 	    "Failed to compile the content model", NULL);
-    } else if (xml_regexp_is_determinist((XmlRegexp *) type->contModel) != 1) {
+    } else if (xml_xsd10_regexp_is_determinist((XmlXsd10Regexp *) type->contModel) != 1) {
         xml_xsd10_p_custom_err(ctxt,
 	    XML_XSD10_SCHEMAP_NOT_DETERMINISTIC,
 	    /* XML_SCHEMAS_ERR_NOTDETERMINIST, */
@@ -680,7 +680,7 @@ void xml_xsd10_build_content_model(XmlXsd10Type *type, XmlXsd10ParserCtxt *ctxt)
     } else {
     }
     ctxt->state = NULL;
-    xml_automata_free(ctxt->am);
+    xml_xsd10_automata_free(ctxt->am);
     ctxt->am = NULL;
 }
 
@@ -5395,7 +5395,7 @@ int xml_xsd10_check_facet_ctxt(XmlXsd10Facet *facet, XmlXsd10Type *typeDecl, Xml
                 break;
             }
         case XML_XSD10_SCHEMA_FACET_PATTERN:
-            facet->regexp = xml_regexp_compile(facet->value);
+            facet->regexp = xml_xsd10_regexp_compile(facet->value);
             if (facet->regexp == NULL) {
 		ret = XML_XSD10_SCHEMAP_REGEXP_INVALID;
 		/* No error message for RelaxNG. */

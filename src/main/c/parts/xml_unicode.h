@@ -28,7 +28,7 @@ THE SOFTWARE.
 #define XML_UNICODE_H
 
 /* The Unicode (4.0.1, like libxml2) general categories and blocks used by the
-   XML Schemas regular expressions (xml_regexp.c) and those of XPath 3.1
+   XML Schemas regular expressions (xml_xsd10_regexp.c) and those of XPath 3.1
    (xml_xpath31_regex.c): \p{Lu}, \P{IsBasicLatin}, \d, \w.
    The functions are named like the libxml2 xmlUCSIsCat* (codegen/unicode.inc) and
    xmlUCSIsBlock functions they are ported from. The tables in xml_unicode.c are

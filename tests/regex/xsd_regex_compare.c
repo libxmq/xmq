@@ -1,7 +1,7 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
    Compare the regular expressions of XPath 3.1 (parts/xml_xpath31_regex.c) in their XSD
-   mode with the XSD regular expressions of parts/xml_regexp.c (the libxml2 automaton),
+   mode with the XSD regular expressions of parts/xml_xsd10_regexp.c (the libxml2 automaton),
    for tests/test_regex_xsd.sh. Both must accept and reject the same expressions and give
    the same whole string matches.
 
@@ -12,14 +12,14 @@
 
    Every case is classified, one line per case in the results file:
      SAME           both reject, or both accept and give the same matches
-     LIMIT          the backtracking matcher gave up (step limit), xml_regexp did not
+     LIMIT          the backtracking matcher gave up (step limit), xml_xsd10_regexp did not
      DIFF_COMPILE   one accepts the expression and the other rejects it
      DIFF_MATCH     both accept it but a string matches in one only
    A DIFF that a line of the expected differences file covers is reported as EXPECTED.
    The lines (# starts a comment) are:
-     error: TEXT     xml_regexp accepts the expression, the error of xml_xpath31_regex
+     error: TEXT     xml_xsd10_regexp accepts the expression, the error of xml_xpath31_regex
                      contains TEXT
-     accepts: TEXT   xml_regexp rejects the expression, it contains TEXT
+     accepts: TEXT   xml_xsd10_regexp rejects the expression, it contains TEXT
      match: EXPR     the matches of the expression EXPR differ
    The exit code is 1 when there is an unexpected DIFF.
 
@@ -27,7 +27,7 @@
 */
 
 #include"xmq.h"
-#include"parts/xml_regexp.h"
+#include"parts/xml_xsd10_regexp.h"
 #include"parts/xml_xpath31_regex.h"
 
 #include<dirent.h>
@@ -95,7 +95,7 @@ static void quiet_error(void *data, const char *message, const char *regexp, int
 /** Compare one expression on the strings. */
 static void compare(const char *pattern, char **strings, size_t num)
 {
-    XmlRegexp *a = xml_regexp_compile_with_errors(pattern, quiet_error, NULL);
+    XmlXsd10Regexp *a = xml_xsd10_regexp_compile_with_errors(pattern, quiet_error, NULL);
     Xp3RegexStatus status;
     char msg[256];
     Xp3Regex *b = xp3_regex_compile(pattern, NULL, XP3_RE_XSD, &status, msg, sizeof(msg));
@@ -105,13 +105,13 @@ static void compare(const char *pattern, char **strings, size_t num)
     if ((a == NULL) != (b == NULL))
     {
         verdict = "DIFF_COMPILE";
-        snprintf(detail, sizeof(detail), "xml_regexp %s, xml_xpath31_regex %s", a ? "accepts" : "rejects", b ? "accepts" : msg);
+        snprintf(detail, sizeof(detail), "xml_xsd10_regexp %s, xml_xpath31_regex %s", a ? "accepts" : "rejects", b ? "accepts" : msg);
     }
     else if (a && b)
     {
         for (size_t i = 0; i < num; i++)
         {
-            int ra = xml_regexp_exec(a, strings[i]);
+            int ra = xml_xsd10_regexp_exec(a, strings[i]);
             int rb = xp3_regex_match_whole(b, strings[i], strlen(strings[i]), &status);
             if (rb < 0)
             {
@@ -122,14 +122,14 @@ static void compare(const char *pattern, char **strings, size_t num)
             if ((ra == 1) != (rb == 1))
             {
                 verdict = "DIFF_MATCH";
-                snprintf(detail, sizeof(detail), "\"%s\": xml_regexp %d, xml_xpath31_regex %d", escaped(strings[i], text, sizeof(text)), ra, rb);
+                snprintf(detail, sizeof(detail), "\"%s\": xml_xsd10_regexp %d, xml_xpath31_regex %d", escaped(strings[i], text, sizeof(text)), ra, rb);
                 break;
             }
         }
     }
     bool a_accepts = a != NULL;
     if (b) msg[0] = 0;
-    if (a) xml_regexp_free(a);
+    if (a) xml_xsd10_regexp_free(a);
     if (b) xp3_regex_free(b);
     if (!strcmp(verdict, "SAME")) n_same_++;
     else if (!strcmp(verdict, "LIMIT")) n_limit_++;

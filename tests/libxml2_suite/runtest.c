@@ -45,7 +45,7 @@
 #include"parts/xml_html_save.h"
 #include"parts/xml_xpath.h"
 #include"parts/xml_uri.h"
-#include"parts/xml_regexp.h"
+#include"parts/xml_xsd10_regexp.h"
 #include"parts/xml_pattern.h"
 #include"parts/xml_xsd10_schemas.h"
 
@@ -1040,7 +1040,7 @@ static void regexp_test(const char *filename, const char *result_file, const cha
     FILE *input = fopen(filename, "rb");
     if (!input) return;
     Buf out = {0}, errors = {0}, why = {0};
-    XmlRegexp *comp = NULL;
+    XmlXsd10Regexp *comp = NULL;
     char expression[5000];
     while (fgets(expression, 4500, input) != NULL)
     {
@@ -1057,11 +1057,11 @@ static void regexp_test(const char *filename, const char *result_file, const cha
             char *pattern = &expression[2];
             if (comp)
             {
-                xml_regexp_free(comp);
+                xml_xsd10_regexp_free(comp);
                 comp = NULL;
             }
             buf_printf(&out, "Regexp: %s\n", pattern);
-            comp = xml_regexp_compile_with_errors(pattern, regexp_error, &errors);
+            comp = xml_xsd10_regexp_compile_with_errors(pattern, regexp_error, &errors);
             if (!comp)
             {
                 buf_str(&out, "   failed to compile\n");
@@ -1071,7 +1071,7 @@ static void regexp_test(const char *filename, const char *result_file, const cha
         else if (!comp)
         {
             buf_printf(&out, "Regexp: %s\n", expression);
-            comp = xml_regexp_compile_with_errors(expression, regexp_error, &errors);
+            comp = xml_xsd10_regexp_compile_with_errors(expression, regexp_error, &errors);
             if (!comp)
             {
                 buf_str(&out, "   failed to compile\n");
@@ -1080,14 +1080,14 @@ static void regexp_test(const char *filename, const char *result_file, const cha
         }
         else
         {
-            int ret = xml_regexp_exec(comp, expression);
+            int ret = xml_xsd10_regexp_exec(comp, expression);
             if (ret == 1) buf_printf(&out, "%s: Ok\n", expression);
             else if (ret == 0) buf_printf(&out, "%s: Fail\n", expression);
             else buf_printf(&out, "%s: Error: %d\n", expression, ret);
         }
     }
     fclose(input);
-    if (comp) xml_regexp_free(comp);
+    if (comp) xml_xsd10_regexp_free(comp);
     bool ok = check_file(result_file, buf_get(&out), out.len, &why, "output");
     if (!check_file(err_file, buf_get(&errors), errors.len, &why, "errors")) ok = false;
     result(filename, ok, &why);
@@ -1115,13 +1115,13 @@ static void automata_test(const char *filename, const char *result_file)
     if (!input) return;
     Buf out = {0}, why = {0};
     char expr[5000];
-    XmlAutomataState *states[1000];
-    XmlRegexp *regexp = NULL;
-    XmlRegExecCtxt *exec = NULL;
+    XmlXsd10AutomataState *states[1000];
+    XmlXsd10Regexp *regexp = NULL;
+    XmlXsd10RegExecCtxt *exec = NULL;
     bool ok = true;
     memset(states, 0, sizeof(states));
-    XmlAutomata *am = xml_automata_new();
-    states[0] = xml_automata_get_init_state(am);
+    XmlXsd10Automata *am = xml_xsd10_automata_new();
+    states[0] = xml_xsd10_automata_get_init_state(am);
     int ret = 0;
     while (fgets(expr, 4500, input) != NULL)
     {
@@ -1138,42 +1138,42 @@ static void automata_test(const char *filename, const char *result_file)
             char *ptr = &expr[2];
             int from = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
-            if (!states[from]) states[from] = xml_automata_new_state(am);
+            if (!states[from]) states[from] = xml_xsd10_automata_new_state(am);
             ptr++;
             int to = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
-            if (!states[to]) states[to] = xml_automata_new_state(am);
+            if (!states[to]) states[to] = xml_xsd10_automata_new_state(am);
             ptr++;
-            xml_automata_new_transition(am, states[from], states[to], ptr, NULL);
+            xml_xsd10_automata_new_transition(am, states[from], states[to], ptr, NULL);
         }
         else if (am && (expr[0] == 'e') && (expr[1] == ' '))
         {
             char *ptr = &expr[2];
             int from = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
-            if (!states[from]) states[from] = xml_automata_new_state(am);
+            if (!states[from]) states[from] = xml_xsd10_automata_new_state(am);
             ptr++;
             int to = scan_number(&ptr);
-            if (!states[to]) states[to] = xml_automata_new_state(am);
-            xml_automata_new_epsilon(am, states[from], states[to]);
+            if (!states[to]) states[to] = xml_xsd10_automata_new_state(am);
+            xml_xsd10_automata_new_epsilon(am, states[from], states[to]);
         }
         else if (am && (expr[0] == 'f') && (expr[1] == ' '))
         {
             char *ptr = &expr[2];
             int state = scan_number(&ptr);
             if (!states[state]) { buf_printf(&why, "  Bad state %d : %s\n", state, expr); ok = false; break; }
-            xml_automata_set_final_state(am, states[state]);
+            xml_xsd10_automata_set_final_state(am, states[state]);
         }
         else if (am && (expr[0] == 'c') && (expr[1] == ' '))
         {
             char *ptr = &expr[2];
             int from = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
-            if (!states[from]) states[from] = xml_automata_new_state(am);
+            if (!states[from]) states[from] = xml_xsd10_automata_new_state(am);
             ptr++;
             int to = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
-            if (!states[to]) states[to] = xml_automata_new_state(am);
+            if (!states[to]) states[to] = xml_xsd10_automata_new_state(am);
             ptr++;
             int min = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
@@ -1181,13 +1181,13 @@ static void automata_test(const char *filename, const char *result_file)
             int max = scan_number(&ptr);
             if (*ptr != ' ') { buf_printf(&why, "  Bad line %s\n", expr); ok = false; break; }
             ptr++;
-            xml_automata_new_count_trans(am, states[from], states[to], ptr, min, max, NULL);
+            xml_xsd10_automata_new_count_trans(am, states[from], states[to], ptr, min, max, NULL);
         }
         else if (am && (expr[0] == '-') && (expr[1] == '-'))
         {
             // End of the automata.
-            regexp = xml_automata_compile(am);
-            xml_automata_free(am);
+            regexp = xml_xsd10_automata_compile(am);
+            xml_xsd10_automata_free(am);
             am = NULL;
             if (!regexp) { buf_str(&why, "  Failed to compile the automata\n"); ok = false; break; }
         }
@@ -1199,26 +1199,26 @@ static void automata_test(const char *filename, const char *result_file)
             }
             else
             {
-                if (!exec) exec = xml_reg_exec_new(regexp, NULL, NULL);
-                if (ret == 0) ret = xml_reg_exec_push_string(exec, NULL, NULL);
+                if (!exec) exec = xml_xsd10_reg_exec_new(regexp, NULL, NULL);
+                if (ret == 0) ret = xml_xsd10_reg_exec_push_string(exec, NULL, NULL);
                 if (ret == 1) buf_str(&out, "=> Passed\n");
                 else if ((ret == 0) || (ret == -1)) buf_str(&out, "=> Failed\n");
                 else if (ret < 0) buf_str(&out, "=> Error\n");
-                xml_reg_exec_free(exec);
+                xml_xsd10_reg_exec_free(exec);
                 exec = NULL;
             }
             ret = 0;
         }
         else if (regexp)
         {
-            if (!exec) exec = xml_reg_exec_new(regexp, NULL, NULL);
-            ret = xml_reg_exec_push_string(exec, expr, NULL);
+            if (!exec) exec = xml_xsd10_reg_exec_new(regexp, NULL, NULL);
+            ret = xml_xsd10_reg_exec_push_string(exec, expr, NULL);
         }
     }
     fclose(input);
-    if (regexp) xml_regexp_free(regexp);
-    if (exec) xml_reg_exec_free(exec);
-    if (am) xml_automata_free(am);
+    if (regexp) xml_xsd10_regexp_free(regexp);
+    if (exec) xml_xsd10_reg_exec_free(exec);
+    if (am) xml_xsd10_automata_free(am);
     if (!check_file(result_file, buf_get(&out), out.len, &why, "output")) ok = false;
     result(filename, ok, &why);
     buf_free(&out);

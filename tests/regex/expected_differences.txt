@@ -1,8 +1,8 @@
-# The differences between xml_xpath31_regex in its XSD mode and xml_regexp (a port of the
+# The differences between xml_xpath31_regex in its XSD mode and xml_xsd10_regexp (a port of the
 # libxml2 automaton, which gives the same results as libxml2 itself) that are expected,
 # for tests/test_regex_xsd.sh. See tests/regex/xsd_regex_compare.c for the line formats.
 # Every match difference below was minimized and checked against libxml2 2.16; in each
-# xml_xpath31_regex gives the result of the XSD grammar and xml_regexp does not.
+# xml_xpath31_regex gives the result of the XSD grammar and xml_xsd10_regexp does not.
 
 # XSD requires n <= m in {n,m} (QT3 re00021: a{2,1} is FORX0002), libxml2 accepts it and
 # never matches.

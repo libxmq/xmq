@@ -26,7 +26,7 @@ THE SOFTWARE.
 
 #ifndef BUILDING_DIST_XMQ
 
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_chars.h"
 #include"xml_unicode.h"
 
@@ -38,7 +38,7 @@ THE SOFTWARE.
 
 #endif
 
-#ifdef XML_REGEXP_MODULE
+#ifdef XML_XSD10_REGEXP_MODULE
 
 /*
  * regexp.c: generic and extensible Regular Expression engine
@@ -63,29 +63,29 @@ THE SOFTWARE.
 #undef CUR
 #undef NXT
 #undef NEXTL
-#undef XML_REG_STRING_SEPARATOR
+#undef XML_XSD10_REG_STRING_SEPARATOR
 #undef PREV
 #undef AM_AUTOMATA_RNG
 #undef REGEXP_ALL_COUNTER
 #undef REGEXP_ALL_LAX_COUNTER
 #undef XML_MAX_ITEMS
-#undef XML_REGEXP_ERR_NO_MEMORY
-#undef XML_REGEXP_ERR_COMPILE
+#undef XML_XSD10_REGEXP_ERR_NO_MEMORY
+#undef XML_XSD10_REGEXP_ERR_COMPILE
 
 /* The libxml2 XML_MAX_ITEMS (private/memory.h). */
 #define XML_MAX_ITEMS 1000000000 /* 1 billion */
 
-/* The ctxt->error values, the libxml2 XML_ERR_NO_MEMORY and XML_REGEXP_COMPILE_ERROR. */
-#define XML_REGEXP_ERR_NO_MEMORY 2
-#define XML_REGEXP_ERR_COMPILE 1450
+/* The ctxt->error values, the libxml2 XML_ERR_NO_MEMORY and XML_XSD10_REGEXP_COMPILE_ERROR. */
+#define XML_XSD10_REGEXP_ERR_NO_MEMORY 2
+#define XML_XSD10_REGEXP_ERR_COMPILE 1450
 
 /* #define DEBUG_REGEXP */
 
 #define MAX_PUSH 10000000
 
 #define ERROR(str)							\
-    ctxt->error = XML_REGEXP_ERR_COMPILE;				\
-    xml_regexp_err_compile(ctxt, str);
+    ctxt->error = XML_XSD10_REGEXP_ERR_COMPILE;				\
+    xml_xsd10_regexp_err_compile(ctxt, str);
 #define NEXT ctxt->cur++
 #define CUR (*((const unsigned char *) ctxt->cur))
 #define NXT(index)									\
@@ -93,7 +93,7 @@ THE SOFTWARE.
       ? ((const unsigned char *) ctxt->cur)[index] : 0)
 
 #define NEXTL(l) ctxt->cur += l;
-#define XML_REG_STRING_SEPARATOR '|'
+#define XML_XSD10_REG_STRING_SEPARATOR '|'
 /*
  * Need PREV to check on a '-' within a Character Group. May only be used
  * when it's guaranteed that cur is not at the beginning of ctxt->string!
@@ -109,7 +109,7 @@ THE SOFTWARE.
 
 /* Port of xmlStrdup. */
 static char *
-xml_reg_strdup(const char *cur) {
+xml_xsd10_reg_strdup(const char *cur) {
     size_t len;
     char *ret;
 
@@ -125,7 +125,7 @@ xml_reg_strdup(const char *cur) {
 
 /* Port of xmlStrndup. */
 static char *
-xml_reg_strndup(const char *cur, int len) {
+xml_xsd10_reg_strndup(const char *cur, int len) {
     char *ret;
 
     if ((cur == NULL) || (len < 0))
@@ -140,7 +140,7 @@ xml_reg_strndup(const char *cur, int len) {
 
 /* Port of xmlStrEqual. */
 static int
-xml_reg_str_equal(const char *str1, const char *str2) {
+xml_xsd10_reg_str_equal(const char *str1, const char *str2) {
     if (str1 == str2) return(1);
     if (str1 == NULL) return(0);
     if (str2 == NULL) return(0);
@@ -149,7 +149,7 @@ xml_reg_str_equal(const char *str1, const char *str2) {
 
 /* Port of xmlStrchr. */
 static const char *
-xml_reg_strchr(const char *str, char val) {
+xml_xsd10_reg_strchr(const char *str, char val) {
     if (str == NULL) return(NULL);
     while (*str != 0) {
         if (*str == val) return(str);
@@ -160,7 +160,7 @@ xml_reg_strchr(const char *str, char val) {
 
 /* Port of xmlGrowCapacity (private/memory.h). */
 static int
-xml_reg_grow_capacity(int capacity, size_t elemSize, int min, int max) {
+xml_xsd10_reg_grow_capacity(int capacity, size_t elemSize, int min, int max) {
     int extra;
 
     if (capacity <= 0) {
@@ -182,7 +182,7 @@ xml_reg_grow_capacity(int capacity, size_t elemSize, int min, int max) {
 
 /* Port of xmlGetUTF8Char. */
 static int
-xml_reg_get_utf8_char(const char *str, int *len) {
+xml_xsd10_reg_get_utf8_char(const char *str, int *len) {
     const unsigned char *utf = (const unsigned char *) str;
     unsigned int c;
 
@@ -242,7 +242,7 @@ error:
 
 /* Port of xmlIsCharQ (IS_CHAR), the XML 1.0 Char production. */
 static int
-xml_reg_is_char(int c) {
+xml_xsd10_reg_is_char(int c) {
     if (c < 0x100)
         return(((0x9 <= c) && (c <= 0xa)) || (c == 0xd) || (0x20 <= c));
     return(((0x100 <= c) && (c <= 0xd7ff)) ||
@@ -260,101 +260,101 @@ xml_reg_is_char(int c) {
  * Note: the order of the enums below is significant, do not shuffle
  */
 typedef enum {
-    XML_REGEXP_EPSILON = 1,
-    XML_REGEXP_CHARVAL,
-    XML_REGEXP_RANGES,
-    XML_REGEXP_SUBREG,  /* used for () sub regexps */
-    XML_REGEXP_STRING,
-    XML_REGEXP_ANYCHAR, /* . */
-    XML_REGEXP_ANYSPACE, /* \s */
-    XML_REGEXP_NOTSPACE, /* \S */
-    XML_REGEXP_INITNAME, /* \l */
-    XML_REGEXP_NOTINITNAME, /* \L */
-    XML_REGEXP_NAMECHAR, /* \c */
-    XML_REGEXP_NOTNAMECHAR, /* \C */
-    XML_REGEXP_DECIMAL, /* \d */
-    XML_REGEXP_NOTDECIMAL, /* \D */
-    XML_REGEXP_REALCHAR, /* \w */
-    XML_REGEXP_NOTREALCHAR, /* \W */
-    XML_REGEXP_LETTER = 100,
-    XML_REGEXP_LETTER_UPPERCASE,
-    XML_REGEXP_LETTER_LOWERCASE,
-    XML_REGEXP_LETTER_TITLECASE,
-    XML_REGEXP_LETTER_MODIFIER,
-    XML_REGEXP_LETTER_OTHERS,
-    XML_REGEXP_MARK,
-    XML_REGEXP_MARK_NONSPACING,
-    XML_REGEXP_MARK_SPACECOMBINING,
-    XML_REGEXP_MARK_ENCLOSING,
-    XML_REGEXP_NUMBER,
-    XML_REGEXP_NUMBER_DECIMAL,
-    XML_REGEXP_NUMBER_LETTER,
-    XML_REGEXP_NUMBER_OTHERS,
-    XML_REGEXP_PUNCT,
-    XML_REGEXP_PUNCT_CONNECTOR,
-    XML_REGEXP_PUNCT_DASH,
-    XML_REGEXP_PUNCT_OPEN,
-    XML_REGEXP_PUNCT_CLOSE,
-    XML_REGEXP_PUNCT_INITQUOTE,
-    XML_REGEXP_PUNCT_FINQUOTE,
-    XML_REGEXP_PUNCT_OTHERS,
-    XML_REGEXP_SEPAR,
-    XML_REGEXP_SEPAR_SPACE,
-    XML_REGEXP_SEPAR_LINE,
-    XML_REGEXP_SEPAR_PARA,
-    XML_REGEXP_SYMBOL,
-    XML_REGEXP_SYMBOL_MATH,
-    XML_REGEXP_SYMBOL_CURRENCY,
-    XML_REGEXP_SYMBOL_MODIFIER,
-    XML_REGEXP_SYMBOL_OTHERS,
-    XML_REGEXP_OTHER,
-    XML_REGEXP_OTHER_CONTROL,
-    XML_REGEXP_OTHER_FORMAT,
-    XML_REGEXP_OTHER_PRIVATE,
-    XML_REGEXP_OTHER_NA,
-    XML_REGEXP_BLOCK_NAME
-} XmlRegAtomType;
+    XML_XSD10_REGEXP_EPSILON = 1,
+    XML_XSD10_REGEXP_CHARVAL,
+    XML_XSD10_REGEXP_RANGES,
+    XML_XSD10_REGEXP_SUBREG,  /* used for () sub regexps */
+    XML_XSD10_REGEXP_STRING,
+    XML_XSD10_REGEXP_ANYCHAR, /* . */
+    XML_XSD10_REGEXP_ANYSPACE, /* \s */
+    XML_XSD10_REGEXP_NOTSPACE, /* \S */
+    XML_XSD10_REGEXP_INITNAME, /* \l */
+    XML_XSD10_REGEXP_NOTINITNAME, /* \L */
+    XML_XSD10_REGEXP_NAMECHAR, /* \c */
+    XML_XSD10_REGEXP_NOTNAMECHAR, /* \C */
+    XML_XSD10_REGEXP_DECIMAL, /* \d */
+    XML_XSD10_REGEXP_NOTDECIMAL, /* \D */
+    XML_XSD10_REGEXP_REALCHAR, /* \w */
+    XML_XSD10_REGEXP_NOTREALCHAR, /* \W */
+    XML_XSD10_REGEXP_LETTER = 100,
+    XML_XSD10_REGEXP_LETTER_UPPERCASE,
+    XML_XSD10_REGEXP_LETTER_LOWERCASE,
+    XML_XSD10_REGEXP_LETTER_TITLECASE,
+    XML_XSD10_REGEXP_LETTER_MODIFIER,
+    XML_XSD10_REGEXP_LETTER_OTHERS,
+    XML_XSD10_REGEXP_MARK,
+    XML_XSD10_REGEXP_MARK_NONSPACING,
+    XML_XSD10_REGEXP_MARK_SPACECOMBINING,
+    XML_XSD10_REGEXP_MARK_ENCLOSING,
+    XML_XSD10_REGEXP_NUMBER,
+    XML_XSD10_REGEXP_NUMBER_DECIMAL,
+    XML_XSD10_REGEXP_NUMBER_LETTER,
+    XML_XSD10_REGEXP_NUMBER_OTHERS,
+    XML_XSD10_REGEXP_PUNCT,
+    XML_XSD10_REGEXP_PUNCT_CONNECTOR,
+    XML_XSD10_REGEXP_PUNCT_DASH,
+    XML_XSD10_REGEXP_PUNCT_OPEN,
+    XML_XSD10_REGEXP_PUNCT_CLOSE,
+    XML_XSD10_REGEXP_PUNCT_INITQUOTE,
+    XML_XSD10_REGEXP_PUNCT_FINQUOTE,
+    XML_XSD10_REGEXP_PUNCT_OTHERS,
+    XML_XSD10_REGEXP_SEPAR,
+    XML_XSD10_REGEXP_SEPAR_SPACE,
+    XML_XSD10_REGEXP_SEPAR_LINE,
+    XML_XSD10_REGEXP_SEPAR_PARA,
+    XML_XSD10_REGEXP_SYMBOL,
+    XML_XSD10_REGEXP_SYMBOL_MATH,
+    XML_XSD10_REGEXP_SYMBOL_CURRENCY,
+    XML_XSD10_REGEXP_SYMBOL_MODIFIER,
+    XML_XSD10_REGEXP_SYMBOL_OTHERS,
+    XML_XSD10_REGEXP_OTHER,
+    XML_XSD10_REGEXP_OTHER_CONTROL,
+    XML_XSD10_REGEXP_OTHER_FORMAT,
+    XML_XSD10_REGEXP_OTHER_PRIVATE,
+    XML_XSD10_REGEXP_OTHER_NA,
+    XML_XSD10_REGEXP_BLOCK_NAME
+} XmlXsd10RegAtomType;
 
 typedef enum {
-    XML_REGEXP_QUANT_EPSILON = 1,
-    XML_REGEXP_QUANT_ONCE,
-    XML_REGEXP_QUANT_OPT,
-    XML_REGEXP_QUANT_MULT,
-    XML_REGEXP_QUANT_PLUS,
-    XML_REGEXP_QUANT_ONCEONLY,
-    XML_REGEXP_QUANT_ALL,
-    XML_REGEXP_QUANT_RANGE
-} XmlRegQuantType;
+    XML_XSD10_REGEXP_QUANT_EPSILON = 1,
+    XML_XSD10_REGEXP_QUANT_ONCE,
+    XML_XSD10_REGEXP_QUANT_OPT,
+    XML_XSD10_REGEXP_QUANT_MULT,
+    XML_XSD10_REGEXP_QUANT_PLUS,
+    XML_XSD10_REGEXP_QUANT_ONCEONLY,
+    XML_XSD10_REGEXP_QUANT_ALL,
+    XML_XSD10_REGEXP_QUANT_RANGE
+} XmlXsd10RegQuantType;
 
 typedef enum {
-    XML_REGEXP_START_STATE = 1,
-    XML_REGEXP_FINAL_STATE,
-    XML_REGEXP_TRANS_STATE,
-    XML_REGEXP_SINK_STATE,
-    XML_REGEXP_UNREACH_STATE
-} XmlRegStateType;
+    XML_XSD10_REGEXP_START_STATE = 1,
+    XML_XSD10_REGEXP_FINAL_STATE,
+    XML_XSD10_REGEXP_TRANS_STATE,
+    XML_XSD10_REGEXP_SINK_STATE,
+    XML_XSD10_REGEXP_UNREACH_STATE
+} XmlXsd10RegStateType;
 
 typedef enum {
-    XML_REGEXP_MARK_NORMAL = 0,
-    XML_REGEXP_MARK_START,
-    XML_REGEXP_MARK_VISITED
-} XmlRegMarkedType;
+    XML_XSD10_REGEXP_MARK_NORMAL = 0,
+    XML_XSD10_REGEXP_MARK_START,
+    XML_XSD10_REGEXP_MARK_VISITED
+} XmlXsd10RegMarkedType;
 
-typedef struct XmlRegRange XmlRegRange;
-struct XmlRegRange {
+typedef struct XmlXsd10RegRange XmlXsd10RegRange;
+struct XmlXsd10RegRange {
     int neg;		/* 0 normal, 1 not, 2 exclude */
-    XmlRegAtomType type;
+    XmlXsd10RegAtomType type;
     int start;
     int end;
     char *blockName;
 };
 
-typedef struct XmlRegAtom XmlRegAtom;
-typedef struct XmlAutomataState XmlRegState;
-struct XmlRegAtom {
+typedef struct XmlXsd10RegAtom XmlXsd10RegAtom;
+typedef struct XmlXsd10AutomataState XmlXsd10RegState;
+struct XmlXsd10RegAtom {
     int no;
-    XmlRegAtomType type;
-    XmlRegQuantType quant;
+    XmlXsd10RegAtomType type;
+    XmlXsd10RegQuantType quant;
     int min;
     int max;
 
@@ -362,49 +362,49 @@ struct XmlRegAtom {
     void *valuep2;
     int neg;
     int codepoint;
-    XmlRegState *start;
-    XmlRegState *start0;
-    XmlRegState *stop;
+    XmlXsd10RegState *start;
+    XmlXsd10RegState *start0;
+    XmlXsd10RegState *stop;
     int maxRanges;
     int nbRanges;
-    XmlRegRange **ranges;
+    XmlXsd10RegRange **ranges;
     void *data;
 };
 
-typedef struct XmlRegCounter XmlRegCounter;
-struct XmlRegCounter {
+typedef struct XmlXsd10RegCounter XmlXsd10RegCounter;
+struct XmlXsd10RegCounter {
     int min;
     int max;
 };
 
-typedef struct XmlRegTrans XmlRegTrans;
-struct XmlRegTrans {
-    XmlRegAtom *atom;
+typedef struct XmlXsd10RegTrans XmlXsd10RegTrans;
+struct XmlXsd10RegTrans {
+    XmlXsd10RegAtom *atom;
     int to;
     int counter;
     int count;
     int nd;
 };
 
-struct XmlAutomataState {
-    XmlRegStateType type;
-    XmlRegMarkedType mark;
-    XmlRegMarkedType markd;
-    XmlRegMarkedType reached;
+struct XmlXsd10AutomataState {
+    XmlXsd10RegStateType type;
+    XmlXsd10RegMarkedType mark;
+    XmlXsd10RegMarkedType markd;
+    XmlXsd10RegMarkedType reached;
     int no;
     int maxTrans;
     int nbTrans;
-    XmlRegTrans *trans;
+    XmlXsd10RegTrans *trans;
     /*  knowing states pointing to us can speed things up */
     int maxTransTo;
     int nbTransTo;
     int *transTo;
 };
 
-typedef struct XmlAutomata XmlRegParserCtxt;
+typedef struct XmlXsd10Automata XmlXsd10RegParserCtxt;
 #define AM_AUTOMATA_RNG XML_AUTOMATA_RNG
 
-struct XmlAutomata {
+struct XmlXsd10Automata {
     char *string;
     char *cur;
     size_t len;
@@ -412,23 +412,23 @@ struct XmlAutomata {
     int error;
     int neg;
 
-    XmlRegState *start;
-    XmlRegState *end;
-    XmlRegState *state;
+    XmlXsd10RegState *start;
+    XmlXsd10RegState *end;
+    XmlXsd10RegState *state;
 
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
 
     int maxAtoms;
     int nbAtoms;
-    XmlRegAtom **atoms;
+    XmlXsd10RegAtom **atoms;
 
     int maxStates;
     int nbStates;
-    XmlRegState **states;
+    XmlXsd10RegState **states;
 
     int maxCounters;
     int nbCounters;
-    XmlRegCounter *counters;
+    XmlXsd10RegCounter *counters;
 
     int determinist;
     int negs;
@@ -437,18 +437,18 @@ struct XmlAutomata {
     int depth;
 
     /* Where the compile errors go, libxml2 raises them on the global error handler. */
-    XmlRegexpErrorFunc error_func;
+    XmlXsd10RegexpErrorFunc error_func;
     void *error_data;
 };
 
-struct XmlRegexp {
+struct XmlXsd10Regexp {
     char *string;
     int nbStates;
-    XmlRegState **states;
+    XmlXsd10RegState **states;
     int nbAtoms;
-    XmlRegAtom **atoms;
+    XmlXsd10RegAtom **atoms;
     int nbCounters;
-    XmlRegCounter *counters;
+    XmlXsd10RegCounter *counters;
     int determinist;
     int flags;
     /*
@@ -461,28 +461,28 @@ struct XmlRegexp {
     char **stringMap;
 };
 
-typedef struct XmlRegExecRollback XmlRegExecRollback;
-struct XmlRegExecRollback {
-    XmlRegState *state;/* the current state */
+typedef struct XmlXsd10RegExecRollback XmlXsd10RegExecRollback;
+struct XmlXsd10RegExecRollback {
+    XmlXsd10RegState *state;/* the current state */
     int index;		/* the index in the input stack */
     int nextbranch;	/* the next transition to explore in that state */
     int *counts;	/* save the automata state if it has some */
 };
 
-typedef struct XmlRegInputToken XmlRegInputToken;
-struct XmlRegInputToken {
+typedef struct XmlXsd10RegInputToken XmlXsd10RegInputToken;
+struct XmlXsd10RegInputToken {
     char *value;
     void *data;
 };
 
-struct XmlRegExecCtxt {
+struct XmlXsd10RegExecCtxt {
     int status;		/* execution status != 0 indicate an error */
     int determinist;	/* did we find an indeterministic behaviour */
-    XmlRegexp *comp;	/* the compiled regexp */
-    XmlRegExecCallbacks callback;
+    XmlXsd10Regexp *comp;	/* the compiled regexp */
+    XmlXsd10RegExecCallbacks callback;
     void *data;
 
-    XmlRegState *state;/* the current state */
+    XmlXsd10RegState *state;/* the current state */
     int transno;	/* the current transition on that state */
     int transcount;	/* the number of chars in char counted transitions */
 
@@ -491,7 +491,7 @@ struct XmlRegExecCtxt {
      */
     int maxRollbacks;
     int nbRollbacks;
-    XmlRegExecRollback *rollbacks;
+    XmlXsd10RegExecRollback *rollbacks;
 
     /*
      * The state of the automata if any
@@ -506,13 +506,13 @@ struct XmlRegExecCtxt {
     int index;
     int *charStack;
     const char *inputString; /* when operating on characters */
-    XmlRegInputToken *inputStack;/* when operating on strings */
+    XmlXsd10RegInputToken *inputStack;/* when operating on strings */
 
     /*
      * error handling
      */
     int errStateNo;		/* the error state number */
-    XmlRegState *errState;    /* the error state */
+    XmlXsd10RegState *errState;    /* the error state */
     char *errString;		/* the string raising the error */
     int *errCounts;		/* counters at the error state */
     int nbPush;
@@ -521,12 +521,12 @@ struct XmlRegExecCtxt {
 #define REGEXP_ALL_COUNTER	0x123456
 #define REGEXP_ALL_LAX_COUNTER	0x123457
 
-static void xml_fa_parse_reg_exp(XmlRegParserCtxt *ctxt, int top);
-static void xml_reg_free_state(XmlRegState *state);
-static void xml_reg_free_atom(XmlRegAtom *atom);
-static int xml_reg_str_equal_wildcard(const char *expStr, const char *valStr);
-static int xml_reg_check_character(XmlRegAtom *atom, int codepoint);
-static int xml_reg_check_character_range(XmlRegAtomType type, int codepoint,
+static void xml_xsd10_fa_parse_reg_exp(XmlXsd10RegParserCtxt *ctxt, int top);
+static void xml_xsd10_reg_free_state(XmlXsd10RegState *state);
+static void xml_xsd10_reg_free_atom(XmlXsd10RegAtom *atom);
+static int xml_xsd10_reg_str_equal_wildcard(const char *expStr, const char *valStr);
+static int xml_xsd10_reg_check_character(XmlXsd10RegAtom *atom, int codepoint);
+static int xml_xsd10_reg_check_character_range(XmlXsd10RegAtomType type, int codepoint,
                   int neg, int start, int end, const char *blockName);
 
 /************************************************************************
@@ -542,17 +542,17 @@ static int xml_reg_check_character_range(XmlRegAtomType type, int codepoint,
  * @param ctxt  regexp parser context
  */
 static void
-xml_regexp_err_memory(XmlRegParserCtxt *ctxt)
+xml_xsd10_regexp_err_memory(XmlXsd10RegParserCtxt *ctxt)
 {
     if (ctxt != NULL)
-        ctxt->error = XML_REGEXP_ERR_NO_MEMORY;
+        ctxt->error = XML_XSD10_REGEXP_ERR_NO_MEMORY;
 }
 
 /**
  * Port of xmlRegexpErrCompile.
  *
  * Handle a compilation failure, libxml2 raises the error (domain
- * XML_FROM_REGEXP, code XML_REGEXP_COMPILE_ERROR, str1 extra, str2 the
+ * XML_FROM_REGEXP, code XML_XSD10_REGEXP_COMPILE_ERROR, str1 extra, str2 the
  * regexp, int1 the index) with the message "failed to compile: %s\n",
  * here it goes to the error function of the context.
  *
@@ -560,7 +560,7 @@ xml_regexp_err_memory(XmlRegParserCtxt *ctxt)
  * @param extra  extra information
  */
 static void
-xml_regexp_err_compile(XmlRegParserCtxt *ctxt, const char *extra)
+xml_xsd10_regexp_err_compile(XmlXsd10RegParserCtxt *ctxt, const char *extra)
 {
     const char *regexp = NULL;
     int idx = 0;
@@ -569,7 +569,7 @@ xml_regexp_err_compile(XmlRegParserCtxt *ctxt, const char *extra)
         regexp = (const char *) ctxt->string;
 	if (ctxt->string != NULL)
 	    idx = ctxt->cur - ctxt->string;
-	ctxt->error = XML_REGEXP_ERR_COMPILE;
+	ctxt->error = XML_XSD10_REGEXP_ERR_COMPILE;
     }
 
     if ((ctxt != NULL) && (ctxt->error_func != NULL)) {
@@ -577,7 +577,7 @@ xml_regexp_err_compile(XmlRegParserCtxt *ctxt, const char *extra)
         char *msg = (char *) malloc(len);
 
         if (msg == NULL) {
-            xml_regexp_err_memory(ctxt);
+            xml_xsd10_regexp_err_memory(ctxt);
             return;
         }
         snprintf(msg, len, "failed to compile: %s\n", extra);
@@ -592,7 +592,7 @@ xml_regexp_err_compile(XmlRegParserCtxt *ctxt, const char *extra)
  *									*
  ************************************************************************/
 
-static int xml_fa_computes_determinism(XmlRegParserCtxt *ctxt);
+static int xml_xsd10_fa_computes_determinism(XmlXsd10RegParserCtxt *ctxt);
 
 /**
  * Port of xmlRegCalloc2.
@@ -605,7 +605,7 @@ static int xml_fa_computes_determinism(XmlRegParserCtxt *ctxt);
  * @returns the new array or NULL in case of error.
  */
 static void*
-xml_reg_calloc2(size_t dim1, size_t dim2, size_t elemSize) {
+xml_xsd10_reg_calloc2(size_t dim1, size_t dim2, size_t elemSize) {
     size_t numElems, totalSize;
     void *ret;
 
@@ -631,16 +631,16 @@ xml_reg_calloc2(size_t dim1, size_t dim2, size_t elemSize) {
  * @param ctxt  the parser context used to build it
  * @returns the new regexp or NULL in case of error
  */
-static XmlRegexp *
-xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
-    XmlRegexp *ret;
+static XmlXsd10Regexp *
+xml_xsd10_reg_epx_from_parse(XmlXsd10RegParserCtxt *ctxt) {
+    XmlXsd10Regexp *ret;
 
-    ret = (XmlRegexp *) malloc(sizeof(XmlRegexp));
+    ret = (XmlXsd10Regexp *) malloc(sizeof(XmlXsd10Regexp));
     if (ret == NULL) {
-	xml_regexp_err_memory(ctxt);
+	xml_xsd10_regexp_err_memory(ctxt);
 	return(NULL);
     }
-    memset(ret, 0, sizeof(XmlRegexp));
+    memset(ret, 0, sizeof(XmlXsd10Regexp));
     ret->string = ctxt->string;
     ret->nbStates = ctxt->nbStates;
     ret->states = ctxt->states;
@@ -651,8 +651,8 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
     ret->determinist = ctxt->determinist;
     ret->flags = ctxt->flags;
     if (ret->determinist == -1) {
-        if (xml_regexp_is_determinist(ret) < 0) {
-            xml_regexp_err_memory(ctxt);
+        if (xml_xsd10_regexp_is_determinist(ret) < 0) {
+            xml_xsd10_regexp_err_memory(ctxt);
             free(ret);
             return(NULL);
         }
@@ -663,7 +663,7 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 	(ctxt->negs == 0) &&
 	(ret->atoms != NULL) &&
 	(ret->atoms[0] != NULL) &&
-	(ret->atoms[0]->type == XML_REGEXP_STRING)) {
+	(ret->atoms[0]->type == XML_XSD10_REGEXP_STRING)) {
 	int i, j, nbstates = 0, nbatoms = 0;
 	int *stateRemap;
 	int *stringRemap;
@@ -682,7 +682,7 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 
 	stateRemap = (int *) malloc(ret->nbStates * sizeof(int));
 	if (stateRemap == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    free(ret);
 	    return(NULL);
 	}
@@ -696,14 +696,14 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 	}
 	stringMap = (char **) malloc(ret->nbAtoms * sizeof(char *));
 	if (stringMap == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    free(stateRemap);
 	    free(ret);
 	    return(NULL);
 	}
 	stringRemap = (int *) malloc(ret->nbAtoms * sizeof(int));
 	if (stringRemap == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    free(stringMap);
 	    free(stateRemap);
 	    free(ret);
@@ -712,18 +712,18 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 	/* Every entry is set below, cleared only to keep gcc -O3 from warning. */
 	memset(stringRemap, 0, ret->nbAtoms * sizeof(int));
 	for (i = 0;i < ret->nbAtoms;i++) {
-	    if ((ret->atoms[i]->type == XML_REGEXP_STRING) &&
-		(ret->atoms[i]->quant == XML_REGEXP_QUANT_ONCE)) {
+	    if ((ret->atoms[i]->type == XML_XSD10_REGEXP_STRING) &&
+		(ret->atoms[i]->quant == XML_XSD10_REGEXP_QUANT_ONCE)) {
 		value = (char *) ret->atoms[i]->valuep;
                 for (j = 0;j < nbatoms;j++) {
-		    if (xml_reg_str_equal(stringMap[j], value)) {
+		    if (xml_xsd10_reg_str_equal(stringMap[j], value)) {
 			stringRemap[i] = j;
 			break;
 		    }
 		}
 		if (j >= nbatoms) {
 		    stringRemap[i] = nbatoms;
-		    stringMap[nbatoms] = xml_reg_strdup(value);
+		    stringMap[nbatoms] = xml_xsd10_reg_strdup(value);
 		    if (stringMap[nbatoms] == NULL) {
 			for (i = 0;i < nbatoms;i++)
 			    free(stringMap[i]);
@@ -745,7 +745,7 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 		return(NULL);
 	    }
 	}
-	transitions = (int *) xml_reg_calloc2(nbstates + 1, nbatoms + 1,
+	transitions = (int *) xml_xsd10_reg_calloc2(nbstates + 1, nbatoms + 1,
                                             sizeof(int));
 	if (transitions == NULL) {
 	    free(stateRemap);
@@ -765,8 +765,8 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 
 	for (i = 0;i < ret->nbStates;i++) {
 	    int stateno, atomno, targetno, prev;
-	    XmlRegState *state;
-	    XmlRegTrans *trans;
+	    XmlXsd10RegState *state;
+	    XmlXsd10RegTrans *trans;
 
 	    stateno = stateRemap[i];
 	    if (stateno == -1)
@@ -781,10 +781,10 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 		    continue;
                 atomno = stringRemap[trans->atom->no];
 		if ((trans->atom->data != NULL) && (transdata == NULL)) {
-		    transdata = (void **) xml_reg_calloc2(nbstates, nbatoms,
+		    transdata = (void **) xml_xsd10_reg_calloc2(nbstates, nbatoms,
 			                                sizeof(void *));
 		    if (transdata == NULL) {
-			xml_regexp_err_memory(ctxt);
+			xml_xsd10_regexp_err_memory(ctxt);
 			break;
 		    }
 		}
@@ -823,14 +823,14 @@ xml_reg_epx_from_parse(XmlRegParserCtxt *ctxt) {
 	 */
 	if (ret->states != NULL) {
 	    for (i = 0;i < ret->nbStates;i++)
-		xml_reg_free_state(ret->states[i]);
+		xml_xsd10_reg_free_state(ret->states[i]);
 	    free(ret->states);
 	}
 	ret->states = NULL;
 	ret->nbStates = 0;
 	if (ret->atoms != NULL) {
 	    for (i = 0;i < ret->nbAtoms;i++)
-		xml_reg_free_atom(ret->atoms[i]);
+		xml_xsd10_reg_free_atom(ret->atoms[i]);
 	    free(ret->atoms);
 	}
 	ret->atoms = NULL;
@@ -863,16 +863,16 @@ not_determ:
  * @param string  the string to parse
  * @returns the new context or NULL in case of error
  */
-static XmlRegParserCtxt *
-xml_reg_new_parser_ctxt(const char *string) {
-    XmlRegParserCtxt *ret;
+static XmlXsd10RegParserCtxt *
+xml_xsd10_reg_new_parser_ctxt(const char *string) {
+    XmlXsd10RegParserCtxt *ret;
 
-    ret = (XmlRegParserCtxt *) malloc(sizeof(XmlRegParserCtxt));
+    ret = (XmlXsd10RegParserCtxt *) malloc(sizeof(XmlXsd10RegParserCtxt));
     if (ret == NULL)
 	return(NULL);
-    memset(ret, 0, sizeof(XmlRegParserCtxt));
+    memset(ret, 0, sizeof(XmlXsd10RegParserCtxt));
     if (string != NULL) {
-        ret->string = xml_reg_strdup(string);
+        ret->string = xml_xsd10_reg_strdup(string);
         if (ret->string == NULL) {
             free(ret);
             return(NULL);
@@ -899,14 +899,14 @@ xml_reg_new_parser_ctxt(const char *string) {
  * @param end  the end codepoint
  * @returns the new range or NULL in case of error
  */
-static XmlRegRange *
-xml_reg_new_range(XmlRegParserCtxt *ctxt,
-	       int neg, XmlRegAtomType type, int start, int end) {
-    XmlRegRange *ret;
+static XmlXsd10RegRange *
+xml_xsd10_reg_new_range(XmlXsd10RegParserCtxt *ctxt,
+	       int neg, XmlXsd10RegAtomType type, int start, int end) {
+    XmlXsd10RegRange *ret;
 
-    ret = (XmlRegRange *) malloc(sizeof(XmlRegRange));
+    ret = (XmlXsd10RegRange *) malloc(sizeof(XmlXsd10RegRange));
     if (ret == NULL) {
-	xml_regexp_err_memory(ctxt);
+	xml_xsd10_regexp_err_memory(ctxt);
 	return(NULL);
     }
     ret->neg = neg;
@@ -924,7 +924,7 @@ xml_reg_new_range(XmlRegParserCtxt *ctxt,
  * @param range  the regexp range
  */
 static void
-xml_reg_free_range(XmlRegRange *range) {
+xml_xsd10_reg_free_range(XmlXsd10RegRange *range) {
     if (range == NULL)
 	return;
 
@@ -942,22 +942,22 @@ xml_reg_free_range(XmlRegRange *range) {
  * @param range  the regexp range
  * @returns the new copy or NULL in case of error.
  */
-static XmlRegRange *
-xml_reg_copy_range(XmlRegParserCtxt *ctxt, XmlRegRange *range) {
-    XmlRegRange *ret;
+static XmlXsd10RegRange *
+xml_xsd10_reg_copy_range(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegRange *range) {
+    XmlXsd10RegRange *ret;
 
     if (range == NULL)
 	return(NULL);
 
-    ret = xml_reg_new_range(ctxt, range->neg, range->type, range->start,
+    ret = xml_xsd10_reg_new_range(ctxt, range->neg, range->type, range->start,
                          range->end);
     if (ret == NULL)
         return(NULL);
     if (range->blockName != NULL) {
-	ret->blockName = xml_reg_strdup(range->blockName);
+	ret->blockName = xml_xsd10_reg_strdup(range->blockName);
 	if (ret->blockName == NULL) {
-	    xml_regexp_err_memory(ctxt);
-	    xml_reg_free_range(ret);
+	    xml_xsd10_regexp_err_memory(ctxt);
+	    xml_xsd10_reg_free_range(ret);
 	    return(NULL);
 	}
     }
@@ -973,18 +973,18 @@ xml_reg_copy_range(XmlRegParserCtxt *ctxt, XmlRegRange *range) {
  * @param type  the type of atom
  * @returns the new atom or NULL in case of error
  */
-static XmlRegAtom *
-xml_reg_new_atom(XmlRegParserCtxt *ctxt, XmlRegAtomType type) {
-    XmlRegAtom *ret;
+static XmlXsd10RegAtom *
+xml_xsd10_reg_new_atom(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegAtomType type) {
+    XmlXsd10RegAtom *ret;
 
-    ret = (XmlRegAtom *) malloc(sizeof(XmlRegAtom));
+    ret = (XmlXsd10RegAtom *) malloc(sizeof(XmlXsd10RegAtom));
     if (ret == NULL) {
-	xml_regexp_err_memory(ctxt);
+	xml_xsd10_regexp_err_memory(ctxt);
 	return(NULL);
     }
-    memset(ret, 0, sizeof(XmlRegAtom));
+    memset(ret, 0, sizeof(XmlXsd10RegAtom));
     ret->type = type;
-    ret->quant = XML_REGEXP_QUANT_ONCE;
+    ret->quant = XML_XSD10_REGEXP_QUANT_ONCE;
     ret->min = 0;
     ret->max = 0;
     return(ret);
@@ -998,21 +998,21 @@ xml_reg_new_atom(XmlRegParserCtxt *ctxt, XmlRegAtomType type) {
  * @param atom  the regexp atom
  */
 static void
-xml_reg_free_atom(XmlRegAtom *atom) {
+xml_xsd10_reg_free_atom(XmlXsd10RegAtom *atom) {
     int i;
 
     if (atom == NULL)
 	return;
 
     for (i = 0;i < atom->nbRanges;i++)
-	xml_reg_free_range(atom->ranges[i]);
+	xml_xsd10_reg_free_range(atom->ranges[i]);
     if (atom->ranges != NULL)
 	free(atom->ranges);
-    if ((atom->type == XML_REGEXP_STRING) && (atom->valuep != NULL))
+    if ((atom->type == XML_XSD10_REGEXP_STRING) && (atom->valuep != NULL))
 	free(atom->valuep);
-    if ((atom->type == XML_REGEXP_STRING) && (atom->valuep2 != NULL))
+    if ((atom->type == XML_XSD10_REGEXP_STRING) && (atom->valuep2 != NULL))
 	free(atom->valuep2);
-    if ((atom->type == XML_REGEXP_BLOCK_NAME) && (atom->valuep != NULL))
+    if ((atom->type == XML_XSD10_REGEXP_BLOCK_NAME) && (atom->valuep != NULL))
 	free(atom->valuep);
     free(atom);
 }
@@ -1026,16 +1026,16 @@ xml_reg_free_atom(XmlRegAtom *atom) {
  * @param atom  the original atom
  * @returns the new atom or NULL in case of error
  */
-static XmlRegAtom *
-xml_reg_copy_atom(XmlRegParserCtxt *ctxt, XmlRegAtom *atom) {
-    XmlRegAtom *ret;
+static XmlXsd10RegAtom *
+xml_xsd10_reg_copy_atom(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegAtom *atom) {
+    XmlXsd10RegAtom *ret;
 
-    ret = (XmlRegAtom *) malloc(sizeof(XmlRegAtom));
+    ret = (XmlXsd10RegAtom *) malloc(sizeof(XmlXsd10RegAtom));
     if (ret == NULL) {
-	xml_regexp_err_memory(ctxt);
+	xml_xsd10_regexp_err_memory(ctxt);
 	return(NULL);
     }
-    memset(ret, 0, sizeof(XmlRegAtom));
+    memset(ret, 0, sizeof(XmlXsd10RegAtom));
     ret->type = atom->type;
     ret->quant = atom->quant;
     ret->min = atom->min;
@@ -1043,14 +1043,14 @@ xml_reg_copy_atom(XmlRegParserCtxt *ctxt, XmlRegAtom *atom) {
     if (atom->nbRanges > 0) {
         int i;
 
-        ret->ranges = (XmlRegRange **) malloc(sizeof(XmlRegRange *) *
+        ret->ranges = (XmlXsd10RegRange **) malloc(sizeof(XmlXsd10RegRange *) *
 	                                           atom->nbRanges);
 	if (ret->ranges == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    goto error;
 	}
 	for (i = 0;i < atom->nbRanges;i++) {
-	    ret->ranges[i] = xml_reg_copy_range(ctxt, atom->ranges[i]);
+	    ret->ranges[i] = xml_xsd10_reg_copy_range(ctxt, atom->ranges[i]);
 	    if (ret->ranges[i] == NULL)
 	        goto error;
 	    ret->nbRanges = i + 1;
@@ -1059,23 +1059,23 @@ xml_reg_copy_atom(XmlRegParserCtxt *ctxt, XmlRegAtom *atom) {
     return(ret);
 
 error:
-    xml_reg_free_atom(ret);
+    xml_xsd10_reg_free_atom(ret);
     return(NULL);
 }
 
 /* Port of xmlRegNewState. */
-static XmlRegState *
-xml_reg_new_state(XmlRegParserCtxt *ctxt) {
-    XmlRegState *ret;
+static XmlXsd10RegState *
+xml_xsd10_reg_new_state(XmlXsd10RegParserCtxt *ctxt) {
+    XmlXsd10RegState *ret;
 
-    ret = (XmlRegState *) malloc(sizeof(XmlRegState));
+    ret = (XmlXsd10RegState *) malloc(sizeof(XmlXsd10RegState));
     if (ret == NULL) {
-	xml_regexp_err_memory(ctxt);
+	xml_xsd10_regexp_err_memory(ctxt);
 	return(NULL);
     }
-    memset(ret, 0, sizeof(XmlRegState));
-    ret->type = XML_REGEXP_TRANS_STATE;
-    ret->mark = XML_REGEXP_MARK_NORMAL;
+    memset(ret, 0, sizeof(XmlXsd10RegState));
+    ret->type = XML_XSD10_REGEXP_TRANS_STATE;
+    ret->mark = XML_XSD10_REGEXP_MARK_NORMAL;
     return(ret);
 }
 
@@ -1087,7 +1087,7 @@ xml_reg_new_state(XmlRegParserCtxt *ctxt) {
  * @param state  the regexp state
  */
 static void
-xml_reg_free_state(XmlRegState *state) {
+xml_xsd10_reg_free_state(XmlXsd10RegState *state) {
     if (state == NULL)
 	return;
 
@@ -1106,7 +1106,7 @@ xml_reg_free_state(XmlRegState *state) {
  * @param ctxt  the regexp parser context
  */
 static void
-xml_reg_free_parser_ctxt(XmlRegParserCtxt *ctxt) {
+xml_xsd10_reg_free_parser_ctxt(XmlXsd10RegParserCtxt *ctxt) {
     int i;
     if (ctxt == NULL)
 	return;
@@ -1115,12 +1115,12 @@ xml_reg_free_parser_ctxt(XmlRegParserCtxt *ctxt) {
 	free(ctxt->string);
     if (ctxt->states != NULL) {
 	for (i = 0;i < ctxt->nbStates;i++)
-	    xml_reg_free_state(ctxt->states[i]);
+	    xml_xsd10_reg_free_state(ctxt->states[i]);
 	free(ctxt->states);
     }
     if (ctxt->atoms != NULL) {
 	for (i = 0;i < ctxt->nbAtoms;i++)
-	    xml_reg_free_atom(ctxt->atoms[i]);
+	    xml_xsd10_reg_free_atom(ctxt->atoms[i]);
 	free(ctxt->atoms);
     }
     if (ctxt->counters != NULL)
@@ -1136,39 +1136,39 @@ xml_reg_free_parser_ctxt(XmlRegParserCtxt *ctxt) {
  ************************************************************************/
 
 /* Port of xmlRegAtomAddRange. */
-static XmlRegRange *
-xml_reg_atom_add_range(XmlRegParserCtxt *ctxt, XmlRegAtom *atom,
-	           int neg, XmlRegAtomType type, int start, int end,
+static XmlXsd10RegRange *
+xml_xsd10_reg_atom_add_range(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegAtom *atom,
+	           int neg, XmlXsd10RegAtomType type, int start, int end,
 		   char *blockName) {
-    XmlRegRange *range;
+    XmlXsd10RegRange *range;
 
     if (atom == NULL) {
 	ERROR("add range: atom is NULL");
 	return(NULL);
     }
-    if (atom->type != XML_REGEXP_RANGES) {
+    if (atom->type != XML_XSD10_REGEXP_RANGES) {
 	ERROR("add range: atom is not ranges");
 	return(NULL);
     }
     if (atom->nbRanges >= atom->maxRanges) {
-	XmlRegRange **tmp;
+	XmlXsd10RegRange **tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(atom->maxRanges, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(atom->maxRanges, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
         if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(NULL);
         }
-	tmp = (XmlRegRange **) realloc(atom->ranges, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegRange **) realloc(atom->ranges, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(NULL);
 	}
 	atom->ranges = tmp;
 	atom->maxRanges = newSize;
     }
-    range = xml_reg_new_range(ctxt, neg, type, start, end);
+    range = xml_xsd10_reg_new_range(ctxt, neg, type, start, end);
     if (range == NULL)
 	return(NULL);
     range->blockName = blockName;
@@ -1179,20 +1179,20 @@ xml_reg_atom_add_range(XmlRegParserCtxt *ctxt, XmlRegAtom *atom,
 
 /* Port of xmlRegGetCounter. */
 static int
-xml_reg_get_counter(XmlRegParserCtxt *ctxt) {
+xml_xsd10_reg_get_counter(XmlXsd10RegParserCtxt *ctxt) {
     if (ctxt->nbCounters >= ctxt->maxCounters) {
-	XmlRegCounter *tmp;
+	XmlXsd10RegCounter *tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(ctxt->maxCounters, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(ctxt->maxCounters, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
 	if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(-1);
 	}
-	tmp = (XmlRegCounter *) realloc(ctxt->counters, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegCounter *) realloc(ctxt->counters, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(-1);
 	}
 	ctxt->counters = tmp;
@@ -1205,24 +1205,24 @@ xml_reg_get_counter(XmlRegParserCtxt *ctxt) {
 
 /* Port of xmlRegAtomPush. */
 static int
-xml_reg_atom_push(XmlRegParserCtxt *ctxt, XmlRegAtom *atom) {
+xml_xsd10_reg_atom_push(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegAtom *atom) {
     if (atom == NULL) {
 	ERROR("atom push: atom is NULL");
 	return(-1);
     }
     if (ctxt->nbAtoms >= ctxt->maxAtoms) {
-	XmlRegAtom **tmp;
+	XmlXsd10RegAtom **tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(ctxt->maxAtoms, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(ctxt->maxAtoms, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
 	if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(-1);
 	}
-	tmp = (XmlRegAtom **) realloc(ctxt->atoms, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegAtom **) realloc(ctxt->atoms, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(-1);
 	}
 	ctxt->atoms = tmp;
@@ -1235,21 +1235,21 @@ xml_reg_atom_push(XmlRegParserCtxt *ctxt, XmlRegAtom *atom) {
 
 /* Port of xmlRegStateAddTransTo. */
 static void
-xml_reg_state_add_trans_to(XmlRegParserCtxt *ctxt, XmlRegState *target,
+xml_xsd10_reg_state_add_trans_to(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *target,
                       int from) {
     if (target->nbTransTo >= target->maxTransTo) {
 	int *tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(target->maxTransTo, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(target->maxTransTo, sizeof(tmp[0]),
                                   8, XML_MAX_ITEMS);
 	if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return;
 	}
 	tmp = (int *) realloc(target->transTo, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return;
 	}
 	target->transTo = tmp;
@@ -1261,8 +1261,8 @@ xml_reg_state_add_trans_to(XmlRegParserCtxt *ctxt, XmlRegState *target,
 
 /* Port of xmlRegStateAddTrans. */
 static void
-xml_reg_state_add_trans(XmlRegParserCtxt *ctxt, XmlRegState *state,
-	            XmlRegAtom *atom, XmlRegState *target,
+xml_xsd10_reg_state_add_trans(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *state,
+	            XmlXsd10RegAtom *atom, XmlXsd10RegState *target,
 		    int counter, int count) {
 
     int nrtrans;
@@ -1282,7 +1282,7 @@ xml_reg_state_add_trans(XmlRegParserCtxt *ctxt, XmlRegState *state,
      */
 
     for (nrtrans = state->nbTrans - 1; nrtrans >= 0; nrtrans--) {
-	XmlRegTrans *trans = &(state->trans[nrtrans]);
+	XmlXsd10RegTrans *trans = &(state->trans[nrtrans]);
 	if ((trans->atom == atom) &&
 	    (trans->to == target->no) &&
 	    (trans->counter == counter) &&
@@ -1292,18 +1292,18 @@ xml_reg_state_add_trans(XmlRegParserCtxt *ctxt, XmlRegState *state,
     }
 
     if (state->nbTrans >= state->maxTrans) {
-	XmlRegTrans *tmp;
+	XmlXsd10RegTrans *tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(state->maxTrans, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(state->maxTrans, sizeof(tmp[0]),
                                   8, XML_MAX_ITEMS);
 	if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return;
 	}
-	tmp = (XmlRegTrans *) realloc(state->trans, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegTrans *) realloc(state->trans, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return;
 	}
 	state->trans = tmp;
@@ -1316,34 +1316,34 @@ xml_reg_state_add_trans(XmlRegParserCtxt *ctxt, XmlRegState *state,
     state->trans[state->nbTrans].count = count;
     state->trans[state->nbTrans].nd = 0;
     state->nbTrans++;
-    xml_reg_state_add_trans_to(ctxt, target, state->no);
+    xml_xsd10_reg_state_add_trans_to(ctxt, target, state->no);
 }
 
 /* Port of xmlRegStatePush. */
-static XmlRegState *
-xml_reg_state_push(XmlRegParserCtxt *ctxt) {
-    XmlRegState *state;
+static XmlXsd10RegState *
+xml_xsd10_reg_state_push(XmlXsd10RegParserCtxt *ctxt) {
+    XmlXsd10RegState *state;
 
     if (ctxt->nbStates >= ctxt->maxStates) {
-	XmlRegState **tmp;
+	XmlXsd10RegState **tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(ctxt->maxStates, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(ctxt->maxStates, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
 	if (newSize < 0) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(NULL);
 	}
-	tmp = (XmlRegState **) realloc(ctxt->states, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegState **) realloc(ctxt->states, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
 	    return(NULL);
 	}
 	ctxt->states = tmp;
 	ctxt->maxStates = newSize;
     }
 
-    state = xml_reg_new_state(ctxt);
+    state = xml_xsd10_reg_new_state(ctxt);
     if (state == NULL)
         return(NULL);
 
@@ -1362,19 +1362,19 @@ xml_reg_state_push(XmlRegParserCtxt *ctxt) {
  * @param lax  
  */
 static int
-xml_fa_generate_all_transition(XmlRegParserCtxt *ctxt,
-			   XmlRegState *from, XmlRegState *to,
+xml_xsd10_fa_generate_all_transition(XmlXsd10RegParserCtxt *ctxt,
+			   XmlXsd10RegState *from, XmlXsd10RegState *to,
 			   int lax) {
     if (to == NULL) {
-	to = xml_reg_state_push(ctxt);
+	to = xml_xsd10_reg_state_push(ctxt);
         if (to == NULL)
             return(-1);
 	ctxt->state = to;
     }
     if (lax)
-	xml_reg_state_add_trans(ctxt, from, NULL, to, -1, REGEXP_ALL_LAX_COUNTER);
+	xml_xsd10_reg_state_add_trans(ctxt, from, NULL, to, -1, REGEXP_ALL_LAX_COUNTER);
     else
-	xml_reg_state_add_trans(ctxt, from, NULL, to, -1, REGEXP_ALL_COUNTER);
+	xml_xsd10_reg_state_add_trans(ctxt, from, NULL, to, -1, REGEXP_ALL_COUNTER);
     return(0);
 }
 
@@ -1386,15 +1386,15 @@ xml_fa_generate_all_transition(XmlRegParserCtxt *ctxt,
  * @param to  the target state or NULL for building a new one
  */
 static int
-xml_fa_generate_epsilon_transition(XmlRegParserCtxt *ctxt,
-			       XmlRegState *from, XmlRegState *to) {
+xml_xsd10_fa_generate_epsilon_transition(XmlXsd10RegParserCtxt *ctxt,
+			       XmlXsd10RegState *from, XmlXsd10RegState *to) {
     if (to == NULL) {
-	to = xml_reg_state_push(ctxt);
+	to = xml_xsd10_reg_state_push(ctxt);
         if (to == NULL)
             return(-1);
 	ctxt->state = to;
     }
-    xml_reg_state_add_trans(ctxt, from, NULL, to, -1, -1);
+    xml_xsd10_reg_state_add_trans(ctxt, from, NULL, to, -1, -1);
     return(0);
 }
 
@@ -1407,15 +1407,15 @@ xml_fa_generate_epsilon_transition(XmlRegParserCtxt *ctxt,
  * @param counter  the counter for that transition
  */
 static int
-xml_fa_generate_counted_epsilon_transition(XmlRegParserCtxt *ctxt,
-	    XmlRegState *from, XmlRegState *to, int counter) {
+xml_xsd10_fa_generate_counted_epsilon_transition(XmlXsd10RegParserCtxt *ctxt,
+	    XmlXsd10RegState *from, XmlXsd10RegState *to, int counter) {
     if (to == NULL) {
-	to = xml_reg_state_push(ctxt);
+	to = xml_xsd10_reg_state_push(ctxt);
         if (to == NULL)
             return(-1);
 	ctxt->state = to;
     }
-    xml_reg_state_add_trans(ctxt, from, NULL, to, counter, -1);
+    xml_xsd10_reg_state_add_trans(ctxt, from, NULL, to, counter, -1);
     return(0);
 }
 
@@ -1428,15 +1428,15 @@ xml_fa_generate_counted_epsilon_transition(XmlRegParserCtxt *ctxt,
  * @param counter  the counter for that transition
  */
 static int
-xml_fa_generate_counted_transition(XmlRegParserCtxt *ctxt,
-	    XmlRegState *from, XmlRegState *to, int counter) {
+xml_xsd10_fa_generate_counted_transition(XmlXsd10RegParserCtxt *ctxt,
+	    XmlXsd10RegState *from, XmlXsd10RegState *to, int counter) {
     if (to == NULL) {
-	to = xml_reg_state_push(ctxt);
+	to = xml_xsd10_reg_state_push(ctxt);
         if (to == NULL)
             return(-1);
 	ctxt->state = to;
     }
-    xml_reg_state_add_trans(ctxt, from, NULL, to, -1, counter);
+    xml_xsd10_reg_state_add_trans(ctxt, from, NULL, to, -1, counter);
     return(0);
 }
 
@@ -1450,64 +1450,64 @@ xml_fa_generate_counted_transition(XmlRegParserCtxt *ctxt,
  * @returns 0 if success and -1 in case of error.
  */
 static int
-xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
-	                 XmlRegState *to, XmlRegAtom *atom) {
-    XmlRegState *end;
+xml_xsd10_fa_generate_transitions(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *from,
+	                 XmlXsd10RegState *to, XmlXsd10RegAtom *atom) {
+    XmlXsd10RegState *end;
     int nullable = 0;
 
     if (atom == NULL) {
 	ERROR("generate transition: atom == NULL");
 	return(-1);
     }
-    if (atom->type == XML_REGEXP_SUBREG) {
+    if (atom->type == XML_XSD10_REGEXP_SUBREG) {
 	/*
 	 * this is a subexpression handling one should not need to
-	 * create a new node except for XML_REGEXP_QUANT_RANGE.
+	 * create a new node except for XML_XSD10_REGEXP_QUANT_RANGE.
 	 */
 	if ((to != NULL) && (atom->stop != to) &&
-	    (atom->quant != XML_REGEXP_QUANT_RANGE)) {
+	    (atom->quant != XML_XSD10_REGEXP_QUANT_RANGE)) {
 	    /*
 	     * Generate an epsilon transition to link to the target
 	     */
-	    xml_fa_generate_epsilon_transition(ctxt, atom->stop, to);
+	    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->stop, to);
 #ifdef DV
-	} else if ((to == NULL) && (atom->quant != XML_REGEXP_QUANT_RANGE) &&
-		   (atom->quant != XML_REGEXP_QUANT_ONCE)) {
-	    to = xml_reg_state_push(ctxt, to);
+	} else if ((to == NULL) && (atom->quant != XML_XSD10_REGEXP_QUANT_RANGE) &&
+		   (atom->quant != XML_XSD10_REGEXP_QUANT_ONCE)) {
+	    to = xml_xsd10_reg_state_push(ctxt, to);
             if (to == NULL)
                 return(-1);
 	    ctxt->state = to;
-	    xml_fa_generate_epsilon_transition(ctxt, atom->stop, to);
+	    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->stop, to);
 #endif
 	}
 	switch (atom->quant) {
-	    case XML_REGEXP_QUANT_OPT:
-		atom->quant = XML_REGEXP_QUANT_ONCE;
+	    case XML_XSD10_REGEXP_QUANT_OPT:
+		atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
 		/*
 		 * transition done to the state after end of atom.
 		 *      1. set transition from atom start to new state
 		 *      2. set transition from atom end to this state.
 		 */
                 if (to == NULL) {
-                    xml_fa_generate_epsilon_transition(ctxt, atom->start, 0);
-                    xml_fa_generate_epsilon_transition(ctxt, atom->stop,
+                    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->start, 0);
+                    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->stop,
                                                    ctxt->state);
                 } else {
-                    xml_fa_generate_epsilon_transition(ctxt, atom->start, to);
+                    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->start, to);
                 }
 		break;
-	    case XML_REGEXP_QUANT_MULT:
-		atom->quant = XML_REGEXP_QUANT_ONCE;
-		xml_fa_generate_epsilon_transition(ctxt, atom->start, atom->stop);
-		xml_fa_generate_epsilon_transition(ctxt, atom->stop, atom->start);
+	    case XML_XSD10_REGEXP_QUANT_MULT:
+		atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
+		xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->start, atom->stop);
+		xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->stop, atom->start);
 		break;
-	    case XML_REGEXP_QUANT_PLUS:
-		atom->quant = XML_REGEXP_QUANT_ONCE;
-		xml_fa_generate_epsilon_transition(ctxt, atom->stop, atom->start);
+	    case XML_XSD10_REGEXP_QUANT_PLUS:
+		atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
+		xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->stop, atom->start);
 		break;
-	    case XML_REGEXP_QUANT_RANGE: {
+	    case XML_XSD10_REGEXP_QUANT_RANGE: {
 		int counter;
-		XmlRegState *inter, *newstate;
+		XmlXsd10RegState *inter, *newstate;
 
 		/*
 		 * create the final state now if needed
@@ -1515,7 +1515,7 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
 		if (to != NULL) {
 		    newstate = to;
 		} else {
-		    newstate = xml_reg_state_push(ctxt);
+		    newstate = xml_xsd10_reg_state_push(ctxt);
                     if (newstate == NULL)
                         return(-1);
 		}
@@ -1527,7 +1527,7 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
 		 * be exploitable at runtime.
 		 */
 		if ((atom->min == 0) && (atom->start0 == NULL)) {
-		    XmlRegAtom *copy;
+		    XmlXsd10RegAtom *copy;
 		    /*
 		     * duplicate a transition based on atom to count next
 		     * occurrences after 1. We cannot loop to atom->start
@@ -1537,32 +1537,32 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
 		     /* ???? For some reason it seems we never reach that
 		        case, I suppose this got optimized out before when
 			building the automata */
-		    copy = xml_reg_copy_atom(ctxt, atom);
+		    copy = xml_xsd10_reg_copy_atom(ctxt, atom);
 		    if (copy == NULL)
 		        return(-1);
-		    copy->quant = XML_REGEXP_QUANT_ONCE;
+		    copy->quant = XML_XSD10_REGEXP_QUANT_ONCE;
 		    copy->min = 0;
 		    copy->max = 0;
 
-		    if (xml_fa_generate_transitions(ctxt, atom->start, NULL, copy)
+		    if (xml_xsd10_fa_generate_transitions(ctxt, atom->start, NULL, copy)
 		        < 0) {
-                        xml_reg_free_atom(copy);
+                        xml_xsd10_reg_free_atom(copy);
 			return(-1);
                     }
 		    inter = ctxt->state;
-		    counter = xml_reg_get_counter(ctxt);
+		    counter = xml_xsd10_reg_get_counter(ctxt);
                     if (counter < 0)
                         return(-1);
 		    ctxt->counters[counter].min = atom->min - 1;
 		    ctxt->counters[counter].max = atom->max - 1;
 		    /* count the number of times we see it again */
-		    xml_fa_generate_counted_epsilon_transition(ctxt, inter,
+		    xml_xsd10_fa_generate_counted_epsilon_transition(ctxt, inter,
 						   atom->stop, counter);
 		    /* allow a way out based on the count */
-		    xml_fa_generate_counted_transition(ctxt, inter,
+		    xml_xsd10_fa_generate_counted_transition(ctxt, inter,
 			                           newstate, counter);
 		    /* and also allow a direct exit for 0 */
-		    xml_fa_generate_epsilon_transition(ctxt, atom->start,
+		    xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->start,
 		                                   newstate);
 		} else {
 		    /*
@@ -1570,26 +1570,26 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
 		     * is an atom->start0 allowing to easily plug the
 		     * epsilon transition.
 		     */
-		    counter = xml_reg_get_counter(ctxt);
+		    counter = xml_xsd10_reg_get_counter(ctxt);
                     if (counter < 0)
                         return(-1);
 		    ctxt->counters[counter].min = atom->min - 1;
 		    ctxt->counters[counter].max = atom->max - 1;
 		    /* allow a way out based on the count */
-		    xml_fa_generate_counted_transition(ctxt, atom->stop,
+		    xml_xsd10_fa_generate_counted_transition(ctxt, atom->stop,
 			                           newstate, counter);
 		    /* count the number of times we see it again */
-		    xml_fa_generate_counted_epsilon_transition(ctxt, atom->stop,
+		    xml_xsd10_fa_generate_counted_epsilon_transition(ctxt, atom->stop,
 						   atom->start, counter);
 		    /* and if needed allow a direct exit for 0 */
 		    if (atom->min == 0)
-			xml_fa_generate_epsilon_transition(ctxt, atom->start0,
+			xml_xsd10_fa_generate_epsilon_transition(ctxt, atom->start0,
 						       newstate);
 
 		}
 		atom->min = 0;
 		atom->max = 0;
-		atom->quant = XML_REGEXP_QUANT_ONCE;
+		atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
 		ctxt->state = newstate;
 	    }
 	    default:
@@ -1598,77 +1598,77 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
         atom->start = NULL;
         atom->start0 = NULL;
         atom->stop = NULL;
-	if (xml_reg_atom_push(ctxt, atom) < 0)
+	if (xml_xsd10_reg_atom_push(ctxt, atom) < 0)
 	    return(-1);
 	return(0);
     }
     if ((atom->min == 0) && (atom->max == 0) &&
-               (atom->quant == XML_REGEXP_QUANT_RANGE)) {
+               (atom->quant == XML_XSD10_REGEXP_QUANT_RANGE)) {
         /*
 	 * we can discard the atom and generate an epsilon transition instead
 	 */
 	if (to == NULL) {
-	    to = xml_reg_state_push(ctxt);
+	    to = xml_xsd10_reg_state_push(ctxt);
 	    if (to == NULL)
 		return(-1);
 	}
-	xml_fa_generate_epsilon_transition(ctxt, from, to);
+	xml_xsd10_fa_generate_epsilon_transition(ctxt, from, to);
 	ctxt->state = to;
-	xml_reg_free_atom(atom);
+	xml_xsd10_reg_free_atom(atom);
 	return(0);
     }
     if (to == NULL) {
-	to = xml_reg_state_push(ctxt);
+	to = xml_xsd10_reg_state_push(ctxt);
 	if (to == NULL)
 	    return(-1);
     }
     end = to;
-    if ((atom->quant == XML_REGEXP_QUANT_MULT) ||
-        (atom->quant == XML_REGEXP_QUANT_PLUS)) {
+    if ((atom->quant == XML_XSD10_REGEXP_QUANT_MULT) ||
+        (atom->quant == XML_XSD10_REGEXP_QUANT_PLUS)) {
 	/*
 	 * Do not pollute the target state by adding transitions from
 	 * it as it is likely to be the shared target of multiple branches.
 	 * So isolate with an epsilon transition.
 	 */
-        XmlRegState *tmp;
+        XmlXsd10RegState *tmp;
 
-	tmp = xml_reg_state_push(ctxt);
+	tmp = xml_xsd10_reg_state_push(ctxt);
         if (tmp == NULL)
 	    return(-1);
-	xml_fa_generate_epsilon_transition(ctxt, tmp, to);
+	xml_xsd10_fa_generate_epsilon_transition(ctxt, tmp, to);
 	to = tmp;
     }
-    if ((atom->quant == XML_REGEXP_QUANT_RANGE) &&
+    if ((atom->quant == XML_XSD10_REGEXP_QUANT_RANGE) &&
         (atom->min == 0) && (atom->max > 0)) {
 	nullable = 1;
 	atom->min = 1;
         if (atom->max == 1)
-	    atom->quant = XML_REGEXP_QUANT_OPT;
+	    atom->quant = XML_XSD10_REGEXP_QUANT_OPT;
     }
-    xml_reg_state_add_trans(ctxt, from, atom, to, -1, -1);
+    xml_xsd10_reg_state_add_trans(ctxt, from, atom, to, -1, -1);
     ctxt->state = end;
     switch (atom->quant) {
-	case XML_REGEXP_QUANT_OPT:
-	    atom->quant = XML_REGEXP_QUANT_ONCE;
-	    xml_fa_generate_epsilon_transition(ctxt, from, to);
+	case XML_XSD10_REGEXP_QUANT_OPT:
+	    atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
+	    xml_xsd10_fa_generate_epsilon_transition(ctxt, from, to);
 	    break;
-	case XML_REGEXP_QUANT_MULT:
-	    atom->quant = XML_REGEXP_QUANT_ONCE;
-	    xml_fa_generate_epsilon_transition(ctxt, from, to);
-	    xml_reg_state_add_trans(ctxt, to, atom, to, -1, -1);
+	case XML_XSD10_REGEXP_QUANT_MULT:
+	    atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
+	    xml_xsd10_fa_generate_epsilon_transition(ctxt, from, to);
+	    xml_xsd10_reg_state_add_trans(ctxt, to, atom, to, -1, -1);
 	    break;
-	case XML_REGEXP_QUANT_PLUS:
-	    atom->quant = XML_REGEXP_QUANT_ONCE;
-	    xml_reg_state_add_trans(ctxt, to, atom, to, -1, -1);
+	case XML_XSD10_REGEXP_QUANT_PLUS:
+	    atom->quant = XML_XSD10_REGEXP_QUANT_ONCE;
+	    xml_xsd10_reg_state_add_trans(ctxt, to, atom, to, -1, -1);
 	    break;
-	case XML_REGEXP_QUANT_RANGE:
+	case XML_XSD10_REGEXP_QUANT_RANGE:
 	    if (nullable)
-		xml_fa_generate_epsilon_transition(ctxt, from, to);
+		xml_xsd10_fa_generate_epsilon_transition(ctxt, from, to);
 	    break;
 	default:
 	    break;
     }
-    if (xml_reg_atom_push(ctxt, atom) < 0)
+    if (xml_xsd10_reg_atom_push(ctxt, atom) < 0)
 	return(-1);
     return(0);
 }
@@ -1682,11 +1682,11 @@ xml_fa_generate_transitions(XmlRegParserCtxt *ctxt, XmlRegState *from,
  * @param counter  should that transition be associated to a counted
  */
 static void
-xml_fa_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int fromnr,
+xml_xsd10_fa_reduce_epsilon_transitions(XmlXsd10RegParserCtxt *ctxt, int fromnr,
 	                      int tonr, int counter) {
     int transnr;
-    XmlRegState *from;
-    XmlRegState *to;
+    XmlXsd10RegState *from;
+    XmlXsd10RegState *to;
 
     from = ctxt->states[fromnr];
     if (from == NULL)
@@ -1694,16 +1694,16 @@ xml_fa_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int fromnr,
     to = ctxt->states[tonr];
     if (to == NULL)
 	return;
-    if ((to->mark == XML_REGEXP_MARK_START) ||
-	(to->mark == XML_REGEXP_MARK_VISITED))
+    if ((to->mark == XML_XSD10_REGEXP_MARK_START) ||
+	(to->mark == XML_XSD10_REGEXP_MARK_VISITED))
 	return;
 
-    to->mark = XML_REGEXP_MARK_VISITED;
-    if (to->type == XML_REGEXP_FINAL_STATE) {
-	from->type = XML_REGEXP_FINAL_STATE;
+    to->mark = XML_XSD10_REGEXP_MARK_VISITED;
+    if (to->type == XML_XSD10_REGEXP_FINAL_STATE) {
+	from->type = XML_XSD10_REGEXP_FINAL_STATE;
     }
     for (transnr = 0;transnr < to->nbTrans;transnr++) {
-        XmlRegTrans *t1 = &to->trans[transnr];
+        XmlXsd10RegTrans *t1 = &to->trans[transnr];
         int tcounter;
 
         if (t1->to < 0)
@@ -1721,15 +1721,15 @@ xml_fa_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int fromnr,
 	     */
 	    if (t1->to != fromnr) {
 		if (t1->count >= 0) {
-		    xml_reg_state_add_trans(ctxt, from, NULL, ctxt->states[t1->to],
+		    xml_xsd10_reg_state_add_trans(ctxt, from, NULL, ctxt->states[t1->to],
 					-1, t1->count);
 		} else {
-                    xml_fa_reduce_epsilon_transitions(ctxt, fromnr, t1->to,
+                    xml_xsd10_fa_reduce_epsilon_transitions(ctxt, fromnr, t1->to,
                                                   tcounter);
 		}
 	    }
 	} else {
-            xml_reg_state_add_trans(ctxt, from, t1->atom,
+            xml_xsd10_reg_state_add_trans(ctxt, from, t1->atom,
                                 ctxt->states[t1->to], tcounter, -1);
 	}
     }
@@ -1742,22 +1742,22 @@ xml_fa_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int fromnr,
  * @param tonr  the to state
  */
 static void
-xml_fa_finish_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int tonr) {
+xml_xsd10_fa_finish_reduce_epsilon_transitions(XmlXsd10RegParserCtxt *ctxt, int tonr) {
     int transnr;
-    XmlRegState *to;
+    XmlXsd10RegState *to;
 
     to = ctxt->states[tonr];
     if (to == NULL)
 	return;
-    if ((to->mark == XML_REGEXP_MARK_START) ||
-	(to->mark == XML_REGEXP_MARK_NORMAL))
+    if ((to->mark == XML_XSD10_REGEXP_MARK_START) ||
+	(to->mark == XML_XSD10_REGEXP_MARK_NORMAL))
 	return;
 
-    to->mark = XML_REGEXP_MARK_NORMAL;
+    to->mark = XML_XSD10_REGEXP_MARK_NORMAL;
     for (transnr = 0;transnr < to->nbTrans;transnr++) {
-	XmlRegTrans *t1 = &to->trans[transnr];
+	XmlXsd10RegTrans *t1 = &to->trans[transnr];
 	if ((t1->to >= 0) && (t1->atom == NULL))
-            xml_fa_finish_reduce_epsilon_transitions(ctxt, t1->to);
+            xml_xsd10_fa_finish_reduce_epsilon_transitions(ctxt, t1->to);
     }
 }
 
@@ -1784,9 +1784,9 @@ xml_fa_finish_reduce_epsilon_transitions(XmlRegParserCtxt *ctxt, int tonr) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_eliminate_simple_epsilon_transitions(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_eliminate_simple_epsilon_transitions(XmlXsd10RegParserCtxt *ctxt) {
     int statenr, i, j, newto;
-    XmlRegState *state, *tmp;
+    XmlXsd10RegState *state, *tmp;
 
     for (statenr = 0;statenr < ctxt->nbStates;statenr++) {
 	state = ctxt->states[statenr];
@@ -1794,8 +1794,8 @@ xml_fa_eliminate_simple_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 	    continue;
 	if (state->nbTrans != 1)
 	    continue;
-       if (state->type == XML_REGEXP_UNREACH_STATE ||
-           state->type == XML_REGEXP_FINAL_STATE)
+       if (state->type == XML_XSD10_REGEXP_UNREACH_STATE ||
+           state->type == XML_XSD10_REGEXP_FINAL_STATE)
 	    continue;
 	/* is the only transition out a basic transition */
 	if ((state->trans[0].atom == NULL) &&
@@ -1805,26 +1805,26 @@ xml_fa_eliminate_simple_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 	    (state->trans[0].count < 0)) {
 	    newto = state->trans[0].to;
 
-            if (state->type == XML_REGEXP_START_STATE) {
+            if (state->type == XML_XSD10_REGEXP_START_STATE) {
             } else {
 	        for (i = 0;i < state->nbTransTo;i++) {
 		    tmp = ctxt->states[state->transTo[i]];
 		    for (j = 0;j < tmp->nbTrans;j++) {
 			if (tmp->trans[j].to == statenr) {
 			    tmp->trans[j].to = -1;
-			    xml_reg_state_add_trans(ctxt, tmp, tmp->trans[j].atom,
+			    xml_xsd10_reg_state_add_trans(ctxt, tmp, tmp->trans[j].atom,
 						ctxt->states[newto],
 					        tmp->trans[j].counter,
 						tmp->trans[j].count);
 			}
 		    }
 		}
-		if (state->type == XML_REGEXP_FINAL_STATE)
-		    ctxt->states[newto]->type = XML_REGEXP_FINAL_STATE;
+		if (state->type == XML_XSD10_REGEXP_FINAL_STATE)
+		    ctxt->states[newto]->type = XML_XSD10_REGEXP_FINAL_STATE;
 		/* eliminate the transition completely */
 		state->nbTrans = 0;
 
-                state->type = XML_REGEXP_UNREACH_STATE;
+                state->type = XML_XSD10_REGEXP_UNREACH_STATE;
 
 	    }
 
@@ -1837,9 +1837,9 @@ xml_fa_eliminate_simple_epsilon_transitions(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_eliminate_epsilon_transitions(XmlXsd10RegParserCtxt *ctxt) {
     int statenr, transnr;
-    XmlRegState *state;
+    XmlXsd10RegState *state;
     int has_epsilon;
 
     if (ctxt->states == NULL) return;
@@ -1848,11 +1848,11 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
      * Eliminate simple epsilon transition and the associated unreachable
      * states.
      */
-    xml_fa_eliminate_simple_epsilon_transitions(ctxt);
+    xml_xsd10_fa_eliminate_simple_epsilon_transitions(ctxt);
     for (statenr = 0;statenr < ctxt->nbStates;statenr++) {
 	state = ctxt->states[statenr];
-	if ((state != NULL) && (state->type == XML_REGEXP_UNREACH_STATE)) {
-	    xml_reg_free_state(state);
+	if ((state != NULL) && (state->type == XML_XSD10_REGEXP_UNREACH_STATE)) {
+	    xml_xsd10_reg_free_state(state);
 	    ctxt->states[statenr] = NULL;
 	}
     }
@@ -1872,8 +1872,8 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 	if (state == NULL)
 	    continue;
 	if ((state->nbTrans == 0) &&
-	    (state->type != XML_REGEXP_FINAL_STATE)) {
-	    state->type = XML_REGEXP_SINK_STATE;
+	    (state->type != XML_XSD10_REGEXP_FINAL_STATE)) {
+	    state->type = XML_XSD10_REGEXP_SINK_STATE;
 	}
 	for (transnr = 0;transnr < state->nbTrans;transnr++) {
 	    if ((state->trans[transnr].atom == NULL) &&
@@ -1885,11 +1885,11 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 
 		    has_epsilon = 1;
 		    state->trans[transnr].to = -2;
-		    state->mark = XML_REGEXP_MARK_START;
-		    xml_fa_reduce_epsilon_transitions(ctxt, statenr,
+		    state->mark = XML_XSD10_REGEXP_MARK_START;
+		    xml_xsd10_fa_reduce_epsilon_transitions(ctxt, statenr,
 				      newto, state->trans[transnr].counter);
-		    xml_fa_finish_reduce_epsilon_transitions(ctxt, newto);
-		    state->mark = XML_REGEXP_MARK_NORMAL;
+		    xml_xsd10_fa_finish_reduce_epsilon_transitions(ctxt, newto);
+		    state->mark = XML_XSD10_REGEXP_MARK_NORMAL;
 	        }
 	    }
 	}
@@ -1903,7 +1903,7 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 	    if (state == NULL)
 		continue;
 	    for (transnr = 0;transnr < state->nbTrans;transnr++) {
-		XmlRegTrans *trans = &(state->trans[transnr]);
+		XmlXsd10RegTrans *trans = &(state->trans[transnr]);
 		if ((trans->atom == NULL) &&
 		    (trans->count < 0) &&
 		    (trans->to >= 0)) {
@@ -1919,14 +1919,14 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
     for (statenr = 0;statenr < ctxt->nbStates;statenr++) {
 	state = ctxt->states[statenr];
 	if (state != NULL)
-	    state->reached = XML_REGEXP_MARK_NORMAL;
+	    state->reached = XML_XSD10_REGEXP_MARK_NORMAL;
     }
     state = ctxt->states[0];
     if (state != NULL)
-	state->reached = XML_REGEXP_MARK_START;
+	state->reached = XML_XSD10_REGEXP_MARK_START;
     while (state != NULL) {
-	XmlRegState *target = NULL;
-	state->reached = XML_REGEXP_MARK_VISITED;
+	XmlXsd10RegState *target = NULL;
+	state->reached = XML_XSD10_REGEXP_MARK_VISITED;
 	/*
 	 * Mark all states reachable from the current reachable state
 	 */
@@ -1938,8 +1938,8 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 
 		if (ctxt->states[newto] == NULL)
 		    continue;
-		if (ctxt->states[newto]->reached == XML_REGEXP_MARK_NORMAL) {
-		    ctxt->states[newto]->reached = XML_REGEXP_MARK_START;
+		if (ctxt->states[newto]->reached == XML_XSD10_REGEXP_MARK_NORMAL) {
+		    ctxt->states[newto]->reached = XML_XSD10_REGEXP_MARK_START;
 		    target = ctxt->states[newto];
 		}
 	    }
@@ -1952,7 +1952,7 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 	    for (statenr = 1;statenr < ctxt->nbStates;statenr++) {
 		state = ctxt->states[statenr];
 		if ((state != NULL) && (state->reached ==
-			XML_REGEXP_MARK_START)) {
+			XML_XSD10_REGEXP_MARK_START)) {
 		    target = state;
 		    break;
 		}
@@ -1962,8 +1962,8 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
     }
     for (statenr = 0;statenr < ctxt->nbStates;statenr++) {
 	state = ctxt->states[statenr];
-	if ((state != NULL) && (state->reached == XML_REGEXP_MARK_NORMAL)) {
-	    xml_reg_free_state(state);
+	if ((state != NULL) && (state->reached == XML_XSD10_REGEXP_MARK_NORMAL)) {
+	    xml_xsd10_reg_free_state(state);
 	    ctxt->states[statenr] = NULL;
 	}
     }
@@ -1972,40 +1972,40 @@ xml_fa_eliminate_epsilon_transitions(XmlRegParserCtxt *ctxt) {
 
 /* Port of xmlFACompareRanges. */
 static int
-xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
+xml_xsd10_fa_compare_ranges(XmlXsd10RegRange *range1, XmlXsd10RegRange *range2) {
     int ret = 0;
 
-    if ((range1->type == XML_REGEXP_RANGES) ||
-        (range2->type == XML_REGEXP_RANGES) ||
-        (range2->type == XML_REGEXP_SUBREG) ||
-        (range1->type == XML_REGEXP_SUBREG) ||
-        (range1->type == XML_REGEXP_STRING) ||
-        (range2->type == XML_REGEXP_STRING))
+    if ((range1->type == XML_XSD10_REGEXP_RANGES) ||
+        (range2->type == XML_XSD10_REGEXP_RANGES) ||
+        (range2->type == XML_XSD10_REGEXP_SUBREG) ||
+        (range1->type == XML_XSD10_REGEXP_SUBREG) ||
+        (range1->type == XML_XSD10_REGEXP_STRING) ||
+        (range2->type == XML_XSD10_REGEXP_STRING))
 	return(-1);
 
     /* put them in order */
     if (range1->type > range2->type) {
-        XmlRegRange *tmp;
+        XmlXsd10RegRange *tmp;
 
 	tmp = range1;
 	range1 = range2;
 	range2 = tmp;
     }
-    if ((range1->type == XML_REGEXP_ANYCHAR) ||
-        (range2->type == XML_REGEXP_ANYCHAR)) {
+    if ((range1->type == XML_XSD10_REGEXP_ANYCHAR) ||
+        (range2->type == XML_XSD10_REGEXP_ANYCHAR)) {
 	ret = 1;
-    } else if ((range1->type == XML_REGEXP_EPSILON) ||
-               (range2->type == XML_REGEXP_EPSILON)) {
+    } else if ((range1->type == XML_XSD10_REGEXP_EPSILON) ||
+               (range2->type == XML_XSD10_REGEXP_EPSILON)) {
 	return(0);
     } else if (range1->type == range2->type) {
-        if (range1->type != XML_REGEXP_CHARVAL)
+        if (range1->type != XML_XSD10_REGEXP_CHARVAL)
             ret = 1;
         else if ((range1->end < range2->start) ||
 	         (range2->end < range1->start))
 	    ret = 0;
 	else
 	    ret = 1;
-    } else if (range1->type == XML_REGEXP_CHARVAL) {
+    } else if (range1->type == XML_XSD10_REGEXP_CHARVAL) {
         int codepoint;
 	int neg = 0;
 
@@ -2020,7 +2020,7 @@ xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
 	    neg = 1;
 
 	for (codepoint = range1->start;codepoint <= range1->end ;codepoint++) {
-	    ret = xml_reg_check_character_range(range2->type, codepoint,
+	    ret = xml_xsd10_reg_check_character_range(range2->type, codepoint,
 					    0, range2->start, range2->end,
 					    range2->blockName);
 	    if (ret < 0)
@@ -2030,10 +2030,10 @@ xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
 		return(1);
 	}
 	return(0);
-    } else if ((range1->type == XML_REGEXP_BLOCK_NAME) ||
-               (range2->type == XML_REGEXP_BLOCK_NAME)) {
+    } else if ((range1->type == XML_XSD10_REGEXP_BLOCK_NAME) ||
+               (range2->type == XML_XSD10_REGEXP_BLOCK_NAME)) {
 	if (range1->type == range2->type) {
-	    ret = xml_reg_str_equal(range1->blockName, range2->blockName);
+	    ret = xml_xsd10_reg_str_equal(range1->blockName, range2->blockName);
 	} else {
 	    /*
 	     * comparing a block range with anything else is way
@@ -2043,22 +2043,22 @@ xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
 	     */
 	    return(1);
 	}
-    } else if ((range1->type < XML_REGEXP_LETTER) ||
-               (range2->type < XML_REGEXP_LETTER)) {
-	if ((range1->type == XML_REGEXP_ANYSPACE) &&
-	    (range2->type == XML_REGEXP_NOTSPACE))
+    } else if ((range1->type < XML_XSD10_REGEXP_LETTER) ||
+               (range2->type < XML_XSD10_REGEXP_LETTER)) {
+	if ((range1->type == XML_XSD10_REGEXP_ANYSPACE) &&
+	    (range2->type == XML_XSD10_REGEXP_NOTSPACE))
 	    ret = 0;
-	else if ((range1->type == XML_REGEXP_INITNAME) &&
-	         (range2->type == XML_REGEXP_NOTINITNAME))
+	else if ((range1->type == XML_XSD10_REGEXP_INITNAME) &&
+	         (range2->type == XML_XSD10_REGEXP_NOTINITNAME))
 	    ret = 0;
-	else if ((range1->type == XML_REGEXP_NAMECHAR) &&
-	         (range2->type == XML_REGEXP_NOTNAMECHAR))
+	else if ((range1->type == XML_XSD10_REGEXP_NAMECHAR) &&
+	         (range2->type == XML_XSD10_REGEXP_NOTNAMECHAR))
 	    ret = 0;
-	else if ((range1->type == XML_REGEXP_DECIMAL) &&
-	         (range2->type == XML_REGEXP_NOTDECIMAL))
+	else if ((range1->type == XML_XSD10_REGEXP_DECIMAL) &&
+	         (range2->type == XML_XSD10_REGEXP_NOTDECIMAL))
 	    ret = 0;
-	else if ((range1->type == XML_REGEXP_REALCHAR) &&
-	         (range2->type == XML_REGEXP_NOTREALCHAR))
+	else if ((range1->type == XML_XSD10_REGEXP_REALCHAR) &&
+	         (range2->type == XML_XSD10_REGEXP_NOTREALCHAR))
 	    ret = 0;
 	else {
 	    /* same thing to limit complexity */
@@ -2068,59 +2068,59 @@ xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
         ret = 0;
         /* range1->type < range2->type here */
         switch (range1->type) {
-	    case XML_REGEXP_LETTER:
+	    case XML_XSD10_REGEXP_LETTER:
 	         /* all disjoint except in the subgroups */
-	         if ((range2->type == XML_REGEXP_LETTER_UPPERCASE) ||
-		     (range2->type == XML_REGEXP_LETTER_LOWERCASE) ||
-		     (range2->type == XML_REGEXP_LETTER_TITLECASE) ||
-		     (range2->type == XML_REGEXP_LETTER_MODIFIER) ||
-		     (range2->type == XML_REGEXP_LETTER_OTHERS))
+	         if ((range2->type == XML_XSD10_REGEXP_LETTER_UPPERCASE) ||
+		     (range2->type == XML_XSD10_REGEXP_LETTER_LOWERCASE) ||
+		     (range2->type == XML_XSD10_REGEXP_LETTER_TITLECASE) ||
+		     (range2->type == XML_XSD10_REGEXP_LETTER_MODIFIER) ||
+		     (range2->type == XML_XSD10_REGEXP_LETTER_OTHERS))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_MARK:
-	         if ((range2->type == XML_REGEXP_MARK_NONSPACING) ||
-		     (range2->type == XML_REGEXP_MARK_SPACECOMBINING) ||
-		     (range2->type == XML_REGEXP_MARK_ENCLOSING))
+	    case XML_XSD10_REGEXP_MARK:
+	         if ((range2->type == XML_XSD10_REGEXP_MARK_NONSPACING) ||
+		     (range2->type == XML_XSD10_REGEXP_MARK_SPACECOMBINING) ||
+		     (range2->type == XML_XSD10_REGEXP_MARK_ENCLOSING))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_NUMBER:
-	         if ((range2->type == XML_REGEXP_NUMBER_DECIMAL) ||
-		     (range2->type == XML_REGEXP_NUMBER_LETTER) ||
-		     (range2->type == XML_REGEXP_NUMBER_OTHERS))
+	    case XML_XSD10_REGEXP_NUMBER:
+	         if ((range2->type == XML_XSD10_REGEXP_NUMBER_DECIMAL) ||
+		     (range2->type == XML_XSD10_REGEXP_NUMBER_LETTER) ||
+		     (range2->type == XML_XSD10_REGEXP_NUMBER_OTHERS))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_PUNCT:
-	         if ((range2->type == XML_REGEXP_PUNCT_CONNECTOR) ||
-		     (range2->type == XML_REGEXP_PUNCT_DASH) ||
-		     (range2->type == XML_REGEXP_PUNCT_OPEN) ||
-		     (range2->type == XML_REGEXP_PUNCT_CLOSE) ||
-		     (range2->type == XML_REGEXP_PUNCT_INITQUOTE) ||
-		     (range2->type == XML_REGEXP_PUNCT_FINQUOTE) ||
-		     (range2->type == XML_REGEXP_PUNCT_OTHERS))
+	    case XML_XSD10_REGEXP_PUNCT:
+	         if ((range2->type == XML_XSD10_REGEXP_PUNCT_CONNECTOR) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_DASH) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_OPEN) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_CLOSE) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_INITQUOTE) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_FINQUOTE) ||
+		     (range2->type == XML_XSD10_REGEXP_PUNCT_OTHERS))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_SEPAR:
-	         if ((range2->type == XML_REGEXP_SEPAR_SPACE) ||
-		     (range2->type == XML_REGEXP_SEPAR_LINE) ||
-		     (range2->type == XML_REGEXP_SEPAR_PARA))
+	    case XML_XSD10_REGEXP_SEPAR:
+	         if ((range2->type == XML_XSD10_REGEXP_SEPAR_SPACE) ||
+		     (range2->type == XML_XSD10_REGEXP_SEPAR_LINE) ||
+		     (range2->type == XML_XSD10_REGEXP_SEPAR_PARA))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_SYMBOL:
-	         if ((range2->type == XML_REGEXP_SYMBOL_MATH) ||
-		     (range2->type == XML_REGEXP_SYMBOL_CURRENCY) ||
-		     (range2->type == XML_REGEXP_SYMBOL_MODIFIER) ||
-		     (range2->type == XML_REGEXP_SYMBOL_OTHERS))
+	    case XML_XSD10_REGEXP_SYMBOL:
+	         if ((range2->type == XML_XSD10_REGEXP_SYMBOL_MATH) ||
+		     (range2->type == XML_XSD10_REGEXP_SYMBOL_CURRENCY) ||
+		     (range2->type == XML_XSD10_REGEXP_SYMBOL_MODIFIER) ||
+		     (range2->type == XML_XSD10_REGEXP_SYMBOL_OTHERS))
 		     ret = 1;
 		 break;
-	    case XML_REGEXP_OTHER:
-	         if ((range2->type == XML_REGEXP_OTHER_CONTROL) ||
-		     (range2->type == XML_REGEXP_OTHER_FORMAT) ||
-		     (range2->type == XML_REGEXP_OTHER_PRIVATE))
+	    case XML_XSD10_REGEXP_OTHER:
+	         if ((range2->type == XML_XSD10_REGEXP_OTHER_CONTROL) ||
+		     (range2->type == XML_XSD10_REGEXP_OTHER_FORMAT) ||
+		     (range2->type == XML_XSD10_REGEXP_OTHER_PRIVATE))
 		     ret = 1;
 		 break;
             default:
-	         if ((range2->type >= XML_REGEXP_LETTER) &&
-		     (range2->type < XML_REGEXP_BLOCK_NAME))
+	         if ((range2->type >= XML_XSD10_REGEXP_LETTER) &&
+		     (range2->type < XML_XSD10_REGEXP_BLOCK_NAME))
 		     ret = 0;
 		 else {
 		     /* safety net ! */
@@ -2138,196 +2138,196 @@ xml_fa_compare_ranges(XmlRegRange *range1, XmlRegRange *range2) {
  * Port of xmlFACompareAtomTypes.
  *
  * Compares two atoms type to check whether they intersect in some ways,
- * this is used by xml_fa_compare_atoms only
+ * this is used by xml_xsd10_fa_compare_atoms only
  *
  * @param type1  an atom type
  * @param type2  an atom type
  * @returns 1 if they may intersect and 0 otherwise
  */
 static int
-xml_fa_compare_atom_types(XmlRegAtomType type1, XmlRegAtomType type2) {
-    if ((type1 == XML_REGEXP_EPSILON) ||
-        (type1 == XML_REGEXP_CHARVAL) ||
-	(type1 == XML_REGEXP_RANGES) ||
-	(type1 == XML_REGEXP_SUBREG) ||
-	(type1 == XML_REGEXP_STRING) ||
-	(type1 == XML_REGEXP_ANYCHAR))
+xml_xsd10_fa_compare_atom_types(XmlXsd10RegAtomType type1, XmlXsd10RegAtomType type2) {
+    if ((type1 == XML_XSD10_REGEXP_EPSILON) ||
+        (type1 == XML_XSD10_REGEXP_CHARVAL) ||
+	(type1 == XML_XSD10_REGEXP_RANGES) ||
+	(type1 == XML_XSD10_REGEXP_SUBREG) ||
+	(type1 == XML_XSD10_REGEXP_STRING) ||
+	(type1 == XML_XSD10_REGEXP_ANYCHAR))
 	return(1);
-    if ((type2 == XML_REGEXP_EPSILON) ||
-        (type2 == XML_REGEXP_CHARVAL) ||
-	(type2 == XML_REGEXP_RANGES) ||
-	(type2 == XML_REGEXP_SUBREG) ||
-	(type2 == XML_REGEXP_STRING) ||
-	(type2 == XML_REGEXP_ANYCHAR))
+    if ((type2 == XML_XSD10_REGEXP_EPSILON) ||
+        (type2 == XML_XSD10_REGEXP_CHARVAL) ||
+	(type2 == XML_XSD10_REGEXP_RANGES) ||
+	(type2 == XML_XSD10_REGEXP_SUBREG) ||
+	(type2 == XML_XSD10_REGEXP_STRING) ||
+	(type2 == XML_XSD10_REGEXP_ANYCHAR))
 	return(1);
 
     if (type1 == type2) return(1);
 
     /* simplify subsequent compares by making sure type1 < type2 */
     if (type1 > type2) {
-        XmlRegAtomType tmp = type1;
+        XmlXsd10RegAtomType tmp = type1;
 	type1 = type2;
 	type2 = tmp;
     }
     switch (type1) {
-        case XML_REGEXP_ANYSPACE: /* \s */
+        case XML_XSD10_REGEXP_ANYSPACE: /* \s */
 	    /* can't be a letter, number, mark, punctuation, symbol */
-	    if ((type2 == XML_REGEXP_NOTSPACE) ||
-		((type2 >= XML_REGEXP_LETTER) &&
-		 (type2 <= XML_REGEXP_LETTER_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_NUMBER) &&
-		 (type2 <= XML_REGEXP_NUMBER_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_MARK) &&
-		 (type2 <= XML_REGEXP_MARK_ENCLOSING)) ||
-	        ((type2 >= XML_REGEXP_PUNCT) &&
-		 (type2 <= XML_REGEXP_PUNCT_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_SYMBOL) &&
-		 (type2 <= XML_REGEXP_SYMBOL_OTHERS))
+	    if ((type2 == XML_XSD10_REGEXP_NOTSPACE) ||
+		((type2 >= XML_XSD10_REGEXP_LETTER) &&
+		 (type2 <= XML_XSD10_REGEXP_LETTER_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_NUMBER) &&
+		 (type2 <= XML_XSD10_REGEXP_NUMBER_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_MARK) &&
+		 (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)) ||
+	        ((type2 >= XML_XSD10_REGEXP_PUNCT) &&
+		 (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SYMBOL) &&
+		 (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS))
 	        ) return(0);
 	    break;
-        case XML_REGEXP_NOTSPACE: /* \S */
+        case XML_XSD10_REGEXP_NOTSPACE: /* \S */
 	    break;
-        case XML_REGEXP_INITNAME: /* \l */
+        case XML_XSD10_REGEXP_INITNAME: /* \l */
 	    /* can't be a number, mark, separator, punctuation, symbol or other */
-	    if ((type2 == XML_REGEXP_NOTINITNAME) ||
-	        ((type2 >= XML_REGEXP_NUMBER) &&
-		 (type2 <= XML_REGEXP_NUMBER_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_MARK) &&
-		 (type2 <= XML_REGEXP_MARK_ENCLOSING)) ||
-	        ((type2 >= XML_REGEXP_SEPAR) &&
-		 (type2 <= XML_REGEXP_SEPAR_PARA)) ||
-	        ((type2 >= XML_REGEXP_PUNCT) &&
-		 (type2 <= XML_REGEXP_PUNCT_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_SYMBOL) &&
-		 (type2 <= XML_REGEXP_SYMBOL_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_OTHER) &&
-		 (type2 <= XML_REGEXP_OTHER_NA))
+	    if ((type2 == XML_XSD10_REGEXP_NOTINITNAME) ||
+	        ((type2 >= XML_XSD10_REGEXP_NUMBER) &&
+		 (type2 <= XML_XSD10_REGEXP_NUMBER_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_MARK) &&
+		 (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SEPAR) &&
+		 (type2 <= XML_XSD10_REGEXP_SEPAR_PARA)) ||
+	        ((type2 >= XML_XSD10_REGEXP_PUNCT) &&
+		 (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SYMBOL) &&
+		 (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_OTHER) &&
+		 (type2 <= XML_XSD10_REGEXP_OTHER_NA))
 		) return(0);
 	    break;
-        case XML_REGEXP_NOTINITNAME: /* \L */
+        case XML_XSD10_REGEXP_NOTINITNAME: /* \L */
 	    break;
-        case XML_REGEXP_NAMECHAR: /* \c */
+        case XML_XSD10_REGEXP_NAMECHAR: /* \c */
 	    /* can't be a mark, separator, punctuation, symbol or other */
-	    if ((type2 == XML_REGEXP_NOTNAMECHAR) ||
-	        ((type2 >= XML_REGEXP_MARK) &&
-		 (type2 <= XML_REGEXP_MARK_ENCLOSING)) ||
-	        ((type2 >= XML_REGEXP_PUNCT) &&
-		 (type2 <= XML_REGEXP_PUNCT_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_SEPAR) &&
-		 (type2 <= XML_REGEXP_SEPAR_PARA)) ||
-	        ((type2 >= XML_REGEXP_SYMBOL) &&
-		 (type2 <= XML_REGEXP_SYMBOL_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_OTHER) &&
-		 (type2 <= XML_REGEXP_OTHER_NA))
+	    if ((type2 == XML_XSD10_REGEXP_NOTNAMECHAR) ||
+	        ((type2 >= XML_XSD10_REGEXP_MARK) &&
+		 (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)) ||
+	        ((type2 >= XML_XSD10_REGEXP_PUNCT) &&
+		 (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SEPAR) &&
+		 (type2 <= XML_XSD10_REGEXP_SEPAR_PARA)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SYMBOL) &&
+		 (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_OTHER) &&
+		 (type2 <= XML_XSD10_REGEXP_OTHER_NA))
 		) return(0);
 	    break;
-        case XML_REGEXP_NOTNAMECHAR: /* \C */
+        case XML_XSD10_REGEXP_NOTNAMECHAR: /* \C */
 	    break;
-        case XML_REGEXP_DECIMAL: /* \d */
+        case XML_XSD10_REGEXP_DECIMAL: /* \d */
 	    /* can't be a letter, mark, separator, punctuation, symbol or other */
-	    if ((type2 == XML_REGEXP_NOTDECIMAL) ||
-	        (type2 == XML_REGEXP_REALCHAR) ||
-		((type2 >= XML_REGEXP_LETTER) &&
-		 (type2 <= XML_REGEXP_LETTER_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_MARK) &&
-		 (type2 <= XML_REGEXP_MARK_ENCLOSING)) ||
-	        ((type2 >= XML_REGEXP_PUNCT) &&
-		 (type2 <= XML_REGEXP_PUNCT_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_SEPAR) &&
-		 (type2 <= XML_REGEXP_SEPAR_PARA)) ||
-	        ((type2 >= XML_REGEXP_SYMBOL) &&
-		 (type2 <= XML_REGEXP_SYMBOL_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_OTHER) &&
-		 (type2 <= XML_REGEXP_OTHER_NA))
+	    if ((type2 == XML_XSD10_REGEXP_NOTDECIMAL) ||
+	        (type2 == XML_XSD10_REGEXP_REALCHAR) ||
+		((type2 >= XML_XSD10_REGEXP_LETTER) &&
+		 (type2 <= XML_XSD10_REGEXP_LETTER_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_MARK) &&
+		 (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)) ||
+	        ((type2 >= XML_XSD10_REGEXP_PUNCT) &&
+		 (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SEPAR) &&
+		 (type2 <= XML_XSD10_REGEXP_SEPAR_PARA)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SYMBOL) &&
+		 (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_OTHER) &&
+		 (type2 <= XML_XSD10_REGEXP_OTHER_NA))
 		)return(0);
 	    break;
-        case XML_REGEXP_NOTDECIMAL: /* \D */
+        case XML_XSD10_REGEXP_NOTDECIMAL: /* \D */
 	    break;
-        case XML_REGEXP_REALCHAR: /* \w */
+        case XML_XSD10_REGEXP_REALCHAR: /* \w */
 	    /* can't be a mark, separator, punctuation, symbol or other */
-	    if ((type2 == XML_REGEXP_NOTDECIMAL) ||
-	        ((type2 >= XML_REGEXP_MARK) &&
-		 (type2 <= XML_REGEXP_MARK_ENCLOSING)) ||
-	        ((type2 >= XML_REGEXP_PUNCT) &&
-		 (type2 <= XML_REGEXP_PUNCT_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_SEPAR) &&
-		 (type2 <= XML_REGEXP_SEPAR_PARA)) ||
-	        ((type2 >= XML_REGEXP_SYMBOL) &&
-		 (type2 <= XML_REGEXP_SYMBOL_OTHERS)) ||
-	        ((type2 >= XML_REGEXP_OTHER) &&
-		 (type2 <= XML_REGEXP_OTHER_NA))
+	    if ((type2 == XML_XSD10_REGEXP_NOTDECIMAL) ||
+	        ((type2 >= XML_XSD10_REGEXP_MARK) &&
+		 (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)) ||
+	        ((type2 >= XML_XSD10_REGEXP_PUNCT) &&
+		 (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SEPAR) &&
+		 (type2 <= XML_XSD10_REGEXP_SEPAR_PARA)) ||
+	        ((type2 >= XML_XSD10_REGEXP_SYMBOL) &&
+		 (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS)) ||
+	        ((type2 >= XML_XSD10_REGEXP_OTHER) &&
+		 (type2 <= XML_XSD10_REGEXP_OTHER_NA))
 		)return(0);
 	    break;
-        case XML_REGEXP_NOTREALCHAR: /* \W */
+        case XML_XSD10_REGEXP_NOTREALCHAR: /* \W */
 	    break;
 	/*
 	 * at that point we know both type 1 and type2 are from
 	 * character categories are ordered and are different,
 	 * it becomes simple because this is a partition
 	 */
-        case XML_REGEXP_LETTER:
-	    if (type2 <= XML_REGEXP_LETTER_OTHERS)
+        case XML_XSD10_REGEXP_LETTER:
+	    if (type2 <= XML_XSD10_REGEXP_LETTER_OTHERS)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_LETTER_UPPERCASE:
-        case XML_REGEXP_LETTER_LOWERCASE:
-        case XML_REGEXP_LETTER_TITLECASE:
-        case XML_REGEXP_LETTER_MODIFIER:
-        case XML_REGEXP_LETTER_OTHERS:
+        case XML_XSD10_REGEXP_LETTER_UPPERCASE:
+        case XML_XSD10_REGEXP_LETTER_LOWERCASE:
+        case XML_XSD10_REGEXP_LETTER_TITLECASE:
+        case XML_XSD10_REGEXP_LETTER_MODIFIER:
+        case XML_XSD10_REGEXP_LETTER_OTHERS:
 	    return(0);
-        case XML_REGEXP_MARK:
-	    if (type2 <= XML_REGEXP_MARK_ENCLOSING)
+        case XML_XSD10_REGEXP_MARK:
+	    if (type2 <= XML_XSD10_REGEXP_MARK_ENCLOSING)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_MARK_NONSPACING:
-        case XML_REGEXP_MARK_SPACECOMBINING:
-        case XML_REGEXP_MARK_ENCLOSING:
+        case XML_XSD10_REGEXP_MARK_NONSPACING:
+        case XML_XSD10_REGEXP_MARK_SPACECOMBINING:
+        case XML_XSD10_REGEXP_MARK_ENCLOSING:
 	    return(0);
-        case XML_REGEXP_NUMBER:
-	    if (type2 <= XML_REGEXP_NUMBER_OTHERS)
+        case XML_XSD10_REGEXP_NUMBER:
+	    if (type2 <= XML_XSD10_REGEXP_NUMBER_OTHERS)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_NUMBER_DECIMAL:
-        case XML_REGEXP_NUMBER_LETTER:
-        case XML_REGEXP_NUMBER_OTHERS:
+        case XML_XSD10_REGEXP_NUMBER_DECIMAL:
+        case XML_XSD10_REGEXP_NUMBER_LETTER:
+        case XML_XSD10_REGEXP_NUMBER_OTHERS:
 	    return(0);
-        case XML_REGEXP_PUNCT:
-	    if (type2 <= XML_REGEXP_PUNCT_OTHERS)
+        case XML_XSD10_REGEXP_PUNCT:
+	    if (type2 <= XML_XSD10_REGEXP_PUNCT_OTHERS)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_PUNCT_CONNECTOR:
-        case XML_REGEXP_PUNCT_DASH:
-        case XML_REGEXP_PUNCT_OPEN:
-        case XML_REGEXP_PUNCT_CLOSE:
-        case XML_REGEXP_PUNCT_INITQUOTE:
-        case XML_REGEXP_PUNCT_FINQUOTE:
-        case XML_REGEXP_PUNCT_OTHERS:
+        case XML_XSD10_REGEXP_PUNCT_CONNECTOR:
+        case XML_XSD10_REGEXP_PUNCT_DASH:
+        case XML_XSD10_REGEXP_PUNCT_OPEN:
+        case XML_XSD10_REGEXP_PUNCT_CLOSE:
+        case XML_XSD10_REGEXP_PUNCT_INITQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_FINQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_OTHERS:
 	    return(0);
-        case XML_REGEXP_SEPAR:
-	    if (type2 <= XML_REGEXP_SEPAR_PARA)
+        case XML_XSD10_REGEXP_SEPAR:
+	    if (type2 <= XML_XSD10_REGEXP_SEPAR_PARA)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_SEPAR_SPACE:
-        case XML_REGEXP_SEPAR_LINE:
-        case XML_REGEXP_SEPAR_PARA:
+        case XML_XSD10_REGEXP_SEPAR_SPACE:
+        case XML_XSD10_REGEXP_SEPAR_LINE:
+        case XML_XSD10_REGEXP_SEPAR_PARA:
 	    return(0);
-        case XML_REGEXP_SYMBOL:
-	    if (type2 <= XML_REGEXP_SYMBOL_OTHERS)
+        case XML_XSD10_REGEXP_SYMBOL:
+	    if (type2 <= XML_XSD10_REGEXP_SYMBOL_OTHERS)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_SYMBOL_MATH:
-        case XML_REGEXP_SYMBOL_CURRENCY:
-        case XML_REGEXP_SYMBOL_MODIFIER:
-        case XML_REGEXP_SYMBOL_OTHERS:
+        case XML_XSD10_REGEXP_SYMBOL_MATH:
+        case XML_XSD10_REGEXP_SYMBOL_CURRENCY:
+        case XML_XSD10_REGEXP_SYMBOL_MODIFIER:
+        case XML_XSD10_REGEXP_SYMBOL_OTHERS:
 	    return(0);
-        case XML_REGEXP_OTHER:
-	    if (type2 <= XML_REGEXP_OTHER_NA)
+        case XML_XSD10_REGEXP_OTHER:
+	    if (type2 <= XML_XSD10_REGEXP_OTHER_NA)
 	        return(1);
 	    return(0);
-        case XML_REGEXP_OTHER_CONTROL:
-        case XML_REGEXP_OTHER_FORMAT:
-        case XML_REGEXP_OTHER_PRIVATE:
-        case XML_REGEXP_OTHER_NA:
+        case XML_XSD10_REGEXP_OTHER_CONTROL:
+        case XML_XSD10_REGEXP_OTHER_FORMAT:
+        case XML_XSD10_REGEXP_OTHER_PRIVATE:
+        case XML_XSD10_REGEXP_OTHER_NA:
 	    return(0);
 	default:
 	    break;
@@ -2347,7 +2347,7 @@ xml_fa_compare_atom_types(XmlRegAtomType type1, XmlRegAtomType type2) {
  * @returns 1 if same and 0 otherwise
  */
 static int
-xml_fa_equal_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
+xml_xsd10_fa_equal_atoms(XmlXsd10RegAtom *atom1, XmlXsd10RegAtom *atom2, int deep) {
     int ret = 0;
 
     if (atom1 == atom2)
@@ -2358,20 +2358,20 @@ xml_fa_equal_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
     if (atom1->type != atom2->type)
         return(0);
     switch (atom1->type) {
-        case XML_REGEXP_EPSILON:
+        case XML_XSD10_REGEXP_EPSILON:
 	    ret = 0;
 	    break;
-        case XML_REGEXP_STRING:
+        case XML_XSD10_REGEXP_STRING:
             if (!deep)
                 ret = (atom1->valuep == atom2->valuep);
             else
-                ret = xml_reg_str_equal((char *)atom1->valuep,
+                ret = xml_xsd10_reg_str_equal((char *)atom1->valuep,
                                   (char *)atom2->valuep);
 	    break;
-        case XML_REGEXP_CHARVAL:
+        case XML_XSD10_REGEXP_CHARVAL:
 	    ret = (atom1->codepoint == atom2->codepoint);
 	    break;
-	case XML_REGEXP_RANGES:
+	case XML_XSD10_REGEXP_RANGES:
 	    /* too hard to do in the general case */
 	    ret = 0;
 	default:
@@ -2384,7 +2384,7 @@ xml_fa_equal_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
  * Port of xmlFACompareAtoms.
  *
  * Compares two atoms to check whether they intersect in some ways,
- * this is used by xml_fa_computes_determinism and xml_fa_recurse_determinism only
+ * this is used by xml_xsd10_fa_computes_determinism and xml_xsd10_fa_recurse_determinism only
  *
  * @param atom1  an atom
  * @param atom2  an atom
@@ -2392,7 +2392,7 @@ xml_fa_equal_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
  * @returns 1 if yes and 0 otherwise
  */
 static int
-xml_fa_compare_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
+xml_xsd10_fa_compare_atoms(XmlXsd10RegAtom *atom1, XmlXsd10RegAtom *atom2, int deep) {
     int ret = 1;
 
     if (atom1 == atom2)
@@ -2400,54 +2400,54 @@ xml_fa_compare_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
     if ((atom1 == NULL) || (atom2 == NULL))
 	return(0);
 
-    if ((atom1->type == XML_REGEXP_ANYCHAR) ||
-        (atom2->type == XML_REGEXP_ANYCHAR))
+    if ((atom1->type == XML_XSD10_REGEXP_ANYCHAR) ||
+        (atom2->type == XML_XSD10_REGEXP_ANYCHAR))
 	return(1);
 
     if (atom1->type > atom2->type) {
-	XmlRegAtom *tmp;
+	XmlXsd10RegAtom *tmp;
 	tmp = atom1;
 	atom1 = atom2;
 	atom2 = tmp;
     }
     if (atom1->type != atom2->type) {
-        ret = xml_fa_compare_atom_types(atom1->type, atom2->type);
+        ret = xml_xsd10_fa_compare_atom_types(atom1->type, atom2->type);
 	/* if they can't intersect at the type level break now */
 	if (ret == 0)
 	    return(0);
     }
     switch (atom1->type) {
-        case XML_REGEXP_STRING:
+        case XML_XSD10_REGEXP_STRING:
             if (!deep)
                 ret = (atom1->valuep != atom2->valuep);
             else {
                 char *val1 = (char *)atom1->valuep;
                 char *val2 = (char *)atom2->valuep;
-                int compound1 = (xml_reg_strchr(val1, '|') != NULL);
-                int compound2 = (xml_reg_strchr(val2, '|') != NULL);
+                int compound1 = (xml_xsd10_reg_strchr(val1, '|') != NULL);
+                int compound2 = (xml_xsd10_reg_strchr(val2, '|') != NULL);
 
                 /* Ignore negative match flag for ##other namespaces */
                 if (compound1 != compound2)
                     return(0);
 
-                ret = xml_reg_str_equal_wildcard(val1, val2);
+                ret = xml_xsd10_reg_str_equal_wildcard(val1, val2);
             }
 	    break;
-        case XML_REGEXP_EPSILON:
+        case XML_XSD10_REGEXP_EPSILON:
 	    goto not_determinist;
-        case XML_REGEXP_CHARVAL:
-	    if (atom2->type == XML_REGEXP_CHARVAL) {
+        case XML_XSD10_REGEXP_CHARVAL:
+	    if (atom2->type == XML_XSD10_REGEXP_CHARVAL) {
 		ret = (atom1->codepoint == atom2->codepoint);
 	    } else {
-	        ret = xml_reg_check_character(atom2, atom1->codepoint);
+	        ret = xml_xsd10_reg_check_character(atom2, atom1->codepoint);
 		if (ret < 0)
 		    ret = 1;
 	    }
 	    break;
-        case XML_REGEXP_RANGES:
-	    if (atom2->type == XML_REGEXP_RANGES) {
+        case XML_XSD10_REGEXP_RANGES:
+	    if (atom2->type == XML_XSD10_REGEXP_RANGES) {
 	        int i, j, res;
-		XmlRegRange *r1, *r2;
+		XmlXsd10RegRange *r1, *r2;
 
 		/*
 		 * need to check that none of the ranges eventually matches
@@ -2456,7 +2456,7 @@ xml_fa_compare_atoms(XmlRegAtom *atom1, XmlRegAtom *atom2, int deep) {
 		    for (j = 0;j < atom2->nbRanges;j++) {
 			r1 = atom1->ranges[i];
 			r2 = atom2->ranges[j];
-			res = xml_fa_compare_ranges(r1, r2);
+			res = xml_xsd10_fa_compare_ranges(r1, r2);
 			if (res == 1) {
 			    ret = 1;
 			    goto done;
@@ -2483,7 +2483,7 @@ not_determinist:
  * Port of xmlFARecurseDeterminism.
  *
  * Check whether the associated regexp is determinist,
- * should be called after xml_fa_eliminate_epsilon_transitions
+ * should be called after xml_xsd10_fa_eliminate_epsilon_transitions
  *
  * @param ctxt  a regexp parser context
  * @param state  regexp state
@@ -2492,17 +2492,17 @@ not_determinist:
  * @param atom  the atom
  */
 static int
-xml_fa_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state,
-	                int fromnr, int tonr, XmlRegAtom *atom) {
+xml_xsd10_fa_recurse_determinism(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *state,
+	                int fromnr, int tonr, XmlXsd10RegAtom *atom) {
     int ret = 1;
     int res;
     int transnr, nbTrans;
-    XmlRegTrans *t1;
+    XmlXsd10RegTrans *t1;
     int deep = 1;
 
     if (state == NULL)
 	return(ret);
-    if (state->markd == XML_REGEXP_MARK_VISITED)
+    if (state->markd == XML_XSD10_REGEXP_MARK_VISITED)
 	return(ret);
 
     if (ctxt->flags & AM_AUTOMATA_RNG)
@@ -2521,8 +2521,8 @@ xml_fa_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state,
         if ((t1->to < 0) || (t1->to == fromnr))
             continue;
 	if (t1->atom == NULL) {
-	    state->markd = XML_REGEXP_MARK_VISITED;
-	    res = xml_fa_recurse_determinism(ctxt, ctxt->states[t1->to],
+	    state->markd = XML_XSD10_REGEXP_MARK_VISITED;
+	    res = xml_xsd10_fa_recurse_determinism(ctxt, ctxt->states[t1->to],
 		                          fromnr, tonr, atom);
 	    if (res == 0) {
 	        ret = 0;
@@ -2530,10 +2530,10 @@ xml_fa_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state,
 	    }
 	    continue;
 	}
-	if (xml_fa_compare_atoms(t1->atom, atom, deep)) {
+	if (xml_xsd10_fa_compare_atoms(t1->atom, atom, deep)) {
             /* Treat equal transitions as deterministic. */
             if ((t1->to != tonr) ||
-                (!xml_fa_equal_atoms(t1->atom, atom, deep)))
+                (!xml_xsd10_fa_equal_atoms(t1->atom, atom, deep)))
                 ret = 0;
 	    /* mark the transition as non-deterministic */
 	    t1->nd = 1;
@@ -2551,20 +2551,20 @@ xml_fa_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state,
  * @param state  regexp state
  */
 static void
-xml_fa_finish_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state) {
+xml_xsd10_fa_finish_recurse_determinism(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *state) {
     int transnr, nbTrans;
 
     if (state == NULL)
 	return;
-    if (state->markd != XML_REGEXP_MARK_VISITED)
+    if (state->markd != XML_XSD10_REGEXP_MARK_VISITED)
 	return;
-    state->markd = XML_REGEXP_MARK_NORMAL;
+    state->markd = XML_XSD10_REGEXP_MARK_NORMAL;
 
     nbTrans = state->nbTrans;
     for (transnr = 0; transnr < nbTrans; transnr++) {
-	XmlRegTrans *t1 = &state->trans[transnr];
+	XmlXsd10RegTrans *t1 = &state->trans[transnr];
 	if ((t1->atom == NULL) && (t1->to >= 0))
-	    xml_fa_finish_recurse_determinism(ctxt, ctxt->states[t1->to]);
+	    xml_xsd10_fa_finish_recurse_determinism(ctxt, ctxt->states[t1->to]);
     }
 }
 
@@ -2572,15 +2572,15 @@ xml_fa_finish_recurse_determinism(XmlRegParserCtxt *ctxt, XmlRegState *state) {
  * Port of xmlFAComputesDeterminism.
  *
  * Check whether the associated regexp is determinist,
- * should be called after xml_fa_eliminate_epsilon_transitions
+ * should be called after xml_xsd10_fa_eliminate_epsilon_transitions
  *
  * @param ctxt  a regexp parser context
  */
 static int
-xml_fa_computes_determinism(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_computes_determinism(XmlXsd10RegParserCtxt *ctxt) {
     int statenr, transnr;
-    XmlRegState *state;
-    XmlRegTrans *t1, *t2, *last;
+    XmlXsd10RegState *state;
+    XmlXsd10RegTrans *t1, *t2, *last;
     int i;
     int ret = 1;
     int deep = 1;
@@ -2622,7 +2622,7 @@ xml_fa_computes_determinism(XmlRegParserCtxt *ctxt) {
                          * Here we use deep because we want to keep the
                          * transitions which indicate a conflict
                          */
-			if (xml_fa_equal_atoms(t1->atom, t2->atom, deep) &&
+			if (xml_xsd10_fa_equal_atoms(t1->atom, t2->atom, deep) &&
                             (t1->counter == t2->counter) &&
                             (t1->count == t2->count))
 			    t2->to = -1; /* eliminated */
@@ -2663,14 +2663,14 @@ xml_fa_computes_determinism(XmlRegParserCtxt *ctxt) {
                      * But here we don't use deep because we want to
                      * find transitions which indicate a conflict
                      */
-		    if (xml_fa_compare_atoms(t1->atom, t2->atom, 1)) {
+		    if (xml_xsd10_fa_compare_atoms(t1->atom, t2->atom, 1)) {
                         /*
                          * Treat equal counter transitions that couldn't be
                          * eliminated as deterministic.
                          */
                         if ((t1->to != t2->to) ||
                             (t1->counter == t2->counter) ||
-                            (!xml_fa_equal_atoms(t1->atom, t2->atom, deep)))
+                            (!xml_xsd10_fa_equal_atoms(t1->atom, t2->atom, deep)))
                             ret = 0;
 			/* mark the transitions as non-deterministic ones */
 			t1->nd = 1;
@@ -2684,9 +2684,9 @@ xml_fa_computes_determinism(XmlRegParserCtxt *ctxt) {
 		     * do the closure in case of remaining specific
 		     * epsilon transitions like choices or all
 		     */
-		    res = xml_fa_recurse_determinism(ctxt, ctxt->states[t2->to],
+		    res = xml_xsd10_fa_recurse_determinism(ctxt, ctxt->states[t2->to],
 						  statenr, t1->to, t1->atom);
-                    xml_fa_finish_recurse_determinism(ctxt, ctxt->states[t2->to]);
+                    xml_xsd10_fa_finish_recurse_determinism(ctxt, ctxt->states[t2->to]);
 		    /* don't shortcut the computation so all non deterministic
 		       transition get marked down
 		    if (ret == 0)
@@ -2733,172 +2733,172 @@ xml_fa_computes_determinism(XmlRegParserCtxt *ctxt) {
 
 /* Port of xmlRegCheckCharacterRange. */
 static int
-xml_reg_check_character_range(XmlRegAtomType type, int codepoint, int neg,
+xml_xsd10_reg_check_character_range(XmlXsd10RegAtomType type, int codepoint, int neg,
 	                  int start, int end, const char *blockName) {
     int ret = 0;
 
     switch (type) {
-        case XML_REGEXP_STRING:
-        case XML_REGEXP_SUBREG:
-        case XML_REGEXP_RANGES:
-        case XML_REGEXP_EPSILON:
+        case XML_XSD10_REGEXP_STRING:
+        case XML_XSD10_REGEXP_SUBREG:
+        case XML_XSD10_REGEXP_RANGES:
+        case XML_XSD10_REGEXP_EPSILON:
 	    return(-1);
-        case XML_REGEXP_ANYCHAR:
+        case XML_XSD10_REGEXP_ANYCHAR:
 	    ret = ((codepoint != '\n') && (codepoint != '\r'));
 	    break;
-        case XML_REGEXP_CHARVAL:
+        case XML_XSD10_REGEXP_CHARVAL:
 	    ret = ((codepoint >= start) && (codepoint <= end));
 	    break;
-        case XML_REGEXP_NOTSPACE:
+        case XML_XSD10_REGEXP_NOTSPACE:
 	    neg = !neg;
             /* Falls through. */
-        case XML_REGEXP_ANYSPACE:
+        case XML_XSD10_REGEXP_ANYSPACE:
 	    ret = ((codepoint == '\n') || (codepoint == '\r') ||
 		   (codepoint == '\t') || (codepoint == ' '));
 	    break;
-        case XML_REGEXP_NOTINITNAME:
+        case XML_XSD10_REGEXP_NOTINITNAME:
 	    neg = !neg;
             /* Falls through. */
-        case XML_REGEXP_INITNAME:
+        case XML_XSD10_REGEXP_INITNAME:
 	    ret = (xml_char_is_letter(codepoint) ||
 		   (codepoint == '_') || (codepoint == ':'));
 	    break;
-        case XML_REGEXP_NOTNAMECHAR:
+        case XML_XSD10_REGEXP_NOTNAMECHAR:
 	    neg = !neg;
             /* Falls through. */
-        case XML_REGEXP_NAMECHAR:
+        case XML_XSD10_REGEXP_NAMECHAR:
 	    ret = (xml_char_is_letter(codepoint) || xml_char_is_digit(codepoint) ||
 		   (codepoint == '.') || (codepoint == '-') ||
 		   (codepoint == '_') || (codepoint == ':') ||
 		   xml_char_is_combining(codepoint) || xml_char_is_extender(codepoint));
 	    break;
-        case XML_REGEXP_NOTDECIMAL:
+        case XML_XSD10_REGEXP_NOTDECIMAL:
 	    neg = !neg;
             /* Falls through. */
-        case XML_REGEXP_DECIMAL:
+        case XML_XSD10_REGEXP_DECIMAL:
 	    ret = xml_ucs_is_cat_nd(codepoint);
 	    break;
-        case XML_REGEXP_REALCHAR:
+        case XML_XSD10_REGEXP_REALCHAR:
 	    neg = !neg;
             /* Falls through. */
-        case XML_REGEXP_NOTREALCHAR:
+        case XML_XSD10_REGEXP_NOTREALCHAR:
 	    ret = xml_ucs_is_cat_p(codepoint);
 	    if (ret == 0)
 		ret = xml_ucs_is_cat_z(codepoint);
 	    if (ret == 0)
 		ret = xml_ucs_is_cat_c(codepoint);
 	    break;
-        case XML_REGEXP_LETTER:
+        case XML_XSD10_REGEXP_LETTER:
 	    ret = xml_ucs_is_cat_l(codepoint);
 	    break;
-        case XML_REGEXP_LETTER_UPPERCASE:
+        case XML_XSD10_REGEXP_LETTER_UPPERCASE:
 	    ret = xml_ucs_is_cat_lu(codepoint);
 	    break;
-        case XML_REGEXP_LETTER_LOWERCASE:
+        case XML_XSD10_REGEXP_LETTER_LOWERCASE:
 	    ret = xml_ucs_is_cat_ll(codepoint);
 	    break;
-        case XML_REGEXP_LETTER_TITLECASE:
+        case XML_XSD10_REGEXP_LETTER_TITLECASE:
 	    ret = xml_ucs_is_cat_lt(codepoint);
 	    break;
-        case XML_REGEXP_LETTER_MODIFIER:
+        case XML_XSD10_REGEXP_LETTER_MODIFIER:
 	    ret = xml_ucs_is_cat_lm(codepoint);
 	    break;
-        case XML_REGEXP_LETTER_OTHERS:
+        case XML_XSD10_REGEXP_LETTER_OTHERS:
 	    ret = xml_ucs_is_cat_lo(codepoint);
 	    break;
-        case XML_REGEXP_MARK:
+        case XML_XSD10_REGEXP_MARK:
 	    ret = xml_ucs_is_cat_m(codepoint);
 	    break;
-        case XML_REGEXP_MARK_NONSPACING:
+        case XML_XSD10_REGEXP_MARK_NONSPACING:
 	    ret = xml_ucs_is_cat_mn(codepoint);
 	    break;
-        case XML_REGEXP_MARK_SPACECOMBINING:
+        case XML_XSD10_REGEXP_MARK_SPACECOMBINING:
 	    ret = xml_ucs_is_cat_mc(codepoint);
 	    break;
-        case XML_REGEXP_MARK_ENCLOSING:
+        case XML_XSD10_REGEXP_MARK_ENCLOSING:
 	    ret = xml_ucs_is_cat_me(codepoint);
 	    break;
-        case XML_REGEXP_NUMBER:
+        case XML_XSD10_REGEXP_NUMBER:
 	    ret = xml_ucs_is_cat_n(codepoint);
 	    break;
-        case XML_REGEXP_NUMBER_DECIMAL:
+        case XML_XSD10_REGEXP_NUMBER_DECIMAL:
 	    ret = xml_ucs_is_cat_nd(codepoint);
 	    break;
-        case XML_REGEXP_NUMBER_LETTER:
+        case XML_XSD10_REGEXP_NUMBER_LETTER:
 	    ret = xml_ucs_is_cat_nl(codepoint);
 	    break;
-        case XML_REGEXP_NUMBER_OTHERS:
+        case XML_XSD10_REGEXP_NUMBER_OTHERS:
 	    ret = xml_ucs_is_cat_no(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT:
+        case XML_XSD10_REGEXP_PUNCT:
 	    ret = xml_ucs_is_cat_p(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_CONNECTOR:
+        case XML_XSD10_REGEXP_PUNCT_CONNECTOR:
 	    ret = xml_ucs_is_cat_pc(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_DASH:
+        case XML_XSD10_REGEXP_PUNCT_DASH:
 	    ret = xml_ucs_is_cat_pd(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_OPEN:
+        case XML_XSD10_REGEXP_PUNCT_OPEN:
 	    ret = xml_ucs_is_cat_ps(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_CLOSE:
+        case XML_XSD10_REGEXP_PUNCT_CLOSE:
 	    ret = xml_ucs_is_cat_pe(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_INITQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_INITQUOTE:
 	    ret = xml_ucs_is_cat_pi(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_FINQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_FINQUOTE:
 	    ret = xml_ucs_is_cat_pf(codepoint);
 	    break;
-        case XML_REGEXP_PUNCT_OTHERS:
+        case XML_XSD10_REGEXP_PUNCT_OTHERS:
 	    ret = xml_ucs_is_cat_po(codepoint);
 	    break;
-        case XML_REGEXP_SEPAR:
+        case XML_XSD10_REGEXP_SEPAR:
 	    ret = xml_ucs_is_cat_z(codepoint);
 	    break;
-        case XML_REGEXP_SEPAR_SPACE:
+        case XML_XSD10_REGEXP_SEPAR_SPACE:
 	    ret = xml_ucs_is_cat_zs(codepoint);
 	    break;
-        case XML_REGEXP_SEPAR_LINE:
+        case XML_XSD10_REGEXP_SEPAR_LINE:
 	    ret = xml_ucs_is_cat_zl(codepoint);
 	    break;
-        case XML_REGEXP_SEPAR_PARA:
+        case XML_XSD10_REGEXP_SEPAR_PARA:
 	    ret = xml_ucs_is_cat_zp(codepoint);
 	    break;
-        case XML_REGEXP_SYMBOL:
+        case XML_XSD10_REGEXP_SYMBOL:
 	    ret = xml_ucs_is_cat_s(codepoint);
 	    break;
-        case XML_REGEXP_SYMBOL_MATH:
+        case XML_XSD10_REGEXP_SYMBOL_MATH:
 	    ret = xml_ucs_is_cat_sm(codepoint);
 	    break;
-        case XML_REGEXP_SYMBOL_CURRENCY:
+        case XML_XSD10_REGEXP_SYMBOL_CURRENCY:
 	    ret = xml_ucs_is_cat_sc(codepoint);
 	    break;
-        case XML_REGEXP_SYMBOL_MODIFIER:
+        case XML_XSD10_REGEXP_SYMBOL_MODIFIER:
 	    ret = xml_ucs_is_cat_sk(codepoint);
 	    break;
-        case XML_REGEXP_SYMBOL_OTHERS:
+        case XML_XSD10_REGEXP_SYMBOL_OTHERS:
 	    ret = xml_ucs_is_cat_so(codepoint);
 	    break;
-        case XML_REGEXP_OTHER:
+        case XML_XSD10_REGEXP_OTHER:
 	    ret = xml_ucs_is_cat_c(codepoint);
 	    break;
-        case XML_REGEXP_OTHER_CONTROL:
+        case XML_XSD10_REGEXP_OTHER_CONTROL:
 	    ret = xml_ucs_is_cat_cc(codepoint);
 	    break;
-        case XML_REGEXP_OTHER_FORMAT:
+        case XML_XSD10_REGEXP_OTHER_FORMAT:
 	    ret = xml_ucs_is_cat_cf(codepoint);
 	    break;
-        case XML_REGEXP_OTHER_PRIVATE:
+        case XML_XSD10_REGEXP_OTHER_PRIVATE:
 	    ret = xml_ucs_is_cat_co(codepoint);
 	    break;
-        case XML_REGEXP_OTHER_NA:
+        case XML_XSD10_REGEXP_OTHER_NA:
 	    /* ret = xml_ucs_is_cat_cn(codepoint); */
 	    /* Seems it doesn't exist anymore in recent Unicode releases */
 	    ret = 0;
 	    break;
-        case XML_REGEXP_BLOCK_NAME:
+        case XML_XSD10_REGEXP_BLOCK_NAME:
 	    ret = xml_ucs_is_block(codepoint, (const char *) blockName);
 	    break;
     }
@@ -2909,32 +2909,32 @@ xml_reg_check_character_range(XmlRegAtomType type, int codepoint, int neg,
 
 /* Port of xmlRegCheckCharacter. */
 static int
-xml_reg_check_character(XmlRegAtom *atom, int codepoint) {
+xml_xsd10_reg_check_character(XmlXsd10RegAtom *atom, int codepoint) {
     int i, ret = 0;
-    XmlRegRange *range;
+    XmlXsd10RegRange *range;
 
-    if ((atom == NULL) || (!xml_reg_is_char(codepoint)))
+    if ((atom == NULL) || (!xml_xsd10_reg_is_char(codepoint)))
 	return(-1);
 
     switch (atom->type) {
-        case XML_REGEXP_SUBREG:
-        case XML_REGEXP_EPSILON:
+        case XML_XSD10_REGEXP_SUBREG:
+        case XML_XSD10_REGEXP_EPSILON:
 	    return(-1);
-        case XML_REGEXP_CHARVAL:
+        case XML_XSD10_REGEXP_CHARVAL:
             return(codepoint == atom->codepoint);
-        case XML_REGEXP_RANGES: {
+        case XML_XSD10_REGEXP_RANGES: {
 	    int accept = 0;
 
 	    for (i = 0;i < atom->nbRanges;i++) {
 		range = atom->ranges[i];
 		if (range->neg == 2) {
-		    ret = xml_reg_check_character_range(range->type, codepoint,
+		    ret = xml_xsd10_reg_check_character_range(range->type, codepoint,
 						0, range->start, range->end,
 						range->blockName);
 		    if (ret != 0)
 			return(0); /* excluded char */
 		} else if (range->neg) {
-		    ret = xml_reg_check_character_range(range->type, codepoint,
+		    ret = xml_xsd10_reg_check_character_range(range->type, codepoint,
 						0, range->start, range->end,
 						range->blockName);
 		    if (ret == 0)
@@ -2942,7 +2942,7 @@ xml_reg_check_character(XmlRegAtom *atom, int codepoint) {
 		    else
 		        return(0);
 		} else {
-		    ret = xml_reg_check_character_range(range->type, codepoint,
+		    ret = xml_xsd10_reg_check_character_range(range->type, codepoint,
 						0, range->start, range->end,
 						range->blockName);
 		    if (ret != 0)
@@ -2951,57 +2951,57 @@ xml_reg_check_character(XmlRegAtom *atom, int codepoint) {
 	    }
 	    return(accept);
 	}
-        case XML_REGEXP_STRING:
+        case XML_XSD10_REGEXP_STRING:
 	    return(-1);
-        case XML_REGEXP_ANYCHAR:
-        case XML_REGEXP_ANYSPACE:
-        case XML_REGEXP_NOTSPACE:
-        case XML_REGEXP_INITNAME:
-        case XML_REGEXP_NOTINITNAME:
-        case XML_REGEXP_NAMECHAR:
-        case XML_REGEXP_NOTNAMECHAR:
-        case XML_REGEXP_DECIMAL:
-        case XML_REGEXP_NOTDECIMAL:
-        case XML_REGEXP_REALCHAR:
-        case XML_REGEXP_NOTREALCHAR:
-        case XML_REGEXP_LETTER:
-        case XML_REGEXP_LETTER_UPPERCASE:
-        case XML_REGEXP_LETTER_LOWERCASE:
-        case XML_REGEXP_LETTER_TITLECASE:
-        case XML_REGEXP_LETTER_MODIFIER:
-        case XML_REGEXP_LETTER_OTHERS:
-        case XML_REGEXP_MARK:
-        case XML_REGEXP_MARK_NONSPACING:
-        case XML_REGEXP_MARK_SPACECOMBINING:
-        case XML_REGEXP_MARK_ENCLOSING:
-        case XML_REGEXP_NUMBER:
-        case XML_REGEXP_NUMBER_DECIMAL:
-        case XML_REGEXP_NUMBER_LETTER:
-        case XML_REGEXP_NUMBER_OTHERS:
-        case XML_REGEXP_PUNCT:
-        case XML_REGEXP_PUNCT_CONNECTOR:
-        case XML_REGEXP_PUNCT_DASH:
-        case XML_REGEXP_PUNCT_OPEN:
-        case XML_REGEXP_PUNCT_CLOSE:
-        case XML_REGEXP_PUNCT_INITQUOTE:
-        case XML_REGEXP_PUNCT_FINQUOTE:
-        case XML_REGEXP_PUNCT_OTHERS:
-        case XML_REGEXP_SEPAR:
-        case XML_REGEXP_SEPAR_SPACE:
-        case XML_REGEXP_SEPAR_LINE:
-        case XML_REGEXP_SEPAR_PARA:
-        case XML_REGEXP_SYMBOL:
-        case XML_REGEXP_SYMBOL_MATH:
-        case XML_REGEXP_SYMBOL_CURRENCY:
-        case XML_REGEXP_SYMBOL_MODIFIER:
-        case XML_REGEXP_SYMBOL_OTHERS:
-        case XML_REGEXP_OTHER:
-        case XML_REGEXP_OTHER_CONTROL:
-        case XML_REGEXP_OTHER_FORMAT:
-        case XML_REGEXP_OTHER_PRIVATE:
-        case XML_REGEXP_OTHER_NA:
-	case XML_REGEXP_BLOCK_NAME:
-	    ret = xml_reg_check_character_range(atom->type, codepoint, 0, 0, 0,
+        case XML_XSD10_REGEXP_ANYCHAR:
+        case XML_XSD10_REGEXP_ANYSPACE:
+        case XML_XSD10_REGEXP_NOTSPACE:
+        case XML_XSD10_REGEXP_INITNAME:
+        case XML_XSD10_REGEXP_NOTINITNAME:
+        case XML_XSD10_REGEXP_NAMECHAR:
+        case XML_XSD10_REGEXP_NOTNAMECHAR:
+        case XML_XSD10_REGEXP_DECIMAL:
+        case XML_XSD10_REGEXP_NOTDECIMAL:
+        case XML_XSD10_REGEXP_REALCHAR:
+        case XML_XSD10_REGEXP_NOTREALCHAR:
+        case XML_XSD10_REGEXP_LETTER:
+        case XML_XSD10_REGEXP_LETTER_UPPERCASE:
+        case XML_XSD10_REGEXP_LETTER_LOWERCASE:
+        case XML_XSD10_REGEXP_LETTER_TITLECASE:
+        case XML_XSD10_REGEXP_LETTER_MODIFIER:
+        case XML_XSD10_REGEXP_LETTER_OTHERS:
+        case XML_XSD10_REGEXP_MARK:
+        case XML_XSD10_REGEXP_MARK_NONSPACING:
+        case XML_XSD10_REGEXP_MARK_SPACECOMBINING:
+        case XML_XSD10_REGEXP_MARK_ENCLOSING:
+        case XML_XSD10_REGEXP_NUMBER:
+        case XML_XSD10_REGEXP_NUMBER_DECIMAL:
+        case XML_XSD10_REGEXP_NUMBER_LETTER:
+        case XML_XSD10_REGEXP_NUMBER_OTHERS:
+        case XML_XSD10_REGEXP_PUNCT:
+        case XML_XSD10_REGEXP_PUNCT_CONNECTOR:
+        case XML_XSD10_REGEXP_PUNCT_DASH:
+        case XML_XSD10_REGEXP_PUNCT_OPEN:
+        case XML_XSD10_REGEXP_PUNCT_CLOSE:
+        case XML_XSD10_REGEXP_PUNCT_INITQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_FINQUOTE:
+        case XML_XSD10_REGEXP_PUNCT_OTHERS:
+        case XML_XSD10_REGEXP_SEPAR:
+        case XML_XSD10_REGEXP_SEPAR_SPACE:
+        case XML_XSD10_REGEXP_SEPAR_LINE:
+        case XML_XSD10_REGEXP_SEPAR_PARA:
+        case XML_XSD10_REGEXP_SYMBOL:
+        case XML_XSD10_REGEXP_SYMBOL_MATH:
+        case XML_XSD10_REGEXP_SYMBOL_CURRENCY:
+        case XML_XSD10_REGEXP_SYMBOL_MODIFIER:
+        case XML_XSD10_REGEXP_SYMBOL_OTHERS:
+        case XML_XSD10_REGEXP_OTHER:
+        case XML_XSD10_REGEXP_OTHER_CONTROL:
+        case XML_XSD10_REGEXP_OTHER_FORMAT:
+        case XML_XSD10_REGEXP_OTHER_PRIVATE:
+        case XML_XSD10_REGEXP_OTHER_NA:
+	case XML_XSD10_REGEXP_BLOCK_NAME:
+	    ret = xml_xsd10_reg_check_character_range(atom->type, codepoint, 0, 0, 0,
 		                            (const char *)atom->valuep);
 	    if (atom->neg)
 		ret = !ret;
@@ -3018,35 +3018,35 @@ xml_reg_check_character(XmlRegAtom *atom, int codepoint) {
 
 /* Port of xmlFARegExecSave. */
 static void
-xml_fa_reg_exec_save(XmlRegExecCtxt *exec) {
+xml_xsd10_fa_reg_exec_save(XmlXsd10RegExecCtxt *exec) {
 #ifdef MAX_PUSH
     if (exec->nbPush > MAX_PUSH) {
-        exec->status = XML_REGEXP_INTERNAL_LIMIT;
+        exec->status = XML_XSD10_REGEXP_INTERNAL_LIMIT;
         return;
     }
     exec->nbPush++;
 #endif
 
     if (exec->nbRollbacks >= exec->maxRollbacks) {
-	XmlRegExecRollback *tmp;
+	XmlXsd10RegExecRollback *tmp;
         int newSize;
 	int len = exec->nbRollbacks;
 
-        newSize = xml_reg_grow_capacity(exec->maxRollbacks, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(exec->maxRollbacks, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
 	if (newSize < 0) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 	    return;
 	}
-	tmp = (XmlRegExecRollback *) realloc(exec->rollbacks, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegExecRollback *) realloc(exec->rollbacks, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 	    return;
 	}
 	exec->rollbacks = tmp;
 	exec->maxRollbacks = newSize;
 	tmp = &exec->rollbacks[len];
-	memset(tmp, 0, (exec->maxRollbacks - len) * sizeof(XmlRegExecRollback));
+	memset(tmp, 0, (exec->maxRollbacks - len) * sizeof(XmlXsd10RegExecRollback));
     }
     exec->rollbacks[exec->nbRollbacks].state = exec->state;
     exec->rollbacks[exec->nbRollbacks].index = exec->index;
@@ -3056,7 +3056,7 @@ xml_fa_reg_exec_save(XmlRegExecCtxt *exec) {
 	    exec->rollbacks[exec->nbRollbacks].counts = (int *)
 		malloc(exec->comp->nbCounters * sizeof(int));
 	    if (exec->rollbacks[exec->nbRollbacks].counts == NULL) {
-		exec->status = XML_REGEXP_OUT_OF_MEMORY;
+		exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 		return;
 	    }
 	}
@@ -3068,11 +3068,11 @@ xml_fa_reg_exec_save(XmlRegExecCtxt *exec) {
 
 /* Port of xmlFARegExecRollBack. */
 static void
-xml_fa_reg_exec_roll_back(XmlRegExecCtxt *exec) {
-    if (exec->status != XML_REGEXP_OK)
+xml_xsd10_fa_reg_exec_roll_back(XmlXsd10RegExecCtxt *exec) {
+    if (exec->status != XML_XSD10_REGEXP_OK)
         return;
     if (exec->nbRollbacks <= 0) {
-	exec->status = XML_REGEXP_NOT_FOUND;
+	exec->status = XML_XSD10_REGEXP_NOT_FOUND;
 	return;
     }
     exec->nbRollbacks--;
@@ -3081,7 +3081,7 @@ xml_fa_reg_exec_roll_back(XmlRegExecCtxt *exec) {
     exec->transno = exec->rollbacks[exec->nbRollbacks].nextbranch;
     if (exec->comp->nbCounters > 0) {
 	if (exec->rollbacks[exec->nbRollbacks].counts == NULL) {
-	    exec->status = XML_REGEXP_INTERNAL_ERROR;
+	    exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 	    return;
 	}
 	if (exec->counts) {
@@ -3099,9 +3099,9 @@ xml_fa_reg_exec_roll_back(XmlRegExecCtxt *exec) {
 
 /* Port of xmlFARegExec. */
 static int
-xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
-    XmlRegExecCtxt execval;
-    XmlRegExecCtxt *exec = &execval;
+xml_xsd10_fa_reg_exec(XmlXsd10Regexp *comp, const char *content) {
+    XmlXsd10RegExecCtxt execval;
+    XmlXsd10RegExecCtxt *exec = &execval;
     int ret, codepoint = 0, len, deter;
 
     exec->inputString = content;
@@ -3111,7 +3111,7 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
     exec->maxRollbacks = 0;
     exec->nbRollbacks = 0;
     exec->rollbacks = NULL;
-    exec->status = XML_REGEXP_OK;
+    exec->status = XML_XSD10_REGEXP_OK;
     exec->comp = comp;
     exec->state = comp->states[0];
     exec->transno = 0;
@@ -3121,17 +3121,17 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
     if (comp->nbCounters > 0) {
 	exec->counts = (int *) malloc(comp->nbCounters * sizeof(int));
 	if (exec->counts == NULL) {
-	    return(XML_REGEXP_OUT_OF_MEMORY);
+	    return(XML_XSD10_REGEXP_OUT_OF_MEMORY);
 	}
         memset(exec->counts, 0, comp->nbCounters * sizeof(int));
     } else
 	exec->counts = NULL;
-    while ((exec->status == XML_REGEXP_OK) && (exec->state != NULL) &&
+    while ((exec->status == XML_XSD10_REGEXP_OK) && (exec->state != NULL) &&
 	   ((exec->inputString[exec->index] != 0) ||
 	    ((exec->state != NULL) &&
-	     (exec->state->type != XML_REGEXP_FINAL_STATE)))) {
-	XmlRegTrans *trans;
-	XmlRegAtom *atom;
+	     (exec->state->type != XML_XSD10_REGEXP_FINAL_STATE)))) {
+	XmlXsd10RegTrans *trans;
+	XmlXsd10RegAtom *atom;
 
 	/*
 	 * If end of input on non-terminal state, rollback, however we may
@@ -3167,10 +3167,10 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 	    deter = 1;
 	    if (trans->count >= 0) {
 		int count;
-		XmlRegCounter *counter;
+		XmlXsd10RegCounter *counter;
 
 		if (exec->counts == NULL) {
-		    exec->status = XML_REGEXP_INTERNAL_ERROR;
+		    exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 		    goto error;
 		}
 		/*
@@ -3183,19 +3183,19 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		if ((ret) && (counter->min != counter->max))
 		    deter = 0;
 	    } else if (atom == NULL) {
-		exec->status = XML_REGEXP_INTERNAL_ERROR;
+		exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 		break;
 	    } else if (exec->inputString[exec->index] != 0) {
                 len = 4;
-                codepoint = xml_reg_get_utf8_char(&exec->inputString[exec->index],
+                codepoint = xml_xsd10_reg_get_utf8_char(&exec->inputString[exec->index],
                                            &len);
                 if (codepoint < 0) {
-                    exec->status = XML_REGEXP_INVALID_UTF8;
+                    exec->status = XML_XSD10_REGEXP_INVALID_UTF8;
                     goto error;
                 }
-		ret = xml_reg_check_character(atom, codepoint);
+		ret = xml_xsd10_reg_check_character(atom, codepoint);
 		if ((ret == 1) && (atom->min >= 0) && (atom->max > 0)) {
-		    XmlRegState *to = comp->states[trans->to];
+		    XmlXsd10RegState *to = comp->states[trans->to];
 
 		    /*
 		     * this is a multiple input sequence
@@ -3204,12 +3204,12 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		     * maximum limit in which case get to next transition
 		     */
 		    if (trans->counter >= 0) {
-			XmlRegCounter *counter;
+			XmlXsd10RegCounter *counter;
 
 			if ((exec->counts == NULL) ||
 			    (exec->comp == NULL) ||
 			    (exec->comp->counters == NULL)) {
-			    exec->status = XML_REGEXP_INTERNAL_ERROR;
+			    exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 			    goto error;
 			}
 			counter = &exec->comp->counters[trans->counter];
@@ -3218,8 +3218,8 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
                     }
                     /* Save before incrementing */
 		    if (exec->state->nbTrans > exec->transno + 1) {
-			xml_fa_reg_exec_save(exec);
-                        if (exec->status != XML_REGEXP_OK)
+			xml_xsd10_fa_reg_exec_save(exec);
+                        if (exec->status != XML_XSD10_REGEXP_OK)
                             goto error;
 		    }
 		    if (trans->counter >= 0) {
@@ -3243,27 +3243,27 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 			}
 			if (exec->transcount >= atom->min) {
 			    int transno = exec->transno;
-			    XmlRegState *state = exec->state;
+			    XmlXsd10RegState *state = exec->state;
 
 			    /*
 			     * The transition is acceptable save it
 			     */
 			    exec->transno = -1; /* trick */
 			    exec->state = to;
-			    xml_fa_reg_exec_save(exec);
-                            if (exec->status != XML_REGEXP_OK)
+			    xml_xsd10_fa_reg_exec_save(exec);
+                            if (exec->status != XML_XSD10_REGEXP_OK)
                                 goto error;
 			    exec->transno = transno;
 			    exec->state = state;
 			}
                         len = 4;
-                        codepoint = xml_reg_get_utf8_char(
+                        codepoint = xml_xsd10_reg_get_utf8_char(
                                 &exec->inputString[exec->index], &len);
                         if (codepoint < 0) {
-                            exec->status = XML_REGEXP_INVALID_UTF8;
+                            exec->status = XML_XSD10_REGEXP_INVALID_UTF8;
                             goto error;
                         }
-			ret = xml_reg_check_character(atom, codepoint);
+			ret = xml_xsd10_reg_check_character(atom, codepoint);
 			exec->transcount++;
 		    } while (ret == 1);
 		    if (exec->transcount < atom->min)
@@ -3280,7 +3280,7 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		    }
 		    if (trans->counter >= 0) {
 			if (exec->counts == NULL) {
-			    exec->status = XML_REGEXP_INTERNAL_ERROR;
+			    exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 			    goto error;
 			}
 			exec->counts[trans->counter]--;
@@ -3305,18 +3305,18 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		if ((trans->nd == 1) ||
 		    ((trans->count >= 0) && (deter == 0) &&
 		     (exec->state->nbTrans > exec->transno + 1))) {
-		    xml_fa_reg_exec_save(exec);
-                    if (exec->status != XML_REGEXP_OK)
+		    xml_xsd10_fa_reg_exec_save(exec);
+                    if (exec->status != XML_XSD10_REGEXP_OK)
                         goto error;
 		}
 		if (trans->counter >= 0) {
-		    XmlRegCounter *counter;
+		    XmlXsd10RegCounter *counter;
 
                     /* make sure we don't go over the counter maximum value */
 		    if ((exec->counts == NULL) ||
 			(exec->comp == NULL) ||
 			(exec->comp->counters == NULL)) {
-			exec->status = XML_REGEXP_INTERNAL_ERROR;
+			exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 			goto error;
 		    }
 		    counter = &exec->comp->counters[trans->counter];
@@ -3327,7 +3327,7 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		if ((trans->count >= 0) &&
 		    (trans->count < REGEXP_ALL_COUNTER)) {
 		    if (exec->counts == NULL) {
-		        exec->status = XML_REGEXP_INTERNAL_ERROR;
+		        exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 			goto error;
 		    }
 		    exec->counts[trans->count] = 0;
@@ -3339,7 +3339,7 @@ xml_fa_reg_exec(XmlRegexp *comp, const char *content) {
 		}
 		goto progress;
 	    } else if (ret < 0) {
-		exec->status = XML_REGEXP_INTERNAL_ERROR;
+		exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 		break;
 	    }
 	}
@@ -3349,7 +3349,7 @@ rollback:
 	     * Failed to find a way out
 	     */
 	    exec->determinist = 0;
-	    xml_fa_reg_exec_roll_back(exec);
+	    xml_xsd10_fa_reg_exec_roll_back(exec);
 	}
 progress:
 	continue;
@@ -3366,12 +3366,12 @@ error:
 	free(exec->rollbacks);
     }
     if (exec->state == NULL)
-        return(XML_REGEXP_INTERNAL_ERROR);
+        return(XML_XSD10_REGEXP_INTERNAL_ERROR);
     if (exec->counts != NULL)
 	free(exec->counts);
-    if (exec->status == XML_REGEXP_OK)
+    if (exec->status == XML_XSD10_REGEXP_OK)
 	return(1);
-    if (exec->status == XML_REGEXP_NOT_FOUND)
+    if (exec->status == XML_XSD10_REGEXP_NOT_FOUND)
 	return(0);
     return(exec->status);
 }
@@ -3393,25 +3393,25 @@ error:
  * @param data  the context data associated to the callback in this context
  * @returns the new context
  */
-XmlRegExecCtxt *
-xml_reg_exec_new(XmlRegexp *comp, XmlRegExecCallbacks callback, void *data) {
-    XmlRegExecCtxt *exec;
+XmlXsd10RegExecCtxt *
+xml_xsd10_reg_exec_new(XmlXsd10Regexp *comp, XmlXsd10RegExecCallbacks callback, void *data) {
+    XmlXsd10RegExecCtxt *exec;
 
     if (comp == NULL)
 	return(NULL);
     if ((comp->compact == NULL) && (comp->states == NULL))
         return(NULL);
-    exec = (XmlRegExecCtxt *) malloc(sizeof(XmlRegExecCtxt));
+    exec = (XmlXsd10RegExecCtxt *) malloc(sizeof(XmlXsd10RegExecCtxt));
     if (exec == NULL)
 	return(NULL);
-    memset(exec, 0, sizeof(XmlRegExecCtxt));
+    memset(exec, 0, sizeof(XmlXsd10RegExecCtxt));
     exec->inputString = NULL;
     exec->index = 0;
     exec->determinist = 1;
     exec->maxRollbacks = 0;
     exec->nbRollbacks = 0;
     exec->rollbacks = NULL;
-    exec->status = XML_REGEXP_OK;
+    exec->status = XML_XSD10_REGEXP_OK;
     exec->comp = comp;
     if (comp->compact == NULL)
 	exec->state = comp->states[0];
@@ -3453,7 +3453,7 @@ xml_reg_exec_new(XmlRegexp *comp, XmlRegExecCallbacks callback, void *data) {
  * @param exec  a regular expression evaluation context
  */
 void
-xml_reg_exec_free(XmlRegExecCtxt *exec) {
+xml_xsd10_reg_exec_free(XmlXsd10RegExecCtxt *exec) {
     if (exec == NULL)
 	return;
 
@@ -3485,15 +3485,15 @@ xml_reg_exec_free(XmlRegExecCtxt *exec) {
 
 /* Port of xmlRegExecSetErrString. */
 static int
-xml_reg_exec_set_err_string(XmlRegExecCtxt *exec, const char *value) {
+xml_xsd10_reg_exec_set_err_string(XmlXsd10RegExecCtxt *exec, const char *value) {
     if (exec->errString != NULL)
         free(exec->errString);
     if (value == NULL) {
         exec->errString = NULL;
     } else {
-        exec->errString = xml_reg_strdup(value);
+        exec->errString = xml_xsd10_reg_strdup(value);
         if (exec->errString == NULL) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
             return(-1);
         }
     }
@@ -3502,21 +3502,21 @@ xml_reg_exec_set_err_string(XmlRegExecCtxt *exec, const char *value) {
 
 /* Port of xmlFARegExecSaveInputString. */
 static void
-xml_fa_reg_exec_save_input_string(XmlRegExecCtxt *exec, const char *value,
+xml_xsd10_fa_reg_exec_save_input_string(XmlXsd10RegExecCtxt *exec, const char *value,
 	                    void *data) {
     if (exec->inputStackNr + 1 >= exec->inputStackMax) {
-	XmlRegInputToken *tmp;
+	XmlXsd10RegInputToken *tmp;
         int newSize;
 
-        newSize = xml_reg_grow_capacity(exec->inputStackMax, sizeof(tmp[0]),
+        newSize = xml_xsd10_reg_grow_capacity(exec->inputStackMax, sizeof(tmp[0]),
                                   4, XML_MAX_ITEMS);
 	if (newSize < 0) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 	    return;
 	}
-	tmp = (XmlRegInputToken *) realloc(exec->inputStack, newSize * sizeof(tmp[0]));
+	tmp = (XmlXsd10RegInputToken *) realloc(exec->inputStack, newSize * sizeof(tmp[0]));
 	if (tmp == NULL) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 	    return;
 	}
 	exec->inputStack = tmp;
@@ -3525,9 +3525,9 @@ xml_fa_reg_exec_save_input_string(XmlRegExecCtxt *exec, const char *value,
     if (value == NULL) {
         exec->inputStack[exec->inputStackNr].value = NULL;
     } else {
-        exec->inputStack[exec->inputStackNr].value = xml_reg_strdup(value);
+        exec->inputStack[exec->inputStackNr].value = xml_xsd10_reg_strdup(value);
         if (exec->inputStack[exec->inputStackNr].value == NULL) {
-            exec->status = XML_REGEXP_OUT_OF_MEMORY;
+            exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
             return;
         }
     }
@@ -3550,7 +3550,7 @@ xml_fa_reg_exec_save_input_string(XmlRegExecCtxt *exec, const char *value,
 
 /* Port of xmlRegStrEqualWildcard. */
 static int
-xml_reg_str_equal_wildcard(const char *expStr, const char *valStr) {
+xml_xsd10_reg_str_equal_wildcard(const char *expStr, const char *valStr) {
     if (expStr == valStr) return(1);
     if (expStr == NULL) return(0);
     if (valStr == NULL) return(0);
@@ -3569,7 +3569,7 @@ xml_reg_str_equal_wildcard(const char *expStr, const char *valStr) {
 	    }
 	    if ((*valStr != 0) && (*expStr != 0) && (*expStr++ == '*')) {
 		do {
-		    if (*valStr == XML_REG_STRING_SEPARATOR)
+		    if (*valStr == XML_XSD10_REG_STRING_SEPARATOR)
 			break;
 		    valStr++;
 		} while (*valStr != 0);
@@ -3599,8 +3599,8 @@ xml_reg_str_equal_wildcard(const char *expStr, const char *valStr) {
  *     a negative value in case of error.
  */
 static int
-xml_reg_compact_push_string(XmlRegExecCtxt *exec,
-	                XmlRegexp *comp,
+xml_xsd10_reg_compact_push_string(XmlXsd10RegExecCtxt *exec,
+	                XmlXsd10Regexp *comp,
 	                const char *value,
 	                void *data) {
     int state = exec->index;
@@ -3614,7 +3614,7 @@ xml_reg_compact_push_string(XmlRegExecCtxt *exec,
 	 * are we at a final state ?
 	 */
 	if (comp->compact[state * (comp->nbstrings + 1)] ==
-            XML_REGEXP_FINAL_STATE)
+            XML_XSD10_REGEXP_FINAL_STATE)
 	    return(1);
 	return(0);
     }
@@ -3626,18 +3626,18 @@ xml_reg_compact_push_string(XmlRegExecCtxt *exec,
 	target = comp->compact[state * (comp->nbstrings + 1) + i + 1];
 	if ((target > 0) && (target <= comp->nbstates)) {
 	    target--; /* to avoid 0 */
-	    if (xml_reg_str_equal_wildcard(comp->stringMap[i], value)) {
+	    if (xml_xsd10_reg_str_equal_wildcard(comp->stringMap[i], value)) {
 		exec->index = target;
 		if ((exec->callback != NULL) && (comp->transdata != NULL)) {
 		    exec->callback(exec->data, value,
 			  comp->transdata[state * comp->nbstrings + i], data);
 		}
 		if (comp->compact[target * (comp->nbstrings + 1)] ==
-		    XML_REGEXP_SINK_STATE)
+		    XML_XSD10_REGEXP_SINK_STATE)
 		    goto error;
 
 		if (comp->compact[target * (comp->nbstrings + 1)] ==
-		    XML_REGEXP_FINAL_STATE)
+		    XML_XSD10_REGEXP_FINAL_STATE)
 		    return(1);
 		return(0);
 	    }
@@ -3649,8 +3649,8 @@ xml_reg_compact_push_string(XmlRegExecCtxt *exec,
      */
 error:
     exec->errStateNo = state;
-    exec->status = XML_REGEXP_NOT_FOUND;
-    xml_reg_exec_set_err_string(exec, value);
+    exec->status = XML_XSD10_REGEXP_NOT_FOUND;
+    xml_xsd10_reg_exec_set_err_string(exec, value);
     return(exec->status);
 }
 
@@ -3667,10 +3667,10 @@ error:
  *     a negative value in case of error.
  */
 static int
-xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
+xml_xsd10_reg_exec_push_string_internal(XmlXsd10RegExecCtxt *exec, const char *value,
 	                     void *data, int compound) {
-    XmlRegTrans *trans;
-    XmlRegAtom *atom;
+    XmlXsd10RegTrans *trans;
+    XmlXsd10RegAtom *atom;
     int ret;
     int final = 0;
     int progress = 1;
@@ -3681,14 +3681,14 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 	return(-1);
     if (exec->comp == NULL)
 	return(-1);
-    if (exec->status != XML_REGEXP_OK)
+    if (exec->status != XML_XSD10_REGEXP_OK)
 	return(exec->status);
 
     if (exec->comp->compact != NULL)
-	return(xml_reg_compact_push_string(exec, exec->comp, value, data));
+	return(xml_xsd10_reg_compact_push_string(exec, exec->comp, value, data));
 
     if (value == NULL) {
-        if (exec->state->type == XML_REGEXP_FINAL_STATE)
+        if (exec->state->type == XML_XSD10_REGEXP_FINAL_STATE)
 	    return(1);
 	final = 1;
     }
@@ -3698,15 +3698,15 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
      * and get back to where we were left
      */
     if ((value != NULL) && (exec->inputStackNr > 0)) {
-	xml_fa_reg_exec_save_input_string(exec, value, data);
+	xml_xsd10_fa_reg_exec_save_input_string(exec, value, data);
 	value = exec->inputStack[exec->index].value;
 	data = exec->inputStack[exec->index].data;
     }
 
-    while ((exec->status == XML_REGEXP_OK) &&
+    while ((exec->status == XML_XSD10_REGEXP_OK) &&
 	   ((value != NULL) ||
 	    ((final == 1) &&
-	     (exec->state->type != XML_REGEXP_FINAL_STATE)))) {
+	     (exec->state->type != XML_XSD10_REGEXP_FINAL_STATE)))) {
 
 	/*
 	 * End of input on non-terminal state, rollback, however we may
@@ -3726,8 +3726,8 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 	    if (trans->count == REGEXP_ALL_LAX_COUNTER) {
 		int i;
 		int count;
-		XmlRegTrans *t;
-		XmlRegCounter *counter;
+		XmlXsd10RegTrans *t;
+		XmlXsd10RegCounter *counter;
 
 		ret = 0;
 
@@ -3745,14 +3745,14 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 			count = exec->counts[t->counter];
 			if ((count < counter->max) &&
 		            (t->atom != NULL) &&
-			    (xml_reg_str_equal(value, (const char *) t->atom->valuep))) {
+			    (xml_xsd10_reg_str_equal(value, (const char *) t->atom->valuep))) {
 			    ret = 0;
 			    break;
 			}
 			if ((count >= counter->min) &&
 			    (count < counter->max) &&
 			    (t->atom != NULL) &&
-			    (xml_reg_str_equal(value, (const char *) t->atom->valuep))) {
+			    (xml_xsd10_reg_str_equal(value, (const char *) t->atom->valuep))) {
 			    ret = 1;
 			    break;
 			}
@@ -3761,8 +3761,8 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 	    } else if (trans->count == REGEXP_ALL_COUNTER) {
 		int i;
 		int count;
-		XmlRegTrans *t;
-		XmlRegCounter *counter;
+		XmlXsd10RegTrans *t;
+		XmlXsd10RegCounter *counter;
 
 		ret = 1;
 
@@ -3782,7 +3782,7 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		}
 	    } else if (trans->count >= 0) {
 		int count;
-		XmlRegCounter *counter;
+		XmlXsd10RegCounter *counter;
 
 		/*
 		 * A counted transition.
@@ -3792,17 +3792,17 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		counter = &exec->comp->counters[trans->count];
 		ret = ((count >= counter->min) && (count <= counter->max));
 	    } else if (atom == NULL) {
-		exec->status = XML_REGEXP_INTERNAL_ERROR;
+		exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 		break;
 	    } else if (value != NULL) {
-		ret = xml_reg_str_equal_wildcard((const char *) atom->valuep, value);
+		ret = xml_xsd10_reg_str_equal_wildcard((const char *) atom->valuep, value);
 		if (atom->neg) {
 		    ret = !ret;
 		    if (!compound)
 		        ret = 0;
 		}
 		if ((ret == 1) && (trans->counter >= 0)) {
-		    XmlRegCounter *counter;
+		    XmlXsd10RegCounter *counter;
 		    int count;
 
 		    count = exec->counts[trans->counter];
@@ -3812,16 +3812,16 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		}
 
 		if ((ret == 1) && (atom->min > 0) && (atom->max > 0)) {
-		    XmlRegState *to = exec->comp->states[trans->to];
+		    XmlXsd10RegState *to = exec->comp->states[trans->to];
 
 		    /*
 		     * this is a multiple input sequence
 		     */
 		    if (exec->state->nbTrans > exec->transno + 1) {
 			if (exec->inputStackNr <= 0) {
-			    xml_fa_reg_exec_save_input_string(exec, value, data);
+			    xml_xsd10_fa_reg_exec_save_input_string(exec, value, data);
 			}
-			xml_fa_reg_exec_save(exec);
+			xml_xsd10_fa_reg_exec_save(exec);
 		    }
 		    exec->transcount = 1;
 		    do {
@@ -3852,7 +3852,7 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 			}
 			if (exec->transcount >= atom->min) {
 			    int transno = exec->transno;
-			    XmlRegState *state = exec->state;
+			    XmlXsd10RegState *state = exec->state;
 
 			    /*
 			     * The transition is acceptable save it
@@ -3860,13 +3860,13 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 			    exec->transno = -1; /* trick */
 			    exec->state = to;
 			    if (exec->inputStackNr <= 0) {
-				xml_fa_reg_exec_save_input_string(exec, value, data);
+				xml_xsd10_fa_reg_exec_save_input_string(exec, value, data);
 			    }
-			    xml_fa_reg_exec_save(exec);
+			    xml_xsd10_fa_reg_exec_save(exec);
 			    exec->transno = transno;
 			    exec->state = state;
 			}
-			ret = xml_reg_str_equal(value, (const char *) atom->valuep);
+			ret = xml_xsd10_reg_str_equal(value, (const char *) atom->valuep);
 			exec->transcount++;
 		    } while (ret == 1);
 		    if (exec->transcount < atom->min)
@@ -3891,9 +3891,9 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		}
 		if (exec->state->nbTrans > exec->transno + 1) {
 		    if (exec->inputStackNr <= 0) {
-			xml_fa_reg_exec_save_input_string(exec, value, data);
+			xml_xsd10_fa_reg_exec_save_input_string(exec, value, data);
 		    }
-		    xml_fa_reg_exec_save(exec);
+		    xml_xsd10_fa_reg_exec_save(exec);
 		}
 		if (trans->counter >= 0) {
 		    exec->counts[trans->counter]++;
@@ -3904,12 +3904,12 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		}
                 if ((exec->comp->states[trans->to] != NULL) &&
 		    (exec->comp->states[trans->to]->type ==
-		     XML_REGEXP_SINK_STATE)) {
+		     XML_XSD10_REGEXP_SINK_STATE)) {
 		    /*
 		     * entering a sink state, save the current state as error
 		     * state.
 		     */
-                    if (xml_reg_exec_set_err_string(exec, value) < 0)
+                    if (xml_xsd10_reg_exec_set_err_string(exec, value) < 0)
                         break;
 		    exec->errState = exec->state;
 		    /* libxml2 copies also when there are no counters (NULL pointers). */
@@ -3925,7 +3925,7 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		 * transition only resets counters, so without a cycle at most
 		 * nbStates * (nbCounters + 1) of them can follow each other
 		 * before an input is consumed, a rollback is saved or one is
-		 * taken, stop with XML_REGEXP_INTERNAL_LIMIT after that. A cycle
+		 * taken, stop with XML_XSD10_REGEXP_INTERNAL_LIMIT after that. A cycle
 		 * that saves rollbacks is left alone, libxml2 ends it with the
 		 * same error at MAX_PUSH.
 		 */
@@ -3937,7 +3937,7 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		    nonconsuming++;
 		    if (nonconsuming > exec->comp->nbStates *
 		                       (exec->comp->nbCounters + 1) + 1) {
-		        exec->status = XML_REGEXP_INTERNAL_LIMIT;
+		        exec->status = XML_XSD10_REGEXP_INTERNAL_LIMIT;
 		        break;
 		    }
 		} else {
@@ -3960,7 +3960,7 @@ xml_reg_exec_push_string_internal(XmlRegExecCtxt *exec, const char *value,
 		}
 		goto progress;
 	    } else if (ret < 0) {
-		exec->status = XML_REGEXP_INTERNAL_ERROR;
+		exec->status = XML_XSD10_REGEXP_INTERNAL_ERROR;
 		break;
 	    }
 	}
@@ -3971,9 +3971,9 @@ rollback:
 	     * store the current state as the error state.
 	     */
 	    if ((progress) && (exec->state != NULL) &&
-	        (exec->state->type != XML_REGEXP_SINK_STATE)) {
+	        (exec->state->type != XML_XSD10_REGEXP_SINK_STATE)) {
 	        progress = 0;
-                if (xml_reg_exec_set_err_string(exec, value) < 0)
+                if (xml_xsd10_reg_exec_set_err_string(exec, value) < 0)
                     break;
 		exec->errState = exec->state;
                 if (exec->comp->nbCounters)
@@ -3986,9 +3986,9 @@ rollback:
 	     */
 	    exec->determinist = 0;
 	    nonconsuming = 0;
-	    xml_fa_reg_exec_roll_back(exec);
+	    xml_xsd10_fa_reg_exec_roll_back(exec);
 	    if ((exec->inputStack != NULL ) &&
-                (exec->status == XML_REGEXP_OK)) {
+                (exec->status == XML_XSD10_REGEXP_OK)) {
 		value = exec->inputStack[exec->index].value;
 		data = exec->inputStack[exec->index].data;
 	    }
@@ -3997,8 +3997,8 @@ rollback:
 progress:
         progress = 1;
     }
-    if (exec->status == XML_REGEXP_OK) {
-        return(exec->state->type == XML_REGEXP_FINAL_STATE);
+    if (exec->status == XML_XSD10_REGEXP_OK) {
+        return(exec->state->type == XML_XSD10_REGEXP_FINAL_STATE);
     }
     return(exec->status);
 }
@@ -4015,9 +4015,9 @@ progress:
  *     a negative value in case of error.
  */
 int
-xml_reg_exec_push_string(XmlRegExecCtxt *exec, const char *value,
+xml_xsd10_reg_exec_push_string(XmlXsd10RegExecCtxt *exec, const char *value,
 	             void *data) {
-    return(xml_reg_exec_push_string_internal(exec, value, data, 0));
+    return(xml_xsd10_reg_exec_push_string_internal(exec, value, data, 0));
 }
 
 /**
@@ -4033,7 +4033,7 @@ xml_reg_exec_push_string(XmlRegExecCtxt *exec, const char *value,
  *     a negative value in case of error.
  */
 int
-xml_reg_exec_push_string2(XmlRegExecCtxt *exec, const char *value,
+xml_xsd10_reg_exec_push_string2(XmlXsd10RegExecCtxt *exec, const char *value,
                       const char *value2, void *data) {
     char buf[150];
     int lenn, lenp, ret;
@@ -4043,11 +4043,11 @@ xml_reg_exec_push_string2(XmlRegExecCtxt *exec, const char *value,
 	return(-1);
     if (exec->comp == NULL)
 	return(-1);
-    if (exec->status != XML_REGEXP_OK)
+    if (exec->status != XML_XSD10_REGEXP_OK)
 	return(exec->status);
 
     if (value2 == NULL)
-        return(xml_reg_exec_push_string(exec, value, data));
+        return(xml_xsd10_reg_exec_push_string(exec, value, data));
 
     lenn = strlen((char *) value2);
     lenp = strlen((char *) value);
@@ -4055,21 +4055,21 @@ xml_reg_exec_push_string2(XmlRegExecCtxt *exec, const char *value,
     if (150 < lenn + lenp + 2) {
 	str = (char *) malloc(lenn + lenp + 2);
 	if (str == NULL) {
-	    exec->status = XML_REGEXP_OUT_OF_MEMORY;
+	    exec->status = XML_XSD10_REGEXP_OUT_OF_MEMORY;
 	    return(-1);
 	}
     } else {
 	str = buf;
     }
     memcpy(&str[0], value, lenp);
-    str[lenp] = XML_REG_STRING_SEPARATOR;
+    str[lenp] = XML_XSD10_REG_STRING_SEPARATOR;
     memcpy(&str[lenp + 1], value2, lenn);
     str[lenn + lenp + 1] = 0;
 
     if (exec->comp->compact != NULL)
-	ret = xml_reg_compact_push_string(exec, exec->comp, str, data);
+	ret = xml_xsd10_reg_compact_push_string(exec, exec->comp, str, data);
     else
-        ret = xml_reg_exec_push_string_internal(exec, str, data, 1);
+        ret = xml_xsd10_reg_exec_push_string_internal(exec, str, data, 1);
 
     if (str != buf)
         free(str);
@@ -4080,7 +4080,7 @@ xml_reg_exec_push_string2(XmlRegExecCtxt *exec, const char *value,
  * Port of xmlRegExecGetValues.
  *
  * Extract information from the regexp execution. Internal routine to
- * implement #xml_reg_exec_next_values and #xml_reg_exec_err_info
+ * implement #xml_xsd10_reg_exec_next_values and #xml_xsd10_reg_exec_err_info
  *
  * @param exec  a regexp execution context
  * @param err  error extraction or normal one
@@ -4091,7 +4091,7 @@ xml_reg_exec_push_string2(XmlRegExecCtxt *exec, const char *value,
  * @returns 0 in case of success or -1 in case of error.
  */
 static int
-xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
+xml_xsd10_reg_exec_get_values(XmlXsd10RegExecCtxt *exec, int err,
                     int *nbval, int *nbneg,
 		    char **values, int *terminal) {
     int maxval;
@@ -4105,7 +4105,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
     *nbval = 0;
     *nbneg = 0;
     if ((exec->comp != NULL) && (exec->comp->compact != NULL)) {
-        XmlRegexp *comp;
+        XmlXsd10Regexp *comp;
 	int target, i, state;
 
         comp = exec->comp;
@@ -4118,7 +4118,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	}
 	if (terminal != NULL) {
 	    if (comp->compact[state * (comp->nbstrings + 1)] ==
-	        XML_REGEXP_FINAL_STATE)
+	        XML_XSD10_REGEXP_FINAL_STATE)
 		*terminal = 1;
 	    else
 		*terminal = 0;
@@ -4127,7 +4127,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	    target = comp->compact[state * (comp->nbstrings + 1) + i + 1];
 	    if ((target > 0) && (target <= comp->nbstates) &&
 	        (comp->compact[(target - 1) * (comp->nbstrings + 1)] !=
-		 XML_REGEXP_SINK_STATE)) {
+		 XML_XSD10_REGEXP_SINK_STATE)) {
 	        values[nb++] = comp->stringMap[i];
 		(*nbval)++;
 	    }
@@ -4136,19 +4136,19 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	    target = comp->compact[state * (comp->nbstrings + 1) + i + 1];
 	    if ((target > 0) && (target <= comp->nbstates) &&
 	        (comp->compact[(target - 1) * (comp->nbstrings + 1)] ==
-		 XML_REGEXP_SINK_STATE)) {
+		 XML_XSD10_REGEXP_SINK_STATE)) {
 	        values[nb++] = comp->stringMap[i];
 		(*nbneg)++;
 	    }
 	}
     } else {
         int transno;
-	XmlRegTrans *trans;
-	XmlRegAtom *atom;
-	XmlRegState *state;
+	XmlXsd10RegTrans *trans;
+	XmlXsd10RegAtom *atom;
+	XmlXsd10RegState *state;
 
 	if (terminal != NULL) {
-	    if (exec->state->type == XML_REGEXP_FINAL_STATE)
+	    if (exec->state->type == XML_XSD10_REGEXP_FINAL_STATE)
 		*terminal = 1;
 	    else
 		*terminal = 0;
@@ -4175,7 +4175,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	    } else if (trans->count == REGEXP_ALL_COUNTER) {
 	        /* this should not be reached but ... */
 	    } else if (trans->counter >= 0) {
-		XmlRegCounter *counter = NULL;
+		XmlXsd10RegCounter *counter = NULL;
 		int count;
 
 		if (err)
@@ -4194,7 +4194,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	    } else {
                 if ((exec->comp != NULL) && (exec->comp->states[trans->to] != NULL) &&
 		    (exec->comp->states[trans->to]->type !=
-		     XML_REGEXP_SINK_STATE)) {
+		     XML_XSD10_REGEXP_SINK_STATE)) {
 		    if (atom->neg)
 			values[nb++] = (char *) atom->valuep2;
 		    else
@@ -4221,7 +4221,7 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
 	    } else {
                 if ((exec->comp->states[trans->to] != NULL) &&
 		    (exec->comp->states[trans->to]->type ==
-		     XML_REGEXP_SINK_STATE)) {
+		     XML_XSD10_REGEXP_SINK_STATE)) {
 		    if (atom->neg)
 			values[nb++] = (char *) atom->valuep2;
 		    else
@@ -4252,9 +4252,9 @@ xml_reg_exec_get_values(XmlRegExecCtxt *exec, int err,
  * @returns 0 in case of success or -1 in case of error.
  */
 int
-xml_reg_exec_next_values(XmlRegExecCtxt *exec, int *nbval, int *nbneg,
+xml_xsd10_reg_exec_next_values(XmlXsd10RegExecCtxt *exec, int *nbval, int *nbneg,
                      char **values, int *terminal) {
-    return(xml_reg_exec_get_values(exec, 0, nbval, nbneg, values, terminal));
+    return(xml_xsd10_reg_exec_get_values(exec, 0, nbval, nbneg, values, terminal));
 }
 
 /**
@@ -4277,17 +4277,17 @@ xml_reg_exec_next_values(XmlRegExecCtxt *exec, int *nbval, int *nbneg,
  * @returns 0 in case of success or -1 in case of error.
  */
 int
-xml_reg_exec_err_info(XmlRegExecCtxt *exec, const char **string,
+xml_xsd10_reg_exec_err_info(XmlXsd10RegExecCtxt *exec, const char **string,
                   int *nbval, int *nbneg, char **values, int *terminal) {
     if (exec == NULL)
         return(-1);
     if (string != NULL) {
-        if (exec->status != XML_REGEXP_OK)
+        if (exec->status != XML_XSD10_REGEXP_OK)
 	    *string = exec->errString;
 	else
 	    *string = NULL;
     }
-    return(xml_reg_exec_get_values(exec, 1, nbval, nbneg, values, terminal));
+    return(xml_xsd10_reg_exec_get_values(exec, 1, nbval, nbneg, values, terminal));
 }
 
 /**
@@ -4300,7 +4300,7 @@ xml_reg_exec_err_info(XmlRegExecCtxt *exec, const char **string,
  * @remarks it doesn's reset the last internal libxml2 error
  */
 void
-xml_reg_exec_clear_errors(XmlRegExecCtxt* exec) {
+xml_xsd10_reg_exec_clear_errors(XmlXsd10RegExecCtxt* exec) {
     exec->status = 0;
     exec->errState = NULL;
     exec->errStateNo = -1;
@@ -4323,12 +4323,12 @@ xml_reg_exec_clear_errors(XmlRegExecCtxt* exec) {
  * @param ctxt  a regexp parser context
  */
 static int
-xml_fa_is_char(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_is_char(XmlXsd10RegParserCtxt *ctxt) {
     int cur;
     int len;
 
     len = 4;
-    cur = xml_reg_get_utf8_char(ctxt->cur, &len);
+    cur = xml_xsd10_reg_get_utf8_char(ctxt->cur, &len);
     if (cur < 0) {
         ERROR("Invalid UTF-8");
         return(0);
@@ -4359,9 +4359,9 @@ xml_fa_is_char(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_char_prop(XmlXsd10RegParserCtxt *ctxt) {
     int cur;
-    XmlRegAtomType type = (XmlRegAtomType) 0;
+    XmlXsd10RegAtomType type = (XmlXsd10RegAtomType) 0;
     char *blockName = NULL;
 
     cur = CUR;
@@ -4370,21 +4370,21 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	cur = CUR;
 	if (cur == 'u') {
 	    NEXT;
-	    type = XML_REGEXP_LETTER_UPPERCASE;
+	    type = XML_XSD10_REGEXP_LETTER_UPPERCASE;
 	} else if (cur == 'l') {
 	    NEXT;
-	    type = XML_REGEXP_LETTER_LOWERCASE;
+	    type = XML_XSD10_REGEXP_LETTER_LOWERCASE;
 	} else if (cur == 't') {
 	    NEXT;
-	    type = XML_REGEXP_LETTER_TITLECASE;
+	    type = XML_XSD10_REGEXP_LETTER_TITLECASE;
 	} else if (cur == 'm') {
 	    NEXT;
-	    type = XML_REGEXP_LETTER_MODIFIER;
+	    type = XML_XSD10_REGEXP_LETTER_MODIFIER;
 	} else if (cur == 'o') {
 	    NEXT;
-	    type = XML_REGEXP_LETTER_OTHERS;
+	    type = XML_XSD10_REGEXP_LETTER_OTHERS;
 	} else {
-	    type = XML_REGEXP_LETTER;
+	    type = XML_XSD10_REGEXP_LETTER;
 	}
     } else if (cur == 'M') {
 	NEXT;
@@ -4392,18 +4392,18 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	if (cur == 'n') {
 	    NEXT;
 	    /* nonspacing */
-	    type = XML_REGEXP_MARK_NONSPACING;
+	    type = XML_XSD10_REGEXP_MARK_NONSPACING;
 	} else if (cur == 'c') {
 	    NEXT;
 	    /* spacing combining */
-	    type = XML_REGEXP_MARK_SPACECOMBINING;
+	    type = XML_XSD10_REGEXP_MARK_SPACECOMBINING;
 	} else if (cur == 'e') {
 	    NEXT;
 	    /* enclosing */
-	    type = XML_REGEXP_MARK_ENCLOSING;
+	    type = XML_XSD10_REGEXP_MARK_ENCLOSING;
 	} else {
 	    /* all marks */
-	    type = XML_REGEXP_MARK;
+	    type = XML_XSD10_REGEXP_MARK;
 	}
     } else if (cur == 'N') {
 	NEXT;
@@ -4411,18 +4411,18 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	if (cur == 'd') {
 	    NEXT;
 	    /* digital */
-	    type = XML_REGEXP_NUMBER_DECIMAL;
+	    type = XML_XSD10_REGEXP_NUMBER_DECIMAL;
 	} else if (cur == 'l') {
 	    NEXT;
 	    /* letter */
-	    type = XML_REGEXP_NUMBER_LETTER;
+	    type = XML_XSD10_REGEXP_NUMBER_LETTER;
 	} else if (cur == 'o') {
 	    NEXT;
 	    /* other */
-	    type = XML_REGEXP_NUMBER_OTHERS;
+	    type = XML_XSD10_REGEXP_NUMBER_OTHERS;
 	} else {
 	    /* all numbers */
-	    type = XML_REGEXP_NUMBER;
+	    type = XML_XSD10_REGEXP_NUMBER;
 	}
     } else if (cur == 'P') {
 	NEXT;
@@ -4430,34 +4430,34 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	if (cur == 'c') {
 	    NEXT;
 	    /* connector */
-	    type = XML_REGEXP_PUNCT_CONNECTOR;
+	    type = XML_XSD10_REGEXP_PUNCT_CONNECTOR;
 	} else if (cur == 'd') {
 	    NEXT;
 	    /* dash */
-	    type = XML_REGEXP_PUNCT_DASH;
+	    type = XML_XSD10_REGEXP_PUNCT_DASH;
 	} else if (cur == 's') {
 	    NEXT;
 	    /* open */
-	    type = XML_REGEXP_PUNCT_OPEN;
+	    type = XML_XSD10_REGEXP_PUNCT_OPEN;
 	} else if (cur == 'e') {
 	    NEXT;
 	    /* close */
-	    type = XML_REGEXP_PUNCT_CLOSE;
+	    type = XML_XSD10_REGEXP_PUNCT_CLOSE;
 	} else if (cur == 'i') {
 	    NEXT;
 	    /* initial quote */
-	    type = XML_REGEXP_PUNCT_INITQUOTE;
+	    type = XML_XSD10_REGEXP_PUNCT_INITQUOTE;
 	} else if (cur == 'f') {
 	    NEXT;
 	    /* final quote */
-	    type = XML_REGEXP_PUNCT_FINQUOTE;
+	    type = XML_XSD10_REGEXP_PUNCT_FINQUOTE;
 	} else if (cur == 'o') {
 	    NEXT;
 	    /* other */
-	    type = XML_REGEXP_PUNCT_OTHERS;
+	    type = XML_XSD10_REGEXP_PUNCT_OTHERS;
 	} else {
 	    /* all punctuation */
-	    type = XML_REGEXP_PUNCT;
+	    type = XML_XSD10_REGEXP_PUNCT;
 	}
     } else if (cur == 'Z') {
 	NEXT;
@@ -4465,41 +4465,41 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	if (cur == 's') {
 	    NEXT;
 	    /* space */
-	    type = XML_REGEXP_SEPAR_SPACE;
+	    type = XML_XSD10_REGEXP_SEPAR_SPACE;
 	} else if (cur == 'l') {
 	    NEXT;
 	    /* line */
-	    type = XML_REGEXP_SEPAR_LINE;
+	    type = XML_XSD10_REGEXP_SEPAR_LINE;
 	} else if (cur == 'p') {
 	    NEXT;
 	    /* paragraph */
-	    type = XML_REGEXP_SEPAR_PARA;
+	    type = XML_XSD10_REGEXP_SEPAR_PARA;
 	} else {
 	    /* all separators */
-	    type = XML_REGEXP_SEPAR;
+	    type = XML_XSD10_REGEXP_SEPAR;
 	}
     } else if (cur == 'S') {
 	NEXT;
 	cur = CUR;
 	if (cur == 'm') {
 	    NEXT;
-	    type = XML_REGEXP_SYMBOL_MATH;
+	    type = XML_XSD10_REGEXP_SYMBOL_MATH;
 	    /* math */
 	} else if (cur == 'c') {
 	    NEXT;
-	    type = XML_REGEXP_SYMBOL_CURRENCY;
+	    type = XML_XSD10_REGEXP_SYMBOL_CURRENCY;
 	    /* currency */
 	} else if (cur == 'k') {
 	    NEXT;
-	    type = XML_REGEXP_SYMBOL_MODIFIER;
+	    type = XML_XSD10_REGEXP_SYMBOL_MODIFIER;
 	    /* modifiers */
 	} else if (cur == 'o') {
 	    NEXT;
-	    type = XML_REGEXP_SYMBOL_OTHERS;
+	    type = XML_XSD10_REGEXP_SYMBOL_OTHERS;
 	    /* other */
 	} else {
 	    /* all symbols */
-	    type = XML_REGEXP_SYMBOL;
+	    type = XML_XSD10_REGEXP_SYMBOL;
 	}
     } else if (cur == 'C') {
 	NEXT;
@@ -4507,22 +4507,22 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 	if (cur == 'c') {
 	    NEXT;
 	    /* control */
-	    type = XML_REGEXP_OTHER_CONTROL;
+	    type = XML_XSD10_REGEXP_OTHER_CONTROL;
 	} else if (cur == 'f') {
 	    NEXT;
 	    /* format */
-	    type = XML_REGEXP_OTHER_FORMAT;
+	    type = XML_XSD10_REGEXP_OTHER_FORMAT;
 	} else if (cur == 'o') {
 	    NEXT;
 	    /* private use */
-	    type = XML_REGEXP_OTHER_PRIVATE;
+	    type = XML_XSD10_REGEXP_OTHER_PRIVATE;
 	} else if (cur == 'n') {
 	    NEXT;
 	    /* not assigned */
-	    type = XML_REGEXP_OTHER_NA;
+	    type = XML_XSD10_REGEXP_OTHER_NA;
 	} else {
 	    /* all others */
-	    type = XML_REGEXP_OTHER;
+	    type = XML_XSD10_REGEXP_OTHER;
 	}
     } else if (cur == 'I') {
 	const char *start;
@@ -4549,23 +4549,23 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 		cur = CUR;
 	    }
 	}
-	type = XML_REGEXP_BLOCK_NAME;
-	blockName = xml_reg_strndup(start, ctxt->cur - start);
+	type = XML_XSD10_REGEXP_BLOCK_NAME;
+	blockName = xml_xsd10_reg_strndup(start, ctxt->cur - start);
         if (blockName == NULL)
-	    xml_regexp_err_memory(ctxt);
+	    xml_xsd10_regexp_err_memory(ctxt);
     } else {
 	ERROR("Unknown char property");
 	return;
     }
     if (ctxt->atom == NULL) {
-	ctxt->atom = xml_reg_new_atom(ctxt, type);
+	ctxt->atom = xml_xsd10_reg_new_atom(ctxt, type);
         if (ctxt->atom == NULL) {
             free(blockName);
             return;
         }
 	ctxt->atom->valuep = blockName;
-    } else if (ctxt->atom->type == XML_REGEXP_RANGES) {
-        if (xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+    } else if (ctxt->atom->type == XML_XSD10_REGEXP_RANGES) {
+        if (xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
                                type, 0, 0, blockName) == NULL) {
             free(blockName);
         }
@@ -4573,7 +4573,7 @@ xml_fa_parse_char_prop(XmlRegParserCtxt *ctxt) {
 }
 
 /* Port of parse_escaped_codeunit. */
-static int xml_reg_parse_escaped_codeunit(XmlRegParserCtxt *ctxt)
+static int xml_xsd10_reg_parse_escaped_codeunit(XmlXsd10RegParserCtxt *ctxt)
 {
     int val = 0, i, cur;
     for (i = 0; i < 4; i++) {
@@ -4595,15 +4595,15 @@ static int xml_reg_parse_escaped_codeunit(XmlRegParserCtxt *ctxt)
 }
 
 /* Port of parse_escaped_codepoint. */
-static int xml_reg_parse_escaped_codepoint(XmlRegParserCtxt *ctxt)
+static int xml_xsd10_reg_parse_escaped_codepoint(XmlXsd10RegParserCtxt *ctxt)
 {
-    int val = xml_reg_parse_escaped_codeunit(ctxt);
+    int val = xml_xsd10_reg_parse_escaped_codeunit(ctxt);
     if (0xD800 <= val && val <= 0xDBFF) {
 	NEXT;
 	if (CUR == '\\') {
 	    NEXT;
 	    if (CUR == 'u') {
-		int low = xml_reg_parse_escaped_codeunit(ctxt);
+		int low = xml_xsd10_reg_parse_escaped_codeunit(ctxt);
 		if (0xDC00 <= low && low <= 0xDFFF) {
 		    return (val - 0xD800) * 0x400 + (low - 0xDC00) + 0x10000;
 		}
@@ -4629,15 +4629,15 @@ static int xml_reg_parse_escaped_codepoint(XmlRegParserCtxt *ctxt)
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_char_class_esc(XmlXsd10RegParserCtxt *ctxt) {
     int cur;
 
     if (CUR == '.') {
 	if (ctxt->atom == NULL) {
-	    ctxt->atom = xml_reg_new_atom(ctxt, XML_REGEXP_ANYCHAR);
-	} else if (ctxt->atom->type == XML_REGEXP_RANGES) {
-	    xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
-			       XML_REGEXP_ANYCHAR, 0, 0, NULL);
+	    ctxt->atom = xml_xsd10_reg_new_atom(ctxt, XML_XSD10_REGEXP_ANYCHAR);
+	} else if (ctxt->atom->type == XML_XSD10_REGEXP_RANGES) {
+	    xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+			       XML_XSD10_REGEXP_ANYCHAR, 0, 0, NULL);
 	}
 	NEXT;
 	return;
@@ -4655,7 +4655,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
 	    return;
 	}
 	NEXT;
-	xml_fa_parse_char_prop(ctxt);
+	xml_xsd10_fa_parse_char_prop(ctxt);
 	if (CUR != '}') {
 	    ERROR("Expecting '}'");
 	    return;
@@ -4668,7 +4668,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
 	    return;
 	}
 	NEXT;
-	xml_fa_parse_char_prop(ctxt);
+	xml_xsd10_fa_parse_char_prop(ctxt);
         if (ctxt->atom != NULL)
 	    ctxt->atom->neg = 1;
 	if (CUR != '}') {
@@ -4700,7 +4700,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
 	(cur == '~') ||     /*   +  |     +       |    +   */
 	(cur == 'u')) {     /*      |     +       |    +   */
 	if (ctxt->atom == NULL) {
-	    ctxt->atom = xml_reg_new_atom(ctxt, XML_REGEXP_CHARVAL);
+	    ctxt->atom = xml_xsd10_reg_new_atom(ctxt, XML_XSD10_REGEXP_CHARVAL);
 	    if (ctxt->atom != NULL) {
 	        switch (cur) {
 		    case 'n':
@@ -4713,7 +4713,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
 		        ctxt->atom->codepoint = '\t';
 			break;
 		    case 'u':
-			cur = xml_reg_parse_escaped_codepoint(ctxt);
+			cur = xml_xsd10_reg_parse_escaped_codepoint(ctxt);
 			if (cur < 0) {
 			    return;
 			}
@@ -4723,7 +4723,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
 			ctxt->atom->codepoint = cur;
 		}
 	    }
-	} else if (ctxt->atom->type == XML_REGEXP_RANGES) {
+	} else if (ctxt->atom->type == XML_XSD10_REGEXP_RANGES) {
             switch (cur) {
                 case 'n':
                     cur = '\n';
@@ -4735,58 +4735,58 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
                     cur = '\t';
                     break;
                 case 'u':
-                    cur = xml_reg_parse_escaped_codepoint(ctxt);
+                    cur = xml_xsd10_reg_parse_escaped_codepoint(ctxt);
                     if (cur < 0) {
                         return;
                     }
                     break;
             }
-	    xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
-			       XML_REGEXP_CHARVAL, cur, cur, NULL);
+	    xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+			       XML_XSD10_REGEXP_CHARVAL, cur, cur, NULL);
 	}
 	NEXT;
     } else if ((cur == 's') || (cur == 'S') || (cur == 'i') || (cur == 'I') ||
 	(cur == 'c') || (cur == 'C') || (cur == 'd') || (cur == 'D') ||
 	(cur == 'w') || (cur == 'W')) {
-	XmlRegAtomType type = XML_REGEXP_ANYSPACE;
+	XmlXsd10RegAtomType type = XML_XSD10_REGEXP_ANYSPACE;
 
 	switch (cur) {
 	    case 's':
-		type = XML_REGEXP_ANYSPACE;
+		type = XML_XSD10_REGEXP_ANYSPACE;
 		break;
 	    case 'S':
-		type = XML_REGEXP_NOTSPACE;
+		type = XML_XSD10_REGEXP_NOTSPACE;
 		break;
 	    case 'i':
-		type = XML_REGEXP_INITNAME;
+		type = XML_XSD10_REGEXP_INITNAME;
 		break;
 	    case 'I':
-		type = XML_REGEXP_NOTINITNAME;
+		type = XML_XSD10_REGEXP_NOTINITNAME;
 		break;
 	    case 'c':
-		type = XML_REGEXP_NAMECHAR;
+		type = XML_XSD10_REGEXP_NAMECHAR;
 		break;
 	    case 'C':
-		type = XML_REGEXP_NOTNAMECHAR;
+		type = XML_XSD10_REGEXP_NOTNAMECHAR;
 		break;
 	    case 'd':
-		type = XML_REGEXP_DECIMAL;
+		type = XML_XSD10_REGEXP_DECIMAL;
 		break;
 	    case 'D':
-		type = XML_REGEXP_NOTDECIMAL;
+		type = XML_XSD10_REGEXP_NOTDECIMAL;
 		break;
 	    case 'w':
-		type = XML_REGEXP_REALCHAR;
+		type = XML_XSD10_REGEXP_REALCHAR;
 		break;
 	    case 'W':
-		type = XML_REGEXP_NOTREALCHAR;
+		type = XML_XSD10_REGEXP_NOTREALCHAR;
 		break;
 	}
 	NEXT;
 	if (ctxt->atom == NULL) {
-	    ctxt->atom = xml_reg_new_atom(ctxt, type);
-	} else if (ctxt->atom->type == XML_REGEXP_RANGES) {
-	    xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+	    ctxt->atom = xml_xsd10_reg_new_atom(ctxt, type);
+	} else if (ctxt->atom->type == XML_XSD10_REGEXP_RANGES) {
+	    xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
 			       type, 0, 0, NULL);
 	}
     } else {
@@ -4808,7 +4808,7 @@ xml_fa_parse_char_class_esc(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_char_range(XmlXsd10RegParserCtxt *ctxt) {
     int cur, len;
     int start = -1;
     int end = -1;
@@ -4827,7 +4827,7 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
 	    case 'r': start = 0xD; break;
 	    case 't': start = 0x9; break;
 	    case 'u':
-		start = xml_reg_parse_escaped_codepoint(ctxt);
+		start = xml_xsd10_reg_parse_escaped_codepoint(ctxt);
 		if (start < 0) {
 		    return;
 		}
@@ -4846,7 +4846,7 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
         len = 1;
     } else if ((cur != 0x5B) && (cur != 0x5D)) {
         len = 4;
-        end = start = xml_reg_get_utf8_char(ctxt->cur, &len);
+        end = start = xml_xsd10_reg_get_utf8_char(ctxt->cur, &len);
         if (start < 0) {
             ERROR("Invalid UTF-8");
             return;
@@ -4866,8 +4866,8 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
     NEXTL(len);
     cur = CUR;
     if ((cur != '-') || (NXT(1) == '[') || (NXT(1) == ']')) {
-        xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
-		              XML_REGEXP_CHARVAL, start, end, NULL);
+        xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+		              XML_XSD10_REGEXP_CHARVAL, start, end, NULL);
 	return;
     }
     NEXT;
@@ -4880,7 +4880,7 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
 	    case 'r': end = 0xD; break;
 	    case 't': end = 0x9; break;
 	    case 'u':
-		end = xml_reg_parse_escaped_codepoint(ctxt);
+		end = xml_xsd10_reg_parse_escaped_codepoint(ctxt);
 		if (end < 0) {
 		    return;
 		}
@@ -4898,7 +4898,7 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
         len = 1;
     } else if ((cur != '\0') && (cur != 0x5B) && (cur != 0x5D)) {
         len = 4;
-        end = xml_reg_get_utf8_char(ctxt->cur, &len);
+        end = xml_xsd10_reg_get_utf8_char(ctxt->cur, &len);
         if (end < 0) {
             ERROR("Invalid UTF-8");
             return;
@@ -4913,8 +4913,8 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
 	ERROR("End of range is before start of range");
     } else {
         NEXTL(len);
-        xml_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
-		           XML_REGEXP_CHARVAL, start, end, NULL);
+        xml_xsd10_reg_atom_add_range(ctxt, ctxt->atom, ctxt->neg,
+		           XML_XSD10_REGEXP_CHARVAL, start, end, NULL);
     }
 }
 
@@ -4926,7 +4926,7 @@ xml_fa_parse_char_range(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_pos_char_group(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_pos_char_group(XmlXsd10RegParserCtxt *ctxt) {
     do {
         if (CUR == '\\') {
 	    switch (NXT(1)) {
@@ -4937,23 +4937,23 @@ xml_fa_parse_pos_char_group(XmlRegParserCtxt *ctxt) {
 		case '%': case ',': case '/': case ':': case ';': case '=':
 		case '>': case '@': case '`': case '~':
 		    if (NXT(2) == '-') {
-			xml_fa_parse_char_range(ctxt);
+			xml_xsd10_fa_parse_char_range(ctxt);
 		    } else {
-			xml_fa_parse_char_class_esc(ctxt);
+			xml_xsd10_fa_parse_char_class_esc(ctxt);
 		    }
 		    break;
 		case 'u':
 		    if (NXT(6) == '-') {
-			xml_fa_parse_char_range(ctxt);
+			xml_xsd10_fa_parse_char_range(ctxt);
 		    } else {
-			xml_fa_parse_char_class_esc(ctxt);
+			xml_xsd10_fa_parse_char_class_esc(ctxt);
 		    }
 		    break;
 		default:
-		    xml_fa_parse_char_class_esc(ctxt);
+		    xml_xsd10_fa_parse_char_class_esc(ctxt);
 	    }
 	} else {
-	    xml_fa_parse_char_range(ctxt);
+	    xml_xsd10_fa_parse_char_range(ctxt);
 	}
     } while ((CUR != ']') && (CUR != '-') &&
              (CUR != 0) && (ctxt->error == 0));
@@ -4970,13 +4970,13 @@ xml_fa_parse_pos_char_group(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_char_group(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_char_group(XmlXsd10RegParserCtxt *ctxt) {
     int neg = ctxt->neg;
 
     if (CUR == '^') {
 	NEXT;
 	ctxt->neg = !ctxt->neg;
-	xml_fa_parse_pos_char_group(ctxt);
+	xml_xsd10_fa_parse_pos_char_group(ctxt);
 	ctxt->neg = neg;
     }
     while ((CUR != ']') && (ctxt->error == 0)) {
@@ -4984,7 +4984,7 @@ xml_fa_parse_char_group(XmlRegParserCtxt *ctxt) {
 	    NEXT;	/* eat the '-' */
 	    NEXT;	/* eat the '[' */
 	    ctxt->neg = 2;
-	    xml_fa_parse_char_group(ctxt);
+	    xml_xsd10_fa_parse_char_group(ctxt);
 	    ctxt->neg = neg;
 	    if (CUR == ']') {
 		NEXT;
@@ -4993,7 +4993,7 @@ xml_fa_parse_char_group(XmlRegParserCtxt *ctxt) {
 	    }
 	    break;
 	} else {
-	    xml_fa_parse_pos_char_group(ctxt);
+	    xml_xsd10_fa_parse_pos_char_group(ctxt);
 	}
     }
 }
@@ -5007,20 +5007,20 @@ xml_fa_parse_char_group(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static void
-xml_fa_parse_char_class(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_char_class(XmlXsd10RegParserCtxt *ctxt) {
     if (CUR == '[') {
 	NEXT;
-	ctxt->atom = xml_reg_new_atom(ctxt, XML_REGEXP_RANGES);
+	ctxt->atom = xml_xsd10_reg_new_atom(ctxt, XML_XSD10_REGEXP_RANGES);
 	if (ctxt->atom == NULL)
 	    return;
-	xml_fa_parse_char_group(ctxt);
+	xml_xsd10_fa_parse_char_group(ctxt);
 	if (CUR == ']') {
 	    NEXT;
 	} else {
 	    ERROR("xmlFAParseCharClass: ']' expected");
 	}
     } else {
-	xml_fa_parse_char_class_esc(ctxt);
+	xml_xsd10_fa_parse_char_class_esc(ctxt);
     }
 }
 
@@ -5033,7 +5033,7 @@ xml_fa_parse_char_class(XmlRegParserCtxt *ctxt) {
  * @returns 0 if success or -1 in case of error
  */
 static int
-xml_fa_parse_quant_exact(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_quant_exact(XmlXsd10RegParserCtxt *ctxt) {
     int ret = 0;
     int ok = 0;
     int overflow = 0;
@@ -5071,18 +5071,18 @@ xml_fa_parse_quant_exact(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static int
-xml_fa_parse_quantifier(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_quantifier(XmlXsd10RegParserCtxt *ctxt) {
     int cur;
 
     cur = CUR;
     if ((cur == '?') || (cur == '*') || (cur == '+')) {
 	if (ctxt->atom != NULL) {
 	    if (cur == '?')
-		ctxt->atom->quant = XML_REGEXP_QUANT_OPT;
+		ctxt->atom->quant = XML_XSD10_REGEXP_QUANT_OPT;
 	    else if (cur == '*')
-		ctxt->atom->quant = XML_REGEXP_QUANT_MULT;
+		ctxt->atom->quant = XML_XSD10_REGEXP_QUANT_MULT;
 	    else if (cur == '+')
-		ctxt->atom->quant = XML_REGEXP_QUANT_PLUS;
+		ctxt->atom->quant = XML_XSD10_REGEXP_QUANT_PLUS;
 	}
 	NEXT;
 	return(1);
@@ -5091,7 +5091,7 @@ xml_fa_parse_quantifier(XmlRegParserCtxt *ctxt) {
 	int min = 0, max = 0;
 
 	NEXT;
-	cur = xml_fa_parse_quant_exact(ctxt);
+	cur = xml_xsd10_fa_parse_quant_exact(ctxt);
 	if (cur >= 0)
 	    min = cur;
         else {
@@ -5102,7 +5102,7 @@ xml_fa_parse_quantifier(XmlRegParserCtxt *ctxt) {
 	    if (CUR == '}')
 	        max = INT_MAX;
 	    else {
-	        cur = xml_fa_parse_quant_exact(ctxt);
+	        cur = xml_xsd10_fa_parse_quant_exact(ctxt);
 	        if (cur >= 0)
 		    max = cur;
 		else {
@@ -5118,7 +5118,7 @@ xml_fa_parse_quantifier(XmlRegParserCtxt *ctxt) {
 	if (max == 0)
 	    max = min;
 	if (ctxt->atom != NULL) {
-	    ctxt->atom->quant = XML_REGEXP_QUANT_RANGE;
+	    ctxt->atom->quant = XML_XSD10_REGEXP_QUANT_RANGE;
 	    ctxt->atom->min = min;
 	    ctxt->atom->max = max;
 	}
@@ -5135,16 +5135,16 @@ xml_fa_parse_quantifier(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static int
-xml_fa_parse_atom(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_atom(XmlXsd10RegParserCtxt *ctxt) {
     int codepoint, len;
 
-    codepoint = xml_fa_is_char(ctxt);
+    codepoint = xml_xsd10_fa_is_char(ctxt);
     if (codepoint > 0) {
-	ctxt->atom = xml_reg_new_atom(ctxt, XML_REGEXP_CHARVAL);
+	ctxt->atom = xml_xsd10_reg_new_atom(ctxt, XML_XSD10_REGEXP_CHARVAL);
 	if (ctxt->atom == NULL)
 	    return(-1);
         len = 4;
-        codepoint = xml_reg_get_utf8_char(ctxt->cur, &len);
+        codepoint = xml_xsd10_reg_get_utf8_char(ctxt->cur, &len);
         if (codepoint < 0) {
             ERROR("Invalid UTF-8");
             return(-1);
@@ -5159,7 +5159,7 @@ xml_fa_parse_atom(XmlRegParserCtxt *ctxt) {
     } else if (CUR == ')') {
 	return(0);
     } else if (CUR == '(') {
-	XmlRegState *start, *oldend, *start0;
+	XmlXsd10RegState *start, *oldend, *start0;
 
 	NEXT;
         if (ctxt->depth >= 50) {
@@ -5170,22 +5170,22 @@ xml_fa_parse_atom(XmlRegParserCtxt *ctxt) {
 	 * this extra Epsilon transition is needed if we count with 0 allowed
 	 * unfortunately this can't be known at that point
 	 */
-	xml_fa_generate_epsilon_transition(ctxt, ctxt->state, NULL);
+	xml_xsd10_fa_generate_epsilon_transition(ctxt, ctxt->state, NULL);
 	start0 = ctxt->state;
-	xml_fa_generate_epsilon_transition(ctxt, ctxt->state, NULL);
+	xml_xsd10_fa_generate_epsilon_transition(ctxt, ctxt->state, NULL);
 	start = ctxt->state;
 	oldend = ctxt->end;
 	ctxt->end = NULL;
 	ctxt->atom = NULL;
         ctxt->depth++;
-	xml_fa_parse_reg_exp(ctxt, 0);
+	xml_xsd10_fa_parse_reg_exp(ctxt, 0);
         ctxt->depth--;
 	if (CUR == ')') {
 	    NEXT;
 	} else {
 	    ERROR("xmlFAParseAtom: expecting ')'");
 	}
-	ctxt->atom = xml_reg_new_atom(ctxt, XML_REGEXP_SUBREG);
+	ctxt->atom = xml_xsd10_reg_new_atom(ctxt, XML_XSD10_REGEXP_SUBREG);
 	if (ctxt->atom == NULL)
 	    return(-1);
 	ctxt->atom->start = start;
@@ -5194,7 +5194,7 @@ xml_fa_parse_atom(XmlRegParserCtxt *ctxt) {
 	ctxt->end = oldend;
 	return(1);
     } else if ((CUR == '[') || (CUR == '\\') || (CUR == '.')) {
-	xml_fa_parse_char_class(ctxt);
+	xml_xsd10_fa_parse_char_class(ctxt);
 	return(1);
     }
     return(0);
@@ -5208,17 +5208,17 @@ xml_fa_parse_atom(XmlRegParserCtxt *ctxt) {
  * @param ctxt  a regexp parser context
  */
 static int
-xml_fa_parse_piece(XmlRegParserCtxt *ctxt) {
+xml_xsd10_fa_parse_piece(XmlXsd10RegParserCtxt *ctxt) {
     int ret;
 
     ctxt->atom = NULL;
-    ret = xml_fa_parse_atom(ctxt);
+    ret = xml_xsd10_fa_parse_atom(ctxt);
     if (ret == 0)
 	return(0);
     if (ctxt->atom == NULL) {
 	ERROR("internal: no atom generated");
     }
-    xml_fa_parse_quantifier(ctxt);
+    xml_xsd10_fa_parse_quantifier(ctxt);
     return(1);
 }
 
@@ -5234,20 +5234,20 @@ xml_fa_parse_piece(XmlRegParserCtxt *ctxt) {
  * @param to  optional target to the end of the branch
  */
 static int
-xml_fa_parse_branch(XmlRegParserCtxt *ctxt, XmlRegState *to) {
-    XmlRegState *previous;
+xml_xsd10_fa_parse_branch(XmlXsd10RegParserCtxt *ctxt, XmlXsd10RegState *to) {
+    XmlXsd10RegState *previous;
     int ret;
 
     previous = ctxt->state;
-    ret = xml_fa_parse_piece(ctxt);
+    ret = xml_xsd10_fa_parse_piece(ctxt);
     if (ret == 0) {
         /* Empty branch */
-	xml_fa_generate_epsilon_transition(ctxt, previous, to);
+	xml_xsd10_fa_generate_epsilon_transition(ctxt, previous, to);
     } else {
-	if (xml_fa_generate_transitions(ctxt, previous,
+	if (xml_xsd10_fa_generate_transitions(ctxt, previous,
 	        (CUR=='|' || CUR==')' || CUR==0) ? to : NULL,
                 ctxt->atom) < 0) {
-            xml_reg_free_atom(ctxt->atom);
+            xml_xsd10_reg_free_atom(ctxt->atom);
             ctxt->atom = NULL;
 	    return(-1);
         }
@@ -5255,12 +5255,12 @@ xml_fa_parse_branch(XmlRegParserCtxt *ctxt, XmlRegState *to) {
 	ctxt->atom = NULL;
     }
     while ((ret != 0) && (ctxt->error == 0)) {
-	ret = xml_fa_parse_piece(ctxt);
+	ret = xml_xsd10_fa_parse_piece(ctxt);
 	if (ret != 0) {
-	    if (xml_fa_generate_transitions(ctxt, previous,
+	    if (xml_xsd10_fa_generate_transitions(ctxt, previous,
 	            (CUR=='|' || CUR==')' || CUR==0) ? to : NULL,
                     ctxt->atom) < 0) {
-                xml_reg_free_atom(ctxt->atom);
+                xml_xsd10_reg_free_atom(ctxt->atom);
                 ctxt->atom = NULL;
                 return(-1);
             }
@@ -5280,15 +5280,15 @@ xml_fa_parse_branch(XmlRegParserCtxt *ctxt, XmlRegState *to) {
  * @param top  is this the top-level expression ?
  */
 static void
-xml_fa_parse_reg_exp(XmlRegParserCtxt *ctxt, int top) {
-    XmlRegState *start, *end;
+xml_xsd10_fa_parse_reg_exp(XmlXsd10RegParserCtxt *ctxt, int top) {
+    XmlXsd10RegState *start, *end;
 
     /* if not top start should have been generated by an epsilon trans */
     start = ctxt->state;
     ctxt->end = NULL;
-    xml_fa_parse_branch(ctxt, NULL);
+    xml_xsd10_fa_parse_branch(ctxt, NULL);
     if (top) {
-	ctxt->state->type = XML_REGEXP_FINAL_STATE;
+	ctxt->state->type = XML_XSD10_REGEXP_FINAL_STATE;
     }
     if (CUR != '|') {
 	ctxt->end = ctxt->state;
@@ -5299,7 +5299,7 @@ xml_fa_parse_reg_exp(XmlRegParserCtxt *ctxt, int top) {
 	NEXT;
 	ctxt->state = start;
 	ctxt->end = NULL;
-	xml_fa_parse_branch(ctxt, end);
+	xml_xsd10_fa_parse_branch(ctxt, end);
     }
     if (!top) {
 	ctxt->state = end;
@@ -5322,8 +5322,8 @@ xml_fa_parse_reg_exp(XmlRegParserCtxt *ctxt, int top) {
  * @param regexp  the compiled regexp
  */
 void
-xml_regexp_print(FILE *output,
-               XmlRegexp *regexp) {
+xml_xsd10_regexp_print(FILE *output,
+               XmlXsd10Regexp *regexp) {
     (void) output;
     (void) regexp;
 }
@@ -5342,49 +5342,49 @@ xml_regexp_print(FILE *output,
  * @param error_data  passed to error_func
  * @returns the compiled expression or NULL in case of error
  */
-XmlRegexp *
-xml_regexp_compile_with_errors(const char *regexp, XmlRegexpErrorFunc error_func,
+XmlXsd10Regexp *
+xml_xsd10_regexp_compile_with_errors(const char *regexp, XmlXsd10RegexpErrorFunc error_func,
                                void *error_data) {
-    XmlRegexp *ret = NULL;
-    XmlRegParserCtxt *ctxt;
+    XmlXsd10Regexp *ret = NULL;
+    XmlXsd10RegParserCtxt *ctxt;
 
     if (regexp == NULL)
         return(NULL);
 
-    ctxt = xml_reg_new_parser_ctxt(regexp);
+    ctxt = xml_xsd10_reg_new_parser_ctxt(regexp);
     if (ctxt == NULL)
 	return(NULL);
     ctxt->error_func = error_func;
     ctxt->error_data = error_data;
 
     /* initialize the parser */
-    ctxt->state = xml_reg_state_push(ctxt);
+    ctxt->state = xml_xsd10_reg_state_push(ctxt);
     if (ctxt->state == NULL)
         goto error;
     ctxt->start = ctxt->state;
     ctxt->end = NULL;
 
     /* parse the expression building an automata */
-    xml_fa_parse_reg_exp(ctxt, 1);
+    xml_xsd10_fa_parse_reg_exp(ctxt, 1);
     if (CUR != 0) {
 	ERROR("xmlFAParseRegExp: extra characters");
     }
     if (ctxt->error != 0)
         goto error;
     ctxt->end = ctxt->state;
-    ctxt->start->type = XML_REGEXP_START_STATE;
-    ctxt->end->type = XML_REGEXP_FINAL_STATE;
+    ctxt->start->type = XML_XSD10_REGEXP_START_STATE;
+    ctxt->end->type = XML_XSD10_REGEXP_FINAL_STATE;
 
     /* remove the Epsilon except for counted transitions */
-    xml_fa_eliminate_epsilon_transitions(ctxt);
+    xml_xsd10_fa_eliminate_epsilon_transitions(ctxt);
 
 
     if (ctxt->error != 0)
         goto error;
-    ret = xml_reg_epx_from_parse(ctxt);
+    ret = xml_xsd10_reg_epx_from_parse(ctxt);
 
 error:
-    xml_reg_free_parser_ctxt(ctxt);
+    xml_xsd10_reg_free_parser_ctxt(ctxt);
     return(ret);
 }
 
@@ -5394,9 +5394,9 @@ error:
  * @param regexp  a regular expression string
  * @returns the compiled expression or NULL in case of error
  */
-XmlRegexp *
-xml_regexp_compile(const char *regexp) {
-    return(xml_regexp_compile_with_errors(regexp, NULL, NULL));
+XmlXsd10Regexp *
+xml_xsd10_regexp_compile(const char *regexp) {
+    return(xml_xsd10_regexp_compile_with_errors(regexp, NULL, NULL));
 }
 
 /**
@@ -5409,10 +5409,10 @@ xml_regexp_compile(const char *regexp) {
  * @returns 1 if it matches, 0 if not and a negative value in case of error
  */
 int
-xml_regexp_exec(XmlRegexp *comp, const char *content) {
+xml_xsd10_regexp_exec(XmlXsd10Regexp *comp, const char *content) {
     if ((comp == NULL) || (content == NULL))
 	return(-1);
-    return(xml_fa_reg_exec(comp, content));
+    return(xml_xsd10_fa_reg_exec(comp, content));
 }
 
 /**
@@ -5431,8 +5431,8 @@ xml_regexp_exec(XmlRegexp *comp, const char *content) {
  * of error
  */
 int
-xml_regexp_is_determinist(XmlRegexp *comp) {
-    XmlAutomata *am;
+xml_xsd10_regexp_is_determinist(XmlXsd10Regexp *comp) {
+    XmlXsd10Automata *am;
     int ret;
 
     if (comp == NULL)
@@ -5440,14 +5440,14 @@ xml_regexp_is_determinist(XmlRegexp *comp) {
     if (comp->determinist != -1)
 	return(comp->determinist);
 
-    am = xml_automata_new();
+    am = xml_xsd10_automata_new();
     if (am == NULL)
         return(-1);
     if (am->states != NULL) {
 	int i;
 
 	for (i = 0;i < am->nbStates;i++)
-	    xml_reg_free_state(am->states[i]);
+	    xml_xsd10_reg_free_state(am->states[i]);
 	free(am->states);
     }
     am->nbAtoms = comp->nbAtoms;
@@ -5456,10 +5456,10 @@ xml_regexp_is_determinist(XmlRegexp *comp) {
     am->states = comp->states;
     am->determinist = -1;
     am->flags = comp->flags;
-    ret = xml_fa_computes_determinism(am);
+    ret = xml_xsd10_fa_computes_determinism(am);
     am->atoms = NULL;
     am->states = NULL;
-    xml_automata_free(am);
+    xml_xsd10_automata_free(am);
     comp->determinist = ret;
     return(ret);
 }
@@ -5472,7 +5472,7 @@ xml_regexp_is_determinist(XmlRegexp *comp) {
  * @param regexp  the regexp
  */
 void
-xml_regexp_free(XmlRegexp *regexp) {
+xml_xsd10_regexp_free(XmlXsd10Regexp *regexp) {
     int i;
     if (regexp == NULL)
 	return;
@@ -5481,12 +5481,12 @@ xml_regexp_free(XmlRegexp *regexp) {
 	free(regexp->string);
     if (regexp->states != NULL) {
 	for (i = 0;i < regexp->nbStates;i++)
-	    xml_reg_free_state(regexp->states[i]);
+	    xml_xsd10_reg_free_state(regexp->states[i]);
 	free(regexp->states);
     }
     if (regexp->atoms != NULL) {
 	for (i = 0;i < regexp->nbAtoms;i++)
-	    xml_reg_free_atom(regexp->atoms[i]);
+	    xml_xsd10_reg_free_atom(regexp->atoms[i]);
 	free(regexp->atoms);
     }
     if (regexp->counters != NULL)
@@ -5517,24 +5517,24 @@ xml_regexp_free(XmlRegexp *regexp) {
  *
  * @returns the new object or NULL in case of failure
  */
-XmlAutomata *
-xml_automata_new(void) {
-    XmlAutomata *ctxt;
+XmlXsd10Automata *
+xml_xsd10_automata_new(void) {
+    XmlXsd10Automata *ctxt;
 
-    ctxt = xml_reg_new_parser_ctxt(NULL);
+    ctxt = xml_xsd10_reg_new_parser_ctxt(NULL);
     if (ctxt == NULL)
 	return(NULL);
 
     /* initialize the parser */
-    ctxt->state = xml_reg_state_push(ctxt);
+    ctxt->state = xml_xsd10_reg_state_push(ctxt);
     if (ctxt->state == NULL) {
-	xml_automata_free(ctxt);
+	xml_xsd10_automata_free(ctxt);
 	return(NULL);
     }
     ctxt->start = ctxt->state;
     ctxt->end = NULL;
 
-    ctxt->start->type = XML_REGEXP_START_STATE;
+    ctxt->start->type = XML_XSD10_REGEXP_START_STATE;
     ctxt->flags = 0;
 
     return(ctxt);
@@ -5548,10 +5548,10 @@ xml_automata_new(void) {
  * @param am  an automata
  */
 void
-xml_automata_free(XmlAutomata *am) {
+xml_xsd10_automata_free(XmlXsd10Automata *am) {
     if (am == NULL)
 	return;
-    xml_reg_free_parser_ctxt(am);
+    xml_xsd10_reg_free_parser_ctxt(am);
 }
 
 /**
@@ -5563,7 +5563,7 @@ xml_automata_free(XmlAutomata *am) {
  * @param flags  a set of internal flags
  */
 void
-xml_automata_set_flags(XmlAutomata *am, int flags) {
+xml_xsd10_automata_set_flags(XmlXsd10Automata *am, int flags) {
     if (am == NULL)
 	return;
     am->flags |= flags;
@@ -5578,7 +5578,7 @@ xml_automata_set_flags(XmlAutomata *am, int flags) {
  * @param error_data  passed to error_func
  */
 void
-xml_automata_set_error_func(XmlAutomata *am, XmlRegexpErrorFunc error_func,
+xml_xsd10_automata_set_error_func(XmlXsd10Automata *am, XmlXsd10RegexpErrorFunc error_func,
                             void *error_data) {
     if (am == NULL)
 	return;
@@ -5594,8 +5594,8 @@ xml_automata_set_error_func(XmlAutomata *am, XmlRegexpErrorFunc error_func,
  * @param am  an automata
  * @returns the initial state of the automata
  */
-XmlAutomataState *
-xml_automata_get_init_state(XmlAutomata *am) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_get_init_state(XmlXsd10Automata *am) {
     if (am == NULL)
 	return(NULL);
     return(am->start);
@@ -5611,10 +5611,10 @@ xml_automata_get_init_state(XmlAutomata *am) {
  * @returns 0 or -1 in case of error
  */
 int
-xml_automata_set_final_state(XmlAutomata *am, XmlAutomataState *state) {
+xml_xsd10_automata_set_final_state(XmlXsd10Automata *am, XmlXsd10AutomataState *state) {
     if ((am == NULL) || (state == NULL))
 	return(-1);
-    state->type = XML_REGEXP_FINAL_STATE;
+    state->type = XML_XSD10_REGEXP_FINAL_STATE;
     return(0);
 }
 
@@ -5634,27 +5634,27 @@ xml_automata_set_final_state(XmlAutomata *am, XmlAutomataState *state) {
  * @param data  data passed to the callback function if the transition is activated
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_transition(XmlAutomata *am, XmlAutomataState *from,
-			 XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_transition(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			 XmlXsd10AutomataState *to, const char *token,
 			 void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
         return(NULL);
     atom->data = data;
-    atom->valuep = xml_reg_strdup(token);
+    atom->valuep = xml_xsd10_reg_strdup(token);
     if (atom->valuep == NULL) {
-        xml_reg_free_atom(atom);
-        xml_regexp_err_memory(am);
+        xml_xsd10_reg_free_atom(atom);
+        xml_xsd10_regexp_err_memory(am);
         return(NULL);
     }
 
-    if (xml_fa_generate_transitions(am, from, to, atom) < 0) {
-        xml_reg_free_atom(atom);
+    if (xml_xsd10_fa_generate_transitions(am, from, to, atom) < 0) {
+        xml_xsd10_reg_free_atom(atom);
 	return(NULL);
     }
     if (to == NULL)
@@ -5677,20 +5677,20 @@ xml_automata_new_transition(XmlAutomata *am, XmlAutomataState *from,
  * @param data  data passed to the callback function if the transition is activated
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_transition2(XmlAutomata *am, XmlAutomataState *from,
-			  XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_transition2(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			  XmlXsd10AutomataState *to, const char *token,
 			  const char *token2, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
     atom->data = data;
     if ((token2 == NULL) || (*token2 == 0)) {
-	atom->valuep = xml_reg_strdup(token);
+	atom->valuep = xml_xsd10_reg_strdup(token);
     } else {
 	int lenn, lenp;
 	char *str;
@@ -5700,7 +5700,7 @@ xml_automata_new_transition2(XmlAutomata *am, XmlAutomataState *from,
 
 	str = (char *) malloc(lenn + lenp + 2);
 	if (str == NULL) {
-	    xml_reg_free_atom(atom);
+	    xml_xsd10_reg_free_atom(atom);
 	    return(NULL);
 	}
 	memcpy(&str[0], token, lenp);
@@ -5711,8 +5711,8 @@ xml_automata_new_transition2(XmlAutomata *am, XmlAutomataState *from,
 	atom->valuep = str;
     }
 
-    if (xml_fa_generate_transitions(am, from, to, atom) < 0) {
-        xml_reg_free_atom(atom);
+    if (xml_xsd10_fa_generate_transitions(am, from, to, atom) < 0) {
+        xml_xsd10_reg_free_atom(atom);
 	return(NULL);
     }
     if (to == NULL)
@@ -5737,22 +5737,22 @@ xml_automata_new_transition2(XmlAutomata *am, XmlAutomataState *from,
  * @param data  data passed to the callback function if the transition is activated
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_neg_trans(XmlAutomata *am, XmlAutomataState *from,
-		       XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_neg_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+		       XmlXsd10AutomataState *to, const char *token,
 		       const char *token2, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
     char err_msg[200];
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
     atom->data = data;
     atom->neg = 1;
     if ((token2 == NULL) || (*token2 == 0)) {
-	atom->valuep = xml_reg_strdup(token);
+	atom->valuep = xml_xsd10_reg_strdup(token);
     } else {
 	int lenn, lenp;
 	char *str;
@@ -5762,7 +5762,7 @@ xml_automata_new_neg_trans(XmlAutomata *am, XmlAutomataState *from,
 
 	str = (char *) malloc(lenn + lenp + 2);
 	if (str == NULL) {
-	    xml_reg_free_atom(atom);
+	    xml_xsd10_reg_free_atom(atom);
 	    return(NULL);
 	}
 	memcpy(&str[0], token, lenp);
@@ -5774,10 +5774,10 @@ xml_automata_new_neg_trans(XmlAutomata *am, XmlAutomataState *from,
     }
     snprintf((char *) err_msg, 199, "not %s", (const char *) atom->valuep);
     err_msg[199] = 0;
-    atom->valuep2 = xml_reg_strdup(err_msg);
+    atom->valuep2 = xml_xsd10_reg_strdup(err_msg);
 
-    if (xml_fa_generate_transitions(am, from, to, atom) < 0) {
-        xml_reg_free_atom(atom);
+    if (xml_xsd10_fa_generate_transitions(am, from, to, atom) < 0) {
+        xml_xsd10_reg_free_atom(atom);
 	return(NULL);
     }
     am->negs++;
@@ -5804,12 +5804,12 @@ xml_automata_new_neg_trans(XmlAutomata *am, XmlAutomataState *from,
  * @param data  data associated to the transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_count_trans2(XmlAutomata *am, XmlAutomataState *from,
-			 XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_count_trans2(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			 XmlXsd10AutomataState *to, const char *token,
 			 const char *token2,
 			 int min, int max, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
     int counter;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
@@ -5818,11 +5818,11 @@ xml_automata_new_count_trans2(XmlAutomata *am, XmlAutomataState *from,
 	return(NULL);
     if ((max < min) || (max < 1))
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
     if ((token2 == NULL) || (*token2 == 0)) {
-	atom->valuep = xml_reg_strdup(token);
+	atom->valuep = xml_xsd10_reg_strdup(token);
         if (atom->valuep == NULL)
             goto error;
     } else {
@@ -5852,20 +5852,20 @@ xml_automata_new_count_trans2(XmlAutomata *am, XmlAutomataState *from,
     /*
      * associate a counter to the transition.
      */
-    counter = xml_reg_get_counter(am);
+    counter = xml_xsd10_reg_get_counter(am);
     if (counter < 0)
         goto error;
     am->counters[counter].min = min;
     am->counters[counter].max = max;
 
-    /* xml_fa_generate_transitions(am, from, to, atom); */
+    /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
     if (to == NULL) {
-	to = xml_reg_state_push(am);
+	to = xml_xsd10_reg_state_push(am);
         if (to == NULL)
             goto error;
     }
-    xml_reg_state_add_trans(am, from, atom, to, counter, -1);
-    if (xml_reg_atom_push(am, atom) < 0)
+    xml_xsd10_reg_state_add_trans(am, from, atom, to, counter, -1);
+    if (xml_xsd10_reg_atom_push(am, atom) < 0)
         goto error;
     am->state = to;
 
@@ -5874,11 +5874,11 @@ xml_automata_new_count_trans2(XmlAutomata *am, XmlAutomataState *from,
     if (to == NULL)
 	return(NULL);
     if (min == 0)
-	xml_fa_generate_epsilon_transition(am, from, to);
+	xml_xsd10_fa_generate_epsilon_transition(am, from, to);
     return(to);
 
 error:
-    xml_reg_free_atom(atom);
+    xml_xsd10_reg_free_atom(atom);
     return(NULL);
 }
 
@@ -5899,11 +5899,11 @@ error:
  * @param data  data associated to the transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_count_trans(XmlAutomata *am, XmlAutomataState *from,
-			 XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_count_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			 XmlXsd10AutomataState *to, const char *token,
 			 int min, int max, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
     int counter;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
@@ -5912,10 +5912,10 @@ xml_automata_new_count_trans(XmlAutomata *am, XmlAutomataState *from,
 	return(NULL);
     if ((max < min) || (max < 1))
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
-    atom->valuep = xml_reg_strdup(token);
+    atom->valuep = xml_xsd10_reg_strdup(token);
     if (atom->valuep == NULL)
         goto error;
     atom->data = data;
@@ -5928,20 +5928,20 @@ xml_automata_new_count_trans(XmlAutomata *am, XmlAutomataState *from,
     /*
      * associate a counter to the transition.
      */
-    counter = xml_reg_get_counter(am);
+    counter = xml_xsd10_reg_get_counter(am);
     if (counter < 0)
         goto error;
     am->counters[counter].min = min;
     am->counters[counter].max = max;
 
-    /* xml_fa_generate_transitions(am, from, to, atom); */
+    /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
     if (to == NULL) {
-	to = xml_reg_state_push(am);
+	to = xml_xsd10_reg_state_push(am);
         if (to == NULL)
             goto error;
     }
-    xml_reg_state_add_trans(am, from, atom, to, counter, -1);
-    if (xml_reg_atom_push(am, atom) < 0)
+    xml_xsd10_reg_state_add_trans(am, from, atom, to, counter, -1);
+    if (xml_xsd10_reg_atom_push(am, atom) < 0)
         goto error;
     am->state = to;
 
@@ -5950,11 +5950,11 @@ xml_automata_new_count_trans(XmlAutomata *am, XmlAutomataState *from,
     if (to == NULL)
 	return(NULL);
     if (min == 0)
-	xml_fa_generate_epsilon_transition(am, from, to);
+	xml_xsd10_fa_generate_epsilon_transition(am, from, to);
     return(to);
 
 error:
-    xml_reg_free_atom(atom);
+    xml_xsd10_reg_free_atom(atom);
     return(NULL);
 }
 
@@ -5977,12 +5977,12 @@ error:
  * @param data  data associated to the transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_once_trans2(XmlAutomata *am, XmlAutomataState *from,
-			 XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_once_trans2(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			 XmlXsd10AutomataState *to, const char *token,
 			 const char *token2,
 			 int min, int max, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
     int counter;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
@@ -5991,11 +5991,11 @@ xml_automata_new_once_trans2(XmlAutomata *am, XmlAutomataState *from,
 	return(NULL);
     if (max < min)
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
     if ((token2 == NULL) || (*token2 == 0)) {
-	atom->valuep = xml_reg_strdup(token);
+	atom->valuep = xml_xsd10_reg_strdup(token);
         if (atom->valuep == NULL)
             goto error;
     } else {
@@ -6016,32 +6016,32 @@ xml_automata_new_once_trans2(XmlAutomata *am, XmlAutomataState *from,
 	atom->valuep = str;
     }
     atom->data = data;
-    atom->quant = XML_REGEXP_QUANT_ONCEONLY;
+    atom->quant = XML_XSD10_REGEXP_QUANT_ONCEONLY;
     atom->min = min;
     atom->max = max;
     /*
      * associate a counter to the transition.
      */
-    counter = xml_reg_get_counter(am);
+    counter = xml_xsd10_reg_get_counter(am);
     if (counter < 0)
         goto error;
     am->counters[counter].min = 1;
     am->counters[counter].max = 1;
 
-    /* xml_fa_generate_transitions(am, from, to, atom); */
+    /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
     if (to == NULL) {
-	to = xml_reg_state_push(am);
+	to = xml_xsd10_reg_state_push(am);
         if (to == NULL)
             goto error;
     }
-    xml_reg_state_add_trans(am, from, atom, to, counter, -1);
-    if (xml_reg_atom_push(am, atom) < 0)
+    xml_xsd10_reg_state_add_trans(am, from, atom, to, counter, -1);
+    if (xml_xsd10_reg_atom_push(am, atom) < 0)
         goto error;
     am->state = to;
     return(to);
 
 error:
-    xml_reg_free_atom(atom);
+    xml_xsd10_reg_free_atom(atom);
     return(NULL);
 }
 
@@ -6065,11 +6065,11 @@ error:
  * @param data  data associated to the transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_once_trans(XmlAutomata *am, XmlAutomataState *from,
-			 XmlAutomataState *to, const char *token,
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_once_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+			 XmlXsd10AutomataState *to, const char *token,
 			 int min, int max, void *data) {
-    XmlRegAtom *atom;
+    XmlXsd10RegAtom *atom;
     int counter;
 
     if ((am == NULL) || (from == NULL) || (token == NULL))
@@ -6078,37 +6078,37 @@ xml_automata_new_once_trans(XmlAutomata *am, XmlAutomataState *from,
 	return(NULL);
     if (max < min)
 	return(NULL);
-    atom = xml_reg_new_atom(am, XML_REGEXP_STRING);
+    atom = xml_xsd10_reg_new_atom(am, XML_XSD10_REGEXP_STRING);
     if (atom == NULL)
 	return(NULL);
-    atom->valuep = xml_reg_strdup(token);
+    atom->valuep = xml_xsd10_reg_strdup(token);
     atom->data = data;
-    atom->quant = XML_REGEXP_QUANT_ONCEONLY;
+    atom->quant = XML_XSD10_REGEXP_QUANT_ONCEONLY;
     atom->min = min;
     atom->max = max;
     /*
      * associate a counter to the transition.
      */
-    counter = xml_reg_get_counter(am);
+    counter = xml_xsd10_reg_get_counter(am);
     if (counter < 0)
         goto error;
     am->counters[counter].min = 1;
     am->counters[counter].max = 1;
 
-    /* xml_fa_generate_transitions(am, from, to, atom); */
+    /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
     if (to == NULL) {
-	to = xml_reg_state_push(am);
+	to = xml_xsd10_reg_state_push(am);
         if (to == NULL)
             goto error;
     }
-    xml_reg_state_add_trans(am, from, atom, to, counter, -1);
-    if (xml_reg_atom_push(am, atom) < 0)
+    xml_xsd10_reg_state_add_trans(am, from, atom, to, counter, -1);
+    if (xml_xsd10_reg_atom_push(am, atom) < 0)
         goto error;
     am->state = to;
     return(to);
 
 error:
-    xml_reg_free_atom(atom);
+    xml_xsd10_reg_free_atom(atom);
     return(NULL);
 }
 
@@ -6120,11 +6120,11 @@ error:
  * @param am  an automata
  * @returns the new state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_state(XmlAutomata *am) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_state(XmlXsd10Automata *am) {
     if (am == NULL)
 	return(NULL);
-    return(xml_reg_state_push(am));
+    return(xml_xsd10_reg_state_push(am));
 }
 
 /**
@@ -6139,12 +6139,12 @@ xml_automata_new_state(XmlAutomata *am) {
  * @param to  the target point of the transition or NULL
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_epsilon(XmlAutomata *am, XmlAutomataState *from,
-		      XmlAutomataState *to) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_epsilon(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+		      XmlXsd10AutomataState *to) {
     if ((am == NULL) || (from == NULL))
 	return(NULL);
-    xml_fa_generate_epsilon_transition(am, from, to);
+    xml_xsd10_fa_generate_epsilon_transition(am, from, to);
     if (to == NULL)
 	return(am->state);
     return(to);
@@ -6164,12 +6164,12 @@ xml_automata_new_epsilon(XmlAutomata *am, XmlAutomataState *from,
  * @param lax  allow to transition if not all all transitions have been activated
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_all_trans(XmlAutomata *am, XmlAutomataState *from,
-		       XmlAutomataState *to, int lax) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_all_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+		       XmlXsd10AutomataState *to, int lax) {
     if ((am == NULL) || (from == NULL))
 	return(NULL);
-    xml_fa_generate_all_transition(am, from, to, lax);
+    xml_xsd10_fa_generate_all_transition(am, from, to, lax);
     if (to == NULL)
 	return(am->state);
     return(to);
@@ -6186,13 +6186,13 @@ xml_automata_new_all_trans(XmlAutomata *am, XmlAutomataState *from,
  * @returns the counter number or -1 in case of error
  */
 int
-xml_automata_new_counter(XmlAutomata *am, int min, int max) {
+xml_xsd10_automata_new_counter(XmlXsd10Automata *am, int min, int max) {
     int ret;
 
     if (am == NULL)
 	return(-1);
 
-    ret = xml_reg_get_counter(am);
+    ret = xml_xsd10_reg_get_counter(am);
     if (ret < 0)
 	return(-1);
     am->counters[ret].min = min;
@@ -6213,12 +6213,12 @@ xml_automata_new_counter(XmlAutomata *am, int min, int max) {
  * @param counter  the counter associated to that transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_counted_trans(XmlAutomata *am, XmlAutomataState *from,
-		XmlAutomataState *to, int counter) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_counted_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+		XmlXsd10AutomataState *to, int counter) {
     if ((am == NULL) || (from == NULL) || (counter < 0))
 	return(NULL);
-    xml_fa_generate_counted_epsilon_transition(am, from, to, counter);
+    xml_xsd10_fa_generate_counted_epsilon_transition(am, from, to, counter);
     if (to == NULL)
 	return(am->state);
     return(to);
@@ -6237,12 +6237,12 @@ xml_automata_new_counted_trans(XmlAutomata *am, XmlAutomataState *from,
  * @param counter  the counter associated to that transition
  * @returns the target state or NULL in case of error
  */
-XmlAutomataState *
-xml_automata_new_counter_trans(XmlAutomata *am, XmlAutomataState *from,
-		XmlAutomataState *to, int counter) {
+XmlXsd10AutomataState *
+xml_xsd10_automata_new_counter_trans(XmlXsd10Automata *am, XmlXsd10AutomataState *from,
+		XmlXsd10AutomataState *to, int counter) {
     if ((am == NULL) || (from == NULL) || (counter < 0))
 	return(NULL);
-    xml_fa_generate_counted_transition(am, from, to, counter);
+    xml_xsd10_fa_generate_counted_transition(am, from, to, counter);
     if (to == NULL)
 	return(am->state);
     return(to);
@@ -6257,16 +6257,16 @@ xml_automata_new_counter_trans(XmlAutomata *am, XmlAutomataState *from,
  * @param am  an automata
  * @returns the compiled regexp or NULL in case of error
  */
-XmlRegexp *
-xml_automata_compile(XmlAutomata *am) {
-    XmlRegexp *ret;
+XmlXsd10Regexp *
+xml_xsd10_automata_compile(XmlXsd10Automata *am) {
+    XmlXsd10Regexp *ret;
 
     if ((am == NULL) || (am->error != 0)) return(NULL);
-    xml_fa_eliminate_epsilon_transitions(am);
+    xml_xsd10_fa_eliminate_epsilon_transitions(am);
     if (am->error != 0)
         return(NULL);
-    /* xml_fa_computes_determinism(am); */
-    ret = xml_reg_epx_from_parse(am);
+    /* xml_xsd10_fa_computes_determinism(am); */
+    ret = xml_xsd10_reg_epx_from_parse(am);
 
     return(ret);
 }
@@ -6280,13 +6280,13 @@ xml_automata_compile(XmlAutomata *am) {
  * @returns 1 if true, 0 if not, and -1 in case of error
  */
 int
-xml_automata_is_determinist(XmlAutomata *am) {
+xml_xsd10_automata_is_determinist(XmlXsd10Automata *am) {
     int ret;
 
     if (am == NULL)
 	return(-1);
 
-    ret = xml_fa_computes_determinism(am);
+    ret = xml_xsd10_fa_computes_determinism(am);
     return(ret);
 }
 
@@ -6296,13 +6296,13 @@ xml_automata_is_determinist(XmlAutomata *am) {
 #undef CUR
 #undef NXT
 #undef NEXTL
-#undef XML_REG_STRING_SEPARATOR
+#undef XML_XSD10_REG_STRING_SEPARATOR
 #undef PREV
 #undef AM_AUTOMATA_RNG
 #undef REGEXP_ALL_COUNTER
 #undef REGEXP_ALL_LAX_COUNTER
 #undef XML_MAX_ITEMS
-#undef XML_REGEXP_ERR_NO_MEMORY
-#undef XML_REGEXP_ERR_COMPILE
+#undef XML_XSD10_REGEXP_ERR_NO_MEMORY
+#undef XML_XSD10_REGEXP_ERR_COMPILE
 
-#endif // XML_REGEXP_MODULE
+#endif // XML_XSD10_REGEXP_MODULE

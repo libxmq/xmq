@@ -24,28 +24,52 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package org.libxmq.imp.xml;
+package org.libxmq.imp.xml.xsd10;
 
 /**
- * A state of an automata (libxml2 xmlAutomataState, also xmlRegState), port of
- * struct XmlAutomataState in xml_regexp.c.
+ * An automata under construction (libxml2 xmlAutomata), port of struct Xsd10Automata in
+ * xml_xsd10_regexp.c. It is also the regexp parser context (XmlRegParserCtxt).
  */
-public final class XmlAutomataState
+public final class Xsd10Automata
 {
-    int type;
-    int mark;
-    int markd;
-    int reached;
-    int no;
-    int max_trans;
-    int nb_trans;
-    XmlRegexp.RegTrans[] trans;
-    /*  knowing states pointing to us can speed things up */
-    int max_trans_to;
-    int nb_trans_to;
-    int[] trans_to;
+    /* The regexp as UTF-8 bytes (without the C terminating 0), null for an automata. */
+    byte[] string;
+    /* Byte offset into string (the C char *cur). */
+    int cur;
+    int len;
 
-    XmlAutomataState()
+    int error;
+    int neg;
+
+    Xsd10AutomataState start;
+    Xsd10AutomataState end;
+    Xsd10AutomataState state;
+
+    Xsd10Regexp.RegAtom atom;
+
+    int max_atoms;
+    int nb_atoms;
+    Xsd10Regexp.RegAtom[] atoms;
+
+    int max_states;
+    int nb_states;
+    Xsd10AutomataState[] states;
+
+    int max_counters;
+    int nb_counters;
+    Xsd10Regexp.RegCounter[] counters;
+
+    int determinist;
+    int negs;
+    int flags;
+
+    int depth;
+
+    /* Where the compile errors go, libxml2 raises them on the global error handler. */
+    Xsd10Regexp.ErrorFunc error_func;
+    Object error_data;
+
+    Xsd10Automata()
     {
     }
 }

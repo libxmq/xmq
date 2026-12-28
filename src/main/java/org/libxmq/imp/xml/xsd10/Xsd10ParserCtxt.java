@@ -27,8 +27,6 @@ THE SOFTWARE.
 package org.libxmq.imp.xml.xsd10;
 
 import org.libxmq.imp.xml.XmlDocument;
-import org.libxmq.imp.xml.XmlAutomata;
-import org.libxmq.imp.xml.XmlAutomataState;
 
 import static org.libxmq.imp.xml.xsd10.Xsd10Const.*;
 
@@ -70,14 +68,14 @@ public final class Xsd10ParserCtxt extends Xsd10AbstractCtxt
     String buffer;
     /** C {@code int size}. */
     int size;
-    /** C {@code XmlAutomata * am}. */
-    XmlAutomata am;
-    /** C {@code XmlAutomataState * start}. */
-    XmlAutomataState start;
-    /** C {@code XmlAutomataState * end}. */
-    XmlAutomataState end;
-    /** C {@code XmlAutomataState * state}. */
-    XmlAutomataState state;
+    /** C {@code Xsd10Automata * am}. */
+    Xsd10Automata am;
+    /** C {@code Xsd10AutomataState * start}. */
+    Xsd10AutomataState start;
+    /** C {@code Xsd10AutomataState * end}. */
+    Xsd10AutomataState end;
+    /** C {@code Xsd10AutomataState * state}. */
+    Xsd10AutomataState state;
     /** dictionary for interned string names */
     Xsd10Dict dict;
     /** The current context simple/complex type */

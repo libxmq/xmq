@@ -969,21 +969,6 @@ xmq -i 'r' :select3 "parse-xml('<a xml:id=\"  x \"/>')/a/@xml:id = 'x'"
 'false'
 ```
 
-## Rename xml_regexp to show that it belongs to the XSD validation
-
-`src/main/c/parts/xml_regexp.c` (and `imp/xml/XmlRegexp.java`) is the port of the libxml2
-regular expression automaton. Only the XSD validation (`xml_xsd10_*`) uses it, through
-the automata and exec api for content models and for the pattern facet. New code that
-needs regular expressions should use `xml_xpath31_regex` instead, the backtracking matcher
-of select3, which follows XSD 1.1 and F&O 3.1 more closely: see
-`tests/regex/expected_differences.txt` for the libxml2 behaviour the old engine keeps.
-
-The shared name invites new users, so rename the part to an XSD one, for example
-`xml_xsd10_regexp` with the functions `xml_xsd10_regexp_*` and `xml_xsd10_automata_*`,
-and the Java class `Xsd10Regexp` in the `xsd10` package. The rename touches the xsd10
-parts, `scripts/build_xmq_from_parts.sh`, the include list of `src/main/c/xmq.c`,
-`tests/xml_diff/xml_regexp_diff.c` and `tests/xml_diff/run.sh`, and `dist/xmq.c`.
-
 ## select3 has no namespace axis and is not schema aware
 
 The namespace axis is not implemented (1 QT3 case). Documents are untyped, so

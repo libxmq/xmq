@@ -48,7 +48,7 @@
 #define XML_XSD10_INTERNALS
 #include"parts/xml_dom.h"
 #include"parts/xml_parser.h"
-#include"parts/xml_regexp.h"
+#include"parts/xml_xsd10_regexp.h"
 #include"parts/xml_xsd10_types.h"
 #include"parts/xml_xsd10_schemas.h"
 
@@ -904,11 +904,11 @@ int main(int argc, char **argv)
 #define ITEM_LIST_CREATE() xml_xsd10_item_list_create()
 #define ITEM_LIST_ADD(l, i) xml_xsd10_item_list_add(l, i)
 #define FREE_WILDCARD(w) xml_xsd10_free_wildcard(w)
-#define REGEXP_FREE(r) xml_regexp_free((XmlRegexp *) (r))
-#define EXEC_CTXT XmlRegExecCtxt
-#define EXEC_NEW(r, cb, d) xml_reg_exec_new((XmlRegexp *) (r), cb, d)
-#define EXEC_PUSH2(e, a, b, d) xml_reg_exec_push_string2(e, a, b, d)
-#define EXEC_FREE(e) xml_reg_exec_free(e)
+#define REGEXP_FREE(r) xml_xsd10_regexp_free((XmlXsd10Regexp *) (r))
+#define EXEC_CTXT XmlXsd10RegExecCtxt
+#define EXEC_NEW(r, cb, d) xml_xsd10_reg_exec_new((XmlXsd10Regexp *) (r), cb, d)
+#define EXEC_PUSH2(e, a, b, d) xml_xsd10_reg_exec_push_string2(e, a, b, d)
+#define EXEC_FREE(e) xml_xsd10_reg_exec_free(e)
 #define EXEC_CB_ARG void *
 #define F_UNION xml_xsd10_union_wildcards
 #define F_INTERSECT xml_xsd10_intersect_wildcards

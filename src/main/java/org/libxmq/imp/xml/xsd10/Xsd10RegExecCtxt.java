@@ -24,22 +24,22 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package org.libxmq.imp.xml;
+package org.libxmq.imp.xml.xsd10;
 
 /**
  * A progressive execution context (libxml2 xmlRegExecCtxt), port of struct
- * XmlRegExecCtxt in xml_regexp.c.
+ * Xsd10RegExecCtxt in xml_xsd10_regexp.c.
  */
-public final class XmlRegExecCtxt
+public final class Xsd10RegExecCtxt
 {
     int status;		/* execution status != 0 indicate an error */
     int determinist;	/* did we find an indeterministic behaviour */
-    XmlRegexp comp;	/* the compiled regexp */
-    XmlRegexp.ExecCallback callback;
-    /** The data given to XmlRegexp.regExecNew (the C callback receives it as first argument). */
+    Xsd10Regexp comp;	/* the compiled regexp */
+    Xsd10Regexp.ExecCallback callback;
+    /** The data given to Xsd10Regexp.regExecNew (the C callback receives it as first argument). */
     public Object data;
 
-    XmlAutomataState state; /* the current state */
+    Xsd10AutomataState state; /* the current state */
     int transno;	/* the current transition on that state */
     int transcount;	/* the number of chars in char counted transitions */
 
@@ -48,7 +48,7 @@ public final class XmlRegExecCtxt
      */
     int max_rollbacks;
     int nb_rollbacks;
-    XmlRegexp.RegExecRollback[] rollbacks;
+    Xsd10Regexp.RegExecRollback[] rollbacks;
 
     /*
      * The state of the automata if any
@@ -63,18 +63,18 @@ public final class XmlRegExecCtxt
     int index;
     int[] char_stack;
     byte[] input_string; /* when operating on characters (UTF-8, read as 0 past the end) */
-    XmlRegexp.RegInputToken[] input_stack; /* when operating on strings */
+    Xsd10Regexp.RegInputToken[] input_stack; /* when operating on strings */
 
     /*
      * error handling
      */
     int err_state_no;		/* the error state number */
-    XmlAutomataState err_state;    /* the error state */
+    Xsd10AutomataState err_state;    /* the error state */
     String err_string;		/* the string raising the error */
     int[] err_counts;		/* counters at the error state (C: second half of counts) */
     int nb_push;
 
-    XmlRegExecCtxt()
+    Xsd10RegExecCtxt()
     {
     }
 }

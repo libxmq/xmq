@@ -182,7 +182,7 @@ do_part xml_xslt30_package
 do_part xml_xslt30_transform
 do_part xml_uri
 do_part xml_unicode
-do_part xml_regexp
+do_part xml_xsd10_regexp
 do_part xml_pattern
 do_part xml_c14n
 do_part xml_xsd10_types

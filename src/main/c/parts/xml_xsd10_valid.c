@@ -35,7 +35,7 @@ THE SOFTWARE.
 #include"xml_xsd10_valid.h"
 #include"xml_dom.h"
 #include"xml_parser.h"
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_pattern.h"
 #include"xml_uri.h"
 #include"xml_xsd10_types.h"
@@ -2518,7 +2518,7 @@ void xml_xsd10_clear_elem_info(XmlXsd10ValidCtxt *vctxt, XmlXsd10NodeInfo *ielem
 	ielem->idcTable = NULL;
     }
     if (ielem->regexCtxt != NULL) {
-	xml_reg_exec_free(ielem->regexCtxt);
+	xml_xsd10_reg_exec_free(ielem->regexCtxt);
 	ielem->regexCtxt = NULL;
     }
     if (ielem->nsBindings != NULL) {
@@ -2793,7 +2793,7 @@ pattern_and_enum:
             * NOTE that for patterns, @value needs to be the
             * normalized value.
             */
-            ret = xml_regexp_exec((XmlRegexp *) facetLink->facet->regexp, value);
+            ret = xml_xsd10_regexp_exec((XmlXsd10Regexp *) facetLink->facet->regexp, value);
             if (ret == 1)
                 break;
             else if (ret < 0) {
@@ -4477,7 +4477,7 @@ int xml_xsd10_validator_pop_elem(XmlXsd10ValidCtxt *vctxt)
 		* Create the regex context.
 		*/
 		inode->regexCtxt =
-		    xml_reg_exec_new((XmlRegexp *) inode->typeDef->contModel,
+		    xml_xsd10_reg_exec_new((XmlXsd10Regexp *) inode->typeDef->contModel,
 		    xml_xsd10_v_content_model_callback, vctxt);
 		if (inode->regexCtxt == NULL) {
 		    XSD10_VERROR_INT("xmlSchemaValidatorPopElem",
@@ -4498,9 +4498,9 @@ int xml_xsd10_validator_pop_elem(XmlXsd10ValidCtxt *vctxt)
 	    * Get hold of the still expected content, since a further
 	    * call to xmlRegExecPushString() will lose this information.
 	    */
-	    xml_reg_exec_next_values(inode->regexCtxt,
+	    xml_xsd10_reg_exec_next_values(inode->regexCtxt,
 		&nbval, &nbneg, &values[0], &terminal);
-	    ret = xml_reg_exec_push_string(inode->regexCtxt, NULL, NULL);
+	    ret = xml_xsd10_reg_exec_push_string(inode->regexCtxt, NULL, NULL);
 	    if ((ret<0) || ((ret==0) && (!XSD10_INODE_NILLED(inode)))) {
 		/*
 		* Still missing something.
@@ -4976,7 +4976,7 @@ int xml_xsd10_validate_child_elem(XmlXsd10ValidCtxt *vctxt)
 
 	case XML_XSD10_SCHEMA_CONTENT_MIXED:
         case XML_XSD10_SCHEMA_CONTENT_ELEMENTS: {
-	    XmlRegExecCtxt *regexCtxt;
+	    XmlXsd10RegExecCtxt *regexCtxt;
 	    char *values[10];
 	    int terminal, nbval = 10, nbneg;
 
@@ -5002,7 +5002,7 @@ int xml_xsd10_validate_child_elem(XmlXsd10ValidCtxt *vctxt)
 		/*
 		* Create the regex context.
 		*/
-		regexCtxt = xml_reg_exec_new((XmlRegexp *) ptype->contModel,
+		regexCtxt = xml_xsd10_reg_exec_new((XmlXsd10Regexp *) ptype->contModel,
 		    xml_xsd10_v_content_model_callback, vctxt);
 		if (regexCtxt == NULL) {
 		    XSD10_VERROR_INT("xmlSchemaValidateChildElem",
@@ -5020,7 +5020,7 @@ int xml_xsd10_validate_child_elem(XmlXsd10ValidCtxt *vctxt)
 	    * particle, as defined in Element Sequence Locally Valid
 	    * (Particle) ($3.9.4)."
 	    */
-	    ret = xml_reg_exec_push_string2(regexCtxt,
+	    ret = xml_xsd10_reg_exec_push_string2(regexCtxt,
 		vctxt->inode->localName,
 		vctxt->inode->nsName,
 		vctxt->inode);
@@ -5030,7 +5030,7 @@ int xml_xsd10_validate_child_elem(XmlXsd10ValidCtxt *vctxt)
 		return (-1);
 	    }
 	    if (ret < 0) {
-		xml_reg_exec_err_info(regexCtxt, NULL, &nbval, &nbneg,
+		xml_xsd10_reg_exec_err_info(regexCtxt, NULL, &nbval, &nbneg,
 		    &values[0], &terminal);
 		xml_xsd10_complex_type_err(XSD10_ACTXT_CAST vctxt,
 		    XML_XSD10_SCHEMAV_ELEMENT_CONTENT, NULL,NULL,

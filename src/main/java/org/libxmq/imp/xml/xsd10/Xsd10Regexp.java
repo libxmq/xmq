@@ -24,20 +24,23 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package org.libxmq.imp.xml;
+package org.libxmq.imp.xml.xsd10;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+import org.libxmq.imp.xml.XmlChars;
+import org.libxmq.imp.xml.XmlUnicode;
+
 /**
  * XML Schemas (Part 2, Appendix F) regular expressions, the automata used to build
- * content models and their progressive execution, a port of xml_regexp.c (libxml2
+ * content models and their progressive execution, a port of xml_xsd10_regexp.c (libxml2
  * xmlregexp.c: xmlRegexp*, xmlAutomata* and xmlRegExec*). An instance is a compiled
  * regular expression or automata (libxml2 xmlRegexp), all functions are static.
  */
 @SuppressWarnings("fallthrough")
-public final class XmlRegexp
+public final class Xsd10Regexp
 {
     /*
      * regexp.c: generic and extensible Regular Expression engine
@@ -74,7 +77,7 @@ public final class XmlRegexp
 
     /**
      * Called when a transition is taken by regExecPushString(2) (XmlRegExecCallbacks).
-     * The C callback receives the data given to xml_reg_exec_new as first argument,
+     * The C callback receives the data given to xml_xsd10_reg_exec_new as first argument,
      * here the exec context is passed, its data is in exec.data.
      */
     public interface ExecCallback
@@ -86,7 +89,7 @@ public final class XmlRegexp
          * @param transdata the data of the transition
          * @param inputdata the data pushed with the token
          */
-        void callback(XmlRegExecCtxt exec, String token, Object transdata, Object inputdata);
+        void callback(Xsd10RegExecCtxt exec, String token, Object transdata, Object inputdata);
     }
 
     /* The exec status and error return values (libxml2 private/regexp.h). */
@@ -228,9 +231,9 @@ public final class XmlRegexp
         Object valuep2;
         int neg;
         int codepoint;
-        XmlAutomataState start;
-        XmlAutomataState start0;
-        XmlAutomataState stop;
+        Xsd10AutomataState start;
+        Xsd10AutomataState start0;
+        Xsd10AutomataState stop;
         int max_ranges;
         int nb_ranges;
         RegRange[] ranges;
@@ -257,7 +260,7 @@ public final class XmlRegexp
     // struct XmlRegExecRollback
     static final class RegExecRollback
     {
-        XmlAutomataState state; /* the current state */
+        Xsd10AutomataState state; /* the current state */
         int index;		/* the index in the input stack */
         int nextbranch;	/* the next transition to explore in that state */
         int[] counts;	/* save the automata state if it has some */
@@ -270,10 +273,10 @@ public final class XmlRegexp
         Object data;
     }
 
-    // struct XmlRegexp
+    // struct Xsd10Regexp
     byte[] string;
     int nb_states;
-    XmlAutomataState[] states;
+    Xsd10AutomataState[] states;
     int nb_atoms;
     RegAtom[] atoms;
     int nb_counters;
@@ -289,7 +292,7 @@ public final class XmlRegexp
     int nbstrings;
     String[] string_map;
 
-    XmlRegexp()
+    Xsd10Regexp()
     {
     }
 
@@ -322,7 +325,7 @@ public final class XmlRegexp
         return s.getBytes(StandardCharsets.UTF_8);
     }
 
-    // xml_reg_strdup
+    // xml_xsd10_reg_strdup
     /* Port of xmlStrdup. A new String object, its identity is compared like the C pointer. */
     private static String regStrdup(String cur)
     {
@@ -331,7 +334,7 @@ public final class XmlRegexp
         return new String(cur);
     }
 
-    // xml_reg_strndup
+    // xml_xsd10_reg_strndup
     /* Port of xmlStrndup. */
     private static String regStrndup(byte[] cur, int off, int len)
     {
@@ -340,7 +343,7 @@ public final class XmlRegexp
         return new String(cur, off, len, StandardCharsets.UTF_8);
     }
 
-    // xml_reg_str_equal
+    // xml_xsd10_reg_str_equal
     /* Port of xmlStrEqual. */
     private static int regStrEqual(String str1, String str2)
     {
@@ -350,7 +353,7 @@ public final class XmlRegexp
         return str1.equals(str2) ? 1 : 0;
     }
 
-    // xml_reg_strchr
+    // xml_xsd10_reg_strchr
     /* Port of xmlStrchr, returns 1 if found. */
     private static boolean regStrchr(String str, char val)
     {
@@ -360,7 +363,7 @@ public final class XmlRegexp
         return i >= 0 && (z < 0 || i < z);
     }
 
-    // xml_reg_grow_capacity
+    // xml_xsd10_reg_grow_capacity
     /* Port of xmlGrowCapacity (private/memory.h). */
     private static int regGrowCapacity(int capacity, int min, int max)
     {
@@ -383,7 +386,7 @@ public final class XmlRegexp
         return capacity + extra;
     }
 
-    // xml_reg_get_utf8_char
+    // xml_xsd10_reg_get_utf8_char
     /* Port of xmlGetUTF8Char, str[off..] is read as a C string. */
     private static int regGetUtf8Char(byte[] str, int off, int[] len)
     {
@@ -454,7 +457,7 @@ public final class XmlRegexp
         return -1;
     }
 
-    // xml_reg_is_char
+    // xml_xsd10_reg_is_char
     /* Port of xmlIsCharQ (IS_CHAR), the XML 1.0 Char production. */
     private static boolean regIsChar(int c)
     {
@@ -468,13 +471,13 @@ public final class XmlRegexp
     /* The parser macros of xmlregexp.c. */
 
     // CUR
-    private static int CUR(XmlAutomata ctxt)
+    private static int CUR(Xsd10Automata ctxt)
     {
         return at(ctxt.string, ctxt.cur);
     }
 
     // NXT
-    private static int NXT(XmlAutomata ctxt, int index)
+    private static int NXT(Xsd10Automata ctxt, int index)
     {
         if (ctxt.cur + index < ctxt.len)
             return at(ctxt.string, ctxt.cur + index);
@@ -482,25 +485,25 @@ public final class XmlRegexp
     }
 
     // NEXT
-    private static void NEXT(XmlAutomata ctxt)
+    private static void NEXT(Xsd10Automata ctxt)
     {
         ctxt.cur++;
     }
 
     // NEXTL
-    private static void NEXTL(XmlAutomata ctxt, int l)
+    private static void NEXTL(Xsd10Automata ctxt, int l)
     {
         ctxt.cur += l;
     }
 
     // PREV
-    private static int PREV(XmlAutomata ctxt)
+    private static int PREV(Xsd10Automata ctxt)
     {
         return at(ctxt.string, ctxt.cur - 1);
     }
 
     // ERROR
-    private static void ERROR(XmlAutomata ctxt, String str)
+    private static void ERROR(Xsd10Automata ctxt, String str)
     {
         ctxt.error = XML_REGEXP_ERR_COMPILE;
         regexpErrCompile(ctxt, str);
@@ -512,18 +515,18 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_regexp_err_memory
+    // xml_xsd10_regexp_err_memory
     /*
      * Port of xmlRegexpErrMemory.
      * Handle an out of memory condition
      */
-    private static void regexpErrMemory(XmlAutomata ctxt)
+    private static void regexpErrMemory(Xsd10Automata ctxt)
     {
         if (ctxt != null)
             ctxt.error = XML_REGEXP_ERR_NO_MEMORY;
     }
 
-    // xml_regexp_err_compile
+    // xml_xsd10_regexp_err_compile
     /*
      * Port of xmlRegexpErrCompile.
      *
@@ -532,7 +535,7 @@ public final class XmlRegexp
      * regexp, int1 the index) with the message "failed to compile: %s\n",
      * here it goes to the error function of the context.
      */
-    private static void regexpErrCompile(XmlAutomata ctxt, String extra)
+    private static void regexpErrCompile(Xsd10Automata ctxt, String extra)
     {
         String regexp = null;
         int idx = 0;
@@ -559,7 +562,7 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_reg_calloc2
+    // xml_xsd10_reg_calloc2
     /*
      * Port of xmlRegCalloc2.
      * Allocate a two-dimensional array and set all elements to zero,
@@ -578,16 +581,16 @@ public final class XmlRegexp
         return (int) num_elems;
     }
 
-    // xml_reg_epx_from_parse
+    // xml_xsd10_reg_epx_from_parse
     /*
      * Port of xmlRegEpxFromParse.
      * Allocate a new regexp and fill it with the result from the parser
      */
-    private static XmlRegexp regEpxFromParse(XmlAutomata ctxt)
+    private static Xsd10Regexp regEpxFromParse(Xsd10Automata ctxt)
     {
-        XmlRegexp ret;
+        Xsd10Regexp ret;
 
-        ret = new XmlRegexp();
+        ret = new Xsd10Regexp();
         ret.string = ctxt.string;
         ret.nb_states = ctxt.nb_states;
         ret.states = ctxt.states;
@@ -691,7 +694,7 @@ public final class XmlRegexp
             for (i = 0; i < ret.nb_states; i++)
             {
                 int stateno, atomno, targetno, prev;
-                XmlAutomataState state;
+                Xsd10AutomataState state;
                 RegTrans trans;
 
                 stateno = state_remap[i];
@@ -760,8 +763,8 @@ public final class XmlRegexp
         return notDeterm(ctxt, ret);
     }
 
-    /* The not_determ: label of xml_reg_epx_from_parse. */
-    private static XmlRegexp notDeterm(XmlAutomata ctxt, XmlRegexp ret)
+    /* The not_determ: label of xml_xsd10_reg_epx_from_parse. */
+    private static Xsd10Regexp notDeterm(Xsd10Automata ctxt, Xsd10Regexp ret)
     {
         ctxt.string = null;
         ctxt.nb_states = 0;
@@ -773,16 +776,16 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_new_parser_ctxt
+    // xml_xsd10_reg_new_parser_ctxt
     /*
      * Port of xmlRegNewParserCtxt.
      * Allocate a new regexp parser context
      */
-    private static XmlAutomata regNewParserCtxt(String string)
+    private static Xsd10Automata regNewParserCtxt(String string)
     {
-        XmlAutomata ret;
+        Xsd10Automata ret;
 
-        ret = new XmlAutomata();
+        ret = new Xsd10Automata();
         if (string != null)
         {
             ret.string = toUtf8(string);
@@ -796,12 +799,12 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_new_range
+    // xml_xsd10_reg_new_range
     /*
      * Port of xmlRegNewRange.
      * Allocate a new regexp range
      */
-    private static RegRange regNewRange(XmlAutomata ctxt, int neg, int type, int start, int end)
+    private static RegRange regNewRange(Xsd10Automata ctxt, int neg, int type, int start, int end)
     {
         RegRange ret;
 
@@ -813,18 +816,18 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_free_range
+    // xml_xsd10_reg_free_range
     /* Port of xmlRegFreeRange. */
     private static void regFreeRange(RegRange range)
     {
     }
 
-    // xml_reg_copy_range
+    // xml_xsd10_reg_copy_range
     /*
      * Port of xmlRegCopyRange.
      * Copy a regexp range
      */
-    private static RegRange regCopyRange(XmlAutomata ctxt, RegRange range)
+    private static RegRange regCopyRange(Xsd10Automata ctxt, RegRange range)
     {
         RegRange ret;
 
@@ -839,12 +842,12 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_new_atom
+    // xml_xsd10_reg_new_atom
     /*
      * Port of xmlRegNewAtom.
      * Allocate a new atom
      */
-    private static RegAtom regNewAtom(XmlAutomata ctxt, int type)
+    private static RegAtom regNewAtom(Xsd10Automata ctxt, int type)
     {
         RegAtom ret;
 
@@ -856,18 +859,18 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_free_atom
+    // xml_xsd10_reg_free_atom
     /* Port of xmlRegFreeAtom. */
     private static void regFreeAtom(RegAtom atom)
     {
     }
 
-    // xml_reg_copy_atom
+    // xml_xsd10_reg_copy_atom
     /*
      * Port of xmlRegCopyAtom.
      * Allocate a new regexp range
      */
-    private static RegAtom regCopyAtom(XmlAutomata ctxt, RegAtom atom)
+    private static RegAtom regCopyAtom(Xsd10Automata ctxt, RegAtom atom)
     {
         RegAtom ret;
 
@@ -895,27 +898,27 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_new_state
+    // xml_xsd10_reg_new_state
     /* Port of xmlRegNewState. */
-    private static XmlAutomataState regNewState(XmlAutomata ctxt)
+    private static Xsd10AutomataState regNewState(Xsd10Automata ctxt)
     {
-        XmlAutomataState ret;
+        Xsd10AutomataState ret;
 
-        ret = new XmlAutomataState();
+        ret = new Xsd10AutomataState();
         ret.type = XML_REGEXP_TRANS_STATE;
         ret.mark = XML_REGEXP_MARK_NORMAL;
         return ret;
     }
 
-    // xml_reg_free_state
+    // xml_xsd10_reg_free_state
     /* Port of xmlRegFreeState. */
-    private static void regFreeState(XmlAutomataState state)
+    private static void regFreeState(Xsd10AutomataState state)
     {
     }
 
-    // xml_reg_free_parser_ctxt
+    // xml_xsd10_reg_free_parser_ctxt
     /* Port of xmlRegFreeParserCtxt. */
-    private static void regFreeParserCtxt(XmlAutomata ctxt)
+    private static void regFreeParserCtxt(Xsd10Automata ctxt)
     {
     }
 
@@ -925,9 +928,9 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_reg_atom_add_range
+    // xml_xsd10_reg_atom_add_range
     /* Port of xmlRegAtomAddRange. */
-    private static RegRange regAtomAddRange(XmlAutomata ctxt, RegAtom atom,
+    private static RegRange regAtomAddRange(Xsd10Automata ctxt, RegAtom atom,
                                             int neg, int type, int start, int end,
                                             String block_name)
     {
@@ -963,9 +966,9 @@ public final class XmlRegexp
         return range;
     }
 
-    // xml_reg_get_counter
+    // xml_xsd10_reg_get_counter
     /* Port of xmlRegGetCounter. */
-    private static int regGetCounter(XmlAutomata ctxt)
+    private static int regGetCounter(Xsd10Automata ctxt)
     {
         if (ctxt.nb_counters >= ctxt.max_counters)
         {
@@ -986,9 +989,9 @@ public final class XmlRegexp
         return ctxt.nb_counters++;
     }
 
-    // xml_reg_atom_push
+    // xml_xsd10_reg_atom_push
     /* Port of xmlRegAtomPush. */
-    private static int regAtomPush(XmlAutomata ctxt, RegAtom atom)
+    private static int regAtomPush(Xsd10Automata ctxt, RegAtom atom)
     {
         if (atom == null)
         {
@@ -1013,9 +1016,9 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_reg_state_add_trans_to
+    // xml_xsd10_reg_state_add_trans_to
     /* Port of xmlRegStateAddTransTo. */
-    private static void regStateAddTransTo(XmlAutomata ctxt, XmlAutomataState target, int from)
+    private static void regStateAddTransTo(Xsd10Automata ctxt, Xsd10AutomataState target, int from)
     {
         if (target.nb_trans_to >= target.max_trans_to)
         {
@@ -1034,10 +1037,10 @@ public final class XmlRegexp
         target.nb_trans_to++;
     }
 
-    // xml_reg_state_add_trans
+    // xml_xsd10_reg_state_add_trans
     /* Port of xmlRegStateAddTrans. */
-    private static void regStateAddTrans(XmlAutomata ctxt, XmlAutomataState state,
-                                         RegAtom atom, XmlAutomataState target,
+    private static void regStateAddTrans(Xsd10Automata ctxt, Xsd10AutomataState state,
+                                         RegAtom atom, Xsd10AutomataState target,
                                          int counter, int count)
     {
         int nrtrans;
@@ -1095,11 +1098,11 @@ public final class XmlRegexp
         regStateAddTransTo(ctxt, target, state.no);
     }
 
-    // xml_reg_state_push
+    // xml_xsd10_reg_state_push
     /* Port of xmlRegStatePush. */
-    private static XmlAutomataState regStatePush(XmlAutomata ctxt)
+    private static Xsd10AutomataState regStatePush(Xsd10Automata ctxt)
     {
-        XmlAutomataState state;
+        Xsd10AutomataState state;
 
         if (ctxt.nb_states >= ctxt.max_states)
         {
@@ -1111,7 +1114,7 @@ public final class XmlRegexp
                 regexpErrMemory(ctxt);
                 return null;
             }
-            ctxt.states = ctxt.states == null ? new XmlAutomataState[new_size] : Arrays.copyOf(ctxt.states, new_size);
+            ctxt.states = ctxt.states == null ? new Xsd10AutomataState[new_size] : Arrays.copyOf(ctxt.states, new_size);
             ctxt.max_states = new_size;
         }
 
@@ -1123,10 +1126,10 @@ public final class XmlRegexp
         return state;
     }
 
-    // xml_fa_generate_all_transition
+    // xml_xsd10_fa_generate_all_transition
     /* Port of xmlFAGenerateAllTransition. */
-    private static int faGenerateAllTransition(XmlAutomata ctxt,
-                                               XmlAutomataState from, XmlAutomataState to,
+    private static int faGenerateAllTransition(Xsd10Automata ctxt,
+                                               Xsd10AutomataState from, Xsd10AutomataState to,
                                                int lax)
     {
         if (to == null)
@@ -1143,10 +1146,10 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_generate_epsilon_transition
+    // xml_xsd10_fa_generate_epsilon_transition
     /* Port of xmlFAGenerateEpsilonTransition. */
-    private static int faGenerateEpsilonTransition(XmlAutomata ctxt,
-                                                   XmlAutomataState from, XmlAutomataState to)
+    private static int faGenerateEpsilonTransition(Xsd10Automata ctxt,
+                                                   Xsd10AutomataState from, Xsd10AutomataState to)
     {
         if (to == null)
         {
@@ -1159,10 +1162,10 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_generate_counted_epsilon_transition
+    // xml_xsd10_fa_generate_counted_epsilon_transition
     /* Port of xmlFAGenerateCountedEpsilonTransition. */
-    private static int faGenerateCountedEpsilonTransition(XmlAutomata ctxt,
-                                                          XmlAutomataState from, XmlAutomataState to, int counter)
+    private static int faGenerateCountedEpsilonTransition(Xsd10Automata ctxt,
+                                                          Xsd10AutomataState from, Xsd10AutomataState to, int counter)
     {
         if (to == null)
         {
@@ -1175,10 +1178,10 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_generate_counted_transition
+    // xml_xsd10_fa_generate_counted_transition
     /* Port of xmlFAGenerateCountedTransition. */
-    private static int faGenerateCountedTransition(XmlAutomata ctxt,
-                                                   XmlAutomataState from, XmlAutomataState to, int counter)
+    private static int faGenerateCountedTransition(Xsd10Automata ctxt,
+                                                   Xsd10AutomataState from, Xsd10AutomataState to, int counter)
     {
         if (to == null)
         {
@@ -1191,15 +1194,15 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_generate_transitions
+    // xml_xsd10_fa_generate_transitions
     /*
      * Port of xmlFAGenerateTransitions.
      * returns 0 if success and -1 in case of error.
      */
-    private static int faGenerateTransitions(XmlAutomata ctxt, XmlAutomataState from,
-                                             XmlAutomataState to, RegAtom atom)
+    private static int faGenerateTransitions(Xsd10Automata ctxt, Xsd10AutomataState from,
+                                             Xsd10AutomataState to, RegAtom atom)
     {
-        XmlAutomataState end;
+        Xsd10AutomataState end;
         int nullable = 0;
 
         if (atom == null)
@@ -1252,7 +1255,7 @@ public final class XmlRegexp
             case XML_REGEXP_QUANT_RANGE:
             {
                 int counter;
-                XmlAutomataState inter, newstate;
+                Xsd10AutomataState inter, newstate;
 
                 /*
                  * create the final state now if needed
@@ -1380,7 +1383,7 @@ public final class XmlRegexp
              * it as it is likely to be the shared target of multiple branches.
              * So isolate with an epsilon transition.
              */
-            XmlAutomataState tmp;
+            Xsd10AutomataState tmp;
 
             tmp = regStatePush(ctxt);
             if (tmp == null)
@@ -1425,14 +1428,14 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_reduce_epsilon_transitions
+    // xml_xsd10_fa_reduce_epsilon_transitions
     /* Port of xmlFAReduceEpsilonTransitions. */
-    private static void faReduceEpsilonTransitions(XmlAutomata ctxt, int fromnr,
+    private static void faReduceEpsilonTransitions(Xsd10Automata ctxt, int fromnr,
                                                    int tonr, int counter)
     {
         int transnr;
-        XmlAutomataState from;
-        XmlAutomataState to;
+        Xsd10AutomataState from;
+        Xsd10AutomataState to;
 
         from = ctxt.states[fromnr];
         if (from == null)
@@ -1490,12 +1493,12 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_finish_reduce_epsilon_transitions
+    // xml_xsd10_fa_finish_reduce_epsilon_transitions
     /* Port of xmlFAFinishReduceEpsilonTransitions. */
-    private static void faFinishReduceEpsilonTransitions(XmlAutomata ctxt, int tonr)
+    private static void faFinishReduceEpsilonTransitions(Xsd10Automata ctxt, int tonr)
     {
         int transnr;
-        XmlAutomataState to;
+        Xsd10AutomataState to;
 
         to = ctxt.states[tonr];
         if (to == null)
@@ -1513,7 +1516,7 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_eliminate_simple_epsilon_transitions
+    // xml_xsd10_fa_eliminate_simple_epsilon_transitions
     /*
      * Port of xmlFAEliminateSimpleEpsilonTransitions.
      *
@@ -1534,10 +1537,10 @@ public final class XmlRegexp
      * State 1 has a transition with an atom to state 2.
      * State 2 is final and has an epsilon transition to state 1.
      */
-    private static void faEliminateSimpleEpsilonTransitions(XmlAutomata ctxt)
+    private static void faEliminateSimpleEpsilonTransitions(Xsd10Automata ctxt)
     {
         int statenr, i, j, newto;
-        XmlAutomataState state, tmp;
+        Xsd10AutomataState state, tmp;
 
         for (statenr = 0; statenr < ctxt.nb_states; statenr++)
         {
@@ -1591,12 +1594,12 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_eliminate_epsilon_transitions
+    // xml_xsd10_fa_eliminate_epsilon_transitions
     /* Port of xmlFAEliminateEpsilonTransitions. */
-    private static void faEliminateEpsilonTransitions(XmlAutomata ctxt)
+    private static void faEliminateEpsilonTransitions(Xsd10Automata ctxt)
     {
         int statenr, transnr;
-        XmlAutomataState state;
+        Xsd10AutomataState state;
         int has_epsilon;
 
         if (ctxt.states == null) return;
@@ -1697,7 +1700,7 @@ public final class XmlRegexp
             state.reached = XML_REGEXP_MARK_START;
         while (state != null)
         {
-            XmlAutomataState target = null;
+            Xsd10AutomataState target = null;
             state.reached = XML_REGEXP_MARK_VISITED;
             /*
              * Mark all states reachable from the current reachable state
@@ -1750,7 +1753,7 @@ public final class XmlRegexp
 
     }
 
-    // xml_fa_compare_ranges
+    // xml_xsd10_fa_compare_ranges
     /* Port of xmlFACompareRanges. */
     private static int faCompareRanges(RegRange range1, RegRange range2)
     {
@@ -1937,12 +1940,12 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_fa_compare_atom_types
+    // xml_xsd10_fa_compare_atom_types
     /*
      * Port of xmlFACompareAtomTypes.
      *
      * Compares two atoms type to check whether they intersect in some ways,
-     * this is used by xml_fa_compare_atoms only
+     * this is used by xml_xsd10_fa_compare_atoms only
      * returns 1 if they may intersect and 0 otherwise
      */
     private static int faCompareAtomTypes(int type1, int type2)
@@ -2138,7 +2141,7 @@ public final class XmlRegexp
         return 1;
     }
 
-    // xml_fa_equal_atoms
+    // xml_xsd10_fa_equal_atoms
     /*
      * Port of xmlFAEqualAtoms.
      *
@@ -2182,12 +2185,12 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_fa_compare_atoms
+    // xml_xsd10_fa_compare_atoms
     /*
      * Port of xmlFACompareAtoms.
      *
      * Compares two atoms to check whether they intersect in some ways,
-     * this is used by xml_fa_computes_determinism and xml_fa_recurse_determinism only
+     * this is used by xml_xsd10_fa_computes_determinism and xml_xsd10_fa_recurse_determinism only
      * deep: if not set only compare string pointers
      * returns 1 if yes and 0 otherwise
      */
@@ -2294,14 +2297,14 @@ public final class XmlRegexp
         return 1;
     }
 
-    // xml_fa_recurse_determinism
+    // xml_xsd10_fa_recurse_determinism
     /*
      * Port of xmlFARecurseDeterminism.
      *
      * Check whether the associated regexp is determinist,
-     * should be called after xml_fa_eliminate_epsilon_transitions
+     * should be called after xml_xsd10_fa_eliminate_epsilon_transitions
      */
-    private static int faRecurseDeterminism(XmlAutomata ctxt, XmlAutomataState state,
+    private static int faRecurseDeterminism(Xsd10Automata ctxt, Xsd10AutomataState state,
                                             int fromnr, int tonr, RegAtom atom)
     {
         int ret = 1;
@@ -2356,12 +2359,12 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_fa_finish_recurse_determinism
+    // xml_xsd10_fa_finish_recurse_determinism
     /*
      * Port of xmlFAFinishRecurseDeterminism.
      * Reset flags after checking determinism.
      */
-    private static void faFinishRecurseDeterminism(XmlAutomata ctxt, XmlAutomataState state)
+    private static void faFinishRecurseDeterminism(Xsd10Automata ctxt, Xsd10AutomataState state)
     {
         int transnr, nb_trans;
 
@@ -2380,17 +2383,17 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_computes_determinism
+    // xml_xsd10_fa_computes_determinism
     /*
      * Port of xmlFAComputesDeterminism.
      *
      * Check whether the associated regexp is determinist,
-     * should be called after xml_fa_eliminate_epsilon_transitions
+     * should be called after xml_xsd10_fa_eliminate_epsilon_transitions
      */
-    private static int faComputesDeterminism(XmlAutomata ctxt)
+    private static int faComputesDeterminism(Xsd10Automata ctxt)
     {
         int statenr, transnr;
-        XmlAutomataState state;
+        Xsd10AutomataState state;
         RegTrans t1, t2, last;
         int i;
         int ret = 1;
@@ -2563,7 +2566,7 @@ public final class XmlRegexp
         return v ? 1 : 0;
     }
 
-    // xml_reg_check_character_range
+    // xml_xsd10_reg_check_character_range
     /* Port of xmlRegCheckCharacterRange. */
     private static int regCheckCharacterRange(int type, int codepoint, int neg,
                                               int start, int end, String block_name)
@@ -2743,7 +2746,7 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_check_character
+    // xml_xsd10_reg_check_character
     /* Port of xmlRegCheckCharacter. */
     private static int regCheckCharacter(RegAtom atom, int codepoint)
     {
@@ -2863,9 +2866,9 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_fa_reg_exec_save
+    // xml_xsd10_fa_reg_exec_save
     /* Port of xmlFARegExecSave. */
-    private static void faRegExecSave(XmlRegExecCtxt exec)
+    private static void faRegExecSave(Xsd10RegExecCtxt exec)
     {
         if (exec.nb_push > MAX_PUSH)
         {
@@ -2905,9 +2908,9 @@ public final class XmlRegexp
         exec.nb_rollbacks++;
     }
 
-    // xml_fa_reg_exec_roll_back
+    // xml_xsd10_fa_reg_exec_roll_back
     /* Port of xmlFARegExecRollBack. */
-    private static void faRegExecRollBack(XmlRegExecCtxt exec)
+    private static void faRegExecRollBack(Xsd10RegExecCtxt exec)
     {
         if (exec.status != XML_REGEXP_OK)
             return;
@@ -2941,11 +2944,11 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_fa_reg_exec
+    // xml_xsd10_fa_reg_exec
     /* Port of xmlFARegExec. */
-    private static int faRegExec(XmlRegexp comp, byte[] content)
+    private static int faRegExec(Xsd10Regexp comp, byte[] content)
     {
-        XmlRegExecCtxt exec = new XmlRegExecCtxt();
+        Xsd10RegExecCtxt exec = new Xsd10RegExecCtxt();
         int ret, codepoint = 0, len, deter;
         int[] lenp = new int[1];
 
@@ -3058,7 +3061,7 @@ public final class XmlRegexp
                         ret = regCheckCharacter(atom, codepoint);
                         if ((ret == 1) && (atom.min >= 0) && (atom.max > 0))
                         {
-                            XmlAutomataState to = comp.states[trans.to];
+                            Xsd10AutomataState to = comp.states[trans.to];
 
                             /*
                              * this is a multiple input sequence
@@ -3114,7 +3117,7 @@ public final class XmlRegexp
                                 if (exec.transcount >= atom.min)
                                 {
                                     int transno = exec.transno;
-                                    XmlAutomataState state = exec.state;
+                                    Xsd10AutomataState state = exec.state;
 
                                     /*
                                      * The transition is acceptable save it
@@ -3270,16 +3273,16 @@ public final class XmlRegexp
      * @param data the context data associated to the callback in this context
      * @return the new context
      */
-    // xml_reg_exec_new
-    public static XmlRegExecCtxt regExecNew(XmlRegexp comp, ExecCallback callback, Object data)
+    // xml_xsd10_reg_exec_new
+    public static Xsd10RegExecCtxt regExecNew(Xsd10Regexp comp, ExecCallback callback, Object data)
     {
-        XmlRegExecCtxt exec;
+        Xsd10RegExecCtxt exec;
 
         if (comp == null)
             return null;
         if ((comp.compact == null) && (comp.states == null))
             return null;
-        exec = new XmlRegExecCtxt();
+        exec = new Xsd10RegExecCtxt();
         exec.input_string = null;
         exec.index = 0;
         exec.determinist = 1;
@@ -3323,14 +3326,14 @@ public final class XmlRegexp
      * Free the structures associated to a regular expression evaluation context.
      * @param exec a regular expression evaluation context
      */
-    // xml_reg_exec_free
-    public static void regExecFree(XmlRegExecCtxt exec)
+    // xml_xsd10_reg_exec_free
+    public static void regExecFree(Xsd10RegExecCtxt exec)
     {
     }
 
-    // xml_reg_exec_set_err_string
+    // xml_xsd10_reg_exec_set_err_string
     /* Port of xmlRegExecSetErrString. */
-    private static int regExecSetErrString(XmlRegExecCtxt exec, String value)
+    private static int regExecSetErrString(Xsd10RegExecCtxt exec, String value)
     {
         if (value == null)
         {
@@ -3343,9 +3346,9 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_reg_exec_save_input_string
+    // xml_xsd10_fa_reg_exec_save_input_string
     /* Port of xmlFARegExecSaveInputString. */
-    private static void faRegExecSaveInputString(XmlRegExecCtxt exec, String value, Object data)
+    private static void faRegExecSaveInputString(Xsd10RegExecCtxt exec, String value, Object data)
     {
         if (exec.input_stack_nr + 1 >= exec.input_stack_max)
         {
@@ -3377,7 +3380,7 @@ public final class XmlRegexp
         exec.input_stack[exec.input_stack_nr].data = null;
     }
 
-    // xml_reg_str_equal_wildcard
+    // xml_xsd10_reg_str_equal_wildcard
     /*
      * Port of xmlRegStrEqualWildcard.
      *
@@ -3434,14 +3437,14 @@ public final class XmlRegexp
             return 1;
     }
 
-    // xml_reg_compact_push_string
+    // xml_xsd10_reg_compact_push_string
     /*
      * Port of xmlRegCompactPushString.
      * Push one input token in the execution context
      * returns 1 if the regexp reached a final state, 0 if non-final, and
      *     a negative value in case of error.
      */
-    private static int regCompactPushString(XmlRegExecCtxt exec, XmlRegexp comp,
+    private static int regCompactPushString(Xsd10RegExecCtxt exec, Xsd10Regexp comp,
                                             String value, Object data)
     {
         int state = exec.index;
@@ -3500,7 +3503,7 @@ public final class XmlRegexp
         return exec.status;
     }
 
-    // xml_reg_exec_push_string_internal
+    // xml_xsd10_reg_exec_push_string_internal
     /*
      * Port of xmlRegExecPushStringInternal.
      * Push one input token in the execution context
@@ -3508,7 +3511,7 @@ public final class XmlRegexp
      * returns 1 if the regexp reached a final state, 0 if non-final, and
      *     a negative value in case of error.
      */
-    private static int regExecPushStringInternal(XmlRegExecCtxt exec, String value,
+    private static int regExecPushStringInternal(Xsd10RegExecCtxt exec, String value,
                                                  Object data, int compound)
     {
         RegTrans trans;
@@ -3683,7 +3686,7 @@ public final class XmlRegexp
 
                         if ((ret == 1) && (atom.min > 0) && (atom.max > 0))
                         {
-                            XmlAutomataState to = exec.comp.states[trans.to];
+                            Xsd10AutomataState to = exec.comp.states[trans.to];
 
                             /*
                              * this is a multiple input sequence
@@ -3729,7 +3732,7 @@ public final class XmlRegexp
                                 if (exec.transcount >= atom.min)
                                 {
                                     int transno = exec.transno;
-                                    XmlAutomataState state = exec.state;
+                                    Xsd10AutomataState state = exec.state;
 
                                     /*
                                      * The transition is acceptable save it
@@ -3918,8 +3921,8 @@ public final class XmlRegexp
      * @return 1 if the regexp reached a final state, 0 if non-final, and
      *     a negative value in case of error.
      */
-    // xml_reg_exec_push_string
-    public static int regExecPushString(XmlRegExecCtxt exec, String value, Object data)
+    // xml_xsd10_reg_exec_push_string
+    public static int regExecPushString(Xsd10RegExecCtxt exec, String value, Object data)
     {
         return regExecPushStringInternal(exec, value, data, 0);
     }
@@ -3934,8 +3937,8 @@ public final class XmlRegexp
      * @return 1 if the regexp reached a final state, 0 if non-final, and
      *     a negative value in case of error.
      */
-    // xml_reg_exec_push_string2
-    public static int regExecPushString2(XmlRegExecCtxt exec, String value,
+    // xml_xsd10_reg_exec_push_string2
+    public static int regExecPushString2(Xsd10RegExecCtxt exec, String value,
                                          String value2, Object data)
     {
         int ret;
@@ -3961,15 +3964,15 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_reg_exec_get_values
+    // xml_xsd10_reg_exec_get_values
     /*
      * Port of xmlRegExecGetValues.
      *
      * Extract information from the regexp execution. Internal routine to
-     * implement #xml_reg_exec_next_values and #xml_reg_exec_err_info
+     * implement #xml_xsd10_reg_exec_next_values and #xml_xsd10_reg_exec_err_info
      * returns 0 in case of success or -1 in case of error.
      */
-    private static int regExecGetValues(XmlRegExecCtxt exec, int err,
+    private static int regExecGetValues(Xsd10RegExecCtxt exec, int err,
                                         int[] nbval, int[] nbneg,
                                         String[] values, int[] terminal)
     {
@@ -3985,7 +3988,7 @@ public final class XmlRegexp
         nbneg[0] = 0;
         if ((exec.comp != null) && (exec.comp.compact != null))
         {
-            XmlRegexp comp;
+            Xsd10Regexp comp;
             int target, i, state;
 
             comp = exec.comp;
@@ -4035,7 +4038,7 @@ public final class XmlRegexp
             int transno;
             RegTrans trans;
             RegAtom atom;
-            XmlAutomataState state;
+            Xsd10AutomataState state;
 
             if (terminal != null)
             {
@@ -4160,8 +4163,8 @@ public final class XmlRegexp
      * @param terminal return value if this was a terminal state
      * @return 0 in case of success or -1 in case of error.
      */
-    // xml_reg_exec_next_values
-    public static int regExecNextValues(XmlRegExecCtxt exec, int[] nbval, int[] nbneg,
+    // xml_xsd10_reg_exec_next_values
+    public static int regExecNextValues(Xsd10RegExecCtxt exec, int[] nbval, int[] nbneg,
                                         String[] values, int[] terminal)
     {
         return regExecGetValues(exec, 0, nbval, nbneg, values, terminal);
@@ -4182,8 +4185,8 @@ public final class XmlRegexp
      * @param terminal return value if this was a terminal state
      * @return 0 in case of success or -1 in case of error.
      */
-    // xml_reg_exec_err_info
-    public static int regExecErrInfo(XmlRegExecCtxt exec, String[] string,
+    // xml_xsd10_reg_exec_err_info
+    public static int regExecErrInfo(Xsd10RegExecCtxt exec, String[] string,
                                      int[] nbval, int[] nbneg, String[] values, int[] terminal)
     {
         if (exec == null)
@@ -4204,8 +4207,8 @@ public final class XmlRegexp
      * from errors on specific scenarios
      * @param exec a regexp execution context
      */
-    // xml_reg_exec_clear_errors
-    public static void regExecClearErrors(XmlRegExecCtxt exec)
+    // xml_xsd10_reg_exec_clear_errors
+    public static void regExecClearErrors(Xsd10RegExecCtxt exec)
     {
         exec.status = 0;
         exec.err_state = null;
@@ -4220,12 +4223,12 @@ public final class XmlRegexp
      *									*
      ************************************************************************/
 
-    // xml_fa_is_char
+    // xml_xsd10_fa_is_char
     /*
      * Port of xmlFAIsChar.
      * [10]   Char   ::=   [^.\?*+()|\#x5B\#x5D]
      */
-    private static int faIsChar(XmlAutomata ctxt)
+    private static int faIsChar(Xsd10Automata ctxt)
     {
         int cur;
         int[] len = new int[1];
@@ -4245,7 +4248,7 @@ public final class XmlRegexp
         return cur;
     }
 
-    // xml_fa_parse_char_prop
+    // xml_xsd10_fa_parse_char_prop
     /*
      * Port of xmlFAParseCharProp.
      *
@@ -4261,7 +4264,7 @@ public final class XmlRegexp
      * [35]   Others   ::=   'C' [cfon]?
      * [36]   IsBlock   ::=   'Is' [a-zA-Z0-9\#x2D]+
      */
-    private static void faParseCharProp(XmlAutomata ctxt)
+    private static void faParseCharProp(Xsd10Automata ctxt)
     {
         int cur;
         int type = 0;
@@ -4560,9 +4563,9 @@ public final class XmlRegexp
         }
     }
 
-    // xml_reg_parse_escaped_codeunit
+    // xml_xsd10_reg_parse_escaped_codeunit
     /* Port of parse_escaped_codeunit. */
-    private static int regParseEscapedCodeunit(XmlAutomata ctxt)
+    private static int regParseEscapedCodeunit(Xsd10Automata ctxt)
     {
         int val = 0, i, cur;
         for (i = 0; i < 4; i++)
@@ -4591,9 +4594,9 @@ public final class XmlRegexp
         return val;
     }
 
-    // xml_reg_parse_escaped_codepoint
+    // xml_xsd10_reg_parse_escaped_codepoint
     /* Port of parse_escaped_codepoint. */
-    private static int regParseEscapedCodepoint(XmlAutomata ctxt)
+    private static int regParseEscapedCodepoint(Xsd10Automata ctxt)
     {
         int val = regParseEscapedCodeunit(ctxt);
         if (0xD800 <= val && val <= 0xDBFF)
@@ -4617,7 +4620,7 @@ public final class XmlRegexp
         return val;
     }
 
-    // xml_fa_parse_char_class_esc
+    // xml_xsd10_fa_parse_char_class_esc
     /*
      * Port of xmlFAParseCharClassEsc.
      *
@@ -4627,7 +4630,7 @@ public final class XmlRegexp
      * [26] complEsc ::=   '\P{' charProp '}'
      * [37] MultiCharEsc ::= '.' | ('\' [sSiIcCdDwW])
      */
-    private static void faParseCharClassEsc(XmlAutomata ctxt)
+    private static void faParseCharClassEsc(Xsd10Automata ctxt)
     {
         int cur;
 
@@ -4827,7 +4830,7 @@ public final class XmlRegexp
         }
     }
 
-    /* The escapes accepted by xml_fa_parse_char_range after '\' (other than n r t u). */
+    /* The escapes accepted by xml_xsd10_fa_parse_char_range after '\' (other than n r t u). */
     private static boolean isRangeEscape(int cur)
     {
         switch (cur)
@@ -4843,7 +4846,7 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_parse_char_range
+    // xml_xsd10_fa_parse_char_range
     /*
      * Port of xmlFAParseCharRange.
      *
@@ -4853,7 +4856,7 @@ public final class XmlRegexp
      * [21]   XmlChar   ::=   [^\\#x2D\#x5B\#x5D]
      * [22]   XmlCharIncDash   ::=   [^\\#x5B\#x5D]
      */
-    private static void faParseCharRange(XmlAutomata ctxt)
+    private static void faParseCharRange(Xsd10Automata ctxt)
     {
         int cur, len;
         int start = -1;
@@ -4987,12 +4990,12 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_parse_pos_char_group
+    // xml_xsd10_fa_parse_pos_char_group
     /*
      * Port of xmlFAParsePosCharGroup.
      * [14]   posCharGroup ::= ( charRange | charClassEsc  )+
      */
-    private static void faParsePosCharGroup(XmlAutomata ctxt)
+    private static void faParsePosCharGroup(Xsd10Automata ctxt)
     {
         do
         {
@@ -5034,7 +5037,7 @@ public final class XmlRegexp
                  (CUR(ctxt) != 0) && (ctxt.error == 0));
     }
 
-    // xml_fa_parse_char_group
+    // xml_xsd10_fa_parse_char_group
     /*
      * Port of xmlFAParseCharGroup.
      *
@@ -5043,7 +5046,7 @@ public final class XmlRegexp
      * [16]   charClassSub ::= ( posCharGroup | negCharGroup ) '-' charClassExpr
      * [12]   charClassExpr ::= '[' charGroup ']'
      */
-    private static void faParseCharGroup(XmlAutomata ctxt)
+    private static void faParseCharGroup(Xsd10Automata ctxt)
     {
         int neg = ctxt.neg;
 
@@ -5080,14 +5083,14 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_parse_char_class
+    // xml_xsd10_fa_parse_char_class
     /*
      * Port of xmlFAParseCharClass.
      *
      * [11]   charClass   ::=     charClassEsc | charClassExpr
      * [12]   charClassExpr   ::=   '[' charGroup ']'
      */
-    private static void faParseCharClass(XmlAutomata ctxt)
+    private static void faParseCharClass(Xsd10Automata ctxt)
     {
         if (CUR(ctxt) == '[')
         {
@@ -5111,13 +5114,13 @@ public final class XmlRegexp
         }
     }
 
-    // xml_fa_parse_quant_exact
+    // xml_xsd10_fa_parse_quant_exact
     /*
      * Port of xmlFAParseQuantExact.
      * [8]   QuantExact   ::=   [0-9]+
      * returns 0 if success or -1 in case of error
      */
-    private static int faParseQuantExact(XmlAutomata ctxt)
+    private static int faParseQuantExact(Xsd10Automata ctxt)
     {
         int ret = 0;
         int ok = 0;
@@ -5149,7 +5152,7 @@ public final class XmlRegexp
         return ret;
     }
 
-    // xml_fa_parse_quantifier
+    // xml_xsd10_fa_parse_quantifier
     /*
      * Port of xmlFAParseQuantifier.
      *
@@ -5159,7 +5162,7 @@ public final class XmlRegexp
      * [7]   quantMin   ::=   QuantExact ','
      * [8]   QuantExact   ::=   [0-9]+
      */
-    private static int faParseQuantifier(XmlAutomata ctxt)
+    private static int faParseQuantifier(Xsd10Automata ctxt)
     {
         int cur;
 
@@ -5227,12 +5230,12 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_parse_atom
+    // xml_xsd10_fa_parse_atom
     /*
      * Port of xmlFAParseAtom.
      * [9]   atom   ::=   Char | charClass | ( '(' regExp ')' )
      */
-    private static int faParseAtom(XmlAutomata ctxt)
+    private static int faParseAtom(Xsd10Automata ctxt)
     {
         int codepoint, len;
         int[] lenp = new int[1];
@@ -5269,7 +5272,7 @@ public final class XmlRegexp
         }
         else if (CUR(ctxt) == '(')
         {
-            XmlAutomataState start, oldend, start0;
+            Xsd10AutomataState start, oldend, start0;
 
             NEXT(ctxt);
             if (ctxt.depth >= 50)
@@ -5316,12 +5319,12 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_parse_piece
+    // xml_xsd10_fa_parse_piece
     /*
      * Port of xmlFAParsePiece.
      * [3]   piece   ::=   atom quantifier?
      */
-    private static int faParsePiece(XmlAutomata ctxt)
+    private static int faParsePiece(Xsd10Automata ctxt)
     {
         int ret;
 
@@ -5337,7 +5340,7 @@ public final class XmlRegexp
         return 1;
     }
 
-    // xml_fa_parse_branch
+    // xml_xsd10_fa_parse_branch
     /*
      * Port of xmlFAParseBranch.
      *
@@ -5346,9 +5349,9 @@ public final class XmlRegexp
      *
      * [2]   branch   ::=   piece*
      */
-    private static int faParseBranch(XmlAutomata ctxt, XmlAutomataState to)
+    private static int faParseBranch(Xsd10Automata ctxt, Xsd10AutomataState to)
     {
-        XmlAutomataState previous;
+        Xsd10AutomataState previous;
         int ret;
 
         previous = ctxt.state;
@@ -5391,15 +5394,15 @@ public final class XmlRegexp
         return 0;
     }
 
-    // xml_fa_parse_reg_exp
+    // xml_xsd10_fa_parse_reg_exp
     /*
      * Port of xmlFAParseRegExp.
      * [1]   regExp   ::=     branch  ( '|' branch )*
      * top: is this the top-level expression ?
      */
-    private static void faParseRegExp(XmlAutomata ctxt, int top)
+    private static void faParseRegExp(Xsd10Automata ctxt, int top)
     {
-        XmlAutomataState start, end;
+        Xsd10AutomataState start, end;
 
         /* if not top start should have been generated by an epsilon trans */
         start = ctxt.state;
@@ -5440,8 +5443,8 @@ public final class XmlRegexp
      * @param output the file for the output debug
      * @param regexp the compiled regexp
      */
-    // xml_regexp_print
-    public static void regexpPrint(PrintStream output, XmlRegexp regexp)
+    // xml_xsd10_regexp_print
+    public static void regexpPrint(PrintStream output, Xsd10Regexp regexp)
     {
     }
 
@@ -5456,12 +5459,12 @@ public final class XmlRegexp
      * @param error_data passed to error_func
      * @return the compiled expression or null in case of error
      */
-    // xml_regexp_compile_with_errors
-    public static XmlRegexp regexpCompileWithErrors(String regexp, ErrorFunc error_func,
+    // xml_xsd10_regexp_compile_with_errors
+    public static Xsd10Regexp regexpCompileWithErrors(String regexp, ErrorFunc error_func,
                                                     Object error_data)
     {
-        XmlRegexp ret = null;
-        XmlAutomata ctxt;
+        Xsd10Regexp ret = null;
+        Xsd10Automata ctxt;
 
         if (regexp == null)
             return null;
@@ -5515,8 +5518,8 @@ public final class XmlRegexp
      * @param regexp a regular expression string
      * @return the compiled expression or null in case of error
      */
-    // xml_regexp_compile
-    public static XmlRegexp regexpCompile(String regexp)
+    // xml_xsd10_regexp_compile
+    public static Xsd10Regexp regexpCompile(String regexp)
     {
         return regexpCompileWithErrors(regexp, null, null);
     }
@@ -5528,8 +5531,8 @@ public final class XmlRegexp
      * @param content the value to check against the regular expression
      * @return 1 if it matches, 0 if not and a negative value in case of error
      */
-    // xml_regexp_exec
-    public static int regexpExec(XmlRegexp comp, String content)
+    // xml_xsd10_regexp_exec
+    public static int regexpExec(Xsd10Regexp comp, String content)
     {
         if ((comp == null) || (content == null))
             return -1;
@@ -5555,10 +5558,10 @@ public final class XmlRegexp
      * @param comp the compiled regular expression
      * @return 1 if it yes, 0 if not and a negative value in case of error
      */
-    // xml_regexp_is_determinist
-    public static int regexpIsDeterminist(XmlRegexp comp)
+    // xml_xsd10_regexp_is_determinist
+    public static int regexpIsDeterminist(Xsd10Regexp comp)
     {
-        XmlAutomata am;
+        Xsd10Automata am;
         int ret;
 
         if (comp == null)
@@ -5587,8 +5590,8 @@ public final class XmlRegexp
      * Port of xmlRegFreeRegexp.
      * @param regexp the regexp
      */
-    // xml_regexp_free
-    public static void regexpFree(XmlRegexp regexp)
+    // xml_xsd10_regexp_free
+    public static void regexpFree(Xsd10Regexp regexp)
     {
     }
 
@@ -5602,10 +5605,10 @@ public final class XmlRegexp
      * Port of xmlNewAutomata. Create a new automata
      * @return the new object or null in case of failure
      */
-    // xml_automata_new
-    public static XmlAutomata automataNew()
+    // xml_xsd10_automata_new
+    public static Xsd10Automata automataNew()
     {
-        XmlAutomata ctxt;
+        Xsd10Automata ctxt;
 
         ctxt = regNewParserCtxt(null);
 
@@ -5629,8 +5632,8 @@ public final class XmlRegexp
      * Port of xmlFreeAutomata.
      * @param am an automata
      */
-    // xml_automata_free
-    public static void automataFree(XmlAutomata am)
+    // xml_xsd10_automata_free
+    public static void automataFree(Xsd10Automata am)
     {
         if (am == null)
             return;
@@ -5642,8 +5645,8 @@ public final class XmlRegexp
      * @param am an automata
      * @param flags a set of internal flags
      */
-    // xml_automata_set_flags
-    public static void automataSetFlags(XmlAutomata am, int flags)
+    // xml_xsd10_automata_set_flags
+    public static void automataSetFlags(Xsd10Automata am, int flags)
     {
         if (am == null)
             return;
@@ -5657,8 +5660,8 @@ public final class XmlRegexp
      * @param error_func called for each error, or null
      * @param error_data passed to error_func
      */
-    // xml_automata_set_error_func
-    public static void automataSetErrorFunc(XmlAutomata am, ErrorFunc error_func, Object error_data)
+    // xml_xsd10_automata_set_error_func
+    public static void automataSetErrorFunc(Xsd10Automata am, ErrorFunc error_func, Object error_data)
     {
         if (am == null)
             return;
@@ -5671,8 +5674,8 @@ public final class XmlRegexp
      * @param am an automata
      * @return the initial state of the automata
      */
-    // xml_automata_get_init_state
-    public static XmlAutomataState automataGetInitState(XmlAutomata am)
+    // xml_xsd10_automata_get_init_state
+    public static Xsd10AutomataState automataGetInitState(Xsd10Automata am)
     {
         if (am == null)
             return null;
@@ -5685,8 +5688,8 @@ public final class XmlRegexp
      * @param state a state in this automata
      * @return 0 or -1 in case of error
      */
-    // xml_automata_set_final_state
-    public static int automataSetFinalState(XmlAutomata am, XmlAutomataState state)
+    // xml_xsd10_automata_set_final_state
+    public static int automataSetFinalState(Xsd10Automata am, Xsd10AutomataState state)
     {
         if ((am == null) || (state == null))
             return -1;
@@ -5713,9 +5716,9 @@ public final class XmlRegexp
      * @param data data passed to the callback function if the transition is activated
      * @return the target state or null in case of error
      */
-    // xml_automata_new_transition
-    public static XmlAutomataState automataNewTransition(XmlAutomata am, XmlAutomataState from,
-                                                         XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_transition
+    public static Xsd10AutomataState automataNewTransition(Xsd10Automata am, Xsd10AutomataState from,
+                                                         Xsd10AutomataState to, String token,
                                                          Object data)
     {
         RegAtom atom;
@@ -5750,9 +5753,9 @@ public final class XmlRegexp
      * @param data data passed to the callback function if the transition is activated
      * @return the target state or null in case of error
      */
-    // xml_automata_new_transition2
-    public static XmlAutomataState automataNewTransition2(XmlAutomata am, XmlAutomataState from,
-                                                          XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_transition2
+    public static Xsd10AutomataState automataNewTransition2(Xsd10Automata am, Xsd10AutomataState from,
+                                                          Xsd10AutomataState to, String token,
                                                           String token2, Object data)
     {
         RegAtom atom;
@@ -5796,9 +5799,9 @@ public final class XmlRegexp
      * @param data data passed to the callback function if the transition is activated
      * @return the target state or null in case of error
      */
-    // xml_automata_new_neg_trans
-    public static XmlAutomataState automataNewNegTrans(XmlAutomata am, XmlAutomataState from,
-                                                       XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_neg_trans
+    public static Xsd10AutomataState automataNewNegTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                       Xsd10AutomataState to, String token,
                                                        String token2, Object data)
     {
         RegAtom atom;
@@ -5850,9 +5853,9 @@ public final class XmlRegexp
      * @param data data associated to the transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_count_trans2
-    public static XmlAutomataState automataNewCountTrans2(XmlAutomata am, XmlAutomataState from,
-                                                          XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_count_trans2
+    public static Xsd10AutomataState automataNewCountTrans2(Xsd10Automata am, Xsd10AutomataState from,
+                                                          Xsd10AutomataState to, String token,
                                                           String token2,
                                                           int min, int max, Object data)
     {
@@ -5890,7 +5893,7 @@ public final class XmlRegexp
         am.counters[counter].min = min;
         am.counters[counter].max = max;
 
-        /* xml_fa_generate_transitions(am, from, to, atom); */
+        /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
         if (to == null)
         {
             to = regStatePush(am);
@@ -5927,9 +5930,9 @@ public final class XmlRegexp
      * @param data data associated to the transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_count_trans
-    public static XmlAutomataState automataNewCountTrans(XmlAutomata am, XmlAutomataState from,
-                                                         XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_count_trans
+    public static Xsd10AutomataState automataNewCountTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                         Xsd10AutomataState to, String token,
                                                          int min, int max, Object data)
     {
         RegAtom atom;
@@ -5959,7 +5962,7 @@ public final class XmlRegexp
         am.counters[counter].min = min;
         am.counters[counter].max = max;
 
-        /* xml_fa_generate_transitions(am, from, to, atom); */
+        /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
         if (to == null)
         {
             to = regStatePush(am);
@@ -5998,9 +6001,9 @@ public final class XmlRegexp
      * @param data data associated to the transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_once_trans2
-    public static XmlAutomataState automataNewOnceTrans2(XmlAutomata am, XmlAutomataState from,
-                                                         XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_once_trans2
+    public static Xsd10AutomataState automataNewOnceTrans2(Xsd10Automata am, Xsd10AutomataState from,
+                                                         Xsd10AutomataState to, String token,
                                                          String token2,
                                                          int min, int max, Object data)
     {
@@ -6035,7 +6038,7 @@ public final class XmlRegexp
         am.counters[counter].min = 1;
         am.counters[counter].max = 1;
 
-        /* xml_fa_generate_transitions(am, from, to, atom); */
+        /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
         if (to == null)
         {
             to = regStatePush(am);
@@ -6066,9 +6069,9 @@ public final class XmlRegexp
      * @param data data associated to the transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_once_trans
-    public static XmlAutomataState automataNewOnceTrans(XmlAutomata am, XmlAutomataState from,
-                                                        XmlAutomataState to, String token,
+    // xml_xsd10_automata_new_once_trans
+    public static Xsd10AutomataState automataNewOnceTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                        Xsd10AutomataState to, String token,
                                                         int min, int max, Object data)
     {
         RegAtom atom;
@@ -6095,7 +6098,7 @@ public final class XmlRegexp
         am.counters[counter].min = 1;
         am.counters[counter].max = 1;
 
-        /* xml_fa_generate_transitions(am, from, to, atom); */
+        /* xml_xsd10_fa_generate_transitions(am, from, to, atom); */
         if (to == null)
         {
             to = regStatePush(am);
@@ -6114,8 +6117,8 @@ public final class XmlRegexp
      * @param am an automata
      * @return the new state or null in case of error
      */
-    // xml_automata_new_state
-    public static XmlAutomataState automataNewState(XmlAutomata am)
+    // xml_xsd10_automata_new_state
+    public static Xsd10AutomataState automataNewState(Xsd10Automata am)
     {
         if (am == null)
             return null;
@@ -6133,9 +6136,9 @@ public final class XmlRegexp
      * @param to the target point of the transition or null
      * @return the target state or null in case of error
      */
-    // xml_automata_new_epsilon
-    public static XmlAutomataState automataNewEpsilon(XmlAutomata am, XmlAutomataState from,
-                                                      XmlAutomataState to)
+    // xml_xsd10_automata_new_epsilon
+    public static Xsd10AutomataState automataNewEpsilon(Xsd10Automata am, Xsd10AutomataState from,
+                                                      Xsd10AutomataState to)
     {
         if ((am == null) || (from == null))
             return null;
@@ -6158,9 +6161,9 @@ public final class XmlRegexp
      * @param lax allow to transition if not all all transitions have been activated
      * @return the target state or null in case of error
      */
-    // xml_automata_new_all_trans
-    public static XmlAutomataState automataNewAllTrans(XmlAutomata am, XmlAutomataState from,
-                                                       XmlAutomataState to, int lax)
+    // xml_xsd10_automata_new_all_trans
+    public static Xsd10AutomataState automataNewAllTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                       Xsd10AutomataState to, int lax)
     {
         if ((am == null) || (from == null))
             return null;
@@ -6177,8 +6180,8 @@ public final class XmlRegexp
      * @param max the maximal value on the counter
      * @return the counter number or -1 in case of error
      */
-    // xml_automata_new_counter
-    public static int automataNewCounter(XmlAutomata am, int min, int max)
+    // xml_xsd10_automata_new_counter
+    public static int automataNewCounter(Xsd10Automata am, int min, int max)
     {
         int ret;
 
@@ -6205,9 +6208,9 @@ public final class XmlRegexp
      * @param counter the counter associated to that transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_counted_trans
-    public static XmlAutomataState automataNewCountedTrans(XmlAutomata am, XmlAutomataState from,
-                                                           XmlAutomataState to, int counter)
+    // xml_xsd10_automata_new_counted_trans
+    public static Xsd10AutomataState automataNewCountedTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                           Xsd10AutomataState to, int counter)
     {
         if ((am == null) || (from == null) || (counter < 0))
             return null;
@@ -6229,9 +6232,9 @@ public final class XmlRegexp
      * @param counter the counter associated to that transition
      * @return the target state or null in case of error
      */
-    // xml_automata_new_counter_trans
-    public static XmlAutomataState automataNewCounterTrans(XmlAutomata am, XmlAutomataState from,
-                                                           XmlAutomataState to, int counter)
+    // xml_xsd10_automata_new_counter_trans
+    public static Xsd10AutomataState automataNewCounterTrans(Xsd10Automata am, Xsd10AutomataState from,
+                                                           Xsd10AutomataState to, int counter)
     {
         if ((am == null) || (from == null) || (counter < 0))
             return null;
@@ -6249,16 +6252,16 @@ public final class XmlRegexp
      * @param am an automata
      * @return the compiled regexp or null in case of error
      */
-    // xml_automata_compile
-    public static XmlRegexp automataCompile(XmlAutomata am)
+    // xml_xsd10_automata_compile
+    public static Xsd10Regexp automataCompile(Xsd10Automata am)
     {
-        XmlRegexp ret;
+        Xsd10Regexp ret;
 
         if ((am == null) || (am.error != 0)) return null;
         faEliminateEpsilonTransitions(am);
         if (am.error != 0)
             return null;
-        /* xml_fa_computes_determinism(am); */
+        /* xml_xsd10_fa_computes_determinism(am); */
         ret = regEpxFromParse(am);
 
         return ret;
@@ -6269,8 +6272,8 @@ public final class XmlRegexp
      * @param am an automata
      * @return 1 if true, 0 if not, and -1 in case of error
      */
-    // xml_automata_is_determinist
-    public static int automataIsDeterminist(XmlAutomata am)
+    // xml_xsd10_automata_is_determinist
+    public static int automataIsDeterminist(Xsd10Automata am)
     {
         int ret;
 

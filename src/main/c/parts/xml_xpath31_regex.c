@@ -763,7 +763,7 @@ static Xp3ReNode *xp3_re_parse_piece(Xp3ReParser *ps)
     }
     else if (xsd && (c == '{' || c == '}'))
     {
-        // XSD 1.0, like xml_regexp: { and } are ordinary characters where no quantifier
+        // XSD 1.0, like xml_xsd10_regexp: { and } are ordinary characters where no quantifier
         // can be.
         ps->pos++;
         atom = xp3_re_node(ps, XP3_RE_N_CHAR);

@@ -47,7 +47,6 @@ import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlParseException;
 import org.libxmq.imp.xml.XmlParser;
 import org.libxmq.imp.xml.XmlPattern;
-import org.libxmq.imp.xml.XmlRegexp;
 import org.libxmq.imp.xml.XmlStreamCtxt;
 import org.libxmq.imp.xml.XmlUri;
 
@@ -1912,13 +1911,13 @@ public final class Xsd10Schemas
     static
     {
         // xsd10_schemas_regexp_compile
-        REGEXP_HOOKS.compile = regexp -> XmlRegexp.regexpCompile(regexp);
+        REGEXP_HOOKS.compile = regexp -> Xsd10Regexp.regexpCompile(regexp);
         // xsd10_schemas_regexp_exec
-        REGEXP_HOOKS.exec = (regexp, value) -> XmlRegexp.regexpExec((XmlRegexp) regexp, value);
+        REGEXP_HOOKS.exec = (regexp, value) -> Xsd10Regexp.regexpExec((Xsd10Regexp) regexp, value);
         // xsd10_schemas_regexp_free
         REGEXP_HOOKS.free = regexp ->
         {
-            if (regexp instanceof XmlRegexp r) XmlRegexp.regexpFree(r);
+            if (regexp instanceof Xsd10Regexp r) Xsd10Regexp.regexpFree(r);
         };
     }
 
@@ -4595,14 +4594,14 @@ public final class Xsd10Schemas
             return;
         if (elem.annot != null)
             freeAnnot(elem.annot);
-        if (elem.cont_model instanceof XmlRegexp r)
-            XmlRegexp.regexpFree(r);
+        if (elem.cont_model instanceof Xsd10Regexp r)
+            Xsd10Regexp.regexpFree(r);
         if (elem.def_val != null)
             freeValue(elem.def_val);
     }
 
     /* xmlSchemaFreeFacet is xml_xsd10_free_facet of xml_xsd10_types (the regexp is
-       freed through the regexp hooks, that is xml_regexp_free). */
+       freed through the regexp hooks, that is xml_xsd10_regexp_free). */
 
     // xml_xsd10_free_type
     /** Port of xmlSchemaFreeType. @param type a schema type structure */
@@ -4629,8 +4628,8 @@ public final class Xsd10Schemas
         if (type.member_types != null)
             freeTypeLinkList(type.member_types);
         /* The facetSet links are garbage collected. */
-        if (type.cont_model instanceof XmlRegexp r)
-            XmlRegexp.regexpFree(r);
+        if (type.cont_model instanceof Xsd10Regexp r)
+            Xsd10Regexp.regexpFree(r);
     }
 
     // xml_xsd10_free_model_group_def

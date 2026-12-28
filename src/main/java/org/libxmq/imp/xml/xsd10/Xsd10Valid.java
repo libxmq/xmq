@@ -44,8 +44,6 @@ import java.util.Objects;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlPattern;
-import org.libxmq.imp.xml.XmlRegExecCtxt;
-import org.libxmq.imp.xml.XmlRegexp;
 import org.libxmq.imp.xml.XmlStreamCtxt;
 
 /** Port of xml_xsd10_valid.c: simple type validation, dom validation and the identity constraints. */
@@ -2566,7 +2564,7 @@ public final class Xsd10Valid
         }
         if (ielem.regex_ctxt != null)
         {
-            XmlRegexp.regExecFree(ielem.regex_ctxt);
+            Xsd10Regexp.regExecFree(ielem.regex_ctxt);
             ielem.regex_ctxt = null;
         }
         if (ielem.ns_bindings != null)
@@ -2882,7 +2880,7 @@ public final class Xsd10Valid
                 * NOTE that for patterns, @value needs to be the
                 * normalized value.
                 */
-                ret = XmlRegexp.regexpExec((XmlRegexp) facet_link.facet.regexp, value);
+                ret = Xsd10Regexp.regexpExec((Xsd10Regexp) facet_link.facet.regexp, value);
                 if (ret == 1)
                 {
                     break;
@@ -4741,8 +4739,8 @@ public final class Xsd10Valid
         }
     }
 
-    /** The content model callback as an XmlRegexp exec callback. */
-    private static final XmlRegexp.ExecCallback CONTENT_MODEL_CALLBACK = (exec, token, transdata, inputdata) ->
+    /** The content model callback as an Xsd10Regexp exec callback. */
+    private static final Xsd10Regexp.ExecCallback CONTENT_MODEL_CALLBACK = (exec, token, transdata, inputdata) ->
     {
         if (inputdata != null)
         {
@@ -4813,7 +4811,7 @@ public final class Xsd10Valid
                             /*
                             * Create the regex context.
                             */
-                            inode.regex_ctxt = XmlRegexp.regExecNew((XmlRegexp) inode.type_def.cont_model, CONTENT_MODEL_CALLBACK, vctxt);
+                            inode.regex_ctxt = Xsd10Regexp.regExecNew((Xsd10Regexp) inode.type_def.cont_model, CONTENT_MODEL_CALLBACK, vctxt);
                             if (inode.regex_ctxt == null)
                             {
                                 verrorInt(vctxt, "xmlSchemaValidatorPopElem", "failed to create a regex context");
@@ -4835,8 +4833,8 @@ public final class Xsd10Valid
                         * Get hold of the still expected content, since a further
                         * call to xmlRegExecPushString() will lose this information.
                         */
-                        XmlRegexp.regExecNextValues(inode.regex_ctxt, nbval, nbneg, values, terminal);
-                        ret = XmlRegexp.regExecPushString(inode.regex_ctxt, null, null);
+                        Xsd10Regexp.regExecNextValues(inode.regex_ctxt, nbval, nbneg, values, terminal);
+                        ret = Xsd10Regexp.regExecPushString(inode.regex_ctxt, null, null);
                         if ((ret < 0) || ((ret == 0) && (inodeNilled(inode) == 0)))
                         {
                             /*
@@ -5366,7 +5364,7 @@ public final class Xsd10Valid
                 case XML_XSD10_SCHEMA_CONTENT_MIXED:
                 case XML_XSD10_SCHEMA_CONTENT_ELEMENTS:
                 {
-                    XmlRegExecCtxt regex_ctxt;
+                    Xsd10RegExecCtxt regex_ctxt;
                     String[] values = new String[10];
                     int[] terminal = new int[] { 0 };
                     int[] nbval = new int[] { 10 };
@@ -5395,7 +5393,7 @@ public final class Xsd10Valid
                         /*
                         * Create the regex context.
                         */
-                        regex_ctxt = XmlRegexp.regExecNew((XmlRegexp) ptype.cont_model, CONTENT_MODEL_CALLBACK, vctxt);
+                        regex_ctxt = Xsd10Regexp.regExecNew((Xsd10Regexp) ptype.cont_model, CONTENT_MODEL_CALLBACK, vctxt);
                         if (regex_ctxt == null)
                         {
                             verrorInt(vctxt, "xmlSchemaValidateChildElem", "failed to create a regex context");
@@ -5412,7 +5410,7 @@ public final class Xsd10Valid
                     * particle, as defined in Element Sequence Locally Valid
                     * (Particle) ($3.9.4)."
                     */
-                    ret = XmlRegexp.regExecPushString2(regex_ctxt, vctxt.inode.local_name, vctxt.inode.ns_name, vctxt.inode);
+                    ret = Xsd10Regexp.regExecPushString2(regex_ctxt, vctxt.inode.local_name, vctxt.inode.ns_name, vctxt.inode);
                     if (vctxt.err == XML_XSD10_SCHEMAV_INTERNAL)
                     {
                         verrorInt(vctxt, "xmlSchemaValidateChildElem", "calling xmlRegExecPushString2()");
@@ -5420,7 +5418,7 @@ public final class Xsd10Valid
                     }
                     if (ret < 0)
                     {
-                        XmlRegexp.regExecErrInfo(regex_ctxt, null, nbval, nbneg, values, terminal);
+                        Xsd10Regexp.regExecErrInfo(regex_ctxt, null, nbval, nbneg, values, terminal);
                         complexTypeErr(vctxt, XML_XSD10_SCHEMAV_ELEMENT_CONTENT, null, null,
                             "This element is not expected",
                             nbval[0], nbneg[0], values);

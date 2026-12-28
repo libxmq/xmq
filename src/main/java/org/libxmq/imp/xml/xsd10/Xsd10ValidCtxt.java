@@ -28,7 +28,6 @@ package org.libxmq.imp.xml.xsd10;
 
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlRegExecCtxt;
 
 import static org.libxmq.imp.xml.xsd10.Xsd10Const.*;
 
@@ -64,8 +63,8 @@ public final class Xsd10ValidCtxt extends Xsd10AbstractCtxt
     XmlNode node;
     /** C {@code XMQNode * cur}. */
     XmlNode cur;
-    /** C {@code XmlRegExecCtxt * regexp}. */
-    XmlRegExecCtxt regexp;
+    /** C {@code Xsd10RegExecCtxt * regexp}. */
+    Xsd10RegExecCtxt regexp;
     /** C {@code XmlXsd10Val * value}. */
     Xsd10Val value;
     /** C {@code int value_ws}. */

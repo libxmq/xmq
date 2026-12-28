@@ -31,7 +31,7 @@ THE SOFTWARE.
 #include"xml_xsd10_schemas.h"
 #include"xml_dom.h"
 #include"xml_parser.h"
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_pattern.h"
 #include"xml_uri.h"
 #include"xml_xsd10_types.h"
@@ -1620,17 +1620,17 @@ static int xsd10_schemas_raise_error(XmlXsd10StructuredErrorFunc schannel, XmlXs
 
 static void *xsd10_schemas_regexp_compile(const char *regexp)
 {
-    return xml_regexp_compile(regexp);
+    return xml_xsd10_regexp_compile(regexp);
 }
 
 static int xsd10_schemas_regexp_exec(void *regexp, const char *value)
 {
-    return xml_regexp_exec((XmlRegexp *) regexp, value);
+    return xml_xsd10_regexp_exec((XmlXsd10Regexp *) regexp, value);
 }
 
 static void xsd10_schemas_regexp_free(void *regexp)
 {
-    xml_regexp_free((XmlRegexp *) regexp);
+    xml_xsd10_regexp_free((XmlXsd10Regexp *) regexp);
 }
 
 void xml_xsd10_install_regexp_hooks(void)
@@ -4472,14 +4472,14 @@ void xml_xsd10_free_element(XmlXsd10Element *elem)
     if (elem->annot != NULL)
         xml_xsd10_free_annot(elem->annot);
     if (elem->contModel != NULL)
-        xml_regexp_free((XmlRegexp *) elem->contModel);
+        xml_xsd10_regexp_free((XmlXsd10Regexp *) elem->contModel);
     if (elem->defVal != NULL)
 	xml_xsd10_free_value(elem->defVal);
     free(elem);
 }
 
 /* xmlSchemaFreeFacet is xml_xsd10_free_facet of xml_xsd10_types (the regexp is
-   freed through the regexp hooks, that is xml_regexp_free). */
+   freed through the regexp hooks, that is xml_xsd10_regexp_free). */
 
 /**
  * Port of xmlSchemaFreeType: deallocate a Schema Type structure.
@@ -4517,7 +4517,7 @@ void xml_xsd10_free_type(XmlXsd10Type *type)
 	} while (link != NULL);
     }
     if (type->contModel != NULL)
-        xml_regexp_free((XmlRegexp *) type->contModel);
+        xml_xsd10_regexp_free((XmlXsd10Regexp *) type->contModel);
     free(type);
 }
 

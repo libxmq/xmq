@@ -19,7 +19,7 @@ OUT=$(cd "$OUT" && pwd)
 CC=${CC:-gcc}
 CFLAGS="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -I$ROOT/src/main/c"
 P="$ROOT/src/main/c/parts"
-PARTS="$P/always.c $P/membuffer.c $P/hashmap.c $P/xml_dom.c $P/xml_save.c $P/xml_parser.c $P/xml_html.c $P/xml_html_parser.c $P/xml_html_save.c $P/xml_chars.c $P/xml_xpath.c $P/xml_uri.c $P/xml_unicode.c $P/xml_regexp.c $P/xml_pattern.c $P/xml_xsd10_types.c $P/xml_xsd10_schemas.c $P/xml_xsd10_parse.c $P/xml_xsd10_build.c $P/xml_xsd10_valid.c"
+PARTS="$P/always.c $P/membuffer.c $P/hashmap.c $P/xml_dom.c $P/xml_save.c $P/xml_parser.c $P/xml_html.c $P/xml_html_parser.c $P/xml_html_save.c $P/xml_chars.c $P/xml_xpath.c $P/xml_uri.c $P/xml_unicode.c $P/xml_xsd10_regexp.c $P/xml_pattern.c $P/xml_xsd10_types.c $P/xml_xsd10_schemas.c $P/xml_xsd10_parse.c $P/xml_xsd10_build.c $P/xml_xsd10_valid.c"
 
 $CC $CFLAGS -o "$OUT/libxml2_runtest" "$ROOT/tests/libxml2_suite/runtest.c" $PARTS -lm || exit 1
 

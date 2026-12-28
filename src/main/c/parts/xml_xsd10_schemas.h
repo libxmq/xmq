@@ -30,7 +30,7 @@ THE SOFTWARE.
 /*
     XML Schema 1.0 structures: parsing schemas and validating documents,
     a port of libxml2 xmlschemas.c on the native dom (xml_dom), the native
-    regular expressions and automata (xml_regexp), streaming patterns
+    regular expressions and automata (xml_xsd10_regexp), streaming patterns
     (xml_pattern) and built in types (xml_xsd10_types).
 
     The port is split in four parts that share this header:
@@ -48,7 +48,7 @@ THE SOFTWARE.
 
 #ifndef BUILDING_DIST_XMQ
 #include"xml_dom.h"
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_pattern.h"
 #include"xml_xsd10_types.h"
 #endif
@@ -222,7 +222,7 @@ int xml_xsd10_validate_one_element(XmlXsd10ValidCtxt *ctxt, XMQNode *elem);
       attribute node, kind XML_DOM_ATTRIBUTE: convert with xml_node_as_attr/xml_attr_node),
       xmlDocPtr -> XmlDom *, xmlNsPtr -> XmlNs *, xmlDictPtr -> XmlXsd10Dict *, xmlHashTablePtr
       -> XmlXsd10Hash *, xmlRegexpPtr, xmlRegExecCtxtPtr, xmlAutomataPtr, xmlAutomataStatePtr ->
-      XmlRegexp *, XmlRegExecCtxt *, XmlAutomata *, XmlAutomataState * (xml_regexp), xmlPatternPtr,
+      XmlXsd10Regexp *, XmlXsd10RegExecCtxt *, XmlXsd10Automata *, XmlXsd10AutomataState * (xml_xsd10_regexp), xmlPatternPtr,
       xmlStreamCtxtPtr -> XmlPattern *, XmlStreamCtxt * (xml_pattern), xmlSchemaValPtr ->
       XmlXsd10Val *, xmlParserErrors -> int, xmlErrorLevel -> XmlXsd10ErrorLevel,
       xmlElementType -> XmlNodeKind (same values as libxml2: XML_ELEMENT_NODE -> XML_DOM_ELEMENT,
@@ -273,10 +273,10 @@ int xml_xsd10_validate_one_element(XmlXsd10ValidCtxt *ctxt, XMQNode *elem);
       gives the attribute node), xmlNodeGetContent is xml_xsd10_tree_node_get_content (malloced).
     - Node lines are xml_node_line. psvi, _private and xmlGetNodePath are not used by
       xmlschemas.c. The libxml2 65535 line truncation does not exist in the native dom.
-    - Regexps. The schema parts call xml_regexp_* and xml_automata_* directly. The pattern facets
+    - Regexps. The schema parts call xml_xsd10_regexp_* and xml_xsd10_automata_* directly. The pattern facets
       of xml_xsd10_types are evaluated and freed through its regexp hooks, which the parser context
-      creation installs (xml_xsd10_install_regexp_hooks) to call xml_regexp: facet->regexp is an
-      XmlRegexp * compiled with xml_regexp_compile.
+      creation installs (xml_xsd10_install_regexp_hooks) to call xml_xsd10_regexp: facet->regexp is an
+      XmlXsd10Regexp * compiled with xml_xsd10_regexp_compile.
     - Documents. Schema documents are loaded through the loader of the parser context
       (xml_xsd10_p_read_file/xml_xsd10_p_read_memory replace xmlCtxtReadFile/xmlCtxtReadMemory).
       The native parse never modifies the schema documents of the user (xmlSchemaCleanupDoc
@@ -763,7 +763,7 @@ int xml_xsd10_v_raise_error(XmlXsd10StructuredErrorFunc schannel, XmlXsd10Validi
                             int int1, int col, const char *msg, va_list ap);
 /** Port of xmlRaiseMemoryError. */
 void xml_xsd10_raise_memory_error(XmlXsd10StructuredErrorFunc schannel, XmlXsd10ValidityErrorFunc channel, void *data, int domain);
-/** Install the regexp hooks of xml_xsd10_types (xml_regexp_compile, xml_regexp_exec, xml_regexp_free). */
+/** Install the regexp hooks of xml_xsd10_types (xml_xsd10_regexp_compile, xml_xsd10_regexp_exec, xml_xsd10_regexp_free). */
 void xml_xsd10_install_regexp_hooks(void);
 
 // Loading schema documents ///////////////////////////////////////
@@ -1228,10 +1228,10 @@ struct XmlXsd10ParserCtxt {
     /*
      * Used to build complex element content models
      */
-    XmlAutomata *am;
-    XmlAutomataState *start;
-    XmlAutomataState *end;
-    XmlAutomataState *state;
+    XmlXsd10Automata *am;
+    XmlXsd10AutomataState *start;
+    XmlXsd10AutomataState *end;
+    XmlXsd10AutomataState *state;
 
     XmlXsd10Dict *dict;		/* dictionary for interned string names */
     XmlXsd10Type *ctxtType; /* The current context simple/complex type */
@@ -1424,7 +1424,7 @@ struct XmlXsd10NodeInfo {
                                             for the scope element*/
     XmlXsd10IDCMatcher *idcMatchers; /* the IDC matchers for the scope
                                            element */
-    XmlRegExecCtxt *regexCtxt;
+    XmlXsd10RegExecCtxt *regexCtxt;
 
     const char **nsBindings; /* Namespace bindings on this element */
     int nbNsBindings;
@@ -1501,7 +1501,7 @@ struct XmlXsd10ValidCtxt {
     XMQNode *cur;
     /* XmlXsd10Type *type; */
 
-    XmlRegExecCtxt *regexp;
+    XmlXsd10RegExecCtxt *regexp;
     XmlXsd10Val *value;
 
     int valueWS;
@@ -1802,7 +1802,7 @@ int xml_xsd10_parse_complex_content(XmlXsd10ParserCtxt *ctxt, XmlXsd10Schema *sc
 XmlXsd10Type *xml_xsd10_parse_complex_type(XmlXsd10ParserCtxt *ctxt, XmlXsd10Schema *schema, XMQNode *node, int topLevel); // xmlSchemaParseComplexType
 
 // xml_xsd10_build (xmlschemas.c lines 12264-20988: content models, fixup, constraints, xmlSchemaParse).
-int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle *particle, int counter, XmlAutomataState *end); // xmlSchemaBuildContentModelForSubstGroup
+int xml_xsd10_build_content_model_for_subst_group(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle *particle, int counter, XmlXsd10AutomataState *end); // xmlSchemaBuildContentModelForSubstGroup
 int xml_xsd10_build_content_model_for_element(XmlXsd10ParserCtxt *ctxt, XmlXsd10Particle *particle); // xmlSchemaBuildContentModelForElement
 int xml_xsd10_build_a_content_model(XmlXsd10ParserCtxt *pctxt, XmlXsd10Particle *particle); // xmlSchemaBuildAContentModel
 void xml_xsd10_build_content_model(XmlXsd10Type *type, XmlXsd10ParserCtxt *ctxt); // xmlSchemaBuildContentModel
@@ -1927,7 +1927,7 @@ void xml_xsd10_clear_attr_infos(XmlXsd10ValidCtxt *vctxt); // xmlSchemaClearAttr
 int xml_xsd10_v_attributes_complex(XmlXsd10ValidCtxt *vctxt); // xmlSchemaVAttributesComplex
 int xml_xsd10_validate_elem_wildcard(XmlXsd10ValidCtxt *vctxt, int *skip); // xmlSchemaValidateElemWildcard
 int xml_xsd10_check_cos_valid_default(XmlXsd10ValidCtxt *vctxt, const char *value, XmlXsd10Val **val); // xmlSchemaCheckCOSValidDefault
-void xml_xsd10_v_content_model_callback(void *exec, const char *name, void *transdata, void *inputdata); // xmlSchemaVContentModelCallback (exec: see XmlRegExecCallbacks)
+void xml_xsd10_v_content_model_callback(void *exec, const char *name, void *transdata, void *inputdata); // xmlSchemaVContentModelCallback (exec: see XmlXsd10RegExecCallbacks)
 int xml_xsd10_validator_push_elem(XmlXsd10ValidCtxt *vctxt); // xmlSchemaValidatorPushElem
 int xml_xsd10_v_check_i_node_data_type(XmlXsd10ValidCtxt *vctxt, XmlXsd10NodeInfo *inode, XmlXsd10Type *type, const char *value); // xmlSchemaVCheckINodeDataType
 int xml_xsd10_validator_pop_elem(XmlXsd10ValidCtxt *vctxt); // xmlSchemaValidatorPopElem

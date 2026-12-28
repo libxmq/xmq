@@ -1,6 +1,6 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
-   Differential test of the native regular expressions and automata (parts/xml_regexp.c)
+   Differential test of the native regular expressions and automata (parts/xml_xsd10_regexp.c)
    against libxml2 xmlregexp.c.
 
    1. The libxml2 test suite: every file in test/regexp (driven like libxml2 runtest.c
@@ -21,7 +21,7 @@
       in a child process), the native port, which fixes these bugs, is only checked to
       finish with sane results.
 
-   Usage: xml_regexp_diff [-v] [-n count:seed] [-a count:seed] libxml2_dir
+   Usage: xml_xsd10_regexp_diff [-v] [-n count:seed] [-a count:seed] libxml2_dir
      -n  number of generated regular expressions and seed (default 20000:1)
      -a  number of generated automata and seed (default 3000:1)
 
@@ -32,7 +32,7 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
 #include"parts/always.h"
-#include"parts/xml_regexp.h"
+#include"parts/xml_xsd10_regexp.h"
 
 #include<libxml/xmlregexp.h>
 #include<libxml/xmlautomata.h>
@@ -159,7 +159,7 @@ static void nx_error(void *data, const char *message, const char *regexp, int in
 typedef struct
 {
     xmlRegexpPtr lx;
-    XmlRegexp *nx;
+    XmlXsd10Regexp *nx;
 } RePair;
 
 /* Compile with both, compare the errors. Returns 1 if both compiled. */
@@ -168,7 +168,7 @@ static int compile_pair(RePair *p, const char *pattern, const char *where)
     buf_clear(&lx_errors_);
     buf_clear(&nx_errors_);
     p->lx = xmlRegexpCompile((const xmlChar*)pattern);
-    p->nx = xml_regexp_compile_with_errors(pattern, nx_error, NULL);
+    p->nx = xml_xsd10_regexp_compile_with_errors(pattern, nx_error, NULL);
     if ((p->lx != NULL) != (p->nx != NULL))
     {
         char tmp[64];
@@ -195,7 +195,7 @@ static int compile_pair(RePair *p, const char *pattern, const char *where)
 static void free_pair(RePair *p)
 {
     if (p->lx) xmlRegFreeRegexp(p->lx);
-    if (p->nx) xml_regexp_free(p->nx);
+    if (p->nx) xml_xsd10_regexp_free(p->nx);
     p->lx = NULL;
     p->nx = NULL;
 }
@@ -203,7 +203,7 @@ static void free_pair(RePair *p)
 static void compare_determinism(RePair *p, const char *where)
 {
     int a = xmlRegexpIsDeterminist(p->lx);
-    int b = xml_regexp_is_determinist(p->nx);
+    int b = xml_xsd10_regexp_is_determinist(p->nx);
     n_determ_++;
     if (a != b)
     {
@@ -217,7 +217,7 @@ static void compare_determinism(RePair *p, const char *where)
 static int compare_exec(RePair *p, const char *value, const char *where)
 {
     int a = xmlRegexpExec(p->lx, (const xmlChar*)value);
-    int b = xml_regexp_exec(p->nx, value);
+    int b = xml_xsd10_regexp_exec(p->nx, value);
     n_matches_++;
     if (a != b)
     {
@@ -291,7 +291,7 @@ static void regexp_suite_file(const char *path, const char *result, const char *
         }
         else
         {
-            int ret = have ? compare_exec(&p, expression, where) : xml_regexp_exec(p.nx, expression);
+            int ret = have ? compare_exec(&p, expression, where) : xml_xsd10_regexp_exec(p.nx, expression);
             out_exec(&out, ret, expression);
         }
     }
@@ -336,26 +336,26 @@ static void automata_suite_run(const char *path, int native, Buf *out)
     char expr[5000];
     int len, ret = 0;
     xmlAutomataPtr am = NULL;
-    XmlAutomata *nam = NULL;
+    XmlXsd10Automata *nam = NULL;
     void *states[1000];
     xmlRegexpPtr regexp = NULL;
-    XmlRegexp *nregexp = NULL;
+    XmlXsd10Regexp *nregexp = NULL;
     xmlRegExecCtxtPtr exec = NULL;
-    XmlRegExecCtxt *nexec = NULL;
+    XmlXsd10RegExecCtxt *nexec = NULL;
     int have_am, have_regexp;
 
     memset(states, 0, sizeof(states));
     if (native)
     {
-        nam = xml_automata_new();
-        states[0] = xml_automata_get_init_state(nam);
+        nam = xml_xsd10_automata_new();
+        states[0] = xml_xsd10_automata_get_init_state(nam);
     }
     else
     {
         am = xmlNewAutomata();
         states[0] = xmlAutomataGetInitState(am);
     }
-#define NEWSTATE() (native ? (void*)xml_automata_new_state(nam) : (void*)xmlAutomataNewState(am))
+#define NEWSTATE() (native ? (void*)xml_xsd10_automata_new_state(nam) : (void*)xmlAutomataNewState(am))
     while (fgets(expr, 4500, input) != NULL)
     {
         if (expr[0] == '#') continue;
@@ -379,7 +379,7 @@ static void automata_suite_run(const char *path, int native, Buf *out)
             if (*ptr != ' ') break;
             if (!states[to]) states[to] = NEWSTATE();
             ptr++;
-            if (native) xml_automata_new_transition(nam, (XmlAutomataState*)states[from], (XmlAutomataState*)states[to], ptr, NULL);
+            if (native) xml_xsd10_automata_new_transition(nam, (XmlXsd10AutomataState*)states[from], (XmlXsd10AutomataState*)states[to], ptr, NULL);
             else xmlAutomataNewTransition(am, (xmlAutomataStatePtr)states[from], (xmlAutomataStatePtr)states[to], BAD_CAST ptr, NULL);
         }
         else if (have_am && (expr[0] == 'e') && (expr[1] == ' '))
@@ -391,7 +391,7 @@ static void automata_suite_run(const char *path, int native, Buf *out)
             ptr++;
             int to = scan_number(&ptr);
             if (!states[to]) states[to] = NEWSTATE();
-            if (native) xml_automata_new_epsilon(nam, (XmlAutomataState*)states[from], (XmlAutomataState*)states[to]);
+            if (native) xml_xsd10_automata_new_epsilon(nam, (XmlXsd10AutomataState*)states[from], (XmlXsd10AutomataState*)states[to]);
             else xmlAutomataNewEpsilon(am, (xmlAutomataStatePtr)states[from], (xmlAutomataStatePtr)states[to]);
         }
         else if (have_am && (expr[0] == 'f') && (expr[1] == ' '))
@@ -399,7 +399,7 @@ static void automata_suite_run(const char *path, int native, Buf *out)
             char *ptr = &expr[2];
             int state = scan_number(&ptr);
             if (!states[state]) break;
-            if (native) xml_automata_set_final_state(nam, (XmlAutomataState*)states[state]);
+            if (native) xml_xsd10_automata_set_final_state(nam, (XmlXsd10AutomataState*)states[state]);
             else xmlAutomataSetFinalState(am, (xmlAutomataStatePtr)states[state]);
         }
         else if (have_am && (expr[0] == 'c') && (expr[1] == ' '))
@@ -419,18 +419,18 @@ static void automata_suite_run(const char *path, int native, Buf *out)
             int max = scan_number(&ptr);
             if (*ptr != ' ') break;
             ptr++;
-            if (native) xml_automata_new_count_trans(nam, (XmlAutomataState*)states[from], (XmlAutomataState*)states[to], ptr, min, max, NULL);
+            if (native) xml_xsd10_automata_new_count_trans(nam, (XmlXsd10AutomataState*)states[from], (XmlXsd10AutomataState*)states[to], ptr, min, max, NULL);
             else xmlAutomataNewCountTrans(am, (xmlAutomataStatePtr)states[from], (xmlAutomataStatePtr)states[to], BAD_CAST ptr, min, max, NULL);
         }
         else if (have_am && (expr[0] == '-') && (expr[1] == '-'))
         {
             if (native)
             {
-                nregexp = xml_automata_compile(nam);
-                xml_automata_free(nam);
+                nregexp = xml_xsd10_automata_compile(nam);
+                xml_xsd10_automata_free(nam);
                 nam = NULL;
                 if (!nregexp) { buf_add(out, "Failed to compile the automata"); break; }
-                buf_add(out, "[determinist %d]\n", xml_regexp_is_determinist(nregexp));
+                buf_add(out, "[determinist %d]\n", xml_xsd10_regexp_is_determinist(nregexp));
             }
             else
             {
@@ -451,8 +451,8 @@ static void automata_suite_run(const char *path, int native, Buf *out)
             {
                 if (native)
                 {
-                    if (!nexec) nexec = xml_reg_exec_new(nregexp, NULL, NULL);
-                    if (ret == 0) ret = xml_reg_exec_push_string(nexec, NULL, NULL);
+                    if (!nexec) nexec = xml_xsd10_reg_exec_new(nregexp, NULL, NULL);
+                    if (ret == 0) ret = xml_xsd10_reg_exec_push_string(nexec, NULL, NULL);
                 }
                 else
                 {
@@ -462,7 +462,7 @@ static void automata_suite_run(const char *path, int native, Buf *out)
                 if (ret == 1) buf_add(out, "=> Passed\n");
                 else if ((ret == 0) || (ret == -1)) buf_add(out, "=> Failed\n");
                 else if (ret < 0) buf_add(out, "=> Error\n");
-                if (native) { xml_reg_exec_free(nexec); nexec = NULL; }
+                if (native) { xml_xsd10_reg_exec_free(nexec); nexec = NULL; }
                 else { xmlRegFreeExecCtxt(exec); exec = NULL; }
             }
             ret = 0;
@@ -471,8 +471,8 @@ static void automata_suite_run(const char *path, int native, Buf *out)
         {
             if (native)
             {
-                if (!nexec) nexec = xml_reg_exec_new(nregexp, NULL, NULL);
-                ret = xml_reg_exec_push_string(nexec, expr, NULL);
+                if (!nexec) nexec = xml_xsd10_reg_exec_new(nregexp, NULL, NULL);
+                ret = xml_xsd10_reg_exec_push_string(nexec, expr, NULL);
             }
             else
             {
@@ -487,9 +487,9 @@ static void automata_suite_run(const char *path, int native, Buf *out)
     if (regexp) xmlRegFreeRegexp(regexp);
     if (exec) xmlRegFreeExecCtxt(exec);
     if (am) xmlFreeAutomata(am);
-    if (nregexp) xml_regexp_free(nregexp);
-    if (nexec) xml_reg_exec_free(nexec);
-    if (nam) xml_automata_free(nam);
+    if (nregexp) xml_xsd10_regexp_free(nregexp);
+    if (nexec) xml_xsd10_reg_exec_free(nexec);
+    if (nam) xml_xsd10_automata_free(nam);
 }
 
 /* The output of automata_suite_run without the extra [..] lines, as runtest.c prints it. */
@@ -601,7 +601,7 @@ static void run_unicode(const char *libxml2)
                     buf_clear(&in);
                     add_cp(&in, cps[i]);
                     int a = xmlRegexpExec(p.lx, (const xmlChar*)buf_str(&in));
-                    int b = xml_regexp_exec(p.nx, buf_str(&in));
+                    int b = xml_xsd10_regexp_exec(p.nx, buf_str(&in));
                     checked++;
                     if (a != b)
                     {
@@ -964,7 +964,7 @@ static void log_values(Buf *log, int ret, int nbval, int nbneg, char **values, i
     buf_add(log, ")");
 }
 
-static void exec_values(xmlRegExecCtxtPtr lx, XmlRegExecCtxt *nx, int err, int maxval)
+static void exec_values(xmlRegExecCtxtPtr lx, XmlXsd10RegExecCtxt *nx, int err, int maxval)
 {
     xmlChar *lvalues[30];
     char *nvalues[30];
@@ -978,14 +978,14 @@ static void exec_values(xmlRegExecCtxtPtr lx, XmlRegExecCtxt *nx, int err, int m
     if (err)
     {
         lr = xmlRegExecErrInfo(lx, &lstring, &lnbval, &lnbneg, lvalues, &lterminal);
-        nr = xml_reg_exec_err_info(nx, &nstring, &nnbval, &nnbneg, nvalues, &nterminal);
+        nr = xml_xsd10_reg_exec_err_info(nx, &nstring, &nnbval, &nnbneg, nvalues, &nterminal);
         buf_add(&lx_log_, "<err %s>", lstring ? (const char*)lstring : "(null)");
         buf_add(&nx_log_, "<err %s>", nstring ? nstring : "(null)");
     }
     else
     {
         lr = xmlRegExecNextValues(lx, &lnbval, &lnbneg, lvalues, &lterminal);
-        nr = xml_reg_exec_next_values(nx, &nnbval, &nnbneg, nvalues, &nterminal);
+        nr = xml_xsd10_reg_exec_next_values(nx, &nnbval, &nnbneg, nvalues, &nterminal);
     }
     n_values_++;
     log_values(&lx_log_, lr, lnbval, lnbneg, (char**)lvalues, lterminal);
@@ -994,7 +994,7 @@ static void exec_values(xmlRegExecCtxtPtr lx, XmlRegExecCtxt *nx, int err, int m
 
 /* One exec run with random pushes. mode 0 compares both libraries, 1 runs only libxml2,
    2 only native, 3 none (just consumes the random numbers). */
-static void exec_run(xmlRegexpPtr lre, XmlRegexp *nre, int mode, int run, const char *wops)
+static void exec_run(xmlRegexpPtr lre, XmlXsd10Regexp *nre, int mode, int run, const char *wops)
 {
     int ul = mode == 0 || mode == 1, un = mode == 0 || mode == 2;
     buf_clear(&lx_log_);
@@ -1002,7 +1002,7 @@ static void exec_run(xmlRegexpPtr lre, XmlRegexp *nre, int mode, int run, const 
     int with_cb = rn(3) != 0;
     void *edata = (void*)(intptr_t)(1000 + run);
     xmlRegExecCtxtPtr lx = ul ? xmlRegNewExecCtxt(lre, with_cb ? lx_callback : NULL, edata) : NULL;
-    XmlRegExecCtxt *nx = un ? xml_reg_exec_new(nre, with_cb ? nx_callback : NULL, edata) : NULL;
+    XmlXsd10RegExecCtxt *nx = un ? xml_xsd10_reg_exec_new(nre, with_cb ? nx_callback : NULL, edata) : NULL;
     if (mode == 0 && (lx != NULL) != (nx != NULL)) report("exec new", wops, lx ? "ctxt" : "NULL", nx ? "ctxt" : "NULL");
     int npush = rn(9);
     for (int k = 0; k <= npush; k++)
@@ -1016,14 +1016,14 @@ static void exec_run(xmlRegexpPtr lre, XmlRegexp *nre, int mode, int run, const 
             const char *t2 = rn(3) ? "ns" : (rn(2) ? "other" : NULL);
             const char *t1 = rn(2) ? "a" : (rn(2) ? "x" : (rn(4) ? "c" : long_token_));
             if (lx) lr2 = xmlRegExecPushString2(lx, BAD_CAST t1, BAD_CAST t2, idata);
-            if (nx) nr2 = xml_reg_exec_push_string2(nx, t1, t2, idata);
+            if (nx) nr2 = xml_xsd10_reg_exec_push_string2(nx, t1, t2, idata);
             buf_add(&lx_log_, "[push2 %s %s %d]", t1, t2 ? t2 : "NULL", lr2);
             buf_add(&nx_log_, "[push2 %s %s %d]", t1, t2 ? t2 : "NULL", nr2);
         }
         else
         {
             if (lx) lr2 = xmlRegExecPushString(lx, BAD_CAST tok, idata);
-            if (nx) nr2 = xml_reg_exec_push_string(nx, tok, idata);
+            if (nx) nr2 = xml_xsd10_reg_exec_push_string(nx, tok, idata);
             buf_add(&lx_log_, "[push %s %d]", tok ? tok : "NULL", lr2);
             buf_add(&nx_log_, "[push %s %d]", tok ? tok : "NULL", nr2);
         }
@@ -1041,7 +1041,7 @@ static void exec_run(xmlRegexpPtr lre, XmlRegexp *nre, int mode, int run, const 
         {
             // Recover like xmlschemas.c does for some errors.
             if (lx) xmlRegExecClearErrors(lx);
-            if (nx) xml_reg_exec_clear_errors(nx);
+            if (nx) xml_xsd10_reg_exec_clear_errors(nx);
             buf_add(&lx_log_, "[clear]");
             buf_add(&nx_log_, "[clear]");
         }
@@ -1053,7 +1053,7 @@ static void exec_run(xmlRegexpPtr lre, XmlRegexp *nre, int mode, int run, const 
         if (strcmp(buf_str(&lx_log_), buf_str(&nx_log_))) report("automata exec", wops, buf_str(&lx_log_), buf_str(&nx_log_));
     }
     if (lx) xmlRegFreeExecCtxt(lx);
-    if (nx) xml_reg_exec_free(nx);
+    if (nx) xml_xsd10_reg_exec_free(nx);
 }
 
 static void child_crash(int sig)
@@ -1064,7 +1064,7 @@ static void child_crash(int sig)
 
 /* Run the exec runs of one side in a child process, returns 0 if ok, 1 if it crashed
    and 2 if it did not finish in time. */
-static int exec_runs_fail(xmlRegexpPtr lre, XmlRegexp *nre, int mode, const char *wops, int seconds)
+static int exec_runs_fail(xmlRegexpPtr lre, XmlXsd10Regexp *nre, int mode, const char *wops, int seconds)
 {
     fflush(stdout);
     pid_t pid = fork();
@@ -1098,21 +1098,21 @@ static void run_random_automata(int count, unsigned seed)
         snprintf(where, sizeof(where), "random automata %d (seed %u)", i, seed);
         n_automata_++;
         xmlAutomataPtr lam = xmlNewAutomata();
-        XmlAutomata *nam = xml_automata_new();
-        xml_automata_set_error_func(nam, nx_error, NULL);
+        XmlXsd10Automata *nam = xml_xsd10_automata_new();
+        xml_xsd10_automata_set_error_func(nam, nx_error, NULL);
         buf_clear(&lx_errors_);
         buf_clear(&nx_errors_);
         xmlAutomataStatePtr ls[64];
-        XmlAutomataState *ns[64];
+        XmlXsd10AutomataState *ns[64];
         int nstates = 1;
         ls[0] = xmlAutomataGetInitState(lam);
-        ns[0] = xml_automata_get_init_state(nam);
+        ns[0] = xml_xsd10_automata_get_init_state(nam);
         int lcounters[16], ncounters[16], ncount = 0;
         Buf ops = {0};
         if (rn(8) == 0)
         {
             xmlAutomataSetFlags(lam, 1);
-            xml_automata_set_flags(nam, XML_AUTOMATA_RNG);
+            xml_xsd10_automata_set_flags(nam, XML_AUTOMATA_RNG);
             buf_add(&ops, "rng ");
         }
         int nops = 1 + rn(14);
@@ -1123,61 +1123,61 @@ static void run_random_automata(int count, unsigned seed)
             int from = rn(nstates);
             int to = rn(nstates + 2); // >= nstates means NULL (new state)
             xmlAutomataStatePtr lto = to < nstates ? ls[to] : NULL;
-            XmlAutomataState *nto = to < nstates ? ns[to] : NULL;
+            XmlXsd10AutomataState *nto = to < nstates ? ns[to] : NULL;
             const char *tok = PICK(tokens_);
             const char *tok2 = PICK(tokens2_);
             int min = rn(4) - (rn(10) == 0), max = min + rn(4) - (rn(10) == 0);
             void *data = (void*)(intptr_t)(o + 1);
             xmlAutomataStatePtr lr = NULL;
-            XmlAutomataState *nr = NULL;
+            XmlXsd10AutomataState *nr = NULL;
             int made = 1;
             switch (kind)
             {
             case 0:
                 lr = xmlAutomataNewTransition(lam, ls[from], lto, BAD_CAST tok, data);
-                nr = xml_automata_new_transition(nam, ns[from], nto, tok, data);
+                nr = xml_xsd10_automata_new_transition(nam, ns[from], nto, tok, data);
                 buf_add(&ops, "t(%d,%d,%s) ", from, to, tok);
                 break;
             case 1:
                 lr = xmlAutomataNewEpsilon(lam, ls[from], lto);
-                nr = xml_automata_new_epsilon(nam, ns[from], nto);
+                nr = xml_xsd10_automata_new_epsilon(nam, ns[from], nto);
                 buf_add(&ops, "e(%d,%d) ", from, to);
                 break;
             case 2:
                 lr = xmlAutomataNewTransition2(lam, ls[from], lto, BAD_CAST tok, BAD_CAST tok2, data);
-                nr = xml_automata_new_transition2(nam, ns[from], nto, tok, tok2, data);
+                nr = xml_xsd10_automata_new_transition2(nam, ns[from], nto, tok, tok2, data);
                 buf_add(&ops, "t2(%d,%d,%s,%s) ", from, to, tok, tok2 ? tok2 : "NULL");
                 break;
             case 3:
                 lr = xmlAutomataNewNegTrans(lam, ls[from], lto, BAD_CAST tok, BAD_CAST tok2, data);
-                nr = xml_automata_new_neg_trans(nam, ns[from], nto, tok, tok2, data);
+                nr = xml_xsd10_automata_new_neg_trans(nam, ns[from], nto, tok, tok2, data);
                 buf_add(&ops, "neg(%d,%d,%s,%s) ", from, to, tok, tok2 ? tok2 : "NULL");
                 break;
             case 4:
                 lr = xmlAutomataNewCountTrans(lam, ls[from], lto, BAD_CAST tok, min, max, data);
-                nr = xml_automata_new_count_trans(nam, ns[from], nto, tok, min, max, data);
+                nr = xml_xsd10_automata_new_count_trans(nam, ns[from], nto, tok, min, max, data);
                 buf_add(&ops, "ct(%d,%d,%s,%d,%d) ", from, to, tok, min, max);
                 break;
             case 5:
                 lr = xmlAutomataNewCountTrans2(lam, ls[from], lto, BAD_CAST tok, BAD_CAST tok2, min, max, data);
-                nr = xml_automata_new_count_trans2(nam, ns[from], nto, tok, tok2, min, max, data);
+                nr = xml_xsd10_automata_new_count_trans2(nam, ns[from], nto, tok, tok2, min, max, data);
                 buf_add(&ops, "ct2(%d,%d,%s,%s,%d,%d) ", from, to, tok, tok2 ? tok2 : "NULL", min, max);
                 break;
             case 6:
                 lr = xmlAutomataNewOnceTrans(lam, ls[from], lto, BAD_CAST tok, min, max, data);
-                nr = xml_automata_new_once_trans(nam, ns[from], nto, tok, min, max, data);
+                nr = xml_xsd10_automata_new_once_trans(nam, ns[from], nto, tok, min, max, data);
                 buf_add(&ops, "once(%d,%d,%s,%d,%d) ", from, to, tok, min, max);
                 break;
             case 7:
                 lr = xmlAutomataNewOnceTrans2(lam, ls[from], lto, BAD_CAST tok, BAD_CAST tok2, min, max, data);
-                nr = xml_automata_new_once_trans2(nam, ns[from], nto, tok, tok2, min, max, data);
+                nr = xml_xsd10_automata_new_once_trans2(nam, ns[from], nto, tok, tok2, min, max, data);
                 buf_add(&ops, "once2(%d,%d,%s,%s,%d,%d) ", from, to, tok, tok2 ? tok2 : "NULL", min, max);
                 break;
             case 8:
             {
                 int lax = rn(2);
                 lr = xmlAutomataNewAllTrans(lam, ls[from], lto, lax);
-                nr = xml_automata_new_all_trans(nam, ns[from], nto, lax);
+                nr = xml_xsd10_automata_new_all_trans(nam, ns[from], nto, lax);
                 buf_add(&ops, "all(%d,%d,%d) ", from, to, lax);
                 break;
             }
@@ -1187,7 +1187,7 @@ static void run_random_automata(int count, unsigned seed)
                 if (ncount < 16)
                 {
                     lcounters[ncount] = xmlAutomataNewCounter(lam, min, max);
-                    ncounters[ncount] = xml_automata_new_counter(nam, min, max);
+                    ncounters[ncount] = xml_xsd10_automata_new_counter(nam, min, max);
                     if (lcounters[ncount] != ncounters[ncount]) report("automata new counter", where, "", "");
                     buf_add(&ops, "counter(%d,%d) ", min, max);
                     ncount++;
@@ -1202,20 +1202,20 @@ static void run_random_automata(int count, unsigned seed)
                 if (kind == 10)
                 {
                     lr = xmlAutomataNewCountedTrans(lam, ls[from], lto, lc);
-                    nr = xml_automata_new_counted_trans(nam, ns[from], nto, nc);
+                    nr = xml_xsd10_automata_new_counted_trans(nam, ns[from], nto, nc);
                     buf_add(&ops, "counted(%d,%d,%d) ", from, to, c);
                 }
                 else
                 {
                     lr = xmlAutomataNewCounterTrans(lam, ls[from], lto, lc);
-                    nr = xml_automata_new_counter_trans(nam, ns[from], nto, nc);
+                    nr = xml_xsd10_automata_new_counter_trans(nam, ns[from], nto, nc);
                     buf_add(&ops, "countert(%d,%d,%d) ", from, to, c);
                 }
                 break;
             }
             case 12:
                 lr = xmlAutomataNewState(lam);
-                nr = xml_automata_new_state(nam);
+                nr = xml_xsd10_automata_new_state(nam);
                 buf_add(&ops, "state ");
                 to = nstates;
                 break;
@@ -1224,7 +1224,7 @@ static void run_random_automata(int count, unsigned seed)
                 made = 0;
                 int s = rn(nstates);
                 int a = xmlAutomataSetFinalState(lam, ls[s]);
-                int b = xml_automata_set_final_state(nam, ns[s]);
+                int b = xml_xsd10_automata_set_final_state(nam, ns[s]);
                 if (a != b) report("automata set final", where, "", "");
                 buf_add(&ops, "final(%d) ", s);
                 break;
@@ -1249,7 +1249,7 @@ static void run_random_automata(int count, unsigned seed)
         {
             int s = rn(nstates);
             xmlAutomataSetFinalState(lam, ls[s]);
-            xml_automata_set_final_state(nam, ns[s]);
+            xml_xsd10_automata_set_final_state(nam, ns[s]);
             buf_add(&ops, "final(%d) ", s);
         }
         char wops[2400];
@@ -1257,7 +1257,7 @@ static void run_random_automata(int count, unsigned seed)
         if (rn(4) == 0)
         {
             int a = xmlAutomataIsDeterminist(lam);
-            int b = xml_automata_is_determinist(nam);
+            int b = xml_xsd10_automata_is_determinist(nam);
             if (a != b)
             {
                 char sa[16], sb[16];
@@ -1267,9 +1267,9 @@ static void run_random_automata(int count, unsigned seed)
             }
         }
         xmlRegexpPtr lre = xmlAutomataCompile(lam);
-        XmlRegexp *nre = xml_automata_compile(nam);
+        XmlXsd10Regexp *nre = xml_xsd10_automata_compile(nam);
         xmlFreeAutomata(lam);
-        xml_automata_free(nam);
+        xml_xsd10_automata_free(nam);
         if (strcmp(buf_str(&lx_errors_), buf_str(&nx_errors_))) report("automata errors", wops, buf_str(&lx_errors_), buf_str(&nx_errors_));
         if ((lre != NULL) != (nre != NULL))
         {
@@ -1314,7 +1314,7 @@ static void run_random_automata(int count, unsigned seed)
             }
         }
         if (lre) xmlRegFreeRegexp(lre);
-        if (nre) xml_regexp_free(nre);
+        if (nre) xml_xsd10_regexp_free(nre);
         free(ops.s);
     }
 }
@@ -1333,7 +1333,7 @@ int main(int argc, char **argv)
     }
     if (i >= argc)
     {
-        fprintf(stderr, "Usage: xml_regexp_diff [-v] [-n count:seed] [-a count:seed] libxml2_dir\n");
+        fprintf(stderr, "Usage: xml_xsd10_regexp_diff [-v] [-n count:seed] [-a count:seed] libxml2_dir\n");
         return 2;
     }
     if (verbose_) max_shown_ = 1000000;
@@ -1347,7 +1347,7 @@ int main(int argc, char **argv)
     run_random_automata(acount, aseed);
 
     xmlSetStructuredErrorFunc(NULL, NULL);
-    printf("xml_regexp_diff: suite files %ld (lines %ld, %ld differences), regexps compiled %ld, not compiled %ld, "
+    printf("xml_xsd10_regexp_diff: suite files %ld (lines %ld, %ld differences), regexps compiled %ld, not compiled %ld, "
            "compile error lists %ld, unicode code point checks %ld, matches %ld, determinism %ld, automata %ld (compiled %ld), pushes %ld, "
            "exec runs with callbacks %ld, values/errinfo %ld, automata where libxml2 crashes %ld or hangs %ld (native ok), differences %ld\n",
            n_files_, n_suite_lines_, suite_diff, n_compiled_, n_compile_fail_, n_errors_, n_unicode_, n_matches_, n_determ_,

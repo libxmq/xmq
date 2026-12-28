@@ -29,8 +29,6 @@ package org.libxmq.imp.xml.xsd10;
 
 import java.util.Objects;
 
-import org.libxmq.imp.xml.XmlAutomataState;
-import org.libxmq.imp.xml.XmlRegexp;
 import org.libxmq.imp.xml.XmlNode;
 
 import static org.libxmq.imp.xml.XmlDomApi.*;
@@ -55,9 +53,9 @@ public final class Xsd10Build
 
     // xml_xsd10_build_content_model_for_subst_group
     /** Port of xmlSchemaBuildContentModelForSubstGroup. @return 1 if nillable, 0 otherwise */
-    static int buildContentModelForSubstGroup(Xsd10ParserCtxt pctxt, Xsd10Particle particle, int counter, XmlAutomataState end)
+    static int buildContentModelForSubstGroup(Xsd10ParserCtxt pctxt, Xsd10Particle particle, int counter, Xsd10AutomataState end)
     {
-        XmlAutomataState start, tmp;
+        Xsd10AutomataState start, tmp;
         Xsd10Element elem_decl, member;
         Xsd10SubstGroup subst_group;
         int i;
@@ -70,7 +68,7 @@ public final class Xsd10Build
         start = pctxt.state;
         if (end == null)
         {
-            end = XmlRegexp.automataNewState(pctxt.am);
+            end = Xsd10Regexp.automataNewState(pctxt.am);
         }
         subst_group = substGroupGet(pctxt, elem_decl);
         if (subst_group == null)
@@ -90,8 +88,8 @@ public final class Xsd10Build
             * information item shall be validated against an abstract element
             * declaration.
             */
-            tmp = XmlRegexp.automataNewCountedTrans(pctxt.am, start, null, counter);
-            XmlRegexp.automataNewTransition2(pctxt.am, tmp, end,
+            tmp = Xsd10Regexp.automataNewCountedTrans(pctxt.am, start, null, counter);
+            Xsd10Regexp.automataNewTransition2(pctxt.am, tmp, end,
                 elem_decl.name, elem_decl.target_namespace, elem_decl);
             /*
             * Add subst. group members.
@@ -99,7 +97,7 @@ public final class Xsd10Build
             for (i = 0; i < subst_group.members.nb_items; i++)
             {
                 member = (Xsd10Element) subst_group.members.items[i];
-                XmlRegexp.automataNewTransition2(pctxt.am, tmp, end,
+                Xsd10Regexp.automataNewTransition2(pctxt.am, tmp, end,
                     member.name, member.target_namespace, member);
             }
         }
@@ -108,8 +106,8 @@ public final class Xsd10Build
             /*
             * NOTE that we put the declaration in, even if it's abstract,
             */
-            XmlRegexp.automataNewEpsilon(pctxt.am,
-                XmlRegexp.automataNewTransition2(pctxt.am,
+            Xsd10Regexp.automataNewEpsilon(pctxt.am,
+                Xsd10Regexp.automataNewTransition2(pctxt.am,
                     start, null,
                     elem_decl.name, elem_decl.target_namespace, elem_decl), end);
             /*
@@ -122,23 +120,23 @@ public final class Xsd10Build
                 * NOTE: This fixes bug #341150. xmlAutomataNewOnceTrans2()
                 *  was incorrectly used instead of xmlAutomataNewTransition2()
                 */
-                tmp = XmlRegexp.automataNewTransition2(pctxt.am, start, null,
+                tmp = Xsd10Regexp.automataNewTransition2(pctxt.am, start, null,
                     member.name, member.target_namespace, member);
-                XmlRegexp.automataNewEpsilon(pctxt.am, tmp, end);
+                Xsd10Regexp.automataNewEpsilon(pctxt.am, tmp, end);
             }
         }
         else
         {
-            XmlAutomataState hop;
+            Xsd10AutomataState hop;
             int max_occurs = particle.max_occurs == XML_XSD10_UNBOUNDED ?
                 XML_XSD10_UNBOUNDED : particle.max_occurs - 1;
             int min_occurs = particle.min_occurs < 1 ? 0 : particle.min_occurs - 1;
 
-            counter = XmlRegexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
-            hop = XmlRegexp.automataNewState(pctxt.am);
+            counter = Xsd10Regexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
+            hop = Xsd10Regexp.automataNewState(pctxt.am);
 
-            XmlRegexp.automataNewEpsilon(pctxt.am,
-                XmlRegexp.automataNewTransition2(pctxt.am,
+            Xsd10Regexp.automataNewEpsilon(pctxt.am,
+                Xsd10Regexp.automataNewTransition2(pctxt.am,
                     start, null,
                     elem_decl.name, elem_decl.target_namespace, elem_decl),
                 hop);
@@ -148,18 +146,18 @@ public final class Xsd10Build
             for (i = 0; i < subst_group.members.nb_items; i++)
             {
                 member = (Xsd10Element) subst_group.members.items[i];
-                XmlRegexp.automataNewEpsilon(pctxt.am,
-                    XmlRegexp.automataNewTransition2(pctxt.am,
+                Xsd10Regexp.automataNewEpsilon(pctxt.am,
+                    Xsd10Regexp.automataNewTransition2(pctxt.am,
                         start, null,
                         member.name, member.target_namespace, member),
                     hop);
             }
-            XmlRegexp.automataNewCountedTrans(pctxt.am, hop, start, counter);
-            XmlRegexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
+            Xsd10Regexp.automataNewCountedTrans(pctxt.am, hop, start, counter);
+            Xsd10Regexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
         }
         if (particle.min_occurs == 0)
         {
-            XmlRegexp.automataNewEpsilon(pctxt.am, start, end);
+            Xsd10Regexp.automataNewEpsilon(pctxt.am, start, end);
             ret = 1;
         }
         pctxt.state = end;
@@ -183,7 +181,7 @@ public final class Xsd10Build
         else
         {
             Xsd10Element elem_decl;
-            XmlAutomataState start;
+            Xsd10AutomataState start;
 
             elem_decl = (Xsd10Element) particle.children;
 
@@ -194,7 +192,7 @@ public final class Xsd10Build
             if (particle.max_occurs == 1)
             {
                 start = ctxt.state;
-                ctxt.state = XmlRegexp.automataNewTransition2(ctxt.am, start, null,
+                ctxt.state = Xsd10Regexp.automataNewTransition2(ctxt.am, start, null,
                     elem_decl.name, elem_decl.target_namespace, elem_decl);
             }
             else if ((particle.max_occurs >= XML_XSD10_UNBOUNDED) &&
@@ -202,9 +200,9 @@ public final class Xsd10Build
             {
                 /* Special case. */
                 start = ctxt.state;
-                ctxt.state = XmlRegexp.automataNewTransition2(ctxt.am, start, null,
+                ctxt.state = Xsd10Regexp.automataNewTransition2(ctxt.am, start, null,
                     elem_decl.name, elem_decl.target_namespace, elem_decl);
-                ctxt.state = XmlRegexp.automataNewTransition2(ctxt.am, ctxt.state, ctxt.state,
+                ctxt.state = Xsd10Regexp.automataNewTransition2(ctxt.am, ctxt.state, ctxt.state,
                     elem_decl.name, elem_decl.target_namespace, elem_decl);
             }
             else
@@ -215,17 +213,17 @@ public final class Xsd10Build
                 int min_occurs = particle.min_occurs < 1 ?
                     0 : particle.min_occurs - 1;
 
-                start = XmlRegexp.automataNewEpsilon(ctxt.am, ctxt.state, null);
-                counter = XmlRegexp.automataNewCounter(ctxt.am, min_occurs, max_occurs);
-                ctxt.state = XmlRegexp.automataNewTransition2(ctxt.am, start, null,
+                start = Xsd10Regexp.automataNewEpsilon(ctxt.am, ctxt.state, null);
+                counter = Xsd10Regexp.automataNewCounter(ctxt.am, min_occurs, max_occurs);
+                ctxt.state = Xsd10Regexp.automataNewTransition2(ctxt.am, start, null,
                     elem_decl.name, elem_decl.target_namespace, elem_decl);
-                XmlRegexp.automataNewCountedTrans(ctxt.am, ctxt.state, start, counter);
-                ctxt.state = XmlRegexp.automataNewCounterTrans(ctxt.am, ctxt.state,
+                Xsd10Regexp.automataNewCountedTrans(ctxt.am, ctxt.state, start, counter);
+                ctxt.state = Xsd10Regexp.automataNewCounterTrans(ctxt.am, ctxt.state,
                     null, counter);
             }
             if (particle.min_occurs == 0)
             {
-                XmlRegexp.automataNewEpsilon(ctxt.am, start, ctxt.state);
+                Xsd10Regexp.automataNewEpsilon(ctxt.am, start, ctxt.state);
                 ret = 1;
             }
         }
@@ -262,14 +260,14 @@ public final class Xsd10Build
         {
         case XML_XSD10_SCHEMA_TYPE_ANY:
         {
-            XmlAutomataState start, end;
+            Xsd10AutomataState start, end;
             Xsd10Wildcard wild;
             Xsd10WildcardNs ns;
 
             wild = (Xsd10Wildcard) particle.children;
 
             start = pctxt.state;
-            end = XmlRegexp.automataNewState(pctxt.am);
+            end = Xsd10Regexp.automataNewState(pctxt.am);
 
             if (particle.max_occurs == 1)
             {
@@ -281,16 +279,16 @@ public final class Xsd10Build
                     * 1. the {"*", "*"} for elements in a namespace.
                     */
                     pctxt.state =
-                        XmlRegexp.automataNewTransition2(pctxt.am,
+                        Xsd10Regexp.automataNewTransition2(pctxt.am,
                             start, null, "*", "*", wild);
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
                     /*
                     * 2. the {"*"} for elements in no namespace.
                     */
                     pctxt.state =
-                        XmlRegexp.automataNewTransition2(pctxt.am,
+                        Xsd10Regexp.automataNewTransition2(pctxt.am,
                             start, null, "*", null, wild);
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
 
                 }
                 else if (wild.ns_set != null)
@@ -299,16 +297,16 @@ public final class Xsd10Build
                     do
                     {
                         pctxt.state = start;
-                        pctxt.state = XmlRegexp.automataNewTransition2(pctxt.am,
+                        pctxt.state = Xsd10Regexp.automataNewTransition2(pctxt.am,
                             pctxt.state, null, "*", ns.value, wild);
-                        XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
+                        Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
                         ns = ns.next;
                     } while (ns != null);
 
                 }
                 else if (wild.neg_ns_set != null)
                 {
-                    pctxt.state = XmlRegexp.automataNewNegTrans(pctxt.am,
+                    pctxt.state = Xsd10Regexp.automataNewNegTrans(pctxt.am,
                         start, end, "*", wild.neg_ns_set.value,
                         wild);
                 }
@@ -316,25 +314,25 @@ public final class Xsd10Build
             else
             {
                 int counter;
-                XmlAutomataState hop;
+                Xsd10AutomataState hop;
                 int max_occurs =
                     particle.max_occurs == XML_XSD10_UNBOUNDED ? XML_XSD10_UNBOUNDED :
                     particle.max_occurs - 1;
                 int min_occurs =
                     particle.min_occurs < 1 ? 0 : particle.min_occurs - 1;
 
-                counter = XmlRegexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
-                hop = XmlRegexp.automataNewState(pctxt.am);
+                counter = Xsd10Regexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
+                hop = Xsd10Regexp.automataNewState(pctxt.am);
                 if (wild.any == 1)
                 {
                     pctxt.state =
-                        XmlRegexp.automataNewTransition2(pctxt.am,
+                        Xsd10Regexp.automataNewTransition2(pctxt.am,
                             start, null, "*", "*", wild);
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
                     pctxt.state =
-                        XmlRegexp.automataNewTransition2(pctxt.am,
+                        Xsd10Regexp.automataNewTransition2(pctxt.am,
                             start, null, "*", null, wild);
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
                 }
                 else if (wild.ns_set != null)
                 {
@@ -342,25 +340,25 @@ public final class Xsd10Build
                     do
                     {
                         pctxt.state =
-                            XmlRegexp.automataNewTransition2(pctxt.am,
+                            Xsd10Regexp.automataNewTransition2(pctxt.am,
                                 start, null, "*", ns.value, wild);
-                        XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
+                        Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
                         ns = ns.next;
                     } while (ns != null);
 
                 }
                 else if (wild.neg_ns_set != null)
                 {
-                    pctxt.state = XmlRegexp.automataNewNegTrans(pctxt.am,
+                    pctxt.state = Xsd10Regexp.automataNewNegTrans(pctxt.am,
                         start, hop, "*", wild.neg_ns_set.value,
                         wild);
                 }
-                XmlRegexp.automataNewCountedTrans(pctxt.am, hop, start, counter);
-                XmlRegexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
+                Xsd10Regexp.automataNewCountedTrans(pctxt.am, hop, start, counter);
+                Xsd10Regexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
             }
             if (particle.min_occurs == 0)
             {
-                XmlRegexp.automataNewEpsilon(pctxt.am, start, end);
+                Xsd10Regexp.automataNewEpsilon(pctxt.am, start, end);
                 ret = 1;
             }
             pctxt.state = end;
@@ -391,20 +389,20 @@ public final class Xsd10Build
             }
             else
             {
-                XmlAutomataState oldstate = pctxt.state;
+                Xsd10AutomataState oldstate = pctxt.state;
 
                 if (particle.max_occurs >= XML_XSD10_UNBOUNDED)
                 {
                     if (particle.min_occurs > 1)
                     {
-                        XmlAutomataState tmp;
+                        Xsd10AutomataState tmp;
                         int counter;
 
-                        pctxt.state = XmlRegexp.automataNewEpsilon(pctxt.am,
+                        pctxt.state = Xsd10Regexp.automataNewEpsilon(pctxt.am,
                             oldstate, null);
                         oldstate = pctxt.state;
 
-                        counter = XmlRegexp.automataNewCounter(pctxt.am,
+                        counter = Xsd10Regexp.automataNewCounter(pctxt.am,
                             particle.min_occurs - 1, XML_XSD10_UNBOUNDED);
 
                         sub = (Xsd10TreeItem) ((Xsd10TreeItem) particle.children).children;
@@ -415,21 +413,21 @@ public final class Xsd10Build
                             sub = sub.next;
                         }
                         tmp = pctxt.state;
-                        XmlRegexp.automataNewCountedTrans(pctxt.am, tmp,
+                        Xsd10Regexp.automataNewCountedTrans(pctxt.am, tmp,
                             oldstate, counter);
                         pctxt.state =
-                            XmlRegexp.automataNewCounterTrans(pctxt.am, tmp,
+                            Xsd10Regexp.automataNewCounterTrans(pctxt.am, tmp,
                                 null, counter);
                         if (ret == 1)
                         {
-                            XmlRegexp.automataNewEpsilon(pctxt.am,
+                            Xsd10Regexp.automataNewEpsilon(pctxt.am,
                                 oldstate, pctxt.state);
                         }
 
                     }
                     else
                     {
-                        pctxt.state = XmlRegexp.automataNewEpsilon(pctxt.am,
+                        pctxt.state = Xsd10Regexp.automataNewEpsilon(pctxt.am,
                             oldstate, null);
                         oldstate = pctxt.state;
 
@@ -440,18 +438,18 @@ public final class Xsd10Build
                             if (tmp2 != 1) ret = 0;
                             sub = sub.next;
                         }
-                        XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state,
+                        Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state,
                             oldstate);
                         /*
                          * epsilon needed to block previous trans from
                          * being allowed to enter back from another
                          * construct
                          */
-                        pctxt.state = XmlRegexp.automataNewEpsilon(pctxt.am,
+                        pctxt.state = Xsd10Regexp.automataNewEpsilon(pctxt.am,
                             pctxt.state, null);
                         if (particle.min_occurs == 0)
                         {
-                            XmlRegexp.automataNewEpsilon(pctxt.am,
+                            Xsd10Regexp.automataNewEpsilon(pctxt.am,
                                 oldstate, pctxt.state);
                             ret = 1;
                         }
@@ -460,14 +458,14 @@ public final class Xsd10Build
                 else if ((particle.max_occurs > 1)
                          || (particle.min_occurs > 1))
                 {
-                    XmlAutomataState tmp;
+                    Xsd10AutomataState tmp;
                     int counter;
 
-                    pctxt.state = XmlRegexp.automataNewEpsilon(pctxt.am,
+                    pctxt.state = Xsd10Regexp.automataNewEpsilon(pctxt.am,
                         oldstate, null);
                     oldstate = pctxt.state;
 
-                    counter = XmlRegexp.automataNewCounter(pctxt.am,
+                    counter = Xsd10Regexp.automataNewCounter(pctxt.am,
                         particle.min_occurs - 1,
                         particle.max_occurs - 1);
 
@@ -479,14 +477,14 @@ public final class Xsd10Build
                         sub = sub.next;
                     }
                     tmp = pctxt.state;
-                    XmlRegexp.automataNewCountedTrans(pctxt.am,
+                    Xsd10Regexp.automataNewCountedTrans(pctxt.am,
                         tmp, oldstate, counter);
                     pctxt.state =
-                        XmlRegexp.automataNewCounterTrans(pctxt.am, tmp, null,
+                        Xsd10Regexp.automataNewCounterTrans(pctxt.am, tmp, null,
                             counter);
                     if ((particle.min_occurs == 0) || (ret == 1))
                     {
-                        XmlRegexp.automataNewEpsilon(pctxt.am,
+                        Xsd10Regexp.automataNewEpsilon(pctxt.am,
                             oldstate, pctxt.state);
                         ret = 1;
                     }
@@ -506,12 +504,12 @@ public final class Xsd10Build
                      * being allowed to enter back from another
                      * construct
                      */
-                    pctxt.state = XmlRegexp.automataNewEpsilon(pctxt.am,
+                    pctxt.state = Xsd10Regexp.automataNewEpsilon(pctxt.am,
                         pctxt.state, null);
 
                     if (particle.min_occurs == 0)
                     {
-                        XmlRegexp.automataNewEpsilon(pctxt.am, oldstate,
+                        Xsd10Regexp.automataNewEpsilon(pctxt.am, oldstate,
                             pctxt.state);
                         ret = 1;
                     }
@@ -522,11 +520,11 @@ public final class Xsd10Build
         case XML_XSD10_SCHEMA_TYPE_CHOICE:
         {
             Xsd10TreeItem sub;
-            XmlAutomataState start, end;
+            Xsd10AutomataState start, end;
 
             ret = 0;
             start = pctxt.state;
-            end = XmlRegexp.automataNewState(pctxt.am);
+            end = Xsd10Regexp.automataNewState(pctxt.am);
 
             /*
              * iterate over the subtypes and remerge the end with an
@@ -540,14 +538,14 @@ public final class Xsd10Build
                     pctxt.state = start;
                     tmp2 = buildAContentModel(pctxt, (Xsd10Particle) sub);
                     if (tmp2 == 1) ret = 1;
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, end);
                     sub = sub.next;
                 }
             }
             else
             {
                 int counter;
-                XmlAutomataState hop, base;
+                Xsd10AutomataState hop, base;
                 int max_occurs = particle.max_occurs == XML_XSD10_UNBOUNDED ?
                     XML_XSD10_UNBOUNDED : particle.max_occurs - 1;
                 int min_occurs =
@@ -558,9 +556,9 @@ public final class Xsd10Build
                  * which went through the choice.
                  */
                 counter =
-                    XmlRegexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
-                hop = XmlRegexp.automataNewState(pctxt.am);
-                base = XmlRegexp.automataNewState(pctxt.am);
+                    Xsd10Regexp.automataNewCounter(pctxt.am, min_occurs, max_occurs);
+                hop = Xsd10Regexp.automataNewState(pctxt.am);
+                base = Xsd10Regexp.automataNewState(pctxt.am);
 
                 sub = (Xsd10TreeItem) ((Xsd10TreeItem) particle.children).children;
                 while (sub != null)
@@ -568,20 +566,20 @@ public final class Xsd10Build
                     pctxt.state = base;
                     tmp2 = buildAContentModel(pctxt, (Xsd10Particle) sub);
                     if (tmp2 == 1) ret = 1;
-                    XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, hop);
                     sub = sub.next;
                 }
-                XmlRegexp.automataNewEpsilon(pctxt.am, start, base);
-                XmlRegexp.automataNewCountedTrans(pctxt.am, hop, base, counter);
-                XmlRegexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
+                Xsd10Regexp.automataNewEpsilon(pctxt.am, start, base);
+                Xsd10Regexp.automataNewCountedTrans(pctxt.am, hop, base, counter);
+                Xsd10Regexp.automataNewCounterTrans(pctxt.am, hop, end, counter);
                 if (ret == 1)
                 {
-                    XmlRegexp.automataNewEpsilon(pctxt.am, base, end);
+                    Xsd10Regexp.automataNewEpsilon(pctxt.am, base, end);
                 }
             }
             if (particle.min_occurs == 0)
             {
-                XmlRegexp.automataNewEpsilon(pctxt.am, start, end);
+                Xsd10Regexp.automataNewEpsilon(pctxt.am, start, end);
                 ret = 1;
             }
             pctxt.state = end;
@@ -589,7 +587,7 @@ public final class Xsd10Build
         }
         case XML_XSD10_SCHEMA_TYPE_ALL:
         {
-            XmlAutomataState start, tmp;
+            Xsd10AutomataState start, tmp;
             Xsd10Particle sub;
             Xsd10Element elem_decl;
 
@@ -604,8 +602,8 @@ public final class Xsd10Build
             ret = 0;
 
             start = pctxt.state;
-            tmp = XmlRegexp.automataNewState(pctxt.am);
-            XmlRegexp.automataNewEpsilon(pctxt.am, pctxt.state, tmp);
+            tmp = Xsd10Regexp.automataNewState(pctxt.am);
+            Xsd10Regexp.automataNewEpsilon(pctxt.am, pctxt.state, tmp);
             pctxt.state = tmp;
             while (sub != null)
             {
@@ -633,7 +631,7 @@ public final class Xsd10Build
                      * the same counter for all the element transitions
                      * derived from the group
                      */
-                    counter = XmlRegexp.automataNewCounter(pctxt.am,
+                    counter = Xsd10Regexp.automataNewCounter(pctxt.am,
                         sub.min_occurs, sub.max_occurs);
                     buildContentModelForSubstGroup(pctxt,
                         sub, counter, pctxt.state);
@@ -643,7 +641,7 @@ public final class Xsd10Build
                     if ((sub.min_occurs == 1) &&
                         (sub.max_occurs == 1))
                     {
-                        XmlRegexp.automataNewOnceTrans2(pctxt.am, pctxt.state,
+                        Xsd10Regexp.automataNewOnceTrans2(pctxt.am, pctxt.state,
                             pctxt.state,
                             elem_decl.name,
                             elem_decl.target_namespace,
@@ -653,7 +651,7 @@ public final class Xsd10Build
                              (sub.max_occurs == 1))
                     {
 
-                        XmlRegexp.automataNewCountTrans2(pctxt.am, pctxt.state,
+                        Xsd10Regexp.automataNewCountTrans2(pctxt.am, pctxt.state,
                             pctxt.state,
                             elem_decl.name,
                             elem_decl.target_namespace,
@@ -665,10 +663,10 @@ public final class Xsd10Build
                 sub = (Xsd10Particle) sub.next;
             }
             pctxt.state =
-                XmlRegexp.automataNewAllTrans(pctxt.am, pctxt.state, null, 0);
+                Xsd10Regexp.automataNewAllTrans(pctxt.am, pctxt.state, null, 0);
             if (particle.min_occurs == 0)
             {
-                XmlRegexp.automataNewEpsilon(pctxt.am, start, pctxt.state);
+                Xsd10Regexp.automataNewEpsilon(pctxt.am, start, pctxt.state);
                 ret = 1;
             }
             break;
@@ -708,19 +706,19 @@ public final class Xsd10Build
         }
 
         ctxt.am = null;
-        ctxt.am = XmlRegexp.automataNew();
+        ctxt.am = Xsd10Regexp.automataNew();
         if (ctxt.am == null)
         {
             pErrMemory(ctxt);
             return;
         }
-        ctxt.state = XmlRegexp.automataGetInitState(ctxt.am);
+        ctxt.state = Xsd10Regexp.automataGetInitState(ctxt.am);
         /*
         * Build the automaton.
         */
         buildAContentModel(ctxt, (type.subtypes instanceof Xsd10Particle) ? (Xsd10Particle) type.subtypes : null);
-        XmlRegexp.automataSetFinalState(ctxt.am, ctxt.state);
-        type.cont_model = XmlRegexp.automataCompile(ctxt.am);
+        Xsd10Regexp.automataSetFinalState(ctxt.am, ctxt.state);
+        type.cont_model = Xsd10Regexp.automataCompile(ctxt.am);
         if (type.cont_model == null)
         {
             pCustomErr(ctxt,
@@ -728,7 +726,7 @@ public final class Xsd10Build
                 type, type.node,
                 "Failed to compile the content model", null);
         }
-        else if (XmlRegexp.regexpIsDeterminist((XmlRegexp) type.cont_model) != 1)
+        else if (Xsd10Regexp.regexpIsDeterminist((Xsd10Regexp) type.cont_model) != 1)
         {
             pCustomErr(ctxt,
                 XML_XSD10_SCHEMAP_NOT_DETERMINISTIC,
@@ -737,7 +735,7 @@ public final class Xsd10Build
                 "The content model is not determinist", null);
         }
         ctxt.state = null;
-        XmlRegexp.automataFree(ctxt.am);
+        Xsd10Regexp.automataFree(ctxt.am);
         ctxt.am = null;
     }
 
@@ -5986,7 +5984,7 @@ public final class Xsd10Build
             break;
         }
         case XML_XSD10_SCHEMA_FACET_PATTERN:
-            facet.regexp = XmlRegexp.regexpCompile(facet.value);
+            facet.regexp = Xsd10Regexp.regexpCompile(facet.value);
             if (facet.regexp == null)
             {
                 ret = XML_XSD10_SCHEMAP_REGEXP_INVALID;

@@ -35,7 +35,7 @@ THE SOFTWARE.
 #include"xml_xsd10_parse.h"
 #include"xml_dom.h"
 #include"xml_parser.h"
-#include"xml_regexp.h"
+#include"xml_xsd10_regexp.h"
 #include"xml_pattern.h"
 #include"xml_uri.h"
 #include"xml_xsd10_types.h"

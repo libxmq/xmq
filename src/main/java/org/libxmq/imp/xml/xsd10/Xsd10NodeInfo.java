@@ -27,7 +27,6 @@ THE SOFTWARE.
 package org.libxmq.imp.xml.xsd10;
 
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlRegExecCtxt;
 
 /** Holds information of an element node (libxml2 xmlSchemaNodeInfo). (C {@code XmlXsd10NodeInfo}). */
 public class Xsd10NodeInfo
@@ -67,8 +66,8 @@ public class Xsd10NodeInfo
     Xsd10PSVIIDCBinding idc_table;
     /** C {@code XmlXsd10IDCMatcher * idc_matchers}. */
     Xsd10IDCMatcher idc_matchers;
-    /** C {@code XmlRegExecCtxt * regex_ctxt}. */
-    XmlRegExecCtxt regex_ctxt;
+    /** C {@code Xsd10RegExecCtxt * regex_ctxt}. */
+    Xsd10RegExecCtxt regex_ctxt;
     /** Namespace bindings on this element */
     String[] ns_bindings;
     /** C {@code int nb_ns_bindings}. */

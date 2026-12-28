@@ -2,7 +2,7 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Compare the regular expressions of XPath 3.1 (xml_xpath31_regex) in their XSD mode with
-# the XSD regular expressions of xml_regexp (the libxml2 automaton used by the XSD
+# the XSD regular expressions of xml_xsd10_regexp (the libxml2 automaton used by the XSD
 # validation) on the libxml2 suite and a generated corpus, see
 # tests/regex/xsd_regex_compare.c. Every case is classified in OUTPUT_DIR/results.txt;
 # the expressions where the two differ on purpose are listed, with the reason, in
