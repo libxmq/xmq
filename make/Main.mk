@@ -221,12 +221,15 @@ release debug asan fuzz:
 	rm -f $(OUTPUT_ROOT)/$(TYPE)/*
 	rm -f $(OUTPUT_ROOT)/$(TYPE)/generated_filetypes.h
 else
-# Build!
+# Build! The empty command @: stops make from printing that there is nothing to be done.
 release debug asan fuzz: $(BINARIES) $(EXTRA_LIBS)
+	@:
 # Only the command line or only the library (make xmq, make libxmq), the name contains
 # release so TYPE is release.
 release_xmq: $(OUTPUT_ROOT)/$(TYPE)/xmq$(SUFFIX) $(EXTRA_LIBS)
+	@:
 release_libxmq: $(OUTPUT_ROOT)/$(TYPE)/libxmq.a $(OUTPUT_ROOT)/$(TYPE)/libxmq.so
+	@:
 #ifeq ($(PLATFORM),winapi)
 #	cp $(OUTPUT_ROOT)/$(TYPE)/xmq $(OUTPUT_ROOT)/$(TYPE)/xmq.exe
 #	cp $(OUTPUT_ROOT)/$(TYPE)/testinternals $(OUTPUT_ROOT)/$(TYPE)/testinternals.exe

@@ -319,8 +319,8 @@ TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
 ifeq ($(XMQ_TEST_COPY),)
 #i:build The release xmq, libxmq.a and libxmq.so for every configured host.
 release:
-	@if [ -n "$(VERBOSE)" ]; then echo "Building release for $(words $(BUILDDIRS)) host\(s\)."; fi
-	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
+	@if [ -n "$(VERBOSE)" ]; then echo "Building release for $(words $(BUILDDIRS)) host(s)."; fi
+	@for x in $(BUILDDIRS); do $(if $(VERBOSE),echo; echo Building $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x release ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 else
 release debug asan: ;
@@ -329,24 +329,24 @@ endif
 # Only the C command line xmq, or only the C library libxmq.a and libxmq.so, of the release.
 #i:build Only the release command line xmq.
 xmq:
-	@for x in $(BUILDDIRS); do echo; echo Bulding xmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_xmq ; done
+	@for x in $(BUILDDIRS); do $(if $(VERBOSE),echo; echo Building xmq $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x release_xmq ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 
 #i:build Only the release library libxmq.a and libxmq.so.
 libxmq:
-	@for x in $(BUILDDIRS); do echo; echo Bulding libxmq $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release_libxmq ; done
+	@for x in $(BUILDDIRS); do $(if $(VERBOSE),echo; echo Building libxmq $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x release_libxmq ; done
 
 ifeq ($(XMQ_TEST_COPY),)
 #i:build The debug build.
 debug:
-	@echo Building debug for $(words $(DEBUGDIRS)) host\(s\).
-	@for x in $(DEBUGDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug ; done
+	@if [ -n "$(VERBOSE)" ]; then echo "Building debug for $(words $(DEBUGDIRS)) host(s)."; fi
+	@for x in $(DEBUGDIRS); do $(if $(VERBOSE),echo; echo Building $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x debug ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 
 #i:build The build with AddressSanitizer.
 asan:
-	@echo Building asan for $(words $(DEBUGDIRS)) host\(s\).
-	@for x in $(DEBUGDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x asan ; done
+	@if [ -n "$(VERBOSE)" ]; then echo "Building asan for $(words $(DEBUGDIRS)) host(s)."; fi
+	@for x in $(DEBUGDIRS); do $(if $(VERBOSE),echo; echo Building $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x asan ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 endif
 
@@ -487,7 +487,7 @@ run_fuzz_yaml_until_crash:
 
 lcov:
 	@echo Generating code coverage $(words $(BUILDDIRS)) host\(s\).
-	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug lcov ; done
+	@for x in $(BUILDDIRS); do $(if $(VERBOSE),echo; echo Building $$(basename $$x) ;) $(MAKE) --no-print-directory -C $$x debug lcov ; done
 
 # Bump major number
 release_major:
