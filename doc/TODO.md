@@ -729,16 +729,6 @@ python3 -c "print(\"'\" + ''.join(chr(0x4e00+i) for i in range(4000)) + \"'\", e
 time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
 ```
 
-## The generated Java parser does not compile when the grammar inserts a newline
-
-`IXMLGenerateJava` writes an inserted `#a` as `"\u000a"` (and `#d` as `"\u000d"`). Java decodes `\u000a` before it reads
-the string, so javac reports `unclosed string literal`. Write `\n` and `\r`. Then add a grammar with `+#a` to the tests.
-
-```sh
-printf "s = -'n', +#a." > nl.ixml
-xmqj :generate-parser --java nl.ixml --class=Nl > Nl.java && javac -cp build/classes Nl.java
-```
-
 ## xmqj: parse ixml only with the Earley parser
 
 `xmqj` analyzes the grammar as LL(*) and interprets it (`IXMLAnalyzer`), while `xmq` always uses its Earley engine. The

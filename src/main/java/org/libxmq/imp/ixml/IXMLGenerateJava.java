@@ -58,7 +58,8 @@ public final class IXMLGenerateJava
 
     // ------------------------------------------------------------ helpers
 
-    /** A Java string literal, non ascii and specials as unicode escapes. */
+    /** A Java string literal, non ascii and specials as unicode escapes. Java replaces these before it
+     *  reads the string, so a newline and a carriage return must be \n and \r. */
     static String jstring(String s)
     {
         StringBuilder b = new StringBuilder("\"");
@@ -66,6 +67,8 @@ public final class IXMLGenerateJava
         {
             char c = s.charAt(i);
             if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else if (c == '\r') b.append("\\r");
             else if (c >= 0x20 && c < 0x7f) b.append(c);
             else b.append(String.format("\\u%04x", (int)c));
         }
