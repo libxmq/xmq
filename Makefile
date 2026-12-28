@@ -192,7 +192,7 @@ Test:
   testj               Java TestInternals and the jar tests, with a java daemon that runs the xmqj
                       commands (xmqj --start-daemon). DAEMON=no starts java for each command.
   testjc              The same with build/xmqjc.
-  testcj              Compare the C xmq and Java xmqj byte for byte (~10 min). JOBS=n.
+  testcj              Compare the C xmq and Java xmqj byte for byte (~1 min with many cores). JOBS=n or -jn, default all cores.
   testdiff            Native xml parts against the real libxml2/libxslt (>10 min).
   test_xmq_grammar    The xmq examples through library/core/xmq.ixml.
   test_xmq_hilit      library/lang/xmq-hilit.ixml against the colors of :render-html.
@@ -731,8 +731,8 @@ testdiff:
 	@./tests/xml_diff/run.sh build/xml_diff
 
 # Compare the C and the Java command lines byte for byte (to-xml, also after expand-entities)
-# on all xml files of the repository and the libxml2 test suite. JOBS=n parallel jobs (default 8).
-#i:test/main The C xmq against the Java xmqj byte for byte (~10 min).
+# on all xml files of the repository and the libxml2 test suite. JOBS=n or make -jn parallel jobs (default all cores).
+#i:test/main The C xmq against the Java xmqj byte for byte (~1 min with many cores).
 testcj: build/xmqj release
 	@echo "Comparing the C and Java command lines"
 	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_cj.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj || exit 1 ; done

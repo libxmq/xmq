@@ -10,7 +10,7 @@
 # (tests/libxml2/test/schemas) and the tests/xsd_*.test cases.
 #
 # Usage: tests/test_cj.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
-# JOBS=n sets the number of parallel jobs (default 8).
+# JOBS=n sets the number of parallel jobs, otherwise it is the number of make -jN, otherwise all cores.
 #
 # The number of finished cases is shown while it runs, eg 123/4367, and how many of them differ.
 # On a terminal it is a status line, otherwise a line is printed for every tenth of the cases.
@@ -32,6 +32,17 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 X=$(cd "$(dirname "$X")" && pwd)/$(basename "$X")
 J=$(cd "$(dirname "$J")" && pwd)/$(basename "$J")
+
+# make -j40 testcj: make has only this command to run, but it passes on the -j40 in MAKEFLAGS.
+# There is no number for a plain -j, and in the old make of macos.
+if [ -z "$JOBS" ]
+then
+    for flag in $MAKEFLAGS
+    do
+        case "$flag" in -j[1-9]*) JOBS=${flag#-j} ;; esac
+    done
+fi
+if [ -z "$JOBS" ]; then JOBS=$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN 2> /dev/null || echo 4); fi
 
 # Files where C and Java deliberately or knowingly differ (file names, space separated).
 EXCLUDE=""
@@ -233,9 +244,9 @@ progress()
 }
 
 {
-    xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _ < "$CASES"
-    xargs -P "${JOBS:-8}" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
-    xargs -P "${JOBS:-8}" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
+    xargs -P "$JOBS" -L 1 bash -c 'one "$@"' _ < "$CASES"
+    xargs -P "$JOBS" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
+    xargs -P "$JOBS" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
 } | progress
 
 # The files written by xsl:document.
