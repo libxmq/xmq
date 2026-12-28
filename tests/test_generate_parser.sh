@@ -134,6 +134,25 @@ do
     compare "$OUTPUT/ext/$n.ixml" "$OUTPUT/ext/$n.inp"
 done
 
+# A deeply nested input stops with an error, it must not overflow the stack.
+printf "s = '(', s, ')' | 'x'." > "$OUTPUT/ext/nest.ixml"
+for depth in 3000 200000
+do
+    awk -v n=$depth 'BEGIN { for (i = 0; i < n; i++) printf "("; printf "x"; for (i = 0; i < n; i++) printf ")" }' > "$OUTPUT/ext/nest.inp"
+    "$XMQJ" :generate-parser --java "$OUTPUT/ext/nest.ixml" --class=P_nest > "$OUTPUT/java_parsers/P_nest.java" \
+        && javac -nowarn -d "$OUTPUT/java_parsers" -cp "$JAR" "$OUTPUT/java_parsers/P_nest.java"
+    got=$(java -cp "$OUTPUT/java_parsers:$JAR" P_nest "$OUTPUT/ext/nest.inp" 2>&1 | head -1 | sed 's/.*error: //' | cut -c1-40)
+    expected="s {"
+    [ $depth = 200000 ] && expected="the input nests too deeply"
+    if [ "$got" = "$expected" ]
+    then
+        passed=$((passed+1))
+    else
+        echo "ERROR: Java nesting $depth: $got"
+        failed=$((failed+1))
+    fi
+done
+
 # The xmq command line grammar on the joined case lines.
 cc -o "$OUTPUT/cli_join" tests/cli_join_main.c || exit 1
 mkdir -p "$OUTPUT/cli"

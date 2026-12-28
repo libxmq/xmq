@@ -500,17 +500,6 @@ so `s: "\301\201".` is read as `s: "A".`, while the xmq parser rejects `C1 81` a
 The grammar parser rejects only the overlong NUL `C0 80` and code points beyond U+10FFFF. Repro:
 `printf 's: "\301\201".' > g.ixml; xmq g.ixml -i A` prints `s = A`.
 
-## A grammar in xml form loses =< and =*
-
-The xml form made with `library/core/ixmlnotcost.ixml` has the attributes `cost` and `ambiguity` on
-the rule, but the reader of the xml form (`ixml.c`) ignores them, so the parse is ambiguous:
-
-```
-echo 's = r. r =* a | b. a = "x". b = "x".' > g.ixml; printf x > x.txt
-xmq :ixml:core/ixmlnotcost g.ixml :to-xml > g.xml
-xmq g.ixml x.txt; xmq --ixml=g.xml x.txt
-```
-
 ## Fuzz the ixml grammar parser longer
 
 `make run_fuzz_clang_ixml` (grammars) ran clean for 15 minutes (1.4 million runs) and
@@ -700,19 +689,6 @@ Only the decision of a `=*` rule needs new work, the other decisions and grammar
 
 An ordinary ambiguity outside `=*` stays resolved by cost and then the first alternative, without
 `ixml:state="ambiguous"`, since LL(*) never follows the reading it drops.
-
-## xmqj: the verdict for an ambiguous grammar can change from run to run
-
-`:analyze` and `:generate-parser` sometimes accept an ambiguous grammar that they normally refuse, here in about one run
-of twelve:
-
-```sh
-echo "s = 'a', s, s |  | ." > g.ixml
-for i in $(seq 1 30); do xmqj :analyze g.ixml | grep -o 'supported="[a-z]*"'; done | sort | uniq -c
-```
-
-`IXMLLookahead.resolve` throws for the first conflict it finds in a `HashMap` whose keys hash by object identity. When that
-is an `ambiguous` one the grammar is refused, when it is a `context-limit` one the rule is predicted at run time.
 
 ## The ixml engine is quadratic in the number of distinct characters
 
@@ -1145,9 +1121,3 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
   which is FOXT0002 "there is no package urn:p".
 - `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
   the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
-
-## The generated Java parsers have no nesting limit
-
-The generated C parsers stop with "the input nests too deeply" when more than PREFIX_MAX_DEPTH (20000) rules are
-being parsed, since each rule is a function. The parsers of `xmqj :generate-parser --java` have no such limit, so a
-deeply nested input, eg 5000 `(` with a grammar of expressions, throws a StackOverflowError. Add the same counter.

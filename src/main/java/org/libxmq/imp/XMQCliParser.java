@@ -273,6 +273,25 @@ public final class XMQCliParser
         return false;
     }
 
+    // Each rule is a method, so a deeply nested input, eg [[[[...]]]], would overflow the stack.
+    // The parse stops with an error when more rules than this are being parsed.
+    private static final int MAX_DEPTH = 20000;
+    private int depth;
+
+    // Enter a rule, false if the input nests too deeply.
+    private boolean enterRule()
+    {
+        if (++depth <= MAX_DEPTH) return true;
+        return failDynamic("the input nests too deeply");
+    }
+
+    // Leave a rule that matched. A failed rule ends the parse, so it does not leave.
+    private boolean leaveRule()
+    {
+        depth--;
+        return true;
+    }
+
     private boolean fail(String rule, String expected)
     {
         fail_pos = pos;
@@ -464,24 +483,27 @@ public final class XMQCliParser
     // xmq
     private boolean eat_xmq(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_ws(elem, attr)) return false; // ws
         if (!eat_0(elem, attr)) return false; // |0
         if (!eat_2(elem, attr)) return false; // |2
         if (!eat_4(elem, attr)) return false; // |4
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // ws
     private boolean eat_ws(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_25(elem, attr)) return false; // |25
-        return true;
+        return leaveRule();
     }
 
     // |25
     private boolean eat_25(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -492,13 +514,14 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S1, A1, c)) return fail("ws", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |4
     private boolean eat_4(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D3))
@@ -510,7 +533,7 @@ public final class XMQCliParser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("xmq", null);
@@ -521,15 +544,17 @@ public final class XMQCliParser
     // |3
     private boolean eat_3(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_s(elem, attr)) return false; // s
         if (attr != null) { if (!eat_command(elem, attr)) return false; }
         else if (!eat_command(element(elem, "command"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // command
     private boolean eat_command(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S2, A2, peek(pos))) return fail("command", "':'");
         pos++;
         if (attr != null) { if (!eat_name(elem, attr)) return false; }
@@ -542,12 +567,13 @@ public final class XMQCliParser
         }
         if (!eat_6(elem, attr)) return false; // |6
         if (!eat_8(elem, attr)) return false; // |8
-        return true;
+        return leaveRule();
     }
 
     // |8
     private boolean eat_8(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D6))
@@ -559,7 +585,7 @@ public final class XMQCliParser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("command", null);
@@ -570,27 +596,29 @@ public final class XMQCliParser
     // |7
     private boolean eat_7(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_s(elem, attr)) return false; // s
         if (!eat_operand(elem, attr)) return false; // operand
-        return true;
+        return leaveRule();
     }
 
     // operand
     private boolean eat_operand(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D8))
         {
         case 0:
         {
             if (attr != null) { if (!eat_option(elem, attr)) return false; }
             else if (!eat_option(element(elem, "option"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_arg(elem, attr)) return false; }
             else if (!eat_arg(element(elem, "arg"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("operand", null);
@@ -600,19 +628,20 @@ public final class XMQCliParser
     // arg
     private boolean eat_arg(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D9))
         {
         case 0:
         {
             if (!eat_value(elem, attr)) return false; // value
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_12(elem, attr)) return false; // |12
             if (!eat_s(elem, attr)) return false; // s
             if (!eat_rawvalue(elem, attr)) return false; // rawvalue
-            return true;
+            return leaveRule();
         }
         default:
             return fail("arg", null);
@@ -622,17 +651,18 @@ public final class XMQCliParser
     // rawvalue
     private boolean eat_rawvalue(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D10))
         {
         case 0:
         {
             if (!eat_qvalue(elem, attr)) return false; // qvalue
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_rbare(elem, attr)) return false; // rbare
-            return true;
+            return leaveRule();
         }
         default:
             return fail("rawvalue", null);
@@ -642,21 +672,24 @@ public final class XMQCliParser
     // rbare
     private boolean eat_rbare(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_20(elem, attr)) return false; // |20
-        return true;
+        return leaveRule();
     }
 
     // |20
     private boolean eat_20(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_vchar(elem, attr)) return false; // vchar
         if (!eat_19(elem, attr)) return false; // |19
-        return true;
+        return leaveRule();
     }
 
     // |19
     private boolean eat_19(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -668,33 +701,36 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S4, A4, c)) return fail("rbare", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // vchar
     private boolean eat_vchar(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("vchar", "not #9-#a, #d, space, '\"', #27, '\\', #d800-#dfff");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // qvalue
     private boolean eat_qvalue(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S5, A5, peek(pos))) return fail("qvalue", "'\"'");
         pos++;
         if (!eat_22(elem, attr)) return false; // |22
         if (!inset(S5, A5, peek(pos))) return fail("qvalue", "'\"'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |22
     private boolean eat_22(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             // Fast path, these characters need no other rule.
@@ -714,7 +750,7 @@ public final class XMQCliParser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("qvalue", null);
@@ -725,6 +761,7 @@ public final class XMQCliParser
     // |21
     private boolean eat_21(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D17))
         {
         case 0:
@@ -732,7 +769,7 @@ public final class XMQCliParser
             if (!inset(S6, A6, peek(pos))) return fail("qvalue", "not '\"', '\\', #d800-#dfff");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -741,7 +778,7 @@ public final class XMQCliParser
             if (!inset(S8, A8, peek(pos))) return fail("qvalue", "'\"', '\\'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("qvalue", null);
@@ -751,22 +788,25 @@ public final class XMQCliParser
     // s
     private boolean eat_s(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_24(elem, attr)) return false; // |24
-        return true;
+        return leaveRule();
     }
 
     // |24
     private boolean eat_24(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S0, A0, peek(pos))) return fail("s", "whitespace");
         pos++;
         if (!eat_23(elem, attr)) return false; // |23
-        return true;
+        return leaveRule();
     }
 
     // |23
     private boolean eat_23(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -777,41 +817,43 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S9, A9, c)) return fail("s", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |12
     private boolean eat_12(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S10, A10, peek(pos))) return fail("arg", "'-'");
         pos++;
         if (!inset(S10, A10, peek(pos))) return fail("arg", "'-'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // value
     private boolean eat_value(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D22))
         {
         case 0:
         {
             if (!eat_qvalue(elem, attr)) return false; // qvalue
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!inset(S10, A10, peek(pos))) return fail("value", "'-'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_bare(elem, attr)) return false; // bare
-            return true;
+            return leaveRule();
         }
         default:
             return fail("value", null);
@@ -821,16 +863,18 @@ public final class XMQCliParser
     // bare
     private boolean eat_bare(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S11, A11, peek(pos))) return fail("bare", "#0-#8, #b-#c, #e-#1f, '!', '#'-'&', '('-',', '.'-'9', ';'-'[' ...");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_18(elem, attr)) return false; // |18
-        return true;
+        return leaveRule();
     }
 
     // |18
     private boolean eat_18(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -842,13 +886,14 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S4, A4, c)) return fail("bare", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // option
     private boolean eat_option(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D25))
         {
         case 0:
@@ -863,7 +908,7 @@ public final class XMQCliParser
                 if (elem != null) elem.setAttribute("name", v.toString());
             }
             if (!eat_11(elem, attr)) return false; // |11
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -877,7 +922,7 @@ public final class XMQCliParser
                 if (elem != null && elem.attribute("short") != null) return failDynamic("dynamic error D02: the attribute short occurs more than once on an element");
                 if (elem != null) elem.setAttribute("short", v.toString());
             }
-            return true;
+            return leaveRule();
         }
         case 2:
         {
@@ -900,7 +945,7 @@ public final class XMQCliParser
                 if (elem != null && elem.attribute("value") != null) return failDynamic("dynamic error D02: the attribute value occurs more than once on an element");
                 if (elem != null) elem.setAttribute("value", v.toString());
             }
-            return true;
+            return leaveRule();
         }
         default:
             return fail("option", null);
@@ -910,15 +955,17 @@ public final class XMQCliParser
     // input
     private boolean eat_input(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S12, A12, peek(pos))) return fail("input", "'i'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // short
     private boolean eat_short(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D27))
         {
         case 0:
@@ -927,7 +974,7 @@ public final class XMQCliParser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_14(elem, attr)) return false; // |14
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -935,7 +982,7 @@ public final class XMQCliParser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_16(elem, attr)) return false; // |16
-            return true;
+            return leaveRule();
         }
         default:
             return fail("short", null);
@@ -945,14 +992,16 @@ public final class XMQCliParser
     // |16
     private boolean eat_16(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_schar(elem, attr)) return false; // schar
         if (!eat_15(elem, attr)) return false; // |15
-        return true;
+        return leaveRule();
     }
 
     // |15
     private boolean eat_15(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -964,22 +1013,24 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S4, A4, c)) return fail("short", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // schar
     private boolean eat_schar(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("schar", "'-', '0'-'9', 'A'-'Z', '_', 'a'-'z'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |14
     private boolean eat_14(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -991,23 +1042,24 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S4, A4, c)) return fail("short", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |11
     private boolean eat_11(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D32))
         {
         case 0:
         {
             if (!eat_10(elem, attr)) return false; // |10
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("option", null);
@@ -1017,6 +1069,7 @@ public final class XMQCliParser
     // |10
     private boolean eat_10(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S15, A15, peek(pos))) return fail("option", "'='");
         pos++;
         if (attr != null) { if (!eat_optvalue(elem, attr)) return false; }
@@ -1027,23 +1080,24 @@ public final class XMQCliParser
             if (elem != null && elem.attribute("value") != null) return failDynamic("dynamic error D02: the attribute value occurs more than once on an element");
             if (elem != null) elem.setAttribute("value", v.toString());
         }
-        return true;
+        return leaveRule();
     }
 
     // optvalue
     private boolean eat_optvalue(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D34))
         {
         case 0:
         {
             if (!eat_qvalue(elem, attr)) return false; // qvalue
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_17(elem, attr)) return false; // |17
-            return true;
+            return leaveRule();
         }
         default:
             return fail("optvalue", null);
@@ -1053,16 +1107,17 @@ public final class XMQCliParser
     // |17
     private boolean eat_17(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D35))
         {
         case 0:
         {
             if (!eat_rbare(elem, attr)) return false; // rbare
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("optvalue", null);
@@ -1072,16 +1127,18 @@ public final class XMQCliParser
     // name
     private boolean eat_name(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S16, A16, peek(pos))) return fail("name", "'A'-'Z', 'a'-'z'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_13(elem, attr)) return false; // |13
-        return true;
+        return leaveRule();
     }
 
     // |13
     private boolean eat_13(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -1093,33 +1150,35 @@ public final class XMQCliParser
                 continue;
             }
             if (!inset(S17, A17, c)) return fail("name", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |9
     private boolean eat_9(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S10, A10, peek(pos))) return fail("option", "'-'");
         pos++;
         if (!inset(S10, A10, peek(pos))) return fail("option", "'-'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |6
     private boolean eat_6(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D39))
         {
         case 0:
         {
             if (!eat_5(elem, attr)) return false; // |5
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("command", null);
@@ -1129,6 +1188,7 @@ public final class XMQCliParser
     // |5
     private boolean eat_5(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S2, A2, peek(pos))) return fail("command", "':'");
         pos++;
         if (attr != null) { if (!eat_resource(elem, attr)) return false; }
@@ -1139,23 +1199,24 @@ public final class XMQCliParser
             if (elem != null && elem.attribute("resource") != null) return failDynamic("dynamic error D02: the attribute resource occurs more than once on an element");
             if (elem != null) elem.setAttribute("resource", v.toString());
         }
-        return true;
+        return leaveRule();
     }
 
     // resource
     private boolean eat_resource(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D41))
         {
         case 0:
         {
             if (!eat_qvalue(elem, attr)) return false; // qvalue
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_rbare(elem, attr)) return false; // rbare
-            return true;
+            return leaveRule();
         }
         default:
             return fail("resource", null);
@@ -1165,6 +1226,7 @@ public final class XMQCliParser
     // |2
     private boolean eat_2(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D42))
@@ -1176,7 +1238,7 @@ public final class XMQCliParser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("xmq", null);
@@ -1187,21 +1249,23 @@ public final class XMQCliParser
     // |1
     private boolean eat_1(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_s(elem, attr)) return false; // s
         if (!eat_operand(elem, attr)) return false; // operand
-        return true;
+        return leaveRule();
     }
 
     // |0
     private boolean eat_0(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S18, A18, peek(pos))) return fail("xmq", "'x'");
         pos++;
         if (!inset(S19, A19, peek(pos))) return fail("xmq", "'m'");
         pos++;
         if (!inset(S20, A20, peek(pos))) return fail("xmq", "'q'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     /**
@@ -1213,7 +1277,9 @@ public final class XMQCliParser
     public static XmlDocument parse(String input) throws ParseError
     {
         XMQCliParser p = new XMQCliParser(input.codePoints().toArray());
-        boolean ok = p.eat_xmq(p.element(null, "xmq"), null);
+        boolean ok;
+        try { ok = p.eat_xmq(p.element(null, "xmq"), null); }
+        catch (StackOverflowError e) { ok = p.failDynamic("the input nests too deeply"); } // The thread has a small stack.
         if (ok && p.pos != p.n) ok = p.fail(null, "EOF");
         if (ok)
         {
@@ -1246,11 +1312,15 @@ public final class XMQCliParser
         String file = args.length > 0 ? args[0] : null;
         byte[] data = file != null ? java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file)) : System.in.readAllBytes();
         String input = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-        XmlDocument[] result = new XmlDocument[1];
         ParseError[] error = new ParseError[1];
         // Deeply nested input recurses deeply, use a large stack.
         Thread t = new Thread(null, () -> {
-            try { result[0] = parse(input); }
+            try
+            {
+                XmlDocument result = parse(input);
+                java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
+                o.println(org.libxmq.imp.XMQPrinter.toXmq(result));
+            }
             catch (ParseError e) { error[0] = e; }
         }, "parse", 1L << 30);
         t.start();
@@ -1260,7 +1330,5 @@ public final class XMQCliParser
             System.err.println((file != null ? file : "stdin") + ":" + error[0].line + ":" + error[0].col + ": error: " + error[0].getMessage());
             System.exit(1);
         }
-        java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
-        o.println(org.libxmq.imp.XMQPrinter.toXmq(result[0]));
     }
 }

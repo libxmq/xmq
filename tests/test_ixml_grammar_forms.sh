@@ -47,6 +47,14 @@ check simple 'ab' <<'G'
 S: "a", b. b: "b".
 G
 
+# The attributes cost and ambiguity of a rule, only the notcost grammar has them.
+printf 's = r, q. r =* a | b. q =<< a | b. a = "x". b =< "x".' > "$OUTPUT/cost.ixml"
+"$PROG" library/core/ixmlnotcost.ixml "$OUTPUT/cost.ixml" :to-xml > "$OUTPUT/cost.xml" || fail "cost: no xml form"
+"$PROG" --ixml="$OUTPUT/cost.ixml" -i xx :to-xml > "$OUTPUT/cost.out" 2>&1
+"$PROG" --ixml="$OUTPUT/cost.xml" -i xx :to-xml > "$OUTPUT/cost_xml.out" 2>&1
+diff "$OUTPUT/cost.out" "$OUTPUT/cost_xml.out" || fail "cost: the xml form gives another result"
+grep -q "ambiguous" "$OUTPUT/cost.out" || fail "cost: the rule r is not ambiguous"
+
 check marks 'abcd' <<'G'
 S: @a, ^b, -c, d. a: "a". -b: "b". c: "c". @d: "d".
 G

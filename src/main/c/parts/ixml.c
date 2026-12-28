@@ -2724,7 +2724,18 @@ char *ixml_text_from_xml_grammar(XmlDom *dom, char **error)
             char *alias = fx_attr(e, "alias");
             if (alias) { membuffer_append(x.mb, ">"); membuffer_append(x.mb, alias); }
             free(alias);
-            membuffer_append(x.mb, ": ");
+            // The extensions: the cost of the rule, =< and =<<, and the controlled ambiguity =*
+            char *cost = fx_attr(e, "cost");
+            char *ambiguity = fx_attr(e, "ambiguity");
+            if (cost && (!cost[0] || strspn(cost, "<") != strlen(cost))) fx_error(&x, "the cost of a rule must be < or <<, not %s", cost);
+            if (ambiguity && strcmp(ambiguity, "*")) fx_error(&x, "the ambiguity of a rule must be *, not %s", ambiguity);
+            if (cost && ambiguity) fx_error(&x, "a rule cannot have both a cost and an ambiguity", NULL);
+            membuffer_append(x.mb, " =");
+            if (cost) membuffer_append(x.mb, cost);
+            if (ambiguity) membuffer_append(x.mb, ambiguity);
+            membuffer_append(x.mb, " ");
+            free(cost);
+            free(ambiguity);
             fx_alts(&x, e);
             membuffer_append(x.mb, ".\n");
         }

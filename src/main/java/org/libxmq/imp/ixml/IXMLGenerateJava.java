@@ -345,6 +345,25 @@ public final class %1$s
         return false;
     }
 
+    // Each rule is a method, so a deeply nested input, eg [[[[...]]]], would overflow the stack.
+    // The parse stops with an error when more rules than this are being parsed.
+    private static final int MAX_DEPTH = 20000;
+    private int depth;
+
+    // Enter a rule, false if the input nests too deeply.
+    private boolean enterRule()
+    {
+        if (++depth <= MAX_DEPTH) return true;
+        return failDynamic("the input nests too deeply");
+    }
+
+    // Leave a rule that matched. A failed rule ends the parse, so it does not leave.
+    private boolean leaveRule()
+    {
+        depth--;
+        return true;
+    }
+
     private boolean fail(String rule, String expected)
     {
         fail_pos = pos;
@@ -556,6 +575,8 @@ public final class %1$s
             }
             body.append("            default:\n                ").append(fail(r, null)).append("\n            }\n");
         }
+        b.append("        if (!enterRule()) return false;\n");
+        body = new StringBuilder(body.toString().replace("return true;", "return leaveRule();"));
         if (loops)
         {
             b.append("        start: for (;;)\n        {\n").append(body).append("        }\n");
@@ -741,7 +762,9 @@ public final class %1$s
     public static XmlDocument parse(String input) throws ParseError
     {
         %1$s p = new %1$s(input.codePoints().toArray());
-        boolean ok = %2$s;
+        boolean ok;
+        try { ok = %2$s; }
+        catch (StackOverflowError e) { ok = p.failDynamic("the input nests too deeply"); } // The thread has a small stack.
         if (ok && p.pos != p.n) ok = p.fail(null, "EOF");
         if (ok)
         {
@@ -774,11 +797,15 @@ public final class %1$s
         String file = args.length > 0 ? args[0] : null;
         byte[] data = file != null ? java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file)) : System.in.readAllBytes();
         String input = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-        XmlDocument[] result = new XmlDocument[1];
         ParseError[] error = new ParseError[1];
         // Deeply nested input recurses deeply, use a large stack.
         Thread t = new Thread(null, () -> {
-            try { result[0] = parse(input); }
+            try
+            {
+                XmlDocument result = parse(input);
+                java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
+                o.println(org.libxmq.imp.XMQPrinter.toXmq(result));
+            }
             catch (ParseError e) { error[0] = e; }
         }, "parse", 1L << 30);
         t.start();
@@ -788,8 +815,6 @@ public final class %1$s
             System.err.println((file != null ? file : "stdin") + ":" + error[0].line + ":" + error[0].col + ": error: " + error[0].getMessage());
             System.exit(1);
         }
-        java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
-        o.println(org.libxmq.imp.XMQPrinter.toXmq(result[0]));
     }
 }
 """, cls, call));

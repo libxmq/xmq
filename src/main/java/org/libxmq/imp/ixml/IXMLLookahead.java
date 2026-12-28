@@ -680,12 +680,14 @@ final class IXMLLookahead {
      */
     Set<Config> resolve(String rule, State state, Set<Config> configs) throws Failure {
         // The cheapest cost for each alternative at each position.
-        Map<List<Object>, Map<Integer, Integer>> at = new HashMap<>();
+        // Linked, since the keys hash by identity: the conflict that is found must be the same in every run.
+        Map<List<Object>, Map<Integer, Integer>> at = new LinkedHashMap<>();
         for (Config c : configs) {
             List<Object> key = Arrays.asList(c.rule, c.alt, c.idx, c.stack, c.neg);
             at.computeIfAbsent(key, k -> new TreeMap<>()).merge(c.predicted, c.cost, Math::min);
         }
         Set<List<Object>> dropped = new HashSet<>();
+        Failure lost = null; // The first conflict that can be a false alarm.
         for (Map.Entry<List<Object>, Map<Integer, Integer>> e : at.entrySet()) {
             Map<Integer, Integer> m = e.getValue();
             if (m.size() < 2) continue;
@@ -696,10 +698,19 @@ final class IXMLLookahead {
             if (cheapest.size() > 1 && !dynamic) {
                 boolean exact = true;
                 for (Stack i = (Stack)e.getKey().get(3); i != null; i = i.next) if (i == UNKNOWN) exact = false;
-                if (!(sll_runtime && exact)) checkConflict(rule, state, cheapest, e.getKey());
+                if (!(sll_runtime && exact)) {
+                    try {
+                        checkConflict(rule, state, cheapest, e.getKey());
+                    } catch (Failure f) {
+                        // An ambiguity is certain, so it goes before a conflict where the context was lost.
+                        if (f.code.equals("ambiguous")) throw f;
+                        if (lost == null) lost = f;
+                    }
+                }
             }
             for (Integer a : m.keySet()) if (a != cheapest.get(0)) dropped.add(withAlt(e.getKey(), a));
         }
+        if (lost != null) throw lost;
         if (dropped.isEmpty()) return configs;
         Set<Config> result = new LinkedHashSet<>();
         for (Config c : configs) {

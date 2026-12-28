@@ -990,6 +990,25 @@ public final class XPath31Parser
         return false;
     }
 
+    // Each rule is a method, so a deeply nested input, eg [[[[...]]]], would overflow the stack.
+    // The parse stops with an error when more rules than this are being parsed.
+    private static final int MAX_DEPTH = 20000;
+    private int depth;
+
+    // Enter a rule, false if the input nests too deeply.
+    private boolean enterRule()
+    {
+        if (++depth <= MAX_DEPTH) return true;
+        return failDynamic("the input nests too deeply");
+    }
+
+    // Leave a rule that matched. A failed rule ends the parse, so it does not leave.
+    private boolean leaveRule()
+    {
+        depth--;
+        return true;
+    }
+
     private boolean fail(String rule, String expected)
     {
         fail_pos = pos;
@@ -1520,34 +1539,38 @@ public final class XPath31Parser
     // XPath
     private boolean eat_XPath(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(0, 0, 1, dyn);
         if (!eat_ws(elem, attr)) return false; // ws
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_Expr(elem, attr)) return false; }
         else if (!eat_Expr(element(elem, "Expr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // Expr
     private boolean eat_Expr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_1(elem, attr)) return false; // |1
-        return true;
+        return leaveRule();
     }
 
     // |1
     private boolean eat_1(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(3, 0, 1, dyn);
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
         dyn = dyn_saved; }
         if (!eat_0(elem, attr)) return false; // |0
-        return true;
+        return leaveRule();
     }
 
     // |0
     private boolean eat_0(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D3))
@@ -1564,7 +1587,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("Expr", null);
@@ -1575,37 +1598,38 @@ public final class XPath31Parser
     // ExprSingle
     private boolean eat_ExprSingle(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(4, dyn, in, n, pos))
         {
         case 0:
         {
             if (attr != null) { if (!eat_ForExpr(elem, attr)) return false; }
             else if (!eat_ForExpr(element(elem, "ForExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_LetExpr(elem, attr)) return false; }
             else if (!eat_LetExpr(element(elem, "LetExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_QuantifiedExpr(elem, attr)) return false; }
             else if (!eat_QuantifiedExpr(element(elem, "QuantifiedExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (attr != null) { if (!eat_IfExpr(elem, attr)) return false; }
             else if (!eat_IfExpr(element(elem, "IfExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (attr != null) { if (!eat_OrExpr(elem, attr)) return false; }
             else if (!eat_OrExpr(element(elem, "OrExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ExprSingle", null);
@@ -1615,17 +1639,19 @@ public final class XPath31Parser
     // OrExpr
     private boolean eat_OrExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(22, 0, 1, dyn);
         if (attr != null) { if (!eat_AndExpr(elem, attr)) return false; }
         else if (!eat_AndExpr(element(elem, "AndExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_12(elem, attr)) return false; // |12
-        return true;
+        return leaveRule();
     }
 
     // |12
     private boolean eat_12(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D6))
@@ -1639,7 +1665,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("OrExpr", null);
@@ -1650,28 +1676,31 @@ public final class XPath31Parser
     // |11
     private boolean eat_11(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(23, 0, 1, dyn);
         if (!eat_OR(elem, attr)) return false; // OR
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_AndExpr(elem, attr)) return false; }
         else if (!eat_AndExpr(element(elem, "AndExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // AndExpr
     private boolean eat_AndExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(25, 0, 1, dyn);
         if (attr != null) { if (!eat_ComparisonExpr(elem, attr)) return false; }
         else if (!eat_ComparisonExpr(element(elem, "ComparisonExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_14(elem, attr)) return false; // |14
-        return true;
+        return leaveRule();
     }
 
     // |14
     private boolean eat_14(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D9))
@@ -1685,7 +1714,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("AndExpr", null);
@@ -1696,38 +1725,41 @@ public final class XPath31Parser
     // |13
     private boolean eat_13(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(26, 0, 1, dyn);
         if (!eat_AND(elem, attr)) return false; // AND
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_ComparisonExpr(elem, attr)) return false; }
         else if (!eat_ComparisonExpr(element(elem, "ComparisonExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // ComparisonExpr
     private boolean eat_ComparisonExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(28, 0, 1, dyn);
         if (attr != null) { if (!eat_StringConcatExpr(elem, attr)) return false; }
         else if (!eat_StringConcatExpr(element(elem, "StringConcatExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_17(elem, attr)) return false; // |17
-        return true;
+        return leaveRule();
     }
 
     // |17
     private boolean eat_17(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D12))
         {
         case 0:
         {
             if (!eat_15(elem, attr)) return false; // |15
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ComparisonExpr", null);
@@ -1737,28 +1769,31 @@ public final class XPath31Parser
     // |15
     private boolean eat_15(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(29, 0, 1, dyn);
         if (!eat_16(elem, attr)) return false; // |16
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_StringConcatExpr(elem, attr)) return false; }
         else if (!eat_StringConcatExpr(element(elem, "StringConcatExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // StringConcatExpr
     private boolean eat_StringConcatExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(32, 0, 1, dyn);
         if (attr != null) { if (!eat_RangeExpr(elem, attr)) return false; }
         else if (!eat_RangeExpr(element(elem, "RangeExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_19(elem, attr)) return false; // |19
-        return true;
+        return leaveRule();
     }
 
     // |19
     private boolean eat_19(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D15))
@@ -1772,7 +1807,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("StringConcatExpr", null);
@@ -1783,38 +1818,41 @@ public final class XPath31Parser
     // |18
     private boolean eat_18(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(33, 0, 1, dyn);
         if (!eat_CONCAT(elem, attr)) return false; // CONCAT
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_RangeExpr(elem, attr)) return false; }
         else if (!eat_RangeExpr(element(elem, "RangeExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // RangeExpr
     private boolean eat_RangeExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(35, 0, 1, dyn);
         if (attr != null) { if (!eat_AdditiveExpr(elem, attr)) return false; }
         else if (!eat_AdditiveExpr(element(elem, "AdditiveExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_21(elem, attr)) return false; // |21
-        return true;
+        return leaveRule();
     }
 
     // |21
     private boolean eat_21(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D18))
         {
         case 0:
         {
             if (!eat_20(elem, attr)) return false; // |20
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("RangeExpr", null);
@@ -1824,28 +1862,31 @@ public final class XPath31Parser
     // |20
     private boolean eat_20(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(36, 0, 1, dyn);
         if (!eat_TO(elem, attr)) return false; // TO
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_AdditiveExpr(elem, attr)) return false; }
         else if (!eat_AdditiveExpr(element(elem, "AdditiveExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // AdditiveExpr
     private boolean eat_AdditiveExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(38, 0, 1, dyn);
         if (attr != null) { if (!eat_MultiplicativeExpr(elem, attr)) return false; }
         else if (!eat_MultiplicativeExpr(element(elem, "MultiplicativeExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_23(elem, attr)) return false; // |23
-        return true;
+        return leaveRule();
     }
 
     // |23
     private boolean eat_23(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D21))
@@ -1859,7 +1900,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("AdditiveExpr", null);
@@ -1870,29 +1911,32 @@ public final class XPath31Parser
     // |22
     private boolean eat_22(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(39, 0, 1, dyn);
         if (attr != null) { if (!eat_additive_op(elem, attr)) return false; }
         else if (!eat_additive_op(element(elem, "op"), null)) return false;
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_MultiplicativeExpr(elem, attr)) return false; }
         else if (!eat_MultiplicativeExpr(element(elem, "MultiplicativeExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // MultiplicativeExpr
     private boolean eat_MultiplicativeExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(41, 0, 1, dyn);
         if (attr != null) { if (!eat_UnionExpr(elem, attr)) return false; }
         else if (!eat_UnionExpr(element(elem, "UnionExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_25(elem, attr)) return false; // |25
-        return true;
+        return leaveRule();
     }
 
     // |25
     private boolean eat_25(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D24))
@@ -1906,7 +1950,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("MultiplicativeExpr", null);
@@ -1917,29 +1961,32 @@ public final class XPath31Parser
     // |24
     private boolean eat_24(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(42, 0, 1, dyn);
         if (attr != null) { if (!eat_multiplicative_op(elem, attr)) return false; }
         else if (!eat_multiplicative_op(element(elem, "op"), null)) return false;
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_UnionExpr(elem, attr)) return false; }
         else if (!eat_UnionExpr(element(elem, "UnionExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // UnionExpr
     private boolean eat_UnionExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(44, 0, 1, dyn);
         if (attr != null) { if (!eat_IntersectExceptExpr(elem, attr)) return false; }
         else if (!eat_IntersectExceptExpr(element(elem, "IntersectExceptExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_27(elem, attr)) return false; // |27
-        return true;
+        return leaveRule();
     }
 
     // |27
     private boolean eat_27(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D27))
@@ -1953,7 +2000,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("UnionExpr", null);
@@ -1964,28 +2011,31 @@ public final class XPath31Parser
     // |26
     private boolean eat_26(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(45, 0, 1, dyn);
         if (!eat_UNION(elem, attr)) return false; // UNION
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_IntersectExceptExpr(elem, attr)) return false; }
         else if (!eat_IntersectExceptExpr(element(elem, "IntersectExceptExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // IntersectExceptExpr
     private boolean eat_IntersectExceptExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(47, 0, 1, dyn);
         if (attr != null) { if (!eat_InstanceofExpr(elem, attr)) return false; }
         else if (!eat_InstanceofExpr(element(elem, "InstanceofExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_29(elem, attr)) return false; // |29
-        return true;
+        return leaveRule();
     }
 
     // |29
     private boolean eat_29(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D30))
@@ -1999,7 +2049,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("IntersectExceptExpr", null);
@@ -2010,39 +2060,42 @@ public final class XPath31Parser
     // |28
     private boolean eat_28(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(48, 0, 1, dyn);
         if (attr != null) { if (!eat_intersect_op(elem, attr)) return false; }
         else if (!eat_intersect_op(element(elem, "op"), null)) return false;
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_InstanceofExpr(elem, attr)) return false; }
         else if (!eat_InstanceofExpr(element(elem, "InstanceofExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // InstanceofExpr
     private boolean eat_InstanceofExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(50, 0, 1, dyn);
         if (attr != null) { if (!eat_TreatExpr(elem, attr)) return false; }
         else if (!eat_TreatExpr(element(elem, "TreatExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_31(elem, attr)) return false; // |31
-        return true;
+        return leaveRule();
     }
 
     // |31
     private boolean eat_31(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D33))
         {
         case 0:
         {
             if (!eat_30(elem, attr)) return false; // |30
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("InstanceofExpr", null);
@@ -2052,6 +2105,7 @@ public final class XPath31Parser
     // |30
     private boolean eat_30(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(51, 0, 1, dyn);
         if (!eat_INSTANCE(elem, attr)) return false; // INSTANCE
         dyn = dyn_saved; }
@@ -2060,19 +2114,20 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // SequenceType
     private boolean eat_SequenceType(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(198, dyn, in, n, pos))
         {
         case 0:
         {
             if (attr != null) { if (!eat_EmptySequenceTest(elem, attr)) return false; }
             else if (!eat_EmptySequenceTest(element(elem, "EmptySequenceTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -2080,7 +2135,7 @@ public final class XPath31Parser
             if (!eat_ItemType(elem, attr)) return false; // ItemType
             dyn = dyn_saved; }
             if (!eat_120(elem, attr)) return false; // |120
-            return true;
+            return leaveRule();
         }
         default:
             return fail("SequenceType", null);
@@ -2090,18 +2145,19 @@ public final class XPath31Parser
     // |120
     private boolean eat_120(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D36))
         {
         case 0:
         {
             if (attr != null) { if (!eat_OccurrenceIndicator(elem, attr)) return false; }
             else if (!eat_OccurrenceIndicator(element(elem, "OccurrenceIndicator"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (pos + 1 <= n && inset(S0, A0, in[pos + 0])) return fail("SequenceType", "not '*'-'+', '?'");
-            return true;
+            return leaveRule();
         }
         default:
             return fail("SequenceType", null);
@@ -2111,27 +2167,30 @@ public final class XPath31Parser
     // OccurrenceIndicator
     private boolean eat_OccurrenceIndicator(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S0, A0, peek(pos))) return fail("OccurrenceIndicator", "'*'-'+', '?'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // ws
     private boolean eat_ws(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(306, 0, 1, dyn);
         if (!eat_189(elem, attr)) return false; // |189
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S1, A1, in[pos + 0])) return fail("ws", "not whitespace");
         if (pos + 2 <= n && inset(S2, A2, in[pos + 0]) && inset(S3, A3, in[pos + 1])) return fail("ws", "not '(' ':'");
-        return true;
+        return leaveRule();
     }
 
     // |189
     private boolean eat_189(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             // Fast path, these characters need no other rule.
@@ -2152,7 +2211,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("ws", null);
@@ -2163,18 +2222,19 @@ public final class XPath31Parser
     // |188
     private boolean eat_188(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D40))
         {
         case 0:
         {
             if (!inset(S1, A1, peek(pos))) return fail("ws", "whitespace");
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_comment(elem, attr)) return false; // comment
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ws", null);
@@ -2184,6 +2244,7 @@ public final class XPath31Parser
     // comment
     private boolean eat_comment(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(311, 0, 1, dyn);
         if (!eat_191(elem, attr)) return false; // |191
         dyn = dyn_saved; }
@@ -2191,22 +2252,24 @@ public final class XPath31Parser
         if (!eat_193(elem, attr)) return false; // |193
         dyn = dyn_saved; }
         if (!eat_194(elem, attr)) return false; // |194
-        return true;
+        return leaveRule();
     }
 
     // |194
     private boolean eat_194(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("comment", "':'");
         pos++;
         if (!inset(S4, A4, peek(pos))) return fail("comment", "')'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |193
     private boolean eat_193(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             // Fast path, these characters need no other rule.
@@ -2227,7 +2290,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("comment", null);
@@ -2238,32 +2301,33 @@ public final class XPath31Parser
     // |192
     private boolean eat_192(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D44))
         {
         case 0:
         {
             if (!inset(S5, A5, peek(pos))) return fail("comment", "not '(', ':', #d800-#dfff");
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!inset(S2, A2, peek(pos))) return fail("comment", "'('");
             pos++;
             if (pos + 1 <= n && inset(S3, A3, in[pos + 0])) return fail("comment", "not ':'");
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!inset(S3, A3, peek(pos))) return fail("comment", "':'");
             pos++;
             if (pos + 1 <= n && inset(S4, A4, in[pos + 0])) return fail("comment", "not ')'");
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (!eat_comment(elem, attr)) return false; // comment
-            return true;
+            return leaveRule();
         }
         default:
             return fail("comment", null);
@@ -2273,76 +2337,78 @@ public final class XPath31Parser
     // |191
     private boolean eat_191(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S2, A2, peek(pos))) return fail("comment", "'('");
         pos++;
         if (!inset(S3, A3, peek(pos))) return fail("comment", "':'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ItemType
     private boolean eat_ItemType(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(203, dyn, in, n, pos))
         {
         case 0:
         {
             if (!eat_KindTest(elem, attr)) return false; // KindTest
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_AnyItemTest(elem, attr)) return false; }
             else if (!eat_AnyItemTest(element(elem, "AnyItemTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_AnyFunctionTest(elem, attr)) return false; }
             else if (!eat_AnyFunctionTest(element(elem, "AnyFunctionTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (attr != null) { if (!eat_TypedFunctionTest(elem, attr)) return false; }
             else if (!eat_TypedFunctionTest(element(elem, "TypedFunctionTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (attr != null) { if (!eat_AnyMapTest(elem, attr)) return false; }
             else if (!eat_AnyMapTest(element(elem, "AnyMapTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (attr != null) { if (!eat_TypedMapTest(elem, attr)) return false; }
             else if (!eat_TypedMapTest(element(elem, "TypedMapTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 6:
         {
             if (attr != null) { if (!eat_AnyArrayTest(elem, attr)) return false; }
             else if (!eat_AnyArrayTest(element(elem, "AnyArrayTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 7:
         {
             if (attr != null) { if (!eat_TypedArrayTest(elem, attr)) return false; }
             else if (!eat_TypedArrayTest(element(elem, "TypedArrayTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 8:
         {
             if (attr != null) { if (!eat_AtomicOrUnionType(elem, attr)) return false; }
             else if (!eat_AtomicOrUnionType(element(elem, "AtomicOrUnionType"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 9:
         {
             if (attr != null) { if (!eat_ParenthesizedItemType(elem, attr)) return false; }
             else if (!eat_ParenthesizedItemType(element(elem, "ParenthesizedItemType"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ItemType", null);
@@ -2352,6 +2418,7 @@ public final class XPath31Parser
     // ParenthesizedItemType
     private boolean eat_ParenthesizedItemType(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(207, 0, 1, dyn);
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
@@ -2359,38 +2426,42 @@ public final class XPath31Parser
         if (!eat_ItemType(elem, attr)) return false; // ItemType
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // RPAREN
     private boolean eat_RPAREN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S4, A4, peek(pos))) return fail("RPAREN", "')'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // LPAREN
     private boolean eat_LPAREN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S2, A2, peek(pos))) return fail("LPAREN", "'('");
         pos++;
         if (pos + 1 <= n && inset(S3, A3, in[pos + 0])) return fail("LPAREN", "not ':'");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // AtomicOrUnionType
     private boolean eat_AtomicOrUnionType(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_EQName(elem, attr)) return false; // EQName
-        return true;
+        return leaveRule();
     }
 
     // EQName
     private boolean eat_EQName(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D51))
         {
         case 0:
@@ -2400,7 +2471,7 @@ public final class XPath31Parser
             else if (!eat_QName(element(elem, "QName"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -2409,7 +2480,7 @@ public final class XPath31Parser
             else if (!eat_URIQualifiedName(element(elem, "URIQualifiedName"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         default:
             return fail("EQName", null);
@@ -2419,6 +2490,7 @@ public final class XPath31Parser
     // URIQualifiedName
     private boolean eat_URIQualifiedName(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(258, 0, 1, dyn);
         if (!eat_152(elem, attr)) return false; // |152
         dyn = dyn_saved; }
@@ -2429,12 +2501,13 @@ public final class XPath31Parser
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_ncname(elem, attr)) return false; // ncname
-        return true;
+        return leaveRule();
     }
 
     // ncname
     private boolean eat_ncname(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (pos + 2 <= n && inset(S7, A7, in[pos + 0]) && inset(S8, A8, in[pos + 1])) return fail("ncname", "not 'Q' '{'");
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(264, 0, 2, dyn);
         if (!eat_namestart(elem, attr)) return false; // namestart
@@ -2443,12 +2516,13 @@ public final class XPath31Parser
         if (!eat_156(elem, attr)) return false; // |156
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ncname", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
-        return true;
+        return leaveRule();
     }
 
     // |156
     private boolean eat_156(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -2460,31 +2534,34 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S10, A10, c)) return fail("ncname", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // namechar
     private boolean eat_namechar(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S9, A9, peek(pos))) return fail("namechar", "'-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // namestart
     private boolean eat_namestart(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S11, A11, peek(pos))) return fail("namestart", "'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |153
     private boolean eat_153(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -2496,25 +2573,27 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S6, A6, c)) return fail("URIQualifiedName", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |152
     private boolean eat_152(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S7, A7, peek(pos))) return fail("URIQualifiedName", "'Q'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S8, A8, peek(pos))) return fail("URIQualifiedName", "'{'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // QName
     private boolean eat_QName(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D59))
         {
         case 0:
@@ -2526,7 +2605,7 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_ncname(elem, attr)) return false; // ncname
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -2535,7 +2614,7 @@ public final class XPath31Parser
             dyn = dyn_saved; }
             if (pos + 2 <= n && inset(S3, A3, in[pos + 0]) && inset(S11, A11, in[pos + 1])) return fail("QName", "not ':' 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
             if (pos + 2 <= n && inset(S3, A3, in[pos + 0]) && inset(S13, A13, in[pos + 1])) return fail("QName", "not ':' '*'");
-            return true;
+            return leaveRule();
         }
         default:
             return fail("QName", null);
@@ -2545,6 +2624,7 @@ public final class XPath31Parser
     // TypedArrayTest
     private boolean eat_TypedArrayTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(255, 0, 1, dyn);
         if (!eat_ARRAY(elem, attr)) return false; // ARRAY
         dyn = dyn_saved; }
@@ -2556,23 +2636,25 @@ public final class XPath31Parser
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // ARRAY
     private boolean eat_ARRAY(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(339, 0, 1, dyn);
         if (!eat_202(elem, attr)) return false; // |202
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ARRAY", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |202
     private boolean eat_202(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("ARRAY", "'a'");
         pos++;
         if (!inset(S15, A15, peek(pos))) return fail("ARRAY", "'r'");
@@ -2583,12 +2665,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S16, A16, peek(pos))) return fail("ARRAY", "'y'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // AnyArrayTest
     private boolean eat_AnyArrayTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(254, 0, 1, dyn);
         if (!eat_ARRAY(elem, attr)) return false; // ARRAY
         dyn = dyn_saved; }
@@ -2601,12 +2684,13 @@ public final class XPath31Parser
         if (!eat_ws(elem, attr)) return false; // ws
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // TypedMapTest
     private boolean eat_TypedMapTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(253, 0, 1, dyn);
         if (!eat_MAP(elem, attr)) return false; // MAP
         dyn = dyn_saved; }
@@ -2625,44 +2709,48 @@ public final class XPath31Parser
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // COMMA
     private boolean eat_COMMA(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S17, A17, peek(pos))) return fail("COMMA", "','");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // MAP
     private boolean eat_MAP(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(361, 0, 1, dyn);
         if (!eat_213(elem, attr)) return false; // |213
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("MAP", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |213
     private boolean eat_213(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S18, A18, peek(pos))) return fail("MAP", "'m'");
         pos++;
         if (!inset(S14, A14, peek(pos))) return fail("MAP", "'a'");
         pos++;
         if (!inset(S19, A19, peek(pos))) return fail("MAP", "'p'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // AnyMapTest
     private boolean eat_AnyMapTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(252, 0, 1, dyn);
         if (!eat_MAP(elem, attr)) return false; // MAP
         dyn = dyn_saved; }
@@ -2675,12 +2763,13 @@ public final class XPath31Parser
         if (!eat_ws(elem, attr)) return false; // ws
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // TypedFunctionTest
     private boolean eat_TypedFunctionTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(247, 0, 1, dyn);
         if (!eat_FUNCTION(elem, attr)) return false; // FUNCTION
         dyn = dyn_saved; }
@@ -2698,43 +2787,46 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // AS
     private boolean eat_AS(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(341, 0, 1, dyn);
         if (!eat_203(elem, attr)) return false; // |203
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("AS", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |203
     private boolean eat_203(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("AS", "'a'");
         pos++;
         if (!inset(S20, A20, peek(pos))) return fail("AS", "'s'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |151
     private boolean eat_151(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D72))
         {
         case 0:
         {
             if (!eat_148(elem, attr)) return false; // |148
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("TypedFunctionTest", null);
@@ -2744,24 +2836,27 @@ public final class XPath31Parser
     // |148
     private boolean eat_148(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_150(elem, attr)) return false; // |150
-        return true;
+        return leaveRule();
     }
 
     // |150
     private boolean eat_150(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(250, 0, 1, dyn);
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_149(elem, attr)) return false; // |149
-        return true;
+        return leaveRule();
     }
 
     // |149
     private boolean eat_149(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D75))
@@ -2779,7 +2874,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("TypedFunctionTest", null);
@@ -2790,17 +2885,19 @@ public final class XPath31Parser
     // FUNCTION
     private boolean eat_FUNCTION(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(351, 0, 1, dyn);
         if (!eat_208(elem, attr)) return false; // |208
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("FUNCTION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |208
     private boolean eat_208(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S21, A21, peek(pos))) return fail("FUNCTION", "'f'");
         pos++;
         if (!inset(S22, A22, peek(pos))) return fail("FUNCTION", "'u'");
@@ -2817,12 +2914,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("FUNCTION", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // AnyFunctionTest
     private boolean eat_AnyFunctionTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(246, 0, 1, dyn);
         if (!eat_FUNCTION(elem, attr)) return false; // FUNCTION
         dyn = dyn_saved; }
@@ -2835,12 +2933,13 @@ public final class XPath31Parser
         if (!eat_ws(elem, attr)) return false; // ws
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // AnyItemTest
     private boolean eat_AnyItemTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(204, 0, 1, dyn);
         if (!eat_122(elem, attr)) return false; // |122
         dyn = dyn_saved; }
@@ -2851,12 +2950,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |122
     private boolean eat_122(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("AnyItemTest", "'i'");
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("AnyItemTest", "'t'");
@@ -2865,73 +2965,74 @@ public final class XPath31Parser
         pos++;
         if (!inset(S18, A18, peek(pos))) return fail("AnyItemTest", "'m'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // KindTest
     private boolean eat_KindTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D81))
         {
         case 0:
         {
             if (attr != null) { if (!eat_DocumentTest(elem, attr)) return false; }
             else if (!eat_DocumentTest(element(elem, "DocumentTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_ElementTest(elem, attr)) return false; }
             else if (!eat_ElementTest(element(elem, "ElementTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_AttributeTest(elem, attr)) return false; }
             else if (!eat_AttributeTest(element(elem, "AttributeTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (attr != null) { if (!eat_SchemaElementTest(elem, attr)) return false; }
             else if (!eat_SchemaElementTest(element(elem, "SchemaElementTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (attr != null) { if (!eat_SchemaAttributeTest(elem, attr)) return false; }
             else if (!eat_SchemaAttributeTest(element(elem, "SchemaAttributeTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (attr != null) { if (!eat_PITest(elem, attr)) return false; }
             else if (!eat_PITest(element(elem, "PITest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 6:
         {
             if (attr != null) { if (!eat_CommentTest(elem, attr)) return false; }
             else if (!eat_CommentTest(element(elem, "CommentTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 7:
         {
             if (attr != null) { if (!eat_TextTest(elem, attr)) return false; }
             else if (!eat_TextTest(element(elem, "TextTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 8:
         {
             if (attr != null) { if (!eat_NamespaceNodeTest(elem, attr)) return false; }
             else if (!eat_NamespaceNodeTest(element(elem, "NamespaceNodeTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 9:
         {
             if (attr != null) { if (!eat_AnyKindTest(elem, attr)) return false; }
             else if (!eat_AnyKindTest(element(elem, "AnyKindTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("KindTest", null);
@@ -2941,6 +3042,7 @@ public final class XPath31Parser
     // AnyKindTest
     private boolean eat_AnyKindTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(209, 0, 1, dyn);
         if (!eat_123(elem, attr)) return false; // |123
         dyn = dyn_saved; }
@@ -2951,12 +3053,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |123
     private boolean eat_123(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S23, A23, peek(pos))) return fail("AnyKindTest", "'n'");
         pos++;
         if (!inset(S27, A27, peek(pos))) return fail("AnyKindTest", "'o'");
@@ -2965,12 +3068,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("AnyKindTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // NamespaceNodeTest
     private boolean eat_NamespaceNodeTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(219, 0, 1, dyn);
         if (!eat_129(elem, attr)) return false; // |129
         dyn = dyn_saved; }
@@ -2981,12 +3085,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |129
     private boolean eat_129(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S23, A23, peek(pos))) return fail("NamespaceNodeTest", "'n'");
         pos++;
         if (!inset(S14, A14, peek(pos))) return fail("NamespaceNodeTest", "'a'");
@@ -3015,12 +3120,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("NamespaceNodeTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // TextTest
     private boolean eat_TextTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(215, 0, 1, dyn);
         if (!eat_127(elem, attr)) return false; // |127
         dyn = dyn_saved; }
@@ -3031,12 +3137,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |127
     private boolean eat_127(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S25, A25, peek(pos))) return fail("TextTest", "'t'");
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("TextTest", "'e'");
@@ -3045,12 +3152,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("TextTest", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // CommentTest
     private boolean eat_CommentTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(217, 0, 1, dyn);
         if (!eat_128(elem, attr)) return false; // |128
         dyn = dyn_saved; }
@@ -3061,12 +3169,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |128
     private boolean eat_128(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S24, A24, peek(pos))) return fail("CommentTest", "'c'");
         pos++;
         if (!inset(S27, A27, peek(pos))) return fail("CommentTest", "'o'");
@@ -3081,12 +3190,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("CommentTest", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // PITest
     private boolean eat_PITest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(221, 0, 1, dyn);
         if (!eat_130(elem, attr)) return false; // |130
         dyn = dyn_saved; }
@@ -3100,22 +3210,23 @@ public final class XPath31Parser
         if (!eat_132(elem, attr)) return false; // |132
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |132
     private boolean eat_132(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D91))
         {
         case 0:
         {
             if (!eat_131(elem, attr)) return false; // |131
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PITest", null);
@@ -3125,6 +3236,7 @@ public final class XPath31Parser
     // |131
     private boolean eat_131(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D92))
         {
         case 0:
@@ -3134,13 +3246,13 @@ public final class XPath31Parser
             else if (!eat_ncname(element(elem, "NCName"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_StringLiteral(elem, attr)) return false; }
             else if (!eat_StringLiteral(element(elem, "StringLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PITest", null);
@@ -3150,6 +3262,7 @@ public final class XPath31Parser
     // StringLiteral
     private boolean eat_StringLiteral(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D93))
         {
         case 0:
@@ -3163,7 +3276,7 @@ public final class XPath31Parser
             pos++;
             if (pos + 1 <= n && inset(S32, A32, in[pos + 0])) return fail("StringLiteral", "not '\"'");
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -3176,7 +3289,7 @@ public final class XPath31Parser
             pos++;
             if (pos + 1 <= n && inset(S33, A33, in[pos + 0])) return fail("StringLiteral", "not #27");
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         default:
             return fail("StringLiteral", null);
@@ -3186,6 +3299,7 @@ public final class XPath31Parser
     // |187
     private boolean eat_187(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             // Fast path, these characters need no other rule.
@@ -3207,7 +3321,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("StringLiteral", null);
@@ -3218,6 +3332,7 @@ public final class XPath31Parser
     // |186
     private boolean eat_186(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D95))
         {
         case 0:
@@ -3225,7 +3340,7 @@ public final class XPath31Parser
             if (!inset(S34, A34, peek(pos))) return fail("StringLiteral", "not #27, #d800-#dfff");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -3234,7 +3349,7 @@ public final class XPath31Parser
             if (!inset(S33, A33, peek(pos))) return fail("StringLiteral", "#27");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("StringLiteral", null);
@@ -3244,6 +3359,7 @@ public final class XPath31Parser
     // |185
     private boolean eat_185(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             // Fast path, these characters need no other rule.
@@ -3265,7 +3381,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("StringLiteral", null);
@@ -3276,6 +3392,7 @@ public final class XPath31Parser
     // |184
     private boolean eat_184(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D97))
         {
         case 0:
@@ -3283,7 +3400,7 @@ public final class XPath31Parser
             if (!inset(S35, A35, peek(pos))) return fail("StringLiteral", "not '\"', #d800-#dfff");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -3292,7 +3409,7 @@ public final class XPath31Parser
             if (!inset(S32, A32, peek(pos))) return fail("StringLiteral", "'\"'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("StringLiteral", null);
@@ -3302,6 +3419,7 @@ public final class XPath31Parser
     // |130
     private boolean eat_130(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S19, A19, peek(pos))) return fail("PITest", "'p'");
         pos++;
         if (!inset(S15, A15, peek(pos))) return fail("PITest", "'r'");
@@ -3346,12 +3464,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("PITest", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // SchemaAttributeTest
     private boolean eat_SchemaAttributeTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(232, 0, 1, dyn);
         if (!eat_139(elem, attr)) return false; // |139
         dyn = dyn_saved; }
@@ -3365,12 +3484,13 @@ public final class XPath31Parser
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |139
     private boolean eat_139(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S20, A20, peek(pos))) return fail("SchemaAttributeTest", "'s'");
         pos++;
         if (!inset(S24, A24, peek(pos))) return fail("SchemaAttributeTest", "'c'");
@@ -3403,12 +3523,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("SchemaAttributeTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // SchemaElementTest
     private boolean eat_SchemaElementTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(243, 0, 1, dyn);
         if (!eat_147(elem, attr)) return false; // |147
         dyn = dyn_saved; }
@@ -3422,12 +3543,13 @@ public final class XPath31Parser
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |147
     private boolean eat_147(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S20, A20, peek(pos))) return fail("SchemaElementTest", "'s'");
         pos++;
         if (!inset(S24, A24, peek(pos))) return fail("SchemaElementTest", "'c'");
@@ -3456,12 +3578,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("SchemaElementTest", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // AttributeTest
     private boolean eat_AttributeTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(225, 0, 1, dyn);
         if (!eat_133(elem, attr)) return false; // |133
         dyn = dyn_saved; }
@@ -3475,22 +3598,23 @@ public final class XPath31Parser
         if (!eat_138(elem, attr)) return false; // |138
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |138
     private boolean eat_138(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D104))
         {
         case 0:
         {
             if (!eat_134(elem, attr)) return false; // |134
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("AttributeTest", null);
@@ -3500,26 +3624,28 @@ public final class XPath31Parser
     // |134
     private boolean eat_134(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(227, 0, 1, dyn);
         if (!eat_135(elem, attr)) return false; // |135
         dyn = dyn_saved; }
         if (!eat_137(elem, attr)) return false; // |137
-        return true;
+        return leaveRule();
     }
 
     // |137
     private boolean eat_137(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D106))
         {
         case 0:
         {
             if (!eat_136(elem, attr)) return false; // |136
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("AttributeTest", null);
@@ -3529,36 +3655,39 @@ public final class XPath31Parser
     // |136
     private boolean eat_136(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(229, 0, 1, dyn);
         if (!eat_COMMA(elem, attr)) return false; // COMMA
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_TypeName(elem, attr)) return false; }
         else if (!eat_TypeName(element(elem, "TypeName"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // TypeName
     private boolean eat_TypeName(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_EQName(elem, attr)) return false; // EQName
-        return true;
+        return leaveRule();
     }
 
     // |135
     private boolean eat_135(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D109))
         {
         case 0:
         {
             if (!eat_EQName(elem, attr)) return false; // EQName
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_star(elem, attr)) return false; }
             else if (!eat_star(element(elem, "Wildcard"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("AttributeTest", null);
@@ -3568,15 +3697,17 @@ public final class XPath31Parser
     // star
     private boolean eat_star(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S13, A13, peek(pos))) return fail("star", "'*'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |133
     private boolean eat_133(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("AttributeTest", "'a'");
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("AttributeTest", "'t'");
@@ -3595,12 +3726,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("AttributeTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ElementTest
     private boolean eat_ElementTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(234, 0, 1, dyn);
         if (!eat_140(elem, attr)) return false; // |140
         dyn = dyn_saved; }
@@ -3614,22 +3746,23 @@ public final class XPath31Parser
         if (!eat_146(elem, attr)) return false; // |146
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |146
     private boolean eat_146(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D113))
         {
         case 0:
         {
             if (!eat_141(elem, attr)) return false; // |141
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ElementTest", null);
@@ -3639,26 +3772,28 @@ public final class XPath31Parser
     // |141
     private boolean eat_141(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(236, 0, 1, dyn);
         if (!eat_142(elem, attr)) return false; // |142
         dyn = dyn_saved; }
         if (!eat_145(elem, attr)) return false; // |145
-        return true;
+        return leaveRule();
     }
 
     // |145
     private boolean eat_145(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D115))
         {
         case 0:
         {
             if (!eat_143(elem, attr)) return false; // |143
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ElementTest", null);
@@ -3668,6 +3803,7 @@ public final class XPath31Parser
     // |143
     private boolean eat_143(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(238, 0, 1, dyn);
         if (!eat_COMMA(elem, attr)) return false; // COMMA
         dyn = dyn_saved; }
@@ -3676,23 +3812,24 @@ public final class XPath31Parser
         else if (!eat_TypeName(element(elem, "TypeName"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_144(elem, attr)) return false; // |144
-        return true;
+        return leaveRule();
     }
 
     // |144
     private boolean eat_144(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D117))
         {
         case 0:
         {
             if (attr != null) { if (!eat_Nillable(elem, attr)) return false; }
             else if (!eat_Nillable(element(elem, "Nillable"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ElementTest", null);
@@ -3702,27 +3839,29 @@ public final class XPath31Parser
     // Nillable
     private boolean eat_Nillable(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S40, A40, peek(pos))) return fail("Nillable", "'?'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |142
     private boolean eat_142(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D119))
         {
         case 0:
         {
             if (!eat_EQName(elem, attr)) return false; // EQName
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_star(elem, attr)) return false; }
             else if (!eat_star(element(elem, "Wildcard"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ElementTest", null);
@@ -3732,6 +3871,7 @@ public final class XPath31Parser
     // |140
     private boolean eat_140(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("ElementTest", "'e'");
         pos++;
         if (!inset(S39, A39, peek(pos))) return fail("ElementTest", "'l'");
@@ -3746,12 +3886,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("ElementTest", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // DocumentTest
     private boolean eat_DocumentTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(211, 0, 1, dyn);
         if (!eat_124(elem, attr)) return false; // |124
         dyn = dyn_saved; }
@@ -3765,22 +3906,23 @@ public final class XPath31Parser
         if (!eat_126(elem, attr)) return false; // |126
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |126
     private boolean eat_126(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D122))
         {
         case 0:
         {
             if (!eat_125(elem, attr)) return false; // |125
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DocumentTest", null);
@@ -3790,19 +3932,20 @@ public final class XPath31Parser
     // |125
     private boolean eat_125(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D123))
         {
         case 0:
         {
             if (attr != null) { if (!eat_ElementTest(elem, attr)) return false; }
             else if (!eat_ElementTest(element(elem, "ElementTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_SchemaElementTest(elem, attr)) return false; }
             else if (!eat_SchemaElementTest(element(elem, "SchemaElementTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DocumentTest", null);
@@ -3812,6 +3955,7 @@ public final class XPath31Parser
     // |124
     private boolean eat_124(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S29, A29, peek(pos))) return fail("DocumentTest", "'d'");
         pos++;
         if (!inset(S27, A27, peek(pos))) return fail("DocumentTest", "'o'");
@@ -3838,12 +3982,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("DocumentTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // EmptySequenceTest
     private boolean eat_EmptySequenceTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(200, 0, 1, dyn);
         if (!eat_121(elem, attr)) return false; // |121
         dyn = dyn_saved; }
@@ -3854,12 +3999,13 @@ public final class XPath31Parser
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |121
     private boolean eat_121(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("EmptySequenceTest", "'e'");
         pos++;
         if (!inset(S18, A18, peek(pos))) return fail("EmptySequenceTest", "'m'");
@@ -3888,44 +4034,48 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("EmptySequenceTest", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // OF
     private boolean eat_OF(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(363, 0, 1, dyn);
         if (!eat_214(elem, attr)) return false; // |214
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("OF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |214
     private boolean eat_214(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S27, A27, peek(pos))) return fail("OF", "'o'");
         pos++;
         if (!inset(S21, A21, peek(pos))) return fail("OF", "'f'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // INSTANCE
     private boolean eat_INSTANCE(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(357, 0, 1, dyn);
         if (!eat_211(elem, attr)) return false; // |211
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("INSTANCE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |211
     private boolean eat_211(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("INSTANCE", "'i'");
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("INSTANCE", "'n'");
@@ -3942,33 +4092,35 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("INSTANCE", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // TreatExpr
     private boolean eat_TreatExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(53, 0, 1, dyn);
         if (attr != null) { if (!eat_CastableExpr(elem, attr)) return false; }
         else if (!eat_CastableExpr(element(elem, "CastableExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_33(elem, attr)) return false; // |33
-        return true;
+        return leaveRule();
     }
 
     // |33
     private boolean eat_33(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D132))
         {
         case 0:
         {
             if (!eat_32(elem, attr)) return false; // |32
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("TreatExpr", null);
@@ -3978,6 +4130,7 @@ public final class XPath31Parser
     // |32
     private boolean eat_32(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(54, 0, 1, dyn);
         if (!eat_TREAT(elem, attr)) return false; // TREAT
         dyn = dyn_saved; }
@@ -3986,23 +4139,25 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // TREAT
     private boolean eat_TREAT(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(375, 0, 1, dyn);
         if (!eat_220(elem, attr)) return false; // |220
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("TREAT", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |220
     private boolean eat_220(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S25, A25, peek(pos))) return fail("TREAT", "'t'");
         pos++;
         if (!inset(S15, A15, peek(pos))) return fail("TREAT", "'r'");
@@ -4013,33 +4168,35 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("TREAT", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // CastableExpr
     private boolean eat_CastableExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(56, 0, 1, dyn);
         if (attr != null) { if (!eat_CastExpr(elem, attr)) return false; }
         else if (!eat_CastExpr(element(elem, "CastExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_35(elem, attr)) return false; // |35
-        return true;
+        return leaveRule();
     }
 
     // |35
     private boolean eat_35(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D137))
         {
         case 0:
         {
             if (!eat_34(elem, attr)) return false; // |34
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("CastableExpr", null);
@@ -4049,6 +4206,7 @@ public final class XPath31Parser
     // |34
     private boolean eat_34(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(57, 0, 1, dyn);
         if (!eat_CASTABLE(elem, attr)) return false; // CASTABLE
         dyn = dyn_saved; }
@@ -4057,34 +4215,36 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SingleType(elem, attr)) return false; }
         else if (!eat_SingleType(element(elem, "SingleType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // SingleType
     private boolean eat_SingleType(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(195, 0, 1, dyn);
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
         if (!eat_119(elem, attr)) return false; // |119
-        return true;
+        return leaveRule();
     }
 
     // |119
     private boolean eat_119(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D140))
         {
         case 0:
         {
             if (attr != null) { if (!eat_optional(elem, attr)) return false; }
             else if (!eat_optional(element(elem, "OccurrenceIndicator"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (pos + 1 <= n && inset(S40, A40, in[pos + 0])) return fail("SingleType", "not '?'");
-            return true;
+            return leaveRule();
         }
         default:
             return fail("SingleType", null);
@@ -4094,27 +4254,30 @@ public final class XPath31Parser
     // optional
     private boolean eat_optional(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S40, A40, peek(pos))) return fail("optional", "'?'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // CASTABLE
     private boolean eat_CASTABLE(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(345, 0, 1, dyn);
         if (!eat_205(elem, attr)) return false; // |205
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("CASTABLE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |205
     private boolean eat_205(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S24, A24, peek(pos))) return fail("CASTABLE", "'c'");
         pos++;
         if (!inset(S14, A14, peek(pos))) return fail("CASTABLE", "'a'");
@@ -4131,33 +4294,35 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("CASTABLE", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // CastExpr
     private boolean eat_CastExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(59, 0, 1, dyn);
         if (attr != null) { if (!eat_ArrowExpr(elem, attr)) return false; }
         else if (!eat_ArrowExpr(element(elem, "ArrowExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_37(elem, attr)) return false; // |37
-        return true;
+        return leaveRule();
     }
 
     // |37
     private boolean eat_37(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D145))
         {
         case 0:
         {
             if (!eat_36(elem, attr)) return false; // |36
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("CastExpr", null);
@@ -4167,6 +4332,7 @@ public final class XPath31Parser
     // |36
     private boolean eat_36(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(60, 0, 1, dyn);
         if (!eat_CAST(elem, attr)) return false; // CAST
         dyn = dyn_saved; }
@@ -4175,23 +4341,25 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SingleType(elem, attr)) return false; }
         else if (!eat_SingleType(element(elem, "SingleType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // CAST
     private boolean eat_CAST(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(343, 0, 1, dyn);
         if (!eat_204(elem, attr)) return false; // |204
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("CAST", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |204
     private boolean eat_204(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S24, A24, peek(pos))) return fail("CAST", "'c'");
         pos++;
         if (!inset(S14, A14, peek(pos))) return fail("CAST", "'a'");
@@ -4200,23 +4368,25 @@ public final class XPath31Parser
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("CAST", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ArrowExpr
     private boolean eat_ArrowExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(62, 0, 1, dyn);
         if (attr != null) { if (!eat_UnaryExpr(elem, attr)) return false; }
         else if (!eat_UnaryExpr(element(elem, "UnaryExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_39(elem, attr)) return false; // |39
-        return true;
+        return leaveRule();
     }
 
     // |39
     private boolean eat_39(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D150))
@@ -4230,7 +4400,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("ArrowExpr", null);
@@ -4241,6 +4411,7 @@ public final class XPath31Parser
     // |38
     private boolean eat_38(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(63, 0, 1, dyn);
         if (!eat_ARROW(elem, attr)) return false; // ARROW
         dyn = dyn_saved; }
@@ -4250,12 +4421,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_ArgumentList(elem, attr)) return false; }
         else if (!eat_ArgumentList(element(elem, "ArgumentList"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // ArgumentList
     private boolean eat_ArgumentList(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(150, 0, 1, dyn);
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
@@ -4263,22 +4435,23 @@ public final class XPath31Parser
         if (!eat_100(elem, attr)) return false; // |100
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |100
     private boolean eat_100(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D153))
         {
         case 0:
         {
             if (!eat_97(elem, attr)) return false; // |97
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ArgumentList", null);
@@ -4288,23 +4461,26 @@ public final class XPath31Parser
     // |97
     private boolean eat_97(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_99(elem, attr)) return false; // |99
-        return true;
+        return leaveRule();
     }
 
     // |99
     private boolean eat_99(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(153, 0, 1, dyn);
         if (!eat_Argument(elem, attr)) return false; // Argument
         dyn = dyn_saved; }
         if (!eat_98(elem, attr)) return false; // |98
-        return true;
+        return leaveRule();
     }
 
     // |98
     private boolean eat_98(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D156))
@@ -4321,7 +4497,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("ArgumentList", null);
@@ -4332,18 +4508,19 @@ public final class XPath31Parser
     // Argument
     private boolean eat_Argument(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(155, dyn, in, n, pos))
         {
         case 0:
         {
             if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_ArgumentPlaceholder(elem, attr)) return false; }
             else if (!eat_ArgumentPlaceholder(element(elem, "ArgumentPlaceholder"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("Argument", null);
@@ -4353,33 +4530,35 @@ public final class XPath31Parser
     // ArgumentPlaceholder
     private boolean eat_ArgumentPlaceholder(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S40, A40, peek(pos))) return fail("ArgumentPlaceholder", "'?'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // ArrowFunctionSpecifier
     private boolean eat_ArrowFunctionSpecifier(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D159))
         {
         case 0:
         {
             if (!eat_EQName(elem, attr)) return false; // EQName
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_VarRef(elem, attr)) return false; }
             else if (!eat_VarRef(element(elem, "VarRef"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_ParenthesizedExpr(elem, attr)) return false; }
             else if (!eat_ParenthesizedExpr(element(elem, "ParenthesizedExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ArrowFunctionSpecifier", null);
@@ -4389,6 +4568,7 @@ public final class XPath31Parser
     // ParenthesizedExpr
     private boolean eat_ParenthesizedExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(164, 0, 1, dyn);
         if (!eat_LPAREN(elem, attr)) return false; // LPAREN
         dyn = dyn_saved; }
@@ -4396,23 +4576,24 @@ public final class XPath31Parser
         if (!eat_101(elem, attr)) return false; // |101
         dyn = dyn_saved; }
         if (!eat_RPAREN(elem, attr)) return false; // RPAREN
-        return true;
+        return leaveRule();
     }
 
     // |101
     private boolean eat_101(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D161))
         {
         case 0:
         {
             if (attr != null) { if (!eat_Expr(elem, attr)) return false; }
             else if (!eat_Expr(element(elem, "Expr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ParenthesizedExpr", null);
@@ -4422,67 +4603,74 @@ public final class XPath31Parser
     // VarRef
     private boolean eat_VarRef(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(163, 0, 1, dyn);
         if (!eat_DOLLAR(elem, attr)) return false; // DOLLAR
         dyn = dyn_saved; }
         if (!eat_EQName(elem, attr)) return false; // EQName
-        return true;
+        return leaveRule();
     }
 
     // DOLLAR
     private boolean eat_DOLLAR(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S42, A42, peek(pos))) return fail("DOLLAR", "'$'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // ARROW
     private boolean eat_ARROW(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(335, 0, 1, dyn);
         if (!eat_200(elem, attr)) return false; // |200
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |200
     private boolean eat_200(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S43, A43, peek(pos))) return fail("ARROW", "'='");
         pos++;
         if (!inset(S44, A44, peek(pos))) return fail("ARROW", "'>'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // UnaryExpr
     private boolean eat_UnaryExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(65, 0, 1, dyn);
         if (!eat_40(elem, attr)) return false; // |40
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SimpleMapExpr(elem, attr)) return false; }
         else if (!eat_SimpleMapExpr(element(elem, "SimpleMapExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // SimpleMapExpr
     private boolean eat_SimpleMapExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(67, 0, 1, dyn);
         if (attr != null) { if (!eat_PathExpr(elem, attr)) return false; }
         else if (!eat_PathExpr(element(elem, "PathExpr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_42(elem, attr)) return false; // |42
-        return true;
+        return leaveRule();
     }
 
     // |42
     private boolean eat_42(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D168))
@@ -4496,7 +4684,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("SimpleMapExpr", null);
@@ -4507,17 +4695,19 @@ public final class XPath31Parser
     // |41
     private boolean eat_41(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(68, 0, 1, dyn);
         if (!eat_BANG(elem, attr)) return false; // BANG
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_PathExpr(elem, attr)) return false; }
         else if (!eat_PathExpr(element(elem, "PathExpr"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // PathExpr
     private boolean eat_PathExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D170))
         {
         case 0:
@@ -4527,7 +4717,7 @@ public final class XPath31Parser
             else if (!eat_slash(element(elem, "op"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_67(elem, attr)) return false; // |67
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -4537,13 +4727,13 @@ public final class XPath31Parser
             dyn = dyn_saved; }
             if (attr != null) { if (!eat_RelativePathExpr(elem, attr)) return false; }
             else if (!eat_RelativePathExpr(element(elem, "RelativePathExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_RelativePathExpr(elem, attr)) return false; }
             else if (!eat_RelativePathExpr(element(elem, "RelativePathExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PathExpr", null);
@@ -4553,16 +4743,18 @@ public final class XPath31Parser
     // RelativePathExpr
     private boolean eat_RelativePathExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(103, 0, 1, dyn);
         if (!eat_StepExpr(elem, attr)) return false; // StepExpr
         dyn = dyn_saved; }
         if (!eat_70(elem, attr)) return false; // |70
-        return true;
+        return leaveRule();
     }
 
     // |70
     private boolean eat_70(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D172))
@@ -4576,7 +4768,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("RelativePathExpr", null);
@@ -4587,29 +4779,31 @@ public final class XPath31Parser
     // |68
     private boolean eat_68(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(104, 0, 1, dyn);
         if (!eat_69(elem, attr)) return false; // |69
         dyn = dyn_saved; }
         if (!eat_StepExpr(elem, attr)) return false; // StepExpr
-        return true;
+        return leaveRule();
     }
 
     // StepExpr
     private boolean eat_StepExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(111, dyn, in, n, pos))
         {
         case 0:
         {
             if (attr != null) { if (!eat_PostfixExpr(elem, attr)) return false; }
             else if (!eat_PostfixExpr(element(elem, "PostfixExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_AxisStep(elem, attr)) return false; }
             else if (!eat_AxisStep(element(elem, "AxisStep"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("StepExpr", null);
@@ -4619,16 +4813,18 @@ public final class XPath31Parser
     // AxisStep
     private boolean eat_AxisStep(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(112, 0, 1, dyn);
         if (!eat_72(elem, attr)) return false; // |72
         dyn = dyn_saved; }
         if (!eat_73(elem, attr)) return false; // |73
-        return true;
+        return leaveRule();
     }
 
     // |73
     private boolean eat_73(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D176))
@@ -4643,7 +4839,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("AxisStep", null);
@@ -4654,6 +4850,7 @@ public final class XPath31Parser
     // Predicate
     private boolean eat_Predicate(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(157, 0, 1, dyn);
         if (!eat_LBRACKET(elem, attr)) return false; // LBRACKET
         dyn = dyn_saved; }
@@ -4662,41 +4859,44 @@ public final class XPath31Parser
         else if (!eat_Expr(element(elem, "Expr"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_RBRACKET(elem, attr)) return false; // RBRACKET
-        return true;
+        return leaveRule();
     }
 
     // RBRACKET
     private boolean eat_RBRACKET(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S45, A45, peek(pos))) return fail("RBRACKET", "']'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // LBRACKET
     private boolean eat_LBRACKET(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S46, A46, peek(pos))) return fail("LBRACKET", "'['");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |72
     private boolean eat_72(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(113, dyn, in, n, pos))
         {
         case 0:
         {
             if (!eat_ReverseStep(elem, attr)) return false; // ReverseStep
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_ForwardStep(elem, attr)) return false; // ForwardStep
-            return true;
+            return leaveRule();
         }
         default:
             return fail("AxisStep", null);
@@ -4706,6 +4906,7 @@ public final class XPath31Parser
     // ForwardStep
     private boolean eat_ForwardStep(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(115, dyn, in, n, pos))
         {
         case 0:
@@ -4718,13 +4919,13 @@ public final class XPath31Parser
             if (!eat_AXIS(elem, attr)) return false; // AXIS
             dyn = dyn_saved; }
             if (!eat_NodeTest(elem, attr)) return false; // NodeTest
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_AbbrevForwardStep(elem, attr)) return false; }
             else if (!eat_AbbrevForwardStep(element(elem, "AbbrevForwardStep"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ForwardStep", null);
@@ -4734,28 +4935,30 @@ public final class XPath31Parser
     // AbbrevForwardStep
     private boolean eat_AbbrevForwardStep(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(126, 0, 1, dyn);
         if (!eat_83(elem, attr)) return false; // |83
         dyn = dyn_saved; }
         if (!eat_NodeTest(elem, attr)) return false; // NodeTest
-        return true;
+        return leaveRule();
     }
 
     // NodeTest
     private boolean eat_NodeTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(139, dyn, in, n, pos))
         {
         case 0:
         {
             if (!eat_KindTest(elem, attr)) return false; // KindTest
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_NameTest(elem, attr)) return false; }
             else if (!eat_NameTest(element(elem, "NameTest"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("NodeTest", null);
@@ -4765,18 +4968,19 @@ public final class XPath31Parser
     // NameTest
     private boolean eat_NameTest(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(140, dyn, in, n, pos))
         {
         case 0:
         {
             if (!eat_EQName(elem, attr)) return false; // EQName
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_Wildcard(elem, attr)) return false; }
             else if (!eat_Wildcard(element(elem, "Wildcard"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("NameTest", null);
@@ -4786,16 +4990,18 @@ public final class XPath31Parser
     // Wildcard
     private boolean eat_Wildcard(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(141, 0, 1, dyn);
         if (!eat_91(elem, attr)) return false; // |91
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |91
     private boolean eat_91(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D186))
         {
         case 0:
@@ -4804,7 +5010,7 @@ public final class XPath31Parser
             pos++;
             if (pos + 2 <= n && inset(S3, A3, in[pos + 0]) && inset(S11, A11, in[pos + 1])) return fail("Wildcard", "not ':' 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
             if (pos + 2 <= n && inset(S3, A3, in[pos + 0]) && inset(S13, A13, in[pos + 1])) return fail("Wildcard", "not ':' '*'");
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -4813,7 +5019,7 @@ public final class XPath31Parser
             else if (!eat_ncname(element(elem, "prefix"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_92(elem, attr)) return false; // |92
-            return true;
+            return leaveRule();
         }
         case 2:
         {
@@ -4822,7 +5028,7 @@ public final class XPath31Parser
             dyn = dyn_saved; }
             if (attr != null) { if (!eat_ncname(elem, attr)) return false; }
             else if (!eat_ncname(element(elem, "local"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
@@ -4832,7 +5038,7 @@ public final class XPath31Parser
             dyn = dyn_saved; }
             if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("Wildcard", null);
@@ -4842,6 +5048,7 @@ public final class XPath31Parser
     // braced_uri
     private boolean eat_braced_uri(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(261, 0, 1, dyn);
         if (!eat_154(elem, attr)) return false; // |154
         dyn = dyn_saved; }
@@ -4850,12 +5057,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (!inset(S6, A6, peek(pos))) return fail("braced_uri", "'}'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |155
     private boolean eat_155(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -4867,54 +5075,58 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S6, A6, c)) return fail("braced_uri", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |154
     private boolean eat_154(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S7, A7, peek(pos))) return fail("braced_uri", "'Q'");
         pos++;
         if (!inset(S8, A8, peek(pos))) return fail("braced_uri", "'{'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |93
     private boolean eat_93(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
         pos++;
         if (!inset(S3, A3, peek(pos))) return fail("Wildcard", "':'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |92
     private boolean eat_92(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("Wildcard", "':'");
         pos++;
         if (!inset(S13, A13, peek(pos))) return fail("Wildcard", "'*'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |83
     private boolean eat_83(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D192))
         {
         case 0:
         {
             if (attr != null) { if (!eat_AbbrevAttribute(elem, attr)) return false; }
             else if (!eat_AbbrevAttribute(element(elem, "AbbrevAttribute"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("AbbrevForwardStep", null);
@@ -4924,87 +5136,92 @@ public final class XPath31Parser
     // AbbrevAttribute
     private boolean eat_AbbrevAttribute(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S47, A47, peek(pos))) return fail("AbbrevAttribute", "'@'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // AXIS
     private boolean eat_AXIS(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(327, 0, 1, dyn);
         if (!eat_196(elem, attr)) return false; // |196
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |196
     private boolean eat_196(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("AXIS", "':'");
         pos++;
         if (!inset(S3, A3, peek(pos))) return fail("AXIS", "':'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ForwardAxis
     private boolean eat_ForwardAxis(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(116, 0, 1, dyn);
         if (!eat_74(elem, attr)) return false; // |74
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ForwardAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |74
     private boolean eat_74(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D197))
         {
         case 0:
         {
             if (!eat_75(elem, attr)) return false; // |75
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_76(elem, attr)) return false; // |76
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_77(elem, attr)) return false; // |77
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (!eat_78(elem, attr)) return false; // |78
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (!eat_79(elem, attr)) return false; // |79
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (!eat_80(elem, attr)) return false; // |80
-            return true;
+            return leaveRule();
         }
         case 6:
         {
             if (!eat_81(elem, attr)) return false; // |81
-            return true;
+            return leaveRule();
         }
         case 7:
         {
             if (!eat_82(elem, attr)) return false; // |82
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ForwardAxis", null);
@@ -5014,6 +5231,7 @@ public final class XPath31Parser
     // |82
     private boolean eat_82(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S23, A23, peek(pos))) return fail("ForwardAxis", "'n'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5041,12 +5259,13 @@ public final class XPath31Parser
         if (!inset(S28, A28, peek(pos))) return fail("ForwardAxis", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |81
     private boolean eat_81(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5074,12 +5293,13 @@ public final class XPath31Parser
         if (!inset(S36, A36, peek(pos))) return fail("ForwardAxis", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |80
     private boolean eat_80(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5131,12 +5351,13 @@ public final class XPath31Parser
         if (!inset(S36, A36, peek(pos))) return fail("ForwardAxis", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |79
     private boolean eat_79(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S29, A29, peek(pos))) return fail("ForwardAxis", "'d'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5191,12 +5412,13 @@ public final class XPath31Parser
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |78
     private boolean eat_78(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S20, A20, peek(pos))) return fail("ForwardAxis", "'s'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5209,12 +5431,13 @@ public final class XPath31Parser
         if (!inset(S21, A21, peek(pos))) return fail("ForwardAxis", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |77
     private boolean eat_77(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("ForwardAxis", "'a'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5242,12 +5465,13 @@ public final class XPath31Parser
         if (!inset(S28, A28, peek(pos))) return fail("ForwardAxis", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |76
     private boolean eat_76(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S29, A29, peek(pos))) return fail("ForwardAxis", "'d'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5278,12 +5502,13 @@ public final class XPath31Parser
         if (!inset(S25, A25, peek(pos))) return fail("ForwardAxis", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |75
     private boolean eat_75(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S24, A24, peek(pos))) return fail("ForwardAxis", "'c'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5299,12 +5524,13 @@ public final class XPath31Parser
         if (!inset(S29, A29, peek(pos))) return fail("ForwardAxis", "'d'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ReverseStep
     private boolean eat_ReverseStep(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D206))
         {
         case 0:
@@ -5317,13 +5543,13 @@ public final class XPath31Parser
             if (!eat_AXIS(elem, attr)) return false; // AXIS
             dyn = dyn_saved; }
             if (!eat_NodeTest(elem, attr)) return false; // NodeTest
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_AbbrevReverseStep(elem, attr)) return false; }
             else if (!eat_AbbrevReverseStep(element(elem, "AbbrevReverseStep"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ReverseStep", null);
@@ -5333,63 +5559,67 @@ public final class XPath31Parser
     // AbbrevReverseStep
     private boolean eat_AbbrevReverseStep(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(137, 0, 1, dyn);
         if (!eat_90(elem, attr)) return false; // |90
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |90
     private boolean eat_90(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S49, A49, peek(pos))) return fail("AbbrevReverseStep", "'.'");
         pos++;
         if (!inset(S49, A49, peek(pos))) return fail("AbbrevReverseStep", "'.'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ReverseAxis
     private boolean eat_ReverseAxis(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(130, 0, 1, dyn);
         if (!eat_84(elem, attr)) return false; // |84
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ReverseAxis", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |84
     private boolean eat_84(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D210))
         {
         case 0:
         {
             if (!eat_85(elem, attr)) return false; // |85
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_86(elem, attr)) return false; // |86
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_87(elem, attr)) return false; // |87
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (!eat_88(elem, attr)) return false; // |88
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (!eat_89(elem, attr)) return false; // |89
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ReverseAxis", null);
@@ -5399,6 +5629,7 @@ public final class XPath31Parser
     // |89
     private boolean eat_89(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("ReverseAxis", "'a'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5447,12 +5678,13 @@ public final class XPath31Parser
         if (!inset(S21, A21, peek(pos))) return fail("ReverseAxis", "'f'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |88
     private boolean eat_88(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5480,12 +5712,13 @@ public final class XPath31Parser
         if (!inset(S36, A36, peek(pos))) return fail("ReverseAxis", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |87
     private boolean eat_87(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5537,12 +5770,13 @@ public final class XPath31Parser
         if (!inset(S36, A36, peek(pos))) return fail("ReverseAxis", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |86
     private boolean eat_86(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("ReverseAxis", "'a'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5567,12 +5801,13 @@ public final class XPath31Parser
         if (!inset(S15, A15, peek(pos))) return fail("ReverseAxis", "'r'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |85
     private boolean eat_85(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S19, A19, peek(pos))) return fail("ReverseAxis", "'p'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -5591,22 +5826,24 @@ public final class XPath31Parser
         if (!inset(S25, A25, peek(pos))) return fail("ReverseAxis", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // PostfixExpr
     private boolean eat_PostfixExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(147, 0, 1, dyn);
         if (!eat_PrimaryExpr(elem, attr)) return false; // PrimaryExpr
         dyn = dyn_saved; }
         if (!eat_96(elem, attr)) return false; // |96
-        return true;
+        return leaveRule();
     }
 
     // |96
     private boolean eat_96(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D217))
@@ -5620,7 +5857,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("PostfixExpr", null);
@@ -5631,25 +5868,26 @@ public final class XPath31Parser
     // |95
     private boolean eat_95(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D218))
         {
         case 0:
         {
             if (attr != null) { if (!eat_Predicate(elem, attr)) return false; }
             else if (!eat_Predicate(element(elem, "Predicate"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_ArgumentList(elem, attr)) return false; }
             else if (!eat_ArgumentList(element(elem, "ArgumentList"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_Lookup(elem, attr)) return false; }
             else if (!eat_Lookup(element(elem, "Lookup"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PostfixExpr", null);
@@ -5659,6 +5897,7 @@ public final class XPath31Parser
     // Lookup
     private boolean eat_Lookup(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S40, A40, peek(pos))) return fail("Lookup", "'?'");
         pos++;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(158, 0, 2, dyn);
@@ -5666,12 +5905,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_KeySpecifier(elem, attr)) return false; }
         else if (!eat_KeySpecifier(element(elem, "KeySpecifier"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // KeySpecifier
     private boolean eat_KeySpecifier(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D220))
         {
         case 0:
@@ -5681,25 +5921,25 @@ public final class XPath31Parser
             else if (!eat_ncname(element(elem, "NCName"), null)) return false;
             dyn = dyn_saved; }
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_IntegerLiteral(elem, attr)) return false; }
             else if (!eat_IntegerLiteral(element(elem, "IntegerLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_ParenthesizedExpr(elem, attr)) return false; }
             else if (!eat_ParenthesizedExpr(element(elem, "ParenthesizedExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (attr != null) { if (!eat_star(elem, attr)) return false; }
             else if (!eat_star(element(elem, "Wildcard"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("KeySpecifier", null);
@@ -5709,35 +5949,39 @@ public final class XPath31Parser
     // IntegerLiteral
     private boolean eat_IntegerLiteral(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(288, 0, 1, dyn);
         if (!eat_digits(elem, attr)) return false; // digits
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S50, A50, in[pos + 0])) return fail("IntegerLiteral", "not '.', '0'-'9', 'E', 'e'");
         if (pos + 1 <= n && inset(S11, A11, in[pos + 0])) return fail("IntegerLiteral", "not 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // digits
     private boolean eat_digits(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_183(elem, attr)) return false; // |183
-        return true;
+        return leaveRule();
     }
 
     // |183
     private boolean eat_183(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S51, A51, peek(pos))) return fail("digits", "'0'-'9'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_182(elem, attr)) return false; // |182
-        return true;
+        return leaveRule();
     }
 
     // |182
     private boolean eat_182(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -5749,98 +5993,99 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S52, A52, c)) return fail("digits", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // PrimaryExpr
     private boolean eat_PrimaryExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (RT.predict(162, dyn, in, n, pos))
         {
         case 0:
         {
             if (attr != null) { if (!eat_IntegerLiteral(elem, attr)) return false; }
             else if (!eat_IntegerLiteral(element(elem, "IntegerLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_DecimalLiteral(elem, attr)) return false; }
             else if (!eat_DecimalLiteral(element(elem, "DecimalLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_DoubleLiteral(elem, attr)) return false; }
             else if (!eat_DoubleLiteral(element(elem, "DoubleLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (attr != null) { if (!eat_StringLiteral(elem, attr)) return false; }
             else if (!eat_StringLiteral(element(elem, "StringLiteral"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (attr != null) { if (!eat_VarRef(elem, attr)) return false; }
             else if (!eat_VarRef(element(elem, "VarRef"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (attr != null) { if (!eat_ParenthesizedExpr(elem, attr)) return false; }
             else if (!eat_ParenthesizedExpr(element(elem, "ParenthesizedExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 6:
         {
             if (attr != null) { if (!eat_ContextItemExpr(elem, attr)) return false; }
             else if (!eat_ContextItemExpr(element(elem, "ContextItemExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 7:
         {
             if (attr != null) { if (!eat_FunctionCall(elem, attr)) return false; }
             else if (!eat_FunctionCall(element(elem, "FunctionCall"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 8:
         {
             if (attr != null) { if (!eat_NamedFunctionRef(elem, attr)) return false; }
             else if (!eat_NamedFunctionRef(element(elem, "NamedFunctionRef"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 9:
         {
             if (attr != null) { if (!eat_InlineFunctionExpr(elem, attr)) return false; }
             else if (!eat_InlineFunctionExpr(element(elem, "InlineFunctionExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 10:
         {
             if (attr != null) { if (!eat_MapConstructor(elem, attr)) return false; }
             else if (!eat_MapConstructor(element(elem, "MapConstructor"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 11:
         {
             if (attr != null) { if (!eat_SquareArrayConstructor(elem, attr)) return false; }
             else if (!eat_SquareArrayConstructor(element(elem, "SquareArrayConstructor"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 12:
         {
             if (attr != null) { if (!eat_CurlyArrayConstructor(elem, attr)) return false; }
             else if (!eat_CurlyArrayConstructor(element(elem, "CurlyArrayConstructor"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 13:
         {
             if (attr != null) { if (!eat_UnaryLookup(elem, attr)) return false; }
             else if (!eat_UnaryLookup(element(elem, "UnaryLookup"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PrimaryExpr", null);
@@ -5850,6 +6095,7 @@ public final class XPath31Parser
     // UnaryLookup
     private boolean eat_UnaryLookup(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S40, A40, peek(pos))) return fail("UnaryLookup", "'?'");
         pos++;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(194, 0, 2, dyn);
@@ -5857,12 +6103,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_KeySpecifier(elem, attr)) return false; }
         else if (!eat_KeySpecifier(element(elem, "KeySpecifier"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // CurlyArrayConstructor
     private boolean eat_CurlyArrayConstructor(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(192, 0, 1, dyn);
         if (!eat_ARRAY(elem, attr)) return false; // ARRAY
         dyn = dyn_saved; }
@@ -5873,32 +6120,34 @@ public final class XPath31Parser
         if (!eat_118(elem, attr)) return false; // |118
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
-        return true;
+        return leaveRule();
     }
 
     // RBRACE
     private boolean eat_RBRACE(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S6, A6, peek(pos))) return fail("RBRACE", "'}'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |118
     private boolean eat_118(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D229))
         {
         case 0:
         {
             if (attr != null) { if (!eat_Expr(elem, attr)) return false; }
             else if (!eat_Expr(element(elem, "Expr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("CurlyArrayConstructor", null);
@@ -5908,15 +6157,17 @@ public final class XPath31Parser
     // LBRACE
     private boolean eat_LBRACE(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S8, A8, peek(pos))) return fail("LBRACE", "'{'");
         pos++;
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // SquareArrayConstructor
     private boolean eat_SquareArrayConstructor(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(187, 0, 1, dyn);
         if (!eat_LBRACKET(elem, attr)) return false; // LBRACKET
         dyn = dyn_saved; }
@@ -5924,22 +6175,23 @@ public final class XPath31Parser
         if (!eat_117(elem, attr)) return false; // |117
         dyn = dyn_saved; }
         if (!eat_RBRACKET(elem, attr)) return false; // RBRACKET
-        return true;
+        return leaveRule();
     }
 
     // |117
     private boolean eat_117(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D232))
         {
         case 0:
         {
             if (!eat_114(elem, attr)) return false; // |114
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("SquareArrayConstructor", null);
@@ -5949,23 +6201,26 @@ public final class XPath31Parser
     // |114
     private boolean eat_114(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_116(elem, attr)) return false; // |116
-        return true;
+        return leaveRule();
     }
 
     // |116
     private boolean eat_116(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(190, 0, 1, dyn);
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
         dyn = dyn_saved; }
         if (!eat_115(elem, attr)) return false; // |115
-        return true;
+        return leaveRule();
     }
 
     // |115
     private boolean eat_115(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D235))
@@ -5982,7 +6237,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("SquareArrayConstructor", null);
@@ -5993,6 +6248,7 @@ public final class XPath31Parser
     // MapConstructor
     private boolean eat_MapConstructor(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(181, 0, 1, dyn);
         if (!eat_MAP(elem, attr)) return false; // MAP
         dyn = dyn_saved; }
@@ -6003,22 +6259,23 @@ public final class XPath31Parser
         if (!eat_113(elem, attr)) return false; // |113
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
-        return true;
+        return leaveRule();
     }
 
     // |113
     private boolean eat_113(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D237))
         {
         case 0:
         {
             if (!eat_110(elem, attr)) return false; // |110
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("MapConstructor", null);
@@ -6028,24 +6285,27 @@ public final class XPath31Parser
     // |110
     private boolean eat_110(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_112(elem, attr)) return false; // |112
-        return true;
+        return leaveRule();
     }
 
     // |112
     private boolean eat_112(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(184, 0, 1, dyn);
         if (attr != null) { if (!eat_MapConstructorEntry(elem, attr)) return false; }
         else if (!eat_MapConstructorEntry(element(elem, "MapConstructorEntry"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_111(elem, attr)) return false; // |111
-        return true;
+        return leaveRule();
     }
 
     // |111
     private boolean eat_111(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D240))
@@ -6063,7 +6323,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("MapConstructor", null);
@@ -6074,6 +6334,7 @@ public final class XPath31Parser
     // MapConstructorEntry
     private boolean eat_MapConstructorEntry(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(186, 0, 1, dyn);
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
         dyn = dyn_saved; }
@@ -6081,22 +6342,24 @@ public final class XPath31Parser
         if (!eat_COLON(elem, attr)) return false; // COLON
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // COLON
     private boolean eat_COLON(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("COLON", "':'");
         pos++;
         if (pos + 1 <= n && inset(S53, A53, in[pos + 0])) return fail("COLON", "not ':', '='");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // InlineFunctionExpr
     private boolean eat_InlineFunctionExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(169, 0, 1, dyn);
         if (!eat_FUNCTION(elem, attr)) return false; // FUNCTION
         dyn = dyn_saved; }
@@ -6114,12 +6377,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_FunctionBody(elem, attr)) return false; }
         else if (!eat_FunctionBody(element(elem, "FunctionBody"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // FunctionBody
     private boolean eat_FunctionBody(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(179, 0, 1, dyn);
         if (!eat_LBRACE(elem, attr)) return false; // LBRACE
         dyn = dyn_saved; }
@@ -6127,23 +6391,24 @@ public final class XPath31Parser
         if (!eat_109(elem, attr)) return false; // |109
         dyn = dyn_saved; }
         if (!eat_RBRACE(elem, attr)) return false; // RBRACE
-        return true;
+        return leaveRule();
     }
 
     // |109
     private boolean eat_109(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D245))
         {
         case 0:
         {
             if (attr != null) { if (!eat_Expr(elem, attr)) return false; }
             else if (!eat_Expr(element(elem, "Expr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("FunctionBody", null);
@@ -6153,16 +6418,17 @@ public final class XPath31Parser
     // |107
     private boolean eat_107(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D246))
         {
         case 0:
         {
             if (!eat_106(elem, attr)) return false; // |106
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("InlineFunctionExpr", null);
@@ -6172,27 +6438,29 @@ public final class XPath31Parser
     // |106
     private boolean eat_106(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(174, 0, 1, dyn);
         if (!eat_AS(elem, attr)) return false; // AS
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // |105
     private boolean eat_105(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D248))
         {
         case 0:
         {
             if (!eat_102(elem, attr)) return false; // |102
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("InlineFunctionExpr", null);
@@ -6202,24 +6470,27 @@ public final class XPath31Parser
     // |102
     private boolean eat_102(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!eat_104(elem, attr)) return false; // |104
-        return true;
+        return leaveRule();
     }
 
     // |104
     private boolean eat_104(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(172, 0, 1, dyn);
         if (attr != null) { if (!eat_Param(elem, attr)) return false; }
         else if (!eat_Param(element(elem, "Param"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_103(elem, attr)) return false; // |103
-        return true;
+        return leaveRule();
     }
 
     // |103
     private boolean eat_103(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D251))
@@ -6237,7 +6508,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("InlineFunctionExpr", null);
@@ -6248,6 +6519,7 @@ public final class XPath31Parser
     // Param
     private boolean eat_Param(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(176, 0, 1, dyn);
         if (!eat_DOLLAR(elem, attr)) return false; // DOLLAR
         dyn = dyn_saved; }
@@ -6255,23 +6527,24 @@ public final class XPath31Parser
         if (!eat_EQName(elem, attr)) return false; // EQName
         dyn = dyn_saved; }
         if (!eat_108(elem, attr)) return false; // |108
-        return true;
+        return leaveRule();
     }
 
     // |108
     private boolean eat_108(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D253))
         {
         case 0:
         {
             if (attr != null) { if (!eat_TypeDeclaration(elem, attr)) return false; }
             else if (!eat_TypeDeclaration(element(elem, "TypeDeclaration"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("Param", null);
@@ -6281,17 +6554,19 @@ public final class XPath31Parser
     // TypeDeclaration
     private boolean eat_TypeDeclaration(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(178, 0, 1, dyn);
         if (!eat_AS(elem, attr)) return false; // AS
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_SequenceType(elem, attr)) return false; }
         else if (!eat_SequenceType(element(elem, "SequenceType"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // NamedFunctionRef
     private boolean eat_NamedFunctionRef(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (pos + 6 <= n && inset(S14, A14, in[pos + 0]) && inset(S15, A15, in[pos + 1]) && inset(S15, A15, in[pos + 2]) && inset(S14, A14, in[pos + 3]) && inset(S16, A16, in[pos + 4]) && inset(S54, A54, in[pos + 5])) return fail("NamedFunctionRef", "not 'a' 'r' 'r' 'a' 'y' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
         if (pos + 10 <= n && inset(S14, A14, in[pos + 0]) && inset(S25, A25, in[pos + 1]) && inset(S25, A25, in[pos + 2]) && inset(S15, A15, in[pos + 3]) && inset(S26, A26, in[pos + 4]) && inset(S38, A38, in[pos + 5]) && inset(S22, A22, in[pos + 6]) && inset(S25, A25, in[pos + 7]) && inset(S28, A28, in[pos + 8]) && inset(S54, A54, in[pos + 9])) return fail("NamedFunctionRef", "not 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
         if (pos + 8 <= n && inset(S24, A24, in[pos + 0]) && inset(S27, A27, in[pos + 1]) && inset(S18, A18, in[pos + 2]) && inset(S18, A18, in[pos + 3]) && inset(S28, A28, in[pos + 4]) && inset(S23, A23, in[pos + 5]) && inset(S25, A25, in[pos + 6]) && inset(S54, A54, in[pos + 7])) return fail("NamedFunctionRef", "not 'c' 'o' 'm' 'm' 'e' 'n' 't' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
@@ -6320,12 +6595,13 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_IntegerLiteral(elem, attr)) return false; }
         else if (!eat_IntegerLiteral(element(elem, "IntegerLiteral"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // FunctionCall
     private boolean eat_FunctionCall(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (pos + 6 <= n && inset(S14, A14, in[pos + 0]) && inset(S15, A15, in[pos + 1]) && inset(S15, A15, in[pos + 2]) && inset(S14, A14, in[pos + 3]) && inset(S16, A16, in[pos + 4]) && inset(S54, A54, in[pos + 5])) return fail("FunctionCall", "not 'a' 'r' 'r' 'a' 'y' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
         if (pos + 10 <= n && inset(S14, A14, in[pos + 0]) && inset(S25, A25, in[pos + 1]) && inset(S25, A25, in[pos + 2]) && inset(S15, A15, in[pos + 3]) && inset(S26, A26, in[pos + 4]) && inset(S38, A38, in[pos + 5]) && inset(S22, A22, in[pos + 6]) && inset(S25, A25, in[pos + 7]) && inset(S28, A28, in[pos + 8]) && inset(S54, A54, in[pos + 9])) return fail("FunctionCall", "not 'a' 't' 't' 'r' 'i' 'b' 'u' 't' 'e' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
         if (pos + 8 <= n && inset(S24, A24, in[pos + 0]) && inset(S27, A27, in[pos + 1]) && inset(S18, A18, in[pos + 2]) && inset(S18, A18, in[pos + 3]) && inset(S28, A28, in[pos + 4]) && inset(S23, A23, in[pos + 5]) && inset(S25, A25, in[pos + 6]) && inset(S54, A54, in[pos + 7])) return fail("FunctionCall", "not 'c' 'o' 'm' 'm' 'e' 'n' 't' #0-',', '/', ';'-'@', '['-'^', '`', '{'-#b6, #b8-#bf, #d7 ...");
@@ -6349,22 +6625,24 @@ public final class XPath31Parser
         dyn = dyn_saved; }
         if (attr != null) { if (!eat_ArgumentList(elem, attr)) return false; }
         else if (!eat_ArgumentList(element(elem, "ArgumentList"), null)) return false;
-        return true;
+        return leaveRule();
     }
 
     // ContextItemExpr
     private boolean eat_ContextItemExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S49, A49, peek(pos))) return fail("ContextItemExpr", "'.'");
         pos++;
         if (pos + 1 <= n && inset(S56, A56, in[pos + 0])) return fail("ContextItemExpr", "not '.', '0'-'9'");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // DoubleLiteral
     private boolean eat_DoubleLiteral(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(292, 0, 1, dyn);
         if (!eat_177(elem, attr)) return false; // |177
         dyn = dyn_saved; }
@@ -6380,12 +6658,13 @@ public final class XPath31Parser
         if (pos + 1 <= n && inset(S56, A56, in[pos + 0])) return fail("DoubleLiteral", "not '.', '0'-'9'");
         if (pos + 1 <= n && inset(S11, A11, in[pos + 0])) return fail("DoubleLiteral", "not 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |181
     private boolean eat_181(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D259))
         {
         case 0:
@@ -6393,11 +6672,11 @@ public final class XPath31Parser
             if (!inset(S58, A58, peek(pos))) return fail("DoubleLiteral", "'+', '-'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DoubleLiteral", null);
@@ -6407,6 +6686,7 @@ public final class XPath31Parser
     // |177
     private boolean eat_177(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D260))
         {
         case 0:
@@ -6415,7 +6695,7 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_digits(elem, attr)) return false; // digits
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -6423,7 +6703,7 @@ public final class XPath31Parser
             if (!eat_digits(elem, attr)) return false; // digits
             dyn = dyn_saved; }
             if (!eat_180(elem, attr)) return false; // |180
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DoubleLiteral", null);
@@ -6433,16 +6713,17 @@ public final class XPath31Parser
     // |180
     private boolean eat_180(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D261))
         {
         case 0:
         {
             if (!eat_178(elem, attr)) return false; // |178
-            return true;
+            return leaveRule();
         }
         case 1:
         {
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DoubleLiteral", null);
@@ -6452,16 +6733,18 @@ public final class XPath31Parser
     // |178
     private boolean eat_178(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S49, A49, peek(pos))) return fail("DoubleLiteral", "'.'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!eat_179(elem, attr)) return false; // |179
-        return true;
+        return leaveRule();
     }
 
     // |179
     private boolean eat_179(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -6473,25 +6756,27 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S57, A57, c)) return fail("DoubleLiteral", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // DecimalLiteral
     private boolean eat_DecimalLiteral(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(289, 0, 1, dyn);
         if (!eat_175(elem, attr)) return false; // |175
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S50, A50, in[pos + 0])) return fail("DecimalLiteral", "not '.', '0'-'9', 'E', 'e'");
         if (pos + 1 <= n && inset(S11, A11, in[pos + 0])) return fail("DecimalLiteral", "not 'A'-'Z', '_', 'a'-'z', #c0-#d6, #d8-#f6, #f8-#2ff, #370-#37d, #37f-#1fff ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |175
     private boolean eat_175(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D265))
         {
         case 0:
@@ -6500,7 +6785,7 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_digits(elem, attr)) return false; // digits
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -6511,7 +6796,7 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_176(elem, attr)) return false; // |176
-            return true;
+            return leaveRule();
         }
         default:
             return fail("DecimalLiteral", null);
@@ -6521,6 +6806,7 @@ public final class XPath31Parser
     // |176
     private boolean eat_176(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         // Greedy loop over a character table.
         for (;;)
         {
@@ -6532,26 +6818,27 @@ public final class XPath31Parser
                 continue;
             }
             if (!inset(S52, A52, c)) return fail("DecimalLiteral", null);
-            return true;
+            return leaveRule();
         }
     }
 
     // |69
     private boolean eat_69(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D267))
         {
         case 0:
         {
             if (attr != null) { if (!eat_slash(elem, attr)) return false; }
             else if (!eat_slash(element(elem, "op"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_dslash(elem, attr)) return false; }
             else if (!eat_dslash(element(elem, "op"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("RelativePathExpr", null);
@@ -6561,51 +6848,55 @@ public final class XPath31Parser
     // dslash
     private boolean eat_dslash(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(108, 0, 1, dyn);
         if (!eat_71(elem, attr)) return false; // |71
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |71
     private boolean eat_71(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S59, A59, peek(pos))) return fail("dslash", "'/'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S59, A59, peek(pos))) return fail("dslash", "'/'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // slash
     private boolean eat_slash(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S59, A59, peek(pos))) return fail("slash", "'/'");
         chr(elem, attr, in[pos]);
         pos++;
         if (pos + 1 <= n && inset(S59, A59, in[pos + 0])) return fail("slash", "not '/'");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |67
     private boolean eat_67(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D271))
         {
         case 0:
         {
             if (attr != null) { if (!eat_RelativePathExpr(elem, attr)) return false; }
             else if (!eat_RelativePathExpr(element(elem, "RelativePathExpr"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (pos + 1 <= n && inset(S60, A60, in[pos + 0])) return fail("PathExpr", "not '\"', '$', #27-'(', '*', '.', '0'-'9', '?'-'[', '_' ...");
-            return true;
+            return leaveRule();
         }
         default:
             return fail("PathExpr", null);
@@ -6615,16 +6906,18 @@ public final class XPath31Parser
     // BANG
     private boolean eat_BANG(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S61, A61, peek(pos))) return fail("BANG", "'!'");
         pos++;
         if (pos + 1 <= n && inset(S43, A43, in[pos + 0])) return fail("BANG", "not '='");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |40
     private boolean eat_40(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D273))
@@ -6639,7 +6932,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("UnaryExpr", null);
@@ -6650,16 +6943,18 @@ public final class XPath31Parser
     // sign_op
     private boolean eat_sign_op(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(81, 0, 1, dyn);
         if (!eat_51(elem, attr)) return false; // |51
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |51
     private boolean eat_51(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D275))
         {
         case 0:
@@ -6667,14 +6962,14 @@ public final class XPath31Parser
             if (!inset(S62, A62, peek(pos))) return fail("sign_op", "'+'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!inset(S30, A30, peek(pos))) return fail("sign_op", "'-'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("sign_op", null);
@@ -6684,28 +6979,30 @@ public final class XPath31Parser
     // intersect_op
     private boolean eat_intersect_op(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(77, 0, 1, dyn);
         if (!eat_48(elem, attr)) return false; // |48
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("intersect_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |48
     private boolean eat_48(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D277))
         {
         case 0:
         {
             if (!eat_49(elem, attr)) return false; // |49
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_50(elem, attr)) return false; // |50
-            return true;
+            return leaveRule();
         }
         default:
             return fail("intersect_op", null);
@@ -6715,6 +7012,7 @@ public final class XPath31Parser
     // |50
     private boolean eat_50(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("intersect_op", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -6733,12 +7031,13 @@ public final class XPath31Parser
         if (!inset(S25, A25, peek(pos))) return fail("intersect_op", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |49
     private boolean eat_49(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("intersect_op", "'i'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -6766,22 +7065,24 @@ public final class XPath31Parser
         if (!inset(S25, A25, peek(pos))) return fail("intersect_op", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // UNION
     private boolean eat_UNION(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(331, 0, 1, dyn);
         if (!eat_198(elem, attr)) return false; // |198
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |198
     private boolean eat_198(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D281))
         {
         case 0:
@@ -6789,7 +7090,7 @@ public final class XPath31Parser
             if (!inset(S63, A63, peek(pos))) return fail("UNION", "'|'");
             pos++;
             if (pos + 1 <= n && inset(S63, A63, in[pos + 0])) return fail("UNION", "not '|'");
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -6797,7 +7098,7 @@ public final class XPath31Parser
             if (!eat_199(elem, attr)) return false; // |199
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("UNION", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
-            return true;
+            return leaveRule();
         }
         default:
             return fail("UNION", null);
@@ -6807,6 +7108,7 @@ public final class XPath31Parser
     // |199
     private boolean eat_199(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S22, A22, peek(pos))) return fail("UNION", "'u'");
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("UNION", "'n'");
@@ -6817,12 +7119,13 @@ public final class XPath31Parser
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("UNION", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // multiplicative_op
     private boolean eat_multiplicative_op(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D283))
         {
         case 0:
@@ -6831,7 +7134,7 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         case 1:
         {
@@ -6840,7 +7143,7 @@ public final class XPath31Parser
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("multiplicative_op", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
             if (!eat_ws(elem, attr)) return false; // ws
-            return true;
+            return leaveRule();
         }
         default:
             return fail("multiplicative_op", null);
@@ -6850,22 +7153,23 @@ public final class XPath31Parser
     // |44
     private boolean eat_44(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D284))
         {
         case 0:
         {
             if (!eat_45(elem, attr)) return false; // |45
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_46(elem, attr)) return false; // |46
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_47(elem, attr)) return false; // |47
-            return true;
+            return leaveRule();
         }
         default:
             return fail("multiplicative_op", null);
@@ -6875,6 +7179,7 @@ public final class XPath31Parser
     // |47
     private boolean eat_47(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S18, A18, peek(pos))) return fail("multiplicative_op", "'m'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -6884,12 +7189,13 @@ public final class XPath31Parser
         if (!inset(S29, A29, peek(pos))) return fail("multiplicative_op", "'d'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |46
     private boolean eat_46(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("multiplicative_op", "'i'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -6902,12 +7208,13 @@ public final class XPath31Parser
         if (!inset(S64, A64, peek(pos))) return fail("multiplicative_op", "'v'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |45
     private boolean eat_45(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S29, A29, peek(pos))) return fail("multiplicative_op", "'d'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -6917,22 +7224,24 @@ public final class XPath31Parser
         if (!inset(S64, A64, peek(pos))) return fail("multiplicative_op", "'v'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // additive_op
     private boolean eat_additive_op(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(70, 0, 1, dyn);
         if (!eat_43(elem, attr)) return false; // |43
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |43
     private boolean eat_43(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D289))
         {
         case 0:
@@ -6940,14 +7249,14 @@ public final class XPath31Parser
             if (!inset(S62, A62, peek(pos))) return fail("additive_op", "'+'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!inset(S30, A30, peek(pos))) return fail("additive_op", "'-'");
             chr(elem, attr, in[pos]);
             pos++;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("additive_op", null);
@@ -6957,66 +7266,71 @@ public final class XPath31Parser
     // TO
     private boolean eat_TO(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(373, 0, 1, dyn);
         if (!eat_219(elem, attr)) return false; // |219
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("TO", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |219
     private boolean eat_219(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S25, A25, peek(pos))) return fail("TO", "'t'");
         pos++;
         if (!inset(S27, A27, peek(pos))) return fail("TO", "'o'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // CONCAT
     private boolean eat_CONCAT(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(329, 0, 1, dyn);
         if (!eat_197(elem, attr)) return false; // |197
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |197
     private boolean eat_197(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S63, A63, peek(pos))) return fail("CONCAT", "'|'");
         pos++;
         if (!inset(S63, A63, peek(pos))) return fail("CONCAT", "'|'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |16
     private boolean eat_16(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D294))
         {
         case 0:
         {
             if (attr != null) { if (!eat_ValueComp(elem, attr)) return false; }
             else if (!eat_ValueComp(element(elem, "ValueComp"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (attr != null) { if (!eat_GeneralComp(elem, attr)) return false; }
             else if (!eat_GeneralComp(element(elem, "GeneralComp"), null)) return false;
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (attr != null) { if (!eat_NodeComp(elem, attr)) return false; }
             else if (!eat_NodeComp(element(elem, "NodeComp"), null)) return false;
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ComparisonExpr", null);
@@ -7026,16 +7340,18 @@ public final class XPath31Parser
     // NodeComp
     private boolean eat_NodeComp(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(96, 0, 1, dyn);
         if (!eat_63(elem, attr)) return false; // |63
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |63
     private boolean eat_63(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D296))
         {
         case 0:
@@ -7044,17 +7360,17 @@ public final class XPath31Parser
             if (!eat_64(elem, attr)) return false; // |64
             dyn = dyn_saved; }
             if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("NodeComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_65(elem, attr)) return false; // |65
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_66(elem, attr)) return false; // |66
-            return true;
+            return leaveRule();
         }
         default:
             return fail("NodeComp", null);
@@ -7064,52 +7380,57 @@ public final class XPath31Parser
     // |66
     private boolean eat_66(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S44, A44, peek(pos))) return fail("NodeComp", "'>'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |65
     private boolean eat_65(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S65, A65, peek(pos))) return fail("NodeComp", "'<'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S65, A65, peek(pos))) return fail("NodeComp", "'<'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |64
     private boolean eat_64(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("NodeComp", "'i'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S20, A20, peek(pos))) return fail("NodeComp", "'s'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // GeneralComp
     private boolean eat_GeneralComp(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(83, 0, 1, dyn);
         if (!eat_52(elem, attr)) return false; // |52
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |52
     private boolean eat_52(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D301))
         {
         case 0:
@@ -7118,12 +7439,12 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (pos + 1 <= n && inset(S44, A44, in[pos + 0])) return fail("GeneralComp", "not '>'");
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_53(elem, attr)) return false; // |53
-            return true;
+            return leaveRule();
         }
         case 2:
         {
@@ -7131,12 +7452,12 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (pos + 1 <= n && inset(S66, A66, in[pos + 0])) return fail("GeneralComp", "not '<'-'='");
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (!eat_54(elem, attr)) return false; // |54
-            return true;
+            return leaveRule();
         }
         case 4:
         {
@@ -7144,12 +7465,12 @@ public final class XPath31Parser
             chr(elem, attr, in[pos]);
             pos++;
             if (pos + 1 <= n && inset(S67, A67, in[pos + 0])) return fail("GeneralComp", "not '='-'>'");
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (!eat_55(elem, attr)) return false; // |55
-            return true;
+            return leaveRule();
         }
         default:
             return fail("GeneralComp", null);
@@ -7159,84 +7480,89 @@ public final class XPath31Parser
     // |55
     private boolean eat_55(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S44, A44, peek(pos))) return fail("GeneralComp", "'>'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S43, A43, peek(pos))) return fail("GeneralComp", "'='");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |54
     private boolean eat_54(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S65, A65, peek(pos))) return fail("GeneralComp", "'<'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S43, A43, peek(pos))) return fail("GeneralComp", "'='");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |53
     private boolean eat_53(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S61, A61, peek(pos))) return fail("GeneralComp", "'!'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S43, A43, peek(pos))) return fail("GeneralComp", "'='");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ValueComp
     private boolean eat_ValueComp(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(88, 0, 1, dyn);
         if (!eat_56(elem, attr)) return false; // |56
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ValueComp", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |56
     private boolean eat_56(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D306))
         {
         case 0:
         {
             if (!eat_57(elem, attr)) return false; // |57
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_58(elem, attr)) return false; // |58
-            return true;
+            return leaveRule();
         }
         case 2:
         {
             if (!eat_59(elem, attr)) return false; // |59
-            return true;
+            return leaveRule();
         }
         case 3:
         {
             if (!eat_60(elem, attr)) return false; // |60
-            return true;
+            return leaveRule();
         }
         case 4:
         {
             if (!eat_61(elem, attr)) return false; // |61
-            return true;
+            return leaveRule();
         }
         case 5:
         {
             if (!eat_62(elem, attr)) return false; // |62
-            return true;
+            return leaveRule();
         }
         default:
             return fail("ValueComp", null);
@@ -7246,122 +7572,133 @@ public final class XPath31Parser
     // |62
     private boolean eat_62(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S36, A36, peek(pos))) return fail("ValueComp", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |61
     private boolean eat_61(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S36, A36, peek(pos))) return fail("ValueComp", "'g'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("ValueComp", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |60
     private boolean eat_60(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S39, A39, peek(pos))) return fail("ValueComp", "'l'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |59
     private boolean eat_59(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S39, A39, peek(pos))) return fail("ValueComp", "'l'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("ValueComp", "'t'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |58
     private boolean eat_58(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S23, A23, peek(pos))) return fail("ValueComp", "'n'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |57
     private boolean eat_57(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("ValueComp", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
         if (!inset(S41, A41, peek(pos))) return fail("ValueComp", "'q'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // AND
     private boolean eat_AND(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(337, 0, 1, dyn);
         if (!eat_201(elem, attr)) return false; // |201
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("AND", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |201
     private boolean eat_201(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S14, A14, peek(pos))) return fail("AND", "'a'");
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("AND", "'n'");
         pos++;
         if (!inset(S29, A29, peek(pos))) return fail("AND", "'d'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // OR
     private boolean eat_OR(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(365, 0, 1, dyn);
         if (!eat_215(elem, attr)) return false; // |215
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("OR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |215
     private boolean eat_215(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S27, A27, peek(pos))) return fail("OR", "'o'");
         pos++;
         if (!inset(S15, A15, peek(pos))) return fail("OR", "'r'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // IfExpr
     private boolean eat_IfExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(21, 0, 1, dyn);
         if (!eat_IF(elem, attr)) return false; // IF
         dyn = dyn_saved; }
@@ -7385,23 +7722,25 @@ public final class XPath31Parser
         if (!eat_ELSE(elem, attr)) return false; // ELSE
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // ELSE
     private boolean eat_ELSE(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(347, 0, 1, dyn);
         if (!eat_206(elem, attr)) return false; // |206
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("ELSE", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |206
     private boolean eat_206(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("ELSE", "'e'");
         pos++;
         if (!inset(S39, A39, peek(pos))) return fail("ELSE", "'l'");
@@ -7410,23 +7749,25 @@ public final class XPath31Parser
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("ELSE", "'e'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // THEN
     private boolean eat_THEN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(371, 0, 1, dyn);
         if (!eat_218(elem, attr)) return false; // |218
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("THEN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |218
     private boolean eat_218(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S25, A25, peek(pos))) return fail("THEN", "'t'");
         pos++;
         if (!inset(S37, A37, peek(pos))) return fail("THEN", "'h'");
@@ -7435,33 +7776,36 @@ public final class XPath31Parser
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("THEN", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // IF
     private boolean eat_IF(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(353, 0, 1, dyn);
         if (!eat_209(elem, attr)) return false; // |209
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("IF", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |209
     private boolean eat_209(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("IF", "'i'");
         pos++;
         if (!inset(S21, A21, peek(pos))) return fail("IF", "'f'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // QuantifiedExpr
     private boolean eat_QuantifiedExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(13, 0, 1, dyn);
         if (attr != null) { if (!eat_Quantifier(elem, attr)) return false; }
         else if (!eat_Quantifier(element(elem, "Quantifier"), null)) return false;
@@ -7473,23 +7817,25 @@ public final class XPath31Parser
         if (!eat_SATISFIES(elem, attr)) return false; // SATISFIES
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // SATISFIES
     private boolean eat_SATISFIES(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(369, 0, 1, dyn);
         if (!eat_217(elem, attr)) return false; // |217
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("SATISFIES", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |217
     private boolean eat_217(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S20, A20, peek(pos))) return fail("SATISFIES", "'s'");
         pos++;
         if (!inset(S14, A14, peek(pos))) return fail("SATISFIES", "'a'");
@@ -7508,23 +7854,25 @@ public final class XPath31Parser
         pos++;
         if (!inset(S20, A20, peek(pos))) return fail("SATISFIES", "'s'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |7
     private boolean eat_7(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(15, 0, 1, dyn);
         if (attr != null) { if (!eat_QuantifiedBinding(elem, attr)) return false; }
         else if (!eat_QuantifiedBinding(element(elem, "QuantifiedBinding"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_6(elem, attr)) return false; // |6
-        return true;
+        return leaveRule();
     }
 
     // |6
     private boolean eat_6(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D328))
@@ -7542,7 +7890,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("QuantifiedExpr", null);
@@ -7553,6 +7901,7 @@ public final class XPath31Parser
     // QuantifiedBinding
     private boolean eat_QuantifiedBinding(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(20, 0, 1, dyn);
         if (!eat_DOLLAR(elem, attr)) return false; // DOLLAR
         dyn = dyn_saved; }
@@ -7563,55 +7912,59 @@ public final class XPath31Parser
         if (!eat_IN(elem, attr)) return false; // IN
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // IN
     private boolean eat_IN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(355, 0, 1, dyn);
         if (!eat_210(elem, attr)) return false; // |210
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("IN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |210
     private boolean eat_210(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S26, A26, peek(pos))) return fail("IN", "'i'");
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("IN", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // Quantifier
     private boolean eat_Quantifier(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(16, 0, 1, dyn);
         if (!eat_8(elem, attr)) return false; // |8
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("Quantifier", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |8
     private boolean eat_8(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         switch (predict(D333))
         {
         case 0:
         {
             if (!eat_9(elem, attr)) return false; // |9
-            return true;
+            return leaveRule();
         }
         case 1:
         {
             if (!eat_10(elem, attr)) return false; // |10
-            return true;
+            return leaveRule();
         }
         default:
             return fail("Quantifier", null);
@@ -7621,6 +7974,7 @@ public final class XPath31Parser
     // |10
     private boolean eat_10(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S28, A28, peek(pos))) return fail("Quantifier", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -7636,12 +7990,13 @@ public final class XPath31Parser
         if (!inset(S16, A16, peek(pos))) return fail("Quantifier", "'y'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |9
     private boolean eat_9(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S20, A20, peek(pos))) return fail("Quantifier", "'s'");
         chr(elem, attr, in[pos]);
         pos++;
@@ -7654,12 +8009,13 @@ public final class XPath31Parser
         if (!inset(S28, A28, peek(pos))) return fail("Quantifier", "'e'");
         chr(elem, attr, in[pos]);
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // LetExpr
     private boolean eat_LetExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(9, 0, 1, dyn);
         if (!eat_LET(elem, attr)) return false; // LET
         dyn = dyn_saved; }
@@ -7670,23 +8026,25 @@ public final class XPath31Parser
         if (!eat_RETURN(elem, attr)) return false; // RETURN
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // RETURN
     private boolean eat_RETURN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(367, 0, 1, dyn);
         if (!eat_216(elem, attr)) return false; // |216
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("RETURN", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |216
     private boolean eat_216(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S15, A15, peek(pos))) return fail("RETURN", "'r'");
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("RETURN", "'e'");
@@ -7699,23 +8057,25 @@ public final class XPath31Parser
         pos++;
         if (!inset(S23, A23, peek(pos))) return fail("RETURN", "'n'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // |5
     private boolean eat_5(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(11, 0, 1, dyn);
         if (attr != null) { if (!eat_SimpleLetBinding(elem, attr)) return false; }
         else if (!eat_SimpleLetBinding(element(elem, "SimpleLetBinding"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_4(elem, attr)) return false; // |4
-        return true;
+        return leaveRule();
     }
 
     // |4
     private boolean eat_4(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D340))
@@ -7733,7 +8093,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("LetExpr", null);
@@ -7744,6 +8104,7 @@ public final class XPath31Parser
     // SimpleLetBinding
     private boolean eat_SimpleLetBinding(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(12, 0, 1, dyn);
         if (!eat_DOLLAR(elem, attr)) return false; // DOLLAR
         dyn = dyn_saved; }
@@ -7754,55 +8115,60 @@ public final class XPath31Parser
         if (!eat_ASSIGN(elem, attr)) return false; // ASSIGN
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // ASSIGN
     private boolean eat_ASSIGN(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(325, 0, 1, dyn);
         if (!eat_195(elem, attr)) return false; // |195
         dyn = dyn_saved; }
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |195
     private boolean eat_195(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S3, A3, peek(pos))) return fail("ASSIGN", "':'");
         pos++;
         if (!inset(S43, A43, peek(pos))) return fail("ASSIGN", "'='");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // LET
     private boolean eat_LET(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(359, 0, 1, dyn);
         if (!eat_212(elem, attr)) return false; // |212
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("LET", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |212
     private boolean eat_212(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S39, A39, peek(pos))) return fail("LET", "'l'");
         pos++;
         if (!inset(S28, A28, peek(pos))) return fail("LET", "'e'");
         pos++;
         if (!inset(S25, A25, peek(pos))) return fail("LET", "'t'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     // ForExpr
     private boolean eat_ForExpr(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(5, 0, 1, dyn);
         if (!eat_FOR(elem, attr)) return false; // FOR
         dyn = dyn_saved; }
@@ -7813,23 +8179,25 @@ public final class XPath31Parser
         if (!eat_RETURN(elem, attr)) return false; // RETURN
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // |3
     private boolean eat_3(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(7, 0, 1, dyn);
         if (attr != null) { if (!eat_SimpleForBinding(elem, attr)) return false; }
         else if (!eat_SimpleForBinding(element(elem, "SimpleForBinding"), null)) return false;
         dyn = dyn_saved; }
         if (!eat_2(elem, attr)) return false; // |2
-        return true;
+        return leaveRule();
     }
 
     // |2
     private boolean eat_2(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         start: for (;;)
         {
             switch (predict(D348))
@@ -7847,7 +8215,7 @@ public final class XPath31Parser
             }
             case 1:
             {
-                return true;
+                return leaveRule();
             }
             default:
                 return fail("ForExpr", null);
@@ -7858,6 +8226,7 @@ public final class XPath31Parser
     // SimpleForBinding
     private boolean eat_SimpleForBinding(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(8, 0, 1, dyn);
         if (!eat_DOLLAR(elem, attr)) return false; // DOLLAR
         dyn = dyn_saved; }
@@ -7868,30 +8237,32 @@ public final class XPath31Parser
         if (!eat_IN(elem, attr)) return false; // IN
         dyn = dyn_saved; }
         if (!eat_ExprSingle(elem, attr)) return false; // ExprSingle
-        return true;
+        return leaveRule();
     }
 
     // FOR
     private boolean eat_FOR(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         { org.libxmq.imp.ixml.IXMLRuntime.Stack dyn_saved = dyn; dyn = RT.push(349, 0, 1, dyn);
         if (!eat_207(elem, attr)) return false; // |207
         dyn = dyn_saved; }
         if (pos + 1 <= n && inset(S9, A9, in[pos + 0])) return fail("FOR", "not '-'-'.', '0'-'9', 'A'-'Z', '_', 'a'-'z', #b7, #c0-#d6, #d8-#f6 ...");
         if (!eat_ws(elem, attr)) return false; // ws
-        return true;
+        return leaveRule();
     }
 
     // |207
     private boolean eat_207(XmlElement elem, StringBuilder attr)
     {
+        if (!enterRule()) return false;
         if (!inset(S21, A21, peek(pos))) return fail("FOR", "'f'");
         pos++;
         if (!inset(S27, A27, peek(pos))) return fail("FOR", "'o'");
         pos++;
         if (!inset(S15, A15, peek(pos))) return fail("FOR", "'r'");
         pos++;
-        return true;
+        return leaveRule();
     }
 
     /**
@@ -7903,7 +8274,9 @@ public final class XPath31Parser
     public static XmlDocument parse(String input) throws ParseError
     {
         XPath31Parser p = new XPath31Parser(input.codePoints().toArray());
-        boolean ok = p.eat_XPath(p.element(null, "XPath"), null);
+        boolean ok;
+        try { ok = p.eat_XPath(p.element(null, "XPath"), null); }
+        catch (StackOverflowError e) { ok = p.failDynamic("the input nests too deeply"); } // The thread has a small stack.
         if (ok && p.pos != p.n) ok = p.fail(null, "EOF");
         if (ok)
         {
@@ -7936,11 +8309,15 @@ public final class XPath31Parser
         String file = args.length > 0 ? args[0] : null;
         byte[] data = file != null ? java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file)) : System.in.readAllBytes();
         String input = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-        XmlDocument[] result = new XmlDocument[1];
         ParseError[] error = new ParseError[1];
         // Deeply nested input recurses deeply, use a large stack.
         Thread t = new Thread(null, () -> {
-            try { result[0] = parse(input); }
+            try
+            {
+                XmlDocument result = parse(input);
+                java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
+                o.println(org.libxmq.imp.XMQPrinter.toXmq(result));
+            }
             catch (ParseError e) { error[0] = e; }
         }, "parse", 1L << 30);
         t.start();
@@ -7950,7 +8327,5 @@ public final class XPath31Parser
             System.err.println((file != null ? file : "stdin") + ":" + error[0].line + ":" + error[0].col + ": error: " + error[0].getMessage());
             System.exit(1);
         }
-        java.io.PrintStream o = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8);
-        o.println(org.libxmq.imp.XMQPrinter.toXmq(result[0]));
     }
 }
