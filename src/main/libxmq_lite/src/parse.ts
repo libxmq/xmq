@@ -71,6 +71,38 @@ function find_ns(node: TNode | null, prefix: string | null): TNs | null
     return null;
 }
 
+/** Java XMQParseIntoDOM.default_namespace: that of an element without prefix that is added to parent, or null. */
+function default_namespace(parent: TNode): TNs | null
+{
+    // An ancestor without prefix is itself in the default namespace, so normally the parent decides.
+    for (let n: TNode | null = parent; n instanceof TElement; n = n.parent)
+    {
+        if (n.ns === null || n.ns.prefix === null) return n.ns;
+        for (const ns of n.nsDefs)
+        {
+            // xmlns='' ends the default namespace.
+            if (ns.prefix === null) return ns.uri !== null && ns.uri.length > 0 ? ns : null;
+        }
+    }
+    return null;
+}
+
+/**
+ * Java XMQParseIntoDOM.redeclare_namespace: declare the prefix of ns, which belongs to an
+ * ancestor, again on the element. The element and its attributes so far, that use the
+ * prefix, get the new declaration.
+ */
+function redeclare_namespace(element: TElement, ns: TNs): TNs
+{
+    const own = element.declareNs(ns.prefix, null);
+    if (element.ns === ns) element.ns = own;
+    for (const a of element.attributes)
+    {
+        if (a.ns === ns) a.ns = own;
+    }
+    return own;
+}
+
 /** The parser that builds the tree (Java XMQParseIntoDOM). */
 export class XMQParseIntoDOM extends XMQParser
 {
@@ -84,13 +116,16 @@ export class XMQParseIntoDOM extends XMQParser
     private attribute_namespace_: string | null = null;
     private declaring_xmlns_ = false;
     private declaring_xmlns_namespace_: TNs | null = null;
-    private default_namespace_: TNs | null = null;
+    private root_created_ = false; // The first element is the root of the document.
+    private compound_text_: string | null = null; // Collects the compound value of a pi or a doctype.
 
     protected setup(): void
     {
         this.doc_ = new TDocument();
         this.element_stack_ = [this.doc_];
         this.element_last_ = null;
+        this.root_created_ = false;
+        this.compound_text_ = null;
     }
 
     /**
@@ -144,10 +179,10 @@ export class XMQParseIntoDOM extends XMQParser
         }
 
         const new_node = new TElement(name);
-        if (this.element_last_ === null)
+        if (!this.root_created_)
         {
             // There is no implicit root (the C --root option is not supported).
-            this.element_last_ = new_node;
+            this.root_created_ = true;
             this.doc_.setRootElement(new_node);
         }
         const parent = this.top();
@@ -166,9 +201,9 @@ export class XMQParseIntoDOM extends XMQParser
             new_node.ns = ns;
             this.element_namespace_ = null;
         }
-        else if (this.default_namespace_ !== null)
+        else
         {
-            new_node.ns = this.default_namespace_;
+            new_node.ns = default_namespace(parent);
         }
         this.element_last_ = new_node;
     }
@@ -216,10 +251,10 @@ export class XMQParseIntoDOM extends XMQParser
             this.element_last_ = k;
         }
         node.unlink();
-        if (this.element_last_ === null)
+        if (!this.root_created_)
         {
             // There is no implicit root (the C --root option is not supported).
-            this.element_last_ = node;
+            this.root_created_ = true;
             this.doc_.setRootElement(node);
         }
         if (node.parent === null) this.top().addChild(node);
@@ -231,21 +266,34 @@ export class XMQParseIntoDOM extends XMQParser
         this.element_last_ = this.add_text(this.top(), this.un_quote(start, stop));
     }
 
+    /** XMQParseIntoDOM.finish_pi: create the pi whose name was found before the content. */
+    private finish_pi(content: string): void
+    {
+        this.top().addChild(new TNode("pi", this.pi_name_ ?? "", potentially_add_leading_ending_space(content)));
+        this.parsing_pi_ = false;
+        this.pi_name_ = null;
+    }
+
+    /**
+     * XMQParseIntoDOM.finish_doctype: the C and Java xmq check the doctype with the xml parser
+     * (doctype could not be parsed), the javascript version keeps the text as it is.
+     */
+    private finish_doctype(content: string): void
+    {
+        this.doc_.appendRaw(new TNode("dtd", "", content));
+        this.parsing_doctype_ = false;
+    }
+
     protected do_element_value_quote(start_line: number, start_col: number, start: number, stop: number): void
     {
         const trimmed = this.un_quote(start, stop);
         if (this.parsing_pi_)
         {
-            this.top().addChild(new TNode("pi", this.pi_name_ ?? "", potentially_add_leading_ending_space(trimmed)));
-            this.parsing_pi_ = false;
-            this.pi_name_ = null;
+            this.finish_pi(trimmed);
         }
         else if (this.parsing_doctype_)
         {
-            // The C and Java xmq check the doctype with the xml parser (doctype could not be
-            // parsed), the javascript version keeps the text as it is.
-            this.top().appendRaw(new TNode("dtd", "", trimmed));
-            this.parsing_doctype_ = false;
+            this.finish_doctype(trimmed);
         }
         else
         {
@@ -255,6 +303,11 @@ export class XMQParseIntoDOM extends XMQParser
 
     protected do_element_value_compound_quote(start_line: number, start_col: number, start: number, stop: number): void
     {
+        if (this.compound_text_ !== null)
+        {
+            this.compound_text_ += this.un_quote(start, stop);
+            return;
+        }
         this.do_quote(start_line, start_col, start, stop);
     }
 
@@ -279,30 +332,40 @@ export class XMQParseIntoDOM extends XMQParser
         this.do_quote(start_line, start_col, start, stop);
     }
 
+    /** XMQParseIntoDOM.char_entity: the character of eg &#10; or &#xa;, or null for another entity. */
+    private char_entity(start: number, stop: number): string | null
+    {
+        const tmp = this.buffer_.substring(start, stop);
+        if (tmp.length < 2 || tmp.charAt(1) !== "#") return null;
+        // The number is read like C strtol: the leading digits, 0 if there are none, eg &#; or &#10a;.
+        const hex = tmp.charAt(2) === "x";
+        const uc = c_strtol(tmp, hex ? 3 : 2, hex ? 16 : 10);
+        // Reject character entities outside the valid Unicode range, ie #2000000.
+        if (uc < 0 || uc > 0x10ffff)
+        {
+            throw this.error_here(ParseErrorCode.XMQ_ERROR_INVALID_CHAR);
+        }
+        // The character 0 ends the C string: an empty text.
+        return uc === 0 ? "" : String.fromCodePoint(uc);
+    }
+
+    /** XMQParseIntoDOM.entity_text: the text of an entity in a pi, a character or the entity as written. */
+    private entity_text(start: number, stop: number): string
+    {
+        return this.char_entity(start, stop) ?? this.buffer_.substring(start, stop);
+    }
+
     /** XMQParseIntoDOM.create_entity: a character reference is text, a named one an entity node. */
     private create_entity(start: number, stop: number, parent: TNode | null): TNode | null
     {
         // There is no node for the value, eg the value of a processing instruction
         // attribute ?a(b=&x;), the value is dropped.
         if (parent === null) return null;
-        const tmp = this.buffer_.substring(start, stop);
-        if (tmp.length > 1 && tmp.charAt(1) === "#")
-        {
-            // Character entity, the number read like C strtol: the leading digits, 0 if
-            // there are none, eg &#; or &#10a;.
-            const hex = tmp.charAt(2) === "x";
-            const uc = c_strtol(tmp, hex ? 3 : 2, hex ? 16 : 10);
-            // Reject character entities outside the valid Unicode range, ie #2000000.
-            if (uc < 0 || uc > 0x10ffff)
-            {
-                throw this.error_here(ParseErrorCode.XMQ_ERROR_INVALID_CHAR);
-            }
-            // The character 0 ends the C string: an empty text.
-            return parent.addChild(new TNode("text", "", uc === 0 ? "" : String.fromCodePoint(uc)));
-        }
+        const ch = this.char_entity(start, stop);
+        if (ch !== null) return parent.addChild(new TNode("text", "", ch));
         // Named references are kept as is. Like xmlNewReference, drop the & and a
         // trailing ; if present (&ff needs no ; and a lone & gives an empty name).
-        let name = tmp.substring(1);
+        let name = this.buffer_.substring(start + 1, stop);
         if (name.endsWith(";")) name = name.substring(0, name.length - 1);
         return parent.appendRaw(new TNode("entity", name));
     }
@@ -314,10 +377,10 @@ export class XMQParseIntoDOM extends XMQParser
 
     protected do_element_value_entity(start_line: number, start_col: number, start: number, stop: number): void
     {
-        // The content of a processing instruction ?a=&amp; is the text of the entity.
+        // A pi has only text, the content of ?a=&amp; is the text of the entity.
         if (this.parsing_pi_)
         {
-            this.do_element_value_text(start_line, start_col, start, stop);
+            this.finish_pi(this.entity_text(start, stop));
             return;
         }
         this.create_entity(start, stop, this.element_last_);
@@ -325,6 +388,11 @@ export class XMQParseIntoDOM extends XMQParser
 
     protected do_element_value_compound_entity(start_line: number, start_col: number, start: number, stop: number): void
     {
+        if (this.compound_text_ !== null)
+        {
+            this.compound_text_ += this.entity_text(start, stop);
+            return;
+        }
         this.do_entity(start_line, start_col, start, stop);
     }
 
@@ -405,12 +473,21 @@ export class XMQParseIntoDOM extends XMQParser
 
     protected do_cpar_left(): void
     {
+        // A pi and a doctype have no node yet, their parts are collected as text.
+        if (this.parsing_pi_ || this.parsing_doctype_) this.compound_text_ = "";
         this.push(this.element_last_);
     }
 
     protected do_cpar_right(): void
     {
         this.element_last_ = this.pop();
+        if (this.compound_text_ !== null)
+        {
+            const text = this.compound_text_;
+            this.compound_text_ = null;
+            if (this.parsing_pi_) this.finish_pi(text);
+            else this.finish_doctype(text);
+        }
     }
 
     protected do_brace_left(): void
@@ -437,17 +514,18 @@ export class XMQParseIntoDOM extends XMQParser
     }
 
     /** XMQParseIntoDOM.update_namespace_href: xmlns='' removes the default namespace. */
-    private update_namespace_href(ns: TNs, href: string): void
+    private update_namespace_href(declared: TNs, href: string): void
     {
-        ns.uri = href;
-        if (href.length === 0 && ns === this.default_namespace_)
+        let ns = declared;
+        const element = this.top();
+        if (element instanceof TElement && ns.prefix !== null && find_ns(element.parent, ns.prefix) === ns)
         {
-            const element = this.top();
-            if (element instanceof TElement && element.ns === ns)
-            {
-                element.ns = null;
-            }
-            this.default_namespace_ = null;
+            ns = redeclare_namespace(element, ns);
+        }
+        ns.uri = href;
+        if (href.length === 0 && ns.prefix === null && element instanceof TElement && element.ns === ns)
+        {
+            element.ns = null;
         }
     }
 
@@ -471,14 +549,11 @@ export class XMQParseIntoDOM extends XMQParser
         const text = this.buffer_.substring(start, stop);
         if (this.parsing_pi_)
         {
-            this.top().addChild(new TNode("pi", this.pi_name_ ?? "", potentially_add_leading_ending_space(text)));
-            this.parsing_pi_ = false;
-            this.pi_name_ = null;
+            this.finish_pi(text);
         }
         else if (this.parsing_doctype_)
         {
-            this.top().appendRaw(new TNode("dtd", "", text));
-            this.parsing_doctype_ = false;
+            this.finish_doctype(text);
         }
         else
         {
@@ -520,7 +595,6 @@ export class XMQParseIntoDOM extends XMQParser
             {
                 element.ns = ns;
             }
-            this.default_namespace_ = ns;
         }
         else
         {

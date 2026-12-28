@@ -708,7 +708,7 @@ public abstract class XMQParser extends XMQParseCallbacks
 
         while (i < buffer_len_ && buffer_.charAt(i) == '/') i++;
 
-        boolean fa = buffer_.charAt(i) == '*'; // Found asterisk?
+        boolean fa = i < buffer_len_ && buffer_.charAt(i) == '*'; // Found asterisk?
         int n = i-start;
         return new Pair<>(n, fa);
     }

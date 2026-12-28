@@ -117,7 +117,7 @@ check "replace the root" 0 'x{y=1}' $OUTPUT/root.xmq :parse --select=/r :to-xmq 
 check "a namespace of the result" 0 '<r xmlns:p="urn:a"><p:v><p:q xmlns:p="urn:b"><p:w/></p:q></p:v></r>' \
       $OUTPUT/ns.xmq :parse --xml --select="//*[local-name()='v']" --replace-content :to-xml -n
 
-check "unwrap a root with attributes" 1 'xmq: :parse --select failed h: --unwrap would lose the attributes of the generated root' \
+check "unwrap a root with attributes" 1 'xmq: :parse --select failed h (line 1): --unwrap would lose the attributes of the generated root' \
       $OUTPUT/h.xmq :parse --ixml=$OUTPUT/attr.ixml --select=//h --replace-content --unwrap :to-xmq -c
 
 check "a root with attributes" 0 'h(a=1){h(c=R){w=ed}}' \

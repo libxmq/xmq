@@ -96,6 +96,7 @@ public class XMQ
     public XMQDoc parseBuffer(String buffer, InputSettings is) throws ParseException
     {
         XMQParseIntoDOM pa = new XMQParseIntoDOM();
+        if (is != null) pa.setImplicitRoot(is.getImplicitRoot());
         pa.parse(buffer, "buffer");
         return pa.doc();
     }

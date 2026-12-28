@@ -677,6 +677,24 @@ const char *find_xmq_embedded_xml_stop(const char *start, const char *buffer_sto
     return NULL;
 }
 
+/** Add to the line of the node and of all the nodes inside it: the xml parser counted
+    from the start of the embedded xml fragment. */
+static void add_to_lines(XMQNode *node, int add)
+{
+    XMQNode *i = node;
+    while (i)
+    {
+        if (xml_node_line(i) > 0) xml_node_set_line(i, xml_node_line(i)+add);
+        XMQNode *next = xml_node_first_child(i);
+        while (!next && i != node)
+        {
+            next = xml_node_next(i);
+            if (!next) i = xml_node_parent(i);
+        }
+        i = next;
+    }
+}
+
 /** The xmq parser is about to see a < that starts an embedded xml
     fragment. Find the end of the fragment, parse it with the xml parser,
     attach the resulting element to the current xmq element and continue
@@ -729,29 +747,15 @@ void parse_xmq_embedded_xml(XMQParseState *state)
             XmlNodeKind kind = xml_node_kind(k);
             if (kind != XML_DOM_COMMENT && kind != XML_DOM_PI) continue;
             XMQNode *c = xml_node_copy(state->doq->dom_, k, true);
+            add_to_lines(c, start_line-1);
             xml_node_add_child((XMQNode*)stack_top(state->element_stack), c);
             state->element_last = c;
         }
         XMQNode *node = xml_node_copy(state->doq->dom_, root, true);
         xml_dom_free(fdoc);
+        add_to_lines(node, start_line-1);
 
-        if (state->element_last == NULL)
-        {
-            if (state->implicit_root && strcmp(xml_node_name(node), state->implicit_root) != 0)
-            {
-                XMQNode *newroot = xml_node_new_element(state->doq->dom_, state->implicit_root, NULL);
-                state->element_last = newroot;
-                xml_dom_set_root_element(state->doq->dom_, newroot);
-                state->doq->root_ = newroot;
-                stack_push(state->element_stack, state->element_last);
-            }
-            else
-            {
-                state->element_last = node;
-                xml_dom_set_root_element(state->doq->dom_, node);
-                state->doq->root_ = node;
-            }
-        }
+        create_root(state, node, start_line);
 
         XMQNode *parent = (XMQNode*)stack_top(state->element_stack);
         if (parent != node) xml_node_add_child(parent, node);

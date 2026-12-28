@@ -153,6 +153,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "xmq_parser" =~ $FILTER ]]
+then
+    tests/test_cmd_027_xmq_parser.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "exit" =~ $FILTER ]]
 then
     tests/test_cmd_024_exit_codes.sh "$PROG" "$OUTPUT"

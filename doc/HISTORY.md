@@ -750,3 +750,22 @@ xml_xsd10_regexp_ and xml_xsd10_automata_, the Java classes are Xsd10Regexp and 
 
 `:quote-c` and clines write valid C literals (`\033`), the new `:quote-json` and the json and yaml printers write `\u001b`. The
 functions are xmq_quote_as_c and xmq_quote_as_json, with CQuote and JsonQuote in Java. `:unquote-c` no longer drops backslashes.
+
+## 2026-12-28: namespaces, processing instructions and lines of the xmq parser
+
+A default namespace ends with its element and a prefix can be declared again. `?pi = ( 'a' &#10; )` is the text of the pi, and
+the nodes have lines, so the errors of xslq files have them too. C, Java and javascript (without lines).
+
+## 2026-12-28: the implicit root holds all the content
+
+With `--root=NAME`, now also in xmqj, only the comments, pis and the doctype before the first element are outside of the
+root. `InputSettings.setImplicitRoot` works in Java.
+
+## 2026-12-28: comments and whitespace that survive print and parse
+
+The printer keeps the last newlines of a comment, and puts whitespace with tabs inside parentheses.
+
+## 2026-12-28: entity values like libxml2, and small additions
+
+A parameter entity in an entity value is an error, with the messages of libxml2 2.16. Surrogate pairs work in yaml,
+FULLY-NORMALIZED and xml:id in select3, and Java has `attributes()`, `XMQ.newText()` and `copy()` for template slots.

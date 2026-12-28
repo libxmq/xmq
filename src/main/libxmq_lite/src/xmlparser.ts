@@ -39,9 +39,8 @@ THE SOFTWARE.
  *
  * Entity references are never expanded, a reference to a declared entity becomes an
  * entity node. The parser builds the tree of tree.ts. Where the C and Java versions
- * differ, this follows C (parts/xml_parser.c), the source of truth: the parameter
- * entity references in an entity value are kept as written, and the blanks heuristic is
- * the one of C xml_are_blanks. Not ported: encodings (the text is already a string, the
+ * differ, this follows C (parts/xml_parser.c), the source of truth: the blanks
+ * heuristic is the one of C xml_are_blanks. Not ported: encodings (the text is already a string, the
  * encoding of the xml declaration is not used), DTDATTR, the line numbers of the nodes,
  * and the limit on the length of a text (10MB in C).
  */
@@ -1916,7 +1915,7 @@ export class XmlParser
                 throw this.fatal("invalid character in entity value", end);
             }
             this.i = end + 1;
-            const content = this.decode_entity_value(orig, vpos);
+            const content = this.expand_pes_in_entity_value(orig, dtd, end);
             e = new XmlEntityDecl(name, pe ? INTERNAL_PARAMETER : INTERNAL_GENERAL, null, null, content, orig);
         }
         else
@@ -1980,44 +1979,81 @@ export class XmlParser
         return false;
     }
 
+    /** xmlParseStringName: the end of the name that starts at k in v, k if there is none. */
+    static string_name_end(v: string, k: number): number
+    {
+        let e = k;
+        while (e < v.length)
+        {
+            const c = v.codePointAt(e)!;
+            if (!(e === k ? XmlParser.is_name_start_char(c) : XmlParser.is_name_char(c))) break;
+            e += c > 0xffff ? 2 : 1;
+        }
+        return e;
+    }
+
     /**
-     * xml_decode_entity_value in C: expand the character references in an entity value,
-     * errors are reported at pos (the start of the value). Parameter entity references
-     * are kept as written (C, see doc/TODO.md: libxml2 rejects them in the internal subset).
+     * xml_expand_pes_in_entity_value in C: check an entity value and expand its character
+     * references. General entity references are kept, a parameter entity reference is not
+     * allowed. Errors are reported at pos, the closing quote.
      */
-    decode_entity_value(v: string, pos: number): string
+    expand_pes_in_entity_value(v: string, dtd: XmlDtd, pos: number): string
     {
         let out = "";
         let k = 0;
         while (k < v.length)
         {
             const c = v.charAt(k);
-            if (c === "&" && k + 1 < v.length && v.charAt(k + 1) === "#")
+            if (c === "&" && v.charAt(k + 1) === "#")
             {
-                const semi = v.indexOf(";", k);
-                if (semi < 0) throw this.fatal("xmlParseCharRef: invalid decimal value", pos);
-                const hex = k + 2 < v.length && v.charAt(k + 2) === "x";
-                let d = k + 2 + (hex ? 1 : 0);
-                if (d === semi) throw this.fatal("xmlParseCharRef: invalid decimal value", pos);
-                let cp = 0;
-                for (; d < semi; ++d)
+                // xmlParseStringCharRef
+                let d = k + 2;
+                const hex = v.charAt(d) === "x";
+                if (hex) d++;
+                let val = 0;
+                for (; v.charAt(d) !== ";"; d++)
                 {
-                    const ch = v.charAt(d);
-                    let digit: number;
-                    if (ch >= "0" && ch <= "9") digit = ch.charCodeAt(0) - 0x30;
-                    else if (hex && ch >= "a" && ch <= "f") digit = ch.charCodeAt(0) - 0x61 + 10;
-                    else if (hex && ch >= "A" && ch <= "F") digit = ch.charCodeAt(0) - 0x41 + 10;
-                    else throw this.fatal(hex ? "xmlParseCharRef: invalid hexadecimal value" : "xmlParseCharRef: invalid decimal value", pos);
-                    cp = cp * (hex ? 16 : 10) + digit;
-                    if (cp > 0x110000) cp = 0x110000;
+                    const h = v.charAt(d);
+                    if (!(hex ? /^[0-9a-fA-F]$/ : /^[0-9]$/).test(h))
+                    {
+                        throw this.fatal(hex ? "CharRef: invalid hexadecimal value" : "CharRef: invalid decimal value", pos);
+                    }
+                    val = Math.min(val * (hex ? 16 : 10) + parseInt(h, 16), 0x110000);
                 }
-                if (!XmlParser.is_xml_char(cp)) throw this.fatal("xmlParseCharRef: invalid xmlChar value " + cp, pos);
-                out += String.fromCodePoint(cp);
-                k = semi + 1;
-                continue;
+                k = d + 1;
+                if (val >= 0x110000) throw this.fatal("xmlParseStringCharRef: character reference out of bounds", pos);
+                if (!XmlParser.is_xml_char(val)) throw this.fatal("xmlParseStringCharRef: invalid xmlChar value " + val, pos);
+                out += String.fromCodePoint(val);
             }
-            out += c;
-            k++;
+            else if (c === "&")
+            {
+                const e = XmlParser.string_name_end(v, k + 1);
+                if (e === k + 1 || v.charAt(e) !== ";")
+                {
+                    throw this.fatal("EntityValue: '&' forbidden except for entities references", pos);
+                }
+                out += v.substring(k, e + 1);
+                k = e + 1;
+            }
+            else if (c === "%")
+            {
+                // xmlParseStringPEReference
+                const e = XmlParser.string_name_end(v, k + 1);
+                if (e === k + 1) throw this.fatal("xmlParseStringPEReference: no name", pos);
+                if (v.charAt(e) !== ";") throw this.fatal("EntityRef: expecting ';'", pos);
+                const name = v.substring(k + 1, e);
+                this.has_pe_refs_ = true;
+                if (dtd.getParameterEntity(name) !== null) throw this.fatal("PEReferences forbidden in internal subset", pos);
+                if (this.doc_.standalone === 1) throw this.fatal("Entity '" + name + "' not defined", pos);
+                // An unknown one is only a warning, the value ends here.
+                this.message("parser warning", "Entity '" + name + "' not defined", pos);
+                break;
+            }
+            else
+            {
+                out += c;
+                k++;
+            }
         }
         return out;
     }

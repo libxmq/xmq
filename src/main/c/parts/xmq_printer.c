@@ -364,10 +364,9 @@ void print_comment_lines(XMQPrintState *ps, const char *start, const char *stop,
                 }
                 else
                 {
-                    if (*(i-1) == 10 && *(i+1) != 0)
+                    if (*(i-1) == 10)
                     {
                         // This is an empty line. Do not indent.
-                        // Except the last line which must be indented.
                         print_nl(ps, NULL, NULL);
                     }
                     else
@@ -399,7 +398,21 @@ void print_comment_lines(XMQPrintState *ps, const char *start, const char *stop,
         }
         print_comment_line(ps, line, i, compact);
     }
-    if (!compact) print_white_spaces(ps, 1);
+    else if (compact)
+    {
+        // The last newline, eg /*a*/**/
+        print_slashes(ps, "*", "*", num_slashes);
+    }
+    else
+    {
+        // The comment ends with a newline. The parser drops the newline before the closing */, so an
+        // empty line is added. The last * is put below the first *, which tells the parser the
+        // indentation, or after the text when it starts below the first *.
+        print_nl(ps, NULL, NULL);
+        if (*start != '\n') ps->line_indent = add_spaces - 2;
+        print_nl_and_indent(ps, NULL, NULL);
+    }
+    if (!compact && (line == start || line < stop || *start == '\n')) print_white_spaces(ps, 1);
     print_slashes(ps, "*", NULL, num_slashes);
     ps->last_char = '/';
     ps->line_indent = prev_line_indent;
@@ -1725,6 +1738,13 @@ bool quote_needs_compounded(XMQPrintState *ps, const char *start, const char *st
         if (*start == '\n') return false;
         if (*start == '\r') return false;
         if (*start == '\t') return false;
+    }
+
+    bool all_space, only_newlines;
+    if (has_all_whitespace(start, stop, &all_space, &only_newlines) && !all_space && (compact || !only_newlines))
+    {
+        // Spaces, tabs and newlines are printed as several parts, see print_all_whitespace.
+        return true;
     }
 
     size_t only_leading_newlines = 0;

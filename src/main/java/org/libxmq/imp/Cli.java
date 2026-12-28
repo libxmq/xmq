@@ -104,6 +104,7 @@ final class Cli
     }
 
     // Global settings.
+    String implicit_root; // --root=NAME
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
@@ -337,6 +338,19 @@ final class Cli
         return value == null ? "--" + name : "--" + name + "=" + value;
     }
 
+    // Like xmq_parse_buffer_text, the text is the document or the content of the implicit root.
+    static void appendText(XmlDocument d, String text, String implicit_root)
+    {
+        XmlNode parent = d;
+        if (implicit_root != null && !implicit_root.isEmpty())
+        {
+            XmlElement root = new XmlElement(implicit_root);
+            d.setRootElement(root);
+            parent = root;
+        }
+        parent.appendRaw(new XmlText(text));
+    }
+
     void globalOption(String name, String value) throws Exit
     {
         switch (name)
@@ -369,7 +383,8 @@ final class Cli
         case "json" -> in_format = "json";
         case "clines" -> in_format = "clines";
         case "yaml" -> in_format = "yaml";
-        case "root", "ixml-engine", "list-library", "xml-of-ixml" ->
+        case "root" -> implicit_root = value;
+        case "ixml-engine", "list-library", "xml-of-ixml" ->
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");
         // Logging and things that do not change the result.
         // default-collation is for the XPath 3.1 commands, which xmqj does not have.
@@ -1136,7 +1151,7 @@ final class Cli
         if ("text".equals(in_format))
         {
             XmlDocument d = new XmlDocument();
-            d.appendRaw(new XmlText(content));
+            appendText(d, content, implicit_root);
             return d;
         }
         try
@@ -1151,7 +1166,7 @@ final class Cli
             yaml_input = "yaml".equals(format);
             // The xml parser detects the encoding from the bytes, unless the input is split into lines.
             byte[] raw = !lines && input_bytes != null ? input_bytes : null;
-            XmlDocument d = Main.load(content, raw, source, trim_none, no_merge, format);
+            XmlDocument d = Main.load(content, raw, source, trim_none, no_merge, format, implicit_root);
             loaded_format = format != null ? format : Main.detect_content_type(content);
             // Like C, an explicit --trim=heuristic trims any input, not only xml and html
             // (which Main.load already trims). Trimming twice changes nothing.
@@ -1292,13 +1307,13 @@ final class Cli
         if ("text".equals(p.in_format))
         {
             XmlDocument d = new XmlDocument();
-            d.appendRaw(new XmlText(text));
+            appendText(d, text, p.implicit_root);
             sp.result = d;
             return;
         }
         try
         {
-            sp.result = Main.load(text, null, source, p.trim_none, p.no_merge, p.in_format);
+            sp.result = Main.load(text, null, source, p.trim_none, p.no_merge, p.in_format, p.implicit_root);
             if (sp.result != null && p.trim_heuristic) XmlTrim.trimWhitespace(sp.result);
             if (sp.result == null) sp.error = "the text could not be parsed";
         }
@@ -1521,7 +1536,7 @@ final class Cli
         if (is_xmq != null) is_xmq[0] = isXmqContent(content);
         try
         {
-            XmlDocument d = Main.load(content, b, path, true, false, null);
+            XmlDocument d = Main.load(content, b, path, true, false, null, null);
             // The url is the base of the relative uris in a stylesheet or schema, in the C
             // version the source name that xmqParseFileWithType sets (xmq_doc_base_url).
             // Stdin has none, then they are relative to the current directory.

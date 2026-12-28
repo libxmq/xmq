@@ -558,21 +558,29 @@ static int yscalar(y_parser *p, XMQParseState *state,
                                          (yhex(e[2]) << 4) |
                                          yhex(e[3]);
                             e += 4;
-                            if (v <= 0x7F)
+                            if (v >= 0xD800 && v <= 0xDFFF)
                             {
-                                *o++ = (char)v;
+                                // A character above U+FFFF is written as two surrogates, eg \ud83d\ude00.
+                                // A lone surrogate is not a character, it cannot be written as utf8.
+                                unsigned low = 0;
+                                if (v <= 0xDBFF && e[0] == '\\' && e[1] == 'u' && e[2] && e[3] && e[4] && e[5])
+                                {
+                                    low = (yhex(e[2]) << 12) | (yhex(e[3]) << 8) | (yhex(e[4]) << 4) | yhex(e[5]);
+                                }
+                                if (low >= 0xDC00 && low <= 0xDFFF)
+                                {
+                                    e += 6;
+                                    v = 0x10000 + ((v - 0xD800) << 10) + (low - 0xDC00);
+                                }
+                                else
+                                {
+                                    v = 0xFFFD;
+                                }
                             }
-                            else if (v <= 0x7FF)
-                            {
-                                *o++ = (char)(0xC0 | ((v >> 6) & 31));
-                                *o++ = (char)(0x80 | (v & 63));
-                            }
-                            else
-                            {
-                                *o++ = (char)(0xE0 | ((v >> 12) & 15));
-                                *o++ = (char)(0x80 | ((v >> 6) & 63));
-                                *o++ = (char)(0x80 | (v & 63));
-                            }
+                            UTF8Char utf8;
+                            size_t n = encode_utf8((int)v, &utf8);
+                            memcpy(o, utf8.bytes, n);
+                            o += n;
                         }
                         else
                         {

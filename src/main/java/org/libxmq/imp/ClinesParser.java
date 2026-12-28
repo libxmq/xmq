@@ -35,6 +35,7 @@ final class ClinesParser
     }
 
     private final XmlDocument doc = new XmlDocument();
+    private XmlNode top = doc; // The document, or the implicit root.
     private final ArrayList<Open> open = new ArrayList<>(); // The path of the last line.
 
     private ClinesParser()
@@ -46,9 +47,10 @@ final class ClinesParser
      * @param content The clines.
      * @param source The name of the source for the error message.
      * @param bad_utf8_line The first line with invalid utf8, or 0.
+     * @param implicit_root The name of the implicit root, or null.
      * @return The document, or null after an error message on stderr.
      */
-    static XmlDocument parse(String content, String source, int bad_utf8_line)
+    static XmlDocument parse(String content, String source, int bad_utf8_line, String implicit_root)
     {
         ClinesParser p = new ClinesParser();
         int line = 0;
@@ -61,7 +63,7 @@ final class ClinesParser
             if (end > i && content.charAt(end - 1) == '\r') end--;
             String error = null;
             if (line == bad_utf8_line) error = "invalid UTF-8";
-            else if (end > i) error = p.addLine(content.substring(i, end));
+            else if (end > i) error = p.addLine(content.substring(i, end), implicit_root);
             if (error != null)
             {
                 System.err.print("xmq: " + source + ":" + line + ": " + error + "\n\n");
@@ -103,7 +105,7 @@ final class ClinesParser
     // clines_open
     private void open(String name)
     {
-        XmlNode parent = open.isEmpty() ? doc : open.get(open.size() - 1).node;
+        XmlNode parent = open.isEmpty() ? top : open.get(open.size() - 1).node;
         XmlNode node = nodeNewElement(doc, name.substring(colon(name) + 1), null);
         nodeAppendChild(parent, node);
         XmlNs ns = ns(node, name);
@@ -115,7 +117,7 @@ final class ClinesParser
     }
 
     // clines_add_line, returns an error or null.
-    private String addLine(String line)
+    private String addLine(String line, String implicit_root)
     {
         int eq = line.indexOf('=');
         if (eq < 0 || line.length() - eq < 3 || line.charAt(eq + 1) != '"' || !line.endsWith("\"")) return NOT_CLINES;
@@ -143,11 +145,19 @@ final class ClinesParser
         String value = CQuote.unescape(line.substring(eq + 2, line.length() - 1));
         if (value == null) return NOT_CLINES;
 
+        if (implicit_root != null && !implicit_root.isEmpty() && top == doc && doc.rootElement() == null &&
+            (depth == 0 || !path.get(0).equals(implicit_root)))
+        {
+            // Like for xmq, the implicit root is added unless the first element is the root.
+            top = nodeNewElement(doc, implicit_root, null);
+            nodeAppendChild(doc, top);
+        }
+
         if (depth == 0)
         {
-            // The line ="text" is a text next to the root element.
+            // The line ="text" is a text next to the root element, or in the implicit root.
             open.clear();
-            nodeAppendChild(doc, nodeNewText(doc, value));
+            nodeAppendChild(top, nodeNewText(doc, value));
             return null;
         }
 

@@ -136,7 +136,7 @@ void copy_and_insert(MemBuffer *mb, const char *start, const char *stop, int num
 char *copy_lines(int num_prefix_spaces, const char *start, const char *stop, int num_quotes, bool use_dqs, bool add_nls, bool add_compound, const char *implicit_indentation, const char *explicit_space, const char *newline, const char *prefix_line, const char *postfix_line);
 void copy_quote_settings_from_output_settings(XMQQuoteSettings *qs, XMQOutputSettings *os);
 XMQNode* create_entity(XMQParseState *state, size_t l, size_t c, const char *cstart, const char *cstop, const char*stop, XMQNode* parent);
-XMQStatus create_node(XMQParseState *state, const char *start, const char *stop);
+XMQStatus create_node(XMQParseState *state, size_t line, const char *start, const char *stop);
 XMQNode *parent_node(XMQParseState *state);
 XmlNs* find_ns(XMQNode* node, const char *prefix);
 void update_namespace_href(XMQParseState *state, XmlNs* ns, const char *start, const char *stop);
@@ -2500,6 +2500,8 @@ void xmqFreeParseState(XMQParseState *state)
     // A pi whose content was never parsed (the parse failed) still owns its name.
     free((char*)state->pi_name);
     state->pi_name = NULL;
+    if (state->compound_text) free_membuffer_and_free_content(state->compound_text);
+    state->compound_text = NULL;
     // Settings are not freed here.
     state->output_settings = NULL;
 
@@ -2810,6 +2812,21 @@ XMQStatus do_whitespace(XMQParseState *state,
     return XMQ_OK;
 }
 
+/** Remember the line of a new node. A text that was merged into the text before it keeps its line. */
+static void set_line(XMQNode *n, size_t line)
+{
+    if (n && xml_node_line(n) == 0) xml_node_set_line(n, (int)line);
+}
+
+/** The text of a quote without its quotes and incidental indentation. */
+static XMQReturnString quote_content(XMQParseState *state, const char *start, const char *stop)
+{
+    if (!state->no_trim_quotes) return xmq_un_quote(start, stop, true, true);
+    char *copy = strndup(start, stop-start);
+    if (!copy) return (XMQReturnString){ XMQ_ERROR_OOM, NULL };
+    return (XMQReturnString){ XMQ_OK, copy };
+}
+
 XMQReturnXMLNode create_quote(XMQParseState *state,
                               size_t l,
                               size_t col,
@@ -2818,26 +2835,14 @@ XMQReturnXMLNode create_quote(XMQParseState *state,
                               const char *suffix,
                               XMQNode* parent)
 {
-    char *trimmed = NULL;
-    if (state->no_trim_quotes)
-    {
-        trimmed = strndup(start, stop-start);
-        if (!trimmed) return (XMQReturnXMLNode){ XMQ_ERROR_OOM, NULL };
-    }
-    else
-    {
-        XMQReturnString rs = xmq_un_quote(start, stop, true, true);
-        if (rs.status != XMQ_OK) return (XMQReturnXMLNode){ rs.status, NULL };
-        trimmed = rs.string;
-    }
-    if (!parent)
-    {
-        // There is no node for the value, eg an attribute of a processing
-        // instruction ?a(b='c'), the value is dropped.
-        free(trimmed);
-        return (XMQReturnXMLNode){ XMQ_OK, NULL };
-    }
-    XMQNode *n = xml_node_new_text(state->doq->dom_, trimmed);
+    // There is no node for the value, eg an attribute of a processing
+    // instruction ?a(b='c'), the value is dropped.
+    if (!parent) return (XMQReturnXMLNode){ XMQ_OK, NULL };
+
+    XMQReturnString rs = quote_content(state, start, stop);
+    if (rs.status != XMQ_OK) return (XMQReturnXMLNode){ rs.status, NULL };
+    XMQNode *n = xml_node_new_text(state->doq->dom_, rs.string);
+    free(rs.string);
     if (state->merge_text)
     {
         n = xml_node_add_child(parent, n);
@@ -2847,7 +2852,7 @@ XMQReturnXMLNode create_quote(XMQParseState *state,
         // Prevent merging of this new text node with previous text nodes.
         xml_node_append_child(parent, n);
     }
-    free(trimmed);
+    set_line(n, l);
     return (XMQReturnXMLNode){ XMQ_OK, n };
 }
 
@@ -2858,11 +2863,37 @@ XMQStatus do_quote(XMQParseState *state,
                    const char *stop,
                    const char *suffix)
 {
+    create_root(state, NULL, l);
     XMQReturnXMLNode rn = create_quote(state, l, col, start, stop, suffix,
                                        parent_node(state));
     if (rn.status != XMQ_OK) return rn.status;
     state->element_last = rn.node;
     return XMQ_OK;
+}
+
+/** Write the character of a character entity, eg &#10; or &#xa;, as NUL terminated utf8 into buf. */
+static void char_entity_to_utf8(XMQParseState *state, const char *start, const char *stop, char buf[MAX_NUM_UTF8_BYTES+1])
+{
+    char *tmp = strndup(start, stop-start);
+    long uc = 0;
+    if (tmp[2] == 'x') uc = strtol(tmp+3, NULL, 16);
+    else uc = strtol(tmp+2, NULL, 10);
+    free(tmp);
+    // Reject character entities outside the valid Unicode range, ie #2000000. Otherwise encode_utf8 would abort on an assert.
+    if (uc < 0 || uc > 0x10ffff)
+    {
+        state->error_nr = XMQ_ERROR_INVALID_CHAR;
+        longjmp(state->error_handler, 1);
+    }
+    UTF8Char uni;
+    size_t len = encode_utf8(uc, &uni);
+    memcpy(buf, uni.bytes, len);
+    buf[len] = 0;
+}
+
+static bool is_char_entity(const char *start, const char *stop)
+{
+    return stop-start > 1 && start[1] == '#';
 }
 
 XMQNode* create_entity(XMQParseState *state,
@@ -2876,50 +2907,27 @@ XMQNode* create_entity(XMQParseState *state,
     // There is no node for the value, eg an attribute of a processing
     // instruction ?a(b=&x;), the value is dropped.
     if (!parent) return NULL;
-    char *tmp = strndup(start, stop-start);
     XMQNode* n = NULL;
-    if (tmp[1] == '#')
+    if (is_char_entity(start, stop) && state->merge_text)
     {
-        // Character entity.
-        if (!state->merge_text)
-        {
-            // Do not merge with surrounding text.
-            tmp[strlen(tmp)-1] = 0;
-            n = xml_node_new_entity_ref(state->doq->dom_, tmp+1);
-        }
-        else
-        {
-            // Make inte text that will be merged.
-            UTF8Char uni;
-            long uc = 0;
-            if (tmp[2] == 'x') uc = strtol(tmp+3, NULL, 16);
-            else uc = strtol(tmp+2, NULL, 10);
-            // Reject character entities outside the valid Unicode range, ie #2000000. Otherwise encode_utf8 would abort on an assert.
-            if (uc < 0 || uc > 0x10ffff)
-            {
-                free(tmp);
-                state->error_nr = XMQ_ERROR_INVALID_CHAR;
-                longjmp(state->error_handler, 1);
-            }
-            size_t len = encode_utf8(uc, &uni);
-            char buf[MAX_NUM_UTF8_BYTES+1]; // One utf8 char, len <= 4.
-            memcpy(buf, uni.bytes, len);
-            buf[len] = 0;
-            n = xml_node_new_text(state->doq->dom_, buf);
-        }
+        // Make into text that will be merged.
+        char buf[MAX_NUM_UTF8_BYTES+1];
+        char_entity_to_utf8(state, start, stop, buf);
+        n = xml_node_add_child(parent, xml_node_new_text(state->doq->dom_, buf));
     }
     else
     {
-        // Named references are kept as is. Drop the & and a trailing ; if present,
+        // Named references are kept as is, and character entities that should not be merged
+        // with the surrounding text. Drop the & and a trailing ; if present,
         // eg &ff needs no ; (only lowercase hex characters) and is the reference ff.
-        size_t len = strlen(tmp);
-        if (len > 1 && tmp[len-1] == ';') tmp[len-1] = 0;
-        n = xml_node_new_entity_ref(state->doq->dom_, tmp+1);
+        char *name = strndup(start+1, stop-start-1);
+        size_t len = strlen(name);
+        if (len > 0 && name[len-1] == ';') name[len-1] = 0;
+        n = xml_node_new_entity_ref(state->doq->dom_, name);
+        free(name);
+        xml_node_append_child(parent, n);
     }
-    if (xml_node_kind(n) == XML_DOM_TEXT) n = xml_node_add_child(parent, n);
-    else xml_node_append_child(parent, n);
-    free(tmp);
-
+    set_line(n, l);
     return n;
 }
 
@@ -2930,8 +2938,18 @@ XMQStatus do_entity(XMQParseState *state,
                const char *stop,
                const char *suffix)
 {
+    create_root(state, NULL, l);
     state->element_last = create_entity(state, l, c, start, stop, suffix, parent_node(state));
     return XMQ_OK;
+}
+
+/** The node that gets a comment or a doctype from json before it: the root found in json,
+    or the implicit root when this is the parent of it. */
+static XMQNode *pre_node(XMQParseState *state)
+{
+    XMQNode *node = (XMQNode*)state->add_pre_node_before;
+    XMQNode *parent = xml_node_parent(node);
+    return parent && parent == state->doq->root_ ? parent : node;
 }
 
 XMQStatus do_comment(XMQParseState*state,
@@ -2958,7 +2976,7 @@ XMQStatus do_comment(XMQParseState*state,
     if (state->add_pre_node_before)
     {
         // Insert comment before this node.
-        xml_node_add_prev_sibling((XMQNode*)state->add_pre_node_before, n);
+        xml_node_add_prev_sibling(pre_node(state), n);
     }
     else if (state->add_post_node_after)
     {
@@ -2969,6 +2987,7 @@ XMQStatus do_comment(XMQParseState*state,
     {
         xml_node_add_child(parent, n);
     }
+    set_line(n, line);
     state->element_last = n;
     free(trimmed);
     return XMQ_OK;
@@ -3009,6 +3028,45 @@ XMQStatus do_comment_continuation(XMQParseState*state,
     return XMQ_OK;
 }
 
+/** Create the processing instruction whose name was found before the content. */
+static void finish_pi(XMQParseState *state, size_t line, const char *start, const char *stop)
+{
+    char *content = potentially_add_leading_ending_space(start, stop);
+    XMQNode *n = xml_node_new_pi(state->doq->dom_, state->pi_name, content);
+    free(content);
+    set_line(n, line);
+    xml_node_add_child(parent_node(state), n);
+    state->parsing_pi = false;
+    free((char*)state->pi_name);
+    state->pi_name = NULL;
+}
+
+/** Parse the content of the doctype with the xml parser and add it to the document. */
+static void finish_doctype(XMQParseState *state, const char *content)
+{
+    MemBuffer *mb = new_membuffer();
+    membuffer_append(mb, "<!DOCTYPE ");
+    membuffer_append(mb, content);
+    membuffer_append(mb, "><foo></foo>");
+    size_t len = membuffer_used(mb);
+    membuffer_append_null(mb);
+    char *buf = free_membuffer_but_return_trimmed_content(mb);
+    XMQNode* dtd = parse_doctype_raw(state->doq, buf, buf+len);
+    free(buf);
+    if (!dtd)
+    {
+        state->error_nr = XMQ_ERROR_BAD_DOCTYPE;
+        return;
+    }
+    XMQNode *old = xml_dom_dtd(state->doq->dom_);
+    if (old) xml_node_free(old);
+    // Insert the doctype before the root found in json, or else last in the document.
+    if (state->add_pre_node_before) xml_node_add_prev_sibling(pre_node(state), dtd);
+    else xml_node_add_child(xml_dom_document(state->doq->dom_), dtd);
+    state->parsing_doctype = false;
+    state->doctype_found = true;
+}
+
 XMQStatus do_element_value_text(XMQParseState *state,
                            size_t line,
                            size_t col,
@@ -3018,25 +3076,13 @@ XMQStatus do_element_value_text(XMQParseState *state,
 {
     if (state->parsing_pi)
     {
-        char *content = potentially_add_leading_ending_space(start, stop);
-        XMQNode *n = xml_node_new_pi(state->doq->dom_, state->pi_name, content);
-        XMQNode *parent = parent_node(state);
-        xml_node_add_child(parent, n);
-        free(content);
-
-        state->parsing_pi = false;
-        free((char*)state->pi_name);
-        state->pi_name = NULL;
+        finish_pi(state, line, start, stop);
     }
     else if (state->parsing_doctype)
     {
-        size_t l = stop-start;
-        char *tmp = (char*)malloc(l+1);
-        memcpy(tmp, start, l);
-        tmp[l] = 0;
+        char *tmp = strndup(start, stop-start);
         XMQNode *n = xml_dom_set_dtd(state->doq->dom_, tmp, NULL, NULL);
-        XMQNode *parent = parent_node(state);
-        xml_node_add_child(parent, n);
+        xml_node_add_child(xml_dom_document(state->doq->dom_), n);
         free(tmp);
 
         state->parsing_doctype = false;
@@ -3045,7 +3091,7 @@ XMQStatus do_element_value_text(XMQParseState *state,
     else
     {
         XMQNode *n = xml_node_new_text_len(state->doq->dom_, start, stop-start);
-        xml_node_add_child((XMQNode*)state->element_last, n);
+        set_line(xml_node_add_child((XMQNode*)state->element_last, n), line);
     }
     return XMQ_OK;
 }
@@ -3057,70 +3103,24 @@ XMQStatus do_element_value_quote(XMQParseState *state,
                             const char *stop,
                             const char *suffix)
 {
-    char *trimmed = NULL;
-    if (state->no_trim_quotes)
-    {
-        trimmed = strndup(start, stop-start);
-        if (!trimmed) return XMQ_ERROR_OOM;
-    }
-    else
-    {
-        XMQReturnString rs = xmq_un_quote(start, stop, true, true);
-        if (rs.status != XMQ_OK) return rs.status;
-        trimmed = rs.string;
-    }
+    XMQReturnString rs = quote_content(state, start, stop);
+    if (rs.status != XMQ_OK) return rs.status;
+    char *trimmed = rs.string;
     if (state->parsing_pi)
     {
-        char *content = potentially_add_leading_ending_space(trimmed, trimmed+strlen(trimmed));
-        XMQNode *n = xml_node_new_pi(state->doq->dom_, state->pi_name, content);
-        XMQNode *parent = parent_node(state);
-        xml_node_add_child(parent, n);
-        state->parsing_pi = false;
-        free((char*)state->pi_name);
-        state->pi_name = NULL;
-        free(content);
+        finish_pi(state, line, trimmed, trimmed+strlen(trimmed));
     }
     else if (state->parsing_doctype)
     {
-        // "<!DOCTYPE "=10  ">"=1 NULL=1
-        size_t tn = strlen(trimmed);
-        size_t n = tn+10+1+12;
-        char *buf = (char*)malloc(n);
-        strcpy(buf, "<!DOCTYPE ");
-        memcpy(buf+10, trimmed, tn);
-        memcpy(buf+10+tn, "><foo></foo>", 12);
-        buf[n-1] = 0;
-        XMQNode* dtd = parse_doctype_raw(state->doq, buf, buf+n-1);
-        if (!dtd)
-        {
-            free(buf);
-            free(trimmed);
-            state->error_nr = XMQ_ERROR_BAD_DOCTYPE;
-            longjmp(state->error_handler, 1);
-        }
-        XMQNode *old = xml_dom_dtd(state->doq->dom_);
-        if (old) xml_node_free(old);
-        if (state->add_pre_node_before)
-        {
-            // Insert doctype before this node.
-            xml_node_add_prev_sibling((XMQNode*)state->add_pre_node_before, dtd);
-        }
-        else
-        {
-            // Append doctype to document.
-            XMQNode *parent = parent_node(state);
-            xml_node_add_child(parent, dtd);
-        }
-        state->parsing_doctype = false;
-        state->doctype_found = true;
-        free(buf);
+        finish_doctype(state, trimmed);
     }
     else
     {
         XMQNode *n = xml_node_new_text(state->doq->dom_, trimmed);
-        xml_node_add_child((XMQNode*)state->element_last, n);
+        set_line(xml_node_add_child((XMQNode*)state->element_last, n), line);
     }
     free(trimmed);
+    if (state->error_nr) longjmp(state->error_handler, 1);
     return XMQ_OK;
 }
 
@@ -3131,8 +3131,18 @@ XMQStatus do_element_value_entity(XMQParseState *state,
                              const char *stop,
                              const char *suffix)
 {
-    // The content of a processing instruction ?a=&amp; is the text of the entity.
-    if (state->parsing_pi) return do_element_value_text(state, line, col, start, stop, suffix);
+    if (state->parsing_pi)
+    {
+        if (is_char_entity(start, stop))
+        {
+            char buf[MAX_NUM_UTF8_BYTES+1];
+            char_entity_to_utf8(state, start, stop, buf);
+            finish_pi(state, line, buf, buf+strlen(buf));
+            return XMQ_OK;
+        }
+        // A pi has only text, the content of ?a=&amp; is the text of the entity.
+        return do_element_value_text(state, line, col, start, stop, suffix);
+    }
     create_entity(state, line, col, start, stop, suffix, (XMQNode*)state->element_last);
     return XMQ_OK;
 }
@@ -3144,8 +3154,17 @@ XMQStatus do_element_value_compound_quote(XMQParseState *state,
                                      const char *stop,
                                      const char *suffix)
 {
-    do_quote(state, line, col, start, stop, suffix);
-    return XMQ_OK;
+    if (state->compound_text)
+    {
+        XMQReturnString rs = quote_content(state, start, stop);
+        if (rs.status != XMQ_OK) return rs.status;
+        membuffer_append(state->compound_text, rs.string);
+        free(rs.string);
+        return XMQ_OK;
+    }
+    XMQReturnXMLNode rn = create_quote(state, line, col, start, stop, suffix, (XMQNode*)state->element_stack->top->data);
+    state->element_last = rn.node;
+    return rn.status;
 }
 
 XMQStatus do_element_value_compound_entity(XMQParseState *state,
@@ -3155,7 +3174,21 @@ XMQStatus do_element_value_compound_entity(XMQParseState *state,
                                       const char *stop,
                                       const char *suffix)
 {
-    do_entity(state, line, col, start, stop, suffix);
+    if (state->compound_text)
+    {
+        if (is_char_entity(start, stop))
+        {
+            char buf[MAX_NUM_UTF8_BYTES+1];
+            char_entity_to_utf8(state, start, stop, buf);
+            membuffer_append(state->compound_text, buf);
+        }
+        else
+        {
+            membuffer_append_region(state->compound_text, start, stop);
+        }
+        return XMQ_OK;
+    }
+    state->element_last = create_entity(state, line, col, start, stop, suffix, (XMQNode*)state->element_stack->top->data);
     return XMQ_OK;
 }
 
@@ -3239,7 +3272,6 @@ XMQStatus do_ns_declaration(XMQParseState *state,
                 xml_node_set_ns(element, ns);
             }
         }
-        state->default_namespace = ns;
     }
     else
     {
@@ -3257,7 +3289,8 @@ XMQStatus do_ns_declaration(XMQParseState *state,
             // Oups, this exact namespace has already been created, for example due to the namespace prefix
             // of the element itself, eg: abc:element(xmlns:abc = uri)
             // or from an attribute elment(gurka:alfa = 123 xmlns:gurka = uri)
-            // Lets pick this ns up and reuse it.
+            // Lets pick this ns up and reuse it. If an ancestor declares the prefix, then it
+            // is declared again on this element when the uri is found, see update_namespace_href.
             debug("xmq=", "found existing element namespace for xmlns:%s", name);
         }
         else
@@ -3362,6 +3395,37 @@ XMQStatus do_attr_key(XMQParseState *state,
     return XMQ_OK;
 }
 
+/** The default namespace of an element without prefix that is added to parent, or NULL. */
+static XmlNs *default_namespace(XMQNode *parent)
+{
+    // An ancestor without prefix is itself in the default namespace, so normally the parent decides.
+    for (XMQNode *i = parent; i && xml_node_kind(i) == XML_DOM_ELEMENT; i = xml_node_parent(i))
+    {
+        XmlNs *ns = xml_node_ns(i);
+        if (!ns || !xml_ns_prefix(ns)) return ns;
+        for (ns = xml_node_first_ns_decl(i); ns; ns = xml_ns_next_decl(ns))
+        {
+            if (xml_ns_prefix(ns)) continue;
+            const char *uri = xml_ns_uri(ns);
+            return uri && *uri ? ns : NULL; // xmlns='' ends the default namespace.
+        }
+    }
+    return NULL;
+}
+
+/** Declare the prefix of ns, which belongs to an ancestor, again on the element. The element
+    and its attributes so far, that use the prefix, get the new declaration. */
+static XmlNs *redeclare_namespace(XMQNode *element, XmlNs *ns)
+{
+    XmlNs *own = xml_ns_declare(element, xml_ns_prefix(ns), NULL);
+    if (xml_node_ns(element) == ns) xml_node_set_ns(element, own);
+    for (XMQAttr *a = xml_node_first_attr(element); a; a = xml_attr_next(a))
+    {
+        if (xml_node_ns(xml_attr_node(a)) == ns) xml_node_set_ns(xml_attr_node(a), own);
+    }
+    return own;
+}
+
 void update_namespace_href(XMQParseState *state,
                            XmlNs* ns,
                            const char *start,
@@ -3369,21 +3433,21 @@ void update_namespace_href(XMQParseState *state,
 {
     if (!stop) stop = start+strlen(start);
 
+    XMQNode* element = (XMQNode*)state->element_stack->top->data;
+    if (xml_ns_prefix(ns) && element && find_ns(xml_node_parent(element), xml_ns_prefix(ns)) == ns)
+    {
+        ns = redeclare_namespace(element, ns);
+    }
+
     char *href = strndup(start, stop-start);
     xml_ns_set_uri(ns, href);
     free(href);
     debug("xmq=", "update namespace %s with href=%s", xml_ns_prefix(ns), xml_ns_uri(ns));
 
-    if (start == stop && ns == state->default_namespace) // An empty href, xmlns=
+    if (start == stop && !xml_ns_prefix(ns) && element && xml_node_ns(element) == ns) // An empty href, xmlns=
     {
-        XMQNode* element = (XMQNode*)state->element_stack->top->data;
-        if (element)
-        {
-            debug("xmq=", "remove default namespace in element %s", xml_node_name(element));
-            if (xml_node_ns(element) == ns) xml_node_set_ns(element, NULL);
-        }
-        state->default_namespace = NULL;
-        return;
+        debug("xmq=", "remove default namespace in element %s", xml_node_name(element));
+        xml_node_set_ns(element, NULL);
     }
 }
 
@@ -3408,7 +3472,7 @@ XMQStatus do_attr_value_text(XMQParseState *state,
     }
     if (!state->element_last) return XMQ_OK;
     XMQNode *n = xml_node_new_text_len(state->doq->dom_, start, stop-start);
-    xml_node_add_child((XMQNode*)state->element_last, n);
+    set_line(xml_node_add_child((XMQNode*)state->element_last, n), line);
     return XMQ_OK;
 }
 
@@ -3466,8 +3530,9 @@ XMQStatus do_attr_value_compound_quote(XMQParseState *state,
                                   const char *stop,
                                   const char *suffix)
 {
-    do_quote(state, line, col, start, stop, suffix);
-    return XMQ_OK;
+    XMQReturnXMLNode rn = create_quote(state, line, col, start, stop, suffix, (XMQNode*)state->element_stack->top->data);
+    state->element_last = rn.node;
+    return rn.status;
 }
 
 XMQStatus do_attr_value_compound_entity(XMQParseState *state,
@@ -3477,19 +3542,40 @@ XMQStatus do_attr_value_compound_entity(XMQParseState *state,
                                              const char *stop,
                                              const char *suffix)
 {
-    do_entity(state, line, col, start, stop, suffix);
+    state->element_last = create_entity(state, line, col, start, stop, suffix, (XMQNode*)state->element_stack->top->data);
     return XMQ_OK;
 }
 
-/** The node that gets the new children: the top of the element stack, or the document
-    when the top is not a node, eg in the body of a processing instruction ?a { b }. */
+/** The node that gets the new children: the top of the element stack, or the document (or its
+    implicit root) when the top is not a node, eg in the body of a processing instruction ?a { b }. */
 XMQNode *parent_node(XMQParseState *state)
 {
     XMQNode *parent = (XMQNode*)state->element_stack->top->data;
-    return parent ? parent : xml_dom_document(state->doq->dom_);
+    return parent ? parent : (XMQNode*)state->element_stack->bottom->data;
 }
 
-XMQStatus create_node(XMQParseState *state, const char *start, const char *stop)
+/** Create the root of the document, if there is none, before its first content is added. This
+    is first itself, or with --root=NAME a new element, unless first has this name. The content
+    is an element, or a quote or an entity for which first is NULL. A comment, a pi or a doctype
+    before it stays outside of the implicit root. */
+void create_root(XMQParseState *state, XMQNode *first, size_t line)
+{
+    if (state->root_created) return;
+    XMQNode *root = first;
+    if (state->implicit_root && (!first || strcmp(xml_node_name(first), state->implicit_root)))
+    {
+        root = xml_node_new_element(state->doq->dom_, state->implicit_root, NULL);
+        set_line(root, line);
+        // From now on it gets the nodes that would be added to the document.
+        state->element_stack->bottom->data = root;
+    }
+    if (!root) return;
+    xml_dom_set_root_element(state->doq->dom_, root);
+    state->doq->root_ = root;
+    state->root_created = true;
+}
+
+XMQStatus create_node(XMQParseState *state, size_t line, const char *start, const char *stop)
 {
     size_t len = stop-start;
     char *name = strndup(start, len);
@@ -3513,26 +3599,8 @@ XMQStatus create_node(XMQParseState *state, const char *start, const char *stop)
     else
     {
         XMQNode *new_node = xml_node_new_element(state->doq->dom_, name, NULL);
-        if (state->element_last == NULL)
-        {
-            if (!state->implicit_root || !strcmp(name, state->implicit_root))
-            {
-                // There is no implicit root, or name is the same as the implicit root.
-                // Then create the root node with name.
-                state->element_last = new_node;
-                xml_dom_set_root_element(state->doq->dom_, new_node);
-                state->doq->root_ = new_node;
-            }
-            else
-            {
-                // We have an implicit root and it is different from name.
-                XMQNode *root = xml_node_new_element(state->doq->dom_, state->implicit_root, NULL);
-                state->element_last = root;
-                xml_dom_set_root_element(state->doq->dom_, root);
-                state->doq->root_ = root;
-                stack_push(state->element_stack, state->element_last);
-            }
-        }
+        set_line(new_node, line);
+        create_root(state, new_node, line);
         XMQNode *parent = parent_node(state);
         xml_node_add_child(parent, new_node);
 
@@ -3553,13 +3621,9 @@ XMQStatus create_node(XMQParseState *state, const char *start, const char *stop)
             free(state->element_namespace);
             state->element_namespace = NULL;
         }
-        else if (state->default_namespace)
+        else
         {
-            // We have a default namespace.
-            XmlNs* ns = (XmlNs*)state->default_namespace;
-            assert(xml_ns_prefix(ns) == NULL);
-            debug("xmq=", "set default namespace with href=%s for element %s", xml_ns_uri(ns), name);
-            xml_node_set_ns(new_node, ns);
+            xml_node_set_ns(new_node, default_namespace(parent));
         }
 
         state->element_last = new_node;
@@ -3609,7 +3673,7 @@ XMQStatus do_element_name(XMQParseState *state,
                      const char *stop,
                      const char *suffix)
 {
-    create_node(state, start, stop);
+    create_node(state, line, start, stop);
     return XMQ_OK;
 }
 
@@ -3620,7 +3684,7 @@ XMQStatus do_element_key(XMQParseState *state,
                     const char *stop,
                     const char *suffix)
 {
-    return create_node(state, start, stop);
+    return create_node(state, line, start, stop);
 }
 
 XMQStatus do_equals(XMQParseState *state,
@@ -3691,6 +3755,8 @@ XMQStatus do_cpar_left(XMQParseState *state,
                   const char *stop,
                   const char *suffix)
 {
+    // A pi and a doctype have no node yet, their parts are collected as text.
+    if (state->parsing_pi || state->parsing_doctype) state->compound_text = new_membuffer();
     stack_push(state->element_stack, state->element_last);
     return XMQ_OK;
 }
@@ -3703,6 +3769,16 @@ XMQStatus do_cpar_right(XMQParseState *state,
                         const char *suffix)
 {
     state->element_last = stack_pop(state->element_stack);
+    if (state->compound_text)
+    {
+        membuffer_append_null(state->compound_text);
+        const char *text = state->compound_text->buffer_;
+        if (state->parsing_pi) finish_pi(state, line, text, text+strlen(text));
+        else finish_doctype(state, text);
+        free_membuffer_and_free_content(state->compound_text);
+        state->compound_text = NULL;
+        if (state->error_nr) longjmp(state->error_handler, 1);
+    }
     return XMQ_OK;
 }
 
@@ -6167,28 +6243,28 @@ static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char 
     if (!value) return XMQ_ERROR_PARSING_CLINES;
     bool empty = value[0] == 0;
 
-    if (depth == 0)
-    {
-        // The line ="text" is a text next to the root element.
-        cs->num_open = 0;
-        xml_node_append_child(cs->top, xml_node_new_text(cs->doq->dom_, value));
-        free(value);
-        return XMQ_OK;
-    }
-
     if (implicit_root && implicit_root[0] && cs->top == xml_dom_document(cs->doq->dom_) &&
         !xml_dom_root_element(cs->doq->dom_))
     {
         // Like for xmq, the implicit root is added unless the first element is the root.
-        const char *s = start+1;
+        const char *s = depth > 0 ? start+1 : start;
         const char *e = s;
         while (e < eq && *e != '/') e++;
-        if (strlen(implicit_root) != (size_t)(e-s) || strncmp(implicit_root, s, e-s))
+        if (depth == 0 || strlen(implicit_root) != (size_t)(e-s) || strncmp(implicit_root, s, e-s))
         {
             XMQNode *root = xml_node_new_element(cs->doq->dom_, implicit_root, NULL);
             xml_node_append_child(cs->top, root);
             cs->top = root;
         }
+    }
+
+    if (depth == 0)
+    {
+        // The line ="text" is a text next to the root element, or in the implicit root.
+        cs->num_open = 0;
+        xml_node_append_child(cs->top, xml_node_new_text(cs->doq->dom_, value));
+        free(value);
+        return XMQ_OK;
     }
 
     // How many elements of the path are those of the last line.

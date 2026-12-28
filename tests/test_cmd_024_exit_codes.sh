@@ -48,7 +48,7 @@ cd $OUTPUT
 check ok 0 '<ok/>' in.xml :transform ok.xslq :to-xml
 check terminate 1 'stop' in.xml :transform terminate.xslq :to-xml
 check dynamic 1 'XPath error : Unregistered function: nosuch
-runtime error: file dynamic.xslq element value-of
+runtime error: file dynamic.xslq line 1 element value-of
 XPath evaluation returned no result.' in.xml :transform dynamic.xslq :to-xml
 # The commands after the failed transform are not run.
 check "no later commands" 1 'stop' in.xml :transform terminate.xslq :transform ok.xslq :to-xml

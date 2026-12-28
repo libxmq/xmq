@@ -906,6 +906,13 @@ function quote_needs_compounded(ps: XMQPrintState, v: string, prefer_d: boolean,
         }
     }
 
+    const [all_whitespace, all_space, only_newlines] = has_all_whitespace(v);
+    if (all_whitespace && !all_space && (compact || !only_newlines))
+    {
+        // Spaces, tabs and newlines are printed as several parts, see print_all_whitespace.
+        return true;
+    }
+
     const ls = has_leading_space_nl(v);
     if (ls !== null && ls[1] === 0)
     {
@@ -1803,10 +1810,9 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
                 {
                     print_slashes(ps, "*", "*", num_slashes);
                 }
-                else if (i > 0 && content.charAt(i - 1) === "\n" && i + 1 < content.length)
+                else if (i > 0 && content.charAt(i - 1) === "\n")
                 {
                     // This is an empty line. Do not indent.
-                    // Except the last line which must be indented.
                     print_nl(ps, null, null);
                 }
                 else
@@ -1840,8 +1846,22 @@ function print_comment_lines(ps: XMQPrintState, content: string, compact: boolea
         }
         print_comment_line_span(ps, content.substring(line_start));
     }
+    else if (compact)
+    {
+        // The last newline, eg /*a*/**/
+        print_slashes(ps, "*", "*", num_slashes);
+    }
+    else
+    {
+        // The comment ends with a newline. The parser drops the newline before the closing */, so an
+        // empty line is added. The last * is put below the first *, which tells the parser the
+        // indentation, or after the text when it starts below the first *.
+        print_nl(ps, null, null);
+        if (content.charAt(0) !== "\n") ps.line_indent = add_spaces - 2;
+        print_nl_and_indent(ps, null, null);
+    }
 
-    if (!compact)
+    if (!compact && (line_start === 0 || line_start < content.length || content.charAt(0) === "\n"))
     {
         print_white_spaces(ps, 1);
     }

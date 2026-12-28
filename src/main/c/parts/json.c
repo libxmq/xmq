@@ -257,14 +257,7 @@ void set_node_namespace(XMQParseState *state, XMQNode* node, const char *node_na
         free(state->element_namespace);
         state->element_namespace = NULL;
     }
-    else if (state->default_namespace)
-    {
-        // We have a default namespace.
-        XmlNs* ns = (XmlNs*)state->default_namespace;
-        assert(xml_ns_prefix(ns) == NULL);
-        debug("[XMQ] set default namespace with href=%s for element %s\n", xml_ns_uri(ns), node_name);
-        xml_node_set_ns(node, ns);
-    }
+    // Without a prefix the node already has the default namespace, since it was created.
 }
 
 void parse_json_quote(XMQParseState *state, const char *key_start, const char *key_stop)

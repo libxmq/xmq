@@ -401,6 +401,27 @@ public class YamlParser extends XMQParseIntoDOM
                         {
                             int v = (yhex(buf[e]) << 12) | (yhex(buf[e + 1]) << 8) | (yhex(buf[e + 2]) << 4) | yhex(buf[e + 3]);
                             e += 4;
+                            if (v >= 0xD800 && v <= 0xDFFF)
+                            {
+                                // A character above U+FFFF is written as two surrogates, eg \\ud83d\\ude00.
+                                // A lone surrogate is not a character, it cannot be written as utf8.
+                                int low = 0;
+                                if (v <= 0xDBFF && at(e) == '\\' && at(e + 1) == 'u' &&
+                                    at(e + 2) != 0 && at(e + 3) != 0 && at(e + 4) != 0 && at(e + 5) != 0)
+                                {
+                                    low = (yhex(buf[e + 2]) << 12) | (yhex(buf[e + 3]) << 8) | (yhex(buf[e + 4]) << 4) | yhex(buf[e + 5]);
+                                }
+                                if (low >= 0xDC00 && low <= 0xDFFF)
+                                {
+                                    e += 6;
+                                    buf[o++] = (char)v;
+                                    v = low;
+                                }
+                                else
+                                {
+                                    v = 0xFFFD;
+                                }
+                            }
                             buf[o++] = (char)v;
                         }
                         else

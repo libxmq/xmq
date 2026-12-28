@@ -94,7 +94,7 @@ rc=1" "$($PROG :parse cities.xml --as=1c :to-xml 2>&1; echo rc=$?)"
 check "lines" "xmq: --as cannot be used with --lines
 rc=1" "$($PROG :parse people.xml --lines --as=c :to-xml 2>&1; echo rc=$?)"
 check "unknown include" "xmq: there is no document named common
-compilation error: file main1.xslq element include
+compilation error: file main1.xslq line 3 element include
 xsl:include : unable to load xmq:common
 xmq: the stylesheet xmq:main cannot be compiled
 rc=1" "$($PROG :parse cities.xml --as=cities :parse main1.xslq --as=main :parse people.xml :transform xmq:main :to-xml 2>&1; echo rc=$?)"

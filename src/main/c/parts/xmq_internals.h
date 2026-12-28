@@ -349,6 +349,8 @@ struct XMQParseState
     size_t nesting_depth; // The depth of the xmq bodies or json objects and arrays being parsed.
     Stack *json_keys; // The keys and strings of the json being parsed, freed if the parse fails.
     void *element_last; // Last added sibling to stack top node.
+    bool root_created; // The first element, or the implicit root, is the root of the document.
+    MemBuffer *compound_text; // Collects the compound value of a pi or a doctype, eg ?a = ( 'x' &#10; ).
     bool parsing_doctype; // True when parsing a doctype.
     void *add_pre_node_before; // Used when retrofitting pre-root comments and doctype found in json.
     bool root_found; // Used to decide if _// should be printed before or after root.
@@ -367,7 +369,6 @@ struct XMQParseState
     bool declaring_xmlns; // Set to true when the xmlns declaration is found, the next attr value will be a href
     void *declaring_xmlns_namespace; // The namespace to be updated with attribute value, eg. xmlns=uri or xmlns:prefix=uri
 
-    void *default_namespace; // If xmlns=http... has been set, then a pointer to the namespace object is stored here.
 
     // These are used for better error reporting.
     const char *last_body_start;
@@ -559,6 +560,7 @@ char *xmq_comment(int indent,
                  const char *stop,
                  XMQQuoteSettings *settings);
 XMQReturnString xmq_un_comment(const char *start, const char *stop);
+void create_root(XMQParseState *state, XMQNode *first, size_t line);
 XMQReturnString xmq_un_quote(const char *start, const char *stop, bool remove_qs, bool is_xmq);
 
 // XML/HTML dom functions ///////////////////////////////////////////////////////////////

@@ -98,8 +98,8 @@ fails()
     check "$1" "$2" "$($PROG in.xml :transform --output-dir=none fail.xslq :to-xml 2>&1 | sed 's|file:[^ ]*/test_cmd_021/||')"
     if [ -e none ]; then check "$1 files" "nothing" "$(files none)"; fi
 }
-fails "error after a result" "fail.xslq: error FOER0000: fn:error was called" 'xsl:value-of(select="error()")'
-fails "result that cannot be serialized" "fail.xslq: error SESU0007: the encoding nope is not supported" \
+fails "error after a result" "fail.xslq:1: error FOER0000: fn:error was called" 'xsl:value-of(select="error()")'
+fails "result that cannot be serialized" "fail.xslq:1: error SESU0007: the encoding nope is not supported" \
       'xsl:result-document(href=b.xml encoding=nope){b}'
 fails "not a file" "error: cannot write https://a.b/c.xml, it is not the uri of a file" "xsl:result-document(href='https://a.b/c.xml'){b}"
 

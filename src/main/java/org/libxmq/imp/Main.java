@@ -290,19 +290,23 @@ public class Main
      */
     static XmlDocument load(String content, String file, boolean trim_none, boolean no_merge, String format) throws ParseException
     {
-        return load(content, null, file, trim_none, no_merge, format);
+        return load(content, null, file, trim_none, no_merge, format, null);
     }
 
     /**
      * Load content, raw is the undecoded input (or null), used when the content is
-     * xml since the xml parser detects the encoding itself (UTF-16, ISO-8859-1).
+     * xml since the xml parser detects the encoding itself (UTF-16, ISO-8859-1). With an
+     * implicit_root, ie --root=NAME, the content of xmq, json, yaml and clines is put inside
+     * this element, unless its root has this name.
      */
-    static XmlDocument load(String content, byte[] raw, String file, boolean trim_none, boolean no_merge, String format) throws ParseException
+    static XmlDocument load(String content, byte[] raw, String file, boolean trim_none, boolean no_merge, String format,
+                            String implicit_root) throws ParseException
     {
         if ("yaml".equals(format))
         {
             checkUtf8(raw, file);
             YamlParser yp = new YamlParser();
+            yp.setImplicitRoot(implicit_root);
             yp.parseYaml(content, file);
             return yp.doc();
         }
@@ -310,7 +314,7 @@ public class Main
         if ("clines".equals(format))
         {
             ParseException bad = raw == null ? null : invalidUtf8(raw, file);
-            return ClinesParser.parse(content, file, bad == null ? 0 : bad.line());
+            return ClinesParser.parse(content, file, bad == null ? 0 : bad.line(), implicit_root);
         }
         // Like C xmqParseBufferWithType: a forced type must be the detected one, except
         // html content that is detected as xml (a fragment of html).
@@ -364,6 +368,7 @@ public class Main
         {
             checkUtf8(raw, file);
             JsonParser jp = new JsonParser();
+            jp.setImplicitRoot(implicit_root);
             jp.parseJson(content, file);
             return jp.doc();
         }
@@ -371,6 +376,7 @@ public class Main
         checkUtf8(raw, file);
         XMQParseIntoDOM pa = new XMQParseIntoDOM();
         pa.setMergeText(!no_merge);
+        pa.setImplicitRoot(implicit_root);
         pa.parse(content, file);
         return pa.doc();
     }

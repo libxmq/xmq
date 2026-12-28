@@ -1850,7 +1850,7 @@ public final class XmlParser
                 throw fatal("invalid character in entity value", end);
             }
             i = end + 1;
-            String content = decode_entity_value(orig, dtd, vpos);
+            String content = expand_pes_in_entity_value(orig, dtd, end);
             e = new XmlEntityDecl(name, pe ? XmlEntityDecl.INTERNAL_PARAMETER : XmlEntityDecl.INTERNAL_GENERAL,
                                   null, null, content, orig);
         }
@@ -1915,10 +1915,25 @@ public final class XmlParser
         return false;
     }
 
-    /** Expand character references (and parameter entity references) in an entity value. */
-    /** Like xml_decode_entity_value in the C version: the character references of an entity
-        value, errors are reported at pos (the start of the value). */
-    String decode_entity_value(String v, XmlDtd dtd, int pos) throws XmlParseException
+    // xmlParseStringName
+    /** The end of the name that starts at k in v, k if there is none. */
+    static int string_name_end(String v, int k)
+    {
+        int e = k;
+        while (e < v.length())
+        {
+            int c = v.codePointAt(e);
+            if (!(e == k ? is_name_start_char(c) : is_name_char(c))) break;
+            e += Character.charCount(c);
+        }
+        return e;
+    }
+
+    // xmlExpandPEsInEntityValue
+    /** Like xml_expand_pes_in_entity_value in the C version: check an entity value and expand its
+        character references. General entity references are kept, a parameter entity reference is
+        not allowed. Errors are reported at pos, the closing quote. */
+    String expand_pes_in_entity_value(String v, XmlDtd dtd, int pos) throws XmlParseException
     {
         StringBuilder out = new StringBuilder();
         int k = 0;
@@ -1927,44 +1942,52 @@ public final class XmlParser
             char c = v.charAt(k);
             if (c == '&' && k + 1 < v.length() && v.charAt(k + 1) == '#')
             {
-                int semi = v.indexOf(';', k);
-                if (semi < 0) throw fatal("xmlParseCharRef: invalid decimal value", pos);
-                boolean hex = k + 2 < v.length() && v.charAt(k + 2) == 'x';
-                int d = k + 2 + (hex ? 1 : 0);
-                if (d == semi) throw fatal("xmlParseCharRef: invalid decimal value", pos);
-                int cp = 0;
-                for (; d < semi; ++d)
+                // xmlParseStringCharRef
+                int d = k + 2;
+                boolean hex = d < v.length() && v.charAt(d) == 'x';
+                if (hex) d++;
+                int val = 0;
+                for (; d >= v.length() || v.charAt(d) != ';'; d++)
                 {
-                    char ch = v.charAt(d);
-                    int digit;
-                    if (ch >= '0' && ch <= '9') digit = ch - '0';
-                    else if (hex && ch >= 'a' && ch <= 'f') digit = ch - 'a' + 10;
-                    else if (hex && ch >= 'A' && ch <= 'F') digit = ch - 'A' + 10;
-                    else throw fatal(hex ? "xmlParseCharRef: invalid hexadecimal value" : "xmlParseCharRef: invalid decimal value", pos);
-                    cp = cp * (hex ? 16 : 10) + digit;
-                    if (cp > 0x110000) cp = 0x110000;
+                    char h = d < v.length() ? v.charAt(d) : 0;
+                    int digit = h < 128 ? Character.digit(h, hex ? 16 : 10) : -1;
+                    if (digit < 0) throw fatal(hex ? "CharRef: invalid hexadecimal value" : "CharRef: invalid decimal value", pos);
+                    val = Math.min(val * (hex ? 16 : 10) + digit, 0x110000);
                 }
-                if (!is_xml_char(cp)) throw fatal("xmlParseCharRef: invalid xmlChar value " + cp, pos);
-                out.appendCodePoint(cp);
-                k = semi + 1;
-                continue;
+                k = d + 1;
+                if (val >= 0x110000) throw fatal("xmlParseStringCharRef: character reference out of bounds", pos);
+                if (!is_xml_char(val)) throw fatal("xmlParseStringCharRef: invalid xmlChar value " + val, pos);
+                out.appendCodePoint(val);
             }
-            if (c == '%')
+            else if (c == '&')
             {
-                int end = v.indexOf(';', k);
-                if (end > k)
+                int e = string_name_end(v, k + 1);
+                if (e == k + 1 || e == v.length() || v.charAt(e) != ';')
                 {
-                    XmlEntityDecl pe = dtd.getParameterEntity(v.substring(k + 1, end));
-                    if (pe != null && pe.content() != null)
-                    {
-                        out.append(pe.content());
-                        k = end + 1;
-                        continue;
-                    }
+                    throw fatal("EntityValue: '&' forbidden except for entities references", pos);
                 }
+                out.append(v, k, e + 1);
+                k = e + 1;
             }
-            out.append(c);
-            k++;
+            else if (c == '%')
+            {
+                // xmlParseStringPEReference
+                int e = string_name_end(v, k + 1);
+                if (e == k + 1) throw fatal("xmlParseStringPEReference: no name", pos);
+                if (e == v.length() || v.charAt(e) != ';') throw fatal("EntityRef: expecting ';'", pos);
+                String name = v.substring(k + 1, e);
+                has_pe_refs_ = true;
+                if (dtd.getParameterEntity(name) != null) throw fatal("PEReferences forbidden in internal subset", pos);
+                if (doc_.standalone() == 1) throw fatal("Entity '" + name + "' not defined", pos);
+                // An unknown one is only a warning, the value ends here.
+                message("parser warning", "Entity '" + name + "' not defined", pos);
+                break;
+            }
+            else
+            {
+                out.append(c);
+                k++;
+            }
         }
         return out.toString();
     }

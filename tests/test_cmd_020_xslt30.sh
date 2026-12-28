@@ -100,11 +100,11 @@ done
 
 # Errors and messages.
 printf 'xsl:stylesheet(version=3.0 %s){xsl:template(match=/){xsl:iff}}' "$X" > $OUTPUT/static.xslq
-check static "static.xslq: error XTSE0010: there is no xsl:iff in XSLT 3.0, in xsl:template
+check static "static.xslq:1: error XTSE0010: there is no xsl:iff in XSLT 3.0, in xsl:template
 xmq: bad argument \"$OUTPUT/static.xslq\" for command \"transform\"" "$(run $OUTPUT/in.xml :transform $OUTPUT/static.xslq :to-xml)"
 printf 'xsl:stylesheet(version=3.0 %s){xsl:template(match=/){xsl:message{ m{"hello"} } xsl:sequence(select="1 div 0")}}' "$X" > $OUTPUT/dynamic.xslq
 check dynamic '<m>hello</m>
-dynamic.xslq: error FOAR0001: division by zero' "$(run $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml)"
+dynamic.xslq:1: error FOAR0001: division by zero' "$(run $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml)"
 $PROG $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml > /dev/null 2>&1
 check "dynamic exit code" 1 $?
 

@@ -16,9 +16,8 @@
 // compared alone, to name the cases that differ. The cases are the same every run (a
 // fixed seed). Writes OUTPUT/print_fuzz/*.xmq of the cases that differ.
 // Not compared: a case where C cannot parse the xmq that C itself printed from the xml
-// (C_INVALID_XMQ, a bug of the printer of C, Java and javascript alike, see doc/TODO.md:
-// a value of only whitespace with a tab is printed as a quote and &#9; without the
-// parentheses of a compound). It is counted, it does not fail the test.
+// (C_INVALID_XMQ, a bug of the printer of C, Java and javascript alike). It is counted, it
+// does not fail the test.
 //   node tests/libxmq_lite/test_006_print_fuzz.mjs build/libxmq_lite/package OUTPUT_DIR [CASES]
 // The xmq binary is $XMQ, default build/default/release/xmq.
 import { spawnSync } from "node:child_process";

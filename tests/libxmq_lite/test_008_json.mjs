@@ -20,7 +20,7 @@
 //                          fails on such cases).
 //   C_INVALID_XMQ          C cannot parse the xmq that C printed from the xml file: names
 //                          that start with a non-ascii letter, html attribute names like
-//                          gentus?.?, a whitespace value with a tab (doc/TODO.md).
+//                          gentus?.? (doc/TODO.md).
 // The test fails on any DIFF that is not listed with the reason in
 // tests/libxmq_lite/json_expected_differences.txt (name|reason).
 //   node tests/libxmq_lite/test_008_json.mjs build/libxmq_lite/package OUTPUT_DIR

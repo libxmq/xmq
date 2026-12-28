@@ -2226,43 +2226,101 @@ static void xml_expect_decl_end(XmlParser *p, const char *what)
     p->i++;
 }
 
-/** Expand the character references in an entity value. Parameter entity references are kept
-    as written: entities are never expanded by the parser, only by an explicit xmqExpandEntities. Result in slot 0. */
-static const char *xml_decode_entity_value(XmlParser *p, const char *v, size_t pos)
+// xmlParseStringCharRef
+/** The character of the reference &#10; or &#xa; at *str, which is moved past it. An error is
+    reported at pos. libxml2 also reports the value 0 after an invalid digit. */
+static int xml_parse_string_char_ref(XmlParser *p, const char **str, size_t pos)
+{
+    const char *d = *str + 2;
+    bool hex = *d == 'x';
+    if (hex) d++;
+    int val = 0;
+    for (; *d != ';'; ++d)
+    {
+        int digit;
+        if (*d >= '0' && *d <= '9') digit = *d - '0';
+        else if (hex && *d >= 'a' && *d <= 'f') digit = *d - 'a' + 10;
+        else if (hex && *d >= 'A' && *d <= 'F') digit = *d - 'A' + 10;
+        else xml_parser_fatal(p, pos, hex ? "CharRef: invalid hexadecimal value" : "CharRef: invalid decimal value");
+        val = val * (hex ? 16 : 10) + digit;
+        if (val > 0x110000) val = 0x110000;
+    }
+    *str = d + 1;
+    if (val >= 0x110000) xml_parser_fatal(p, pos, "xmlParseStringCharRef: character reference out of bounds");
+    if (!xml_is_xml_char(val)) xml_parser_fatal(p, pos, "xmlParseStringCharRef: invalid xmlChar value %d", val);
+    return val;
+}
+
+// xmlParseStringName
+/** The name at *str, which is moved past it, empty if there is none. */
+static XmlSlice xml_parse_string_name(const char **str)
+{
+    const char *start = *str;
+    const char *stop = start + strlen(start);
+    const char *i = start;
+    while (i < stop)
+    {
+        size_t l = 1;
+        int c = xml_utf8_decode((const unsigned char*)i, stop - i, &l);
+        if (c < 0 || !(i == start ? xml_is_name_start_char(c) : xml_is_name_char(c))) break;
+        i += l;
+    }
+    *str = i;
+    XmlSlice r = { start, (size_t)(i - start) };
+    return r;
+}
+
+// xmlExpandPEsInEntityValue
+/** Check an entity value and expand its character references. General entity references are
+    kept, entities are only expanded by an explicit xmqExpandEntities. A parameter entity
+    reference is not allowed here, since only the internal subset is read (WFC: PEs in Internal
+    Subset). Errors are reported at pos, the closing quote. Result in slot 0. */
+static const char *xml_expand_pes_in_entity_value(XmlParser *p, const char *str, size_t pos)
 {
     XmlPBuf *out = &p->tmp[0];
     xml_pbuf_clear(out);
     xml_pbuf_add(out, "", 0);
-    size_t n = strlen(v);
-    size_t k = 0;
-    while (k < n)
+    while (*str)
     {
-        char c = v[k];
-        if (c == '&' && k + 1 < n && v[k+1] == '#')
+        if (*str == '&' && str[1] == '#')
         {
-            const char *semi = strchr(v + k, ';');
-            if (!semi) xml_parser_fatal(p, pos, "xmlParseCharRef: invalid decimal value");
-            bool hex = v[k+2] == 'x';
-            const char *d = v + k + 2 + (hex ? 1 : 0);
-            if (d == semi) xml_parser_fatal(p, pos, "xmlParseCharRef: invalid decimal value");
-            int cp = 0;
-            for (; d < semi; ++d)
-            {
-                int digit;
-                if (*d >= '0' && *d <= '9') digit = *d - '0';
-                else if (hex && *d >= 'a' && *d <= 'f') digit = *d - 'a' + 10;
-                else if (hex && *d >= 'A' && *d <= 'F') digit = *d - 'A' + 10;
-                else xml_parser_fatal(p, pos, hex ? "xmlParseCharRef: invalid hexadecimal value" : "xmlParseCharRef: invalid decimal value");
-                cp = cp * (hex ? 16 : 10) + digit;
-                if (cp > 0x110000) cp = 0x110000;
-            }
-            if (!xml_is_xml_char(cp)) xml_parser_fatal(p, pos, "xmlParseCharRef: invalid xmlChar value %d", cp);
-            xml_pbuf_add_cp(out, cp);
-            k = semi - v + 1;
-            continue;
+            xml_pbuf_add_cp(out, xml_parse_string_char_ref(p, &str, pos));
         }
-        xml_pbuf_addc(out, c);
-        k++;
+        else if (*str == '&')
+        {
+            const char *start = str++;
+            XmlSlice name = xml_parse_string_name(&str);
+            if (!name.len || *str != ';')
+            {
+                xml_parser_fatal(p, pos, "EntityValue: '&' forbidden except for entities references");
+            }
+            str++;
+            xml_pbuf_add(out, start, str - start);
+        }
+        else if (*str == '%')
+        {
+            // xmlParseStringPEReference
+            str++;
+            XmlSlice name = xml_parse_string_name(&str);
+            if (!name.len) xml_parser_fatal(p, pos, "xmlParseStringPEReference: no name");
+            if (*str != ';') xml_parser_fatal(p, pos, "EntityRef: expecting ';'");
+            p->has_pe_refs = true;
+            if (xml_dom_get_parameter_entity(p->dom, xml_tmp_slice(p, 3, name)))
+            {
+                xml_parser_fatal(p, pos, "PEReferences forbidden in internal subset");
+            }
+            if (xml_dom_standalone(p->dom) == 1)
+            {
+                xml_parser_fatal(p, pos, "Entity '%.*s' not defined", (int)name.len, name.s);
+            }
+            // An unknown one is only a warning, the value ends here.
+            xml_parser_message(p, "parser warning", pos, "Entity '%.*s' not defined", (int)name.len, name.s);
+            break;
+        }
+        else
+        {
+            xml_pbuf_addc(out, *str++);
+        }
     }
     return out->b;
 }
@@ -2336,7 +2394,7 @@ static void xml_parse_entity_decl(XmlParser *p)
         xml_check_text_length(p, end - vpos, vpos);
         const char *o = xml_tmp(p, 1, p->buf + vpos, end - vpos);
         p->i = end + 1;
-        const char *c = xml_decode_entity_value(p, o, vpos);
+        const char *c = xml_expand_pes_in_entity_value(p, o, end);
         xml_skip_blanks(p);
         if (xml_cur(p) != '>') xml_parser_fatal(p, p->i, "xmlParseEntityDecl: entity %.*s not terminated", (int)name.len, name.s);
         p->i++;

@@ -10,7 +10,9 @@ FIRST
 SECOND
 alfa {
     /* Hejsan
-       Hoppsan */
+       Hoppsan
+
+     */
 }
 END
 ARGS_FIRST

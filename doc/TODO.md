@@ -29,29 +29,6 @@ C and Java. To decide (a DECISIONS entry next to D97): characters (what the engi
 bytes or UTF-16 units, line and column too, and whether errors separated only by text that
 the grammar skips (eg `ws`) should merge. Every expected output with `xmq:error` changes.
 
-## The implicit root is lost after a comment or a quote
-
-With `--root=NAME`, the implicit root
-element is created only if the first node of the xmq is an element with another name. The
-parser checks `element_last == NULL` in `create_node`, and a comment or a quote before
-the first element sets it. So a leading comment, eg a license header, turns the implicit
-root off for the whole file. If the first element is named NAME, the elements after it
-stay at the top level. Xmq with no element at all gets no root. This is the same in C and
-in the Java parser:
-
-```sh
-printf "a = 1 b = 2\n" | xmq --root=list --xmq - :to-xml            # <list><a>1</a><b>2</b></list>
-printf "// c\na = 1 b = 2\n" | xmq --root=list --xmq - :to-xml      # <!--c--> <a>1</a> <b>2</b>
-printf "'x' a = 1 b = 2\n" | xmq --root=list --xmq - :to-xml       # x <a>1</a> <b>2</b>
-printf "list { x = 1 } b = 2\n" | xmq --root=list --xmq - :to-xml  # two root elements
-printf "'hello'\n" | xmq --root=list --xmq - :to-xml               # hello, no root element
-```
-
-Should comments, pis and a doctype before
-the first element stay outside the implicit root, while all other content (quotes,
-entities, the later elements) goes inside it? Then C and Java have to change together. Also, `xmqj --root=NAME` prints `the global option --root=list is not implemented in
-xmqj yet`.
-
 ## Investigate an iterative xmq parser and printer in C
 
 The C xmq parser recurses once per nested body (`parse_xmq_element_internal` in
@@ -77,83 +54,6 @@ open bodies (`close_body` in `src/main/libxmq_lite/src/parser.ts`), and `print_n
 `tests/test_max_depth_parsers.sh` and `tests/libxmq_lite/test_004_depth.mjs` test the depth
 limit.
 
-## A default namespace is also used by the following siblings
-
-`xmlns=uri` on an element puts the element and its children in the namespace, but the
-parser also keeps it for the elements that follow the element. C, Java and javascript
-alike: `default_namespace` of the parse state is never reset when the element ends.
-
-```sh
-printf 'r { a(xmlns=urn:x) = 1 b = 2 }\n' > ns.xmq
-xmq ns.xmq :select '//*[namespace-uri()="urn:x"]' :to-xml   # selects a and b
-xmq ns.xmq :to-xml      # <r><a xmlns="urn:x">1</a><b>2</b></r>, b is shown without it
-```
-
-The xml that C prints loses the namespace of `b` (it is not declared where `b` is), so the
-DOM and its xml disagree. `make fuzz_parse_print` counts these as KNOWN_DEFAULT_NS_LEAK.
-
-## A redeclared namespace prefix changes the declaration of the ancestor
-
-Declaring a prefix again on an inner element changes the declaration where the prefix was
-first declared, instead of declaring it on the inner element. C, Java and javascript
-alike:
-
-```sh
-printf 'r(xmlns:q = urn:q) { a(xmlns:q = urn:other) { q:x } q:y }\n' > ns.xmq
-xmq ns.xmq :to-xml    # <r xmlns:q="urn:other"><a><q:x/></a><q:y/></r>
-```
-
-Expected `<r xmlns:q="urn:q"><a xmlns:q="urn:other"><q:x/></a><q:y/></r>`. Probably the
-same cause as the default namespace that is used by the following siblings (above): the
-parser keeps the namespaces in its state, not per element.
-
-## A processing instruction with a compound value is parsed wrongly
-
-`?pi = ( 'a' )` gives the parts of the compound to whatever node was created last, not
-to the pi, and the pi gets the value of the next key = value:
-
-```sh
-printf "r { &apos; ?pi = ( 'a' ) x = 1 }\n" | xmq --xmq - :to-xml
-# <r>&apos;<x/><?pi 1?></r>, the 'a' is a child of the entity reference &apos;
-```
-
-The same in Java and javascript (Java threw a ClassCastException when it printed such an
-entity reference, fixed). The printer writes `?pi = ( ... )` for a pi whose text needs a
-compound, so such a pi does not survive print and parse again.
-
-## Printing a comment that ends with a newline is not stable
-
-A comment whose text ends with a newline is printed as `/* text */`, which loses the
-newline, and the next print gives another comment:
-
-```sh
-printf '/* a\n\n*/\na = 1\n' > c.xmq   # the comment text is "a\n"
-xmq --xmq c.xmq :to-xmq                  # /* a */
-xmq --xmq c.xmq :to-xmq | xmq --xmq - :to-xmq   # // a
-```
-
-Most of the ROUNDTRIP findings of `make fuzz_parse_print` (print, parse and print again
-gives another text) are comments with leading or ending whitespace and newlines; the
-printer of Java and javascript does the same as C.
-
-## A whitespace value with a tab prints as invalid xmq
-
-A value of only spaces and a tab, eg the attribute value `" \t"`, is printed as the quote
-of the spaces and the character entity `&#9;` without the parentheses of a compound. In
-an attribute the result cannot be parsed. As an element value it parses, but the `&#9;`
-becomes a node of its own after the element:
-
-```sh
-printf "a(bb=('  ' &#9;))\n" | xmq --xmq - :to-xmq        # a(bb = '  '\n  &#9;)  attributes are not closed
-printf "a = ('  ' &#9;)\n" | xmq --xmq - :to-xmq          # a = '  '\n&#9;     the tab is outside of a
-printf '<a bb=" &#9;"/>' | xmq --trim=none - :to-xmq --compact   # a(bb=' '&#9;)
-printf '<a>\t\t</a>' | xmq --trim=none -                       # a = &#9;\n&#9;     one tab is outside of a
-```
-
-The printer of Java and javascript does the same. `tests/libxmq_lite/test_006_print_fuzz.mjs`
-counts the xmq that C prints for its random xml and cannot read back (this bug and the
-names below) as C_INVALID_XMQ (54 of its 108000 cases).
-
 ## Names that xmq prints but cannot read back
 
 xml allows names that start with a non-ascii letter, and the html parser accepts almost
@@ -172,30 +72,6 @@ The same happens for an element with an empty prefix (`<:/>` in
 letters of xml names, or should the printer refuse or escape such names? The printer of
 Java and javascript prints the same. `tests/libxmq_lite/test_008_json.mjs` counts the xml and
 html files that hit this or the tab bug above as C_INVALID_XMQ (14 files).
-
-## The xml parser differs from libxml2 in entity values
-
-Two differences of the entity values of the internal subset. libxml2 2.16 (`xmllint`):
-
-```sh
-printf '<!DOCTYPE r [<!ENTITY %% p "PP"> <!ENTITY a "x%%p;y">]>\n<r>&a;</r>\n' > pe.xml
-xmllint --noent pe.xml        # PEReferences forbidden in internal subset (fatal)
-xmq pe.xml :expand-entities :to-xml    # <r>x%p;y</r>, the reference is kept as text
-xmqj pe.xml :expand-entities :to-xml   # <r>xPPy</r>, the parameter entity is expanded
-
-printf '<!DOCTYPE r [<!ENTITY a "x&#q;y">]>\n<r/>\n' > cr.xml
-xmllint cr.xml    # CharRef: invalid decimal value, at the reference
-xmq cr.xml :to-xml # xmlParseCharRef: invalid decimal value, at the start of the value
-```
-
-A parameter entity reference inside a markup declaration of the internal subset is not
-allowed (XML 1.0, WFC: PEs in Internal Subset). The C version (`xml_decode_entity_value`
-in `src/main/c/parts/xml_parser.c`) keeps it as text, the Java version
-(`XmlParser.decode_entity_value`) expands it, libxml2 stops with a fatal error. The
-character references of an entity value are checked by libxml2 `xmlParseStringCharRef`
-with its own messages and positions. Port `xmlExpandPEsInEntityValue` from libxml2 to C,
-then to Java; `tests/xml_diff/xml_parse_diff.c` should then cover entity
-values.
 
 ## libxmq-lite: the doctype is not checked
 
@@ -260,70 +136,6 @@ The fix needs a decision on the design. Some options:
 - **Document it.** Keep the behaviour, and add a warning when the input of `transform`
   has references.
 
-## Java api: filling entity references (template slots) is not possible cleanly
-
-Templates mark their slots with entity references (`&app.calculator.w;`, see D65), and
-the CLI fills them with `replace-entity`. A Java program that fills them through the
-public `org.libxmq` api hits these gaps (checked against `build/xmq-0.1.4.jar`):
-
-The common case is now covered by `XMQDoc.replaceEntity(name, String)` and
-`replaceEntity(name, XMQNode)` (like `xmqReplaceEntity` and `xmqReplaceEntityWithNode` in
-C, which both command lines use): content and attributes, adjacent texts merged, a copy
-for every reference. The gaps below remain for a program that edits slots itself.
-
-1. **Replacing a slot in an attribute turns its other slots into text.** The only
-   public way to change an attribute is `XMQAttr.setValue(String)`, which replaces all
-   its children with one text node:
-
-   ```java
-   XMQDoc d = XMQ.of("a(t = (&app.a; ' and ' &app.b;))");
-   XMQAttr t = d.rootElement().attribute("t");
-   t.setValue(t.rawValue().replace("&app.a;", "A"));
-   // a(t = 'A and &app.b;'), one TEXT child: &app.b; is no longer an entity
-   ```
-
-   The CLI gets it right, `xmq two.xmq :replace-entity app.a A` gives
-   `a(t=('A' ' and '&app.b;))`, because it replaces the reference node with a text node.
-2. **No way to create a text node.** `XMQ` creates documents, elements, key values and
-   attributes, but no bare text node, so `ref.replaceWith(text)` is not possible (in
-   content, or in an attribute, the fix for 1). The workaround is to parse an xmq
-   snippet and take its text node.
-3. **`XMQAttr.rawValue()` is ambiguous and documented wrongly.** It joins the text
-   children and writes references as `&name;` without escaping the text, so the quoted
-   text `'&app.b;'` and the reference `&app.b;` give the same string:
-   `a(t = ('x&y ' &app.n; ' &amp;'))` gives `x&y &app.n; &amp;`. The interface javadoc
-   says "the raw value as found in the file, or null for a parsed attribute"; the
-   implementation (`imp/xml/XmlAttr.java`) never returns null and returns the joined
-   value. Escape the `&` of text or document the ambiguity, and fix the javadoc.
-4. **`XMQAttr.value()` drops entity references silently.** It is `textContent()`, so
-   `('Open ' &app.calculator.name;)` gives `"Open "`. The javadoc only says that
-   character references contribute their character. Reading `value()`, changing it and
-   calling `setValue()` deletes the slot. Document it.
-5. **No list of the attributes of an element.** `XMQElement` has `attribute(name)`,
-   `attributeByFullName(name)` and `attributeValue(name)`, but no `attributes()`, so a
-   generic filler cannot find the slots in attributes it does not know by name.
-   `XmlElement.attributes()` exists in the implementation but not on the interface.
-6. **No deep copy: inserting a part moves it.** `replaceWith(node)` moves the node, so
-   filling two slots with the same part silently empties the first one:
-
-   ```java
-   XMQDoc w = XMQ.of("p = part");
-   XMQDoc a = XMQ.of("r { s1 = &w; s2 = &w; }");
-   for (XMQElement s : a.rootElement().elements()) s.firstChild().replaceWith(w.rootElement());
-   // r { s1 s2 { p = part } }, and w is now empty
-   ```
-
-   `replaceEntity` copies internally, but there is no public deep copy.
-
-Suggested additions:
-
-| Addition | Closes |
-|---|---|
-| `XMQElement.attributes()` returning `List<XMQAttr>` | 5 |
-| a text node constructor, eg `XMQ.newText(String)` | 2, and 1 with `replaceWith` |
-| `XMQNode.copy()`, a deep copy | 6 |
-| javadoc of `value()` and `rawValue()` | 3, 4 |
-
 ## The TypeScript grammar: limitations
 
 `library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
@@ -375,8 +187,6 @@ without ambiguity. Not done yet:
 - **c++-hilit:** a raw string with a delimiter, `R"x(...)x"`, becomes the macro `R` and a
   string, which goes wrong when the raw string contains a quote. Lower case type names
   (`std::string`) are names, since the grammar cannot know they are types.
-- **c-hilit does not accept line markers** of the preprocessor output, eg `# 0 "foo.c"`
-  (`xmq :ixml:lang/c-hilit` on any `gcc -E` output fails at 1:3); c++-hilit accepts them.
 - **Modules and coroutine details:** `import`/`module` declarations, `export` and
   `co_await` in all places are not parsed, nor `template` lambdas with a requires clause.
 
@@ -779,15 +589,13 @@ xmq -i 'r' :select3 'format-date(xs:date("2002-12-31"), "[MNn]", "de", (), ())'
 The QT3 runner skips the 26 cases that need German, French or Italian, the
 olson-timezone feature or the Chinese numbering that starts with 一.
 
-## fn:normalize-unicode of select3 has no FULLY-NORMALIZED
+## select3 cannot serialize with the normalization form fully-normalized
 
-`fn:normalize-unicode` supports NFC, NFD, NFKC and NFKD (Unicode 15.1); FULLY-NORMALIZED
-is the error FOCH0003, which F&O 3.1 allows. The same holds for the serialization parameter
-`normalization-form` (SESU0011). Two QT3 cases of fn-normalize-unicode are skipped for it.
+`fn:normalize-unicode` has FULLY-NORMALIZED, but the serialization parameter `normalization-form` does not (SESU0011).
+A text that starts with a composing character should be the error SERE0012 there.
 
 ```
-xmq -i 'r' :select3 'normalize-unicode("x", "FULLY-NORMALIZED")'
-XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
+xmq -i 'r' :select3 'serialize("x", map{"method":"text","normalization-form":"fully-normalized"})'
 ```
 
 ## The documents of select3 are only local files, without collections or external entities
@@ -806,13 +614,7 @@ XPath error : FODC0002 there is no default collection
 ```
 
 The xml parser does not read external entities, so `parse-xml` of a text that refers to
-one leaves it out (QT3 parse-xml-010). An xml:id attribute keeps its whitespace instead of
-being normalized as XDM 3.1 asks (QT3 fn-doc-37):
-
-```
-xmq -i 'r' :select3 "parse-xml('<a xml:id=\"  x \"/>')/a/@xml:id = 'x'"
-'false'
-```
+one leaves it out (QT3 parse-xml-010).
 
 ## select3 has no namespace axis and is not schema aware
 
@@ -913,28 +715,6 @@ length of the input, with a minimum, may fit better than a fixed number. Do the 
 The fuzzer found such a case in the tree itself: xml-hilit with `-text = ~['<'; '&']+, !~['<'; '&']*.` (a not operator
 repeated with `*`, a loop over the empty input) and 1.8 KB of xml used 66 GB in `build_tree` before it was stopped.
 
-## The xmq parser does not record line numbers
-
-Nodes from xml and html have the line they came from, nodes from xmq have 0. Errors of xslt, xslq and xsd files
-written in xmq therefore name the file but not the line, and `xmqGetLine` gives 0:
-
-```sh
-printf 'xsl:stylesheet(version=1.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)\n{\n  xsl:foo\n}' > a.xslq
-printf '<a/>' > a.xml
-xmq a.xml :transform a.xslq    # compilation error: file a.xslq element foo, an .xslt file has line 3
-```
-
-The line is stored in the node: `int line` in `xml_dom.c`, 0 is unknown. The xml parser sets it with
-`xml_node_set_line` when it makes a node (`xml_parser.c`), and the html parser for its elements. The xslt 1.0 engine,
-the XSLT 3.0 compiler and the xsd validator read it with `xml_node_line` for their messages.
-
-The xmq parser knows the line (`state->line`) where it makes the nodes (`create_node`, `create_quote`... in `xmq.c`)
-but never stores it. Call `xml_node_set_line` there, and do the same in Java (`line_` in `XmlNode`). The expected
-messages of some tests may change.
-
-An element from xml has the line where its start tag ends, like in libxml2, not where it begins. Attributes have no
-line of their own and no node has a column, so an error in an attribute is reported at the line of its element.
-
 ## XSLT 3.0 stylesheets with external entities
 
 The xml parser never loads external entities, so an included part is missing in the stylesheet. The cases
@@ -978,12 +758,29 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
   the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
 
-## A surrogate pair in a yaml string gives invalid UTF-8 in C
+## A comment that starts with a newline is not stable
 
-The yaml reader (`parts/yaml.c`) encodes each `\uXXXX` on its own, so a character above U+FFFF written as a pair becomes two
-encoded surrogates. The json reader joins them. The Java version gives the right character.
+The xmq printer writes the text after `/*` on the next line, which the parser takes as the start of the text, so one leading
+newline is lost each time. The spaces at the end of a line are lost too. C, Java and javascript alike:
 
 ```sh
-printf 'a: "\\ud83d\\ude00"\n' > s.yaml
-xmq --yaml s.yaml :to-xml | iconv -f utf-8 -t utf-8     # invalid, expected 😀
+printf '<r><!--\n\na--></r>' | xmq --trim=none - :to-xmq | xmq --xmq - :to-xml   # <!--\na--> with one newline
+```
+
+## The warnings of embedded xml are only printed by xmqj
+
+```sh
+printf "r { <a xmlns='u'/> }" > e.xmq
+xmq e.xmq :to-xml     # no warning
+xmqj e.xmq :to-xml    # namespace warning : xmlns: URI u is not absolute
+```
+
+C gives no `message_callback` to the xml parser in `parse_xmq_embedded_xml` (`parts/xmq_parser.c`).
+
+## With --root=NAME a second element after the root is outside of it
+
+When the first element has the name of the implicit root it is the root itself, so what follows it is not put inside:
+
+```sh
+printf 'list { x = 1 } b = 2' | xmq --xmq --root=list - :to-xml   # <list><x>1</x></list> and <b>2</b>
 ```

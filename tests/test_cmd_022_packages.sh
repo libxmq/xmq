@@ -88,7 +88,7 @@ do
     check "package $p" "<out>Hello World?</out>" "$($PROG in.xml :transform --package=$p main.xslq :to-xml 2>&1)"
 done
 check "package after the stylesheet" "<out>Hello World?</out>" "$($PROG in.xml :transform main.xslq --package=greet.json :to-xml 2>&1)"
-check "no package" "main.xslq: error XTSE3000: there is no package urn:greet with the version 1.*" \
+check "no package" "main.xslq:4: error XTSE3000: there is no package urn:greet with the version 1.*" \
       "$($PROG in.xml :transform main.xslq :to-xml 2>&1 | head -1 | sed 's|file:[^ ]*/test_cmd_022/||')"
 
 # A directory with three versions in the three formats, and files that are not packages. The highest
