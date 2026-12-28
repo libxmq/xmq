@@ -56,7 +56,9 @@ WHAT="TypeScript files"
 
 # Clean every file with typescript.xslq, parsing and transforming in one command (the
 # printed xml tree is not read back). The result must have none of the raw elements.
-RAW='^ *(left_hand_side|property_select|optional_select|type_call|member_chain|lt_free|conditional_expression|leading_comment|rbrace)( |$|\()'
+# Counts the raw elements that are left. It is an xpath and not a grep, since a line in a comment
+# or a string can start with the same word as a raw element.
+RAW='count(//left_hand_side | //property_select | //optional_select | //type_call | //member_chain | //lt_free | //conditional_expression | //leading_comment | //rbrace)'
 clean_one()
 {
     local src=$1
@@ -64,9 +66,13 @@ clean_one()
     if ! "$PROG" "$GRAMMAR" "$src" :transform "$CLEANUP" > "$out" 2> "$out.err"
     then
         echo "ERROR: cleanup $src: $(head -1 "$out.err")"
-    elif grep -qE "$RAW" "$out"
-    then
-        echo "ERROR: cleanup $src left a raw element: $(grep -m 1 -E "$RAW" "$out" | sed 's/^ *//')"
+    else
+        local raw
+        raw=$("$PROG" "$out" :select "$RAW" 2>&1)
+        if [ "$raw" != "'0'" ]
+        then
+            echo "ERROR: cleanup $src left raw elements: $(echo "$raw" | head -1)"
+        fi
     fi
 }
 export -f clean_one

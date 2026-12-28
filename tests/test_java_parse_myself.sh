@@ -70,6 +70,9 @@ WHAT="Java files"
 # engine prints xml, and some trees, eg XmlHtml.java, nest deeper than xmq reads xml.)
 if [ -n "$PARSER" ]
 then
+    # Counts the raw elements that are left. It is an xpath and not a grep, since a line in a comment
+    # or a string can start with the same word as a raw element.
+    RAW='count(//primary | //field_select | //call | //index | //reference | //outer_new | //outer_this | //outer_super | //class_selector | //conditional_expression | //leading_comment | //rbrace)'
     clean_one()
     {
         local tree=$1
@@ -77,12 +80,17 @@ then
         if ! "$PROG" --trim=none "$tree" :transform library/lang/java.xslq > "$out" 2> "$out.err"
         then
             echo "ERROR: cleanup $tree: $(head -1 "$out.err")"
-        elif grep -qE '^ *(primary|field_select|call|index|reference|outer_new|outer_this|outer_super|class_selector|conditional_expression|leading_comment|rbrace)( |$|\()' "$out"
-        then
-            echo "ERROR: cleanup $tree left a raw element: $(grep -m 1 -E '^ *(primary|field_select|call|index|reference|outer_new|outer_this|outer_super|class_selector|conditional_expression|leading_comment|rbrace)( |$|\()' "$out" | sed 's/^ *//')"
+        else
+            local raw
+            raw=$("$PROG" "$out" :select "$RAW" 2>&1)
+            if [ "$raw" != "'0'" ]
+            then
+                echo "ERROR: cleanup $tree left raw elements: $(echo "$raw" | head -1)"
+            fi
         fi
     }
     export -f clean_one
+    export PROG RAW
     CLEAN_FAILED=$(ls "$OUTPUT"/*.java.xmq | xargs -P "$JOBS" -I{} bash -c 'clean_one "$@"' _ {})
     if [ -n "$CLEAN_FAILED" ]
     then
