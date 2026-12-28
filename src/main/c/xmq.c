@@ -8857,6 +8857,7 @@ char *xmq_line_vprintf_xmq(XMQLineConfig *lc, const char *element_name, va_list 
         char *q = xmqCompactQuote(buf);
         free(buf);
         membuffer_append(mb, q);
+        free(q);
         membuffer_append_null(mb);
         return free_membuffer_but_return_trimmed_content(mb);
     }
