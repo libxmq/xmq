@@ -9,4 +9,8 @@
 
 LIBDIR=${1:-build/x86_64-pc-linux-gnu/release}
 
-echo "$LIBDIR/libxmq.a -lm"
+# The asan build needs the sanitizers and gcov too (configure: LDFLAGS_asan).
+case "$LIBDIR" in
+    */asan|*/asan/) echo "$LIBDIR/libxmq.a -lm --coverage -fsanitize=address,undefined" ;;
+    *) echo "$LIBDIR/libxmq.a -lm" ;;
+esac

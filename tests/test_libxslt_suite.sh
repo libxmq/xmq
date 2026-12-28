@@ -17,7 +17,13 @@ PARTS="$P/always.c $P/membuffer.c $P/hashmap.c $P/xml_dom.c $P/xml_save.c $P/xml
 $P/xml_html_parser.c $P/xml_html_save.c $P/xml_chars.c $P/xml_xpath.c $P/xml_uri.c $P/xml_libxslt1_xslt.c \
 $P/xml_libxslt1_transform.c"
 
-$CC -O1 -g -I"$ROOT/src/main/c" -o "$OUT/libxslt_runtest" "$ROOT/tests/libxslt_suite/runtest.c" $PARTS -lm || exit 1
+# Compile the files at the same time. A failure ends xargs with an error.
+rm -f "$OUT"/*.o
+FLAGS="-O1 -g -I$ROOT/src/main/c"
+export CC OUT FLAGS
+printf '%s\n' "$ROOT/tests/libxslt_suite/runtest.c" $PARTS | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} \
+    bash -c '$CC $FLAGS -c -o "$OUT/$(basename "{}" .c).o" "{}"' || exit 1
+$CC $FLAGS -o "$OUT/libxslt_runtest" "$OUT"/*.o -lm || exit 1
 
 DIRS=""
 for d in REC2 REC general encoding documents numbers keys namespaces extensions reports exslt/common exslt/crypto exslt/date exslt/dynamic exslt/functions exslt/math exslt/saxon exslt/sets exslt/strings plugins

@@ -40,7 +40,21 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -r examples/c "$OUT/c"
 
+. tests/count.sh
+
 FAILED=0
+failed()
+{
+    FAILED=1
+    fail_case
+}
+
+# skipped directory: count its examples when they are not run.
+skipped()
+{
+    local m
+    for m in examples/"$1"/*/Makefile; do count_test skipped; done
+}
 
 # check name dir output_file: compare the output of an example with the expected output.
 check()
@@ -55,11 +69,11 @@ check()
     if [ ! -f "$expected" ]
     then
         echo "ERROR: no $expected"
-        FAILED=1
+        failed
     elif ! diff -u "$expected" "$output"
     then
         echo "ERROR: $lang example $name printed the wrong output"
-        FAILED=1
+        failed
     fi
 }
 
@@ -67,24 +81,28 @@ check()
 # (build/<host>/spec.mk for build/<host>/release), eg filcc, otherwise gcc.
 CC=$(sed -n 's/^CC:=//p' "$(dirname "$LIBDIR")/spec.mk" 2>/dev/null)
 CC=${CC:-gcc}
+CFLAGS="-g -O0 -Wall -Werror"
+# A program that uses the asan libxmq.so needs the sanitizers too, see tests/xmq_link_libs.sh.
+case "$LIBDIR" in */asan) CFLAGS="$CFLAGS --coverage -fsanitize=address,undefined" ;; esac
 
 for d in "$OUT"/c/*/
 do
     name=$(basename "$d")
+    begin_case "$name" || continue
     # A binary copied from the source tree could look up to date, remove it.
     make -s -C "$d" clean > /dev/null
-    if ! make -s -C "$d" CC="$CC" XMQ_ROOT="$ROOT" LIBDIR="$LIBDIR" CFLAGS="-g -O0 -Wall -Werror" > "$OUT/$name.c.build" 2>&1
+    if ! make -s -C "$d" CC="$CC" XMQ_ROOT="$ROOT" LIBDIR="$LIBDIR" CFLAGS="$CFLAGS" > "$OUT/$name.c.build" 2>&1
     then
         echo "ERROR: C example $name failed to build"
         cat "$OUT/$name.c.build"
-        FAILED=1
+        failed
         continue
     fi
     (cd "$d" && "./$name") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.c.output"
     if [ "${PIPESTATUS[0]}" != "0" ]
     then
         echo "ERROR: C example $name failed to run"
-        FAILED=1
+        failed
     else
         check "$name" C "$OUT/$name.c.output"
     fi
@@ -95,12 +113,13 @@ cp -r examples/cli "$OUT/cli"
 for d in "$OUT"/cli/*/
 do
     name=$(basename "$d")
+    begin_case "$name" || continue
     (cd "$d" && XMQ_LIBRARY="$ROOT/library" make -s run XMQ="$LIBDIR/xmq") > "$OUT/$name.cli.output" 2>&1
     if [ "$?" != "0" ]
     then
         echo "ERROR: command line example $name failed to run"
         cat "$OUT/$name.cli.output"
-        FAILED=1
+        failed
     else
         check "$name" Cli "$OUT/$name.cli.output"
     fi
@@ -109,26 +128,28 @@ done
 if [ ! -f "$JAR" ]
 then
     echo "Skipping the Java examples, $JAR not found, run make xmqj."
+    skipped java
 else
     JAR=$(realpath "$JAR")
     cp -r examples/java "$OUT/java"
     for d in "$OUT"/java/*/
     do
         name=$(basename "$d")
+        begin_case "$name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" JAR="$JAR" > "$OUT/$name.java.build" 2>&1 || [ -s "$OUT/$name.java.build" ]
         then
             echo "ERROR: Java example $name failed to build or has warnings"
             cat "$OUT/$name.java.build"
-            FAILED=1
+            failed
             continue
         fi
         (cd "$d" && java -cp "$JAR:." "$class") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.java.output"
         if [ "${PIPESTATUS[0]}" != "0" ]
         then
             echo "ERROR: Java example $name failed to run"
-            FAILED=1
+            failed
         else
             check "$name" Java "$OUT/$name.java.output"
         fi
@@ -138,12 +159,14 @@ fi
 if [ ! -d "$LIBXMQ_JS/package" ] || [ ! -x "$LIBXMQ_JS/tools/node_modules/.bin/tsc" ]
 then
     echo "Skipping the TypeScript examples, $LIBXMQ_JS not built, run make libxmq_lite."
+    skipped typescript
 else
     LIBXMQ_JS=$(realpath "$LIBXMQ_JS")
     cp -r examples/typescript "$OUT/typescript"
     for d in "$OUT"/typescript/*/
     do
         name=$(basename "$d")
+        begin_case "$name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" PKG="$LIBXMQ_JS/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.typescript.build" 2>&1 \
@@ -151,14 +174,14 @@ else
         then
             echo "ERROR: TypeScript example $name failed to build or has errors"
             cat "$OUT/$name.typescript.build"
-            FAILED=1
+            failed
             continue
         fi
         (cd "$d" && node "out/$class.js") > "$OUT/$name.typescript.output" 2>&1
         if [ "$?" != "0" ]
         then
             echo "ERROR: TypeScript example $name failed to run"
-            FAILED=1
+            failed
         else
             check "$name" TypeScript "$OUT/$name.typescript.output"
         fi
@@ -168,6 +191,7 @@ fi
 if [ ! -f "$LIBXMQ_WASM/package/package.json" ] || [ ! -x "$LIBXMQ_JS/tools/node_modules/.bin/tsc" ]
 then
     echo "Skipping the wasm libxmq examples, $LIBXMQ_WASM not built (make libxmq_wasm) or no tsc (make libxmq_lite)."
+    skipped libxmq
 else
     LIBXMQ_WASM=$(realpath "$LIBXMQ_WASM")
     LIBXMQ_JS=$(realpath "$LIBXMQ_JS")
@@ -176,6 +200,7 @@ else
     do
         name=$(basename "$d")
         [ -f "$d/Makefile" ] || continue
+        begin_case "$name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" PKG="$LIBXMQ_WASM/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.wasm.build" 2>&1 \
@@ -183,7 +208,7 @@ else
         then
             echo "ERROR: wasm example $name failed to build or has errors"
             cat "$OUT/$name.wasm.build"
-            FAILED=1
+            failed
             continue
         fi
         if [ "$name" = "browser" ]
@@ -194,6 +219,7 @@ else
             if [ "$rc" = "2" ]
             then
                 echo "Skipping the browser example of the wasm libxmq, firefox not found."
+                CASE=skipped
                 continue
             fi
         else
@@ -204,13 +230,14 @@ else
         then
             echo "ERROR: wasm example $name failed to run"
             cat "$OUT/$name.wasm.output"
-            FAILED=1
+            failed
         else
             check "$name" Wasm "$OUT/$name.wasm.output"
         fi
     done
 fi
 
+end_case
 if [ "$FAILED" = "0" ]
 then
     echo "OK: examples"

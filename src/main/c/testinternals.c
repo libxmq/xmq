@@ -43,6 +43,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/xml_xpath31_decimal.h"
 #include"parts/xml_xpath31.h"
 #include"xmq-sanitizer-options.h"
+#include"test_filter.h"
 
 // DEFINITIONS ///////////////////////////////////
 
@@ -1344,13 +1345,32 @@ void test_xpath31_compiled()
 #endif
 }
 
+static long ok_, failed_, skipped_;
+
+// Run a test function if FILTER selects it, and count it.
+static void run_test(void (*test)(), const char *name)
+{
+    if (!test_selected(name))
+    {
+        skipped_++;
+        return;
+    }
+    bool before = all_ok_;
+    all_ok_ = true;
+    test();
+    if (all_ok_) ok_++;
+    else failed_++;
+    all_ok_ = all_ok_ && before;
+}
+
 int main(int argc, char **argv)
 {
-#define X(name) name();
+#define X(name) run_test(name, #name);
     TESTS
 #undef X
 
     if (all_ok_) printf("OK: testinternals\n");
     else printf("ERROR: testinternals\n");
+    test_write_counts(ok_, failed_, skipped_);
     return all_ok_ ? 0 : 1;
 }

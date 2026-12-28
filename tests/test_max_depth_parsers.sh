@@ -67,9 +67,12 @@ count_elements()
     echo $(( $(grep -o '<[a-z_]' "$1" | wc -l) ))
 }
 
+. tests/count.sh
+
 check()
 {
     local lang=$1
+    selected "$lang" || return 0
     local file=$OUTPUT/depth_$MAX.$lang
     local over=$OUTPUT/depth_$((MAX+1)).$lang
     local cmd=()
@@ -133,16 +136,18 @@ check()
     if $ok
     then
         passed=$((passed+1))
+        count_test ok
     else
         failed=$((failed+1))
+        count_test failed
     fi
 }
 
 check xmq
 check xml
-if has_feature json; then check json; else echo "SKIP: max depth json (needs json)"; fi
-if has_feature yaml; then check yaml; else echo "SKIP: max depth yaml (needs yaml)"; fi
-if has_feature ixml; then check ixml; else echo "SKIP: max depth ixml (needs ixml)"; fi
+if has_feature json; then check json; else echo "SKIP: max depth json (needs json)"; count_test skipped; fi
+if has_feature yaml; then check yaml; else echo "SKIP: max depth yaml (needs yaml)"; count_test skipped; fi
+if has_feature ixml; then check ixml; else echo "SKIP: max depth ixml (needs ixml)"; count_test skipped; fi
 
 # chars <char> <count>, the char repeated count times.
 chars()
@@ -155,6 +160,7 @@ chars()
 no_crash()
 {
     local name=$1 expect=$2
+    selected "$name" || return 0
     shift 2
     "$@" > "$OUTPUT/$name.out" 2> "$OUTPUT/$name.err"
     local rc=$?
@@ -162,10 +168,14 @@ no_crash()
     then
         echo "ERROR: max depth $name crashed (exit code $rc)"
         failed=$((failed+1))
+        count_test failed
     elif ! grep -q -- "$expect" "$OUTPUT/$name.out" "$OUTPUT/$name.err"
     then
         echo "ERROR: max depth $name did not report: $expect"
         failed=$((failed+1))
+        count_test failed
+    else
+        count_test ok
     fi
 }
 

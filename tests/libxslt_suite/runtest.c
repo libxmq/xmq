@@ -14,6 +14,7 @@
    status is non zero if any other test fails or a known failure passes.
 */
 
+#include"test_filter.h"
 #include"parts/always.h"
 #include"parts/membuffer.h"
 #include"parts/xml_dom.h"
@@ -88,6 +89,8 @@ static void show(const char *label, const char *s, size_t len)
     if (len && s[len - 1] != '\n') putchar('\n');
 }
 
+static long skipped_;
+
 static void run_test(const char *dir, const char *name)
 {
     size_t nl = strlen(name);
@@ -101,6 +104,11 @@ static void run_test(const char *dir, const char *name)
     snprintf(test, sizeof(test), "%s/%s", dir, name);
     free(base);
     if (access(input, R_OK) != 0) return;
+    if (!test_selected(test))
+    {
+        skipped_++;
+        return;
+    }
 
     msgs_ = new_membuffer();
     XmlLibxslt1Settings settings;
@@ -280,5 +288,7 @@ int main(int argc, char **argv)
            passed_, failed_, known_failed_, out_failed_, err_failed_, known_passed_);
     for (size_t k = 0; k < num_known_; k++) free(known_[k]);
     free(known_);
+    // A known failure is as expected: ok. passed_ includes the known failures that pass.
+    test_write_counts(passed_ - known_passed_ + known_failed_, failed_ + known_passed_, skipped_);
     return (failed_ || known_passed_) ? 1 : 0;
 }

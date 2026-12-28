@@ -18,7 +18,9 @@ then
 fi
 
 mkdir -p "$OUTPUT"
-cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/xslt30_static" tests/xslt30/xslt30_static.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
+CC=$(sed -n 's/^CC:=//p' "$(dirname "$BUILD")/spec.mk" 2>/dev/null)
+CC=${CC:-cc}
+$CC -O1 -Wall -Isrc/main/c -o "$OUTPUT/xslt30_static" tests/xslt30/xslt30_static.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
 RC=0
 "$OUTPUT/xslt30_static" tests/xslt30/static.txt || RC=1
 "$OUTPUT/xslt30_static" tests/xslt30/run.txt || RC=1

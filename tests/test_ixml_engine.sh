@@ -12,6 +12,8 @@ fi
 
 mkdir -p $OUTPUT
 
+OK=true
+
 cat > $OUTPUT/natlang.ixml <<EOF
 S  = NP, VP.
 NP = det?, adj*, noun.
@@ -73,3 +75,5 @@ then
         echo "OK: markup-blitz generates same output"
     fi
 fi
+
+$OK

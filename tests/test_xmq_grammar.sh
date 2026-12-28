@@ -58,6 +58,8 @@ fi
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT/examples" "$OUTPUT/candidates"
 
+. tests/count.sh
+
 # Collect the candidates.
 n=0
 for f in $(find tests -name "*.xmq" -size -256k | grep -v "test_output" | sort)
@@ -87,10 +89,13 @@ do
     sum=$(cksum < "$f" | tr ' ' '_')
     [ -e "$SEEN/$sum" ] && continue
     touch "$SEEN/$sum"
+    selected "$(cat "${f%.xmq}.from")" || continue
     k=$((k+1))
     cp "$f" "$OUTPUT/examples/e$k.xmq"
     cp "${f%.xmq}.from" "$OUTPUT/examples/e$k.from"
 done
+
+if [ "$k" = "0" ]; then echo "No xmq example matches $XMQ_TEST_FILTER"; exit 0; fi
 
 # Generate the C parser from the grammar.
 if [ "$GENERATED" = yes ]
@@ -154,6 +159,8 @@ export -f one
 export PROG GRAMMAR XSLQ OUTPUT TIMEOUT GENERATED
 ls "$OUTPUT"/examples/*.xmq | xargs -P "$JOBS" -I{} bash -c 'one {}' | sort > "$OUTPUT/results.txt"
 
+count_test ok "$(grep -c '^SAME ' "$OUTPUT/results.txt")"
+count_test failed "$(grep -vc '^SAME ' "$OUTPUT/results.txt")"
 echo "xmq grammar $GRAMMAR on $k xmq examples of the test suite:"
 for r in SAME ROUNDTRIP DIFF REJECT ENGINE GENERATED AMBIGUOUS
 do

@@ -26,6 +26,7 @@
    Usage: xsd_regex_compare regexp_dir count:seed expected_differences results
 */
 
+#include"test_filter.h"
 #include"xmq.h"
 #include"parts/xml_xsd10_regexp.h"
 #include"parts/xml_xpath31_regex.h"
@@ -93,8 +94,17 @@ static void quiet_error(void *data, const char *message, const char *regexp, int
 }
 
 /** Compare one expression on the strings. */
+// The file of the suite is selected by FILTER, then all its expressions are.
+static bool file_selected_;
+static long n_skipped_;
+
 static void compare(const char *pattern, char **strings, size_t num)
 {
+    if (!file_selected_ && !test_selected(pattern))
+    {
+        n_skipped_++;
+        return;
+    }
     XmlXsd10Regexp *a = xml_xsd10_regexp_compile_with_errors(pattern, quiet_error, NULL);
     Xp3RegexStatus status;
     char msg[256];
@@ -211,6 +221,7 @@ static void run_suite(const char *dir)
     {
         char path[1024];
         snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
+        file_selected_ = test_selected(path);
         suite_file(path);
         free(names[i]);
     }
@@ -364,6 +375,7 @@ static char **gen_strings(const char *pattern, size_t *num)
 
 static void run_generated(long count, uint64_t seed)
 {
+    file_selected_ = false;
     rng_ = seed ? seed : 1;
     for (long i = 0; i < count; i++)
     {
@@ -419,5 +431,6 @@ int main(int argc, char **argv)
     run_generated(count, seed);
     fclose(results_);
     printf("XSD regex comparison: %ld SAME, %ld LIMIT, %ld EXPECTED, %ld unexpected\n", n_same_, n_limit_, n_expected_, n_diff_);
+    test_write_counts(n_same_ + n_limit_ + n_expected_, n_diff_, n_skipped_);
     return n_diff_ ? 1 : 0;
 }

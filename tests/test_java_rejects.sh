@@ -14,6 +14,8 @@ PROG=$1
 OUTPUT=$2/java_rejects
 GRAMMAR=library/lang/java.ixml
 
+. tests/count.sh
+
 mkdir -p "$OUTPUT"
 
 passed=0
@@ -23,6 +25,7 @@ reject()
 {
     local context=$1
     local code=$2
+    selected "$code" || return 0
     case "$context" in
         F) printf '%s' "$code" > "$OUTPUT/case.java" ;;
         C) printf 'class A { %s }' "$code" > "$OUTPUT/case.java" ;;
@@ -31,8 +34,10 @@ reject()
     if $PROG "$GRAMMAR" "$OUTPUT/case.java" :to-xml 2> /dev/null | grep -q 'ixml:state="failed"'
     then
         passed=$((passed+1))
+        count_test ok
     else
         failed=$((failed+1))
+        count_test failed
         echo "ERROR: java.ixml accepts ($context) $code"
     fi
 }

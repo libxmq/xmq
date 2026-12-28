@@ -20,6 +20,8 @@
 # The exit code is 1 when a test fails. Several runs, with different names, can run at the
 # same time. A run is removed by removing its directory.
 #
+# CATEGORY in the environment selects the categories to run, see tests/categories.txt.
+#
 # Usage: scripts/run_tests_in_copy.sh NAME release|debug|asan FILTER BUILD_DIR...
 
 NAME=$1
@@ -94,14 +96,14 @@ export GIT_CEILING_DIRECTORIES=$ROOT/build
 START=$(date +%s)
 {
     echo "Run:     $NAME"
-    echo "Tests:   $TYPE${FILTER:+, FILTER=$FILTER}"
+    echo "Tests:   $TYPE${FILTER:+, FILTER=$FILTER}${CATEGORY:+, CATEGORY=$CATEGORY}"
     echo "Version: $VERSION"
     echo "Commit:  $(GIT_CEILING_DIRECTORIES='' git log -1 --format='%h %s')"
     echo "Started: $(date '+%Y-%m-%d %H:%M:%S')"
     echo
 } | tee "$LOG"
 
-"${MAKE:-make}" --no-print-directory -C "$COPY" "test_$TYPE" RUN= XMQ_TEST_COPY=true FILTER="$FILTER" 2>&1 | tee -a "$LOG"
+"${MAKE:-make}" --no-print-directory -C "$COPY" test BINARY="$TYPE" RUN= XMQ_TEST_COPY=true FILTER="$FILTER" CATEGORY="$CATEGORY" 2>&1 | tee -a "$LOG"
 RC=${PIPESTATUS[0]}
 
 count() { grep -c -E "$1" "$LOG"; }

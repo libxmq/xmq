@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Test the xmq library files.
 #
 # For every library/<category>/test-* directory this script finds, say the
@@ -30,6 +30,8 @@ fi
 mkdir -p $OUTPUT
 echo "Using xmq: $PROG"
 
+. tests/count.sh
+
 passed=0
 failed=0
 
@@ -42,13 +44,15 @@ pass()
 fail()
 {
     failed=$((failed+1));
+    fail_case
     echo "ERROR: $1";
 }
 
 # ---------------------------------------------------------------- core checks
 
 # Sanity: the ixml grammar in core can parse itself.
-if [ -f library/core/ixml.ixml ]; then
+# Every input is one test, its name is eg library/lang/test-java/test_1.
+if [ -f library/core/ixml.ixml ] && begin_case library/core/ixml.ixml; then
     tmp=$OUTPUT/core_ixml_selfparse
     if $PROG library/core/ixml.ixml library/core/ixml.ixml > $tmp 2>/dev/null; then
         pass "core/ixml.ixml parses itself";
@@ -87,6 +91,7 @@ do
     for inp in "$testdir"/*.inp
     do
         [ -f "$inp" ] || continue
+        begin_case "${inp%.inp}" || continue
 
         stem=`basename ${inp%.inp}`          # example: test_1
         name="$tname.$stem"
@@ -165,6 +170,8 @@ do
         fi
     done
 done
+
+end_case
 
 echo "====================================="
 echo "Passed: $passed Failed: $failed"

@@ -59,6 +59,8 @@ fi
 TIMEOUT=""
 if command -v timeout > /dev/null; then TIMEOUT="timeout 60"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 60"; fi
 
+. tests/count.sh
+
 ok=0
 failed=0
 skipped=0
@@ -68,6 +70,7 @@ notinjava=0
 run()
 {
     local label=$1 bin=$2 name=$3 cmd=$4
+    selected ":$name $cmd" || return
     local dir=$OUTPUT/$label/$name
     local n=1
     while [ -e "$dir.$n" ]; do n=$((n+1)); done
@@ -81,15 +84,18 @@ run()
     then
         echo "OK $label $name: $cmd" >> "$RESULTS"
         ok=$((ok+1))
+        count_test ok
     elif [ "$label" = "java" ] && grep -q 'not implemented in xmqj' "$dir/out.txt"
     then
         echo "NOT_IN_JAVA $label $name: $cmd" >> "$RESULTS"
         notinjava=$((notinjava+1))
+        count_test skipped
     else
         echo "FAIL $label $name (rc=$rc): $cmd" >> "$RESULTS"
         echo "ERROR: cli example of :$name with $label (rc=$rc): $cmd"
         head -5 "$dir/out.txt"
         failed=$((failed+1))
+        count_test failed
     fi
 }
 
@@ -97,6 +103,7 @@ skip()
 {
     echo "SKIP $1 $2 ($3): $4" >> "$RESULTS"
     skipped=$((skipped+1))
+    count_test skipped
 }
 
 while IFS=$'\t' read -r name test cmd

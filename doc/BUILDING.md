@@ -8,6 +8,9 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 |---|---|---|
 | `make -j8` | C library, `xmq`, `testinternals` | ~1 min |
 | `make test` | C tests (format, backforth, ixml, yaml, json, cmd, error...), the libxml2 and libxslt suites (`tests/libxml2_suite`, `tests/libxslt_suite`, built with ASan), the fuzz regressions (`tests/test_fuzz_regressions.sh`), the static errors and the results of the XSLT 3.0 engine (`tests/test_xslt30_static.sh`), then `test_xmq_grammar` | a few min |
+| `make test CATEGORY="yaml json qt3"` | only the tests of these categories, `make list-test-categories` lists them (`tests/categories.txt`). Most are a `tests/test_category_NAME.sh` run by `tests/test.sh`, others are test targets like `test_qt3`, which a plain `make test` does not run. `FILTER=regexp` then also selects cases inside the scripts, eg `CATEGORY=xsd_regex FILTER=Lu` | seconds to minutes |
+| `make test BINARY=asan` | the tests with the `release` (default), `debug`, `asan`, `valgrind` (the debug binaries) or `fil` (Fil-C, see below) binaries, also with `CATEGORY`. The output is in `build/test_HOST_BINARY/CATEGORY` | |
+| `make test CATEGORY=xsd_regex FILTER=will_never_match` | runs nothing, but the last line of a run, `#tests=123 #skipped=20 #ok=102 #failed=1`, then tells how many tests there are | seconds |
 | `make test RUN=name` | the same (also `testd` and `testa`, and with `FILTER`) in `build/name` with a copy of `tests/` and the built binaries, so you can edit and build meanwhile. The report is `build/name/run.log`. `library/`, `src/` and the other directories are links to the source tree, and the tests that compile the library are skipped: the dist example, the libxml2 and libxslt suites and the fuzz regressions | ~2 min |
 | `make testj` | Java `TestInternals` plus the jar tests | a few min |
 | `make xmqj` | `build/xmqj` (Java CLI and generators) | ~1 min |
@@ -91,6 +94,7 @@ A build with filc (`/opt/fil/bin/filcc`, see https://fil-c.org/) gets its own bu
 ```sh
 CC=/opt/fil/bin/filcc ./configure
 make release filc
+make test BINARY=fil
 ```
 
 The cross compilers and qemu on Debian or Ubuntu (x86_64):

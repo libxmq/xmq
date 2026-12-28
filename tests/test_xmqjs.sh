@@ -6,7 +6,7 @@
 #   tests/test_xmqjs.sh build/xmqjs build/xmqjs.wasm/test_output [FILTER]
 #
 # The wasm port is limited, so failures are expected: unlike make test, all tests are run
-# (a copy of tests/test.sh that does not stop at the first failure), the failures are
+# (tests/test.sh with XMQ_TEST_CONTINUE, which does not stop at the first failure), the failures are
 # listed at the end and the exit code is 0. The log is OUTPUT/../test_xmqjs.log.
 # Known failures, wasm cannot start other programs:
 #   - cmd_003_for_each, cmd_004_for_each_dot, cmd_005_for_each_dotdot and the two for-each3
@@ -54,8 +54,7 @@ PLATFORM="POSIX"
 EOF
 
 LOG="$(dirname "$OUTPUT")/test_xmqjs.log"
-sed 's/echo "Testing aborted"; exit 1/echo "Testing continues"/' tests/test.sh > "$BUILD/test.sh"
-bash "$BUILD/test.sh" "$BUILD" "$OUTPUT" $FILTER 2>&1 | tee "$LOG"
+XMQ_TEST_CONTINUE=true tests/test.sh "$BUILD" "$OUTPUT" "$FILTER" 2>&1 | tee "$LOG"
 
 echo
 echo "xmqjs: $(grep -c '^OK' "$LOG") OK, $(grep -c '^SKIP' "$LOG") SKIP, $(grep -c '^ERROR' "$LOG") failed (expected for the wasm port, see $0):"

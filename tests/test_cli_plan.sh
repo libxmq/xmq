@@ -22,6 +22,8 @@ then
     XMQJ=""
 fi
 
+. tests/count.sh
+
 mkdir -p "$OUTPUT"
 
 passed=0
@@ -32,6 +34,7 @@ plan()
 {
     local exp="$1"
     shift
+    selected "$*" || return 0
     local out=$("$PROG" --show-cli "$@" 2>&1; echo "rc=$?")
     if [ -n "$PRINT" ]
     then
@@ -60,8 +63,10 @@ plan()
     if $ok
     then
         passed=$((passed+1))
+        count_test ok
     else
         failed=$((failed+1))
+        count_test failed
     fi
 }
 

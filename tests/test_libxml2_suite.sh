@@ -21,7 +21,13 @@ CFLAGS="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno
 P="$ROOT/src/main/c/parts"
 PARTS="$P/always.c $P/membuffer.c $P/hashmap.c $P/xml_dom.c $P/xml_save.c $P/xml_parser.c $P/xml_html.c $P/xml_html_parser.c $P/xml_html_save.c $P/xml_chars.c $P/xml_xpath.c $P/xml_uri.c $P/xml_unicode.c $P/xml_xsd10_regexp.c $P/xml_pattern.c $P/xml_xsd10_types.c $P/xml_xsd10_schemas.c $P/xml_xsd10_parse.c $P/xml_xsd10_build.c $P/xml_xsd10_valid.c"
 
-$CC $CFLAGS -o "$OUT/libxml2_runtest" "$ROOT/tests/libxml2_suite/runtest.c" $PARTS -lm || exit 1
+# Compile the files at the same time. A failure ends xargs with an error.
+rm -f "$OUT"/*.o
+FLAGS="$CFLAGS"
+export CC OUT FLAGS
+printf '%s\n' "$ROOT/tests/libxml2_suite/runtest.c" $PARTS | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} \
+    bash -c '$CC $FLAGS -c -o "$OUT/$(basename "{}" .c).o" "{}"' || exit 1
+$CC $FLAGS -o "$OUT/libxml2_runtest" "$OUT"/*.o -lm || exit 1
 
 cd "$ROOT" || exit 1
 # The runner is built with ASan, which must be loaded first: drop preloads such as

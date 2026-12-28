@@ -16,14 +16,22 @@ OUT="$1"
 mkdir -p "$OUT/inputs" || exit 1
 OUT=$(cd "$OUT" && pwd)
 
-CC=${CC:-gcc}
-"$ROOT/scripts/build_xmq_from_parts.sh" "$OUT" "$ROOT/src/main/c/xmq.c" "$ROOT/dist/VERSION" || exit 1
-cp "$OUT/xmq-in-progress" "$OUT/xmq.c"
-$CC -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
-    -I"$ROOT/src/main/c" -o "$OUT/fuzz_replay" \
-    "$ROOT/tests/fuzz/fuzz_replay.c" "$ROOT/tests/fuzz/fuzz_xmq.c" "$OUT/xmq.c" -lm || exit 1
+. "$ROOT/tests/count.sh"
 
-# Leak detection is only supported by ASan on linux (it aborts on macOS when asked for).
+CC=${CC:-gcc}
+# Compile the library and the runner, done for the first case that is run.
+rm -f "$OUT/fuzz_replay"
+build_replay()
+{
+    "$ROOT/scripts/build_xmq_from_parts.sh" "$OUT" "$ROOT/src/main/c/xmq.c" "$ROOT/dist/VERSION" || exit 1
+    cp "$OUT/xmq-in-progress" "$OUT/xmq.c"
+    $CC -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
+        -I"$ROOT/src/main/c" -o "$OUT/fuzz_replay" \
+        "$ROOT/tests/fuzz/fuzz_replay.c" "$ROOT/tests/fuzz/fuzz_xmq.c" "$OUT/xmq.c" -lm || exit 1
+    
+    # Leak detection is only supported by ASan on linux (it aborts on macOS when asked for).
+}
+
 LEAKS=0
 if [ "$(uname)" = "Linux" ]; then LEAKS=1; fi
 # timeout is gtimeout (coreutils) on macOS, without either the inputs run without a limit.
@@ -35,14 +43,18 @@ failed=0
 while IFS='|' read -r name input
 do
     case "$name" in ''|'#'*) continue ;; esac
+    selected "$name" || continue
+    if [ ! -x "$OUT/fuzz_replay" ]; then build_replay < /dev/null || exit 1; fi
     printf -- "$input" > "$OUT/inputs/$name"
     # The runner is built with ASan, which must be loaded first: drop preloads such as libeatmydata.
     if env -u LD_PRELOAD ASAN_OPTIONS=detect_leaks=$LEAKS $TIMEOUT "$OUT/fuzz_replay" "$OUT/inputs/$name" > "$OUT/$name.log" 2>&1
     then
         passed=$((passed+1))
+        count_test ok
     else
         echo "ERROR: fuzz regression $name (see $OUT/$name.log)"
         failed=$((failed+1))
+        count_test failed
     fi
 done < "$ROOT/tests/fuzz/regressions.txt"
 

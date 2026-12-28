@@ -37,6 +37,7 @@
 // tests/libxml2, the program changes into it like runtest.c runs from libxml2's
 // source directory, the file names in the messages are ./test/...).
 
+#include"test_filter.h"
 #include"parts/always.h"
 #include"parts/xml_dom.h"
 #include"parts/xml_parser.h"
@@ -1234,6 +1235,16 @@ static char *result_filename(const char *filename, const char *out, const char *
     return strdup(res);
 }
 
+// The files that were tested, for the counts of the run. A known failure is as expected: ok.
+static long files_ok_, files_failed_, files_skipped_;
+
+/** Count the file whose test began with this many unexpected results. */
+static void count_file(long before)
+{
+    if (cat_->failed + cat_->known_passed > before) files_failed_++;
+    else files_ok_++;
+}
+
 static void run_category(const char *name)
 {
     cat_ = NULL;
@@ -1256,6 +1267,12 @@ static void run_category(const char *name)
     {
         const char *f = g.gl_pathv[i];
         if (!is_regular_file(f)) continue;
+        if (!test_selected(f))
+        {
+            files_skipped_++;
+            continue;
+        }
+        long before = cat_->failed + cat_->known_passed;
         char *res = NULL, *err = NULL;
         if (!strcmp(name, "xml"))
         {
@@ -1321,9 +1338,20 @@ static void run_category(const char *name)
         }
         free(res);
         free(err);
+        count_file(before);
     }
     globfree(&g);
-    if (!strcmp(name, "schemas") && is_regular_file("./test/schemas/any1_0.xml")) schemas_xsi_test("./test/schemas/any1_0.xml");
+    const char *xsi = "./test/schemas/any1_0.xml";
+    if (!strcmp(name, "schemas") && is_regular_file(xsi))
+    {
+        if (test_selected(xsi))
+        {
+            long before = cat_->failed + cat_->known_passed;
+            schemas_xsi_test(xsi);
+            count_file(before);
+        }
+        else files_skipped_++;
+    }
 }
 
 static void load_known(const char *file)
@@ -1401,7 +1429,7 @@ int main(int argc, char **argv)
     long stale = 0;
     for (size_t k = 0; k < num_known_; k++)
     {
-        if (known_seen_[k]) continue;
+        if (known_seen_[k] || !test_all_selected()) continue;
         bool ran = all;
         for (int a = first; a < argc; a++)
         {
@@ -1419,5 +1447,6 @@ int main(int argc, char **argv)
     for (size_t k = 0; k < num_known_; k++) free(known_[k]);
     free(known_);
     free(known_seen_);
+    test_write_counts(files_ok_, files_failed_, files_skipped_);
     return (failed || known_passed || stale) ? 1 : 0;
 }

@@ -773,3 +773,8 @@ FULLY-NORMALIZED and xml:id in select3, and Java has `attributes()`, `XMQ.newTex
 ## 2026-12-28: the commands :page and :browse are gone
 
 Only the short names :pa and :br are left, in xmq, xmqj, the completion, the help and the man page.
+
+## 2026-12-28: make test CATEGORY="yaml json" FILTER=foo BINARY=asan
+
+Every kind of test has a category in `tests/categories.txt` (`make list-test-categories`). `FILTER` also selects cases inside a
+category, the output is in `build/test_HOST_BINARY/CATEGORY` and a run ends with `#tests=123 #skipped=20 #ok=102 #failed=1`.

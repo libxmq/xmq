@@ -85,6 +85,12 @@ ifneq ($(RUN),)
     endif
 endif
 
+# make test CATEGORY="yaml json" FILTER=foo BINARY=asan, see tests/run_tests.sh.
+BINARY?=release
+ifneq ($(CATEGORY),)
+    .DEFAULT_GOAL:=test
+endif
+
 # Everything that can be built, one after the other since they share build/ (with -j the
 # prerequisites would run at the same time): the C release (xmq, libxmq.a, libxmq.so,
 # testinternals), the amalgamation dist/ (libxmq_wasm compiles dist/xmq.c), the Java xmqj
@@ -160,6 +166,10 @@ Build:
 Test:
   test, test_release  Build release and run the C tests, libxml2/libxslt suites, fuzz regressions,
                       test_xmq_grammar and test_examples.   FILTER=pattern selects tests.
+                      CATEGORY="yaml json qt3" runs only these categories, FILTER then also
+                      selects cases inside them. BINARY=release|debug|asan|valgrind|fil selects
+                      the binaries. The output is in build/test_HOST_BINARY/CATEGORY.
+  list-test-categories, categories   List the categories.
   testd, test_debug   The tests with the debug build.
   testa, test_asan    The tests with the asan build.
                       With RUN=name (test, testd and testa) a copy of the tests and the binaries
@@ -281,7 +291,7 @@ ifeq (arm32,$(findstring arm32,$(MAKECMDGOALS)))
 BUILDDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring arm-unknown-linux-gnueabihf,$(d)),$(d)))
 endif
 
-ifeq (filc,$(findstring filc,$(MAKECMDGOALS)))
+ifneq (,$(findstring filc,$(MAKECMDGOALS))$(filter fil,$(BINARY)))
 BUILDDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -filc-,$(d)),$(d)))
 endif
 
@@ -662,14 +672,6 @@ test_library: release
 	done; \
 	exit $$status
 
-#i:test/main The release build, C tests, libxml2/libxslt suites, fuzz regressions, grammar and examples.
-test: test_release
-#i:test/main The tests with the debug build.
-testd: test_debug
-#i:test/main The tests with the asan build.
-testa: test_asan
-#i:test/main The tests with the debug build under valgrind.
-testv: test_valgrind
 #i:test/main The tests with the eclipse cproject build.
 teste: test_eclipse
 
@@ -751,85 +753,39 @@ test_wine_32 test_wine_64: test_wine_%:
 	$(MAKE) --no-print-directory -C $$d release || exit 1; \
 	echo "Running release tests with wine on $$(basename $$d)"; \
 	export WINEDEBUG=$${WINEDEBUG:--all}; \
-	$${WINE:-wine} $${d}release/testinternals.exe $(SILENCER) || exit 1; \
-	$${WINE:-wine} $${d}release/parts/testinternals.exe $(SILENCER) || exit 1; \
 	./tests/test.sh $${d}release $${d}release/test_output $(FILTER) $(SILENCER)
 
-# The test call shared by the test, test_release, test_debug and test_asan targets: it runs
-# the C testinternals binaries and test.sh for each build dir. When FILTER is set, only
-# test.sh runs (which then runs only the matching tests), so testinternals are skipped.
-# $(NO_ASLR) prefixes the test commands; it is empty unless libasan needs ASLR disabled, and
-# applying it to a non-asan test is harmless.
-# Args: $(1) = name of the shell for-loop variable holding the build dir prefix (from
-# TESTDIRS), $(2) = release|debug|asan. $${$(1)}$(2) expands (after $(call) then make) to
-# ${x}$(2), which the shell expands to the full build dir. Keep the body on one recipe line.
-define run_tests
-$(if $(FILTER),$(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1,if [ ! -f $${$(1)}$(2)/testinternals ]; then echo "Run make first. $${$(1)}$(2)/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/testinternals $(SILENCER) || exit 1; if [ ! -f $${$(1)}$(2)/parts/testinternals ]; then echo "Run make first. $${$(1)}$(2)/parts/testinternals not found."; exit 1; fi; $(NO_ASLR) $${$(1)}$(2)/parts/testinternals $(SILENCER) || exit 1; $(NO_ASLR) ./tests/test.sh $${$(1)}$(2) $${$(1)}$(2)/test_output $(FILTER) $(SILENCER) || exit 1)
-endef
+# What the tests use is built first. In a copy made for RUN it is already there. Only these
+# categories use the dist files, so that several make test CATEGORY= can run at the same time.
+TEST_DIST:=$(if $(RUN)$(XMQ_TEST_COPY),,$(if $(filter dist excluded,$(or $(CATEGORY),dist)),dist_files))
+TEST_BUILD:=$(or $(filter release debug asan,$(BINARY)),$(if $(filter valgrind,$(BINARY)),debug),$(if $(filter fil,$(BINARY)),release))
+TEST_HOSTS:=$(filter linux64 arm32 osx64 filc,$(MAKECMDGOALS))
 
-# With RUN=name the tests run in a copy, where this makefile is run again without RUN.
-run_in_copy=@MAKE="$(MAKE)" ./scripts/run_tests_in_copy.sh "$(RUN)" $(1) "$(FILTER)" $(TESTDIRS)
+#i:test/main The release build, C tests, libxml2/libxslt suites, fuzz regressions, grammar and examples.
+test test_release: $(TEST_BUILD)
+	$(if $(TEST_DIST),@$(MAKE) --no-print-directory $(TEST_DIST))
+	@BINARY="$(BINARY)" CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' RUN="$(RUN)" MAKE="$(MAKE)" ./tests/run_tests.sh $(TESTDIRS) $(SILENCER)
 
-ifneq ($(RUN),)
-test_release: release
-	$(call run_in_copy,release)
+#i:test/main The tests with the debug build.
+testd test_debug:
+	@$(MAKE) --no-print-directory test BINARY=debug $(TEST_HOSTS)
 
-test_debug: debug
-	$(call run_in_copy,debug)
+#i:test/main The tests with the asan build.
+testa test_asan:
+	@$(MAKE) --no-print-directory test BINARY=asan $(TEST_HOSTS)
 
-test_asan: asan
-	$(call run_in_copy,asan)
-else
-# The dist files are brought up to date before the tests, not while they run.
-TEST_DIST:=$(if $(XMQ_TEST_COPY),,dist_files)
-
-test_release: release $(TEST_DIST)
-	@echo "Running release tests"
-	@for x in $(TESTDIRS); do $(call run_tests,x,release); done
-ifeq ($(FILTER),)
-ifeq ($(XMQ_TEST_COPY),)
-	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_libxml2_suite.sh $${x}release/test_output/libxml2_suite || exit 1 ; done
-	@for x in $(TESTDIRS); do ./tests/test_libxslt_suite.sh $${x}release/test_output/libxslt_suite || exit 1 ; done
-	@for x in $(TESTDIRS); do $(NO_ASLR) ./tests/test_fuzz_regressions.sh $${x}release/test_output/fuzz_regressions || exit 1 ; done
-else
-	@echo "SKIP: libxml2 suite, libxslt suite and fuzz regressions (they compile the library, not run in a copy)"
-endif
-	@for x in $(TESTDIRS); do ./tests/test_regex_xsd.sh $${x}release $${x}release/test_output/regex_xsd || exit 1 ; done
-	@for x in $(TESTDIRS); do ./tests/test_xslt30_static.sh $${x}release $${x}release/test_output/xslt30_static || exit 1 ; done
-	@for x in $(TESTDIRS); do ./tests/test_sign.sh $${x}release/xmq build/xmqj $${x}release/test_output/sign || exit 1 ; done
-	@$(MAKE) --no-print-directory test_xmq_grammar
-	@$(MAKE) --no-print-directory test_examples
-endif
-
-test_debug: debug $(TEST_DIST)
-	@echo "Running debug tests"
-	@for x in $(TESTDIRS); do $(call run_tests,x,debug); done
-
-# libasan needs address randomization disabled. When it is enabled system wide, the tests
-# are run with "setarch -R", which disables it for them (and their children) without root.
-NO_ASLR:=$(shell if [ "$$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null)" != "0" ] && setarch $$(uname -m) -R true 2>/dev/null; then echo "setarch $$(uname -m) -R"; fi)
-
-test_asan: asan $(TEST_DIST)
-	@echo "Running asan tests"
-	@if [ "$$(cat /proc/sys/kernel/randomize_va_space)" != "0" ] && [ -z "$(NO_ASLR)" ]; then echo "Please disable address randomization for libasan to work! make disable_address_randomization"; exit 1; fi
-	@for x in $(TESTDIRS); do $(call run_tests,x,asan); done
-endif
-
-define USE_VALGRIND
-valgrind -q --tool=memcheck --leak-check=full
-endef
-
-#--show-leak-kinds=all
-test_valgrind: debug
-	@echo "Running valgrind tests"
-	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/testinternals ]; then echo "Run make first. $${x}debug/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/testinternals $(SILENCER) || exit 1 ; done
-	@for x in $(TESTDIRS); do if [ ! -f $${x}debug/parts/testinternals ]; then echo "Run make first. $${x}debug/parts/testinternals not found."; exit 1; fi ; $(USE_VALGRIND) $${x}debug/parts/testinternals $(SILENCER) || exit 1 ; USE_VALGRIND="$(USE_VALGRIND)" ./tests/test.sh $${x}debug $${x}debug/test_output $(FILTER) $(SILENCER) || exit 1 ; done
+#i:test/main The tests with the debug build under valgrind.
+testv test_valgrind:
+	@$(MAKE) --no-print-directory test BINARY=valgrind $(TEST_HOSTS)
 
 test_eclipse:
 	@echo "Running eclipse xmq tests"
 	cp build/default/spec.inc make/eclipse-cproject/Debug
 	mkdir -p make/eclipse-cproject/Debug/test_output
 	./tests/test.sh make/eclipse-cproject/Debug make/eclipse-cproject/Debug/test_output $(FILTER) $(SILENCER)
+
+list-test-categories categories:
+	@./tests/run_tests.sh --list
 
 disable_address_randomization:
 	@echo "Now running: echo 0 | sudo tee /proc/sys/kernel/randomize_va_space"
@@ -844,6 +800,7 @@ clean:
 	@for x in $(BUILDDIRS); do echo; rm -rf $${x}release $${x}debug $${x}asan $${x}fuzz; done
 	@rm -rf build/gtkdoc
 	@rm -rf xmq_browsing*
+	@rm -rf $(foreach b,release debug asan valgrind fil,build/test_*_$(b))
 	@rm -f build/xmqj
 	@rm -rf build/classes
 	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_lite/package build/libxmq_lite/test_output build/libxmq_lite/libxmq-lite-*.tgz build/libxmq_wasm
@@ -898,7 +855,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

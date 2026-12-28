@@ -5,6 +5,7 @@
 
      xslt30_static [--update] static.txt|run.txt */
 
+#include"test_filter.h"
 #include"xmq.h"
 #include"parts/xmq_internals.h"
 #include"parts/xml_dom.h"
@@ -257,7 +258,7 @@ int main(int argc, char **argv)
         return 2;
     }
     char *line = NULL, *expected = NULL, *got = NULL, *name = NULL, *source = NULL;
-    size_t cap = 0, expected_size = 0, got_size = 0, passed = 0, failed = 0;
+    size_t cap = 0, expected_size = 0, got_size = 0, passed = 0, failed = 0, skipped = 0;
     FILE *want = NULL;
     for (;;)
     {
@@ -311,6 +312,12 @@ int main(int argc, char **argv)
             params_[num_params_].local = strdup(f[1]);
             params_[num_params_++].select = strdup(f[2]);
         }
+        else if (!update && f[1] && (!strcmp(f[0], "case") || !strcmp(f[0], "run") || !strcmp(f[0], "dump")) && !test_selected(f[1]))
+        {
+            // Not selected by FILTER. Its modules, packages and parameters are not for the next case.
+            forget();
+            skipped++;
+        }
         else if (!strcmp(f[0], "case") && f[3])
         {
             Xslt30Error error;
@@ -362,6 +369,7 @@ int main(int argc, char **argv)
     free(source);
     fclose(in);
     if (update) return 0;
+    test_write_counts((long)passed, (long)failed, (long)skipped);
     if (failed) printf("XSLT 3.0 cases of %s passed: %zu failed: %zu\n", argv[argc-1], passed, failed);
     else printf("OK: xslt30 %s (%zu)\n", strrchr(argv[argc-1], '/') ? strrchr(argv[argc-1], '/') + 1 : argv[argc-1], passed);
     return failed ? 1 : 0;

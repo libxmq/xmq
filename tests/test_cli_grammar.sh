@@ -25,6 +25,8 @@ then
     JAR=""
 fi
 
+. tests/count.sh
+
 mkdir -p "$OUTPUT"
 cc -o "$OUTPUT/cli_join" tests/cli_join_main.c || exit 1
 
@@ -37,6 +39,7 @@ check()
     local exp_line="$1"
     local exp_tree="$2"
     shift 2
+    selected "$exp_line" || return 0
     local line=$("$OUTPUT/cli_join" "$@")
     # A joiner error has no tree.
     local tree=""
@@ -78,8 +81,10 @@ check()
     if $ok
     then
         passed=$((passed+1))
+        count_test ok
     else
         failed=$((failed+1))
+        count_test failed
     fi
 }
 
