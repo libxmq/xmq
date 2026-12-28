@@ -219,6 +219,23 @@ public class TestInternals
             expect(compact(doc), "r{s1{p=part}s2{p=part}}", "replaceEntity node");
             expect(compact(part), "p=part", "the inserted node is unchanged");
 
+            // Fill the entity references one by one.
+            doc = parse("r { a(t = (&x; ' and ' &y;) u = 1) s1 = &w; s2 = &w; }");
+            org.libxmq.XMQElement a = doc.rootElement().element("a");
+            String names = "";
+            for (org.libxmq.XMQAttr at : a.attributes()) names += at.name() + " ";
+            expect(names, "t u ", "the attributes of an element");
+            a.attribute("t").firstChild().replaceWith(org.libxmq.XMQ.newText("X"));
+            for (String s : new String[] { "s1", "s2" })
+            {
+                doc.rootElement().element(s).firstChild().replaceWith(part.rootElement().copy());
+            }
+            expect(compact(doc), "r{a(t=('X' ' and '&y;)u=1)s1{p=part}s2{p=part}}", "newText and copy");
+            expect(compact(part), "p=part", "the copied node is unchanged");
+            org.libxmq.XMQNode copy = doc.copy();
+            a.unlink();
+            expect(compact((org.libxmq.XMQDoc)copy), "r{a(t=('X' ' and '&y;)u=1)s1{p=part}s2{p=part}}", "a copy of a document");
+
             doc = parse("box(xmlns=urn:blue xmlns:ns1=urn:soft xmlns:ns2=urn:bar){ns1:flower=many ns2:soft=petal}");
             expect(change(doc, "urn:soft", "ns1", "soft"), "soft", "a free prefix");
             expect(change(doc, "urn:bar", "ns2", "soft"), "soft1", "a taken prefix gets a counter");

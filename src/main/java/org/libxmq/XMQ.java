@@ -147,6 +147,17 @@ public class XMQ
     }
 
     /**
+       Create a text node that is not yet in a document. Insert it with for example addChild or
+       replaceWith, also in an attribute: it can replace an entity reference in the value.
+       @param text The text.
+       @return The text node.
+     */
+    public static XMQNode newText(String text)
+    {
+        return new XmlText(text == null ? "" : text);
+    }
+
+    /**
        Set the doctype of the document, eg html, like xmqSetDocType.
        @param doc The document.
        @param name The doctype name.

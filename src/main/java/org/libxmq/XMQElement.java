@@ -83,6 +83,13 @@ public interface XMQElement extends XMQNode
     XMQNS searchNs(String prefix);
 
     /**
+       Returns the attributes in source order. The namespace declarations are not
+       attributes. This is a view: do not add or remove attributes while iterating.
+       @return The attributes, an empty list if none.
+     */
+    List<? extends XMQAttr> attributes();
+
+    /**
        Returns the attribute with a given name.
        @param name The name without prefix.
        @return The attribute or null.

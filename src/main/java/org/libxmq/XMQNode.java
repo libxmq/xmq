@@ -179,7 +179,16 @@ public interface XMQNode
     void unlink();
 
     /**
-       Replace this node with another node, like xmqReplaceNode.
+       Returns a deep copy of this node: with its attributes and everything inside it. The copy
+       has no parent and belongs to the same document. A node can only be in one place, so insert
+       a copy to use it several times.
+       @return The copy.
+     */
+    XMQNode copy();
+
+    /**
+       Replace this node with another node, like xmqReplaceNode. The other node is moved from
+       where it was, use copy() to keep it there.
        @param n The replacement.
      */
     void replaceWith(XMQNode n);

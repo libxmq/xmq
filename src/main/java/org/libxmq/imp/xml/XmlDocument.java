@@ -199,6 +199,26 @@ public class XmlDocument extends XmlNode implements XMQDoc
     }
 
     /**
+     * Returns a copy of the document with everything in it.
+     * @return The copy.
+     */
+    @Override
+    public XmlDocument copy()
+    {
+        XmlDocument d = new XmlDocument();
+        d.version_ = version_;
+        d.encoding_ = encoding_;
+        d.standalone_ = standalone_;
+        for (XmlNode n = firstChild(); n != null; n = n.next())
+        {
+            XmlNode c = XmlDomApi.nodeCopy(d, n, true);
+            d.appendRaw(c);
+            if (c instanceof XmlDtd dtd) d.setIntSubsetRef(dtd);
+        }
+        return d;
+    }
+
+    /**
      * Returns the xml version.
      * @return The version, eg 1.0.
      */

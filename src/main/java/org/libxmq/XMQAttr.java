@@ -44,22 +44,24 @@ public interface XMQAttr extends XMQNode
 
     /**
        Returns the value of the attribute, the concatenation of the children.
-       Character references contribute their character.
+       Character references contribute their character, but the other entity references
+       nothing: ('Open ' &amp;app.name;) gives "Open ". So setValue(value()) loses them, replace
+       the entity reference children instead to change only a part of the value.
        @return The value, never null.
      */
     String value();
 
     /**
-       Returns the raw value as found in the file, or null for a parsed
-       attribute.
-       @return The raw value or null.
+       Returns the value of the attribute with its entity references written as
+       &amp;name; for display. The text is not escaped, so the quoted text '&amp;x;' and the
+       reference &amp;x; give the same raw value: look at the children to tell them apart.
+       @return The raw value, never null.
      */
     String rawValue();
 
     /**
-       Set the value of the attribute. If the value contains entities, then
-       the value is kept as-is in a single text child, and rawValue() returns
-       it, like for a raw attribute found in a file.
+       Set the value of the attribute: the children are replaced with a single text.
+       An &amp;name; in the value is text too, it does not become an entity reference.
        @param value The value.
      */
     void setValue(String value);

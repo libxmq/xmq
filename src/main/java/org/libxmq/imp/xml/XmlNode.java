@@ -387,6 +387,16 @@ public abstract class XmlNode implements XMQNode
     }
 
     /**
+     * Returns a deep copy of this node without a parent, for the same document.
+     * @return The copy.
+     */
+    @Override
+    public XmlNode copy()
+    {
+        return XmlDomApi.nodeCopy(doc_, this, true);
+    }
+
+    /**
      * Replace this node with another node, like libxml2 xmlReplaceNode.
      * @param n The replacement.
      */
