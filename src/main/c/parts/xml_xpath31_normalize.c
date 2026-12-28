@@ -8506,6 +8506,19 @@ size_t xp3_normalize_decompose(uint32_t cp, uint32_t *out)
     return d->canon_len;
 }
 
+/* Can the character be the second one of a primary composite, or is its combining class not 0. */
+bool xp3_normalize_is_composing(uint32_t cp)
+{
+    if (xp3_norm_class(cp) != 0) return true;
+    if (cp >= XP3_HANGUL_V && cp < XP3_HANGUL_V + XP3_HANGUL_VC) return true;
+    if (cp > XP3_HANGUL_T && cp < XP3_HANGUL_T + XP3_HANGUL_TC) return true;
+    for (size_t i = 0; i < XP3_NORM_COUNT(xp3_norm_compositions); i++)
+    {
+        if (xp3_norm_compositions[i].second == cp) return true;
+    }
+    return false;
+}
+
 /* The primary composite of the pair, or 0. */
 static uint32_t xp3_norm_compose_pair(uint32_t a, uint32_t b)
 {

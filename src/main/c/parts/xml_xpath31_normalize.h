@@ -31,6 +31,10 @@ char *xp3_normalize(const char *s, size_t len, Xp3NormalizationForm form, size_t
 /** The canonical combining class of the code point (0 for a starter). */
 int xp3_normalize_class(uint32_t cp);
 
+/** Whether this is a composing character: its combining class is not 0, or it is the second
+    character of a primary composite. A text in the form FULLY-NORMALIZED does not start with one. */
+bool xp3_normalize_is_composing(uint32_t cp);
+
 /** The most code points of a full canonical decomposition. */
 #define XP3_NORMALIZE_MAX_CANONICAL 4
 

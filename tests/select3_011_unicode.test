@@ -10,10 +10,14 @@ normalize-unicode('ﬁ', 'NFKC'), string-join(string-to-codepoints(normalize-uni
 # A composition exclusion stays decomposed, a singleton is replaced.
 string-join(string-to-codepoints(normalize-unicode(codepoints-to-string(2392))), ' '), string-join(string-to-codepoints(normalize-unicode(codepoints-to-string(8486))), ' ')
 => '2325 2364 937'
-normalize-unicode('x', 'FULLY-NORMALIZED')
-=> ERROR XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
+# FULLY-NORMALIZED is NFC with a space before a composing character at the start.
+normalize-unicode('x', 'FULLY-NORMALIZED'), string-join(string-to-codepoints(normalize-unicode(codepoints-to-string((2494, 97, 769)), 'fully-normalized')), ' ')
+=> 'x 32 2494 225'
+# The whitespace of xml:id is normalized.
+parse-xml('<a xml:id="  x&#10; y "/>')/a/@xml:id = 'x y'
+=> 'true'
 normalize-unicode('x', 'NFX')
-=> ERROR XPath error : FOCH0003 the normalization form NFX is not supported, only NFC, NFD, NFKC and NFKD
+=> ERROR XPath error : FOCH0003 the normalization form NFX is not supported, only NFC, NFD, NFKC, NFKD and FULLY-NORMALIZED
 # The serialization parameter normalization-form.
 string-join(string-to-codepoints(serialize('ﬁé', map{'method':'text', 'normalization-form':'NFKD'})), ' '), serialize(parse-xml('<a>é</a>'), map{'normalization-form':'NFC', 'omit-xml-declaration':true()}) = '<a>é</a>'
 => '102 105 101 769 true'

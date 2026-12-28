@@ -1765,6 +1765,10 @@ char *xp3_normalize(const char *s, size_t len, Xp3NormalizationForm form, size_t
 /** The canonical combining class of the code point (0 for a starter). */
 int xp3_normalize_class(uint32_t cp);
 
+/** Whether this is a composing character: its combining class is not 0, or it is the second
+    character of a primary composite. A text in the form FULLY-NORMALIZED does not start with one. */
+bool xp3_normalize_is_composing(uint32_t cp);
+
 /** The most code points of a full canonical decomposition. */
 #define XP3_NORMALIZE_MAX_CANONICAL 4
 
@@ -2376,7 +2380,7 @@ char *xp3_ser_serialize(const Xp3SerParams *p, const Xp3SerItem *items, size_t n
      one-or-more, exactly-one, data, error and deep-equal; the string functions
      (upper-case and lower-case use the tables of xml_xpath31_case.h),
      with matches, replace, tokenize and analyze-string (xml_xpath31_regex.h) and
-     normalize-unicode without FULLY-NORMALIZED (xml_xpath31_normalize.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
+     normalize-unicode (xml_xpath31_normalize.h); abs, ceiling, floor, round, round-half-to-even, sum, avg,
      min, max and math:*; the QName functions; name, local-name, namespace-uri,
      node-name, nilled, root, has-children, innermost, outermost, path, lang,
      generate-id, id, idref, element-with-id and trace (which writes to stderr); dateTime,
@@ -74333,6 +74337,19 @@ size_t xp3_normalize_decompose(uint32_t cp, uint32_t *out)
     return d->canon_len;
 }
 
+/* Can the character be the second one of a primary composite, or is its combining class not 0. */
+bool xp3_normalize_is_composing(uint32_t cp)
+{
+    if (xp3_norm_class(cp) != 0) return true;
+    if (cp >= XP3_HANGUL_V && cp < XP3_HANGUL_V + XP3_HANGUL_VC) return true;
+    if (cp > XP3_HANGUL_T && cp < XP3_HANGUL_T + XP3_HANGUL_TC) return true;
+    for (size_t i = 0; i < XP3_NORM_COUNT(xp3_norm_compositions); i++)
+    {
+        if (xp3_norm_compositions[i].second == cp) return true;
+    }
+    return false;
+}
+
 /* The primary composite of the pair, or 0. */
 static uint32_t xp3_norm_compose_pair(uint32_t a, uint32_t b)
 {
@@ -100641,17 +100658,29 @@ static const char *xp3_normalize_text(Xp3Ctx *c, const char *s, Xp3Normalization
 }
 
 /** fn:normalize-unicode: the form is trimmed and upper cased, "" leaves the text as it is.
-    FULLY-NORMALIZED is not supported (FOCH0003), which F&O allows. */
+    FULLY-NORMALIZED is NFC of the text, with a space before a composing character at its start. */
 static const char *xp3_normalize_unicode(Xp3Ctx *c, const char *s, const char *form_name)
 {
     const char *t = xp3_trim(c, form_name);
     char *upper = (char*)xp3_strdup(c, t);
     for (char *p = upper; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
     if (!upper[0]) return s;
+    if (!strcmp(upper, "FULLY-NORMALIZED"))
+    {
+        const char *next = s;
+        if (*s && xp3_normalize_is_composing((uint32_t)xp3_next_char(&next)))
+        {
+            Xp3StrBuf b = { NULL, 0, 0 };
+            xp3_sb_add(c, &b, " ", 1);
+            xp3_sb_add(c, &b, s, strlen(s));
+            s = xp3_sb_get(&b);
+        }
+        return xp3_normalize_text(c, s, XP3_NFC);
+    }
     Xp3NormalizationForm form;
     if (!xp3_normalization_form(upper, &form))
     {
-        xp3_raise(c, "FOCH0003", "the normalization form %s is not supported, only NFC, NFD, NFKC and NFKD", t);
+        xp3_raise(c, "FOCH0003", "the normalization form %s is not supported, only NFC, NFD, NFKC, NFKD and FULLY-NORMALIZED", t);
     }
     return xp3_normalize_text(c, s, form);
 }
@@ -105175,6 +105204,32 @@ static void xp3_parse_message(void *user_data, const char *message)
     snprintf(first, 200, "%.*s", (int)n, m);
 }
 
+/** Normalize the whitespace of the xml:id attributes, as XDM 3.1 asks (the xml:id processing). */
+static void xp3_normalize_xml_ids(Xp3Ctx *c, XmlDom *dom)
+{
+    XMQNode *n = xml_dom_document(dom);
+    while (n)
+    {
+        for (XMQAttr *a = xml_node_kind(n) == XML_DOM_ELEMENT ? xml_node_first_attr(n) : NULL; a; a = xml_attr_next(a))
+        {
+            XMQNode *attr = xml_attr_node(a);
+            const char *uri = xml_node_ns_uri(attr);
+            if (strcmp(xml_node_name(attr), "id") || !uri || strcmp(uri, "http://www.w3.org/XML/1998/namespace")) continue;
+            char *value = xml_node_string_value(attr);
+            const char *normalized = xp3_normalize_space(c, value);
+            if (strcmp(value, normalized)) xml_node_set_content(attr, normalized);
+            free(value);
+        }
+        XMQNode *next = xml_node_first_child(n);
+        while (!next && n)
+        {
+            next = xml_node_next(n);
+            if (!next) n = xml_node_parent(n);
+        }
+        n = next;
+    }
+}
+
 /** Parse an xml text into a document that is freed with the result, NULL with the
     message of the parser in error. A namespace error is an error. The internal entities
     are expanded. */
@@ -105205,6 +105260,7 @@ static XmlDom *xp3_parse_xml_text(Xp3Ctx *c, const char *text, size_t len, char 
         return NULL;
     }
     xml_parse_error_free(&pe);
+    xp3_normalize_xml_ids(c, dom);
     xp3_keep_doc(c, dom);
     return dom;
 }

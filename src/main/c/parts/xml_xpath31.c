@@ -4860,17 +4860,29 @@ static const char *xp3_normalize_text(Xp3Ctx *c, const char *s, Xp3Normalization
 }
 
 /** fn:normalize-unicode: the form is trimmed and upper cased, "" leaves the text as it is.
-    FULLY-NORMALIZED is not supported (FOCH0003), which F&O allows. */
+    FULLY-NORMALIZED is NFC of the text, with a space before a composing character at its start. */
 static const char *xp3_normalize_unicode(Xp3Ctx *c, const char *s, const char *form_name)
 {
     const char *t = xp3_trim(c, form_name);
     char *upper = (char*)xp3_strdup(c, t);
     for (char *p = upper; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
     if (!upper[0]) return s;
+    if (!strcmp(upper, "FULLY-NORMALIZED"))
+    {
+        const char *next = s;
+        if (*s && xp3_normalize_is_composing((uint32_t)xp3_next_char(&next)))
+        {
+            Xp3StrBuf b = { NULL, 0, 0 };
+            xp3_sb_add(c, &b, " ", 1);
+            xp3_sb_add(c, &b, s, strlen(s));
+            s = xp3_sb_get(&b);
+        }
+        return xp3_normalize_text(c, s, XP3_NFC);
+    }
     Xp3NormalizationForm form;
     if (!xp3_normalization_form(upper, &form))
     {
-        xp3_raise(c, "FOCH0003", "the normalization form %s is not supported, only NFC, NFD, NFKC and NFKD", t);
+        xp3_raise(c, "FOCH0003", "the normalization form %s is not supported, only NFC, NFD, NFKC, NFKD and FULLY-NORMALIZED", t);
     }
     return xp3_normalize_text(c, s, form);
 }
@@ -9394,6 +9406,32 @@ static void xp3_parse_message(void *user_data, const char *message)
     snprintf(first, 200, "%.*s", (int)n, m);
 }
 
+/** Normalize the whitespace of the xml:id attributes, as XDM 3.1 asks (the xml:id processing). */
+static void xp3_normalize_xml_ids(Xp3Ctx *c, XmlDom *dom)
+{
+    XMQNode *n = xml_dom_document(dom);
+    while (n)
+    {
+        for (XMQAttr *a = xml_node_kind(n) == XML_DOM_ELEMENT ? xml_node_first_attr(n) : NULL; a; a = xml_attr_next(a))
+        {
+            XMQNode *attr = xml_attr_node(a);
+            const char *uri = xml_node_ns_uri(attr);
+            if (strcmp(xml_node_name(attr), "id") || !uri || strcmp(uri, "http://www.w3.org/XML/1998/namespace")) continue;
+            char *value = xml_node_string_value(attr);
+            const char *normalized = xp3_normalize_space(c, value);
+            if (strcmp(value, normalized)) xml_node_set_content(attr, normalized);
+            free(value);
+        }
+        XMQNode *next = xml_node_first_child(n);
+        while (!next && n)
+        {
+            next = xml_node_next(n);
+            if (!next) n = xml_node_parent(n);
+        }
+        n = next;
+    }
+}
+
 /** Parse an xml text into a document that is freed with the result, NULL with the
     message of the parser in error. A namespace error is an error. The internal entities
     are expanded. */
@@ -9424,6 +9462,7 @@ static XmlDom *xp3_parse_xml_text(Xp3Ctx *c, const char *text, size_t len, char 
         return NULL;
     }
     xml_parse_error_free(&pe);
+    xp3_normalize_xml_ids(c, dom);
     xp3_keep_doc(c, dom);
     return dom;
 }

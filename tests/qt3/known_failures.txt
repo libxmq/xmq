@@ -25,9 +25,5 @@ fn-element-with-id fn-element-with-id-5
 # The namespace axis.
 fn-serialize serialize-xml-012
 
-# fn:doc: xml:id values are not normalized (the xml:id processing of XDM 3.1), so the
-# id() result has the attribute with its whitespace.
-fn-doc fn-doc-37
-
 # fn:parse-xml: the xml parser does not read external entities.
 fn-parse-xml parse-xml-010
