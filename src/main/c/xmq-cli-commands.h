@@ -515,6 +515,15 @@ static const XMQCliExampleDef xmq_cli_examples_quote_c[] = {
 static const XMQCliExampleDef xmq_cli_examples_unquote_c[] = {
     { "Print the string of a C string literal.", "xmq --text quoted.txt :unquote-c :to-text", true },
 };
+static const XMQCliOptionDef xmq_cli_opts_quote_json[] = {
+    { "add-nl", NULL, NULL, NULL, false, "Add a newline at the end." },
+};
+static const XMQCliExampleDef xmq_cli_examples_quote_json[] = {
+    { "Print the text of a file as a json string.", "xmq --text hello.txt :quote-json :to-text", true },
+};
+static const XMQCliExampleDef xmq_cli_examples_unquote_json[] = {
+    { "Print the text of a json string.", "xmq --text quoted.txt :unquote-json :to-text", true },
+};
 static const XMQCliArgumentDef xmq_cli_args_generate_parser[] = {
     { "grammar", "file", false },
 };
@@ -759,6 +768,14 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       "Replace the document, whose text content is a quoted C string literal, with the\nunquoted string.",
       NULL, 0, NULL, 0,
       xmq_cli_examples_unquote_c, 1 },
+    { "quote-json", NULL, "quote", false, false, false, "Quote the text as a json string.",
+      "Replace the document with its text content quoted as a json string, which also is a\ndouble quoted yaml string and a string literal in Java, javascript and Python.",
+      NULL, 0, xmq_cli_opts_quote_json, 1,
+      xmq_cli_examples_quote_json, 1 },
+    { "unquote-json", NULL, "quote", false, false, false, "Unquote a json string.",
+      "Replace the document, whose text content is a quoted json string, with the\nunquoted string.",
+      NULL, 0, NULL, 0,
+      xmq_cli_examples_unquote_json, 1 },
     { "generate-parser", NULL, "xmqj", true, false, false, "Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).",
       "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\nwith a controlled ambiguity (=*) are refused.\nOnly xmqj has it.",
       xmq_cli_args_generate_parser, 1, xmq_cli_opts_generate_parser, 5,
@@ -772,7 +789,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       xmq_cli_args_generate_cli_commands, 1, xmq_cli_opts_generate_cli_commands, 2,
       xmq_cli_examples_generate_cli_commands, 1 },
 };
-#define XMQ_CLI_NUM_COMMANDS 55
+#define XMQ_CLI_NUM_COMMANDS 57
 
 // The registry as written, the document of :commands.
 static const char *xmq_cli_registry =
@@ -1541,6 +1558,19 @@ static const char *xmq_cli_registry =
     "        text = '''Replace the document, whose text content is a quoted C string literal, with the\n"
     "                  unquoted string.'''\n"
     "        example(help='Print the string of a C string literal.') = 'xmq --text quoted.txt :unquote-c :to-text'\n"
+    "    }\n"
+    "    command(name=quote-json category=quote help='Quote the text as a json string.') {\n"
+    "        text = '''Replace the document with its text content quoted as a json string, which also is a\n"
+    "                  double quoted yaml string and a string literal in Java, javascript and Python.'''\n"
+    "        option(name=add-nl help='Add a newline at the end.') {\n"
+    "            text = '''Add a newline after the closing quote.'''\n"
+    "        }\n"
+    "        example(help='Print the text of a file as a json string.') = 'xmq --text hello.txt :quote-json :to-text'\n"
+    "    }\n"
+    "    command(name=unquote-json category=quote help='Unquote a json string.') {\n"
+    "        text = '''Replace the document, whose text content is a quoted json string, with the\n"
+    "                  unquoted string.'''\n"
+    "        example(help='Print the text of a json string.') = 'xmq --text quoted.txt :unquote-json :to-text'\n"
     "    }\n"
     "\n"
     "    command(name=generate-parser category=xmqj input=none help='Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).') {\n"

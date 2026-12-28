@@ -84,8 +84,20 @@ size_t peek_utf8_char(const char *start, const char *stop, UTF8Char *uc);
 void str_b_u_len(const char *start, const char *stop, size_t *b_len, size_t *u_len);
 char to_hex(int c);
 bool utf8_char_to_codepoint_string(UTF8Char *uc, char *buf);
+// Quote the text as a C string literal, for C source, clines and messages. A control character
+// without a letter has three octal digits, eg \033, since \x takes all the hex digits it finds.
 XMQReturnString xmq_quote_as_c(const char *start, const char *stop, bool add_quotes);
-XMQReturnString xmq_unquote_as_c(const char *start, const char *stop, bool remove_quotes);
+// Quote the text as a json string, which also is a double quoted yaml string. A control character
+// without a letter is written like \u001b.
+XMQReturnString xmq_quote_as_json(const char *start, const char *stop, bool add_quotes);
+// Decode the escapes of a C string literal, or of a json string, without its quotes. NULL if
+// they are wrong, if a " is not escaped, or if the result has a NUL or is not utf8.
+char *xmq_unescape_c(const char *start, const char *stop);
+char *xmq_unescape_json(const char *start, const char *stop);
+// Decode the quoted string that comes first, after whitespace. If it is wrong the result is the
+// text [Not a valid C escaped string] or [Not a valid json string].
+XMQReturnString xmq_unquote_as_c(const char *start, const char *stop);
+XMQReturnString xmq_unquote_as_json(const char *start, const char *stop);
 char *potentially_add_leading_ending_space(const char *start, const char *stop);
 bool find_line_col(const char *start, const char *stop, size_t at, int *line, int *col);
 const char *find_eol_or_stop(const char *start, const char *stop);

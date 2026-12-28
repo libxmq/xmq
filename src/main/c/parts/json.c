@@ -1136,7 +1136,7 @@ XMQStatus json_print_value(XMQPrintState *ps, XMQNode *from, XMQNode *to, Level 
                 const char *value = xml_element_content(node);
                 if (value)
                 {
-                    XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+                    XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
                     if (rs.status != XMQ_OK) return rs.status;
                     char *quoted_value = rs.string;
                     print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -1251,7 +1251,7 @@ XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr *a)
 
     json_check_comma(ps);
 
-    XMQReturnString rs = xmq_quote_as_c(key, key+strlen(key), false);
+    XMQReturnString rs = xmq_quote_as_json(key, key+strlen(key), false);
     if (rs.status != XMQ_OK) return rs.status;
     char *quoted_key = rs.string;
     print_utf8(ps, COLOR_none, 1, "\"_", NULL);
@@ -1267,7 +1267,7 @@ XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr *a)
     if (xml_node_first_child(xml_attr_node(a)) != NULL)
     {
         char *value = json_attribute_value(a);
-        XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), true);
+        XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), true);
         if (rs.status != XMQ_OK) return rs.status;
         char *quoted_value = rs.string;
         print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -1450,7 +1450,7 @@ XMQStatus json_print_element_name(XMQPrintState *ps, XMQNode *container, XMQNode
             // The key was stored inside the attribute because it could not
             // be used as the element name.
             char *value = xml_node_string_value(xml_attr_node(a));
-            XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+            XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
             if (rs.status != XMQ_OK) return rs.status;
             char *quoted_value = rs.string;
             print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -1552,7 +1552,7 @@ XMQStatus json_print_doctype_node(XMQPrintState *ps, XMQNode* node)
     print_utf8(ps, COLOR_none, 1, "\"!DOCTYPE\":", NULL);
     ps->last_char = ':';
     char *c = xml_save_node(node, 0, false, NULL);
-    XMQReturnString rs = xmq_quote_as_c(c+10, c+strlen(c)-1, true);
+    XMQReturnString rs = xmq_quote_as_json(c+10, c+strlen(c)-1, true);
     if (rs.status != XMQ_OK)
     {
         free(c);
@@ -1581,7 +1581,7 @@ XMQStatus json_print_standalone_quote(XMQPrintState *ps, XMQNode* container, XMQ
 {
     json_check_comma(ps);
     const char *value = xml_element_content(node);
-    XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+    XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
     if (rs.status != XMQ_OK) return rs.status;
     char *quoted_value = rs.string;
     if (total == 1)

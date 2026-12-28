@@ -745,3 +745,8 @@ The block names of Unicode 18 work in the regular expressions, next to older nam
 
 The libxml2 regular expression automaton is used only by the XSD validation. The C functions have the prefixes
 xml_xsd10_regexp_ and xml_xsd10_automata_, the Java classes are Xsd10Regexp and Xsd10Automata in the package xsd10.
+
+## 2026-12-28: quoting for C and for json
+
+`:quote-c` and clines write valid C literals (`\033`), the new `:quote-json` and the json and yaml printers write `\u001b`. The
+functions are xmq_quote_as_c and xmq_quote_as_json, with CQuote and JsonQuote in Java. `:unquote-c` no longer drops backslashes.

@@ -4,7 +4,7 @@
  * Small text helpers, ported from the Java Util and Text classes.
  */
 
-/** Java Util.xmq_quote_as_c (C xmq_quote_as_c): the text as the contents of a C string. */
+/** Java Util.xmq_quote_as_c (C xmq_quote_as_c): the text as a C string literal. */
 export function xmq_quote_as_c(s: string, start: number, stop: number, add_quotes: boolean): string
 {
     if (start === -1 && stop === -1)
@@ -12,21 +12,17 @@ export function xmq_quote_as_c(s: string, start: number, stop: number, add_quote
         start = 0;
         stop = s.length;
     }
-    if (start === stop)
-    {
-        // The empty string.
-        return add_quotes ? "\"\"" : "";
-    }
     if (stop > s.length) stop = s.length;
     let out = add_quotes ? "\"" : "";
     for (let i = start; i < stop; ++i)
     {
         const c = s.charAt(i);
-        if (c === "\\") out += "\\\\";
-        else if (c === "\"") out += "\\\"";
-        else if (c === "\n") out += "\\n";
-        else if (c === "\t") out += "\\t";
-        else if (c === "\r") out += "\\r";
+        const code = s.charCodeAt(i);
+        const letter = "\u0007\b\t\n\u000b\f\r".indexOf(c);
+        if (c === "\\" || c === "\"") out += "\\" + c;
+        else if (letter >= 0) out += "\\" + "abtnvfr".charAt(letter);
+        // Three octal digits, since \x in C takes all the hex digits it finds.
+        else if (code < 32 || code === 127) out += "\\" + (code + 512).toString(8).substring(1);
         else out += c;
     }
     if (add_quotes) out += "\"";

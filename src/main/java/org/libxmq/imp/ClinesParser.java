@@ -114,47 +114,6 @@ final class ClinesParser
         open.add(o);
     }
 
-    // clines_unquote
-    private static String unquote(String s)
-    {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length(); i++)
-        {
-            char c = s.charAt(i);
-            if (c == '"') return null;
-            if (c == '\\')
-            {
-                if (++i == s.length()) return null;
-                switch (s.charAt(i))
-                {
-                case '\\' -> c = '\\';
-                case '"' -> c = '"';
-                case 'a' -> c = 7;
-                case 'b' -> c = 8;
-                case 't' -> c = 9;
-                case 'n' -> c = 10;
-                case 'v' -> c = 11;
-                case 'f' -> c = 12;
-                case 'r' -> c = 13;
-                case 'x' ->
-                {
-                    // Only the control characters are written like this, eg \x1b.
-                    if (i + 2 >= s.length() || !JsonParser.is_hex(s.charAt(i + 1)) || !JsonParser.is_hex(s.charAt(i + 2))) return null;
-                    c = (char)Integer.parseInt(s.substring(i + 1, i + 3), 16);
-                    if (c == 0 || c > 127) return null;
-                    i += 2;
-                }
-                default ->
-                {
-                    return null;
-                }
-                }
-            }
-            b.append(c);
-        }
-        return b.toString();
-    }
-
     // clines_add_line, returns an error or null.
     private String addLine(String line)
     {
@@ -181,7 +140,7 @@ final class ClinesParser
         if (attr != null && depth == 0) return NOT_CLINES;
         if (depth > XMQParser.MAX_NESTING_DEPTH) return "nesting is too deep";
 
-        String value = unquote(line.substring(eq + 2, line.length() - 1));
+        String value = CQuote.unescape(line.substring(eq + 2, line.length() - 1));
         if (value == null) return NOT_CLINES;
 
         if (depth == 0)

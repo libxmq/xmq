@@ -131,7 +131,7 @@ final class YamlPrinter
                 continue;
             }
             String content = JsonPrinter.element_content(i);
-            if (content != null) out.append(JsonPrinter.quote(content, false));
+            if (content != null) out.append(JsonQuote.quote(content, false));
         }
         out.append('"');
     }
@@ -161,7 +161,7 @@ final class YamlPrinter
     void key(String name, int total, int used)
     {
         if (!name.isEmpty() && !needs_quotes(name)) out.append(name);
-        else out.append(JsonPrinter.quote(name, false));
+        else out.append(JsonQuote.quote(name, false));
         if (total > 1) out.append('[').append(used).append(']');
     }
 

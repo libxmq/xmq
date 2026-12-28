@@ -4104,7 +4104,7 @@ void cline_print_attr(XMQPrintState *ps, XMQAttr *a)
     if (xml_node_first_child(xml_attr_node(a)) != NULL)
     {
         char *value = xml_node_string_value(xml_attr_node(a));
-        XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), true);
+        XMQReturnString rs = xmq_quote_as_c(value, NULL, true);
         assert(rs.status == XMQ_OK);
         char *quoted_value = rs.string;
         print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -6141,48 +6141,6 @@ static bool clines_open(ClinesState *cs, const char *start, const char *stop)
     return true;
 }
 
-/** Decode the C escapes of xmq_quote_as_c between start and stop. Returns NULL if they are wrong. */
-static char *clines_unquote(const char *start, const char *stop)
-{
-    char *buf = (char*)malloc(stop-start+1);
-    char *o = buf;
-    for (const char *i = start; i < stop; ++i)
-    {
-        char c = *i;
-        if (c == '"') goto bad;
-        if (c == '\\')
-        {
-            if (++i == stop) goto bad;
-            switch (*i)
-            {
-            case '\\': c = '\\'; break;
-            case '"': c = '"'; break;
-            case 'a': c = 7; break;
-            case 'b': c = 8; break;
-            case 't': c = 9; break;
-            case 'n': c = 10; break;
-            case 'v': c = 11; break;
-            case 'f': c = 12; break;
-            case 'r': c = 13; break;
-            case 'x':
-                // Only the control characters are written like this, eg \x1b.
-                if (stop - i < 3 || !is_hex(i[1]) || !is_hex(i[2])) goto bad;
-                c = (char)(hex_value(i[1])*16 + hex_value(i[2]));
-                if (c <= 0) goto bad;
-                i += 2;
-                break;
-            default: goto bad;
-            }
-        }
-        *o++ = c;
-    }
-    *o = 0;
-    return buf;
-bad:
-    free(buf);
-    return NULL;
-}
-
 /** Add the line /path="text" or /path/@name="text" to the document. */
 static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char *stop, const char *implicit_root)
 {
@@ -6205,7 +6163,7 @@ static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char 
     if (attr && depth == 0) return XMQ_ERROR_PARSING_CLINES;
     if (depth > XMQ_MAX_NESTING_DEPTH) return XMQ_ERROR_TOO_DEEP;
 
-    char *value = clines_unquote(eq+2, stop-1);
+    char *value = xmq_unescape_c(eq+2, stop-1);
     if (!value) return XMQ_ERROR_PARSING_CLINES;
     bool empty = value[0] == 0;
 

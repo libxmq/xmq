@@ -242,6 +242,8 @@ typedef enum
     XMQ_CLI_CMD_STATISTICS,
     XMQ_CLI_CMD_QUOTE_C,
     XMQ_CLI_CMD_UNQUOTE_C,
+    XMQ_CLI_CMD_QUOTE_JSON,
+    XMQ_CLI_CMD_UNQUOTE_JSON,
     XMQ_CLI_CMD_CHECK_LIBRARY,
     XMQ_CLI_CMD_REFRESH_LIBRARY,
     XMQ_CLI_CMD_LIST_LIBRARY,
@@ -786,6 +788,8 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "verify")) return XMQ_CLI_CMD_VERIFY;
     if (!strcmp(s, "quote-c")) return XMQ_CLI_CMD_QUOTE_C;
     if (!strcmp(s, "unquote-c")) return XMQ_CLI_CMD_UNQUOTE_C;
+    if (!strcmp(s, "quote-json")) return XMQ_CLI_CMD_QUOTE_JSON;
+    if (!strcmp(s, "unquote-json")) return XMQ_CLI_CMD_UNQUOTE_JSON;
     if (!strcmp(s, "heu")) return XMQ_CLI_CMD_HEU;
 
     return XMQ_CLI_CMD_NONE;
@@ -845,6 +849,8 @@ const char *cmd_name(XMQCliCmd cmd)
     case XMQ_CLI_CMD_STATISTICS: return "statistics";
     case XMQ_CLI_CMD_QUOTE_C: return "quote-c";
     case XMQ_CLI_CMD_UNQUOTE_C: return "unquote-c";
+    case XMQ_CLI_CMD_QUOTE_JSON: return "quote-json";
+    case XMQ_CLI_CMD_UNQUOTE_JSON: return "unquote-json";
     }
     return "?";
 }
@@ -915,6 +921,8 @@ XMQCliCmdGroup cmd_group(XMQCliCmd cmd)
 
     case XMQ_CLI_CMD_QUOTE_C:
     case XMQ_CLI_CMD_UNQUOTE_C:
+    case XMQ_CLI_CMD_QUOTE_JSON:
+    case XMQ_CLI_CMD_UNQUOTE_JSON:
         return XMQ_CLI_CMD_GROUP_QUOTE;
 
     case XMQ_CLI_CMD_VALIDATE:
@@ -1401,7 +1409,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
     }
 
-    if (command->cmd == XMQ_CLI_CMD_QUOTE_C)
+    if (command->cmd == XMQ_CLI_CMD_QUOTE_C || command->cmd == XMQ_CLI_CMD_QUOTE_JSON)
     {
         if (!strcmp(arg, "--add-nl"))
         {
@@ -3992,59 +4000,38 @@ static char *doc_text_content(XmlDom *doc)
 bool cmd_quote_unquote(XMQCliCommand *command)
 {
     XmlDom *doc = xmq_get_dom(command->env->doc);
-    verbose_("(xmq) transforming\n");
+    char *value = doc_text_content(doc);
+    const char *stop = value+strlen(value);
+    XMQReturnString rs = { XMQ_ERROR_BAD_VALUE, NULL };
 
-    if (command->cmd == XMQ_CLI_CMD_QUOTE_C)
+    switch (command->cmd)
     {
-        char *value = doc_text_content(doc);
-        XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), true);
-        free(value);
-        if (rs.status != XMQ_OK) return false;
-        char *quoted_value = rs.string;
+    case XMQ_CLI_CMD_QUOTE_C: rs = xmq_quote_as_c(value, stop, true); break;
+    case XMQ_CLI_CMD_UNQUOTE_C: rs = xmq_unquote_as_c(value, stop); break;
+    case XMQ_CLI_CMD_QUOTE_JSON: rs = xmq_quote_as_json(value, stop, true); break;
+    case XMQ_CLI_CMD_UNQUOTE_JSON: rs = xmq_unquote_as_json(value, stop); break;
+    default: break;
+    }
+    free(value);
+    if (rs.status != XMQ_OK) return false;
 
-        if (command->add_nl)
-        {
-            size_t len = strlen(quoted_value);
-            char *q = (char*)malloc(len+2);
-            strcpy(q, quoted_value);
-            strcat(q, "\n");
-            free(quoted_value);
-            quoted_value = q;
-        }
-
-        XmlDom *new_doc = xml_dom_new();
-        XMQNode *new_node = xml_node_new_text(new_doc, quoted_value);
-        free(quoted_value);
-
-        xml_add_root_child(new_doc, new_node);
-
-        xmq_set_dom(command->env->doc, new_doc);
-        xml_dom_free(doc);
-
-        return true;
+    char *result = rs.string;
+    if (command->add_nl)
+    {
+        size_t len = strlen(result);
+        result = (char*)realloc(result, len+2);
+        strcpy(result+len, "\n");
     }
 
-    if (command->cmd == XMQ_CLI_CMD_UNQUOTE_C)
-    {
-        char *value = doc_text_content(doc);
-        XMQReturnString rs = xmq_unquote_as_c(value, value+strlen(value), true);
-        free(value);
-        if (rs.status != XMQ_OK) return false;
-        char *unquoted_value = rs.string;
+    // The result replaces the document.
+    XmlDom *new_doc = xml_dom_new();
+    xml_add_root_child(new_doc, xml_node_new_text(new_doc, result));
+    free(result);
 
-        XmlDom *new_doc = xml_dom_new();
-        XMQNode *new_node = xml_node_new_text(new_doc, unquoted_value);
-        free(unquoted_value);
+    xmq_set_dom(command->env->doc, new_doc);
+    xml_dom_free(doc);
 
-        xml_add_root_child(new_doc, new_node);
-
-        xmq_set_dom(command->env->doc, new_doc);
-        xml_dom_free(doc);
-
-        return true;
-    }
-
-    return false;
+    return true;
 }
 
 bool cmd_validate(XMQCliCommand *command)
@@ -6156,6 +6143,8 @@ void prepare_command(XMQCliCommand *c, XMQCliCommand *load_command)
         return;
     case XMQ_CLI_CMD_QUOTE_C:
     case XMQ_CLI_CMD_UNQUOTE_C:
+    case XMQ_CLI_CMD_QUOTE_JSON:
+    case XMQ_CLI_CMD_UNQUOTE_JSON:
         return;
     case XMQ_CLI_CMD_NONE:
         return;
@@ -6975,6 +6964,8 @@ bool perform_command(XMQCliCommand *c, bool *no_more_data)
         return cmd_statistics(c);
     case XMQ_CLI_CMD_QUOTE_C:
     case XMQ_CLI_CMD_UNQUOTE_C:
+    case XMQ_CLI_CMD_QUOTE_JSON:
+    case XMQ_CLI_CMD_UNQUOTE_JSON:
         return cmd_quote_unquote(c);
     case XMQ_CLI_CMD_HELP:
         return cmd_help(c);

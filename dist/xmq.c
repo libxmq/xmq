@@ -690,8 +690,20 @@ size_t peek_utf8_char(const char *start, const char *stop, UTF8Char *uc);
 void str_b_u_len(const char *start, const char *stop, size_t *b_len, size_t *u_len);
 char to_hex(int c);
 bool utf8_char_to_codepoint_string(UTF8Char *uc, char *buf);
+// Quote the text as a C string literal, for C source, clines and messages. A control character
+// without a letter has three octal digits, eg \033, since \x takes all the hex digits it finds.
 XMQReturnString xmq_quote_as_c(const char *start, const char *stop, bool add_quotes);
-XMQReturnString xmq_unquote_as_c(const char *start, const char *stop, bool remove_quotes);
+// Quote the text as a json string, which also is a double quoted yaml string. A control character
+// without a letter is written like \u001b.
+XMQReturnString xmq_quote_as_json(const char *start, const char *stop, bool add_quotes);
+// Decode the escapes of a C string literal, or of a json string, without its quotes. NULL if
+// they are wrong, if a " is not escaped, or if the result has a NUL or is not utf8.
+char *xmq_unescape_c(const char *start, const char *stop);
+char *xmq_unescape_json(const char *start, const char *stop);
+// Decode the quoted string that comes first, after whitespace. If it is wrong the result is the
+// text [Not a valid C escaped string] or [Not a valid json string].
+XMQReturnString xmq_unquote_as_c(const char *start, const char *stop);
+XMQReturnString xmq_unquote_as_json(const char *start, const char *stop);
 char *potentially_add_leading_ending_space(const char *start, const char *stop);
 bool find_line_col(const char *start, const char *stop, size_t at, int *line, int *col);
 const char *find_eol_or_stop(const char *start, const char *stop);
@@ -14520,7 +14532,7 @@ void cline_print_attr(XMQPrintState *ps, XMQAttr *a)
     if (xml_node_first_child(xml_attr_node(a)) != NULL)
     {
         char *value = xml_node_string_value(xml_attr_node(a));
-        XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), true);
+        XMQReturnString rs = xmq_quote_as_c(value, NULL, true);
         assert(rs.status == XMQ_OK);
         char *quoted_value = rs.string;
         print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -16557,48 +16569,6 @@ static bool clines_open(ClinesState *cs, const char *start, const char *stop)
     return true;
 }
 
-/** Decode the C escapes of xmq_quote_as_c between start and stop. Returns NULL if they are wrong. */
-static char *clines_unquote(const char *start, const char *stop)
-{
-    char *buf = (char*)malloc(stop-start+1);
-    char *o = buf;
-    for (const char *i = start; i < stop; ++i)
-    {
-        char c = *i;
-        if (c == '"') goto bad;
-        if (c == '\\')
-        {
-            if (++i == stop) goto bad;
-            switch (*i)
-            {
-            case '\\': c = '\\'; break;
-            case '"': c = '"'; break;
-            case 'a': c = 7; break;
-            case 'b': c = 8; break;
-            case 't': c = 9; break;
-            case 'n': c = 10; break;
-            case 'v': c = 11; break;
-            case 'f': c = 12; break;
-            case 'r': c = 13; break;
-            case 'x':
-                // Only the control characters are written like this, eg \x1b.
-                if (stop - i < 3 || !is_hex(i[1]) || !is_hex(i[2])) goto bad;
-                c = (char)(hex_value(i[1])*16 + hex_value(i[2]));
-                if (c <= 0) goto bad;
-                i += 2;
-                break;
-            default: goto bad;
-            }
-        }
-        *o++ = c;
-    }
-    *o = 0;
-    return buf;
-bad:
-    free(buf);
-    return NULL;
-}
-
 /** Add the line /path="text" or /path/@name="text" to the document. */
 static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char *stop, const char *implicit_root)
 {
@@ -16621,7 +16591,7 @@ static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char 
     if (attr && depth == 0) return XMQ_ERROR_PARSING_CLINES;
     if (depth > XMQ_MAX_NESTING_DEPTH) return XMQ_ERROR_TOO_DEEP;
 
-    char *value = clines_unquote(eq+2, stop-1);
+    char *value = xmq_unescape_c(eq+2, stop-1);
     if (!value) return XMQ_ERROR_PARSING_CLINES;
     bool empty = value[0] == 0;
 
@@ -26269,7 +26239,7 @@ XMQStatus json_print_value(XMQPrintState *ps, XMQNode *from, XMQNode *to, Level 
                 const char *value = xml_element_content(node);
                 if (value)
                 {
-                    XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+                    XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
                     if (rs.status != XMQ_OK) return rs.status;
                     char *quoted_value = rs.string;
                     print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -26384,7 +26354,7 @@ XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr *a)
 
     json_check_comma(ps);
 
-    XMQReturnString rs = xmq_quote_as_c(key, key+strlen(key), false);
+    XMQReturnString rs = xmq_quote_as_json(key, key+strlen(key), false);
     if (rs.status != XMQ_OK) return rs.status;
     char *quoted_key = rs.string;
     print_utf8(ps, COLOR_none, 1, "\"_", NULL);
@@ -26400,7 +26370,7 @@ XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr *a)
     if (xml_node_first_child(xml_attr_node(a)) != NULL)
     {
         char *value = json_attribute_value(a);
-        XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), true);
+        XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), true);
         if (rs.status != XMQ_OK) return rs.status;
         char *quoted_value = rs.string;
         print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -26583,7 +26553,7 @@ XMQStatus json_print_element_name(XMQPrintState *ps, XMQNode *container, XMQNode
             // The key was stored inside the attribute because it could not
             // be used as the element name.
             char *value = xml_node_string_value(xml_attr_node(a));
-            XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+            XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
             if (rs.status != XMQ_OK) return rs.status;
             char *quoted_value = rs.string;
             print_utf8(ps, COLOR_none, 1, quoted_value, NULL);
@@ -26685,7 +26655,7 @@ XMQStatus json_print_doctype_node(XMQPrintState *ps, XMQNode* node)
     print_utf8(ps, COLOR_none, 1, "\"!DOCTYPE\":", NULL);
     ps->last_char = ':';
     char *c = xml_save_node(node, 0, false, NULL);
-    XMQReturnString rs = xmq_quote_as_c(c+10, c+strlen(c)-1, true);
+    XMQReturnString rs = xmq_quote_as_json(c+10, c+strlen(c)-1, true);
     if (rs.status != XMQ_OK)
     {
         free(c);
@@ -26714,7 +26684,7 @@ XMQStatus json_print_standalone_quote(XMQPrintState *ps, XMQNode* container, XMQ
 {
     json_check_comma(ps);
     const char *value = xml_element_content(node);
-    XMQReturnString rs = xmq_quote_as_c(value, value+strlen(value), false);
+    XMQReturnString rs = xmq_quote_as_json(value, value+strlen(value), false);
     if (rs.status != XMQ_OK) return rs.status;
     char *quoted_value = rs.string;
     if (total == 1)
@@ -29131,7 +29101,7 @@ static void yaml_print_value(XMQPrintState *ps, XMQNode *from, XMQNode *to, bool
         const char *content = xml_element_content(i);
         if (content)
         {
-            XMQReturnString rs = xmq_quote_as_c(content, content+strlen(content), false);
+            XMQReturnString rs = xmq_quote_as_json(content, content+strlen(content), false);
             if (rs.status != XMQ_OK || !rs.string)
             {
                 yw(ps, "\"");
@@ -29189,7 +29159,7 @@ static void yaml_print_key(XMQPrintState *ps, const char *name, size_t total, si
     }
     else
     {
-        XMQReturnString rs = xmq_quote_as_c(name, name+strlen(name), false);
+        XMQReturnString rs = xmq_quote_as_json(name, name+strlen(name), false);
         if (rs.status == XMQ_OK && rs.string) { yw(ps, rs.string); free(rs.string); }
     }
     if (total > 1)
@@ -29967,154 +29937,250 @@ char to_hex(int c)
     return 'A'-10+c;
 }
 
-/**
-    xmq_quote_as_c:
+/** Write an escape sequence for the character c in a quoted string, or return 0 if c is written as it is. */
+typedef size_t (*EscapeChar)(int c, char *out);
 
-    Escape the in string using c/json quotes. I.e. Surround with " and newline becomes \n and " become \" etc.
-*/
-XMQReturnString xmq_quote_as_c(const char *start, const char *stop, bool add_quotes)
+/** The escapes that C and json have in common. */
+static size_t escape_common(int c, char *out)
+{
+    char e = 0;
+    switch (c)
+    {
+    case '\\': e = '\\'; break;
+    case '"': e = '"'; break;
+    case '\b': e = 'b'; break;
+    case '\t': e = 't'; break;
+    case '\n': e = 'n'; break;
+    case '\f': e = 'f'; break;
+    case '\r': e = 'r'; break;
+    }
+    if (!e) return 0;
+    out[0] = '\\';
+    out[1] = e;
+    return 2;
+}
+
+static size_t escape_c(int c, char *out)
+{
+    size_t n = escape_common(c, out);
+    if (n) return n;
+    if (c == '\a' || c == '\v')
+    {
+        out[0] = '\\';
+        out[1] = c == '\a' ? 'a' : 'v';
+        return 2;
+    }
+    if (c >= ' ' && c != 127) return 0;
+    return snprintf(out, 8, "\\%03o", c);
+}
+
+static size_t escape_json(int c, char *out)
+{
+    size_t n = escape_common(c, out);
+    if (n) return n;
+    // Json needs an escape only below the space. In yaml 127 to 159 are not printable, and
+    // yaml 1.1 reads U+0085, U+2028 and U+2029 as line breaks.
+    if ((c >= ' ' && c < 127) || (c > 159 && c != 0x2028 && c != 0x2029)) return 0;
+    return snprintf(out, 8, "\\u%04x", c);
+}
+
+static XMQReturnString quote_with(const char *start, const char *stop, bool add_quotes, EscapeChar escape)
 {
     if (!stop) stop = start+strlen(start);
-    if (stop == start)
-    {
-        if (add_quotes)
-        {
-            char *tmp = (char*)malloc(3);
-            tmp[0] = '"';
-            tmp[1] = '"';
-            tmp[2] = 0;
-            return (XMQReturnString){ XMQ_OK, tmp };
-        }
-        else
-        {
-            char *tmp = (char*)malloc(1);
-            tmp[0] = 0;
-            return (XMQReturnString){ XMQ_OK, tmp };
-        }
-    }
     if (start > stop) return (XMQReturnString){ XMQ_ERROR_BAD_RANGE, NULL };
-    size_t len = 1+(stop-start)*4+2; // Worst case expansion of all chars. +2 for qutes.
-    char *buf = (char*)malloc(len);
+
+    char *buf = (char*)malloc((stop-start)*6+3); // The longest escape has 6 characters.
     if (!buf) return (XMQReturnString){ XMQ_ERROR_OOM, NULL };
-    const char *i = start;
     char *o = buf;
-    size_t real = 0;
 
-    if (add_quotes)
+    if (add_quotes) *o++ = '"';
+    for (const char *i = start; i < stop && *i; )
     {
-        real++;
-        *o++ = '"';
-    }
-
-    for (; i < stop; ++i)
-    {
-        UTF8Char uc;
-        size_t n = peek_utf8_char(i, stop, &uc);
-        if (n > 1)
+        int uc;
+        size_t len;
+        // A byte that is not utf8 is copied.
+        bool ok = decode_utf8(i, stop, &uc, &len);
+        size_t n = ok ? escape(uc, o) : 0;
+        if (!ok) len = 1;
+        if (!n)
         {
-            while (n) {
-                *o++ = *i;
-                real++;
-                n--;
-                i++;
+            memcpy(o, i, len);
+            n = len;
+        }
+        o += n;
+        i += len;
+    }
+    if (add_quotes) *o++ = '"';
+    *o++ = 0;
+    char *shrunk = (char*)realloc(buf, o-buf);
+    return (XMQReturnString){ XMQ_OK, shrunk ? shrunk : buf };
+}
+
+XMQReturnString xmq_quote_as_c(const char *start, const char *stop, bool add_quotes)
+{
+    return quote_with(start, stop, add_quotes, escape_c);
+}
+
+XMQReturnString xmq_quote_as_json(const char *start, const char *stop, bool add_quotes)
+{
+    return quote_with(start, stop, add_quotes, escape_json);
+}
+
+char *xmq_unescape_c(const char *start, const char *stop)
+{
+    char *buf = (char*)malloc(stop-start+1); // It gets shorter when unescaping.
+    if (!buf) return NULL;
+    char *o = buf;
+    bool ok = true;
+
+    for (const char *i = start; ok && i < stop; ++i)
+    {
+        int c = (unsigned char)*i;
+        if (c == '"') ok = false;
+        if (c == '\\')
+        {
+            i++;
+            c = i < stop ? *i : 0;
+            switch (c)
+            {
+            case '\\': case '"': case '\'': case '?': break;
+            case 'a': c = '\a'; break;
+            case 'b': c = '\b'; break;
+            case 't': c = '\t'; break;
+            case 'n': c = '\n'; break;
+            case 'v': c = '\v'; break;
+            case 'f': c = '\f'; break;
+            case 'r': c = '\r'; break;
+            case 'x':
+                // Two digits, older versions wrote control characters like this.
+                ok = stop-i > 2 && is_hex(i[1]) && is_hex(i[2]);
+                if (ok) c = hex_value(i[1])*16+hex_value(i[2]);
+                i += 2;
+                break;
+            case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+                // At most three digits.
+                c -= '0';
+                for (int n = 0; n < 2 && stop-i > 1 && i[1] >= '0' && i[1] <= '7'; ++n) c = c*8+*++i-'0';
+                break;
+            default: ok = false;
             }
-            i--;
+        }
+        if (c <= 0 || c > 255) ok = false;
+        *o++ = (char)c;
+    }
+    *o = 0;
+
+    // Bytes can be written as escapes, eg \303\245, so check the result.
+    for (const char *i = buf; ok && i < o; )
+    {
+        int uc;
+        size_t len;
+        ok = decode_utf8(i, o, &uc, &len);
+        if (ok) i += len;
+    }
+    if (!ok)
+    {
+        free(buf);
+        return NULL;
+    }
+    return buf;
+}
+
+/** The value of the four hex digits after the \u at i, or -1. */
+static int json_unicode_escape(const char *i, const char *stop)
+{
+    if (stop-i < 6 || i[0] != '\\' || i[1] != 'u') return -1;
+    int c = 0;
+    for (int n = 2; n < 6; ++n)
+    {
+        if (!is_hex(i[n])) return -1;
+        c = c*16+hex_value(i[n]);
+    }
+    return c;
+}
+
+char *xmq_unescape_json(const char *start, const char *stop)
+{
+    char *buf = (char*)malloc(stop-start+1); // It gets shorter when unescaping.
+    if (!buf) return NULL;
+    char *o = buf;
+    const char *i = start;
+    while (i < stop)
+    {
+        int c;
+        size_t len;
+        if (!decode_utf8(i, stop, &c, &len) || c < ' ' || c == '"') goto bad;
+        if (c != '\\')
+        {
+            memcpy(o, i, len);
+            o += len;
+            i += len;
             continue;
         }
-        char c = *i;
-        if (c >= ' ' && c <= 126 && c != '"' && c != '\\') { *o++ = *i; real++;}
-        else if (c == '\\') { *o++ = '\\'; *o++ = '\\'; real+=2; }
-        else if (c == '"') { *o++ = '\\'; *o++ = '"'; real+=2; }
-        else if (c == '\a') { *o++ = '\\'; *o++ = 'a'; real+=2; }
-        else if (c == '\b') { *o++ = '\\'; *o++ = 'b'; real+=2; }
-        else if (c == '\t') { *o++ = '\\'; *o++ = 't'; real+=2; }
-        else if (c == '\n') { *o++ = '\\'; *o++ = 'n'; real+=2; }
-        else if (c == '\v') { *o++ = '\\'; *o++ = 'v'; real+=2; }
-        else if (c == '\f') { *o++ = '\\'; *o++ = 'f'; real+=2; }
-        else if (c == '\r') { *o++ = '\\'; *o++ = 'r'; real+=2; }
-        else { *o++ = '\\'; *o++ = 'x'; *o++ = to_hex((c>>4)&0xf); *o++ = to_hex(c&0xf); real+=4; }
-        if (c == 0) break;
-    }
-    if (add_quotes) {
-        real++;
-        *o++ = '"';
-    }
-    real++;
-    *o = 0;
-    buf = (char*)realloc(buf, real);
-    return (XMQReturnString){ XMQ_OK, buf };
-}
-
-/**
-    xmq_unquote_as_c:
-
-    Unescape the in string using c/json quotes. I.e. Replace \" with ", \n with newline etc.
-*/
-static XMQReturnString not_a_valid_c_escaped_string(char *buf)
-{
-    free(buf);
-    char *s = strdup("[Not a valid C escaped string]");
-    if (!s) return (XMQReturnString) { XMQ_ERROR_OOM, NULL};
-    return (XMQReturnString) { XMQ_OK, s};
-}
-
-XMQReturnString xmq_unquote_as_c(const char *start, const char *stop, bool remove_quotes)
-{
-    // Without the quotes an empty string is not a valid c string.
-    if (stop == start && remove_quotes) return not_a_valid_c_escaped_string(NULL);
-    if (stop == start)
-    {
-        char *tmp = (char*)malloc(1);
-        tmp[0] = 0;
-        return (XMQReturnString){ XMQ_OK, tmp };
-    }
-    assert(stop > start);
-    size_t len = 1+stop-start; // It gets shorter when unescaping. Worst case no escape was found.
-    char *buf = (char*)malloc(len);
-
-    const char *i = start;
-    char *o = buf;
-    size_t real = 0;
-
-    if (remove_quotes)
-    {
-        for (; i < stop && is_xml_whitespace(*i); ++i);
-        if (i >= stop || *i != '"') return not_a_valid_c_escaped_string(buf);
-        i++;
-    }
-
-    for (; i < stop && (!remove_quotes || *i != '"'); ++i, real++)
-    {
-        char c = *i;
-        if (c == '\\') {
-            i++;
-            if (i >= stop) break;
-            c = *i;
-            if (c == '"') *o++ = '"';
-            else if (c == 'n') *o++ = '\n';
-            else if (c == 'a') *o++ = '\a';
-            else if (c == 'b') *o++ = '\b';
-            else if (c == 't') *o++ = '\t';
-            else if (c == 'v') *o++ = '\v';
-            else if (c == 'f') *o++ = '\f';
-            else if (c == 'r') *o++ = '\r';
-            // Ignore or what?
-        }
-        else
+        if (stop-i < 2) goto bad;
+        len = 2;
+        switch (i[1])
         {
-            *o++ = *i;
+        case '\\': case '"': case '/': c = i[1]; break;
+        case 'b': c = '\b'; break;
+        case 't': c = '\t'; break;
+        case 'n': c = '\n'; break;
+        case 'f': c = '\f'; break;
+        case 'r': c = '\r'; break;
+        case 'u':
+            len = 6;
+            c = json_unicode_escape(i, stop);
+            if (c >= 0xd800 && c < 0xdc00)
+            {
+                // A character above U+FFFF is written as two surrogates.
+                int low = json_unicode_escape(i+6, stop);
+                if (low < 0xdc00 || low > 0xdfff) goto bad;
+                c = 0x10000+((c-0xd800)<<10)+(low-0xdc00);
+                len = 12;
+            }
+            else if (c >= 0xdc00 && c < 0xe000) goto bad;
+            if (c <= 0) goto bad;
+            break;
+        default: goto bad;
         }
+        UTF8Char u;
+        size_t n = encode_utf8(c, &u);
+        memcpy(o, u.bytes, n);
+        o += n;
+        i += len;
     }
-    if (remove_quotes)
-    {
-        // The closing quote must be there, also not cut off by a backslash at the end.
-        if (i >= stop || *i != '"') return not_a_valid_c_escaped_string(buf);
-    }
-    real++;
     *o = 0;
-    buf = (char*)realloc(buf, real);
+    return buf;
+bad:
+    free(buf);
+    return NULL;
+}
+
+static XMQReturnString unquote_with(const char *start, const char *stop, char *(*unescape)(const char*,const char*), const char *invalid)
+{
+    char *buf = NULL;
+    const char *i = start;
+    while (i < stop && is_xml_whitespace(*i)) ++i;
+    if (i < stop && *i == '"')
+    {
+        const char *from = ++i;
+        while (i < stop && *i != '"') i += *i == '\\' ? 2 : 1;
+        // The closing quote must be there, also not cut off by a backslash at the end.
+        if (i < stop) buf = unescape(from, i);
+    }
+    if (!buf) buf = strdup(invalid);
     if (!buf) return (XMQReturnString) { XMQ_ERROR_OOM, NULL };
     return (XMQReturnString) { XMQ_OK, buf };
+}
+
+XMQReturnString xmq_unquote_as_c(const char *start, const char *stop)
+{
+    return unquote_with(start, stop, xmq_unescape_c, "[Not a valid C escaped string]");
+}
+
+XMQReturnString xmq_unquote_as_json(const char *start, const char *stop)
+{
+    return unquote_with(start, stop, xmq_unescape_json, "[Not a valid json string]");
 }
 
 char *potentially_add_leading_ending_space(const char *start, const char *stop)

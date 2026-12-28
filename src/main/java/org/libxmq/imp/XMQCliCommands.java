@@ -617,6 +617,23 @@ final class XMQCliCommands
             new Example[] {
                 new Example("Print the string of a C string literal.", "xmq --text quoted.txt :unquote-c :to-text", true),
             }),
+        new Command("quote-json", null, "quote", false, false, false, "Quote the text as a json string.",
+            "Replace the document with its text content quoted as a json string, which also is a\ndouble quoted yaml string and a string literal in Java, javascript and Python.",
+            new Argument[] { },
+            new Option[] {
+                new Option("add-nl", null, null, null, false, "Add a newline at the end."),
+            },
+            new Example[] {
+                new Example("Print the text of a file as a json string.", "xmq --text hello.txt :quote-json :to-text", true),
+            }),
+        new Command("unquote-json", null, "quote", false, false, false, "Unquote a json string.",
+            "Replace the document, whose text content is a quoted json string, with the\nunquoted string.",
+            new Argument[] { },
+            new Option[] {
+            },
+            new Example[] {
+                new Example("Print the text of a json string.", "xmq --text quoted.txt :unquote-json :to-text", true),
+            }),
         new Command("generate-parser", null, "xmqj", true, false, false, "Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).",
             "Generate a recursive descent parser from the ixml grammar and print it on stdout. With\n--c a C parser with a main function, its functions are named PREFIX_eat_<rule>.\nWith --java a Java class with a main method. Decisions that need more than LL(*)\nare predicted at runtime (ALL(*)), in C and in Java. An ambiguous grammar and a grammar\nwith a controlled ambiguity (=*) are refused.\nOnly xmqj has it.",
             new Argument[] { new Argument("grammar", "file", false), },
@@ -1419,6 +1436,19 @@ final class XMQCliCommands
         + "        text = '''Replace the document, whose text content is a quoted C string literal, with the\n"
         + "                  unquoted string.'''\n"
         + "        example(help='Print the string of a C string literal.') = 'xmq --text quoted.txt :unquote-c :to-text'\n"
+        + "    }\n"
+        + "    command(name=quote-json category=quote help='Quote the text as a json string.') {\n"
+        + "        text = '''Replace the document with its text content quoted as a json string, which also is a\n"
+        + "                  double quoted yaml string and a string literal in Java, javascript and Python.'''\n"
+        + "        option(name=add-nl help='Add a newline at the end.') {\n"
+        + "            text = '''Add a newline after the closing quote.'''\n"
+        + "        }\n"
+        + "        example(help='Print the text of a file as a json string.') = 'xmq --text hello.txt :quote-json :to-text'\n"
+        + "    }\n"
+        + "    command(name=unquote-json category=quote help='Unquote a json string.') {\n"
+        + "        text = '''Replace the document, whose text content is a quoted json string, with the\n"
+        + "                  unquoted string.'''\n"
+        + "        example(help='Print the text of a json string.') = 'xmq --text quoted.txt :unquote-json :to-text'\n"
         + "    }\n"
         + "\n"
         + "    command(name=generate-parser category=xmqj input=none help='Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).') {\n"

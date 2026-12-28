@@ -50,7 +50,7 @@ final class Clines
         if (node.type() == XMQNodeType.TEXT || node.type() == XMQNodeType.CDATA)
         {
             xpath(b, node.parent());
-            b.append("=\"").append(JsonPrinter.quote(node.content(), false)).append("\"\n");
+            b.append("=\"").append(CQuote.quote(node.content(), false)).append("\"\n");
         }
         else if (node.firstChild() != null)
         {
@@ -69,7 +69,7 @@ final class Clines
         b.append("/@");
         if (a.ns() != null && a.ns().prefix() != null) b.append(a.ns().prefix()).append(':');
         b.append(a.name()).append('=');
-        if (a.firstChild() != null) b.append(JsonPrinter.quote(JsonPrinter.attr_value(a), true));
+        if (a.firstChild() != null) b.append(CQuote.quote(JsonPrinter.attr_value(a), true));
         else b.append("\"\"");
         b.append('\n');
     }

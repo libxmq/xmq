@@ -2271,7 +2271,7 @@ static void yaml_print_value(XMQPrintState *ps, XMQNode *from, XMQNode *to, bool
         const char *content = xml_element_content(i);
         if (content)
         {
-            XMQReturnString rs = xmq_quote_as_c(content, content+strlen(content), false);
+            XMQReturnString rs = xmq_quote_as_json(content, content+strlen(content), false);
             if (rs.status != XMQ_OK || !rs.string)
             {
                 yw(ps, "\"");
@@ -2329,7 +2329,7 @@ static void yaml_print_key(XMQPrintState *ps, const char *name, size_t total, si
     }
     else
     {
-        XMQReturnString rs = xmq_quote_as_c(name, name+strlen(name), false);
+        XMQReturnString rs = xmq_quote_as_json(name, name+strlen(name), false);
         if (rs.status == XMQ_OK && rs.string) { yw(ps, rs.string); free(rs.string); }
     }
     if (total > 1)

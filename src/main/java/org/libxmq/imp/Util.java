@@ -97,30 +97,7 @@ public class Util {
             start = 0;
             stop = s.length();
         }
-        if (start == stop)
-        {
-            // The empty string.
-            if (!add_quotes) return "";
-            return "\"\"";
-        }
-        StringBuilder sb = new StringBuilder();
-
-        if (add_quotes) sb.append('"');
-        if (stop > s.length()) stop = s.length();
-
-        for (int i = start; i < stop; ++i)
-        {
-            char c = s.charAt(i);
-            if (c == '\\') sb.append("\\\\");
-            else if (c == '"') sb.append("\\\"");
-            else if (c == '\n') sb.append("\\n");
-            else if (c == '\t') sb.append("\\t");
-            else if (c == '\r') sb.append("\\r");
-            else sb.append(c);
-        }
-
-        if (add_quotes) sb.append('"');
-        return sb.toString();
+        return CQuote.quote(s.substring(start, Math.min(stop, s.length())), add_quotes);
     }
 
     /**

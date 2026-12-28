@@ -977,3 +977,13 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
   which is FOXT0002 "there is no package urn:p".
 - `fn:transform` ignores the options `cache`, `vendor-options` and `requested-properties`. Without `base-output-uri`
   the keys of the secondary results are the `href` of `xsl:result-document` as written, eg `side.xml`.
+
+## A surrogate pair in a yaml string gives invalid UTF-8 in C
+
+The yaml reader (`parts/yaml.c`) encodes each `\uXXXX` on its own, so a character above U+FFFF written as a pair becomes two
+encoded surrogates. The json reader joins them. The Java version gives the right character.
+
+```sh
+printf 'a: "\\ud83d\\ude00"\n' > s.yaml
+xmq --yaml s.yaml :to-xml | iconv -f utf-8 -t utf-8     # invalid, expected 😀
+```

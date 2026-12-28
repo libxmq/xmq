@@ -271,41 +271,6 @@ public class JsonPrinter extends XMQPrinter
         return n != null && is_content(n) ? n.content() : null;
     }
 
-    /**
-     * Quote a string like xmq_quote_as_c in text.c: backslash escapes for
-     * \\ \" \a \b \t \n \v \f \r and \xHH for other control characters.
-     * @param s The string.
-     * @param add_quotes Add surrounding double quotes.
-     * @return The quoted string.
-     */
-    public static String quote(String s, boolean add_quotes)
-    {
-        StringBuilder b = new StringBuilder();
-        if (add_quotes) b.append('"');
-        for (int i = 0; i < s.length(); i++)
-        {
-            char c = s.charAt(i);
-            switch (c)
-            {
-            case '\\' -> b.append("\\\\");
-            case '"' -> b.append("\\\"");
-            case 7 -> b.append("\\a");
-            case '\b' -> b.append("\\b");
-            case '\t' -> b.append("\\t");
-            case '\n' -> b.append("\\n");
-            case 11 -> b.append("\\v");
-            case '\f' -> b.append("\\f");
-            case '\r' -> b.append("\\r");
-            default -> {
-                if (c < ' ' || c == 127) b.append(String.format("\\x%02x", (int)c));
-                else b.append(c);
-            }
-            }
-        }
-        if (add_quotes) b.append('"');
-        return b.toString();
-    }
-
     void print_node(XMQPrintState ps, XmlNode container, XmlNode node, int total, int used)
     {
         if (node.type() == XMQNodeType.COMMENT)
@@ -387,7 +352,7 @@ public class JsonPrinter extends XMQPrinter
                 else
                 {
                     String value = element_content(node);
-                    if (value != null) print(ps, quote(value, false));
+                    if (value != null) print(ps, JsonQuote.quote(value, false));
                 }
                 if (node == to) break;
                 node = node.next();
@@ -432,12 +397,12 @@ public class JsonPrinter extends XMQPrinter
             print(ps, prefix);
             print(ps, ":");
         }
-        print(ps, quote(key, false));
+        print(ps, JsonQuote.quote(key, false));
         print(ps, "\":");
         if (!compact(ps)) print(ps, " ");
         if (a.firstChild() != null)
         {
-            print(ps, quote(attribute_value(a), true));
+            print(ps, JsonQuote.quote(attribute_value(a), true));
         }
         else
         {
@@ -537,7 +502,7 @@ public class JsonPrinter extends XMQPrinter
             if (a != null)
             {
                 // The key was stored in the attribute _ since it is not a valid element name.
-                print(ps, quote(attr_value(a), false));
+                print(ps, JsonQuote.quote(attr_value(a), false));
                 ps.last_char = '"';
             }
         }
@@ -585,7 +550,7 @@ public class JsonPrinter extends XMQPrinter
         // The comment is printed as a forced string.
         print(ps, "\"");
         String value = node.content();
-        if (value != null) print(ps, quote(value, false));
+        if (value != null) print(ps, JsonQuote.quote(value, false));
         print(ps, "\"");
         ps.last_char = '"';
     }
@@ -596,7 +561,7 @@ public class JsonPrinter extends XMQPrinter
         print(ps, "\"!DOCTYPE\":");
         ps.last_char = ':';
         String c = XmlSave.nodeDump(node.doc(), node, 0, false);
-        print(ps, quote(c.substring(10, c.length() - 1), true));
+        print(ps, JsonQuote.quote(c.substring(10, c.length() - 1), true));
         ps.last_char = '"';
     }
 
@@ -610,7 +575,7 @@ public class JsonPrinter extends XMQPrinter
     void print_standalone_quote(XMQPrintState ps, XmlNode node, int total, int used)
     {
         check_comma(ps);
-        String quoted = quote(node.content(), false);
+        String quoted = JsonQuote.quote(node.content(), false);
         String space = compact(ps) ? "" : " ";
         if (total == 1) print(ps, "\"|\":" + space + "\"" + quoted + "\"");
         else print(ps, "\"|[" + used + "]\":" + space + "\"" + quoted + "\"");

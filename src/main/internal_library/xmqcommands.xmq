@@ -764,6 +764,19 @@ commands {
                   unquoted string.'''
         example(help='Print the string of a C string literal.') = 'xmq --text quoted.txt :unquote-c :to-text'
     }
+    command(name=quote-json category=quote help='Quote the text as a json string.') {
+        text = '''Replace the document with its text content quoted as a json string, which also is a
+                  double quoted yaml string and a string literal in Java, javascript and Python.'''
+        option(name=add-nl help='Add a newline at the end.') {
+            text = '''Add a newline after the closing quote.'''
+        }
+        example(help='Print the text of a file as a json string.') = 'xmq --text hello.txt :quote-json :to-text'
+    }
+    command(name=unquote-json category=quote help='Unquote a json string.') {
+        text = '''Replace the document, whose text content is a quoted json string, with the
+                  unquoted string.'''
+        example(help='Print the text of a json string.') = 'xmq --text quoted.txt :unquote-json :to-text'
+    }
 
     command(name=generate-parser category=xmqj input=none help='Generate an LL(*) parser in C or Java from an ixml grammar (xmqj only).') {
         text = '''Generate a recursive descent parser from the ixml grammar and print it on stdout. With

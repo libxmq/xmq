@@ -719,6 +719,26 @@ Print the string of a C string literal.
 .br
 \ \ \fBxmq \-\-text quoted.txt :unquote\-c :to\-text\fR
 
+.TP
+\fB:quote-json\fR [options]
+Replace the document with its text content quoted as a json string, which also is a
+double quoted yaml string and a string literal in Java, javascript and Python.
+.IP
+Options: \fB\-\-add-nl\fR, see COMMAND OPTIONS.
+.IP
+Print the text of a file as a json string.
+.br
+\ \ \fBxmq \-\-text hello.txt :quote\-json :to\-text\fR
+
+.TP
+\fB:unquote-json\fR
+Replace the document, whose text content is a quoted json string, with the
+unquoted string.
+.IP
+Print the text of a json string.
+.br
+\ \ \fBxmq \-\-text quoted.txt :unquote\-json :to\-text\fR
+
 .SS OUTPUT COMMANDS
 .TP
 \fB:to-xmq\fR [options]
@@ -1237,7 +1257,7 @@ all packages in the directory DIR (the files ending in .xsl, .xslt, .xslq, .xml,
 
 .TP
 \fB\-\-add-nl\fR
-(:quote-c) Add a newline after the closing quote.
+(:quote-c, :quote-json) Add a newline after the closing quote.
 
 .TP
 \fB\-\-c\fR

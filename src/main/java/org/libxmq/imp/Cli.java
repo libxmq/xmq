@@ -619,7 +619,7 @@ final class Cli
             }
             throw fail("No such tokenize " + optionString(name, value));
         }
-        if (c.name.equals("quote-c") && name.equals("add-nl") && value == null) { c.add_nl = true; return; }
+        if ((c.name.equals("quote-c") || c.name.equals("quote-json")) && name.equals("add-nl") && value == null) { c.add_nl = true; return; }
         if (c.name.equals("replace-entity") && (name.equals("with-file") || name.equals("with-text-file")))
         {
             // The file is the second argument, or in the older form the value: NAME --with-file=FILE
@@ -984,7 +984,7 @@ final class Cli
             case "add" -> add(doc, c.args.get(0));
             case "replace-entity" -> replaceEntity(doc, c);
             case "expand-entities" -> expandEntities(doc, content, source);
-            case "quote-c", "unquote-c" -> doc = quote(doc, c);
+            case "quote-c", "unquote-c", "quote-json", "unquote-json" -> doc = quote(doc, c);
             case "transform" -> doc = transform(doc, c, source);
             case "validate" -> { if (!validate(doc, c)) throw new Exit(1); }
             case "sign" -> sign(doc, c);
@@ -1965,56 +1965,38 @@ final class Cli
         else doc.replaceEntity(entity, tree);
     }
 
-    // quote-c / unquote-c: replace the document with its text content quoted or unquoted.
+    // quote-c, unquote-c, quote-json and unquote-json: replace the document with its text content quoted or unquoted.
     XmlDocument quote(XmlDocument doc, Command c)
     {
         StringBuilder text = new StringBuilder();
         for (XmlNode n = doc.firstChild(); n != null; n = n.next()) text.append(n.textContent());
-        String value = c.name.equals("quote-c") ? quoteC(text.toString()) : unquoteC(text.toString());
+        String s = text.toString();
+        String value = switch (c.name)
+        {
+        case "quote-c" -> CQuote.quote(s, true);
+        case "unquote-c" -> unquote(s, CQuote::unescape, "[Not a valid C escaped string]");
+        case "quote-json" -> JsonQuote.quote(s, true);
+        default -> unquote(s, JsonQuote::unescape, "[Not a valid json string]");
+        };
         if (c.add_nl) value += "\n";
         XmlDocument out = new XmlDocument();
         out.appendRaw(new XmlText(value));
         return out;
     }
 
-    // Like xmq_quote_as_c with quotes in text.c.
-    static String quoteC(String s)
-    {
-        return JsonPrinter.quote(s, true);
-    }
-
-    // Like xmq_unquote_as_c removing the quotes in text.c.
-    static String unquoteC(String s)
+    // Decode the quoted string that comes first, after whitespace (unquote_with in text.c).
+    static String unquote(String s, java.util.function.UnaryOperator<String> unescape, String invalid)
     {
         int i = 0;
-        while (i < s.length() && (s.charAt(i) == ' ' || s.charAt(i) == '\t' || s.charAt(i) == '\n' || s.charAt(i) == '\r')) i++;
-        if (i >= s.length() || s.charAt(i) != '"') return "[Not a valid C escaped string]";
-        i++;
-        StringBuilder b = new StringBuilder();
-        for (; i < s.length() && s.charAt(i) != '"'; i++)
+        while (i < s.length() && Main.is_xml_whitespace(s.charAt(i))) i++;
+        String r = null;
+        if (i < s.length() && s.charAt(i) == '"')
         {
-            char c = s.charAt(i);
-            if (c != '\\')
-            {
-                b.append(c);
-                continue;
-            }
-            if (++i >= s.length()) break;
-            switch (s.charAt(i))
-            {
-            case '"' -> b.append('"');
-            case 'n' -> b.append('\n');
-            case 'a' -> b.append((char)7);
-            case 'b' -> b.append('\b');
-            case 't' -> b.append('\t');
-            case 'v' -> b.append((char)11);
-            case 'f' -> b.append('\f');
-            case 'r' -> b.append('\r');
-            default -> { }
-            }
+            int from = ++i;
+            while (i < s.length() && s.charAt(i) != '"') i += s.charAt(i) == '\\' ? 2 : 1;
+            if (i < s.length()) r = unescape.apply(s.substring(from, i));
         }
-        if (i >= s.length()) return "[Not a valid C escaped string]";
-        return b.toString();
+        return r != null ? r : invalid;
     }
 
     void tokenize(String content, String source, Command c) throws Exit

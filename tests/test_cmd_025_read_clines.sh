@@ -60,6 +60,34 @@ check "escapes" "a='x\\\"y'" <<'END'
 /a="x\\\"y"
 END
 
+check "octal and utf8 bytes" "a=å1" <<'END'
+/a="\303\245\061"
+END
+
+# A control character is octal in clines, since \x in C would take the c and d too.
+printf '{"a":"x\\u001bcd\\u0007"}' > $OUTPUT/control.json
+GOT=$($PROG $OUTPUT/control.json :to-clines; $PROG $OUTPUT/control.json :to-clines > $F; $PROG :parse --clines $F :to-clines)
+if [ "$GOT" != "$(printf '%s\n%s' '/_/a="x\033cd\a"' '/_/a="x\033cd\a"')" ]
+then
+    echo "ERROR: test cmd 025 read clines control characters: $GOT"
+    FAILED=1
+fi
+
+# Quote and unquote gives the text back.
+printf 'say "hi" \\n å 😀\n\tend\\' > $OUTPUT/text.txt
+GOT=$($PROG --text $OUTPUT/text.txt :quote-c :to-text)
+if [ "$GOT" != '"say \"hi\" \\n å 😀\n\tend\\"' ]
+then
+    echo "ERROR: test cmd 025 read clines quote-c: $GOT"
+    FAILED=1
+fi
+printf '%s' "$GOT" > $OUTPUT/quoted.txt
+if [ "$($PROG --text $OUTPUT/quoted.txt :unquote-c :to-text)" != "$(cat $OUTPUT/text.txt)" ]
+then
+    echo "ERROR: test cmd 025 read clines unquote-c"
+    FAILED=1
+fi
+
 check "a line without a value" "xmq: FILE:3: $NOT" <<'END'
 /a/b="1"
 
