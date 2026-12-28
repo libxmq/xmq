@@ -11,6 +11,9 @@
 #
 # Usage: tests/test_cj.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 # JOBS=n sets the number of parallel jobs (default 8).
+#
+# The number of finished cases is shown while it runs, eg 123/4367, and how many of them differ.
+# On a terminal it is a status line, otherwise a line is printed for every tenth of the cases.
 
 . "$(dirname "$0")/common.sh"
 
@@ -56,7 +59,7 @@ with_timeout()
 }
 export -f with_timeout
 export X J OUT
-# one :to-xml|:to-html file [commands...]
+# one :to-xml|:to-html file [commands...], like onex and onev below it prints SAME or DIFF when it is done.
 one()
 {
     to=$1
@@ -76,7 +79,10 @@ one()
         rm "$OUT/$k.c" "$OUT/$k.j"
     else
         echo "DIFF: $f $* $to (diff $OUT/$k.c $OUT/$k.j)" >> "$OUT/differ.txt"
+        echo DIFF
+        return
     fi
+    echo SAME
 }
 export -f one
 
@@ -86,6 +92,7 @@ printf '<!DOCTYPE r [<!ENTITY e "x">]>\n<r a="b">&e;<c>&e;</c></r>\n' > "$OUT/re
 printf '<!DOCTYPE d><!--n--><d>1</d><?p q?>\n' > "$OUT/with_file.xml"
 # Every xml file plain, the files declaring entities also after expand-entities,
 # and every html file to-html and to-xml.
+CASES="$OUT/cases.txt"
 {
     sed 's/^/:to-xml /' "$FILES"
     grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | sed 's/^/:to-xml /;s/$/ :expand-entities/'
@@ -97,11 +104,8 @@ printf '<!DOCTYPE d><!--n--><d>1</d><?p q?>\n' > "$OUT/with_file.xml"
     echo ":to-xml $OUT/replace_entity.xml :replace-entity --with-file e $OUT/with_file.xml"
     echo ":to-xml $OUT/replace_entity.xml :replace-entity e --with-file=$OUT/with_file.xml"
     echo ":to-xml $OUT/replace_entity.xml :replace-entity e --with-text-file=$OUT/with_file.xml"
-} | xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _
-
+} > "$CASES"
 NH=$(( $(wc -l < "$HTML_FILES") ))
-NC=$(( $(grep -c "/tests/libxml2/test/c14n/" "$FILES") ))
-N=$(( 2 * $(wc -l < "$FILES") + $(grep -l "<!ENTITY" $(cat "$FILES") 2>/dev/null | wc -l) + 2 * NH + 2 * NC ))
 
 # transform: every stylesheet name.xsl with an input name.xml of the libxslt test suite
 # and of tests/xml_diff/xslt, run from inside (a copy of) its directory like libxslt's
@@ -143,17 +147,13 @@ onex()
         rm "$r.c" "$r.j"
     else
         echo "DIFF: $d/$b.xsl transform $to (diff $r.c $r.j)" >> "$OUT/differ.txt"
+        echo DIFF
+        return
     fi
+    echo SAME
 }
 export -f onex
-xargs -P "${JOBS:-8}" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
 NX=$(( $(wc -l < "$XSLT_CASES") ))
-N=$((N + NX))
-# The files written by xsl:document.
-if ! diff -r "$OUT/xslt/c" "$OUT/xslt/j" > "$OUT/xslt_files.diff"
-then
-    echo "DIFF: files written by the transforms (see $OUT/xslt_files.diff)" >> "$OUT/differ.txt"
-fi
 
 # validate: every schema prefix_N.xsd of the libxml2 schema suite with its instances
 # prefix_*_M.xml (paired like schemasTest of runtest), run from tests/libxml2 with the
@@ -201,12 +201,48 @@ onev()
         rm "$OUT/v_$k.c" "$OUT/v_$k.j"
     else
         echo "DIFF: $d $i validate $s (diff $OUT/v_$k.c $OUT/v_$k.j)" >> "$OUT/differ.txt"
+        echo DIFF
+        return
     fi
+    echo SAME
 }
 export -f onev
-xargs -P "${JOBS:-8}" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
 NV=$(( $(wc -l < "$VALIDATE_CASES") ))
-N=$((N + NV))
+N=$(( $(wc -l < "$CASES") + NX + NV ))
+
+# Read a SAME or DIFF for each finished case and show how many of the N cases are done.
+progress()
+{
+    local result n=0 differ=0 text
+    while read -r result
+    do
+        n=$((n+1))
+        if [ "$result" = "DIFF" ]; then differ=$((differ+1)); fi
+        text="$n/$N"
+        if [ "$differ" != "0" ]; then text="$text $differ differ"; fi
+        if [ -t 1 ]
+        then
+            printf '\r%s\033[K' "$text"
+        elif [ $((n*10/N)) != $(((n-1)*10/N)) ]
+        then
+            echo "$text"
+        fi
+    done
+    # The result is printed over the status line.
+    if [ -t 1 ]; then printf '\r\033[K'; fi
+}
+
+{
+    xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _ < "$CASES"
+    xargs -P "${JOBS:-8}" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
+    xargs -P "${JOBS:-8}" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
+} | progress
+
+# The files written by xsl:document.
+if ! diff -r "$OUT/xslt/c" "$OUT/xslt/j" > "$OUT/xslt_files.diff"
+then
+    echo "DIFF: files written by the transforms (see $OUT/xslt_files.diff)" >> "$OUT/differ.txt"
+fi
 
 D=$(( $(wc -l < "$OUT/differ.txt") ))
 sort "$OUT/differ.txt" | sed "s#$ROOT/##"
