@@ -1,7 +1,7 @@
-/* v1.0.0 Build the document that xmq gives for json from the parse tree of json.ixml.
+/* v1a Build the document that xmq gives for json from the parse tree of json.ixml.
    by Fredrik Öhrström spdx: MIT
 
-       xmq input.json --ixml=json.ixml :transform json.xslq
+       xmq :ixml:data/json input.json
 
    See parse_json in src/main/c/parts/json.c. The empty texts, the characters written
    as \uXXXX, the attributes and the comments are markers that xmq replaces after the

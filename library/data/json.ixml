@@ -1,6 +1,6 @@
-{ v2.0.0 A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.
-  Use it together with json.xslq to get the same document as xmq gives for json:
-      xmq input.json --ixml=json.ixml :transform json.xslq
+{ v1a A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.
+  With json.xslq, that ixml:data/json uses too, it gives the same document as xmq gives for json:
+      xmq :ixml:data/json input.json
   The simple escapes in strings are decoded here, \u00e5 becomes the element u with
   the hex digits (also \b and \f, that are not allowed in xml), decoded by json.xslq.
   by Fredrik Öhrström spdx: MIT }
