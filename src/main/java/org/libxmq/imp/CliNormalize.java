@@ -484,13 +484,13 @@ final class CliNormalize
                 if (d.outputNone()) do_print = false;
                 if (categoryIs(d, "output"))
                 {
-                    if (output >= 0) throw new Bad("xmq: you can only use one print/save/pager/browse/noout command.");
+                    if (output >= 0) throw new Bad("xmq: you can only use one print/save/pa/br/noout command.");
                     output = i;
                 }
             }
             if (to < 0 && do_print)
             {
-                String name = output >= 0 && cmds.get(output).name.equals("browse") ? "render-html" : "to-xmq";
+                String name = output >= 0 && cmds.get(output).name.equals("br") ? "render-html" : "to-xmq";
                 cmds.add(output >= 0 ? output : cmds.size(), new Cmd(name, findCommand(name)));
                 if (output >= 0) output++;
             }

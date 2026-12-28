@@ -513,15 +513,15 @@ commands {
         argument(name=file type=file)
         example(help='Save the json to a file.') = 'xmq books.xmq :to-json :save-to books.json'
     }
-    command(name=page alias=pa category=output help='Show the output in a pager.') {
+    command(name=pa category=output help='Show the output in a pager.') {
         text = '''Render the document for the terminal and show it in the built-in pager. The output
                   must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow
                   keys and enter move a line, < and > jump to the start and the end.'''
-        example(help='Show the pom in the pager.' test=no) = 'xmq pom.xml :page'
+        example(help='Show the pom in the pager.' test=no) = 'xmq pom.xml :pa'
     }
-    command(name=browse alias=br category=output help='Show the output in a browser.') {
+    command(name=br category=output help='Show the output in a browser.') {
         text = '''Render the document as html and open it in the default web browser.'''
-        example(help='Show the pom in the browser.' test=no) = 'xmq pom.xml :browse'
+        example(help='Show the pom in the browser.' test=no) = 'xmq pom.xml :br'
     }
     command(name=no-output category=output output=none help='Print nothing.') {
         text = '''Do not print any output, can be used after for example :validate.'''

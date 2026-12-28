@@ -769,3 +769,7 @@ The printer keeps the last newlines of a comment, and puts whitespace with tabs 
 
 A parameter entity in an entity value is an error, with the messages of libxml2 2.16. Surrogate pairs work in yaml,
 FULLY-NORMALIZED and xml:id in select3, and Java has `attributes()`, `XMQ.newText()` and `copy()` for template slots.
+
+## 2026-12-28: the commands :page and :browse are gone
+
+Only the short names :pa and :br are left, in xmq, xmqj, the completion, the help and the man page.

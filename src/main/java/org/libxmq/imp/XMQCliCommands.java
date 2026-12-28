@@ -380,21 +380,21 @@ final class XMQCliCommands
             new Example[] {
                 new Example("Save the json to a file.", "xmq books.xmq :to-json :save-to books.json", true),
             }),
-        new Command("page", "pa", "output", false, false, false, "Show the output in a pager.",
+        new Command("pa", null, "output", false, false, false, "Show the output in a pager.",
             "Render the document for the terminal and show it in the built-in pager. The output\nmust be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\nkeys and enter move a line, < and > jump to the start and the end.",
             new Argument[] { },
             new Option[] {
             },
             new Example[] {
-                new Example("Show the pom in the pager.", "xmq pom.xml :page", false),
+                new Example("Show the pom in the pager.", "xmq pom.xml :pa", false),
             }),
-        new Command("browse", "br", "output", false, false, false, "Show the output in a browser.",
+        new Command("br", null, "output", false, false, false, "Show the output in a browser.",
             "Render the document as html and open it in the default web browser.",
             new Argument[] { },
             new Option[] {
             },
             new Example[] {
-                new Example("Show the pom in the browser.", "xmq pom.xml :browse", false),
+                new Example("Show the pom in the browser.", "xmq pom.xml :br", false),
             }),
         new Command("no-output", null, "output", false, false, true, "Print nothing.",
             "Do not print any output, can be used after for example :validate.",
@@ -1186,15 +1186,15 @@ final class XMQCliCommands
         + "        argument(name=file type=file)\n"
         + "        example(help='Save the json to a file.') = 'xmq books.xmq :to-json :save-to books.json'\n"
         + "    }\n"
-        + "    command(name=page alias=pa category=output help='Show the output in a pager.') {\n"
+        + "    command(name=pa category=output help='Show the output in a pager.') {\n"
         + "        text = '''Render the document for the terminal and show it in the built-in pager. The output\n"
         + "                  must be a terminal. Keys: q or esc quits, space/pagedown and pageup page, the arrow\n"
         + "                  keys and enter move a line, < and > jump to the start and the end.'''\n"
-        + "        example(help='Show the pom in the pager.' test=no) = 'xmq pom.xml :page'\n"
+        + "        example(help='Show the pom in the pager.' test=no) = 'xmq pom.xml :pa'\n"
         + "    }\n"
-        + "    command(name=browse alias=br category=output help='Show the output in a browser.') {\n"
+        + "    command(name=br category=output help='Show the output in a browser.') {\n"
         + "        text = '''Render the document as html and open it in the default web browser.'''\n"
-        + "        example(help='Show the pom in the browser.' test=no) = 'xmq pom.xml :browse'\n"
+        + "        example(help='Show the pom in the browser.' test=no) = 'xmq pom.xml :br'\n"
         + "    }\n"
         + "    command(name=no-output category=output output=none help='Print nothing.') {\n"
         + "        text = '''Do not print any output, can be used after for example :validate.'''\n"

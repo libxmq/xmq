@@ -92,11 +92,11 @@ html(lang = en)
                                 ' (note that the xml is manually pretty printed). To convert the XML to XMQ and pretty print with colors:'
                             }
                             p(class = cmd) { span(class = code) = 'xmq shiporder.xml' }
-                            p = 'Use the page command if the source file is large. Press q or esc to exit the pager. You can shorten the command to just pa.'
-                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml page' }
-                            p = 'Use the browse command to start your default browser to view the content. You can shorten the command to just br.
+                            p = 'Use the command :pa if the source file is large. Press q or esc to exit the pager.'
+                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml :pa' }
+                            p = 'Use the command :br to start your default browser to view the content.
                                  Set the environment variable XMQ_THEME=darkbg or XMQ_THEME=lightbg to match your background color or XMQ_THEME=mono for no color.'
-                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml browse' }
+                            p(class = cmd) { span(class = code) = 'xmq shiporder.xml :br' }
                             p = 'Use shell redirection to store the XMQ output in a file. (The to-xmq command is the default command and can be left out here.)'
                             p(class = cmd) { span(class = code) = 'xmq shiporder.xml :to-xmq > test.xmq' }
                             p = 'To convert the XMQ to XML:'
@@ -398,7 +398,7 @@ html(lang = en)
                         div(class = body)
                         {
                             p = 'The xmq tool is useful to decode large html pages. Let us assume that you downloaded a large html page: index.html'
-                            p(class = cmd) { span(class = code) = 'xmq index.html :delete /html/head :delete //style :delete //script :page' }
+                            p(class = cmd) { span(class = code) = 'xmq index.html :delete /html/head :delete //style :delete //script :pa' }
                             p = 'This command will delete the head node and all style and script nodes, before using the pager to show you the htmq.
                                  The argument to delete is an xpath expression.'
                             p {

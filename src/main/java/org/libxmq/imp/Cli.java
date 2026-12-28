@@ -150,7 +150,7 @@ final class Cli
 
     static final String[] NOT_IMPLEMENTED = {
         "for-each", "statistics",
-        "substitute-entity", "substitute-char-entities", "page", "pa", "browse", "br", "heu",
+        "substitute-entity", "substitute-char-entities", "pa", "br", "heu",
         "load", "xsl", "replace", "check-library", "refresh-library", "list-library", "describe-library",
         "select3", "delete3", "replace3", "for-each3",
     };

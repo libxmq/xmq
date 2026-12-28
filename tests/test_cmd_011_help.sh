@@ -41,12 +41,13 @@ Examples:
   Delete the junit dependency.
     xmq pom.xml :delete '\''//dependency[artifactId="junit"]'\'' :to-xml' :help delete
 
-check "an alias" 0 'Usage: xmq <input> :browse
-       xmq <input> :br
+check "a short command" 0 'Usage: xmq <input> :br
 Render the document as html and open it in the default web browser.
 Examples:
   Show the pom in the browser.
-    xmq pom.xml :browse' :help br
+    xmq pom.xml :br' :help br
+
+check "a dropped command" 1 'xmq: Unknown command browse' :help browse
 
 check "unknown command" 1 'xmq: Unknown command bogus' :help bogus
 

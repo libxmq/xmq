@@ -40,8 +40,7 @@ check()
 check "a command" 0 ':to-xmq
 :to-xml' :complete --line='xmq a.xml :to-x'
 
-check "an alias" 0 ':browse
-:br' :complete --line='xmq a.xml :b'
+check "a short command" 0 ':br' :complete --line='xmq a.xml :b'
 
 check "a command with a resource" 0 ':xsl:' :complete --line='xmq a.xml :xs'
 

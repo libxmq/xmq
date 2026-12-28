@@ -740,7 +740,6 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "add")) return XMQ_CLI_CMD_ADD;
     if (!strcmp(s, "add-root")) return XMQ_CLI_CMD_ADD_ROOT;
     if (!strcmp(s, "br")) return XMQ_CLI_CMD_BROWSER;
-    if (!strcmp(s, "browse")) return XMQ_CLI_CMD_BROWSER;
     if (!strcmp(s, "delete")) return XMQ_CLI_CMD_DELETE;
     if (!strcmp(s, "delete3")) return XMQ_CLI_CMD_DELETE3;
     if (!strcmp(s, "delete-entity")) return XMQ_CLI_CMD_DELETE_ENTITY;
@@ -758,7 +757,6 @@ XMQCliCmd cmd_from(const char *s)
     if (!strcmp(s, "complete")) return XMQ_CLI_CMD_COMPLETE;
     if (!strcmp(s, "no-output")) return XMQ_CLI_CMD_NO_OUTPUT;
     if (!strcmp(s, "pa")) return XMQ_CLI_CMD_PAGER;
-    if (!strcmp(s, "page")) return XMQ_CLI_CMD_PAGER;
     if (!strcmp(s, "print")) return XMQ_CLI_CMD_PRINT;
     if (!strcmp(s, "render-html")) return XMQ_CLI_CMD_RENDER_HTML;
     if (!strcmp(s, "render-terminal")) return XMQ_CLI_CMD_RENDER_TERMINAL;
@@ -2946,8 +2944,8 @@ bool cmd_help(XMQCliCommand *cmd)
     cli_print_command_list();
     printf("\n"
            "EXAMPLES\n"
-           "  xmq pom.xml :page\n"
-           "  xmq index.html :delete //script :delete //style :browse\n"
+           "  xmq pom.xml :pa\n"
+           "  xmq index.html :delete //script :delete //style :br\n"
            "  xmq template.htmq :replace-entity DATE 2024-02-08 :to-html > index.html\n"
            "  xmq data.json :select /_/work :transform format.xslq :to-xml > data.xml\n"
            "  xmq data.html :select \"//tr[@class='print_list_table_content']\" \\\n"
@@ -2955,7 +2953,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "                :add-root Course \\\n"
            "                :transform cols.xslq title=Welcome :to-text\n"
            "  xmq work.xml :validate --silent work.xsd :no-output\n"
-           "  xmq :ixml:data/csv data.csv :xsl:data/table-to-web :browse\n"
+           "  xmq :ixml:data/csv data.csv :xsl:data/table-to-web :br\n"
         );
 
     exit(0);
@@ -6777,7 +6775,7 @@ void page(const char *start, const char *stop)
 
     if (!isatty(1))
     {
-        fprintf(stderr, "xmq: The page command can only be used with a terminal as output.\n");
+        fprintf(stderr, "xmq: The command pa can only be used with a terminal as output.\n");
         exit(1);
     }
 #ifndef PLATFORM_WINAPI
@@ -8506,7 +8504,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
             {
                 if (output >= 0)
                 {
-                    fprintf(stderr, "xmq: you can only use one print/save/pager/browse/noout command.\n");
+                    fprintf(stderr, "xmq: you can only use one print/save/pa/br/noout command.\n");
                     goto fail;
                 }
                 output = (long)i;
@@ -8514,7 +8512,7 @@ static bool cli_build_plan(XMQDoc *doq, CliPlan *plan)
         }
         if (to < 0 && do_print)
         {
-            const char *name = (output >= 0 && !strcmp(plan->cmds[output].name, "browse")) ? "render-html" : "to-xmq";
+            const char *name = (output >= 0 && !strcmp(plan->cmds[output].name, "br")) ? "render-html" : "to-xmq";
             size_t at = output >= 0 ? (size_t)output : plan->num_cmds;
             cli_add_cmd(plan, at, name, cli_command_def(name));
             if (output >= 0) output++;

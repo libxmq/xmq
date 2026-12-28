@@ -551,8 +551,8 @@ COMMANDS
   lsp        (xmqj lsp) Run the language server.
 
 EXAMPLES
-  xmq pom.xml :page
-  xmq index.html :delete //script :delete //style :browse
+  xmq pom.xml :pa
+  xmq index.html :delete //script :delete //style :br
   xmq template.htmq :replace-entity DATE 2024-02-08 :to-html > index.html
   xmq data.json :select /_/work :transform format.xslq :to-xml > data.xml
   xmq data.html :select "//tr[@class='print_list_table_content']" \

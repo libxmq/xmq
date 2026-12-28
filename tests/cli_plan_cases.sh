@@ -8,10 +8,9 @@ plan $'xmq {\n    command(name = parse)\n    {\n        arg = -\n    }\n    comm
 plan $'xmq {\n    command(name = parse)\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0'
 plan $'xmq {\n    option(name = no-input)\n    command(name = parse)\n    command(name = add)\n    {\n        arg = x=1\n    }\n    command(name = to-xmq)\n    command(name = print)\n}\nrc=0' -z :add x=1
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-json)\n    {\n        option(name = pretty)\n    }\n    command(name = save-to)\n    {\n        arg = out.json\n    }\n}\nrc=0' data.xml :to-json -p :save-to out.json
-plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = render-html)\n    command(name = browse)\n}\nrc=0' data.xml :browse
-plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = render-html)\n    command(name = browse)\n}\nrc=0' data.xml :br
-plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-html)\n    command(name = browse)\n}\nrc=0' data.xml :to-html :br
-plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-xmq)\n    command(name = page)\n}\nrc=0' data.xml :pa
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = render-html)\n    command(name = br)\n}\nrc=0' data.xml :br
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-html)\n    command(name = br)\n}\nrc=0' data.xml :to-html :br
+plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = to-xmq)\n    command(name = pa)\n}\nrc=0' data.xml :pa
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = for-each)\n    {\n        arg = \'//a\'\n        option(name  = shell\n               value = \'echo ${.}\')\n    }\n}\nrc=0' data.xml :for-each //a --shell=echo\ \$\{.\}
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = for-each)\n    {\n        arg = \'//a\'\n        option(name  = shell\n               value = x)\n    }\n    command(name = to-xml)\n    command(name = print)\n}\nrc=0' data.xml :for-each //a --shell=x :to-xml
 plan $'xmq {\n    command(name = parse)\n    {\n        arg = data.xml\n    }\n    command(name = no-output)\n}\nrc=0' data.xml :no-output
@@ -55,7 +54,7 @@ plan $'xmq: too many arguments for :select: to-xml, a command starts with a colo
 plan $'xmq: :xsl needs a resource, eg :xsl:NAME\nrc=1' data.xml :xsl
 plan $'xmq: :select takes no resource, got :select:x\nrc=1' data.xml :select:x //a
 plan $'xmq: you can only use one to/render/tokenize command.\nrc=1' data.xml :to-json :to-xml
-plan $'xmq: you can only use one print/save/pager/browse/noout command.\nrc=1' data.xml :print :print
+plan $'xmq: you can only use one print/save/pa/br/noout command.\nrc=1' data.xml :print :print
 plan $'xmq: :help reads no input\nrc=1' data.xml :help
 plan $'xmq: :help must be the first command\nrc=1' :to-xml :help
 plan $'xmq: :help must be the first command\nrc=1' :help :help
