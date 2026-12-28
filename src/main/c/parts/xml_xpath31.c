@@ -4019,7 +4019,7 @@ static bool xp3_collation_match(Xp3Ctx *c, const Xp3Collation *coll, const char 
         coll = &codepoint;
     }
     bool found = xp3_collation_find(coll, s, strlen(s), t, strlen(t), match, start, end);
-    if (!found && *start == SIZE_MAX && coll->kind == XP3_COLLATION_KIND_UCA) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
+    if (!found && coll->kind == XP3_COLLATION_KIND_UCA && *start == SIZE_MAX) xp3_raise(c, "FOCH0002", "out of memory in the collation%s", "");
     return found;
 }
 
