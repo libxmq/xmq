@@ -726,6 +726,11 @@ after an element. Before they gave xml that is not well-formed (D161).
 `--with-file` inserts every top level node but the doctype, and only their text inside an attribute. xmqj also takes the
 older form `NAME --with-file=FILE`. `:parse --unwrap` ignores the ixml: attributes of a recovered parse.
 
+## 2026-12-28: clines can be read
+
+`:parse --clines` reads the lines of `:to-clines`, in C and Java. A line belongs to the elements of the line before it as
+long as that is possible. Entity references and namespace declarations are not in clines, so they are lost.
+
 ## 2026-12-28: a nesting limit in the generated Java parsers, and a stable verdict
 
 They stop with "the input nests too deeply" after 20000 rules, like the C parsers. `:analyze` always reports the same

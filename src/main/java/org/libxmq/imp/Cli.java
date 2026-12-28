@@ -367,7 +367,7 @@ final class Cli
             grammar(value);
         }
         case "json" -> in_format = "json";
-        case "clines" -> in_format = "text"; // Like C, clines input is loaded as text.
+        case "clines" -> in_format = "clines";
         case "yaml" -> in_format = "yaml";
         case "root", "ixml-engine", "list-library", "xml-of-ixml" ->
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");

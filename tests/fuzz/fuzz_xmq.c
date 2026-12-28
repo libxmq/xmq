@@ -14,6 +14,7 @@
 // result is serialized. Modules and documents are not read: the loader has none. A stylesheet
 // can loop for ever (a tail call, xsl:iterate) or make a huge result, so a timeout or an out of
 // memory of the fuzzer is not always a bug of the engine.
+// \011 parses the rest as clines.
 // Built with -DFUZZ_CONTENT_TYPE=n the type is fixed and the whole input is parsed.
 // A successful parse is printed back as xmq, xml and json.
 //
@@ -46,6 +47,7 @@ static const XMQContentType types[] = {
     XMQ_CONTENT_IXML, // Grammar NUL content.
     XMQ_CONTENT_XML,  // XPath 3.1 expression NUL xml document.
     XMQ_CONTENT_XML,  // XSLT 3.0 stylesheet NUL xml document.
+    XMQ_CONTENT_CLINES,
 };
 
 // The document of an expression without one: elements, attributes, text, a namespace, a

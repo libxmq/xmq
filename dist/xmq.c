@@ -10629,7 +10629,7 @@ bool xmq_parse_file_with_ixml(XMQDoc *doc, const char *file_name, XMQDoc *ixml_g
 bool xmq_parse_buffer_html(XMQDoc *doq, const char *start, const char *stop, int flags);
 bool xmq_parse_buffer_xml(XMQDoc *doq, const char *start, const char *stop, int flags);
 bool xmq_parse_buffer_text(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root);
-bool xmq_parse_buffer_clines(XMQDoc *doq, const char *start, const char *stop);
+bool xmq_parse_buffer_clines(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root);
 void xmq_print_html(XMQDoc *doq, XMQOutputSettings *output_settings);
 void xmq_print_xml(XMQDoc *doq, XMQOutputSettings *output_settings);
 void xmq_print_xmq(XMQDoc *doq, XMQOutputSettings *output_settings);
@@ -16477,12 +16477,285 @@ bool xmq_prepare_node(const char *start, const char *stop)
     return false;
 }
 
-bool xmq_parse_buffer_clines(XMQDoc *doq, const char *start, const char *stop)
-{
-    XMQNode *text = xml_node_new_text_len(doq->dom_, start, stop-start);
-    xml_node_append_child(xml_dom_document(doq->dom_), text);
+/* Reading clines, the inverse of xmq_print_clines. The format does not say where an element
+   ends, eg /a/b="1" /a/b="2" can be two elements b or one with two texts. A line belongs to the
+   elements of the line before it as long as that is possible, otherwise a new element starts:
+   an attribute after the content or repeating a name, a text directly after a text, and
+   anything after ="" (an empty element). */
 
+/** An element on the path of the last line. */
+typedef struct
+{
+    XMQNode *node;
+    const char *name; // Points into the clines, eg q:alfa.
+    size_t len;
+    bool closed; // Written as an empty element, nothing more can be added to it.
+} ClinesElement;
+
+typedef struct
+{
+    XMQDoc *doq;
+    XMQNode *top; // The document, or the implicit root.
+    ClinesElement *open; // The path of the last line.
+    size_t num_open;
+    size_t max_open;
+} ClinesState;
+
+/** Is this a name between two slashes of a path. */
+static bool is_clines_name(const char *start, const char *stop)
+{
+    if (start == stop) return false;
+    for (const char *i = start; i < stop; ++i)
+    {
+        unsigned char c = (unsigned char)*i;
+        if (c <= ' ' || c == '"' || c == '\'' || c == '=' || c == '@') return false;
+    }
     return true;
+}
+
+/** The namespace of a name with a prefix (*name is moved after the colon), or NULL. Clines have
+    no declarations, so like in xmq an undeclared prefix gets a namespace without an uri. */
+static XmlNs *clines_ns(XMQNode *element, char **name)
+{
+    char *colon = strchr(*name, ':');
+    if (!colon || colon == *name || !colon[1]) return NULL;
+    *colon = 0;
+    XmlNs *ns = xml_ns_lookup_prefix(element, *name);
+    if (!ns) ns = xml_ns_declare(element, *name, NULL);
+    *name = colon+1;
+    return ns;
+}
+
+/** Create an element below the last one on the path. */
+static bool clines_open(ClinesState *cs, const char *start, const char *stop)
+{
+    if (cs->num_open == cs->max_open)
+    {
+        size_t max = cs->max_open ? 2*cs->max_open : 32;
+        ClinesElement *open = (ClinesElement*)realloc(cs->open, max*sizeof(ClinesElement));
+        if (!open) return false;
+        cs->open = open;
+        cs->max_open = max;
+    }
+    XMQNode *parent = cs->num_open > 0 ? cs->open[cs->num_open-1].node : cs->top;
+    char *full = strndup(start, stop-start);
+    if (!full) return false;
+    const char *local = strchr(full, ':');
+    bool prefixed = local && local != full && local[1];
+    XMQNode *node = xml_node_new_element(cs->doq->dom_, prefixed ? local+1 : full, NULL);
+    xml_node_append_child(parent, node);
+    char *name = full;
+    XmlNs *ns = clines_ns(node, &name);
+    if (ns) xml_node_set_ns(node, ns);
+    free(full);
+
+    ClinesElement *e = &cs->open[cs->num_open++];
+    e->node = node;
+    e->name = start;
+    e->len = stop-start;
+    e->closed = false;
+    return true;
+}
+
+/** Decode the C escapes of xmq_quote_as_c between start and stop. Returns NULL if they are wrong. */
+static char *clines_unquote(const char *start, const char *stop)
+{
+    char *buf = (char*)malloc(stop-start+1);
+    char *o = buf;
+    for (const char *i = start; i < stop; ++i)
+    {
+        char c = *i;
+        if (c == '"') goto bad;
+        if (c == '\\')
+        {
+            if (++i == stop) goto bad;
+            switch (*i)
+            {
+            case '\\': c = '\\'; break;
+            case '"': c = '"'; break;
+            case 'a': c = 7; break;
+            case 'b': c = 8; break;
+            case 't': c = 9; break;
+            case 'n': c = 10; break;
+            case 'v': c = 11; break;
+            case 'f': c = 12; break;
+            case 'r': c = 13; break;
+            case 'x':
+                // Only the control characters are written like this, eg \x1b.
+                if (stop - i < 3 || !is_hex(i[1]) || !is_hex(i[2])) goto bad;
+                c = (char)(hex_value(i[1])*16 + hex_value(i[2]));
+                if (c <= 0) goto bad;
+                i += 2;
+                break;
+            default: goto bad;
+            }
+        }
+        *o++ = c;
+    }
+    *o = 0;
+    return buf;
+bad:
+    free(buf);
+    return NULL;
+}
+
+/** Add the line /path="text" or /path/@name="text" to the document. */
+static XMQStatus clines_add_line(ClinesState *cs, const char *start, const char *stop, const char *implicit_root)
+{
+    const char *eq = start;
+    while (eq < stop && *eq != '=') eq++;
+    if (stop - eq < 3 || eq[1] != '"' || stop[-1] != '"') return XMQ_ERROR_PARSING_CLINES;
+
+    // Check the path before the document is changed.
+    size_t depth = 0;
+    const char *attr = NULL;
+    for (const char *i = start; i < eq; )
+    {
+        if (*i != '/' || attr) return XMQ_ERROR_PARSING_CLINES;
+        const char *name = ++i;
+        while (i < eq && *i != '/') i++;
+        if (name < i && *name == '@') attr = ++name;
+        else depth++;
+        if (!is_clines_name(name, i)) return XMQ_ERROR_PARSING_CLINES;
+    }
+    if (attr && depth == 0) return XMQ_ERROR_PARSING_CLINES;
+    if (depth > XMQ_MAX_NESTING_DEPTH) return XMQ_ERROR_TOO_DEEP;
+
+    char *value = clines_unquote(eq+2, stop-1);
+    if (!value) return XMQ_ERROR_PARSING_CLINES;
+    bool empty = value[0] == 0;
+
+    if (depth == 0)
+    {
+        // The line ="text" is a text next to the root element.
+        cs->num_open = 0;
+        xml_node_append_child(cs->top, xml_node_new_text(cs->doq->dom_, value));
+        free(value);
+        return XMQ_OK;
+    }
+
+    if (implicit_root && implicit_root[0] && cs->top == xml_dom_document(cs->doq->dom_) &&
+        !xml_dom_root_element(cs->doq->dom_))
+    {
+        // Like for xmq, the implicit root is added unless the first element is the root.
+        const char *s = start+1;
+        const char *e = s;
+        while (e < eq && *e != '/') e++;
+        if (strlen(implicit_root) != (size_t)(e-s) || strncmp(implicit_root, s, e-s))
+        {
+            XMQNode *root = xml_node_new_element(cs->doq->dom_, implicit_root, NULL);
+            xml_node_append_child(cs->top, root);
+            cs->top = root;
+        }
+    }
+
+    // How many elements of the path are those of the last line.
+    size_t common = 0;
+    const char *i = start;
+    const char *path_stop = attr ? attr-2 : eq;
+    while (i < path_stop && common < cs->num_open)
+    {
+        const char *name = i+1;
+        const char *end = name;
+        while (end < path_stop && *end != '/') end++;
+        ClinesElement *e = &cs->open[common];
+        if (e->closed || e->len != (size_t)(end-name) || memcmp(e->name, name, e->len)) break;
+        common++;
+        i = end;
+    }
+
+    if (common == depth)
+    {
+        XMQNode *node = cs->open[common-1].node;
+        XMQNode *last = xml_node_last_child(node);
+        bool can_add = !last;
+        if (attr && can_add)
+        {
+            // An element cannot have the same attribute twice.
+            for (XMQAttr *a = xml_first_attribute(node); a && can_add; a = xml_next_attribute(a))
+            {
+                const char *key;
+                const char *prefix;
+                size_t total;
+                attr_strlen_name_prefix(a, &key, &prefix, &total);
+                size_t plen = prefix ? strlen(prefix)+1 : 0;
+                if (plen+strlen(key) == (size_t)(eq-attr) &&
+                    (!prefix || (!strncmp(attr, prefix, plen-1) && attr[plen-1] == ':')) &&
+                    !strncmp(attr+plen, key, strlen(key))) can_add = false;
+            }
+        }
+        else if (!attr && !empty)
+        {
+            can_add = !last || !is_content_node(last);
+        }
+        if (!can_add) common--;
+    }
+
+    cs->num_open = common;
+    if (common < depth)
+    {
+        // Find the first step that is not open.
+        const char *s = start;
+        for (size_t n = 0; n < common; ++n)
+        {
+            s++;
+            while (*s != '/') s++;
+        }
+        while (s < path_stop)
+        {
+            const char *name = s+1;
+            s = name;
+            while (s < path_stop && *s != '/') s++;
+            if (!clines_open(cs, name, s)) { free(value); return XMQ_ERROR_OOM; }
+        }
+    }
+
+    ClinesElement *e = &cs->open[cs->num_open-1];
+    if (attr)
+    {
+        char *full = strndup(attr, eq-attr);
+        char *name = full;
+        XmlNs *ns = clines_ns(e->node, &name);
+        xml_node_append_attr(e->node, name, ns, empty ? NULL : value);
+        free(full);
+    }
+    else if (empty) e->closed = true;
+    else xml_node_append_child(e->node, xml_node_new_text(cs->doq->dom_, value));
+    free(value);
+    return XMQ_OK;
+}
+
+bool xmq_parse_buffer_clines(XMQDoc *doq, const char *start, const char *stop, const char *implicit_root)
+{
+    ClinesState cs;
+    memset(&cs, 0, sizeof(cs));
+    cs.doq = doq;
+    cs.top = xml_dom_document(doq->dom_);
+
+    size_t bad_len = 0;
+    const char *bad = find_invalid_utf8(start, stop, &bad_len);
+
+    XMQStatus status = XMQ_OK;
+    int line = 0;
+    for (const char *i = start; i < stop && status == XMQ_OK; )
+    {
+        line++;
+        const char *eol = (const char*)memchr(i, '\n', stop-i);
+        if (!eol) eol = stop;
+        const char *end = eol;
+        if (end > i && end[-1] == '\r') end--;
+        if (bad && bad < eol) status = XMQ_ERROR_INVALID_UTF8;
+        else if (end > i) status = clines_add_line(&cs, i, end, implicit_root);
+        i = eol < stop ? eol+1 : stop;
+    }
+    free(cs.open);
+    doq->root_ = xml_dom_root_element(doq->dom_);
+    if (status == XMQ_OK) return true;
+
+    doq->errno_ = status;
+    free((void*)doq->error_);
+    doq->error_ = build_error_message("xmq: %s:%d: %s\n", doq->source_name_ ? doq->source_name_ : "clines", line, xmqParseErrorToString(status));
+    return false;
 }
 
 bool xmq_parse_buffer_with_type(XMQDoc *doq,
@@ -16510,7 +16783,7 @@ bool xmq_parse_buffer_with_type(XMQDoc *doq,
     }
     else
     {
-        if (ct != detected_ct && ct != XMQ_CONTENT_TEXT && ct != XMQ_CONTENT_IXML && ct != XMQ_CONTENT_YAML)
+        if (ct != detected_ct && ct != XMQ_CONTENT_TEXT && ct != XMQ_CONTENT_IXML && ct != XMQ_CONTENT_YAML && ct != XMQ_CONTENT_CLINES)
         {
             if (detected_ct == XMQ_CONTENT_XML && ct == XMQ_CONTENT_HTML)
             {
@@ -16558,7 +16831,7 @@ bool xmq_parse_buffer_with_type(XMQDoc *doq,
 #endif
     case XMQ_CONTENT_IXML: ok = xmq_parse_buffer_ixml(doq, start, stop, flags); break;
     case XMQ_CONTENT_TEXT: ok = xmq_parse_buffer_text(doq, start, stop, implicit_root); break;
-    case XMQ_CONTENT_CLINES: ok = xmq_parse_buffer_clines(doq, start, stop); break;
+    case XMQ_CONTENT_CLINES: ok = xmq_parse_buffer_clines(doq, start, stop, implicit_root); break;
     default: break;
     }
 
@@ -178971,6 +179244,7 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_INVALID_UTF8: return "invalid UTF-8";
     case XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
     case XMQ_ERROR_DUPLICATE_ATTRIBUTE: return "duplicate attribute";
+    case XMQ_ERROR_PARSING_CLINES: return "expected a line like /path/to/element=\"text\" or /path/to/element/@attribute=\"text\"";
     case XMQ_ERROR_UNEXPECTED_DOCTYPE: return "there can only be one doctype and it must be before the first element";
     case XMQ_WARNING_QUOTES_NEEDED: return "perhaps you need more quotes to quote this quote";
     }

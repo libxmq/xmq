@@ -239,6 +239,7 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_INVALID_UTF8: return "invalid UTF-8";
     case XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
     case XMQ_ERROR_DUPLICATE_ATTRIBUTE: return "duplicate attribute";
+    case XMQ_ERROR_PARSING_CLINES: return "expected a line like /path/to/element=\"text\" or /path/to/element/@attribute=\"text\"";
     case XMQ_ERROR_UNEXPECTED_DOCTYPE: return "there can only be one doctype and it must be before the first element";
     case XMQ_WARNING_QUOTES_NEEDED: return "perhaps you need more quotes to quote this quote";
     }

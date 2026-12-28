@@ -307,6 +307,11 @@ public class Main
             return yp.doc();
         }
         if (content.startsWith("\uFEFF")) content = content.substring(1);
+        if ("clines".equals(format))
+        {
+            ParseException bad = raw == null ? null : invalidUtf8(raw, file);
+            return ClinesParser.parse(content, file, bad == null ? 0 : bad.line());
+        }
         // Like C xmqParseBufferWithType: a forced type must be the detected one, except
         // html content that is detected as xml (a fragment of html).
         String detected = detect_content_type(content);

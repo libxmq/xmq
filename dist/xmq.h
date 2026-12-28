@@ -416,6 +416,8 @@ typedef enum
     XMQ_ERROR_DUPLICATE_ATTRIBUTE = 41,
     /** A second doctype, or a doctype after the first element. */
     XMQ_ERROR_UNEXPECTED_DOCTYPE = 42,
+    /** A line of clines is not /path/to/node="value". */
+    XMQ_ERROR_PARSING_CLINES = 43,
     /** The ixml grammar cannot be parsed. */
     XMQ_ERROR_IXML_SYNTAX_ERROR = 50,
     /** The xslt stylesheet cannot be compiled. */

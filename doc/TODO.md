@@ -879,19 +879,6 @@ parts of the design are not started, each needs its own plan:
 - **Completion of values:** `xmq :complete` completes commands and options, not library
   names after `:xsl:` or `ixml:`, nor the values of `--trim=` and `--type=`.
 
-## Reading clines fails with "no warning, no error"
-
-clines can be printed but not read: `xmq_parse_buffer_clines` only appends the input as
-a text node to the document, and the parse then fails with a message that says nothing:
-
-```sh
-printf '/alfa/beta="hoppsan"\n' > c.txt
-xmq :parse --clines c.txt :to-xml   # xmq: c.txt: no warning, no error
-```
-
-Either implement the reading (the inverse of the clines printer) or refuse `--clines` and
-`XMQ_CONTENT_CLINES` as input with a clear message.
-
 ## The expected symbols after a not operator are missing in C
 
 When a not operator stops the parse, the symbols after it are not listed as expected. Java lists them:
