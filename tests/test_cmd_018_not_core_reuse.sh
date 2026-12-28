@@ -49,7 +49,7 @@ then
 fi
 
 check string-parse "2000" \
-      "$($PROG $OUTPUT/string.ixml $OUTPUT/string.txt :to-text 2>&1 | tr -d '\n' | wc -c)"
+      "$($PROG $OUTPUT/string.ixml $OUTPUT/string.txt :to-text 2>&1 | tr -d '\n' | wc -c | tr -d ' ')"
 
 printf '#define VLO_END(v\n#define VLO_END(void ' > $OUTPUT/define.c
 check lookahead-further "c{preproc{directive=#define' 'macro=VLO_END'('name=v}&#10;preproc{directive=#define' 'macro=VLO_END'('primitive=void' '}}" \
