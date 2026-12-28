@@ -466,6 +466,10 @@ public final class IXMLAnalyzer {
         String name;         // element or attribute name
         Element element;     // for '^'
         StringBuilder text;  // for '@'
+        // Where the content of this rule goes. They are copied from the frame below when the
+        // frame is pushed, so the stack, which can be very deep, is never searched for them.
+        Element into;             // The nearest element, of this frame or of a frame below it.
+        StringBuilder into_text;  // The value of the attribute that this frame is or is inside, else null.
         // For a rule rewritten from left recursion: where its content starts.
         Element lr_target;    // The element that receives the content, null if none.
         int lr_children, lr_text_len, lr_attrs;
@@ -475,6 +479,10 @@ public final class IXMLAnalyzer {
     static final int MAX_NESTING_DEPTH = 10000;
     // The number of elements being built, the '^' frames on the stack.
     private int element_depth;
+    // Text to be added last in pending_into, it is collected here because adding a character
+    // at a time to a text node copies the whole text for each character.
+    private final StringBuilder pending = new StringBuilder();
+    private Element pending_into; // Null if there is no pending text.
     // Run the LL(*) parser on the input, the tree is added below into.
     // Returns null if accepted, else an error message. An explicit call stack
     // executes the parser without Java stack limits.
@@ -482,6 +490,8 @@ public final class IXMLAnalyzer {
         int[] cps = input.codePoints().toArray(); int offset = 0;
         Deque<Frame> stack = new ArrayDeque<>();
         element_depth = 0;
+        pending.setLength(0);
+        pending_into = null;
         Term start_term = Term.call(grammar.start);
         String err = enter(stack, start_term, cps, offset, into);
         if (err != null) return err;
@@ -491,7 +501,7 @@ public final class IXMLAnalyzer {
                 stack.pop();
                 if (f.kind == '^') element_depth--;
                 if (f.kind == '@') {
-                    Element target = nearestElement(stack, into);
+                    Element target = f.into;
                     if (target.attribute(f.name) != null) {
                         // It is a dynamic error (D02) if an element gets the same attribute twice.
                         failed_at = offset;
@@ -508,7 +518,7 @@ public final class IXMLAnalyzer {
             } else if (t.chars != null) {
                 int cp = offset == cps.length ? IXMLGrammar.EOF : cps[offset];
                 if (!t.chars.get(cp)) { failed_at = offset; return "Expected " + ranges(t.chars) + ", found " + hex(cp); }
-                if (!t.mark.equals("-")) text(stack, into, new String(Character.toChars(cp)));
+                if (!t.mark.equals("-")) text(f, new String(Character.toChars(cp)));
                 offset++;
             } else if (t.not != null) {
                 if (notMatches(t.not, cps, offset)) {
@@ -516,9 +526,10 @@ public final class IXMLAnalyzer {
                     return "Negative lookahead matched at " + hex(offset == cps.length ? IXMLGrammar.EOF : cps[offset]);
                 }
             } else {
-                text(stack, into, t.insertion);
+                text(f, t.insertion);
             }
         }
+        flushText();
         if (offset != cps.length) { failed_at = offset; return "Expected EOF"; }
         failed_at = offset;
         return null;
@@ -559,8 +570,10 @@ public final class IXMLAnalyzer {
         f.rule = r; f.terms = r.alternatives.get(alt); f.alt = alt;
         String mark = !t.mark.isEmpty() ? t.mark : !r.mark.isEmpty() ? r.mark : "^";
         f.name = !t.alias.isEmpty() ? t.alias : !r.alias.isEmpty() ? r.alias : r.name;
-        boolean in_attribute = false;
-        for (Frame p : stack) if (p.kind == '@') { in_attribute = true; break; }
+        Frame below = stack.peek();
+        f.into = below == null ? into : below.into;
+        f.into_text = below == null ? null : below.into_text;
+        boolean in_attribute = f.into_text != null;
         f.kind = in_attribute ? '-' : mark.charAt(0);
         if (f.kind == '^') {
             if (element_depth >= MAX_NESTING_DEPTH) {
@@ -570,16 +583,19 @@ public final class IXMLAnalyzer {
             }
             element_depth++;
             f.element = new Element(f.name);
-            Element parent = nearestElement(stack, into);
-            parent.addContent(f.element);
+            flushText();
+            f.into.addContent(f.element);
+            f.into = f.element;
         } else if (f.kind == '@') {
             f.text = new StringBuilder();
+            f.into_text = f.text;
         }
         stack.push(f);
         if (r.lr_tail != null && !in_attribute && f.kind != '@') {
             // Remember where the content of this rule starts, for wrapping it
             // in the loop that replaced the left recursion.
-            Element target = nearestElement(stack, into);
+            flushText();
+            Element target = f.into;
             f.lr_target = target;
             f.lr_children = target.numChildren();
             XmlNode last = target.lastChild();
@@ -589,6 +605,7 @@ public final class IXMLAnalyzer {
         if (r.lr_wrap != null && r.lr_wrap.get(alt) != null) {
             for (Frame o : stack) {
                 if (o.rule.name.equals(r.lr_owner)) {
+                    flushText();
                     if (o.lr_target != null) wrap(o, r.lr_wrap.get(alt));
                     break;
                 }
@@ -625,16 +642,19 @@ public final class IXMLAnalyzer {
         }
         target.appendRaw(w);
     }
-    private static Element nearestElement(Deque<Frame> stack, Element into) {
-        for (Frame p : stack) if (p.kind == '^') return p.element;
-        return into;
+    // Add text to the attribute or the element that the frame is inside.
+    private void text(Frame f, String s) {
+        if (f.into_text != null) { f.into_text.append(s); return; }
+        if (pending_into != f.into) flushText();
+        pending_into = f.into;
+        pending.append(s);
     }
-    private static void text(Deque<Frame> stack, Element into, String s) {
-        for (Frame p : stack) {
-            if (p.kind == '@') { p.text.append(s); return; }
-            if (p.kind == '^') { p.element.addChild(new XmlText(s)); return; }
-        }
-        into.addChild(new XmlText(s));
+    // Add the pending text to its element, before the children of an element are used or added to.
+    private void flushText() {
+        if (pending_into == null) return;
+        pending_into.addChild(new XmlText(pending.toString())); // Merges with a text just before it.
+        pending.setLength(0);
+        pending_into = null;
     }
     private Element test(String input) {
         Element tree = new Element("tree");

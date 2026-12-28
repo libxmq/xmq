@@ -797,3 +797,8 @@ The categories run at the same time (`JOBS=N`, default all cores), with a log ea
 
 `export XMQ_JAVA_DAEMON=$(xmqj --start-daemon)` lets a running java execute the xmqj commands, 5 ms each instead of 250.
 The client is `xmqjd`, in C. `make testj` uses a daemon, `DAEMON=no` does not.
+
+## 2026-12-29 The LL(*) interpreter of xmqj is linear
+
+Each rule entered searched the whole call stack, now a frame remembers its element and
+attribute, and text is buffered. 200000 nested hidden rules take 0.3 s instead of 52 s.

@@ -480,22 +480,6 @@ The Java Earley parser first needs:
   12 s for 2000, and XMQAttr.java (2.4 KB) takes 29 s after the grammar is read. The time is in `EarleyParser.complete`.
 
 Then compare the trees and the error messages with `xmq` on the ixml tests (`make testcj` has only xml, html, xslt and xsd).
-When it is done the entry below about the LL(*) interpreter can be removed.
-
-## xmqj: the LL(*) interpreter is quadratic in the length of a repetition
-
-A repetition becomes a right-recursive rule (`tail = x, tail | ()`), so every repeated item
-leaves a frame on the interpreter's stack. For every item `IXMLAnalyzer.enter` walks the
-whole stack (is it inside an attribute?) and `text` walks it down to the nearest element.
-`XmlNode.addChild` also merges each character into the previous text with a string copy.
-A quoted string of 20000 chars takes 2.1 s, 40000 chars 8.1 s, and with a json grammar
-100000 chars take 49 s (C: 0.2 s).
-
-```sh
-printf 's = -\x27"\x27, c*, -\x27"\x27.\n-c = ~[\x27"\x27].\n' > g.ixml
-python3 -c "print('\"'+'a'*40000+'\"', end='')" > s.txt
-time build/xmqj g.ixml s.txt :to-xml > /dev/null
-```
 
 ## Keep the types of an XPath 3.1 result in the DOM
 
