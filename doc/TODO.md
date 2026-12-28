@@ -729,6 +729,44 @@ python3 -c "print(\"'\" + ''.join(chr(0x4e00+i) for i in range(4000)) + \"'\", e
 time xmq s.ixml in.txt > /dev/null                         # 23 s, 1.3 GB
 ```
 
+## The first parse of a generated parser is slow when the grammar needs runtime prediction
+
+A parser generated from java.ixml needs 40 to 60 ms to parse `int y = (x);` the first time in a process, and 0.02 ms the
+second time. The decisions that the generator cannot settle are predicted at runtime (`p_adaptive` in the C parser,
+`IXMLRuntime.java` for Java) and the states are cached, but the cache is empty in every new process. So a small Java file
+takes 100 to 250 ms as a command, more than with the Earley engine of `xmq`.
+
+The time is not spent on long lookahead or deep nesting: `((((((((5))))))))` and 32 levels take about as long as `(x)`, and
+the most expensive decisions look at one or two characters. It is spent on the first closures (`p_closure`), that visit
+everything that can start or follow an expression. json and csv have no such decisions and are fast at once. markup-blitz
+does this work when it makes its tables, about 350 ms for java.ixml.
+
+Either make the first closures cheaper, or let the generator compute the common states and write them into the parser.
+
+```sh
+build/xmqj :generate-parser --c library/lang/java.ixml --prefix=p > java.c
+cat > first.c <<'END'
+#define XMQ_PARSER_NO_MAIN
+#include "java.c"
+#include <time.h>
+int main(void)
+{
+    const char *s = "class A { int y = (x); }\n";
+    for (int i = 0; i < 3; i++)
+    {
+        XMQDoc *doc = NULL;
+        p_Error e;
+        (void)!xmqNewDoc(&doc);
+        clock_t t = clock();
+        bool ok = p_parse(doc, s, s + strlen(s), &e);
+        printf("parse %d ok=%d %.3f ms\n", i + 1, ok, (clock() - t) * 1000.0 / CLOCKS_PER_SEC);
+        xmqFreeDoc(doc);
+    }
+}
+END
+cc -O2 -Isrc/main/c -o first first.c build/default/release/libxmq.a -lm && ./first
+```
+
 ## xmqj: parse ixml only with the Earley parser
 
 `xmqj` analyzes the grammar as LL(*) and interprets it (`IXMLAnalyzer`), while `xmq` always uses its Earley engine. The
