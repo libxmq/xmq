@@ -31,7 +31,7 @@ public final class EarleySettings
      * @throws IllegalArgumentException with the message of the C parser for an unknown setting */
     public static EarleySettings read()
     {
-        return parse(System.getenv("XMQ_EARLEY_SETTINGS"));
+        return parse(org.libxmq.imp.Env.get("XMQ_EARLEY_SETTINGS"));
     }
 
     /** Parse settings.

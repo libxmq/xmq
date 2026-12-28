@@ -42,7 +42,7 @@ jobs:
     - id: TEST
       run: eatmydata make test KEEP_POM_XML=true
     - id: TESTJ
-      run: eatmydata make testj KEEP_POM_XML=true
+      run: eatmydata make testj DAEMON=no KEEP_POM_XML=true
     # Compare the C and the Java command lines byte for byte.
     - id: TESTCJ
       run: eatmydata make testcj KEEP_POM_XML=true

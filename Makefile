@@ -189,7 +189,8 @@ Test:
   test_wine_32        The tests with the 32 bit windows build, run with wine. Configure it first
                       with ./configure --host=i686-w64-mingw32 (it points build/default to it).
   test_wine_64        The same with the 64 bit windows build (--host=x86_64-w64-mingw32).
-  testj               Java TestInternals and the jar tests.
+  testj               Java TestInternals and the jar tests, with a java daemon that runs the xmqj
+                      commands (xmqj --start-daemon). DAEMON=no starts java for each command.
   testjc              The same with build/xmqjc.
   testcj              Compare the C xmq and Java xmqj byte for byte (~10 min). JOBS=n.
   testdiff            Native xml parts against the real libxml2/libxslt (>10 min).
@@ -825,7 +826,7 @@ clean:
 	@rm -rf build/gtkdoc
 	@rm -rf xmq_browsing*
 	@rm -rf $(foreach b,release debug asan valgrind fil,build/test_*_$(b))
-	@rm -f build/xmqj
+	@rm -f build/xmqj build/xmqjd
 	@rm -rf build/classes
 	@rm -rf build/xmqjs build/xmqjs.wasm build/xmq_node_package build/libxmq_lite/package build/libxmq_lite/test_output build/libxmq_lite/libxmq-lite-*.tgz build/libxmq_wasm
 
@@ -879,7 +880,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: run_testj test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi
@@ -889,7 +890,13 @@ pom.xml: pom.xmq jproject.settings
 
 
 #i:build The Java command line build/xmqj.
-xmqj: build/xmqj
+xmqj: build/xmqj build/xmqjd
+
+# The client of the java daemon, see build/xmqj --start-daemon.
+build/xmqjd: src/main/c/xmqjd/xmqjd.c
+	@mkdir -p build
+	@echo "Compiling xmqjd"
+	@$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $<
 
 .PHONY: xmqj xmqjs xmq_node_package test_xmqjs libxmq_lite test_libxmq_lite libxmq_lite_package libxmq_wasm test_libxmq_wasm fuzz_parse_print
 
@@ -1012,12 +1019,17 @@ fuzz_parse_print: release xmqj libxmq_lite
 
 # Builds xmqj, and the release xmq that the java command line is compared with.
 #i:test/main Java TestInternals and the jar tests.
-testj: build/xmqj release
+testj: build/xmqj build/xmqjd release
+	@DAEMON="$(DAEMON)" ./tests/with_java_daemon.sh $(MAKE) --no-print-directory run_testj
+
+# The tests of testj, with a java daemon for the xmqj commands unless DAEMON=no.
+run_testj:
 	@(if [ ! -f build/java/spec.sh ] ; then ./make/java/configure; fi)
 	@make --no-print-directory -f make/java/Makefile $(CURDIR)/build/project-deps/updated.timestamp
 	@java -cp build/classes/ org.libxmq.imp.TestInternals
 	@echo "OK: TestInternals"
 # Run jar test and compiled Java programs using libxmq
+	@./tests/test_java_daemon.sh build/xmqj build/test_output
 	@./tests/testj.sh "" build build/test_output $(FILTER)
 # The ixml trace of the Java Earley parser (xmqj --traceixml=file) and its rendering.
 	@./tests/test_traceixml.sh build/xmqj build/test_output

@@ -36,7 +36,8 @@ or not yet implemented features.
   - It skips the tests that compile the library: the dist example, the libxml2
     and libxslt suites and the fuzz regressions. Run a plain `make test` once,
     when nobody else builds, before you report a change of the C sources as done.
-- `make testj`: Java suite.
+- `make testj`: Java suite, with a java daemon of its own (`DAEMON=no` without). For many
+  `xmqj` commands: `tests/with_java_daemon.sh COMMAND`, see doc/BUILDING.md.
 - After C engine changes: `make test` + `make test_generate_parser`.
   After Java analyzer/generator changes: also `make testj` +
   `make generate_parsers`, and check that the committed parser files are

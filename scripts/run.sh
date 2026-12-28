@@ -5,6 +5,28 @@ then
     set -x
 fi
 
+# With XMQ_JAVA_DAEMON=$(xmqj --start-daemon) the commands are sent to a java that is already running,
+# by xmqjd next to this script. JAVA_OPTS are those of the daemon.
+if [ -n "$XMQ_JAVA_DAEMON" ] || [ "$1" = "--start-daemon" ] || [ "$1" = "--stop-daemon" ]
+then
+    case "$0" in
+        */*) XMQJD_PROGRAM=$0 ;;
+        *) XMQJD_PROGRAM=./$0 ;;
+    esac
+    if [ -x "${XMQJD_PROGRAM%/*}/xmqjd" ]
+    then
+        export XMQJD_PROGRAM
+        # shellcheck disable=SC2086
+        exec "${XMQJD_PROGRAM%/*}/xmqjd" $RUN_ARGS "$@"
+    fi
+    if [ -z "$XMQ_JAVA_DAEMON" ]
+    then
+        echo "xmqj: ${XMQJD_PROGRAM%/*}/xmqjd not found, run make xmqj" >&2
+        exit 1
+    fi
+    unset XMQJD_PROGRAM
+fi
+
 WORKING_DIR="$(pwd)"
 
 cd "$(dirname "$0")" || exit 1

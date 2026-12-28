@@ -792,3 +792,8 @@ It is slow. `test_kaffepot`, `test_library` and the ixml engine test skip it oth
 
 The categories run at the same time (`JOBS=N`, default all cores), with a log each and the errors listed at the end.
 `make test_fast` is a sanity test for small changes, it takes about 10 seconds.
+
+## 2026-12-28: a java daemon for xmqj
+
+`export XMQ_JAVA_DAEMON=$(xmqj --start-daemon)` lets a running java execute the xmqj commands, 5 ms each instead of 250.
+The client is `xmqjd`, in C. `make testj` uses a daemon, `DAEMON=no` does not.

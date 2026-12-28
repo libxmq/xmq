@@ -77,7 +77,8 @@ public class Main
         // stderr output in a combined file is the same as for the C version.
         if (!stdoutIsTerminal())
         {
-            final java.io.PrintStream out = new java.io.PrintStream(new CStdout(), false, StandardCharsets.UTF_8);
+            final java.io.PrintStream out = new java.io.PrintStream(
+                new CStdout(new java.io.FileOutputStream(java.io.FileDescriptor.out)), false, StandardCharsets.UTF_8);
             System.setOut(out);
             Runtime.getRuntime().addShutdownHook(new Thread(out::flush));
         }
@@ -87,16 +88,32 @@ public class Main
                 new java.io.FileOutputStream(java.io.FileDescriptor.out), true, StandardCharsets.UTF_8));
         }
 
-        if (args.length == 0)
-        {
-            printHelp();
-            return;
-        }
-
         if (args.length == 1 && args[0].equals("lsp"))
         {
             startServer(System.in, System.out);
             return;
+        }
+
+        if (args.length == 2 && args[0].startsWith("--run-daemon=") && args[1].startsWith("--max-idle="))
+        {
+            // Started by xmqj --start-daemon, see src/main/c/xmqjd/xmqjd.c.
+            Daemon.serve(args[0].substring("--run-daemon=".length()),
+                         Long.parseLong(args[1].substring("--max-idle=".length())));
+            return;
+        }
+
+        int status = runWithLargeStack(args);
+        System.out.flush();
+        if (status != 0) System.exit(status);
+    }
+
+    /** Run a command line, also called by the daemon for each request, and return the exit code. */
+    static int runWithLargeStack(String[] args)
+    {
+        if (args.length == 0)
+        {
+            printHelp();
+            return 0;
         }
 
         // The command line is parsed with the grammar src/main/internal_library/xmqcli.ixml, see Cli.
@@ -105,10 +122,15 @@ public class Main
         int[] result = new int[1];
         Thread t = new Thread(null, () -> result[0] = Cli.run(args), "xmqj", 1L << 30);
         t.start();
-        t.join();
-        int status = result[0];
-        System.out.flush();
-        if (status != 0) System.exit(status);
+        try
+        {
+            t.join();
+        }
+        catch (InterruptedException e)
+        {
+            return 1;
+        }
+        return result[0];
     }
 
     /**
@@ -596,9 +618,14 @@ EXAMPLES
     static final class CStdout extends java.io.OutputStream
     {
         private static final int BLOCK = 4096;
-        private final java.io.FileOutputStream fd = new java.io.FileOutputStream(java.io.FileDescriptor.out);
+        private final java.io.OutputStream fd;
         private byte[] buf = new byte[BLOCK];
         private int len;
+
+        CStdout(java.io.OutputStream fd)
+        {
+            this.fd = fd;
+        }
 
         @Override
         public synchronized void write(int b) throws java.io.IOException

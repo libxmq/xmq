@@ -438,7 +438,7 @@ final class Cli
         c.bg_dark_mode = env_bg_dark_mode;
         c.bg_forced = env_bg_forced;
         c.truecolor = env_truecolor;
-        c.theme_spec = System.getenv("XMQ_THEME");
+        c.theme_spec = Env.get("XMQ_THEME");
         for (String n : NOT_IMPLEMENTED)
         {
             if (n.equals(c.name)) throw fail("xmq: the command " + c.name + " is not implemented in xmqj yet");
@@ -2094,7 +2094,7 @@ final class Cli
         if ("html".equals(c.tokenize_type)) to = XMQPrintState.RenderTo.HTML;
         if ("tex".equals(c.tokenize_type)) to = XMQPrintState.RenderTo.TEX;
         if ("terminal".equals(c.tokenize_type)) c.use_color = true;
-        c.theme_spec = env_use_color ? System.getenv("XMQ_THEME") : null;
+        c.theme_spec = env_use_color ? Env.get("XMQ_THEME") : null;
         XMQPrintState ps = new XMQPrintState();
         setupRender(ps, c, to);
         XMQParseIntoColoredTokens t = new XMQParseIntoColoredTokens(ps.theme, to);
@@ -2158,7 +2158,7 @@ final class Cli
         java.nio.file.Path tmp;
         try
         {
-            String tmpdir = System.getenv("TMPDIR");
+            String tmpdir = Env.get("TMPDIR");
             tmp = java.nio.file.Files.createTempFile(java.nio.file.Path.of(tmpdir != null && !tmpdir.isEmpty() ? tmpdir : "/tmp"),
                                                      "xmq_sign_", "");
         }
@@ -2201,6 +2201,12 @@ final class Cli
         {
             ProcessBuilder pb = new ProcessBuilder(args);
             pb.redirectError(quiet ? ProcessBuilder.Redirect.DISCARD : ProcessBuilder.Redirect.INHERIT);
+            if (Daemon.active())
+            {
+                // The stderr of the daemon is not that of the caller, it is copied below.
+                Daemon.prepare(pb);
+                if (!quiet) pb.redirectError(ProcessBuilder.Redirect.PIPE);
+            }
             Process p;
             try
             {
@@ -2211,9 +2217,26 @@ final class Cli
                 throw fail("xmq: " + what + ": cannot run openssl");
             }
             p.getOutputStream().close();
+            Thread copy = null;
+            if (Daemon.active() && !quiet)
+            {
+                copy = new Thread(() -> {
+                    try
+                    {
+                        p.getErrorStream().transferTo(System.err);
+                        System.err.flush();
+                    }
+                    catch (java.io.IOException e)
+                    {
+                        // The process or the caller is gone.
+                    }
+                });
+                copy.start();
+            }
             byte[] bytes = p.getInputStream().readAllBytes();
             if (out != null) out.write(bytes);
             int rc = p.waitFor();
+            if (copy != null) copy.join();
             if (rc == 127) throw fail("xmq: " + what + ": cannot run openssl");
             return rc;
         }
@@ -2684,7 +2707,7 @@ final class Cli
                 XMQThemeStrings st = ps.theme.style;
                 System.out.println(st != null && st.pre() != null ? st.pre() : "(null)");
                 System.out.flush();
-                System.exit(0);
+                throw new ExitNow(0);
             }
             // Like C xmq_print_xmq, a document without nodes renders nothing, not even the
             // page or the pre element.
@@ -2724,6 +2747,7 @@ final class Cli
     /** True if the output is a terminal, like C isatty(1). */
     static boolean isTerminal()
     {
+        if (Daemon.active()) return Daemon.terminal();
         java.io.Console con = System.console();
         if (con == null) return false;
         try
@@ -2742,10 +2766,10 @@ final class Cli
     /** Mirrors C lookup_bg. An xterm is not queried, a dark background is assumed. */
     void lookupBg()
     {
-        String term = System.getenv("TERM");
+        String term = Env.get("TERM");
         if (term == null) term = "NULL";
         env_bg_forced = false;
-        String bg = System.getenv("XMQ_BG");
+        String bg = Env.get("XMQ_BG");
         if (bg != null)
         {
             if (bg.equals("mono")) { env_use_color = false; env_bg_dark_mode = false; return; }
@@ -2759,7 +2783,7 @@ final class Cli
         env_use_color = true;
         env_bg_dark_mode = true;
         if (term.equals("linux") || term.equals("xterm-256color") || term.equals("xterm")) return;
-        String colorfgbg = System.getenv("COLORFGBG");
+        String colorfgbg = Env.get("COLORFGBG");
         if (colorfgbg != null)
         {
             // If the string ends with ;0 then it is dark mode.
@@ -2771,17 +2795,17 @@ final class Cli
     /** Mirrors C detect_truecolor. */
     static boolean detectTruecolor()
     {
-        String override = System.getenv("XMQ_TERM");
+        String override = Env.get("XMQ_TERM");
         if (override != null) return override.equals("truecolor");
-        String colorterm = System.getenv("COLORTERM");
+        String colorterm = Env.get("COLORTERM");
         if (contains(colorterm, "truecolor") || contains(colorterm, "24bit")) return true;
-        String term = System.getenv("TERM");
-        String term_prog = System.getenv("TERM_PROGRAM");
-        if (System.getenv("WT_SESSION") != null) return true;
+        String term = Env.get("TERM");
+        String term_prog = Env.get("TERM_PROGRAM");
+        if (Env.get("WT_SESSION") != null) return true;
         if ("iTerm.app".equals(term_prog)) return true;
         if ("Apple_Terminal".equals(term_prog)) return false;
         if (contains(term, "xterm-truecolor") || contains(term, "tmux-truecolor") || contains(term, "screen-truecolor")) return true;
-        if (System.getenv("KONSOLE_PROFILE_NAME") != null) return true;
+        if (Env.get("KONSOLE_PROFILE_NAME") != null) return true;
         return contains(term, "xterm") || contains(term, "screen") || contains(term, "tmux")
             || contains(term, "rxvt") || contains(term, "alacritty") || contains(term, "kitty");
     }

@@ -14,7 +14,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | `make test CATEGORY=xsd_regex FILTER=will_never_match` | runs nothing, but the line `#tests=123 #skipped=20 #ok=102 #failed=1` at the end of a run then tells how many tests there are | seconds |
 | `make test_all` | all the categories with every binary that is built (`release`, `debug`, `asan`, `valgrind`, `fil`), those not built and those that need something that is not installed are skipped. Continues after a failure | hours |
 | `make test RUN=name` | the same (also `testd` and `testa`, and with `FILTER`) in `build/name` with a copy of `tests/` and the built binaries, so you can edit and build meanwhile. The report is `build/name/run.log`. `library/`, `src/` and the other directories are links to the source tree, and the tests that compile the library are skipped: the dist example, the libxml2 and libxslt suites and the fuzz regressions | ~2 min |
-| `make testj` | Java `TestInternals` plus the jar tests | a few min |
+| `make testj` | Java `TestInternals` plus the jar tests, with a java daemon that is stopped afterwards. `DAEMON=no` starts java for each command, as the github builds do | ~2 min |
 | `make xmqj` | `build/xmqj` (Java CLI and generators) | ~1 min |
 | `make test_generate_parser` | generates a C and a Java parser for every test grammar and compares them with the ixml engine | >2 min, run in the background |
 | `make test_xmq_grammar` | every xmq example of the suite through `library/core/xmq.ixml`: the ixml engine vs the generated C parser (skipped without `build/xmqj`), plus the `xmq.xslq` round trip. Part of `make test` | ~15 s |
@@ -163,6 +163,23 @@ bookworm (glibc 2.36). For bookworm, cross compile on Debian 12, eg in a
 `debian:bookworm` container (there the binaries need glibc 2.34), or build
 on the Pi. Check with
 `aarch64-linux-gnu-objdump -T xmq | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1`.
+
+## The java daemon
+
+Starting java takes a quarter of a second for each `xmqj` command. A daemon is a java that keeps running:
+
+```sh
+export XMQ_JAVA_DAEMON=$(build/xmqj --start-daemon)     # or --max-idle=30s, 5m, 1h
+build/xmqj doc.xmq :to-xml                              # is executed by the daemon
+build/xmqj --stop-daemon
+```
+
+- It exits by itself when it has not been used for 60 seconds, or `--max-idle`.
+- `--start-daemon` prints the address of the daemon in `XMQ_JAVA_DAEMON` if that works, and starts no other.
+- When the daemon is gone, or runs in another directory, `xmqj` starts java as usual.
+- It keeps running the `xmqj` it was started from: stop it after a rebuild.
+- `build/xmqjd` (`src/main/c/xmqjd/xmqjd.c`) is the client, it uses a unix socket. It is not built for windows.
+- `tests/with_java_daemon.sh COMMAND` runs a command with a daemon of its own.
 
 ## What to run after what
 
