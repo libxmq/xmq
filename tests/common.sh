@@ -1,7 +1,7 @@
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 #
 # Included by all the test scripts: print the result of a test, select and count test cases.
-# printOK and printERROR work in any sh, begin_case and selected need bash.
+# printOK and printERROR work in any sh, begin_case, matches and selected need bash.
 #
 #   printOK format_004_aligns compact       prints  OK  format 4/27 format_004_aligns compact
 #   printERROR format_005_foo               prints  ERROR  format 5/27 1 format_005_foo
@@ -131,10 +131,17 @@ count_test()
     if [ -n "$XMQ_TEST_COUNTS" ]; then echo "$1 ${2:-1}" >> "$XMQ_TEST_COUNTS"; fi
 }
 
+# matches name regexp: an empty regexp matches everything. It is tested here, since the regular
+# expressions of macos do not accept an empty one.
+matches()
+{
+    [ -z "$2" ] || [[ "$1" =~ $2 ]]
+}
+
 # selected name: is the case to be run, otherwise it is counted as skipped.
 selected()
 {
-    if [ "$XMQ_TEST_COUNT_ONLY" != "true" ] && [[ "$1" =~ $XMQ_TEST_FILTER ]]; then return 0; fi
+    if [ "$XMQ_TEST_COUNT_ONLY" != "true" ] && matches "$1" "$XMQ_TEST_FILTER"; then return 0; fi
     count_test skipped
     return 1
 }

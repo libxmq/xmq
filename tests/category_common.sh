@@ -183,7 +183,7 @@ aborted()
 # wanted name: does FILTER select the name of a file or script.
 wanted()
 {
-    [ "$XMQ_TEST_COUNT_ONLY" != "true" ] && [[ "$1" =~ $FILTER ]]
+    [ "$XMQ_TEST_COUNT_ONLY" != "true" ] && matches "$1" "$FILTER"
 }
 
 # run_file script file: run the test script on the file, if FILTER selects it and xmq has the parts it needs.
@@ -263,7 +263,7 @@ run_cases()
         return
     fi
     local before rc cases=$FILTER
-    if [[ "$1" =~ $FILTER ]]; then cases=""; fi
+    if matches "$1" "$FILTER"; then cases=""; fi
     before=$(failed_count)
     XMQ_TEST_FILTER=$cases "$@"
     rc=$?

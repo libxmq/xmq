@@ -28,7 +28,7 @@ if [ -n "$LIB" ]
 then
     for i in tests/java/*.java
     do
-        if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+        if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
         tests/test_java.sh $LIB "$OUTPUT" "$i"
         if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
     done
@@ -36,27 +36,27 @@ fi
 
 for i in tests/[0-9][0-9][0-9]_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_single.sh "$PROG" "$OUTPUT" "$i"
 done
 
 for i in tests/json_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_json.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done
 
 for i in tests/parse_json_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_parse_json.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done
 
 for i in tests/yaml_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_yaml.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done
@@ -174,7 +174,7 @@ fi
 # The command tests, without those of the commands that xmqj does not have yet (for-each, heu).
 for i in tests/cmd_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     if grep -q '^CMDS :\(for-each\|heu\)' "$i"; then continue; fi
     tests/test_cmd.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
@@ -182,7 +182,7 @@ done
 
 for i in tests/backforth_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_backforth.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done
@@ -197,14 +197,14 @@ fi
 
 for i in tests/theme_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_theme.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done
 
 for i in tests/format_???_*.test
 do
-    if [ -n $FILTER ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
     tests/test_formatting.sh "$PROG" "$OUTPUT" "$i"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 done

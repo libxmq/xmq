@@ -75,7 +75,7 @@ done
 MANY=false
 if [ "$(echo $BINARY | wc -w)" -gt 1 ]; then MANY=true; fi
 
-[[ "" =~ $FILTER ]] 2> /dev/null
+matches "" "$FILTER" 2> /dev/null
 if [ $? = 2 ]; then error "FILTER=$FILTER is not a regular expression"; fi
 
 TARGETS=""
@@ -178,12 +178,12 @@ then
         fi
     done
 else
-    # The jobs, the slowest first.
+    # The jobs, the slowest first. The bash 3.2 of macos needs the ( in a case inside $( ).
     QUEUE=$(
         for pair in ${PAIRS[@]+"${PAIRS[@]}"}
         do
             b=${pair%% *}
-            case "$b" in valgrind) slower=20 ;; asan|fil) slower=3 ;; *) slower=1 ;; esac
+            case "$b" in (valgrind) slower=20 ;; (asan|fil) slower=3 ;; (*) slower=1 ;; esac
             for t in $(tags)
             do
                 if wanted "$b" "$t"; then echo "$(($(field 3 "$t")*slower)) $b ${pair#* } $t"; fi

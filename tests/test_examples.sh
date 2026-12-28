@@ -61,7 +61,9 @@ check()
 {
     local name=$1 lang=$2 output=$3
     local expected="tests/examples/$name.expected"
-    local own="tests/examples/$name.${lang,,}.expected"
+    # The bash 3.2 of macos has no ${lang,,}.
+    local own
+    own="tests/examples/$name.$(echo "$lang" | tr '[:upper:]' '[:lower:]').expected"
     if [ -f "$own" ]
     then
         expected=$own
