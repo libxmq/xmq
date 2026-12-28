@@ -327,8 +327,6 @@ void print_entity_node(XMQPrintState *ps, XMQNode *node)
 
     XMQColor c = COLOR_entity;
 
-    if (*xml_node_name(node) == '_') c = COLOR_quote;
-
     print_utf8(ps, c, 1, "&", NULL);
     print_utf8(ps, c, 1, xml_node_name(node), NULL);
     print_utf8(ps, c, 1, ";", NULL);
@@ -723,11 +721,14 @@ void print_explicit_spaces(XMQPrintState *ps, XMQColor c, int num)
 void print_quoted_spaces(XMQPrintState *ps, XMQColor color, int num)
 {
     XMQOutputSettings *os = ps->output_settings;
-    XMQTheme *c = os->theme;
     XMQWrite write = os->content.write;
     void *writer_state = os->content.writer_state;
 
-    if (c && c->quote.pre) write(writer_state, c->quote.pre, NULL);
+    const char *pre = NULL;
+    const char *post = NULL;
+    getThemeStrings(os, color, &pre, &post);
+
+    if (pre) write(writer_state, pre, NULL);
     write(writer_state, "'", NULL);
     for (int i=0; i<num; ++i)
     {
@@ -736,7 +737,7 @@ void print_quoted_spaces(XMQPrintState *ps, XMQColor color, int num)
     ps->current_indent += num;
     ps->last_char = '\'';
     write(writer_state, "'", NULL);
-    if (c && c->quote.post) write(writer_state, c->quote.post, NULL);
+    if (post) write(writer_state, post, NULL);
 }
 
 void print_quotes(XMQPrintState *ps, int num, XMQColor color, bool use_double_quotes)
@@ -1276,6 +1277,8 @@ void print_quote_lines_and_color_uwhitespace(XMQPrintState *ps,
             ps->current_indent = 0;
             ps->last_char = 0;
             print_white_spaces(ps, ps->line_indent);
+            // The last print_nl started the color again.
+            if (post) write(writer_state, post, NULL);
         }
         if (align_with_quote) ps->line_indent++;
     }

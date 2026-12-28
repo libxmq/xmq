@@ -55,6 +55,62 @@ public final class XmlDocEdit
         return k == TEXT || k == CDATA;
     }
 
+    // xmq_skip_doctypes
+    private static XmlNode skipDoctypes(XmlNode n)
+    {
+        while (n != null && nodeKind(n) == DTD) n = nodeNext(n);
+        return n;
+    }
+
+    // xmq_copy_for_ref
+    private static XmlNode copyForRef(XmlDocument doc, XmlNode n, boolean in_attribute)
+    {
+        int kind = nodeKind(n);
+        if (!in_attribute || isContentNode(n) || kind == ENTITY_REF) return nodeCopy(doc, n, true);
+        if (kind != ELEMENT) return null;
+        return nodeNewText(doc, nodeStringValue(n));
+    }
+
+    // xmq_replace_ref_with_nodes
+    private static XmlNode replaceRefWithNodes(XmlDocument doc, XmlNode ref, XmlNode node_content)
+    {
+        boolean in_attribute = nodeKind(nodeParent(ref)) == ATTRIBUTE;
+        boolean is_document = nodeKind(node_content) == DOCUMENT;
+        XmlNode last = ref;
+        XmlNode c = is_document ? skipDoctypes(nodeFirstChild(node_content)) : node_content;
+        while (c != null)
+        {
+            XmlNode copy = copyForRef(doc, c, in_attribute);
+            if (copy != null)
+            {
+                nodeAddNextSibling(last, copy);
+                if (nodeKind(copy) == ELEMENT) nodeReconcileNs(copy);
+                last = copy;
+            }
+            c = is_document ? skipDoctypes(nodeNext(c)) : null;
+        }
+        if (last == ref)
+        {
+            // Nothing to insert, eg an attribute and a file with only a comment.
+            last = nodeNewText(doc, "");
+            nodeAddNextSibling(ref, last);
+        }
+        XmlNode first = nodeNext(ref);
+        XmlNode before = nodePrev(ref);
+        XmlNode after = nodeNext(last);
+        nodeUnlink(ref);
+        nodeFree(ref);
+        // The first and the last text are merged with the texts next to them.
+        if (before != null && isContentNode(before) && isContentNode(first))
+        {
+            boolean only_one = first == last;
+            first = textMerge(before, first);
+            if (only_one) last = first;
+        }
+        if (after != null && isContentNode(after) && isContentNode(last)) after = nodeNext(textMerge(last, after));
+        return after;
+    }
+
     // xmq_replace_entity
     private static XmlNode replaceEntity(XmlDocument doc, XmlNode node, String entity, String content,
                                          XmlNode node_content, int[] count)
@@ -67,16 +123,13 @@ public final class XmlDocEdit
         {
             if (nodeName(node).equals(entity))
             {
-                XmlNode new_node;
-                if (content != null) new_node = nodeNewText(doc, content);
-                else if (node_content != null) new_node = nodeCopy(doc, node_content, true);
-                else new_node = nodeNewText(doc, "");
+                count[0]++;
+                if (content == null && node_content != null) return replaceRefWithNodes(doc, node, node_content);
+                XmlNode new_node = nodeNewText(doc, content != null ? content : "");
                 nodeReplace(node, new_node);
                 nodeFree(node);
                 node = new_node;
-                if (content == null && node_content != null) nodeReconcileNs(node);
                 next = nodeNext(node);
-                count[0]++;
             }
             if (nodePrev(node) != null && isContentNode(nodePrev(node)) && isContentNode(node))
             {
@@ -120,11 +173,17 @@ public final class XmlDocEdit
      * @param entity The entity name.
      * @param content The text, or null.
      * @param node_content The node to copy when content is null, or null for an empty text.
+     *                     A document stands for all its nodes but a doctype.
      * @return The number of replacements.
      */
     public static int replaceEntities(XmlDocument doc, String entity, String content, XmlNode node_content)
     {
         if (doc == null || entity == null) return 0;
+        if (node_content != null && nodeKind(node_content) == DOCUMENT)
+        {
+            // An empty document, or one with only a doctype, is an empty text.
+            if (skipDoctypes(nodeFirstChild(node_content)) == null) node_content = null;
+        }
         int[] count = new int[1];
         XmlNode i = nodeFirstChild(doc);
         while (i != null)

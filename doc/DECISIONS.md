@@ -822,3 +822,8 @@ An option can have a text child, its longer man page description. test_cli_man f
 
 The source grammar is not changed and not rewritten internally, so rule names, trees and error messages stay the same. A
 character is read in the loop only when the lookahead tables decide it alone, everything else goes to the ordinary code.
+
+## D161 2026-12-28 A duplicate attribute and a misplaced doctype are syntax errors in xmq
+
+Xmq that has no well-formed xml is refused when it is read, in C, Java and javascript, instead of keeping the first or the
+last one: an attribute name (with its prefix) given twice, a second doctype and a doctype after the first element (r5).

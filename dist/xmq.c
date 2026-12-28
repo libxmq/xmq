@@ -10130,6 +10130,11 @@ struct XMQParseState
     XMQDoc *doq;
     const char *implicit_root; // Assume that this is the first element name
     Stack *element_stack; // Top is last created node
+    struct XMQAttrName *attr_names; // The names of the attributes of the element being parsed, to find duplicates.
+    size_t num_attr_names;
+    size_t max_attr_names; // The allocated size of attr_names.
+    bool element_seen; // An element has been parsed, a doctype must be before it.
+    bool doctype_seen; // A doctype has been parsed, there can only be one.
     size_t nesting_depth; // The depth of the xmq bodies or json objects and arrays being parsed.
     Stack *json_keys; // The keys and strings of the json being parsed, freed if the parse fails.
     void *element_last; // Last added sibling to stack top node.
@@ -11604,6 +11609,8 @@ bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stop
     state->line = 1;
     state->col = 1;
     state->error_nr = XMQ_OK;
+    state->element_seen = false;
+    state->doctype_seen = false;
 
     XMQContentType detected_ct = xmqDetectContentType(state->buffer_start, state->buffer_stop);
     if (detected_ct != XMQ_CONTENT_XMQ)
@@ -11805,7 +11812,9 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
                 debug("xmq=", "content assumed to be xml");
                 return XMQ_CONTENT_XML; // Or HTML...
             }
-            if (c == '{' || c == '"' || c == '[' || (c >= '0' && c <= '9')) // "
+            // A minus and a digit is a negative number, no xmq starts with a minus.
+            bool negative = c == '-' && i+1 < stop && *(i+1) >= '0' && *(i+1) <= '9';
+            if (c == '{' || c == '"' || c == '[' || (c >= '0' && c <= '9') || negative) // "
             {
                 debug("xmq=", "content detected as json");
                 return XMQ_CONTENT_JSON;
@@ -12895,6 +12904,8 @@ void xmqFreeParseState(XMQParseState *state)
     }
     stack_free(state->element_stack);
     state->element_stack = NULL;
+    free(state->attr_names);
+    state->attr_names = NULL;
     if (state->json_keys)
     {
         // A failed json parse leaves the keys of the objects it was in.
@@ -16061,8 +16072,73 @@ static XMQNode *xmq_text_merge(XMQNode *a, XMQNode *b)
     return a;
 }
 
+/** The first node at or after n that is put in place of an entity reference, not a doctype. */
+static XMQNode *xmq_skip_doctypes(XMQNode *n)
+{
+    while (n && xml_node_kind(n) == XML_DOM_DTD) n = xml_node_next(n);
+    return n;
+}
+
+/** The copy of n that is put in place of an entity reference. An attribute value can only hold
+    texts and references, so there an element is its text, and a comment or pi is nothing (NULL). */
+static XMQNode *xmq_copy_for_ref(XmlDom *doc, XMQNode *n, bool in_attribute)
+{
+    int kind = xml_node_kind(n);
+    if (!in_attribute || is_content_node(n) || kind == XML_DOM_ENTITY_REF) return xml_node_copy(doc, n, true);
+    if (kind != XML_DOM_ELEMENT) return NULL;
+    char *text = xml_node_string_value(n);
+    XMQNode *copy = xml_node_new_text(doc, text ? text : "");
+    free(text);
+    return copy;
+}
+
+/** Replace the reference ref with a copy of node_content, or when that is a document, of its
+    nodes but the doctype. Returns the next node to visit. */
+static XMQNode *xmq_replace_ref_with_nodes(XmlDom *doc, XMQNode *ref, XMQNode *node_content)
+{
+    bool in_attribute = xml_node_kind(xml_node_parent(ref)) == XML_DOM_ATTRIBUTE;
+    bool is_document = xml_node_kind(node_content) == XML_DOM_DOCUMENT;
+    XMQNode *last = ref;
+    XMQNode *c = is_document ? xmq_skip_doctypes(xml_node_first_child(node_content)) : node_content;
+    while (c)
+    {
+        XMQNode *copy = xmq_copy_for_ref(doc, c, in_attribute);
+        if (copy)
+        {
+            xml_node_add_next_sibling(last, copy);
+            if (xml_node_kind(copy) == XML_DOM_ELEMENT) xml_node_reconcile_ns(copy);
+            last = copy;
+        }
+        c = is_document ? xmq_skip_doctypes(xml_node_next(c)) : NULL;
+    }
+    if (last == ref)
+    {
+        // Nothing to insert, eg an attribute and a file with only a comment.
+        last = xml_node_new_text(doc, "");
+        xml_node_add_next_sibling(ref, last);
+    }
+    XMQNode *first = xml_node_next(ref);
+    XMQNode *before = xml_node_prev(ref);
+    XMQNode *after = xml_node_next(last);
+    xml_node_unlink(ref);
+    xml_node_free(ref);
+    // The first and the last text are merged with the texts next to them.
+    if (before && is_content_node(before) && is_content_node(first))
+    {
+        bool only_one = first == last;
+        first = xmq_text_merge(before, first);
+        if (only_one) last = first;
+    }
+    if (after && is_content_node(after) && is_content_node(last))
+    {
+        after = xml_node_next(xmq_text_merge(last, after));
+    }
+    return after;
+}
+
 /** Replace the references to entity in node and below with content (a text), a copy of
-    node_content, or an empty text when both are NULL. Returns the next node to visit. */
+    node_content (a document stands for its nodes), or an empty text when both are NULL.
+    Returns the next node to visit. */
 static XMQNode *xmq_replace_entity(XmlDom *doc, XMQNode *node, const char *entity, const char *content,
                                    XMQNode *node_content, int *count)
 {
@@ -16074,16 +16150,13 @@ static XMQNode *xmq_replace_entity(XmlDom *doc, XMQNode *node, const char *entit
     {
         if (!strcmp(xml_node_name(node), entity))
         {
-            XMQNode *new_node;
-            if (content) new_node = xml_node_new_text(doc, content);
-            else if (node_content) new_node = xml_node_copy(doc, node_content, true);
-            else new_node = xml_node_new_text(doc, ""); // eg --with-file of an empty file.
+            (*count)++;
+            if (!content && node_content) return xmq_replace_ref_with_nodes(doc, node, node_content);
+            XMQNode *new_node = xml_node_new_text(doc, content ? content : ""); // eg --with-file of an empty file.
             xml_node_replace(node, new_node);
             xml_node_free(node);
             node = new_node;
-            if (!content && node_content) xml_node_reconcile_ns(node);
             next = xml_node_next(node);
-            (*count)++;
         }
         if (xml_node_prev(node) != NULL && is_content_node(xml_node_prev(node)) && is_content_node(node))
         {
@@ -16121,6 +16194,11 @@ static int xmq_replace_entities(XMQDoc *doq, const char *entity, const char *con
 {
     XmlDom *doc = doq ? xmq_get_dom(doq) : NULL;
     if (!doc || !entity) return 0;
+    if (node_content && xml_node_kind(node_content) == XML_DOM_DOCUMENT)
+    {
+        // An empty document, or one with only a doctype, is an empty text.
+        if (!xmq_skip_doctypes(xml_node_first_child(node_content))) node_content = NULL;
+    }
     int count = 0;
     XMQNode *i = xml_node_first_child(xml_dom_document(doc));
     while (i)
@@ -18683,6 +18761,7 @@ char *xmqLineDoc(XMQLineConfig *lc, XMQDoc *doc)
     if (!settings) return NULL;
     xmqSetCompact(settings, true);
     xmqSetEscapeNewlines(settings, true);
+    xmqSetFinalNewline(settings, false);
     xmqSetColorMode(settings, XMQ_MONO);
     xmqSetOutputFormat(settings, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(settings, XMQ_RENDER_PLAIN);
@@ -23243,11 +23322,10 @@ void parse_ixml_string(XMQParseState *state, int **content)
         int uc = 0;
         size_t len = 0;
         bool ok = decode_utf8(state->i, state->buffer_stop, &uc, &len);
-        if (!ok || uc > 0x10ffff || uc == 0)
+        if (!ok || uc == 0)
         {
-            // A library must not exit, a string with broken utf8 is a syntax error, also
-            // a four byte sequence beyond U+10FFFF, eg F7 BF BF BF, and the overlong C0 80,
-            // whose 0 would end the zero terminated content.
+            // A library must not exit, a string with broken utf8 is a syntax error, also a NUL,
+            // that would end the zero terminated content.
             free_membuffer_and_free_content(buf);
             state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
             state->error_info = "broken utf8 in string";
@@ -24839,6 +24917,7 @@ bool is_json_null(XMQParseState *state);
 bool is_json_number(XMQParseState *state);
 bool is_json_quote_start(char c);
 bool is_json_whitespace(char c);
+bool is_json_key_element_name(const char *start, const char *stop, const char **colon);
 void json_print_namespace_declaration(XMQPrintState *ps, XmlNs *ns);
 XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr* a);
 void json_print_attributes(XMQPrintState *ps, XMQNode* node);
@@ -24879,7 +24958,29 @@ bool is_json_quote_start(char c)
     return c == '"';
 }
 
+/** Can the json key be the name of the element? The key _ cannot, since the element _ is an
+    anonymous value (the empty key), so it is stored like the other unsafe keys: _(_=_) */
+bool is_json_key_element_name(const char *start, const char *stop, const char **colon)
+{
+    if (stop == start+1 && *start == '_') return false;
+    return is_xmq_element_name(start, stop, colon);
+}
+
 #endif // XMQ_NO_JSON
+
+/** The value of the four hex digits of a \uXXXX escape at i, or -1 if they are not there. */
+static int json_hex4(const char *i, const char *stop)
+{
+    if (stop - i < 4) return -1;
+    int uc = 0;
+    for (int k = 0; k < 4; ++k)
+    {
+        if (!is_hex(i[k])) return -1;
+        uc = (uc << 4) | hex_value(i[k]);
+    }
+    return uc;
+}
+
 void eat_json_quote(XMQParseState *state, char **content_start, char **content_stop)
 {
     const char *start = state->i;
@@ -24923,30 +25024,34 @@ void eat_json_quote(XMQParseState *state, char **content_start, char **content_s
             else if (c == 'u')
             {
                 increment(c, 1, &i, &line, &col);
-                if (stop - i > 3)
+                int uc = json_hex4(i, stop);
+                if (uc >= 0)
                 {
-                    // Woot? Json can only escape unicode up to 0xffff ? What about 10000 up to 10ffff?
-                    if (is_hex(*(i+0)) && is_hex(*(i+1)) && is_hex(*(i+2)) && is_hex(*(i+3)))
+                    for (int k = 0; k < 4; ++k) increment(c, 1, &i, &line, &col);
+                    if (uc >= 0xd800 && uc <= 0xdfff)
                     {
-                        unsigned char c1 = hex_value(*(i+0));
-                        unsigned char c2 = hex_value(*(i+1));
-                        unsigned char c3 = hex_value(*(i+2));
-                        unsigned char c4 = hex_value(*(i+3));
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-
-                        int uc = (c1<<12)|(c2<<8)|(c3<<4)|c4;
-                        UTF8Char utf8;
-                        size_t n = encode_utf8(uc, &utf8);
-
-                        for (size_t j = 0; j < n; ++j)
+                        // A character above U+FFFF is written as two surrogates, eg \ud83d\ude00.
+                        int low = -1;
+                        if (uc <= 0xdbff && stop - i >= 6 && i[0] == '\\' && i[1] == 'u') low = json_hex4(i+2, stop);
+                        if (low >= 0xdc00 && low <= 0xdfff)
                         {
-                            membuffer_append_char(buf, utf8.bytes[j]);
+                            for (int k = 0; k < 6; ++k) increment(c, 1, &i, &line, &col);
+                            uc = 0x10000 + ((uc - 0xd800) << 10) + (low - 0xdc00);
                         }
-                        continue;
+                        else
+                        {
+                            // A lone surrogate is not a character, it cannot be written as utf8.
+                            uc = 0xfffd;
+                        }
                     }
+                    UTF8Char utf8;
+                    size_t n = encode_utf8(uc, &utf8);
+
+                    for (size_t j = 0; j < n; ++j)
+                    {
+                        membuffer_append_char(buf, utf8.bytes[j]);
+                    }
+                    continue;
                 }
             }
             free_membuffer_and_free_content(buf);
@@ -25135,7 +25240,7 @@ void parse_json_quote(XMQParseState *state, const char *key_start, const char *k
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -25262,7 +25367,7 @@ void parse_json_null(XMQParseState *state, const char *key_start, const char *ke
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -25349,7 +25454,7 @@ void parse_json_boolean(XMQParseState *state, const char *key_start, const char 
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -25420,7 +25525,7 @@ void parse_json_number(XMQParseState *state, const char *key_start, const char *
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -25507,7 +25612,7 @@ void parse_json_array(XMQParseState *state, const char *key_start, const char *k
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -25763,7 +25868,7 @@ void parse_json_object(XMQParseState *state, const char *key_start, const char *
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -26327,7 +26432,8 @@ void json_print_entity_node(XMQPrintState *ps, XMQNode* node)
 
     const char *name = xml_element_name(node);
 
-    print_utf8(ps, COLOR_none, 3, "\"&\":\"&", NULL, name, NULL, ";\"", NULL);
+    const char *key = ps->output_settings->compact ? "\"&\":\"&" : "\"&\": \"&";
+    print_utf8(ps, COLOR_none, 3, key, NULL, name, NULL, ";\"", NULL);
     ps->last_char = '"';
 }
 
@@ -26340,13 +26446,14 @@ XMQStatus json_print_standalone_quote(XMQPrintState *ps, XMQNode* container, XMQ
     char *quoted_value = rs.string;
     if (total == 1)
     {
-        print_utf8(ps, COLOR_none, 3, "\"|\":\"", NULL, quoted_value, NULL, "\"", NULL);
+        const char *key = ps->output_settings->compact ? "\"|\":\"" : "\"|\": \"";
+        print_utf8(ps, COLOR_none, 3, key, NULL, quoted_value, NULL, "\"", NULL);
     }
     else
     {
         char buf[32];
         buf[31] = 0;
-        snprintf(buf, 32, "\"|[%zu]\":\"", used);
+        snprintf(buf, 32, "\"|[%zu]\":%s\"", used, ps->output_settings->compact ? "" : " ");
         print_utf8(ps, COLOR_none, 3, buf, NULL, quoted_value, NULL, "\"", NULL);
     }
     free(quoted_value);
@@ -29441,7 +29548,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x1f) << 6) | (cc & 0x3f);
                 *out_len = 2;
-                return true;
+                if (*out_char >= 0x80) return true;
             }
         }
     }
@@ -29455,7 +29562,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x0f) << 12) | ((cc & 0x3f) << 6) | (ccc & 0x3f) ;
                 *out_len = 3;
-                return true;
+                if (*out_char >= 0x800 && (*out_char < 0xd800 || *out_char > 0xdfff)) return true;
             }
         }
     }
@@ -29470,12 +29577,12 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x07) << 18) | ((cc & 0x3f) << 12) | ((ccc & 0x3f) << 6) | (cccc & 0x3f);
                 *out_len = 4;
-                return true;
+                if (*out_char >= 0x10000 && *out_char <= 0x10ffff) return true;
             }
         }
     }
 
-    // Illegal utf8.
+    // Illegal utf8: broken, overlong (more bytes than needed), a surrogate or beyond U+10FFFF.
     *out_char = 1;
     *out_len = 1;
     return false;
@@ -178863,6 +178970,8 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_ENTITY_EXPANSION: return "entity expansion failed";
     case XMQ_ERROR_INVALID_UTF8: return "invalid UTF-8";
     case XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
+    case XMQ_ERROR_DUPLICATE_ATTRIBUTE: return "duplicate attribute";
+    case XMQ_ERROR_UNEXPECTED_DOCTYPE: return "there can only be one doctype and it must be before the first element";
     case XMQ_WARNING_QUOTES_NEEDED: return "perhaps you need more quotes to quote this quote";
     }
     assert(false);
@@ -179836,10 +179945,29 @@ void parse_xmq(XMQParseState *state)
         else if (is_xmq_quote_start(c)) parse_xmq_quote(state, LEVEL_XMQ);
         else if (is_xmq_entity_start(c)) parse_xmq_entity(state, LEVEL_XMQ);
         else if (is_xmq_comment_start(c, cc)) parse_xmq_comment(state, cc);
-        else if (is_xmq_element_start(c)) parse_xmq_element(state);
-        else if (is_xmq_doctype_start(state->i, end)) parse_xmq_doctype(state);
+        else if (is_xmq_element_start(c))
+        {
+            state->element_seen = true;
+            parse_xmq_element(state);
+        }
+        else if (is_xmq_doctype_start(state->i, end))
+        {
+            if (state->element_seen || state->doctype_seen)
+            {
+                state->error_nr = XMQ_ERROR_UNEXPECTED_DOCTYPE;
+                longjmp(state->error_handler, 1);
+            }
+            state->doctype_seen = true;
+            parse_xmq_doctype(state);
+        }
         else if (is_xmq_pi_start(state->i, end)) parse_xmq_pi(state);
-        else if (c == '<') parse_xmq_embedded_xml(state);
+        else if (c == '<')
+        {
+            // Embedded xml that starts with an element, not with a comment or a pi.
+            char x = end - state->i > 1 ? xmq_parser_peek(state, 1) : 0;
+            if (x != '!' && x != '?') state->element_seen = true;
+            parse_xmq_embedded_xml(state);
+        }
         else if (c == '}') return;
         else
         {
@@ -180214,10 +180342,76 @@ void parse_xmq_pi(XMQParseState *state)
     parse_xmq_element_internal(state, false, true);
 }
 
+/** The name of an attribute with its prefix, eg alfa, x:alfa or xmlns:x, and where it is. */
+typedef struct XMQAttrName
+{
+    const char *start;
+    size_t len;
+    size_t line;
+    size_t col;
+} XMQAttrName;
+
+static int compare_attr_names(const void *a, const void *b)
+{
+    const XMQAttrName *x = (const XMQAttrName*)a;
+    const XMQAttrName *y = (const XMQAttrName*)b;
+    if (x->len != y->len) return x->len < y->len ? -1 : 1;
+    int c = memcmp(x->start, y->start, x->len);
+    if (c != 0) return c;
+    // Equal names in the order of the source.
+    return x->start < y->start ? -1 : (x->start > y->start ? 1 : 0);
+}
+
+static void add_attr_name(XMQParseState *state, const char *start, const char *stop, size_t line, size_t col)
+{
+    if (state->num_attr_names == state->max_attr_names)
+    {
+        size_t max = state->max_attr_names ? 2*state->max_attr_names : 16;
+        XMQAttrName *names = (XMQAttrName*)realloc(state->attr_names, max*sizeof(XMQAttrName));
+        if (!names)
+        {
+            state->error_nr = XMQ_ERROR_OOM;
+            longjmp(state->error_handler, 1);
+        }
+        state->attr_names = names;
+        state->max_attr_names = max;
+    }
+    XMQAttrName *n = &state->attr_names[state->num_attr_names++];
+    n->start = start;
+    n->len = stop-start;
+    n->line = line;
+    n->col = col;
+}
+
+/** An element cannot have two attributes with the same name, like in xml. The error is at the
+    first attribute that repeats a name. */
+static void check_duplicate_attributes(XMQParseState *state)
+{
+    size_t n = state->num_attr_names;
+    if (n < 2) return;
+    // Sorted, so that many attributes do not take quadratic time.
+    qsort(state->attr_names, n, sizeof(XMQAttrName), compare_attr_names);
+    const XMQAttrName *found = NULL;
+    for (size_t i = 1; i < n; ++i)
+    {
+        const XMQAttrName *a = &state->attr_names[i-1];
+        const XMQAttrName *b = &state->attr_names[i];
+        if (a->len == b->len && !memcmp(a->start, b->start, a->len) &&
+            (!found || b->start < found->start)) found = b;
+    }
+    if (!found) return;
+    state->i = found->start;
+    state->line = found->line;
+    state->col = found->col;
+    state->error_nr = XMQ_ERROR_DUPLICATE_ATTRIBUTE;
+    longjmp(state->error_handler, 1);
+}
+
 /** Parse a list of attribute key = value, or just key children until a ')' is found. */
 void parse_xmq_attributes(XMQParseState *state)
 {
     const char *end = state->buffer_stop;
+    state->num_attr_names = 0;
 
     while (state->i < end)
     {
@@ -180225,7 +180419,11 @@ void parse_xmq_attributes(XMQParseState *state)
 
         // Only xmq whitespace, a tab is not eaten by parse_xmq_whitespace and would loop.
         if (is_xmq_token_whitespace(c)) parse_xmq_whitespace(state);
-        else if (c == ')') return;
+        else if (c == ')')
+        {
+            check_duplicate_attributes(state);
+            return;
+        }
         // A key start that is not a name character (eg ; or å) would give an empty key
         // without advancing, stop here so that the attributes are reported as not closed.
         else if (is_xmq_attribute_key_start(c) && is_xmq_text_name(c)) parse_xmq_attribute(state);
@@ -180246,6 +180444,7 @@ void parse_xmq_attribute(XMQParseState *state)
 
     eat_xmq_text_name(state, &name_start, &name_stop, &ns_start, &ns_stop);
     const char *stop = state->i;
+    add_attr_name(state, ns_start ? ns_start : name_start, name_stop, start_line, start_col);
 
     if (!ns_start)
     {
@@ -180802,8 +181001,6 @@ void print_entity_node(XMQPrintState *ps, XMQNode *node)
 
     XMQColor c = COLOR_entity;
 
-    if (*xml_node_name(node) == '_') c = COLOR_quote;
-
     print_utf8(ps, c, 1, "&", NULL);
     print_utf8(ps, c, 1, xml_node_name(node), NULL);
     print_utf8(ps, c, 1, ";", NULL);
@@ -181198,11 +181395,14 @@ void print_explicit_spaces(XMQPrintState *ps, XMQColor c, int num)
 void print_quoted_spaces(XMQPrintState *ps, XMQColor color, int num)
 {
     XMQOutputSettings *os = ps->output_settings;
-    XMQTheme *c = os->theme;
     XMQWrite write = os->content.write;
     void *writer_state = os->content.writer_state;
 
-    if (c && c->quote.pre) write(writer_state, c->quote.pre, NULL);
+    const char *pre = NULL;
+    const char *post = NULL;
+    getThemeStrings(os, color, &pre, &post);
+
+    if (pre) write(writer_state, pre, NULL);
     write(writer_state, "'", NULL);
     for (int i=0; i<num; ++i)
     {
@@ -181211,7 +181411,7 @@ void print_quoted_spaces(XMQPrintState *ps, XMQColor color, int num)
     ps->current_indent += num;
     ps->last_char = '\'';
     write(writer_state, "'", NULL);
-    if (c && c->quote.post) write(writer_state, c->quote.post, NULL);
+    if (post) write(writer_state, post, NULL);
 }
 
 void print_quotes(XMQPrintState *ps, int num, XMQColor color, bool use_double_quotes)
@@ -181751,6 +181951,8 @@ void print_quote_lines_and_color_uwhitespace(XMQPrintState *ps,
             ps->current_indent = 0;
             ps->last_char = 0;
             print_white_spaces(ps, ps->line_indent);
+            // The last print_nl started the color again.
+            if (post) write(writer_state, post, NULL);
         }
         if (align_with_quote) ps->line_indent++;
     }

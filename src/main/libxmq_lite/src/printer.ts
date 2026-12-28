@@ -504,8 +504,7 @@ function print_content_node(ps: XMQPrintState, text: string): void
 function print_entity_node(ps: XMQPrintState, name: string): void
 {
     check_space_before_entity_node(ps);
-    let c = XMQColor.COLOR_entity;
-    if (name === "" || name.charAt(0) === "_") c = XMQColor.COLOR_quote;
+    const c = XMQColor.COLOR_entity;
     print_utf8(ps, c, "&");
     print_utf8(ps, c, name);
     print_utf8(ps, c, ";");
@@ -696,17 +695,15 @@ function print_quotes(ps: XMQPrintState, num: number, color: XMQColor | null, us
 }
 
 /** Java XMQPrinter.print_quoted_spaces: prints '...spaces...' */
-function print_quoted_spaces(ps: XMQPrintState, _color: XMQColor, num: number): void
+function print_quoted_spaces(ps: XMQPrintState, color: XMQColor, num: number): void
 {
-    // Like C print_quoted_spaces this always uses the quote color.
-    const q = ps.theme === null ? null : ps.theme.getStringsFor(XMQColor.COLOR_quote);
-    if (q !== null) write(ps, q.pre);
+    write(ps, color_pre(ps, color));
     write(ps, "'");
     if (num > 0) write(ps, ps.explicit_space.repeat(num));
     ps.current_indent += num;
     ps.last_char = "'";
     write(ps, "'");
-    if (q !== null) write(ps, q.post);
+    write(ps, color_post(ps, color));
 }
 
 /** Java XMQPrinter.print_char_entity for a single character. */
@@ -1280,6 +1277,8 @@ function print_quote_lines_and_color_uwhitespace(ps: XMQPrintState, color: XMQCo
             ps.current_indent = 0;
             ps.last_char = "";
             print_white_spaces(ps, ps.line_indent);
+            // The last print_nl started the color again.
+            write(ps, post);
         }
         if (align_with_quote) ps.line_indent++;
     }

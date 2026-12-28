@@ -1,0 +1,7 @@
+START
+a(xmlns:q=u q:x=1 xmlns:q=v)
+ERROR
+.../error_027_duplicate_ns_declaration.input:1:19: error: duplicate attribute
+a(xmlns:q=u q:x=1 xmlns:q=v)
+                  ^
+END

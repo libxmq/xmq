@@ -57,6 +57,7 @@ bool is_json_null(XMQParseState *state);
 bool is_json_number(XMQParseState *state);
 bool is_json_quote_start(char c);
 bool is_json_whitespace(char c);
+bool is_json_key_element_name(const char *start, const char *stop, const char **colon);
 void json_print_namespace_declaration(XMQPrintState *ps, XmlNs *ns);
 XMQStatus json_print_attribute(XMQPrintState *ps, XMQAttr* a);
 void json_print_attributes(XMQPrintState *ps, XMQNode* node);
@@ -97,7 +98,29 @@ bool is_json_quote_start(char c)
     return c == '"';
 }
 
+/** Can the json key be the name of the element? The key _ cannot, since the element _ is an
+    anonymous value (the empty key), so it is stored like the other unsafe keys: _(_=_) */
+bool is_json_key_element_name(const char *start, const char *stop, const char **colon)
+{
+    if (stop == start+1 && *start == '_') return false;
+    return is_xmq_element_name(start, stop, colon);
+}
+
 #endif // XMQ_NO_JSON
+
+/** The value of the four hex digits of a \uXXXX escape at i, or -1 if they are not there. */
+static int json_hex4(const char *i, const char *stop)
+{
+    if (stop - i < 4) return -1;
+    int uc = 0;
+    for (int k = 0; k < 4; ++k)
+    {
+        if (!is_hex(i[k])) return -1;
+        uc = (uc << 4) | hex_value(i[k]);
+    }
+    return uc;
+}
+
 void eat_json_quote(XMQParseState *state, char **content_start, char **content_stop)
 {
     const char *start = state->i;
@@ -141,30 +164,34 @@ void eat_json_quote(XMQParseState *state, char **content_start, char **content_s
             else if (c == 'u')
             {
                 increment(c, 1, &i, &line, &col);
-                if (stop - i > 3)
+                int uc = json_hex4(i, stop);
+                if (uc >= 0)
                 {
-                    // Woot? Json can only escape unicode up to 0xffff ? What about 10000 up to 10ffff?
-                    if (is_hex(*(i+0)) && is_hex(*(i+1)) && is_hex(*(i+2)) && is_hex(*(i+3)))
+                    for (int k = 0; k < 4; ++k) increment(c, 1, &i, &line, &col);
+                    if (uc >= 0xd800 && uc <= 0xdfff)
                     {
-                        unsigned char c1 = hex_value(*(i+0));
-                        unsigned char c2 = hex_value(*(i+1));
-                        unsigned char c3 = hex_value(*(i+2));
-                        unsigned char c4 = hex_value(*(i+3));
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-                        increment(c, 1, &i, &line, &col);
-
-                        int uc = (c1<<12)|(c2<<8)|(c3<<4)|c4;
-                        UTF8Char utf8;
-                        size_t n = encode_utf8(uc, &utf8);
-
-                        for (size_t j = 0; j < n; ++j)
+                        // A character above U+FFFF is written as two surrogates, eg \ud83d\ude00.
+                        int low = -1;
+                        if (uc <= 0xdbff && stop - i >= 6 && i[0] == '\\' && i[1] == 'u') low = json_hex4(i+2, stop);
+                        if (low >= 0xdc00 && low <= 0xdfff)
                         {
-                            membuffer_append_char(buf, utf8.bytes[j]);
+                            for (int k = 0; k < 6; ++k) increment(c, 1, &i, &line, &col);
+                            uc = 0x10000 + ((uc - 0xd800) << 10) + (low - 0xdc00);
                         }
-                        continue;
+                        else
+                        {
+                            // A lone surrogate is not a character, it cannot be written as utf8.
+                            uc = 0xfffd;
+                        }
                     }
+                    UTF8Char utf8;
+                    size_t n = encode_utf8(uc, &utf8);
+
+                    for (size_t j = 0; j < n; ++j)
+                    {
+                        membuffer_append_char(buf, utf8.bytes[j]);
+                    }
+                    continue;
                 }
             }
             free_membuffer_and_free_content(buf);
@@ -353,7 +380,7 @@ void parse_json_quote(XMQParseState *state, const char *key_start, const char *k
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -480,7 +507,7 @@ void parse_json_null(XMQParseState *state, const char *key_start, const char *ke
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -567,7 +594,7 @@ void parse_json_boolean(XMQParseState *state, const char *key_start, const char 
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -638,7 +665,7 @@ void parse_json_number(XMQParseState *state, const char *key_start, const char *
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -725,7 +752,7 @@ void parse_json_array(XMQParseState *state, const char *key_start, const char *k
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -981,7 +1008,7 @@ void parse_json_object(XMQParseState *state, const char *key_start, const char *
         key_start = underline;
         key_stop = underline+1;
     }
-    else if (!is_xmq_element_name(key_start, key_stop, &colon))
+    else if (!is_json_key_element_name(key_start, key_stop, &colon))
     {
         unsafe_key_start = key_start;
         unsafe_key_stop = key_stop;
@@ -1545,7 +1572,8 @@ void json_print_entity_node(XMQPrintState *ps, XMQNode* node)
 
     const char *name = xml_element_name(node);
 
-    print_utf8(ps, COLOR_none, 3, "\"&\":\"&", NULL, name, NULL, ";\"", NULL);
+    const char *key = ps->output_settings->compact ? "\"&\":\"&" : "\"&\": \"&";
+    print_utf8(ps, COLOR_none, 3, key, NULL, name, NULL, ";\"", NULL);
     ps->last_char = '"';
 }
 
@@ -1558,13 +1586,14 @@ XMQStatus json_print_standalone_quote(XMQPrintState *ps, XMQNode* container, XMQ
     char *quoted_value = rs.string;
     if (total == 1)
     {
-        print_utf8(ps, COLOR_none, 3, "\"|\":\"", NULL, quoted_value, NULL, "\"", NULL);
+        const char *key = ps->output_settings->compact ? "\"|\":\"" : "\"|\": \"";
+        print_utf8(ps, COLOR_none, 3, key, NULL, quoted_value, NULL, "\"", NULL);
     }
     else
     {
         char buf[32];
         buf[31] = 0;
-        snprintf(buf, 32, "\"|[%zu]\":\"", used);
+        snprintf(buf, 32, "\"|[%zu]\":%s\"", used, ps->output_settings->compact ? "" : " ");
         print_utf8(ps, COLOR_none, 3, buf, NULL, quoted_value, NULL, "\"", NULL);
     }
     free(quoted_value);

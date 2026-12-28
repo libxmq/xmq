@@ -539,7 +539,6 @@ public class XMQPrinter
         check_space_before_entity_node(ps);
         String name = node.name();
         XMQColor c = XMQColor.COLOR_entity;
-        if (name.isEmpty() || name.charAt(0) == '_') c = XMQColor.COLOR_quote;
         print_utf8(ps, c, "&");
         print_utf8(ps, c, name);
         print_utf8(ps, c, ";");
@@ -728,15 +727,13 @@ public class XMQPrinter
     /** Mirrors C print_quoted_spaces. Prints '...spaces...', wrapped in the color. */
     void print_quoted_spaces(XMQPrintState ps, XMQColor color, int num)
     {
-        // Like C print_quoted_spaces this always uses the quote color.
-        XMQThemeStrings q = ps.theme == null ? null : ps.theme.quote;
-        if (q != null) write(ps, q.pre());
+        write(ps, color_pre(ps, color));
         write(ps, "'");
         for (int i = 0; i < num; ++i) write(ps, ps.explicit_space);
         ps.current_indent += num;
         ps.last_char = '\'';
         write(ps, "'");
-        if (q != null) write(ps, q.post());
+        write(ps, color_post(ps, color));
     }
 
     /** Mirrors C print_char_entity for a single character, wrapped in the color. */
@@ -1321,6 +1318,8 @@ public class XMQPrinter
                 ps.current_indent = 0;
                 ps.last_char = 0;
                 print_white_spaces(ps, ps.line_indent);
+                // The last print_nl started the color again.
+                write(ps, post);
             }
             if (align_with_quote) ps.line_indent++;
         }

@@ -789,10 +789,29 @@ void parse_xmq(XMQParseState *state)
         else if (is_xmq_quote_start(c)) parse_xmq_quote(state, LEVEL_XMQ);
         else if (is_xmq_entity_start(c)) parse_xmq_entity(state, LEVEL_XMQ);
         else if (is_xmq_comment_start(c, cc)) parse_xmq_comment(state, cc);
-        else if (is_xmq_element_start(c)) parse_xmq_element(state);
-        else if (is_xmq_doctype_start(state->i, end)) parse_xmq_doctype(state);
+        else if (is_xmq_element_start(c))
+        {
+            state->element_seen = true;
+            parse_xmq_element(state);
+        }
+        else if (is_xmq_doctype_start(state->i, end))
+        {
+            if (state->element_seen || state->doctype_seen)
+            {
+                state->error_nr = XMQ_ERROR_UNEXPECTED_DOCTYPE;
+                longjmp(state->error_handler, 1);
+            }
+            state->doctype_seen = true;
+            parse_xmq_doctype(state);
+        }
         else if (is_xmq_pi_start(state->i, end)) parse_xmq_pi(state);
-        else if (c == '<') parse_xmq_embedded_xml(state);
+        else if (c == '<')
+        {
+            // Embedded xml that starts with an element, not with a comment or a pi.
+            char x = end - state->i > 1 ? xmq_parser_peek(state, 1) : 0;
+            if (x != '!' && x != '?') state->element_seen = true;
+            parse_xmq_embedded_xml(state);
+        }
         else if (c == '}') return;
         else
         {
@@ -1167,10 +1186,76 @@ void parse_xmq_pi(XMQParseState *state)
     parse_xmq_element_internal(state, false, true);
 }
 
+/** The name of an attribute with its prefix, eg alfa, x:alfa or xmlns:x, and where it is. */
+typedef struct XMQAttrName
+{
+    const char *start;
+    size_t len;
+    size_t line;
+    size_t col;
+} XMQAttrName;
+
+static int compare_attr_names(const void *a, const void *b)
+{
+    const XMQAttrName *x = (const XMQAttrName*)a;
+    const XMQAttrName *y = (const XMQAttrName*)b;
+    if (x->len != y->len) return x->len < y->len ? -1 : 1;
+    int c = memcmp(x->start, y->start, x->len);
+    if (c != 0) return c;
+    // Equal names in the order of the source.
+    return x->start < y->start ? -1 : (x->start > y->start ? 1 : 0);
+}
+
+static void add_attr_name(XMQParseState *state, const char *start, const char *stop, size_t line, size_t col)
+{
+    if (state->num_attr_names == state->max_attr_names)
+    {
+        size_t max = state->max_attr_names ? 2*state->max_attr_names : 16;
+        XMQAttrName *names = (XMQAttrName*)realloc(state->attr_names, max*sizeof(XMQAttrName));
+        if (!names)
+        {
+            state->error_nr = XMQ_ERROR_OOM;
+            longjmp(state->error_handler, 1);
+        }
+        state->attr_names = names;
+        state->max_attr_names = max;
+    }
+    XMQAttrName *n = &state->attr_names[state->num_attr_names++];
+    n->start = start;
+    n->len = stop-start;
+    n->line = line;
+    n->col = col;
+}
+
+/** An element cannot have two attributes with the same name, like in xml. The error is at the
+    first attribute that repeats a name. */
+static void check_duplicate_attributes(XMQParseState *state)
+{
+    size_t n = state->num_attr_names;
+    if (n < 2) return;
+    // Sorted, so that many attributes do not take quadratic time.
+    qsort(state->attr_names, n, sizeof(XMQAttrName), compare_attr_names);
+    const XMQAttrName *found = NULL;
+    for (size_t i = 1; i < n; ++i)
+    {
+        const XMQAttrName *a = &state->attr_names[i-1];
+        const XMQAttrName *b = &state->attr_names[i];
+        if (a->len == b->len && !memcmp(a->start, b->start, a->len) &&
+            (!found || b->start < found->start)) found = b;
+    }
+    if (!found) return;
+    state->i = found->start;
+    state->line = found->line;
+    state->col = found->col;
+    state->error_nr = XMQ_ERROR_DUPLICATE_ATTRIBUTE;
+    longjmp(state->error_handler, 1);
+}
+
 /** Parse a list of attribute key = value, or just key children until a ')' is found. */
 void parse_xmq_attributes(XMQParseState *state)
 {
     const char *end = state->buffer_stop;
+    state->num_attr_names = 0;
 
     while (state->i < end)
     {
@@ -1178,7 +1263,11 @@ void parse_xmq_attributes(XMQParseState *state)
 
         // Only xmq whitespace, a tab is not eaten by parse_xmq_whitespace and would loop.
         if (is_xmq_token_whitespace(c)) parse_xmq_whitespace(state);
-        else if (c == ')') return;
+        else if (c == ')')
+        {
+            check_duplicate_attributes(state);
+            return;
+        }
         // A key start that is not a name character (eg ; or å) would give an empty key
         // without advancing, stop here so that the attributes are reported as not closed.
         else if (is_xmq_attribute_key_start(c) && is_xmq_text_name(c)) parse_xmq_attribute(state);
@@ -1199,6 +1288,7 @@ void parse_xmq_attribute(XMQParseState *state)
 
     eat_xmq_text_name(state, &name_start, &name_stop, &ns_start, &ns_stop);
     const char *stop = state->i;
+    add_attr_name(state, ns_start ? ns_start : name_start, name_stop, start_line, start_col);
 
     if (!ns_start)
     {

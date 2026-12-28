@@ -1727,11 +1727,10 @@ void parse_ixml_string(XMQParseState *state, int **content)
         int uc = 0;
         size_t len = 0;
         bool ok = decode_utf8(state->i, state->buffer_stop, &uc, &len);
-        if (!ok || uc > 0x10ffff || uc == 0)
+        if (!ok || uc == 0)
         {
-            // A library must not exit, a string with broken utf8 is a syntax error, also
-            // a four byte sequence beyond U+10FFFF, eg F7 BF BF BF, and the overlong C0 80,
-            // whose 0 would end the zero terminated content.
+            // A library must not exit, a string with broken utf8 is a syntax error, also a NUL,
+            // that would end the zero terminated content.
             free_membuffer_and_free_content(buf);
             state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
             state->error_info = "broken utf8 in string";

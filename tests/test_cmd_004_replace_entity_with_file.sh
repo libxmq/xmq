@@ -29,3 +29,20 @@ else
     echo "ERROR: test cmd 004 replace-entity --with-file"
     exit 1
 fi
+
+# All the top level nodes but the doctype are inserted. In an attribute only the texts are.
+echo "!DOCTYPE = x // note
+b=1 c=2 'end'" > $OUTPUT/with_nodes.xmq
+echo "div(a=('x' &dom; 'y')){&dom; p=&dom;}" > $OUTPUT/with_input.xmq
+echo "div(a=('x1' '2' 'endy')){/*note*/b=1 c=2'end'p{/*note*/b=1 c=2'end'}}" > $OUTPUT/with_expected.xmq
+$PROG $OUTPUT/with_input.xmq :replace-entity --with-file dom $OUTPUT/with_nodes.xmq :to-xmq --compact > $OUTPUT/with_output.xmq 2>&1
+# The old form, the file after the equals sign.
+$PROG $OUTPUT/with_input.xmq :replace-entity dom --with-file=$OUTPUT/with_nodes.xmq :to-xmq --compact > $OUTPUT/with_output2.xmq 2>&1
+
+if diff $OUTPUT/with_expected.xmq $OUTPUT/with_output.xmq && diff $OUTPUT/with_expected.xmq $OUTPUT/with_output2.xmq
+then
+    echo "OK: test cmd 004 replace-entity --with-file with several nodes"
+else
+    echo "ERROR: test cmd 004 replace-entity --with-file with several nodes"
+    exit 1
+fi

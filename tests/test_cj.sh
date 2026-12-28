@@ -79,6 +79,9 @@ one()
 export -f one
 
 touch "$OUT/differ.txt"
+# The two forms of replace-entity with a file.
+printf '<!DOCTYPE r [<!ENTITY e "x">]>\n<r a="b">&e;<c>&e;</c></r>\n' > "$OUT/replace_entity.xml"
+printf '<!DOCTYPE d><!--n--><d>1</d><?p q?>\n' > "$OUT/with_file.xml"
 # Every xml file plain, the files declaring entities also after expand-entities,
 # and every html file to-html and to-xml.
 {
@@ -89,6 +92,9 @@ touch "$OUT/differ.txt"
     sed 's/^/:to-xml-c14n /' "$FILES"
     grep "/tests/libxml2/test/c14n/" "$FILES" | sed 's/^/:to-xml-exc-c14n /'
     grep "/tests/libxml2/test/c14n/" "$FILES" | sed 's/^/:to-xml-c14n11 /'
+    echo ":to-xml $OUT/replace_entity.xml :replace-entity --with-file e $OUT/with_file.xml"
+    echo ":to-xml $OUT/replace_entity.xml :replace-entity e --with-file=$OUT/with_file.xml"
+    echo ":to-xml $OUT/replace_entity.xml :replace-entity e --with-text-file=$OUT/with_file.xml"
 } | xargs -P "${JOBS:-8}" -L 1 bash -c 'one "$@"' _
 
 NH=$(( $(wc -l < "$HTML_FILES") ))

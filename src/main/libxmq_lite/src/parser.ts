@@ -83,6 +83,10 @@ export abstract class XMQParser
 
     /** The depth of the xmq bodies being parsed. */
     protected nesting_depth_ = 0;
+    private element_seen_ = false; // An element has been parsed, a doctype must be before it.
+    private doctype_seen_ = false; // A doctype has been parsed, there can only be one.
+    private readonly attr_names_ = new Set<string>(); // The attributes of the element being parsed.
+    private duplicate_attr_: [number, number, number] | null = null; // The first attribute that repeats a name: position, line, column.
 
     protected source_ = ""; // Used for generating error messages.
     protected buffer_ = ""; // The xmq source to parse.
@@ -138,6 +142,8 @@ export abstract class XMQParser
         this.line_ = 1;
         this.col_ = 1;
         this.line_start_ = 0;
+        this.element_seen_ = false;
+        this.doctype_seen_ = false;
         this.nesting_depth_ = 0;
         this.last_suspicios_quote_end_ = -1;
         this.setup();
@@ -818,12 +824,24 @@ export abstract class XMQParser
     /** XMQParser.parse_xmq_attributes: key = value, or key, until a ) is found. */
     private parse_xmq_attributes(): void
     {
+        this.attr_names_.clear();
+        this.duplicate_attr_ = null;
         while (this.i_ < this.buffer_len_)
         {
             const c = this.currentChar();
 
             if (is_xmq_token_whitespace(c)) this.parse_xmq_whitespace();
-            else if (c === ")") return;
+            else if (c === ")")
+            {
+                // An element cannot have two attributes with the same name, like in xml.
+                const duplicate = this.duplicate_attr_ as [number, number, number] | null;
+                if (duplicate !== null)
+                {
+                    const [pos, line, col] = duplicate;
+                    throw this.error_at(ParseErrorCode.XMQ_ERROR_DUPLICATE_ATTRIBUTE, pos, line, col);
+                }
+                return;
+            }
             // A key start that is not a name character (eg ; or å) would give an empty key
             // without advancing, stop here so that the attributes are reported as not closed.
             else if (is_xmq_attribute_key_start(c) && is_xmq_text_name(c)) this.parse_xmq_attribute();
@@ -838,6 +856,12 @@ export abstract class XMQParser
         let start_col = this.col_;
 
         const [name_start, name_stop, ns_start, ns_stop] = this.eat_xmq_text_name();
+
+        // The name with its prefix, eg alfa, x:alfa or xmlns:x.
+        const full_start = ns_stop === 0 ? name_start : ns_start;
+        const full_name = this.buffer_.substring(full_start, name_stop);
+        if (this.attr_names_.has(full_name) && this.duplicate_attr_ === null) this.duplicate_attr_ = [full_start, start_line, start_col];
+        this.attr_names_.add(full_name);
 
         if (ns_stop === 0)
         {
@@ -1060,16 +1084,27 @@ export abstract class XMQParser
             else if (c === "'" || c === "\"") this.parse_xmq_quote(XMQLevel.LEVEL_XMQ);
             else if (c === "&") this.parse_xmq_entity(XMQLevel.LEVEL_XMQ);
             else if (is_xmq_comment_start(c, cc)) this.parse_xmq_comment();
-            else if (is_xmq_element_start(c)) { if (this.parse_xmq_element_internal(false, false)) open++; }
+            else if (is_xmq_element_start(c)) { this.element_seen_ = true; if (this.parse_xmq_element_internal(false, false)) open++; }
             else if (c === "}")
             {
                 if (open === 0) return;
                 this.close_body();
                 open--;
             }
-            else if (this.is_xmq_doctype_start()) { if (this.parse_xmq_element_internal(true, false)) open++; }
+            else if (this.is_xmq_doctype_start())
+            {
+                if (this.element_seen_ || this.doctype_seen_) throw this.error_here(ParseErrorCode.XMQ_ERROR_UNEXPECTED_DOCTYPE);
+                this.doctype_seen_ = true;
+                if (this.parse_xmq_element_internal(true, false)) open++;
+            }
             else if (this.is_xmq_pi_start()) { if (this.parse_xmq_element_internal(false, true)) open++; }
-            else if (c === "<") this.parse_xmq_embedded_xml();
+            else if (c === "<")
+            {
+                // Embedded xml that starts with an element, not with a comment or a pi.
+                const x = this.buffer_.charAt(this.i_ + 1);
+                if (x !== "!" && x !== "?") this.element_seen_ = true;
+                this.parse_xmq_embedded_xml();
+            }
             else if (this.possibly_lost_content_after_equals())
             {
                 throw this.error_at(ParseErrorCode.XMQ_ERROR_EXPECTED_CONTENT_AFTER_EQUALS, this.last_equals_start_,

@@ -390,7 +390,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x1f) << 6) | (cc & 0x3f);
                 *out_len = 2;
-                return true;
+                if (*out_char >= 0x80) return true;
             }
         }
     }
@@ -404,7 +404,7 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x0f) << 12) | ((cc & 0x3f) << 6) | (ccc & 0x3f) ;
                 *out_len = 3;
-                return true;
+                if (*out_char >= 0x800 && (*out_char < 0xd800 || *out_char > 0xdfff)) return true;
             }
         }
     }
@@ -419,12 +419,12 @@ bool decode_utf8(const char *start, const char *stop, int *out_char, size_t *out
             {
                 *out_char = ((c & 0x07) << 18) | ((cc & 0x3f) << 12) | ((ccc & 0x3f) << 6) | (cccc & 0x3f);
                 *out_len = 4;
-                return true;
+                if (*out_char >= 0x10000 && *out_char <= 0x10ffff) return true;
             }
         }
     }
 
-    // Illegal utf8.
+    // Illegal utf8: broken, overlong (more bytes than needed), a surrogate or beyond U+10FFFF.
     *out_char = 1;
     *out_len = 1;
     return false;

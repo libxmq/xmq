@@ -156,6 +156,17 @@ check "not the first parse" 1 'xmq: --select=//house can only be given to a late
 check "not an explicit first parse" 1 'xmq: --select=//house can only be given to a later :parse' \
       :parse --select=//house $C :to-xmq -c
 
+# A parse with a recovered error, its root has the attribute ixml:state. xmqj has no recovery.
+case "$PROG" in
+*xmqj*|*jar*) ;;
+*)
+    printf 's = item*. -item = w, -";" | %%error, -";". w = ["a"-"z"]+.' > $OUTPUT/recover.ixml
+    echo "<r><h>ab;1;cd;</h></r>" > $OUTPUT/recover.xml
+    check "unwrap a recovered parse" 0 'r{h{w=ab xmq:error(xmlns:xmq=https://libxmq.org/ns)=1 w=cd}}' \
+          $OUTPUT/recover.xml :parse --ixml=$OUTPUT/recover.ixml --ixml-recover --select=//h --replace-content --unwrap :to-xmq -c
+    ;;
+esac
+
 if [ "$FAILED" = "0" ]
 then
     echo "OK: test cmd 016 parse select"

@@ -1,0 +1,15 @@
+INPUT
+{"\ud83d\ude00":"a\uD83D\uDE00b","lone":["\ud83d","\ude00x","\ud83d\u0041"]}
+XMQ
+_ {
+    _(_ = 😀) = a😀b
+    lone(A)
+    {
+        _ = �
+        _ = �x
+        _ = �A
+    }
+}
+JSON
+{"😀":"a😀b","lone":["�","�x","�A"]}
+END

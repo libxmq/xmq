@@ -603,7 +603,7 @@ public class JsonPrinter extends XMQPrinter
     void print_entity_node(XMQPrintState ps, XmlNode node)
     {
         check_comma(ps);
-        print(ps, "\"&\":\"&" + node.name() + ";\"");
+        print(ps, "\"&\":" + (compact(ps) ? "" : " ") + "\"&" + node.name() + ";\"");
         ps.last_char = '"';
     }
 
@@ -611,8 +611,9 @@ public class JsonPrinter extends XMQPrinter
     {
         check_comma(ps);
         String quoted = quote(node.content(), false);
-        if (total == 1) print(ps, "\"|\":\"" + quoted + "\"");
-        else print(ps, "\"|[" + used + "]\":\"" + quoted + "\"");
+        String space = compact(ps) ? "" : " ";
+        if (total == 1) print(ps, "\"|\":" + space + "\"" + quoted + "\"");
+        else print(ps, "\"|[" + used + "]\":" + space + "\"" + quoted + "\"");
         ps.last_char = '"';
     }
 

@@ -150,7 +150,7 @@ async function test(kind, x)
     eq(kind + " xmqParseBuffer implicit root", x.xmqParseBuffer(d3, "y = 1", "top", 0) === x.XMQ_OK && getString(x, d3, "/top/y"), "1");
     x.xmqFreeDoc(d3);
     eq(kind + " xmqPrint xmq", print(x, d2, x.XMQ_CONTENT_XMQ), "a {\n    'ö'\n    b = 2\n}\n");
-    eq(kind + " xmqPrint json", print(x, d2, x.XMQ_CONTENT_JSON), "{\n    \"_\": \"a\",\n    \"|\":\"ö\",\n    \"b\": 2\n}\n");
+    eq(kind + " xmqPrint json", print(x, d2, x.XMQ_CONTENT_JSON), "{\n    \"_\": \"a\",\n    \"|\": \"ö\",\n    \"b\": 2\n}\n");
     x.xmqFreeDoc(d2);
 
     // Building a document: XMQNS, XMQAttrList, xmqAddText (text, len), content marks.
@@ -398,7 +398,7 @@ async function test(kind, x)
     {
         const lc = x.xmqNewLineConfig().lc;
         // The final newline is there in C too, although the doc says no newlines (doc/TODO.md).
-        eq(kind + " xmqLineDoc", x.xmqLineDoc(lc, x.xmqOf("a { b = 1 }").doc), "a{b=1}\n");
+        eq(kind + " xmqLineDoc", x.xmqLineDoc(lc, x.xmqOf("a { b = 1 }").doc), "a{b=1}");
         x.xmqFreeLineConfig(lc);
     }
 

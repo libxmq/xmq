@@ -1,0 +1,9 @@
+START
+// c
+!DOCTYPE = a !DOCTYPE = b
+a
+ERROR
+.../error_028_two_doctypes.input:2:14: error: there can only be one doctype and it must be before the first element
+!DOCTYPE = a !DOCTYPE = b
+             ^
+END

@@ -95,6 +95,12 @@ public enum ParseErrorCode
     XMQ_ERROR_INVALID_UTF8(39),
     /** The elements, objects or arrays are nested deeper than XMQParser.MAX_NESTING_DEPTH. */
     XMQ_ERROR_TOO_DEEP(40),
+
+    /** An element has two attributes with the same name. */
+    XMQ_ERROR_DUPLICATE_ATTRIBUTE(41),
+
+    /** A second doctype, or a doctype after the first element. */
+    XMQ_ERROR_UNEXPECTED_DOCTYPE(42),
     /** IXML expected rule. */
     XMQ_ERROR_IXML_EXPECTED_RULE(50),
     /** IXML expected name. */

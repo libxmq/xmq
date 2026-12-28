@@ -711,6 +711,21 @@ Now they start with | and at 0 like in C, but the numbers can differ since the r
 `xmq :ixml:data/json file.json` gives the same document as the json parser of xmq. scripts/ixml_speed_comparison.sh compares
 xmq, markup-blitz and the generated C and Java parsers. A generated Java parser can now insert a newline.
 
+## 2026-12-28: small fixes of json, the lines and the html colors
+
+A json document can be a negative number, surrogate pairs are joined, the key `_` is kept and pretty json has a space after
+each colon. xmqLineDoc has no final newline, overlong utf8 in a grammar is refused and :render-html closes its tags.
+
+## 2026-12-28: a duplicate attribute and a second doctype are syntax errors
+
+The xmq parsers in C, Java and javascript refuse an attribute given twice, and a doctype that is not the only one or comes
+after an element. Before they gave xml that is not well-formed (D161).
+
+## 2026-12-28: replace-entity with all the nodes of a file
+
+`--with-file` inserts every top level node but the doctype, and only their text inside an attribute. xmqj also takes the
+older form `NAME --with-file=FILE`. `:parse --unwrap` ignores the ixml: attributes of a recovered parse.
+
 ## 2026-12-28: a nesting limit in the generated Java parsers, and a stable verdict
 
 They stop with "the input nests too deeply" after 20000 rules, like the C parsers. `:analyze` always reports the same

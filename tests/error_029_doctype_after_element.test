@@ -1,0 +1,8 @@
+START
+x = 1
+?pi = 1 !DOCTYPE = b
+ERROR
+.../error_029_doctype_after_element.input:2:9: error: there can only be one doctype and it must be before the first element
+?pi = 1 !DOCTYPE = b
+        ^
+END

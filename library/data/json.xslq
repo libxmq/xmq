@@ -23,6 +23,7 @@ xsl:stylesheet(version   = 1.0
         xsl:apply-templates(select = json/*)
     }
     // A value becomes an element named by its key, or _ if the key is missing or not a name.
+    // The key _ is not a name either, it is stored in the attribute _ like the others.
     xsl:template(match = object|array|string|number|boolean|null)
     {
         xsl:param(name = key)
@@ -30,7 +31,7 @@ xsl:stylesheet(version   = 1.0
         xsl:variable(name   = stored
                      select = "member[key='_'][string[.!='' and not(u) and translate(.,$NAME,'')='' and translate(substring(.,1,1),$START,'')='']][last()]/string")
         xsl:variable(name   = safe
-                     select = "$key!='' and translate($key,$NAME,'')='' and translate(substring($key,1,1),$START,'')=''")
+                     select = "$key!='' and $key!='_' and translate($key,$NAME,'')='' and translate(substring($key,1,1),$START,'')=''")
         xsl:variable(name = name)
         {
             xsl:choose {

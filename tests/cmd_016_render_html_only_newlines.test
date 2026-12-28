@@ -1,0 +1,21 @@
+INPUT
+r {
+    '
+
+
+    '
+    &_x;
+}
+a(b=('  ' &#10; 'x'))
+OUTPUT
+<pre class="xmq xmq_auto"><xmqEK>r</xmqEK> = <xmqCP>(</xmqCP> <xmqEKV>'</xmqEKV><xmqEKV></xmqEKV>
+<xmqEKV></xmqEKV>
+<xmqEKV></xmqEKV>
+<xmqEKV>      </xmqEKV><xmqEKV>'</xmqEKV>
+      <xmqE>&amp;</xmqE><xmqE>_x</xmqE><xmqE>;</xmqE> <xmqCP>)</xmqCP>
+<xmqEN>a</xmqEN>(<xmqAK>b</xmqAK> = <xmqCP>(</xmqCP> <xmqAKV>'  '</xmqAKV>
+        <xmqE>&amp;#10;</xmqE>
+        <xmqAKV>'</xmqAKV><xmqAKV>x</xmqAKV><xmqAKV>'</xmqAKV> <xmqCP>)</xmqCP>)</pre>
+END
+ARGS
+CMDS :render-html --nostyle

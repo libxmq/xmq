@@ -25,6 +25,8 @@ export enum ParseErrorCode
     XMQ_ERROR_VALUE_CANNOT_START_WITH = 30,
     XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED = 37,
     XMQ_ERROR_TOO_DEEP = 40,
+    XMQ_ERROR_DUPLICATE_ATTRIBUTE = 41,
+    XMQ_ERROR_UNEXPECTED_DOCTYPE = 42,
     XMQ_ERROR_EXCLUDED_FROM_BUILD = 64,
     XMQ_WARNING_QUOTES_NEEDED = 100,
 }
@@ -53,6 +55,8 @@ export function parseErrorToString(code: ParseErrorCode): string
     case ParseErrorCode.XMQ_ERROR_VALUE_CANNOT_START_WITH: return "value cannot start with = < /* or //";
     case ParseErrorCode.XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED: return "embedded xml fragment is not closed";
     case ParseErrorCode.XMQ_ERROR_TOO_DEEP: return "nesting is too deep";
+    case ParseErrorCode.XMQ_ERROR_DUPLICATE_ATTRIBUTE: return "duplicate attribute";
+    case ParseErrorCode.XMQ_ERROR_UNEXPECTED_DOCTYPE: return "there can only be one doctype and it must be before the first element";
     case ParseErrorCode.XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";
     case ParseErrorCode.XMQ_WARNING_QUOTES_NEEDED: return "perhaps you need more quotes to quote this quote";
     }

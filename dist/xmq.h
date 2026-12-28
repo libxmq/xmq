@@ -412,6 +412,10 @@ typedef enum
     XMQ_ERROR_INVALID_UTF8 = 39,
     /** The elements, objects or arrays are nested deeper than XMQ_MAX_NESTING_DEPTH. */
     XMQ_ERROR_TOO_DEEP = 40,
+    /** An element has two attributes with the same name. */
+    XMQ_ERROR_DUPLICATE_ATTRIBUTE = 41,
+    /** A second doctype, or a doctype after the first element. */
+    XMQ_ERROR_UNEXPECTED_DOCTYPE = 42,
     /** The ixml grammar cannot be parsed. */
     XMQ_ERROR_IXML_SYNTAX_ERROR = 50,
     /** The xslt stylesheet cannot be compiled. */
@@ -2016,6 +2020,7 @@ int xmqReplaceEntity(XMQDoc *doq, const char *entity, const char *content);
 /**
    Replace each reference to an entity, in content and in attribute values, with a copy
    of a node, eg the root element of another document. The node itself is not changed.
+   In an attribute value an element is inserted as its text.
 
    @param doq The document.
    @param entity The entity name.

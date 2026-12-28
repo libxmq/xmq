@@ -169,6 +169,13 @@ public class JsonParser extends XMQParseIntoDOM
             b.append(c);
             increment(c);
         }
+        // Two surrogates, eg d83d de00, are one character. A lone one is not a character.
+        for (int k = 0; k < b.length(); k++)
+        {
+            char c = b.charAt(k);
+            if (Character.isHighSurrogate(c) && k + 1 < b.length() && Character.isLowSurrogate(b.charAt(k + 1))) k++;
+            else if (Character.isSurrogate(c)) b.setCharAt(k, (char)0xfffd);
+        }
         return b.toString();
     }
 
@@ -215,6 +222,8 @@ public class JsonParser extends XMQParseIntoDOM
     static Key key(String key)
     {
         if (key == null || key.isEmpty()) return new Key("_", null, null);
+        // The element _ is an anonymous value (the empty key), so the key _ is unsafe too: _(_=_)
+        if (key.equals("_")) return new Key("_", null, key);
         int colon = element_name_colon(key);
         if (colon == -2) return new Key("_", null, key);
         if (colon >= 0) return new Key(key.substring(colon + 1), key.substring(0, colon), null);

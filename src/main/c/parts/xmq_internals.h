@@ -341,6 +341,11 @@ struct XMQParseState
     XMQDoc *doq;
     const char *implicit_root; // Assume that this is the first element name
     Stack *element_stack; // Top is last created node
+    struct XMQAttrName *attr_names; // The names of the attributes of the element being parsed, to find duplicates.
+    size_t num_attr_names;
+    size_t max_attr_names; // The allocated size of attr_names.
+    bool element_seen; // An element has been parsed, a doctype must be before it.
+    bool doctype_seen; // A doctype has been parsed, there can only be one.
     size_t nesting_depth; // The depth of the xmq bodies or json objects and arrays being parsed.
     Stack *json_keys; // The keys and strings of the json being parsed, freed if the parse fails.
     void *element_last; // Last added sibling to stack top node.

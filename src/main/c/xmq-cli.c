@@ -1144,7 +1144,8 @@ static bool load_entity_file(XMQCliCommand *command, const char *file)
     command->node_doq = cmd.env->doc;
     XmlDom *doc = xmq_get_dom(command->node_doq);
     command->node_doc = doc;
-    command->node_content = xml_node_first_child(xml_dom_document(doc));
+    // The document node stands for all its nodes but a doctype.
+    command->node_content = xml_dom_document(doc);
     return true;
 }
 
@@ -5715,7 +5716,15 @@ static const char *cli_check_select_result(XMQCliCommand *command, XMQNode *node
     if (command->select_unwrap)
     {
         if (num_elements != 1 || num != 1) return "--unwrap needs exactly one generated root element";
-        if (xml_first_attribute(root)) return "--unwrap would lose the attributes of the generated root";
+        // The attributes of the parser, eg ixml:state=recovered, tell about the parse and are not content.
+        for (XMQAttr *a = xml_first_attribute(root); a; a = xml_next_attribute(a))
+        {
+            XmlNs *ns = xml_node_ns(xml_attr_node(a));
+            if (!ns || !xml_ns_uri(ns) || strcmp(xml_ns_uri(ns), "http://invisiblexml.org/NS"))
+            {
+                return "--unwrap would lose the attributes of the generated root";
+            }
+        }
         return NULL;
     }
     if (!command->select_replace_content && xml_node_kind(xml_node_parent(node)) == XML_DOM_DOCUMENT)

@@ -29,21 +29,6 @@ C and Java. To decide (a DECISIONS entry next to D97): characters (what the engi
 bytes or UTF-16 units, line and column too, and whether errors separated only by text that
 the grammar skips (eg `ws`) should merge. Every expected output with `xmq:error` changes.
 
-## xmqLineDoc ends with a newline
-
-The doc of `xmqLineDoc` says "a compact single line xmq string, without any newlines",
-but the result ends with the final newline of the printer:
-
-```c
-XMQDoc *doc = NULL;
-XMQLineConfig *lc = NULL;
-if (xmqOf("a { b = 1 }", &doc) == XMQ_OK && xmqNewLineConfig(&lc) == XMQ_OK)
-    s = xmqLineDoc(lc, doc);   // "a{b=1}\n"
-```
-
-Either drop the final newline (`xmqSetFinalNewline(settings, false)` in xmqLineDoc) or
-change the doc. `tests/libxmq_wasm/test_002_wrapper.mjs` expects the newline for now.
-
 ## The implicit root is lost after a comment or a quote
 
 With `--root=NAME`, the implicit root
@@ -66,14 +51,6 @@ Should comments, pis and a doctype before
 the first element stay outside the implicit root, while all other content (quotes,
 entities, the later elements) goes inside it? Then C and Java have to change together. Also, `xmqj --root=NAME` prints `the global option --root=list is not implemented in
 xmqj yet`.
-
-## A duplicate attribute in xmq gives xml that is not well-formed
-
-`printf 'a(x=1 x=2)\n' | xmq --xmq - :to-xml` prints `<a x="1" x="2"/>`, an xml parser
-rejects it. Java (`xmqj`) does the same. The xmq parser should reject the duplicate
-attribute or decide which one is kept. libxmq-lite keeps both like C, and
-`toJson` keeps the last one. `web/resources/syntactic_sugar.xmq` has one
-(`element(value = 123 value = 123)`).
 
 ## Investigate an iterative xmq parser and printer in C
 
@@ -347,57 +324,6 @@ Suggested additions:
 | `XMQNode.copy()`, a deep copy | 6 |
 | javadoc of `value()` and `rawValue()` | 3, 4 |
 
-## :replace-entity NAME --with-file=FILE works in C but not in Java
-
-C accepts both forms of `replace-entity` with a file: the current one,
-`:replace-entity --with-file NAME FILE`, and the older one,
-`:replace-entity NAME --with-file=FILE` (the same for `--with-text-file`). Java
-(`build/xmqj`) only accepts the current form:
-
-```sh
-printf 'html{body{div = &calc;}}\n' > p.xmq
-printf 'b = x\n' > w.xmq
-xmq  p.xmq :replace-entity calc --with-file=w.xmq :to-xmq --compact  # html{body{div{b=x}}}
-xmqj p.xmq :replace-entity calc --with-file=w.xmq :to-xmq --compact  # xmq: option "--with-file=w.xmq"
-                         # not available for command "replace-entity", rc 1
-```
-
-C handles the older form in `xmq-cli.c` ("The old forms --with-file=FILE and
---with-text-file=FILE"), the grammar `src/main/internal_library/xmqcli.ixml` has it as
-`withopt`, but `commandOption` in `src/main/java/org/libxmq/imp/Cli.java` only accepts
-`with-file` and `with-text-file` without a value. Either add the older form to Java
-(load the file like `with_file` 1 and 2 do), or drop it from C and the grammar.
-`scripts/generate_java_api_doc.sh` and `scripts/generate_typescript_api_doc.sh` use the
-older form, with the C xmq. `make testcj` has no case for it; add one.
-
-## :replace-entity --with-file inserts only the first node of the file
-
-The entity is replaced with the first top level node of the file and the rest is lost.
-A transform with `xsl:output(method=html doctype-system=...)` writes a doctype first, so
-only the doctype is inserted:
-
-```sh
-printf 'r { &E; }\n' > page.xmq
-printf '!DOCTYPE = html\ndiv = x\n' > frag.xmq
-xmq page.xmq :replace-entity E --with-file=frag.xmq    # r { !DOCTYPE = html }, no div
-```
-
-Insert all the nodes (or all but a doctype). `scripts/build_web.sh` works around it for
-the FAQ page with `:select /div`.
-
-## Two doctypes: C keeps the last one, Java and javascript keep both
-
-```sh
-printf '!DOCTYPE = a\nx = 1\n!DOCTYPE = b\nr\n' > dd.xmq
-xmq --xmq dd.xmq :to-xmq     # x = 1 !DOCTYPE = b r
-xmqj --xmq dd.xmq :to-xmq    # !DOCTYPE = a x = 1 !DOCTYPE = b r
-```
-
-libxmq-lite prints the same as Java. An xml document has at most one doctype,
-before the root element. Should a second doctype (or a doctype after an element) be a
-syntax error, as the xml rules suggest, or should C, Java and javascript keep the last
-one? `make testcj` has no case for it.
-
 ## The TypeScript grammar: limitations
 
 `library/lang/typescript.ixml` parses the TypeScript of this repository, but not all of
@@ -493,18 +419,23 @@ Other open points:
 - Speed: a grammar of 9 KB takes about 140 ms to color in Firefox, so it is colored after a pause
   in the typing.
 
-## An ixml grammar string accepts overlong utf8
+## An ambiguous repetition of rules with costs takes exponential time and memory
 
-`decode_utf8` (text.c), which the ixml grammar parser uses for strings, accepts overlong sequences,
-so `s: "\301\201".` is read as `s: "A".`, while the xmq parser rejects `C1 81` as invalid UTF-8.
-The grammar parser rejects only the overlong NUL `C0 80` and code points beyond U+10FFFF. Repro:
-`printf 's: "\301\201".' > g.ixml; xmq g.ixml -i A` prints `s = A`.
+When two alternatives of a left recursive rule match the same character and both rules have a cost, the time and memory
+double for every character. Without the costs the same parse takes no measurable time. 14 characters take 0.9 s and 78 MB,
+18 take 16 s and 1.3 GB, 20 do not finish in 25 s:
 
-## Fuzz the ixml grammar parser longer
+```sh
+printf "s = b.\nb = b, p | b, q | .\np =< 'x'.\nq =< 'x'." > g.ixml
+printf 'xxxxxxxxxxxxxxxxxx' > x.txt
+time xmq g.ixml x.txt
+```
 
-`make run_fuzz_clang_ixml` (grammars) ran clean for 15 minutes (1.4 million runs) and
-`make run_fuzz_clang_ixmlparse` (grammar and content) for 9 minutes (100 000 runs, the content parse
-is slow). Longer runs, and the combined `make run_fuzz_clang`, are still to do.
+One rule with a cost is enough when the grammar is ambiguous in another way: `s = x*. x = c+. c =< ~[].` needs more
+than 12 GB for 41 characters.
+
+Found by `make run_fuzz_clang_ixmlparse`, which also finds slow parses with changed copies of the grammars of
+library/lang/*-hilit.ixml, whose cause is not known. No crash or invalid memory access was found.
 
 ## Speed up %error recovery
 
@@ -636,31 +567,6 @@ Then remove the skip in `tests/test_library_refresh.sh` and check that it passes
 `make test_wine_64`. The local paths are built with mixed separators
 (`C:\users\ci\AppData\Local/xmq/library/index.xmq.download`), which the windows api accepts,
 but check it in the test.
-
-## :render-html: an unclosed tag and inconsistent classes
-
-A multi-line quote whose last line is only indentation gets an unclosed tag, so every class
-after it is wrong in a browser (C and Java):
-
-    printf "r {\n    '\n\n\n    '\n}\n" > q.xmq
-    xmq q.xmq :render-html --nostyle   # ...<xmqEKV>    <xmqEKV>'</xmqEKV></pre>
-
-Also the entity `&_;` is printed as a quote (xmqQ), and the quotes of a compound attribute
-value are xmqQ or xmqAKV, see `fuzz_testcases/xmq/015_attr_value_quotes.xmq`.
-`tests/xmq_hilit_expected.txt` lists the files where this shows.
-
-## :parse --select --unwrap refuses a recovered parse
-
-With `--ixml-recover` a parse that recovered with `%error` gets `ixml:state=recovered` on its
-root, and `--unwrap` refuses a root with attributes, so the block is kept as plain text:
-
-    printf '```xmq\na { b = 1\n```\n' > u.md
-    xmq :ixml:lang/markdown u.md :parse --ixml=ixml:lang/xmq-hilit --ixml-recover \
-        --select="//code[@class='language-xmq']" --replace-content --unwrap --on-error=keep
-    # xmq: :parse --select kept code: --unwrap would lose the attributes of the generated root
-
-Decide whether --unwrap drops the ixml: attributes of the root (C and Java). Until then the
-FAQ build (scripts/build_web.sh) does not use --ixml-recover.
 
 ## Controlled ambiguity (=*) in the LL(*) parsers
 
@@ -821,33 +727,6 @@ every array (`_{_=a}` is how the json object `{"":"a"}` reads, so `["a","b","c"]
 (`_(A){_=a _{_=b _=c}}`, plain arrays stay as json). For reference, Saxon-HE serializes
 `[("a"), ("b", "c")]` as `a b c` with the xml method, `["a",("b","c")]` with the adaptive
 method and fails with SERE0023 with the json method.
-
-## A surrogate pair in a json string gives invalid UTF-8 in C
-
-`eat_json_quote` in `parts/json.c` encodes each `\uXXXX` on its own, so a pair becomes two encoded surrogates. The Java
-version gives the right character.
-
-```sh
-printf '%s' '{"a":"\ud83d\ude00"}' > x.json
-xmq x.json --json :to-xml | iconv -f utf-8 -t utf-8     # invalid, expected <_><a>😀</a></_>
-```
-
-## A json document that is a negative number is rejected
-
-`printf '%s' '-1' | xmq --json - :to-xml` gives `expected json source`, in C and Java, while `1` and `[-1]` work. The
-detection of json content does not accept a leading `-`.
-
-## The json key _ is printed as ""
-
-The json reader turns the key `_` into an element `_`, which the json printer takes for
-an anonymous object or value, so the key comes back empty (in C and Java):
-
-```
-echo '{"_":1}' | xmq - :to-json
-{"":1}
-```
-
-A fix would read the key `_` as `_(_=_)`, which the printer already writes as `"_"`.
 
 ## The syntax errors of select3 name grammar rules
 
@@ -1012,16 +891,6 @@ xmq :parse --clines c.txt :to-xml   # xmq: c.txt: no warning, no error
 
 Either implement the reading (the inverse of the clines printer) or refuse `--clines` and
 `XMQ_CONTENT_CLINES` as input with a clear message.
-
-## Pretty json lacks the space after the colon of a text with attributes
-
-The text of an element that also has attributes is printed as `"|":"d"`, the other members
-get `": "`:
-
-```sh
-printf 'a { b(c=1) = d }' > j.xmq
-xmq j.xmq :to-json --pretty   # ... "_c": "1", "|":"d" ...
-```
 
 ## The expected symbols after a not operator are missing in C
 

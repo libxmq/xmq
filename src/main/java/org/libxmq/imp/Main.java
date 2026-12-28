@@ -269,6 +269,8 @@ public class Main
         if (i >= content.length()) return false;
         char c = content.charAt(i);
         if (c == '{' || c == '"' || c == '[' || (c >= '0' && c <= '9')) return true;
+        // A minus and a digit is a negative number, no xmq starts with a minus.
+        if (c == '-' && i + 1 < content.length() && content.charAt(i + 1) >= '0' && content.charAt(i + 1) <= '9') return true;
         int l = c == 't' || c == 'n' ? 4 : c == 'f' ? 5 : 0;
         if (l == 0 || i + l > content.length()) return false;
         String w = content.substring(i, i + l);

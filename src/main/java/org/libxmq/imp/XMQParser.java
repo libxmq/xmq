@@ -54,6 +54,12 @@ public abstract class XMQParser extends XMQParseCallbacks
 
     // These three: i_, line_, col_, are only updated using the increment function.
     int i_; // Current parsing position.
+    boolean element_seen_; // An element has been parsed, a doctype must be before it.
+    boolean doctype_seen_; // A doctype has been parsed, there can only be one.
+    java.util.HashSet<String> attr_names_ = new java.util.HashSet<>(); // The attributes of the element being parsed.
+    int duplicate_attr_start_ = -1; // The first attribute that repeats a name, or -1.
+    int duplicate_attr_line_;
+    int duplicate_attr_col_;
     int line_start_; // Position of most recent \n found.
     int line_; // Current line.
     int col_; // Current col.
@@ -110,6 +116,8 @@ public abstract class XMQParser extends XMQParseCallbacks
         col_ = 1;
 
         line_start_ = 0;
+        element_seen_ = false;
+        doctype_seen_ = false;
         nesting_depth_ = 0;
         last_suspicios_quote_end_ = -1;
         try
@@ -938,12 +946,23 @@ public abstract class XMQParser extends XMQParseCallbacks
     /** Parse a list of attribute key = value, or just key children until a ')' is found. */
     void parse_xmq_attributes()
     {
+        attr_names_.clear();
+        duplicate_attr_start_ = -1;
         while (i_ < buffer_len_)
         {
             char c = currentChar();
 
             if (is_xmq_token_whitespace(c)) parse_xmq_whitespace();
-            else if (c == ')') return;
+            else if (c == ')')
+            {
+                // An element cannot have two attributes with the same name, like in xml.
+                if (duplicate_attr_start_ >= 0)
+                {
+                    throw error_at(ParseErrorCode.XMQ_ERROR_DUPLICATE_ATTRIBUTE, duplicate_attr_start_,
+                                   duplicate_attr_line_, duplicate_attr_col_);
+                }
+                return;
+            }
             // A key start that is not a name character (eg ; or å) would give an empty key
             // without advancing, stop here so that the attributes are reported as not closed.
             else if (is_xmq_attribute_key_start(c) && is_xmq_text_name(c)) parse_xmq_attribute();
@@ -965,6 +984,15 @@ public abstract class XMQParser extends XMQParseCallbacks
         int ns_stop = r.fourth();
 
         int start = i_;
+
+        // The name with its prefix, eg alfa, x:alfa or xmlns:x.
+        int full_start = ns_stop == 0 ? name_start : ns_start;
+        if (!attr_names_.add(buffer_.substring(full_start, name_stop)) && duplicate_attr_start_ < 0)
+        {
+            duplicate_attr_start_ = full_start;
+            duplicate_attr_line_ = start_line;
+            duplicate_attr_col_ = start_col;
+        }
 
         if (ns_stop == 0)
         {
@@ -1229,11 +1257,26 @@ public abstract class XMQParser extends XMQParseCallbacks
             else if (is_xmq_quote_start(c)) parse_xmq_quote(XMQLevel.LEVEL_XMQ);
             else if (is_xmq_entity_start(c)) parse_xmq_entity(XMQLevel.LEVEL_XMQ);
             else if (is_xmq_comment_start(c, cc)) parse_xmq_comment(cc);
-            else if (is_xmq_element_start(c)) parse_xmq_element();
+            else if (is_xmq_element_start(c))
+            {
+                element_seen_ = true;
+                parse_xmq_element();
+            }
             else if (c == '}') { return; }
-            else if (is_xmq_doctype_start()) parse_xmq_doctype();
+            else if (is_xmq_doctype_start())
+            {
+                if (element_seen_ || doctype_seen_) throw error_here(ParseErrorCode.XMQ_ERROR_UNEXPECTED_DOCTYPE);
+                doctype_seen_ = true;
+                parse_xmq_doctype();
+            }
             else if (is_xmq_pi_start()) parse_xmq_pi();
-            else if (c == '<') parse_xmq_embedded_xml();
+            else if (c == '<')
+            {
+                // Embedded xml that starts with an element, not with a comment or a pi.
+                char x = i_+1 < buffer_len_ ? buffer_.charAt(i_+1) : 0;
+                if (x != '!' && x != '?') element_seen_ = true;
+                parse_xmq_embedded_xml();
+            }
             else if (possibly_lost_content_after_equals())
             {
                 throw error_at(ParseErrorCode.XMQ_ERROR_EXPECTED_CONTENT_AFTER_EQUALS, last_equals_start_,

@@ -79,6 +79,7 @@ final class Cli
         String tokenize_type;
         Cli parse; // The settings of a later :parse.
         int with_file; // replace-entity --with-file (1) or --with-text-file (2)
+        String with_file_value; // The file of the older form --with-file=FILE.
         // transform: the compiled stylesheet and the parameters NAME=VALUE NAME:=VALUE NAME@=FILE (xpath expressions).
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
@@ -619,10 +620,12 @@ final class Cli
             throw fail("No such tokenize " + optionString(name, value));
         }
         if (c.name.equals("quote-c") && name.equals("add-nl") && value == null) { c.add_nl = true; return; }
-        if (c.name.equals("replace-entity") && value == null)
+        if (c.name.equals("replace-entity") && (name.equals("with-file") || name.equals("with-text-file")))
         {
-            if (name.equals("with-file")) { c.with_file = 1; return; }
-            if (name.equals("with-text-file")) { c.with_file = 2; return; }
+            // The file is the second argument, or in the older form the value: NAME --with-file=FILE
+            c.with_file = name.equals("with-file") ? 1 : 2;
+            c.with_file_value = value;
+            return;
         }
         if ((c.name.equals("sign") || c.name.equals("verify")) && value != null)
         {
@@ -1199,7 +1202,15 @@ final class Cli
         if (p.select_unwrap)
         {
             if (num[1] != 1 || num[0] != 1) return "--unwrap needs exactly one generated root element";
-            if (nodeFirstAttr(root[0]) != null) return "--unwrap would lose the attributes of the generated root";
+            // The attributes of the parser, eg ixml:state=recovered, tell about the parse and are not content.
+            for (org.libxmq.imp.xml.XmlAttr a : ((org.libxmq.imp.xml.XmlElement)root[0]).attributes())
+            {
+                org.libxmq.imp.xml.XmlNs ns = nodeNs(attrNode(a));
+                if (ns == null || !"http://invisiblexml.org/NS".equals(nsHref(ns)))
+                {
+                    return "--unwrap would lose the attributes of the generated root";
+                }
+            }
             return null;
         }
         if (!p.select_replace_content && nodeKind(nodeParent(node)) == DOCUMENT)
@@ -1926,7 +1937,7 @@ final class Cli
     void replaceEntity(XmlDocument doc, Command c) throws Exit
     {
         String entity = c.args.get(0);
-        String arg = c.args.get(1);
+        String arg = c.with_file_value != null ? c.with_file_value : c.args.get(1);
         String text = arg;
         XmlNode tree = null;
         try
@@ -1936,7 +1947,8 @@ final class Cli
             {
                 XmlDocument d = Main.load(Files.readString(Path.of(arg), StandardCharsets.UTF_8), arg, true, false);
                 if (d == null) throw new Exit(1);
-                tree = d.firstChild();
+                // The document node stands for all its nodes but a doctype.
+                tree = d;
                 text = null;
             }
         }

@@ -697,6 +697,7 @@ void test_ixml_case(const char *ixml, const char *input, const char *expected)
                "expect: %s\n"
                "got:    %s\n",
                ixml, input, expected, line);
+        all_ok_ = false;
     }
     free(line);
     xmqFreeLineConfig(lc);
@@ -706,8 +707,8 @@ void test_ixml_case(const char *ixml, const char *input, const char *expected)
 
 void test_yaep()
 {
-    test_ixml_case("words = ~[]*.", "alfa beta gamma", "words='alfa beta gamma'\n");
-    test_ixml_case("a=n++-','.n=[N]+.", "123,9,455,123", "a{n=123 n=9 n=455 n=123}\n");
+    test_ixml_case("words = ~[]*.", "alfa beta gamma", "words='alfa beta gamma'");
+    test_ixml_case("a=n++-','.n=[N]+.", "123,9,455,123", "a{n=123 n=9 n=455 n=123}");
 }
 
 void test_ixml_grammar(XMQDoc *grammar, const char *ixml, const char *input, const char *expected);
@@ -738,6 +739,7 @@ void test_ixml_grammar(XMQDoc *grammar, const char *ixml, const char *input, con
                "expect: %s\n"
                "got:    %s\n",
                ixml, input, expected, line);
+        all_ok_ = false;
     }
     free(line);
     xmqFreeLineConfig(lc);
@@ -759,8 +761,8 @@ void test_yaep_reuse_grammar()
         return;
     }
 
-    test_ixml_grammar(grammar, ixml, "abc", "words=abc\n");
-    test_ixml_grammar(grammar, ixml, "xyz", "words=xyz\n");
+    test_ixml_grammar(grammar, ixml, "abc", "words=abc");
+    test_ixml_grammar(grammar, ixml, "xyz", "words=xyz");
 
     xmqFreeDoc(grammar);
 }

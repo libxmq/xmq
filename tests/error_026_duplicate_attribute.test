@@ -1,0 +1,7 @@
+START
+a { b(x=1 y=2 x=3) }
+ERROR
+.../error_026_duplicate_attribute.input:1:15: error: duplicate attribute
+a { b(x=1 y=2 x=3) }
+              ^
+END

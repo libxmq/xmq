@@ -1193,6 +1193,8 @@ bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stop
     state->line = 1;
     state->col = 1;
     state->error_nr = XMQ_OK;
+    state->element_seen = false;
+    state->doctype_seen = false;
 
     XMQContentType detected_ct = xmqDetectContentType(state->buffer_start, state->buffer_stop);
     if (detected_ct != XMQ_CONTENT_XMQ)
@@ -1394,7 +1396,9 @@ XMQContentType xmqDetectContentType(const char *start, const char *stop)
                 debug("xmq=", "content assumed to be xml");
                 return XMQ_CONTENT_XML; // Or HTML...
             }
-            if (c == '{' || c == '"' || c == '[' || (c >= '0' && c <= '9')) // "
+            // A minus and a digit is a negative number, no xmq starts with a minus.
+            bool negative = c == '-' && i+1 < stop && *(i+1) >= '0' && *(i+1) <= '9';
+            if (c == '{' || c == '"' || c == '[' || (c >= '0' && c <= '9') || negative) // "
             {
                 debug("xmq=", "content detected as json");
                 return XMQ_CONTENT_JSON;
@@ -2484,6 +2488,8 @@ void xmqFreeParseState(XMQParseState *state)
     }
     stack_free(state->element_stack);
     state->element_stack = NULL;
+    free(state->attr_names);
+    state->attr_names = NULL;
     if (state->json_keys)
     {
         // A failed json parse leaves the keys of the objects it was in.
@@ -5650,8 +5656,73 @@ static XMQNode *xmq_text_merge(XMQNode *a, XMQNode *b)
     return a;
 }
 
+/** The first node at or after n that is put in place of an entity reference, not a doctype. */
+static XMQNode *xmq_skip_doctypes(XMQNode *n)
+{
+    while (n && xml_node_kind(n) == XML_DOM_DTD) n = xml_node_next(n);
+    return n;
+}
+
+/** The copy of n that is put in place of an entity reference. An attribute value can only hold
+    texts and references, so there an element is its text, and a comment or pi is nothing (NULL). */
+static XMQNode *xmq_copy_for_ref(XmlDom *doc, XMQNode *n, bool in_attribute)
+{
+    int kind = xml_node_kind(n);
+    if (!in_attribute || is_content_node(n) || kind == XML_DOM_ENTITY_REF) return xml_node_copy(doc, n, true);
+    if (kind != XML_DOM_ELEMENT) return NULL;
+    char *text = xml_node_string_value(n);
+    XMQNode *copy = xml_node_new_text(doc, text ? text : "");
+    free(text);
+    return copy;
+}
+
+/** Replace the reference ref with a copy of node_content, or when that is a document, of its
+    nodes but the doctype. Returns the next node to visit. */
+static XMQNode *xmq_replace_ref_with_nodes(XmlDom *doc, XMQNode *ref, XMQNode *node_content)
+{
+    bool in_attribute = xml_node_kind(xml_node_parent(ref)) == XML_DOM_ATTRIBUTE;
+    bool is_document = xml_node_kind(node_content) == XML_DOM_DOCUMENT;
+    XMQNode *last = ref;
+    XMQNode *c = is_document ? xmq_skip_doctypes(xml_node_first_child(node_content)) : node_content;
+    while (c)
+    {
+        XMQNode *copy = xmq_copy_for_ref(doc, c, in_attribute);
+        if (copy)
+        {
+            xml_node_add_next_sibling(last, copy);
+            if (xml_node_kind(copy) == XML_DOM_ELEMENT) xml_node_reconcile_ns(copy);
+            last = copy;
+        }
+        c = is_document ? xmq_skip_doctypes(xml_node_next(c)) : NULL;
+    }
+    if (last == ref)
+    {
+        // Nothing to insert, eg an attribute and a file with only a comment.
+        last = xml_node_new_text(doc, "");
+        xml_node_add_next_sibling(ref, last);
+    }
+    XMQNode *first = xml_node_next(ref);
+    XMQNode *before = xml_node_prev(ref);
+    XMQNode *after = xml_node_next(last);
+    xml_node_unlink(ref);
+    xml_node_free(ref);
+    // The first and the last text are merged with the texts next to them.
+    if (before && is_content_node(before) && is_content_node(first))
+    {
+        bool only_one = first == last;
+        first = xmq_text_merge(before, first);
+        if (only_one) last = first;
+    }
+    if (after && is_content_node(after) && is_content_node(last))
+    {
+        after = xml_node_next(xmq_text_merge(last, after));
+    }
+    return after;
+}
+
 /** Replace the references to entity in node and below with content (a text), a copy of
-    node_content, or an empty text when both are NULL. Returns the next node to visit. */
+    node_content (a document stands for its nodes), or an empty text when both are NULL.
+    Returns the next node to visit. */
 static XMQNode *xmq_replace_entity(XmlDom *doc, XMQNode *node, const char *entity, const char *content,
                                    XMQNode *node_content, int *count)
 {
@@ -5663,16 +5734,13 @@ static XMQNode *xmq_replace_entity(XmlDom *doc, XMQNode *node, const char *entit
     {
         if (!strcmp(xml_node_name(node), entity))
         {
-            XMQNode *new_node;
-            if (content) new_node = xml_node_new_text(doc, content);
-            else if (node_content) new_node = xml_node_copy(doc, node_content, true);
-            else new_node = xml_node_new_text(doc, ""); // eg --with-file of an empty file.
+            (*count)++;
+            if (!content && node_content) return xmq_replace_ref_with_nodes(doc, node, node_content);
+            XMQNode *new_node = xml_node_new_text(doc, content ? content : ""); // eg --with-file of an empty file.
             xml_node_replace(node, new_node);
             xml_node_free(node);
             node = new_node;
-            if (!content && node_content) xml_node_reconcile_ns(node);
             next = xml_node_next(node);
-            (*count)++;
         }
         if (xml_node_prev(node) != NULL && is_content_node(xml_node_prev(node)) && is_content_node(node))
         {
@@ -5710,6 +5778,11 @@ static int xmq_replace_entities(XMQDoc *doq, const char *entity, const char *con
 {
     XmlDom *doc = doq ? xmq_get_dom(doq) : NULL;
     if (!doc || !entity) return 0;
+    if (node_content && xml_node_kind(node_content) == XML_DOM_DOCUMENT)
+    {
+        // An empty document, or one with only a doctype, is an empty text.
+        if (!xmq_skip_doctypes(xml_node_first_child(node_content))) node_content = NULL;
+    }
     int count = 0;
     XMQNode *i = xml_node_first_child(xml_dom_document(doc));
     while (i)
@@ -8272,6 +8345,7 @@ char *xmqLineDoc(XMQLineConfig *lc, XMQDoc *doc)
     if (!settings) return NULL;
     xmqSetCompact(settings, true);
     xmqSetEscapeNewlines(settings, true);
+    xmqSetFinalNewline(settings, false);
     xmqSetColorMode(settings, XMQ_MONO);
     xmqSetOutputFormat(settings, XMQ_CONTENT_XMQ);
     xmqSetRenderFormat(settings, XMQ_RENDER_PLAIN);

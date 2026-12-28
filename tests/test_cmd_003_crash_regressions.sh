@@ -189,6 +189,12 @@ printf 'q' > $OUTPUT/recover_none.txt
 $PROG --ixml=$OUTPUT/recover.ixml $OUTPUT/recover_none.txt :to-xmq --compact > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
 check "ixml try to recover at start" 1 IGNORE IGNORE
 
+# An overlong encoding in an ixml string was read as the character A.
+printf 's: "\301\201".' > $OUTPUT/overlong.ixml
+$PROG $OUTPUT/overlong.ixml -i A > $OUTPUT/out 2> $OUTPUT/err ; RC=$?
+grep -o "broken utf8 in string" $OUTPUT/err > $OUTPUT/err2 ; mv $OUTPUT/err2 $OUTPUT/err
+check "overlong utf8 in a grammar" 1 "" "broken utf8 in string"
+
 if [ "$FAILED" = "0" ]
 then
     echo "OK: test cmd 003 crash regressions"
