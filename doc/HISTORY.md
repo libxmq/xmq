@@ -711,6 +711,11 @@ Now they start with | and at 0 like in C, but the numbers can differ since the r
 `xmq :ixml:data/json file.json` gives the same document as the json parser of xmq. scripts/ixml_speed_comparison.sh compares
 xmq, markup-blitz and the generated C and Java parsers. A generated Java parser can now insert a newline.
 
+## 2026-12-28: liberal json and new unicode blocks in select3
+
+`liberal` of parse-json, json-doc and json-to-xml accepts comments, a comma after the last member and raw control characters.
+The block names of Unicode 18 work in the regular expressions, next to older names like IsGreek.
+
 ## 2026-12-28: xml_regexp is renamed to xml_xsd10_regexp
 
 The libxml2 regular expression automaton is used only by the XSD validation. The C functions have the prefixes

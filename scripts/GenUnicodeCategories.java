@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -27,7 +28,10 @@ import java.util.TreeSet;
  * are kept as {@code { {-1,-1} }} placeholders: they are resolved at runtime through
  * unicode_lookup_category_parts().</p>
  *
+ * <p>With a Blocks.txt file the table of the blocks in xml_xpath31_regex.c is generated instead.</p>
+ *
  * <p>Usage: GenUnicodeCategories [DerivedGeneralCategory.txt] [src/main/c/parts/text.c]</p>
+ * <p>Usage: GenUnicodeCategories --blocks Blocks.txt src/main/c/parts/xml_xpath31_regex.c</p>
  */
 public class GenUnicodeCategories
 {
@@ -54,10 +58,46 @@ public class GenUnicodeCategories
      */
     public static void main(String[] args) throws IOException, InterruptedException
     {
+        if (args.length == 3 && args[0].equals("--blocks"))
+        {
+            generateBlocks(Path.of(args[1]), Path.of(args[2]));
+            return;
+        }
         Path input = args.length > 0 ? Path.of(args[0]) : Path.of("DerivedGeneralCategory.txt");
         Path output = args.length > 1 ? Path.of(args[1]) : Path.of("src/main/c/parts/text.c");
 
         run(input, output);
+    }
+
+    /**
+     * Replaces the table of the unicode blocks in a C source file.
+     * @param input Path to Blocks.txt, with lines like "0370..03FF; Greek and Coptic".
+     * @param output Path to src/main/c/parts/xml_xpath31_regex.c.
+     * @throws IOException In case of I/O error.
+     */
+    public static void generateBlocks(Path input, Path output) throws IOException
+    {
+        // Sorted on the name, since the table is looked up with a binary search.
+        TreeMap<String, String> blocks = new TreeMap<>();
+        for (String line : Files.readAllLines(input, StandardCharsets.UTF_8))
+        {
+            int si = line.indexOf(';');
+            if (line.startsWith("#") || si < 0)
+                continue;
+            int dot = line.indexOf("..");
+            String name = line.substring(si + 1).replace(" ", "").trim();
+            blocks.put(name, "    { \"" + name + "\", " + hex(parseInt(line.substring(0, dot))) + ", "
+                       + hex(parseInt(line.substring(dot + 2, si).trim())) + " }");
+        }
+        String source = Files.readString(output, StandardCharsets.UTF_8);
+        String label = "xp3_re_unicode_blocks[] = {\n";
+        int idx = source.indexOf(label);
+        int end = source.indexOf("};", idx);
+        if (idx < 0 || end < 0)
+            throw new RuntimeException("ERROR: could not find xp3_re_unicode_blocks in " + output);
+        source = source.substring(0, idx + label.length()) + String.join(",\n", blocks.values()) + "\n" + source.substring(end);
+        Files.writeString(output, source, StandardCharsets.UTF_8);
+        System.out.println("Updated " + blocks.size() + " blocks in " + output + " from " + input);
     }
 
     /**

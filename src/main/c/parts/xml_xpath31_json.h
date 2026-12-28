@@ -56,8 +56,10 @@ typedef struct Xp3JsonValue
 typedef struct Xp3JsonDoc Xp3JsonDoc;
 
 /** Parse the JSON text of len bytes (UTF-8). Returns the document, or NULL with the status
-    and a message in error. */
-Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, Xp3JsonStatus *status, char *error, size_t error_size);
+    and a message in error. When liberal is true the text can also have comments, // to the end
+    of the line and between slash star and star slash, a comma after the last member of an
+    array or object, and control characters, eg newlines, that are not escaped in a string. */
+Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, bool liberal, Xp3JsonStatus *status, char *error, size_t error_size);
 Xp3JsonValue *xp3_json_root(Xp3JsonDoc *doc);
 void xp3_json_free(Xp3JsonDoc *doc);
 

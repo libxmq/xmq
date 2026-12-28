@@ -89,6 +89,18 @@ check "replace3 in the default element namespace" 0 '<project xmlns="urn:pom" a=
 check "a function in the result" 1 'xmq: select3 cannot put a function in the result' \
       $OUTPUT/doc.xml :select3 'abs#1' :to-xml
 
+check "liberal json" 0 '[1,2,{"a":[]}]' \
+      $OUTPUT/doc.xml :select3 "serialize(parse-json('[1,/* c */ 2, {\"a\":[],}, ]// d', map{'liberal':true()}), map{'method':'json'})" :to-text
+
+check "liberal json with only a comma" 1 'XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 1' \
+      $OUTPUT/doc.xml :select3 "parse-json('[,]', map{'liberal':true()})" :to-text
+
+check "strict json" 1 'XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3' \
+      $OUTPUT/doc.xml :select3 "parse-json('[1,]')" :to-text
+
+check "new and old unicode block names" 0 'true false true true' \
+      $OUTPUT/doc.xml :select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}"), matches("a", "\p{IsEmoticons}"), matches("α", "\p{IsGreek}"), matches("α", "\p{IsGreekandCoptic}")' :to-text
+
 check "param and stringparam" 0 "42 it's" \
       $OUTPUT/doc.xml :select3 '$n + 1, $s' n:=41 "s=it's" :to-text
 

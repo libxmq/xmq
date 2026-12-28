@@ -935,16 +935,6 @@ xmq -i 'r' :select3 'normalize-unicode("x", "FULLY-NORMALIZED")'
 XPath error : FOCH0003 the normalization form FULLY-NORMALIZED is not supported, only NFC, NFD, NFKC and NFKD
 ```
 
-## fn:parse-json of select3 ignores the option liberal
-
-`parse-json`, `json-doc` and `json-to-xml` are strict also with `liberal` true(), which
-F&O allows:
-
-```
-xmq -i 'r' :select3 'parse-json("[1,]", map{"liberal":true()})'
-XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3
-```
-
 ## The documents of select3 are only local files, without collections or external entities
 
 `doc`, `json-doc`, `unparsed-text` and `collection` read the resources, documents and
@@ -979,23 +969,6 @@ not FOTY0012 (6 cases):
 xmq -i '<r xmlns:p="urn:p"/>' :select3 'count(/r/namespace::*)'
 xmq: select3 does not implement the namespace axis yet
 ```
-
-## The blocks of the select3 regular expressions are those of Unicode 4.0.1
-
-`xml_xpath31_regex` takes the categories (`\p{Lu}`, `\d`, `\w`) from the Unicode tables
-of text.c, which the ixml engine uses too, but the blocks (`\p{IsGreek}`) from
-`xml_unicode`, the tables that libxml2 generated from Unicode 4.0.1. Blocks added after
-4.0.1 are unknown names, which is FORX0002:
-
-```
-xmq -i 'r' :select3 'matches(codepoints-to-string(128512), "\p{IsEmoticons}")'
-XPath error : FORX0002 invalid regular expression "\p{IsEmoticons}": unknown block IsEmoticons at offset 15
-```
-
-One QT3 case (fn-replace-58 in tests/qt3/known_failures.txt). The XSD validation must
-keep the libxml2 blocks (its differential test compares with libxml2), so a fix generates
-the blocks of Blocks.txt for xml_xpath31_regex only, next to the categories of text.c
-(`make generate_categories`).
 
 ## select3 keeps every intermediate value until the evaluation ends
 

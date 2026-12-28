@@ -151,7 +151,7 @@ Build:
   web                 Build the web site in build/web.
   generate_parsers    Regenerate the committed parsers and command tables from src/main/internal_library/xmqcli.ixml and xmqcommands.xmq.
   man                 Regenerate the generated part of the man page doc/xmq.1 from the command registry.
-  generate_categories Regenerate the unicode categories in src/main/c/parts/text.c.
+  generate_categories Regenerate the unicode categories (text.c) and blocks (xml_xpath31_regex.c).
   release_library     Release the grammar library (NAME=lang/c only that one): copies, index
                       and build/library for the upload.
   lcov                Build debug and generate a code coverage report.
@@ -1053,7 +1053,9 @@ testjc: xmqjc
 
 generate_categories:
 	[ -e DerivedGeneralCategory.txt ] || curl -fLO https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedGeneralCategory.txt
+	[ -e Blocks.txt ] || curl -fLO https://www.unicode.org/Public/UCD/latest/ucd/Blocks.txt
 	@java scripts/GenUnicodeCategories.java DerivedGeneralCategory.txt src/main/c/parts/text.c
+	@java scripts/GenUnicodeCategories.java --blocks Blocks.txt src/main/c/parts/xml_xpath31_regex.c
 
 .PHONY: web
 web: build/web/index.html

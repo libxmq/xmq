@@ -28,6 +28,7 @@ typedef struct
 {
     Xp3JsonDoc *doc;
     const char *start, *p, *end;
+    bool liberal;
     Xp3JsonStatus status;
     char *error;
     size_t error_size;
@@ -73,7 +74,23 @@ static bool xp3_json_fail(Xp3JsonParser *jp, Xp3JsonStatus st, const char *fmt, 
 
 static void xp3_json_ws(Xp3JsonParser *jp)
 {
-    while (jp->p < jp->end && (*jp->p == ' ' || *jp->p == '\t' || *jp->p == '\n' || *jp->p == '\r')) jp->p++;
+    for (;;)
+    {
+        while (jp->p < jp->end && (*jp->p == ' ' || *jp->p == '\t' || *jp->p == '\n' || *jp->p == '\r')) jp->p++;
+        if (!jp->liberal || jp->end - jp->p < 2 || *jp->p != '/') return;
+        if (jp->p[1] == '/')
+        {
+            while (jp->p < jp->end && *jp->p != '\n') jp->p++;
+        }
+        else if (jp->p[1] == '*')
+        {
+            const char *i = jp->p + 2;
+            while (jp->end - i >= 2 && (i[0] != '*' || i[1] != '/')) i++;
+            if (jp->end - i < 2) return; // Not terminated, a syntax error at the comment.
+            jp->p = i + 2;
+        }
+        else return;
+    }
 }
 
 static int xp3_json_hex(char c)
@@ -106,7 +123,7 @@ static bool xp3_json_string(Xp3JsonParser *jp, const char **text, size_t *len)
     while (jp->p < jp->end && *jp->p != '"')
     {
         unsigned char ch = (unsigned char)*jp->p;
-        if (ch < 0x20) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a control character must be escaped in a JSON string");
+        if (ch < 0x20 && !jp->liberal) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a control character must be escaped in a JSON string");
         if (ch == '\\')
         {
             if (jp->p + 1 >= jp->end) break;
@@ -232,6 +249,12 @@ static bool xp3_json_container(Xp3JsonParser *jp, Xp3JsonValue *v, size_t depth)
             const char *key = NULL;
             size_t key_len = 0;
             xp3_json_ws(jp);
+            if (jp->liberal && l.n && jp->p < jp->end && *jp->p == close)
+            {
+                // The comma was after the last member.
+                jp->p++;
+                break;
+            }
             if (object)
             {
                 if (jp->p >= jp->end || *jp->p != '"') return xp3_json_fail(jp, XP3_JSON_SYNTAX, "expected a string key in a JSON object");
@@ -294,7 +317,7 @@ static Xp3JsonValue *xp3_json_value(Xp3JsonParser *jp, size_t depth)
     return ok ? v : NULL;
 }
 
-Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, Xp3JsonStatus *status, char *error, size_t error_size)
+Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, bool liberal, Xp3JsonStatus *status, char *error, size_t error_size)
 {
     if (error_size) error[0] = 0;
     Xp3JsonDoc *doc = (Xp3JsonDoc*)calloc(1, sizeof(Xp3JsonDoc));
@@ -308,6 +331,7 @@ Xp3JsonDoc *xp3_json_parse(const char *text, size_t len, Xp3JsonStatus *status, 
     jp.doc = doc;
     jp.start = jp.p = text;
     jp.end = text + len;
+    jp.liberal = liberal;
     jp.status = XP3_JSON_OK;
     jp.error = error;
     jp.error_size = error_size;

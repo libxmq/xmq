@@ -7818,6 +7818,7 @@ static const char *xp3_option_string(Xp3Ctx *c, Xp3Map *m, const char *name, boo
 
 typedef struct
 {
+    bool liberal;
     bool escape;
     bool has_fallback;
     Xp3Item fallback;
@@ -7831,8 +7832,7 @@ static void xp3_json_options(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f, size_t i, Xp3Jso
     const char *fn = a->local;
     Xp3Map *m = a->num_kids > i ? xp3_arg_map(c, a, i, f) : NULL;
     memset(o, 0, sizeof(*o));
-    // The parser is strict also with liberal, which F&O allows.
-    xp3_option_boolean(c, m, "liberal", false, false, fn);
+    o->liberal = xp3_option_boolean(c, m, "liberal", false, false, fn);
     o->escape = xp3_option_boolean(c, m, "escape", false, false, fn);
     bool validate = to_xml && xp3_option_boolean(c, m, "validate", false, false, fn);
     const char *dup = xp3_option_string(c, m, "duplicates", false, fn);
@@ -7947,11 +7947,11 @@ static Xp3Seq xp3_json_to_xdm(Xp3Ctx *c, const Xp3JsonValue *v, const Xp3JsonOpt
 }
 
 /** Parse a JSON text, FOJS0001 when it is not one. The document is freed by the caller. */
-static Xp3JsonDoc *xp3_json_parse_or_raise(Xp3Ctx *c, const char *text, size_t len, const char *fn)
+static Xp3JsonDoc *xp3_json_parse_or_raise(Xp3Ctx *c, const char *text, size_t len, bool liberal, const char *fn)
 {
     char error[256];
     Xp3JsonStatus st;
-    Xp3JsonDoc *doc = xp3_json_parse(text, len, &st, error, sizeof(error));
+    Xp3JsonDoc *doc = xp3_json_parse(text, len, liberal, &st, error, sizeof(error));
     if (!doc)
     {
         if (st == XP3_JSON_MEMORY) xp3_raise(c, "XPDY0130", "out of memory");
@@ -9101,7 +9101,7 @@ static Xp3Seq xp3_eval_json_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         if (!arg) return xp3_empty();
         size_t len = strlen(arg);
         if (a->op == XP3_FN_JSON_DOC) arg = xp3_read_resource(c, arg, &len);
-        Xp3JsonDoc *doc = xp3_json_parse_or_raise(c, arg, len, a->local);
+        Xp3JsonDoc *doc = xp3_json_parse_or_raise(c, arg, len, o.liberal, a->local);
         // The parsed text is freed at the end of the evaluation, also after an error.
         xp3_keep_json(c, doc);
         if (a->op != XP3_FN_JSON_TO_XML) return xp3_json_to_xdm(c, xp3_json_root(doc), &o);

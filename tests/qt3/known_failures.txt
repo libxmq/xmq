@@ -13,9 +13,6 @@ fn-format-number numberformat63
 # Assert-xml with a file.
 prod-ForClause ForExpr013
 
-# The blocks of the regular expressions come from xml_unicode (Unicode 4.0.1 from libxml2), newer blocks like IsEmoticons are missing.
-fn-replace fn-replace-58
-
 # The types of the schema: select3 reads the documents untyped, so fn:element-with-id finds no
 # ID and fn:data of an element with element-only content is not FOTY0012.
 fn-data K2-DataFunc-6
