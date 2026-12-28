@@ -11,7 +11,7 @@ run_script ixml tests/test_complete.sh "$PROG" "$OUTPUT"
 if [ "$FULL" != "true" ]
 then
     count_test skipped
-    echo "SKIP: command line grammar, plan, examples and man page, parts are excluded:$FEATURES"
+    printSKIP "command line grammar, plan, examples and man page, parts are excluded:$FEATURES"
     exit 0
 fi
 

@@ -8,7 +8,7 @@
 
 if [ -n "$XMQ_TEST_COPY" ]
 then
-    echo "SKIP: libxml2 (it compiles the library, not run in a copy)"
+    printSKIP "libxml2 (it compiles the library, not run in a copy)"
     count_test skipped
     exit 0
 fi

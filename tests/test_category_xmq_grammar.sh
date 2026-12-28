@@ -6,4 +6,4 @@
 
 . tests/category_common.sh
 
-run_cases "" tests/test_xmq_grammar.sh "$PROG" build/xmqj "$OUTPUT"
+run_cases "" tests/test_xmq_grammar.sh "$PROG" $XMQJ "$OUTPUT"

@@ -6,4 +6,4 @@
 
 . tests/category_common.sh
 
-run_script "" tests/test_sign.sh "$PROG" build/xmqj "$OUTPUT"
+run_script "" tests/test_sign.sh "$PROG" $XMQJ "$OUTPUT"

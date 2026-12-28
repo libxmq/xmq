@@ -29,7 +29,7 @@
 #
 # Usage: tests/test_ixml_external_engine.sh <xmq binary> <output dir> <engine>
 #   make test_markup_blitz
-#   make test_kaffepot
+#   make test_kaffepot TEST_KAFFEPOT=true
 
 . "$(dirname "$0")/common.sh"
 
@@ -41,6 +41,13 @@ if [ -z "$PROG" ] || [ -z "$OUTPUT" ] || [ -z "$ENGINE" ]
 then
     echo "Usage: tests/test_ixml_external_engine.sh <xmq binary> <output dir> <engine>"
     exit 1
+fi
+
+# kaffepot is slow, it is only run when it is asked for.
+if [ "$(basename "$ENGINE")" = "kaffepot" ] && [ "$TEST_KAFFEPOT" != "true" ]
+then
+    echo "SKIP: kaffepot (needs TEST_KAFFEPOT=true)"
+    exit 0
 fi
 
 if ! command -v "$ENGINE" > /dev/null

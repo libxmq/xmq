@@ -62,10 +62,32 @@ then
     XMQ_TEST_COUNTS=$PARENT
 fi
 start_counts
+XMQ_TEST_CATEGORY=$(basename "$0" .sh)
+export XMQ_TEST_CATEGORY=${XMQ_TEST_CATEGORY#test_category_}
+failed_count()
+{
+    awk '$1 == "failed" { n += $2 } END { print n + 0 }' "$XMQ_TEST_COUNTS"
+}
+
 ABORTED=false
 finish()
 {
-    local rc=$?
+    local rc=$? done
+    # The script ended before all the tests were counted, eg a test program that does not compile.
+    if [ "$XMQ_TEST_COUNT_ONLY" != "true" ] || [ "$ABORTED" = "true" ]
+    then
+        done=$(awk '{ n += $2 } END { print n + 0 }' "$XMQ_TEST_COUNTS")
+        if [ "$done" -lt "${XMQ_TEST_TOTAL:-0}" ]
+        then
+            if [ "$(failed_count)" = "0" ]
+            then
+                printERROR "ended after $done of $XMQ_TEST_TOTAL tests (exit code $rc)"
+                count_test failed
+                done=$((done+1))
+            fi
+            count_test skipped $((XMQ_TEST_TOTAL-done))
+        fi
+    fi
     end_counts
     if [ "$ABORTED" = "true" ]; then rc=1; fi
     exit $rc
@@ -74,6 +96,10 @@ trap finish EXIT
 
 PROG=$BUILD/xmq
 LIB=$BUILD/libxmq.so
+# The Java xmq that some tests compare with, starting java is slow.
+XMQJ=build/xmqj
+if [ "$XMQ_TEST_FAST" = "true" ]; then XMQJ=none; fi
+export XMQJ
 
 # A windows build (eg i686-w64-mingw32) has xmq.exe, it is run with wine (or $WINE), see below.
 WINDOWS=false
@@ -123,7 +149,7 @@ has_feature()
 }
 if ! has_feature xmq-printing
 then
-    echo "SKIP: $(basename "$0" .sh), xmq printing is excluded (XMQ_NO_XMQ_PRINTING) and the tests print xmq"
+    printSKIP "$(basename "$0" .sh), xmq printing is excluded (XMQ_NO_XMQ_PRINTING) and the tests print xmq"
     count_test skipped
     exit 0
 fi
@@ -135,17 +161,17 @@ needs_features()
     # Match the file name and the content.
     uses() { echo "$1" | grep -q -i -E -e "$2" || grep -q -i -E -e "$2" "$1"; }
     # json is also recognized by its content: a line starting with "key":
-    if ! has_feature json && uses "$1" 'json|^[[:space:]]*"[^"]*"[[:space:]]*:'; then echo "SKIP: $1 (needs json)"; return 1; fi
-    if ! has_feature yaml && uses "$1" 'yaml|\.yml'; then echo "SKIP: $1 (needs yaml)"; return 1; fi
-    if ! has_feature xslt && uses "$1" 'transform|xsl'; then echo "SKIP: $1 (needs xslt)"; return 1; fi
-    if ! has_feature xsd && uses "$1" 'validate|xsd|XMLSchema'; then echo "SKIP: $1 (needs xsd)"; return 1; fi
-    if ! has_feature ixml && uses "$1" 'ixml|^IXML'; then echo "SKIP: $1 (needs ixml)"; return 1; fi
-    if ! has_feature xpath31 && uses "$1" 'select3'; then echo "SKIP: $1 (needs xpath31)"; return 1; fi
-    if ! has_feature xslt30 && uses "$1" 'xslt30'; then echo "SKIP: $1 (needs xslt30)"; return 1; fi
+    if ! has_feature json && uses "$1" 'json|^[[:space:]]*"[^"]*"[[:space:]]*:'; then printSKIP "$1 (needs json)"; return 1; fi
+    if ! has_feature yaml && uses "$1" 'yaml|\.yml'; then printSKIP "$1 (needs yaml)"; return 1; fi
+    if ! has_feature xslt && uses "$1" 'transform|xsl'; then printSKIP "$1 (needs xslt)"; return 1; fi
+    if ! has_feature xsd && uses "$1" 'validate|xsd|XMLSchema'; then printSKIP "$1 (needs xsd)"; return 1; fi
+    if ! has_feature ixml && uses "$1" 'ixml|^IXML'; then printSKIP "$1 (needs ixml)"; return 1; fi
+    if ! has_feature xpath31 && uses "$1" 'select3'; then printSKIP "$1 (needs xpath31)"; return 1; fi
+    if ! has_feature xslt30 && uses "$1" 'xslt30'; then printSKIP "$1 (needs xslt30)"; return 1; fi
     # html, not htmq or render-html (they are xmq).
-    if ! has_feature html && uses "$1" 'to-html|--html|\.html?\b|<html|doctype html|method="html"|method=.html'; then echo "SKIP: $1 (needs html)"; return 1; fi
+    if ! has_feature html && uses "$1" 'to-html|--html|\.html?\b|<html|doctype html|method="html"|method=.html'; then printSKIP "$1 (needs html)"; return 1; fi
     # Running a shell command (for-each --shell) is not implemented on windows.
-    if [ "$WINDOWS" = "true" ] && uses "$1" '--shell'; then echo "SKIP: $1 (--shell is not implemented on windows)"; return 1; fi
+    if [ "$WINDOWS" = "true" ] && uses "$1" '--shell'; then printSKIP "$1 (--shell is not implemented on windows)"; return 1; fi
     return 0
 }
 
@@ -209,7 +235,7 @@ run_script()
     if ! wanted "$1"; then count_test skipped; return; fi
     if [ -n "$feature" ] && ! has_feature "$feature"
     then
-        echo "SKIP: $1 (needs $feature)"
+        printSKIP "$1 (needs $feature)"
         count_test skipped
         return
     fi
@@ -222,11 +248,6 @@ run_script()
     fi
 }
 
-failed_count()
-{
-    awk '$1 == "failed" { n += $2 } END { print n + 0 }' "$XMQ_TEST_COUNTS"
-}
-
 # run_cases feature script argument...: the same for a script that selects and counts its own
 # cases, see tests/common.sh. When FILTER matches the name of the script all the cases are run.
 run_cases()
@@ -235,7 +256,7 @@ run_cases()
     shift
     if [ -n "$feature" ] && ! has_feature "$feature"
     then
-        echo "SKIP: $1 (needs $feature)"
+        printSKIP "$1 (needs $feature)"
         count_test skipped
         return
     fi

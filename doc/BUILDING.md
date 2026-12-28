@@ -7,7 +7,8 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | Command | What it covers | Time |
 |---|---|---|
 | `make -j8` | C library, `xmq`, `testinternals` | ~1 min |
-| `make test` | C tests (format, backforth, ixml, yaml, json, cmd, error...), the libxml2 and libxslt suites (`tests/libxml2_suite`, `tests/libxslt_suite`, built with ASan), the fuzz regressions (`tests/test_fuzz_regressions.sh`), the static errors and the results of the XSLT 3.0 engine (`tests/test_xslt30_static.sh`), then `test_xmq_grammar` | a few min |
+| `make test` | C tests (format, backforth, ixml, yaml, json, cmd, error...), the libxml2 and libxslt suites (`tests/libxml2_suite`, `tests/libxslt_suite`, built with ASan), the fuzz regressions (`tests/test_fuzz_regressions.sh`), the static errors and the results of the XSLT 3.0 engine (`tests/test_xslt30_static.sh`), then `test_xmq_grammar`. The categories run at the same time, `JOBS=N` of them (default all cores), with the output in `build/test_HOST_BINARY/CATEGORY.log`; the errors are listed at the end. `JOBS=1` runs one test at a time and stops at a failure | ~1.5 min |
+| `make test_fast` | a quick sanity test for small changes: the categories marked fast in `tests/categories.txt`, without the fuzz regressions, the nesting limits, the examples and the comparisons with xmqj and markup-blitz | ~10 s |
 | `make test CATEGORY="yaml json qt3"` | only the tests of these categories, `make list-test-categories` lists them (`tests/categories.txt`). Most are a `tests/test_category_NAME.sh` run by `tests/test.sh`, others are test targets like `test_qt3`, which a plain `make test` does not run. `FILTER=regexp` then also selects cases inside the scripts, eg `CATEGORY=xsd_regex FILTER=Lu` | seconds to minutes |
 | `make test BINARY=asan` | the tests with the `release` (default), `debug`, `asan`, `valgrind` (the debug binaries) or `fil` (Fil-C, see below) binaries, also with `CATEGORY`. The output is in `build/test_HOST_BINARY/CATEGORY` | |
 | `make test CATEGORY=xsd_regex FILTER=will_never_match` | runs nothing, but the line `#tests=123 #skipped=20 #ok=102 #failed=1` at the end of a run then tells how many tests there are | seconds |
@@ -165,6 +166,8 @@ on the Pi. Check with
 
 ## What to run after what
 
+- After small changes: `make test_fast`. It does not test Java. Do not run it at the
+  same time as a `make test` in the same tree, they share the output directories.
 - After C engine changes (yaep, xmq.c): `make test` and
   `make test_generate_parser`.
 - After Java analyzer or generator changes: `make testj`,

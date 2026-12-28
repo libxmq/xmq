@@ -782,4 +782,13 @@ category, the output is in `build/test_HOST_BINARY/CATEGORY` and a run ends with
 ## 2026-12-28: make test_all, and OK and ERROR with numbers
 
 `make test_all` runs every category with every binary that is built. All test scripts print with `printOK` and `printERROR`
-of `tests/common.sh`, ` OK  4/27 name` in color on a terminal, and a run ends with `OK=123 ERROR=3`.
+of `tests/common.sh`, ` OK  format 4/27 name` in color on a terminal, and a run ends with `OK=123 ERROR=3`.
+
+## 2026-12-28: kaffepot is only tested with TEST_KAFFEPOT=true
+
+It is slow. `test_kaffepot`, `test_library` and the ixml engine test skip it otherwise.
+
+## 2026-12-28: make test runs in parallel, and make test_fast
+
+The categories run at the same time (`JOBS=N`, default all cores), with a log each and the errors listed at the end.
+`make test_fast` is a sanity test for small changes, it takes about 10 seconds.

@@ -53,9 +53,11 @@ $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
 if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp
 then
     printERROR "Ouch xmq output differs...."
+    OK=false
 fi
 
-if command -v kaffepot > /dev/null 2>&1
+# kaffepot is slow, it is only tested with TEST_KAFFEPOT=true.
+if [ "$TEST_KAFFEPOT" = "true" ] && command -v kaffepot > /dev/null 2>&1
 then
     XMQ_IXML_ENGINE=kaffepot $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
     if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp
@@ -66,7 +68,7 @@ then
     fi
 fi
 
-if command -v markup-blitz > /dev/null 2>&1
+if [ "$XMQ_TEST_FAST" != "true" ] && command -v markup-blitz > /dev/null 2>&1
 then
     XMQ_IXML_ENGINE=markup-blitz $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
     if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp

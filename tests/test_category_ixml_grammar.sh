@@ -16,7 +16,7 @@ fi
 if [ "$WINDOWS" = "true" ]
 then
     count_test skipped
-    echo "SKIP: tests/test_ixml_engine.sh (running an external ixml engine is not implemented on windows)"
+    printSKIP "tests/test_ixml_engine.sh (running an external ixml engine is not implemented on windows)"
 else
     # A failure here does not end the run.
     run_script -k ixml tests/test_ixml_engine.sh "$PROG" "$OUTPUT"
@@ -27,7 +27,7 @@ then
     run_script -k ixml tests/test_traceixml.sh "$PROG" "$OUTPUT"
 else
     count_test skipped
-    echo "SKIP: tests/test_traceixml.sh (needs xslt)"
+    printSKIP "tests/test_traceixml.sh (needs xslt)"
 fi
 
 run_script ixml tests/test_ixml_grammar_forms.sh "$PROG" "$OUTPUT"

@@ -22,8 +22,10 @@ $P/xml_libxslt1_transform.c"
 # Compile the files at the same time. A failure ends xargs with an error.
 rm -f "$OUT"/*.o
 FLAGS="-O1 -g -I$ROOT/src/main/c"
+# Counting the tests does not need a good build.
+if [ "$XMQ_TEST_COUNT_ONLY" = "true" ]; then FLAGS="-O0 -I$ROOT/src/main/c"; fi
 export CC OUT FLAGS
-printf '%s\n' "$ROOT/tests/libxslt_suite/runtest.c" $PARTS | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} \
+printf '%s\n' "$ROOT/tests/libxslt_suite/runtest.c" $PARTS | xargs -P "${JOBS:-4}" -I{} \
     bash -c '$CC $FLAGS -c -o "$OUT/$(basename "{}" .c).o" "{}"' || exit 1
 $CC $FLAGS -o "$OUT/libxslt_runtest" "$OUT"/*.o -lm || exit 1
 

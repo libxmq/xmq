@@ -171,6 +171,11 @@ Test:
                       CATEGORY="yaml json qt3" runs only these categories, FILTER then also
                       selects cases inside them. BINARY=release|debug|asan|valgrind|fil selects
                       the binaries. The output is in build/test_HOST_BINARY/CATEGORY.
+                      The categories run at the same time, JOBS=N of them (default all cores), with
+                      the output in build/test_HOST_BINARY/CATEGORY.log. JOBS=1 runs one test at a
+                      time and stops at a failure.
+  test_fast           A quick sanity test for small changes: the fast categories of make test,
+                      without the comparisons with xmqj and markup-blitz.
   test_all            All the categories with every binary that is built, those that are not built
                       (or valgrind when it is not installed) are not tested. Continues after a failure.
   list-test-categories, categories   List the categories.
@@ -193,13 +198,14 @@ Test:
   test_interactive_web  The web site in a headless Firefox, eg the colored editors of the
                       text fields (needs make libxmq_wasm, firefox and node).
   test_examples       Build, run and compare the C and Java examples.
-  test_library        The library tests with xmq, markup-blitz and kaffepot.
+  test_library        The library tests with xmq and markup-blitz (and kaffepot, see below).
   test_generate_parser  Generated C and Java parsers vs the ixml engine (>2 min).
   test_ixml_standard  The ixml community test suite. PROCESSOR=coffeepot|markup-blitz, FILTER=.
   test_ixml_standard_coffeepot, test_ixml_standard_markup_blitz
                       The same suite run with coffeepot or markup-blitz.
   test_markup_blitz, test_kaffepot
-                      The ixml tests with markup-blitz or kaffepot as the ixml engine.
+                      The ixml tests with markup-blitz or kaffepot as the ixml engine. kaffepot
+                      is slow, it is only run with TEST_KAFFEPOT=true.
   test_c_parse_myself       Parse xmq's own C source with library/lang/c.ixml (minutes).
   test_c_parse_myself_fast  The same with a generated C parser (seconds).
   test_java_parse_myself    Parse xmq's own Java source with library/lang/java.ixml.
@@ -297,12 +303,16 @@ ifeq (arm32,$(findstring arm32,$(MAKECMDGOALS)))
 BUILDDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring arm-unknown-linux-gnueabihf,$(d)),$(d)))
 endif
 
-ifneq (,$(findstring filc,$(MAKECMDGOALS))$(filter fil,$(BINARY)))
+ifneq (,$(findstring filc,$(MAKECMDGOALS))$(filter fil,$(strip $(BINARY))))
+ifeq (1,$(words $(BINARY)))
 BUILDDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -filc-,$(d)),$(d)))
+endif
 endif
 
 # The build dirs whose binaries can be run by the tests, ie not the windows builds
 # (eg x86_64-w64-mingw32 or i686-w64-mingw32), they are built but not tested.
+# The Fil-C build is only tested as a release, no debug or asan is built there when there are others.
+DEBUGDIRS:=$(or $(strip $(foreach d,$(BUILDDIRS),$(if $(findstring -filc-,$(d)),,$(d)))),$(BUILDDIRS))
 TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
 
 # In a copy made for make test RUN=name (XMQ_TEST_COPY) the binaries are already there.
@@ -329,14 +339,14 @@ libxmq:
 ifeq ($(XMQ_TEST_COPY),)
 #i:build The debug build.
 debug:
-	@echo Building debug for $(words $(BUILDDIRS)) host\(s\).
-	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug ; done
+	@echo Building debug for $(words $(DEBUGDIRS)) host\(s\).
+	@for x in $(DEBUGDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x debug ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 
 #i:build The build with AddressSanitizer.
 asan:
-	@echo Building asan for $(words $(BUILDDIRS)) host\(s\).
-	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x asan ; done
+	@echo Building asan for $(words $(DEBUGDIRS)) host\(s\).
+	@for x in $(DEBUGDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x asan ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 endif
 
@@ -562,7 +572,7 @@ test_markup_blitz: release
 # ! and =< (found with a probe grammar), the tests whose grammar uses them are expected to fail.
 # coffeepot counts the position of a failure differently (eg column 2 for the ! in hi!,
 # where xmq and markup-blitz say column 3), so only that both fail is compared.
-#i:test/grammars The ixml tests with kaffepot as the ixml engine.
+#i:test/grammars The ixml tests with kaffepot as the ixml engine, only with TEST_KAFFEPOT=true.
 test_kaffepot: release
 	@for x in $(TESTDIRS); do XMQ_IXML_ENGINE_COMPARE_POSITION=no FILTER="$(FILTER)" ./tests/test_ixml_external_engine.sh $${x}release/xmq $${x}release/test_output/kaffepot kaffepot || exit 1 ; done
 
@@ -668,7 +678,7 @@ run_benchmarks: release
 # kaffepot is a script around coffeepot where -g: and -i: are added. If an engine does not
 # support ! and =< (found with a probe grammar), the tests whose grammar uses them are
 # expected to fail. All three are run, the target fails if any of them fails.
-#i:test/grammars The library tests with xmq, markup-blitz and kaffepot.
+#i:test/grammars The library tests with xmq and markup-blitz, and kaffepot with TEST_KAFFEPOT=true.
 test_library: release
 	@status=0; \
 	for x in $(TESTDIRS); do \
@@ -764,17 +774,21 @@ test_wine_32 test_wine_64: test_wine_%:
 # What the tests use is built first. In a copy made for RUN it is already there. Only these
 # categories use the dist files, so that several make test CATEGORY= can run at the same time.
 TEST_DIST:=$(if $(RUN)$(XMQ_TEST_COPY),,$(if $(filter dist excluded,$(or $(CATEGORY),dist)),dist_files))
-TEST_BUILD:=$(or $(filter release debug asan,$(BINARY)),$(if $(filter valgrind,$(BINARY)),debug),$(if $(filter fil,$(BINARY)),release))
+TEST_BUILD:=$(sort $(filter release debug asan,$(BINARY)) $(if $(filter valgrind,$(BINARY)),debug) $(if $(filter fil,$(BINARY)),release))
 TEST_HOSTS:=$(filter linux64 arm32 osx64 filc,$(MAKECMDGOALS))
 
 #i:test/main The release build, C tests, libxml2/libxslt suites, fuzz regressions, grammar and examples.
 test test_release: $(TEST_BUILD)
 	$(if $(TEST_DIST),@$(MAKE) --no-print-directory $(TEST_DIST))
-	@BINARY="$(BINARY)" CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' RUN="$(RUN)" MAKE="$(MAKE)" ./tests/run_tests.sh $(TESTDIRS) $(SILENCER)
+	@BINARY="$(BINARY)" CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' RUN="$(RUN)" JOBS="$(JOBS)" MAKE="$(MAKE)" ./tests/run_tests.sh $(TESTDIRS) $(SILENCER)
+
+#i:test/main A quick sanity test for small changes: the fast categories with the release.
+test_fast: release
+	@XMQ_TEST_FAST=true BINARY=release CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' JOBS="$(JOBS)" ./tests/run_tests.sh $(TESTDIRS)
 
 #i:test/main All the categories with every binary that is built (release, debug, asan, valgrind, fil).
 test_all:
-	@CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' MAKE="$(MAKE)" ./tests/test_all.sh $(TESTDIRS)
+	@CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' JOBS="$(JOBS)" MAKE="$(MAKE)" ./tests/test_all.sh $(TESTDIRS)
 
 #i:test/main The tests with the debug build.
 testd test_debug:
@@ -865,7 +879,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

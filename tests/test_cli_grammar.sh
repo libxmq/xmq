@@ -21,6 +21,7 @@ OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/cli_grammar}
 PRINT=$3
 GRAMMAR=src/main/internal_library/xmqcli.ixml
 JAR=$(ls build/xmq-*[0-9].jar 2>/dev/null | head -1)
+if [ "$XMQ_TEST_FAST" = "true" ]; then JAR=""; fi
 if [ -n "$JAR" ] && ! unzip -l "$JAR" 2>/dev/null | grep -q "org/libxmq/imp/CliJoin.class"
 then
     echo "Note: $JAR has no CliJoin, skipping the Java joiner, run make xmqj."

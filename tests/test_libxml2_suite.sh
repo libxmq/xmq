@@ -26,8 +26,10 @@ PARTS="$P/always.c $P/membuffer.c $P/hashmap.c $P/xml_dom.c $P/xml_save.c $P/xml
 # Compile the files at the same time. A failure ends xargs with an error.
 rm -f "$OUT"/*.o
 FLAGS="$CFLAGS"
+# Counting the tests does not need a good build.
+if [ "$XMQ_TEST_COUNT_ONLY" = "true" ]; then FLAGS="-O0 -I$ROOT/src/main/c"; fi
 export CC OUT FLAGS
-printf '%s\n' "$ROOT/tests/libxml2_suite/runtest.c" $PARTS | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} \
+printf '%s\n' "$ROOT/tests/libxml2_suite/runtest.c" $PARTS | xargs -P "${JOBS:-4}" -I{} \
     bash -c '$CC $FLAGS -c -o "$OUT/$(basename "{}" .c).o" "{}"' || exit 1
 $CC $FLAGS -o "$OUT/libxml2_runtest" "$OUT"/*.o -lm || exit 1
 

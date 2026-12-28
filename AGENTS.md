@@ -11,14 +11,24 @@ or not yet implemented features.
 
 - `make` builds `xmq`, `xmqj`, `testinternals`; binaries land in
   `build/x86_64-pc-linux-gnu/release/` (`build/default` is a symlink).
-- `make test`: C tests + libxml2/libxslt suites + fuzz regressions.
-- **Agents: prefer `make test RUN=name`** (also `testd`, `testa`, and with
+- **`make test_fast` (~10 s): the check for small changes**, use it while you work
+  and do not wait for longer runs when the change is minor. It runs the categories
+  marked fast in `tests/categories.txt`, without the fuzz regressions, the nesting
+  limits, the examples and the comparisons with xmqj and markup-blitz. It does not
+  test Java. `CATEGORY="yaml json"` and `FILTER=regexp` work as for `make test`.
+- `make test` (~1.5 min): C tests + libxml2/libxslt suites + fuzz regressions, for
+  larger changes and changes of the C engine.
+- Both run the categories at the same time. The errors are listed at the end with
+  their logs, `build/test_HOST_BINARY/CATEGORY.log`, and the last line is `OK=123
+  ERROR=3`. Do not start two of them at once in the same tree: they share the output
+  directories. Use `RUN=name` for that.
+- **Agents: for a longer run prefer `make test RUN=name`** (also `testd`, `testa`, and with
   `FILTER=pattern`). It builds, copies `tests/` and the binaries to `build/name`
   and runs there, so the owner and other agents can edit and build meanwhile.
   - Use a new descriptive name for each run, eg `RUN=yaep_goto_1`; an existing
     name is refused. Remove your own `build/name` when you are done with it.
   - Read the result at the end of `build/name/run.log`: `Result:  PASSED, 789 OK,
-    0 ERR, ...`. The exit code is not 0 when a test fails.
+    0 ERROR, ...`. The exit code is not 0 when a test fails.
   - Wait for the `Run:` line before you build or edit tests again; until then it
     is still building and copying.
   - `library/`, `src/`, `scripts/`, `examples/`, `doc/` and `web/` are links to
@@ -32,7 +42,7 @@ or not yet implemented features.
   `make generate_parsers`, and check that the committed parser files are
   unchanged or intentionally updated.
 - If the locale is Swedish then make prints `Fel` on failure; grep test
-  output for `^ERR`, `^FAIL`, `rc=`, not for English words.
+  output for `^ ERROR`, `^ERR`, `^FAIL`, `rc=`, not for English words.
 - Run tests that take more than 2 minutes in the background with a timeout.
 
 ## Hard rules
@@ -45,7 +55,7 @@ or not yet implemented features.
   include `"xmq.h"` (not `<xmq.h>`) inside parts.
 - **Do not commit** unless asked; leave work uncommitted and list changed
   files. When asked: `git add` only the files of that change (never `git add -A`),
-  run `make test`, one-sentence English message ending with a period, no
+  run `make test` (`make test_fast` for a small change), one-sentence English message ending with a period, no
   body.
 - **Keep `WORK_IN_PROGRESS.md` and `doc/TODO.md` current** with factual status.
 - **Move completed tasks from TODO and WORK_IN_PROGRESS into `doc/HISTORY.md` and

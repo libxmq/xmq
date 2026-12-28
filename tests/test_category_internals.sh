@@ -27,6 +27,6 @@ run_internals()
 
 for i in testinternals parts/testinternals
 do
-    if [ ! -f "$BUILD/$i$SUFFIX" ]; then echo "SKIP: $i (no $BUILD/$i$SUFFIX)"; count_test skipped; continue; fi
+    if [ ! -f "$BUILD/$i$SUFFIX" ]; then printSKIP "$i (no $BUILD/$i$SUFFIX)"; count_test skipped; continue; fi
     run_cases "" run_internals "$i"
 done

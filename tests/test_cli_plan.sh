@@ -17,7 +17,7 @@
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/cli_plan}
 PRINT=$3
-XMQJ=build/xmqj
+XMQJ=${XMQJ:-build/xmqj}
 if [ ! -x "$XMQJ" ]
 then
     echo "Note: no build/xmqj, skipping the Java command line, run make xmqj."

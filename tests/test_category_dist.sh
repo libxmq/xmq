@@ -8,7 +8,7 @@
 
 if [ "$FULL" != "true" ]
 then
-    echo "SKIP: dist and samples, parts are excluded:$FEATURES"
+    printSKIP "dist and samples, parts are excluded:$FEATURES"
     count_test skipped
     exit 0
 fi
@@ -16,7 +16,7 @@ fi
 if [ -n "$XMQ_TEST_COPY" ]
 then
     count_test skipped
-    echo "SKIP: dist example (it builds the library, not run in a copy)"
+    printSKIP "dist example (it builds the library, not run in a copy)"
 elif [ "$CONF_MNEMONIC" = "linux64" ]
 then
     run_script "" tests/test_dist.sh $SPEC

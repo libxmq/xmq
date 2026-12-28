@@ -4,109 +4,64 @@
 # make test_all: run all the categories of tests/categories.txt with all the binaries that have
 # been built: release, debug, asan, valgrind (the debug binaries, when valgrind is installed) and
 # fil (a configured and built Fil-C). A binary that has not been built is not tested. One that has
-# is first brought up to date with make.
+# is first brought up to date with make. Then tests/run_tests.sh runs them, see there.
 #
-# The suites that compile the library themselves (libxml2, libxslt and fuzz_regressions) and the
-# categories that are make targets are run once, with the release. A category whose needs in
-# categories.txt are not installed is skipped. A failure does not stop the run, the exit code is
-# then 1.
+# The categories that are make targets are run once, with the release, and skipped when what they
+# need is not installed. A failure does not stop the run, the exit code is then 1.
 #
-# CATEGORY and FILTER in the environment select tests as for make test.
+# CATEGORY, FILTER and JOBS in the environment work as for make test.
 #
 # Usage: tests/test_all.sh BUILD_DIR...   the build/HOST directories
 
-. tests/common.sh
-
 MAKE=${MAKE:-make}
 export MAKE
-export XMQ_TEST_CONTINUE=true
 
-# needs_missing need...: print the first one that is missing, a path or else a command.
-needs_missing()
-{
-    local n
-    for n in "$@"
-    do
-        case "$n" in
-            "~/"*) [ -e "$HOME/${n#??}" ] || { echo "$n"; return; } ;;
-            */*) [ -e "$n" ] || { echo "$n"; return; } ;;
-            *) command -v "$n" > /dev/null || { echo "$n"; return; } ;;
-        esac
-    done
-}
-
-# categories release|other: the ones to run, the reasons for those that are skipped go to stderr.
-categories()
-{
-    local tag where needs missing
-    while IFS='|' read -r tag where needs _
-    do
-        tag=${tag// /}
-        where=${where// /}
-        case "$tag" in ''|'#'*) continue ;; esac
-        if [ -n "$CATEGORY" ]
-        then
-            case " $CATEGORY " in *" $tag "*) ;; *) continue ;; esac
-        fi
-        if [ "$1" != "release" ]
-        then
-            case "$where" in test.sh|test) ;; *) continue ;; esac
-            case "$tag" in libxml2|libxslt|fuzz_regressions) continue ;; esac
-        fi
-        # The list of needs is split into words.
-        missing=$(needs_missing $needs)
-        if [ -n "$missing" ]
-        then
-            echo "SKIP: $tag (needs $missing)" >&2
-            count_test skipped
-            continue
-        fi
-        echo "$tag"
-    done < tests/categories.txt
-}
-
-for c in $CATEGORY
-do
-    grep -qE "^$c +\|" tests/categories.txt || { echo "tests/test_all.sh: unknown CATEGORY $c, see make list-test-categories"; exit 1; }
-done
-
-start_counts
-TESTED=""
+BUILT=""
 for dir in "$@"
 do
     dir=${dir%/}
-    BINARIES="release debug asan valgrind"
+    BINARIES="release debug asan"
     case "$dir" in *-filc-*) BINARIES=fil ;; esac
-    for BINARY in $BINARIES
+    for b in $BINARIES
     do
-        case "$BINARY" in
-            fil) type=release ;;
-            valgrind) type=debug; command -v valgrind > /dev/null || continue ;;
-            *) type=$BINARY ;;
-        esac
+        type=$b
+        if [ "$b" = "fil" ]; then type=release; fi
         if [ ! -x "$dir/$type/xmq" ]; then continue; fi
-        name="$(basename "$dir") $BINARY"
-        TESTED="$TESTED, $name"
-        echo "Testing $name"
-        if ! "$MAKE" --no-print-directory -C "$dir" "$type" || { [ "$BINARY" = "release" ] && ! "$MAKE" --no-print-directory dist_files; }
+        if ! "$MAKE" --no-print-directory -C "$dir" "$type"
         then
-            printERROR "building $name"
-            count_test failed
-            continue
+            echo "tests/test_all.sh: cannot build $type in $dir"
+            exit 1
         fi
-        kind=other
-        if [ "$BINARY" = "release" ]; then kind=release; fi
-        wanted=$(categories $kind)
-        if [ -z "$wanted" ]; then continue; fi
-        BINARY=$BINARY CATEGORY=$(echo $wanted) FILTER=$FILTER RUN="" XMQ_TEST_SHOW_COUNTS=true tests/run_tests.sh "$dir"
+        BUILT="$BUILT $b"
+        if [ "$b" = "debug" ] && command -v valgrind > /dev/null; then BUILT="$BUILT valgrind"; fi
     done
 done
-
-if [ -z "$TESTED" ]
+if [ -z "$BUILT" ]
 then
     echo "tests/test_all.sh: nothing is built, run make, make debug or make asan"
     exit 1
 fi
-echo "Tested${TESTED#,}:"
-end_counts
-[ "$FAILED_TESTS" = "0" ]
+
+# In this order, each of them once.
+BINARY=""
+for b in release debug asan fil valgrind
+do
+    case " $BUILT " in *" $b "*) BINARY="$BINARY $b" ;; esac
+done
+BINARY=${BINARY# }
+export BINARY
+
+case " $BINARY " in *" release "*) "$MAKE" --no-print-directory dist_files || exit 1 ;; esac
+
+if [ -z "$CATEGORY" ]
+then
+    # The make targets are tested only with the release.
+    CATEGORY=$(tests/run_tests.sh --list | awk -v release="$(case " $BINARY " in *" release "*) echo yes ;; esac)" \
+        '$2 == "test.sh" || $2 == "test" || release == "yes" { print $1 }')
+    CATEGORY=$(echo $CATEGORY)
+    # CATEGORY is all of them, a FILTER still matches only the names of files and scripts.
+    export XMQ_TEST_NAMES_ONLY=true
+fi
+export CATEGORY
+export XMQ_TEST_CONTINUE=true XMQ_TEST_BUILT_ONLY=true
+exec tests/run_tests.sh "$@"

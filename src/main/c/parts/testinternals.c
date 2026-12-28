@@ -23,6 +23,7 @@
 #include<stdlib.h>
 #include<math.h>
 #include<string.h>
+#include<unistd.h>
 
 #include"../xmq-sanitizer-options.h"
 #include"../test_filter.h"
@@ -205,11 +206,13 @@ void test_colors()
 
     generate_ansi_color(buf, sizeof(buf), &def, true);
 
-    printf("ANSI %sTRUECOLOR\x1b[0m\n", buf);
+    // The colors are shown on a terminal, the output is otherwise the same without them.
+    bool terminal = isatty(1);
+    printf("ANSI %sTRUECOLOR%s\n", terminal ? buf : "", terminal ? "\x1b[0m" : "");
 
     generate_ansi_color(buf, sizeof(buf), &def, false);
 
-    printf("ANSI %s256COLOR\x1b[0m\n", buf);
+    printf("ANSI %s256COLOR%s\n", terminal ? buf : "", terminal ? "\x1b[0m" : "");
 
     generate_html_color(buf, sizeof(buf), &def, "GURKA");
 

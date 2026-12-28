@@ -1,67 +1,69 @@
 # The categories of the tests, eg: make test CATEGORY="yaml json qt3"
-# tag | where | needs | what it tests
+# tag | where | seconds | fast | needs | what it tests
 # where is
 #   test.sh   tests/test_category_TAG.sh, run by tests/test.sh, so also by testd and testa.
 #   test      the same, but only make test runs it.
 #   a target  that make target, a plain make test does not run it.
-# needs is what make test_all looks for, it skips the category when one is missing: a path (with
-# a /) or a command.
-internals                  | test.sh                        |     | The internal unit tests of the C library, testinternals.
-basic                      | test.sh                        |     | Basic xmq parsing, NNN_*.test.
-format                     | test.sh                        |     | Printing xmq, format_*.test.
-backforth                  | test.sh                        |     | Convert to another form and back, backforth_*.test.
-theme                      | test.sh                        |     | Colors and themes, theme_*.test, and the TeX output.
-error                      | test.sh                        |     | Error and warning messages, error_*.test and warning_*.test.
-json                       | test.sh                        |     | Read and write json, json_*.test and parse_json_*.test.
-yaml                       | test.sh                        |     | Read and write yaml, yaml_*.test.
-xslt                       | test.sh                        |     | Transforms, xslt_*.test.
-xsd                        | test.sh                        |     | Validation, xsd_*.test.
-select                     | test.sh                        |     | XPath 1.0 and 3.1, select_*.test and select3_*.test.
-cmd                        | test.sh                        |     | Commands: cmd_*, noinput_*, pipe_*, statistics_*.test, test_cmd_*.sh and test_special_*.sh.
-cli                        | test.sh                        |     | The command line grammar, completion, help examples and man page.
-ixml_parse                 | test.sh                        |     | Parse with ixml grammars, ixml_parse_*.test.
-ixml_ops                   | test.sh                        |     | Not, cost and left recursion, ixml_not_*, ixml_cost_* and ixml_leftrec_*.test.
-ixml_correct               | test.sh                        |     | The ixml examples in tests/ixml/correct.
-ixml_grammar               | test.sh                        |     | Reading grammars, xmq through ixml, traces and external engines.
-library                    | test.sh                        |     | The examples of each grammar in library/.
-api                        | test.sh                        |     | Programs using the C api, tests/test_NNN_*.c.
-depth                      | test.sh                        |     | The nesting limits of the parsers.
-dist                       | test.sh                        |     | The dist build and the sample programs.
-libxml2                    | test                           |     | The libxml2 test suite, with ASan.
-libxslt                    | test                           |     | The libxslt test suite.
-fuzz_regressions           | test                           |     | Old fuzz findings, with ASan.
-xsd_regex                  | test                           |     | The regular expressions of XSD.
-xslt30_static              | test                           |     | Static errors and results of XSLT 3.0.
-sign                       | test                           |     | Signed xml.
-xmq_grammar                | test                           |     | The xmq examples through library/core/xmq.ixml.
-examples                   | test                           |     | The C and Java examples in examples/.
-java                       | testj                          | java                                                         | Java TestInternals and the jar tests.
-cj                         | testcj                         | java                                                         | The C xmq against the Java xmqj byte for byte.
-diff                       | testdiff                       | 3rdparty/libxml2 3rdparty/libxslt                            | The native xml parts against the real libxml2 and libxslt.
-qt3                        | test_qt3                       | 3rdparty/qt3tests                                            | XPath 3.1, the W3C QT3 suite.
-xslt30                     | test_xslt30                    | 3rdparty/xslt30tests                                         | XSLT 3.0, the W3C suite.
-saxon                      | test_saxon                     | java ~/.m2/repository/net/sf/saxon/Saxon-HE                  | select3 against Saxon-HE.
-saxon_xslt                 | test_saxon_xslt                | java 3rdparty/xslt30tests ~/.m2/repository/net/sf/saxon/Saxon-HE | The W3C XSLT 3.0 suite with Saxon-HE.
-normalization              | test_normalization             | 3rdparty/ucd                                                 | The Unicode normalization forms.
-collation                  | test_collation                 | 3rdparty/ucd                                                 | The Unicode collation.
-ixml_standard              | test_ixml_standard             | 3rdparty/ixml                                                | The ixml community suite.
-ixml_standard_coffeepot    | test_ixml_standard_coffeepot   | 3rdparty/ixml coffeepot                                      | The same suite with coffeepot.
-ixml_standard_markup_blitz | test_ixml_standard_markup_blitz | 3rdparty/ixml markup-blitz                                   | The same suite with markup-blitz.
-markup_blitz               | test_markup_blitz              | markup-blitz                                                 | The ixml tests with markup-blitz as the engine.
-kaffepot                   | test_kaffepot                  | kaffepot                                                     | The ixml tests with kaffepot as the engine.
-library_engines            | test_library                   | markup-blitz kaffepot                                        | The library with xmq, markup-blitz and kaffepot.
-generate_parser            | test_generate_parser           | java                                                         | Generated C and Java parsers against the ixml engine.
-xmq_hilit                  | test_xmq_hilit                 |     | The xmq-hilit grammar against the colors of :render-html.
-c_myself                   | test_c_parse_myself            |     | Parse the C source of xmq with the ixml engine.
-c_myself_fast              | test_c_parse_myself_fast       | java                                                         | Parse the C source of xmq with a generated parser.
-java_myself                | test_java_parse_myself         |     | Parse the Java source of xmq with the ixml engine.
-java_myself_fast           | test_java_parse_myself_fast    | java                                                         | Parse the Java source of xmq with a generated parser.
-typescript_myself          | test_typescript_parse_myself   |     | Parse the TypeScript source of xmq.
-excluded                   | test_excluded                  |     | The dist xmq.c with parts excluded, as C and C++.
-wine_32                    | test_wine_32                   | wine build/i686-w64-mingw32/release/xmq.exe                  | The 32 bit windows build with wine.
-wine_64                    | test_wine_64                   | wine build/x86_64-w64-mingw32/release/xmq.exe                | The 64 bit windows build with wine.
-wasm                       | test_libxmq_wasm               | emcc node                                                    | The wasm libxmq against the C libxmq.
-xmqjs                      | test_xmqjs                     | emcc node                                                    | The test suite with xmq in wasm for node.
-lite                       | test_libxmq_lite               | node npm                                                     | libxmq for javascript.
-web                        | test_interactive_web           | emcc node firefox                                            | The web site in a headless Firefox.
-fuzz_parse_print           | fuzz_parse_print               | java node npm                                                | Random xmq through C, Java and javascript.
+# seconds is about how long it takes with the release, the slowest categories are started first.
+# fast      the category is a part of make test_fast.
+# needs is what the category needs, it is skipped when one is missing: a path (with a /), a
+# variable with its value or a command.
+internals                  | test.sh                        | 3  | fast |  | The internal unit tests of the C library, testinternals.
+basic                      | test.sh                        | 1  | fast |  | Basic xmq parsing, NNN_*.test.
+format                     | test.sh                        | 1  | fast |  | Printing xmq, format_*.test.
+backforth                  | test.sh                        | 1  | fast |  | Convert to another form and back, backforth_*.test.
+theme                      | test.sh                        | 1  | fast |  | Colors and themes, theme_*.test, and the TeX output.
+error                      | test.sh                        | 1  | fast |  | Error and warning messages, error_*.test and warning_*.test.
+json                       | test.sh                        | 1  | fast |  | Read and write json, json_*.test and parse_json_*.test.
+yaml                       | test.sh                        | 1  | fast |  | Read and write yaml, yaml_*.test.
+xslt                       | test.sh                        | 1  | fast |  | Transforms, xslt_*.test.
+xsd                        | test.sh                        | 1  | fast |  | Validation, xsd_*.test.
+select                     | test.sh                        | 4  | fast |  | XPath 1.0 and 3.1, select_*.test and select3_*.test.
+cmd                        | test.sh                        | 3  | fast |  | Commands: cmd_*, noinput_*, pipe_*, statistics_*.test, test_cmd_*.sh and test_special_*.sh.
+cli                        | test.sh                        | 48 | fast |  | The command line grammar, completion, help examples and man page.
+ixml_parse                 | test.sh                        | 3  | fast |  | Parse with ixml grammars, ixml_parse_*.test.
+ixml_ops                   | test.sh                        | 1  | fast |  | Not, cost and left recursion, ixml_not_*, ixml_cost_* and ixml_leftrec_*.test.
+ixml_correct               | test.sh                        | 1  | fast |  | The ixml examples in tests/ixml/correct.
+ixml_grammar               | test.sh                        | 5  | fast |  | Reading grammars, xmq through ixml, traces and external engines.
+library                    | test.sh                        | 9  | fast |  | The examples of each grammar in library/.
+api                        | test.sh                        | 1  | fast |  | Programs using the C api, tests/test_NNN_*.c.
+depth                      | test.sh                        | 31 |      |  | The nesting limits of the parsers.
+dist                       | test.sh                        | 7  |      |  | The dist build and the sample programs.
+libxml2                    | test                           | 10 | fast |  | The libxml2 test suite, with ASan.
+libxslt                    | test                           | 3  | fast |  | The libxslt test suite.
+fuzz_regressions           | test                           | 78 |      |  | Old fuzz findings, with ASan.
+xsd_regex                  | test                           | 1  | fast |  | The regular expressions of XSD.
+xslt30_static              | test                           | 1  | fast |  | Static errors and results of XSLT 3.0.
+sign                       | test                           | 14 | fast |  | Signed xml.
+xmq_grammar                | test                           | 14 | fast |  | The xmq examples through library/core/xmq.ixml.
+examples                   | test                           | 22 |      |  | The C and Java examples in examples/.
+java                       | testj                          |    |      | java                                                         | Java TestInternals and the jar tests.
+cj                         | testcj                         |    |      | java                                                         | The C xmq against the Java xmqj byte for byte.
+diff                       | testdiff                       |    |      | 3rdparty/libxml2 3rdparty/libxslt                            | The native xml parts against the real libxml2 and libxslt.
+qt3                        | test_qt3                       |    |      | 3rdparty/qt3tests                                            | XPath 3.1, the W3C QT3 suite.
+xslt30                     | test_xslt30                    |    |      | 3rdparty/xslt30tests                                         | XSLT 3.0, the W3C suite.
+saxon                      | test_saxon                     |    |      | java ~/.m2/repository/net/sf/saxon/Saxon-HE                  | select3 against Saxon-HE.
+saxon_xslt                 | test_saxon_xslt                |    |      | java 3rdparty/xslt30tests ~/.m2/repository/net/sf/saxon/Saxon-HE | The W3C XSLT 3.0 suite with Saxon-HE.
+normalization              | test_normalization             |    |      | 3rdparty/ucd                                                 | The Unicode normalization forms.
+collation                  | test_collation                 |    |      | 3rdparty/ucd                                                 | The Unicode collation.
+ixml_standard              | test_ixml_standard             |    |      | 3rdparty/ixml                                                | The ixml community suite.
+ixml_standard_coffeepot    | test_ixml_standard_coffeepot   |    |      | 3rdparty/ixml coffeepot                                      | The same suite with coffeepot.
+ixml_standard_markup_blitz | test_ixml_standard_markup_blitz |    |      | 3rdparty/ixml markup-blitz                                   | The same suite with markup-blitz.
+markup_blitz               | test_markup_blitz              |    |      | markup-blitz                                                 | The ixml tests with markup-blitz as the engine.
+kaffepot                   | test_kaffepot                  |    |      | TEST_KAFFEPOT=true kaffepot                                  | The ixml tests with kaffepot as the engine.
+library_engines            | test_library                   |    |      | markup-blitz                                                 | The library with xmq and markup-blitz, and kaffepot with TEST_KAFFEPOT=true.
+generate_parser            | test_generate_parser           |    |      | java                                                         | Generated C and Java parsers against the ixml engine.
+xmq_hilit                  | test_xmq_hilit                 |    |      |  | The xmq-hilit grammar against the colors of :render-html.
+c_myself                   | test_c_parse_myself            |    |      |  | Parse the C source of xmq with the ixml engine.
+c_myself_fast              | test_c_parse_myself_fast       |    |      | java                                                         | Parse the C source of xmq with a generated parser.
+java_myself                | test_java_parse_myself         |    |      |  | Parse the Java source of xmq with the ixml engine.
+java_myself_fast           | test_java_parse_myself_fast    |    |      | java                                                         | Parse the Java source of xmq with a generated parser.
+typescript_myself          | test_typescript_parse_myself   |    |      |  | Parse the TypeScript source of xmq.
+excluded                   | test_excluded                  |    |      |  | The dist xmq.c with parts excluded, as C and C++.
+wine_32                    | test_wine_32                   |    |      | wine build/i686-w64-mingw32/release/xmq.exe                  | The 32 bit windows build with wine.
+wine_64                    | test_wine_64                   |    |      | wine build/x86_64-w64-mingw32/release/xmq.exe                | The 64 bit windows build with wine.
+wasm                       | test_libxmq_wasm               |    |      | emcc node                                                    | The wasm libxmq against the C libxmq.
+xmqjs                      | test_xmqjs                     |    |      | emcc node                                                    | The test suite with xmq in wasm for node.
+lite                       | test_libxmq_lite               |    |      | node npm                                                     | libxmq for javascript.
+web                        | test_interactive_web           |    |      | emcc node firefox                                            | The web site in a headless Firefox.
+fuzz_parse_print           | fuzz_parse_print               |    |      | java node npm                                                | Random xmq through C, Java and javascript.
