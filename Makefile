@@ -68,7 +68,9 @@ else
     DIST_VERSION:=$(shell echo "$(VERSION)" | sed 's/-.*/-modified/')
 endif
 
+ifneq (,$(VERBOSE))
 $(info Building $(VERSION) (dist version $(DIST_VERSION)))
+endif
 
 $(shell echo "$(VERSION)" > build/VERSION)
 
@@ -247,7 +249,9 @@ help:
 BUILDDIRS:=$(dir $(realpath $(filter-out build/java/%,$(filter-out build/default/%,$(wildcard build/*/spec.mk)))))
 FIRSTDIR:=$(word 1,$(BUILDDIRS))
 
+ifneq (,$(VERBOSE))
 $(info BUILDDIRS=$(BUILDDIRS))
+endif
 
 ifeq (,$(BUILDDIRS))
     ifneq (clean,$(findstring clean,$(MAKECMDGOALS)))
@@ -305,7 +309,7 @@ TESTDIRS:=$(foreach d,$(BUILDDIRS),$(if $(findstring -w64-mingw32,$(d)),,$(d)))
 ifeq ($(XMQ_TEST_COPY),)
 #i:build The release xmq, libxmq.a and libxmq.so for every configured host.
 release:
-	@echo Building release for $(words $(BUILDDIRS)) host\(s\).
+	@if [ -n "$(VERBOSE)" ]; then echo "Building release for $(words $(BUILDDIRS)) host\(s\)."; fi
 	@for x in $(BUILDDIRS); do echo; echo Bulding $$(basename $$x) ; $(MAKE) --no-print-directory -C $$x release ; done
 	@mkdir -p build && cp scripts/build_xmq.sh build/xmq && chmod +x build/xmq
 else
