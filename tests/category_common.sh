@@ -134,10 +134,6 @@ then
 fi
 # The test scripts skip what is not implemented on windows, eg running other programs.
 export XMQ_TEST_WINDOWS=$WINDOWS
-# A 32 bit build (from the host of the configure, eg i686-w64-mingw32) has less memory,
-# some tests use smaller inputs there.
-case "$CONF_NAME" in i?86-*|armv7*|arm-*|wasm32-*) XMQ_TEST_32BIT=true ;; *) XMQ_TEST_32BIT=false ;; esac
-export XMQ_TEST_32BIT
 
 # The optional parts compiled into xmq (see xmq --features and the XMQ_NO_... defines in
 # xmq.h). Tests that need an excluded part are skipped.

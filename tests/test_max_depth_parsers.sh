@@ -7,8 +7,9 @@
 # nested 10001 deep is an error (and not a stack overflow).
 #
 # The xmq output is indented 4 spaces per level, so printing 10000 levels as xmq is
-# 400-800MB. That does not fit in the memory of a 32 bit build (XMQ_TEST_32BIT=true from
-# tests/test.sh), there to-xmq is checked with a document nested 1000 deep.
+# 400-800MB, which is slow and does not fit in the memory of a 32 bit build. Therefore
+# 10000 levels are printed with to-xmq --compact, and the indented to-xmq is checked with
+# a document nested 1000 deep.
 #
 # Usage: tests/test_max_depth_parsers.sh <xmq or xmqj binary> <output dir>
 
@@ -17,8 +18,7 @@
 PROG=$1
 OUTPUT=$2/max_depth_parsers
 MAX=10000
-XMQ_MAX=$MAX
-if [ "$XMQ_TEST_32BIT" = "true" ]; then XMQ_MAX=1000; fi
+INDENTED_MAX=1000
 
 if [ -z "$PROG" ] || [ -z "$2" ]
 then
@@ -78,14 +78,10 @@ check()
     local cmd=()
     local expect
 
-    local xmq_file=$file
+    local indented=$OUTPUT/depth_$INDENTED_MAX.$lang
     generate "$lang" $MAX "$file"
     generate "$lang" $((MAX+1)) "$over"
-    if [ "$XMQ_MAX" != "$MAX" ]
-    then
-        xmq_file=$OUTPUT/depth_$XMQ_MAX.$lang
-        generate "$lang" $XMQ_MAX "$xmq_file"
-    fi
+    generate "$lang" $INDENTED_MAX "$indented"
 
     if [ "$lang" = "ixml" ]
     then
@@ -97,13 +93,14 @@ check()
         if [ "$lang" = "xml" ]; then expect="Excessive depth in document: $MAX"; else expect="nesting is too deep"; fi
     fi
 
-    # 10000 deep is parsed and printed.
+    # 10000 deep is parsed and printed, the indented xmq is printed 1000 deep.
     local ok=true
-    for out in to-xml to-xmq to-json
+    for out in to-xml to-xmq-compact to-xmq to-json
     do
-        local in=$file depth=$MAX
-        if [ "$out" = "to-xmq" ]; then in=$xmq_file; depth=$XMQ_MAX; fi
-        if ! "${cmd[@]}" "$in" :$out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
+        local in=$file depth=$MAX args=(":$out")
+        if [ "$out" = "to-xmq-compact" ]; then args=(:to-xmq --compact); fi
+        if [ "$out" = "to-xmq" ]; then in=$indented; depth=$INDENTED_MAX; fi
+        if ! "${cmd[@]}" "$in" "${args[@]}" > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
         then
             printERROR "max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
             ok=false
@@ -201,8 +198,7 @@ fi
 
 if [ "$failed" = "0" ]
 then
-    if [ "$XMQ_MAX" != "$MAX" ]; then note=", to-xmq with $XMQ_MAX on 32 bit"; else note=""; fi
-    echo "Max depth parsers: $passed languages accept $MAX and reject $((MAX+1)) nested elements$note"
+    echo "Max depth parsers: $passed languages accept $MAX and reject $((MAX+1)) nested elements"
     exit 0
 fi
 echo "Max depth parsers passed: $passed failed: $failed"

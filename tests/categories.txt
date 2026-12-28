@@ -27,7 +27,7 @@ ixml_correct               | test.sh                        | 1  | fast |  | The
 ixml_grammar               | test.sh                        | 5  | fast |  | Reading grammars, xmq through ixml, traces and external engines.
 library                    | test.sh                        | 9  | fast |  | The examples of each grammar in library/.
 api                        | test.sh                        | 1  | fast |  | Programs using the C api, tests/test_NNN_*.c.
-depth                      | test.sh                        | 31 |      |  | The nesting limits of the parsers.
+depth                      | test.sh                        | 2  | fast |  | The nesting limits of the parsers.
 dist                       | test.sh                        | 7  |      |  | The dist build and the sample programs.
 libxml2                    | test                           | 10 | fast |  | The libxml2 test suite, with ASan.
 libxslt                    | test                           | 3  | fast |  | The libxslt test suite.

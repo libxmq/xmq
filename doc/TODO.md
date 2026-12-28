@@ -332,8 +332,8 @@ Other limitations of the windows builds:
 - **Printing deeply nested xmq on 32 bit runs out of memory.** The xmq output is indented 4
   spaces per level, so a document nested 10000 deep (the maximum) is 400-800MB as xmq.
   The 32 bit build prints `libxmq: Out of memory!`. `tests/test_max_depth_parsers.sh`
-  checks `to-xmq` with 1000 levels on 32 bit (`XMQ_TEST_32BIT`). The 64 bit build and
-  linux manage it, and `to-xml` and `to-json` are fine everywhere.
+  checks the indented `to-xmq` with 1000 levels only. The 64 bit build and linux manage
+  10000, and `to-xmq --compact`, `to-xml` and `to-json` are fine everywhere.
   ```sh
   python3 -c "print('a{'*10000+'}'*10000)" > deep.xmq
   wine build/i686-w64-mingw32/release/xmq.exe deep.xmq :to-xmq > /dev/null
