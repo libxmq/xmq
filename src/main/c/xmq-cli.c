@@ -8618,8 +8618,9 @@ static bool cli_setup_parse(CliCmd *p, XMQCliCommand *command, bool *add_xslq, c
 {
     if (!strcmp(p->name, "commands"))
     {
-        // :commands parses the registry of the commands.
-        command->in = xmq_cli_registry;
+        // :commands parses the registry of the commands. A copy, since the pointer-compare check of
+        // the asan build searches all globals for each comparison of pointers into a long global.
+        command->in = cli_keep(strdup(xmq_cli_registry));
         command->in_is_content = true;
         command->in_format = XMQ_CONTENT_XMQ;
         return true;
