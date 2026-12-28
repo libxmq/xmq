@@ -6,6 +6,8 @@
 # a ^ below the error. The evaluation is tested by tests/select3_*.test. Only run by the C test suite,
 # xmqj does not have select3. Skipped by tests/test.sh when xpath31 is excluded.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_010
 
@@ -30,7 +32,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 010 select3 $NAME (rc=$RC)"
+        printERROR "test cmd 010 select3 $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -156,7 +158,7 @@ Examples:
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 010 select3"
+    printOK "test cmd 010 select3"
 else
     exit 1
 fi

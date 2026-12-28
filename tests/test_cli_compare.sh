@@ -7,6 +7,8 @@
 #
 # Usage: tests/test_cli_compare.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 
+. "$(dirname "$0")/common.sh"
+
 X=$1
 J=$2
 O=$3
@@ -170,8 +172,8 @@ cmp1 -i 'a = (' :tokenize --type=tex
 
 if [ "$f" = "0" ]
 then
-    echo "OK: cli compare xmq xmqj ($n cases)"
+    printOK "cli compare xmq xmqj ($n cases)"
 else
-    echo "ERROR: cli compare xmq xmqj, $f of $n cases differ"
+    printERROR "cli compare xmq xmqj, $f of $n cases differ"
     exit 1
 fi

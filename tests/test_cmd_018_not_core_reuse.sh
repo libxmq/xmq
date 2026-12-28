@@ -8,6 +8,8 @@
 # further ahead than the next character.
 # C only, --trace is a feature of the C ixml engine.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_018
 
@@ -26,7 +28,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 018 not core reuse $1"
+        printERROR "test cmd 018 not core reuse $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -42,7 +44,7 @@ CORES=$($PROG --trace $OUTPUT/string.ixml $OUTPUT/string.txt :to-xml 2>&1 >/dev/
             | grep -o '#cores=[0-9]*' | tail -n 1 | cut -d= -f2)
 if [ -z "$CORES" ] || [ "$CORES" -gt 20 ]
 then
-    echo "ERROR: test cmd 018 not core reuse cores, expected at most 20 cores, got ${CORES:-none}"
+    printERROR "test cmd 018 not core reuse cores, expected at most 20 cores, got ${CORES:-none}"
     FAILED=1
 fi
 
@@ -55,6 +57,6 @@ check lookahead-further "c{preproc{directive=#define' 'macro=VLO_END'('name=v}&#
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 018 not core reuse"
+    printOK "test cmd 018 not core reuse"
 fi
 exit $FAILED

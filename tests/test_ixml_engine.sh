@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -50,7 +52,7 @@ $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
 
 if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp
 then
-    echo "ERROR: Ouch xmq output differs...."
+    printERROR "Ouch xmq output differs...."
 fi
 
 if command -v kaffepot > /dev/null 2>&1
@@ -58,9 +60,9 @@ then
     XMQ_IXML_ENGINE=kaffepot $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
     if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp
     then
-        echo "ERROR: kaffepot output differs...."
+        printERROR "kaffepot output differs...."
     else
-        echo "OK: coffepot generates same output"
+        printOK "coffepot generates same output"
     fi
 fi
 
@@ -69,10 +71,10 @@ then
     XMQ_IXML_ENGINE=markup-blitz $PROG $OUTPUT/natlang.ixml $OUTPUT/natlang.inp > $OUTPUT/natlang.out
     if ! diff $OUTPUT/natlang.out $OUTPUT/natlang.exp
     then
-        echo "ERROR: markup-blitz output differs...."
+        printERROR "markup-blitz output differs...."
         OK=false
     else
-        echo "OK: markup-blitz generates same output"
+        printOK "markup-blitz generates same output"
     fi
 fi
 

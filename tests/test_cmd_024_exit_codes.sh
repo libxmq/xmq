@@ -5,6 +5,8 @@
 # messages, no result, and gives the exit code 1; a transform that works gives 0. Run by
 # both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_024
 
@@ -31,7 +33,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 024 exit codes $NAME (rc=$RC, expected $EXPECTED_RC)"
+        printERROR "test cmd 024 exit codes $NAME (rc=$RC, expected $EXPECTED_RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -55,4 +57,4 @@ check "no later commands" 1 'stop' in.xml :transform terminate.xslq :transform o
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 
-echo "OK: $0"
+printOK "$0"

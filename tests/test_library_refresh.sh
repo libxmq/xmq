@@ -8,6 +8,8 @@
 # HOME is a fresh directory, so the downloads go to OUTPUT/home/.local/share/xmq/library.
 # Usage: tests/test_library_refresh.sh <xmq binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 # An absolute path, unless the program has a prefix (eg valgrind).
 PROG=$1
 if [ -x "$1" ]; then PROG=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); fi
@@ -16,7 +18,7 @@ OUTPUT=$(cd "$2" && pwd)/library_refresh
 
 fail()
 {
-    echo "ERROR: library refresh $1"
+    printERROR "library refresh $1"
     exit 1
 }
 
@@ -190,4 +192,4 @@ cmp -s "$SRC/data/tsv.ixml" "$SRC/data/tsv_v1b.ixml" || fail "no tsv_v1b.ixml"
 cmp -s "$SRC/data/tsv.ixml" "$SERVER/data/tsv.ixml" || fail "tsv v1b was not released"
 grep -q 'path *= data/tsv_v1b.ixml$' "$SERVER/index.xmq" || fail "tsv_v1b.ixml is not in the index"
 
-echo "OK: library refresh"
+printOK "library refresh"

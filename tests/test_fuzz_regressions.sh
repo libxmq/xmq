@@ -6,6 +6,8 @@
 # behaviour sanitizers. The input buffer ends exactly at stop, without a NUL.
 # Usage: tests/test_fuzz_regressions.sh <build output dir>
 
+. "$(dirname "$0")/common.sh"
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -z "$1" ]
 then
@@ -15,8 +17,6 @@ fi
 OUT="$1"
 mkdir -p "$OUT/inputs" || exit 1
 OUT=$(cd "$OUT" && pwd)
-
-. "$ROOT/tests/count.sh"
 
 CC=${CC:-gcc}
 # Compile the library and the runner, done for the first case that is run.
@@ -50,9 +50,10 @@ do
     if env -u LD_PRELOAD ASAN_OPTIONS=detect_leaks=$LEAKS $TIMEOUT "$OUT/fuzz_replay" "$OUT/inputs/$name" > "$OUT/$name.log" 2>&1
     then
         passed=$((passed+1))
+        printOK "fuzz regression $name"
         count_test ok
     else
-        echo "ERROR: fuzz regression $name (see $OUT/$name.log)"
+        printERROR "fuzz regression $name (see $OUT/$name.log)"
         failed=$((failed+1))
         count_test failed
     fi
@@ -63,4 +64,4 @@ then
     echo "Fuzz regressions passed: $passed failed: $failed"
     exit 1
 fi
-echo "OK: fuzz regressions ($passed)"
+echo "Fuzz regressions passed: $passed"

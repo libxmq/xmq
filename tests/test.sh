@@ -14,7 +14,7 @@
 #   XMQ_TEST_ALL=true       run also the parts that only make test runs (test in categories.txt).
 #   XMQ_TEST_CONTINUE=true  do not stop at the first failure.
 #
-# The last line is the number of tests, see tests/count.sh.
+# The last line is the number of tests, see tests/common.sh.
 
 BUILD=$1
 OUTPUT=$2
@@ -47,7 +47,7 @@ done < tests/categories.txt
 # Without a CATEGORY a FILTER matches only the names of test files and scripts.
 if [ -z "$CATEGORY" ]; then export XMQ_TEST_NAMES_ONLY=true; fi
 
-. tests/count.sh
+. tests/common.sh
 start_counts
 RC=0
 for tag in $RUN

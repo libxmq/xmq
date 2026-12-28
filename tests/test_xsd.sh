@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2024 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -32,9 +34,9 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.input :validate $OUTPUT/${TEST_NAME}.xsd $CMDS 
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

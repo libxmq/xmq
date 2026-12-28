@@ -6,6 +6,8 @@
 # without argument, and entity cycles and references in the printers.
 # Each case checks the exit code (a crash gives rc>=128) and the output.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -28,20 +30,20 @@ check()
     NAME=$1
     if [ "$RC" -ge 128 ]
     then
-        echo "ERROR: crash regression $NAME: crashed with rc=$RC"
+        printERROR "crash regression $NAME: crashed with rc=$RC"
         FAILED=1
         return
     fi
     if [ "$RC" != "$2" ]
     then
-        echo "ERROR: crash regression $NAME: expected rc=$2 got rc=$RC"
+        printERROR "crash regression $NAME: expected rc=$2 got rc=$RC"
         cat $OUTPUT/err
         FAILED=1
         return
     fi
     if [ "$3" != "IGNORE" ] && [ "$(cat $OUTPUT/out)" != "$3" ]
     then
-        echo "ERROR: crash regression $NAME: expected stdout"
+        printERROR "crash regression $NAME: expected stdout"
         echo "$3"
         echo "got"
         cat $OUTPUT/out
@@ -50,7 +52,7 @@ check()
     fi
     if [ "$4" != "IGNORE" ] && [ "$(cat $OUTPUT/err)" != "$4" ]
     then
-        echo "ERROR: crash regression $NAME: expected stderr"
+        printERROR "crash regression $NAME: expected stderr"
         echo "$4"
         echo "got"
         cat $OUTPUT/err
@@ -139,7 +141,7 @@ RC=$?
 check "load no argument" 1 IGNORE IGNORE
 if ! grep -q "Could not read stdin" $OUTPUT/err
 then
-    echo "ERROR: crash regression load no argument: missing error message"
+    printERROR "crash regression load no argument: missing error message"
     cat $OUTPUT/err
     FAILED=1
 fi
@@ -197,7 +199,7 @@ check "overlong utf8 in a grammar" 1 "" "broken utf8 in string"
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 003 crash regressions"
+    printOK "test cmd 003 crash regressions"
 else
     exit 1
 fi

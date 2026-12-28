@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -32,9 +34,9 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.input :to-xmq > $OUTPUT/${TEST_NAME}.xmq_output
 
 if diff $OUTPUT/${TEST_NAME}.expected_xmq $OUTPUT/${TEST_NAME}.xmq_output > /dev/null
 then
-    echo OK: xmq $TEST_NAME
+    printOK xmq $TEST_NAME
 else
-    echo ERROR: xmq $TEST_NAME
+    printERROR xmq $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -50,15 +52,15 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.xmq_output :to-json > $OUTPUT/${TEST_NAME}.json
 if ! jq . $OUTPUT/${TEST_NAME}.json_output >/dev/null 2>&1
 then
     jq . $OUTPUT/${TEST_NAME}.json_output
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     exit 1
 fi
 
 if diff $OUTPUT/${TEST_NAME}.expected_json $OUTPUT/${TEST_NAME}.json_output > /dev/null
 then
-    echo OK: json $TEST_NAME
+    printOK json $TEST_NAME
 else
-    echo ERROR: json $TEST_NAME
+    printERROR json $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -73,9 +75,9 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.json_output > $OUTPUT/${TEST_NAME}.xmq_back
 
 if diff $OUTPUT/${TEST_NAME}.expected_xmq $OUTPUT/${TEST_NAME}.xmq_back > /dev/null
 then
-    echo OK: xmq back from json $TEST_NAME
+    printOK xmq back from json $TEST_NAME
 else
-    echo ERROR: xmq back from json $TEST_NAME
+    printERROR xmq back from json $TEST_NAME
     echo "Formatting differ when returning from json to xmq:"
     if [ -n "$USE_MELD" ]
     then

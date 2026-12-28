@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2024 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -26,9 +28,9 @@ $PROG --ixml=$TEST_DIR/${TEST_NAME}.ixml $TEST_DIR/${TEST_NAME}.inp > $OUTPUT/${
 
 if diff $TEST_DIR/${TEST_NAME}.output.xmq  $OUTPUT/${TEST_NAME}.output
 then
-    echo "OK: test ixml xmq correct ${TEST_NAME}"
+    printOK "test ixml xmq correct ${TEST_NAME}"
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "......................................"
     cat $TEST_DIR/${TEST_NAME}.ixml
     echo "......................................"
@@ -41,9 +43,9 @@ $PROG --trim=none $TEST_DIR/${TEST_NAME}.output.xml :to-xml > $OUTPUT/${TEST_NAM
 
 if diff $OUTPUT/${TEST_NAME}.output.xml  $OUTPUT/${TEST_NAME}.output2.xml
 then
-    echo "OK: test ixml xml correct ${TEST_NAME}"
+    printOK "test ixml xml correct ${TEST_NAME}"
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "......................................"
     cat $TEST_DIR/${TEST_NAME}.output.xml
     echo "......................................"

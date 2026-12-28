@@ -7,6 +7,8 @@
 # options of the registry). Run by both the C (make test) and the Java (make testj) test
 # suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_015
 
@@ -31,7 +33,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 015 complete $NAME (rc=$RC)"
+        printERROR "test cmd 015 complete $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -90,7 +92,7 @@ Examples:
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 015 complete"
+    printOK "test cmd 015 complete"
 else
     exit 1
 fi

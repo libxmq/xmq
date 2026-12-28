@@ -5,13 +5,15 @@
 # one line per string, char, charset or end, used for tab completion.
 # Usage: tests/test_complete.sh <xmq binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/complete
 mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERROR: complete $1"
+    printERROR "complete $1"
     exit 1
 }
 
@@ -66,4 +68,4 @@ out=$("$PROG" --complete "$OUTPUT/line.ixml" -i "ab" | tr '\t' '|')
 [ "$out" = "char|line|#a
 charset|word|['a'-'z']" ] || { echo "$out"; fail "wrong charset or char completion"; }
 
-echo "OK: complete"
+printOK "complete"

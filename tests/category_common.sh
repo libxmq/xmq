@@ -16,7 +16,7 @@
 # CATEGORY) only the names of files and scripts are matched, to not build the test programs of
 # every category to look for a case.
 #
-# The tests are counted, see tests/count.sh. After a failure the rest of the category is only
+# The tests are counted, see tests/common.sh. After a failure the rest of the category is only
 # counted, with XMQ_TEST_CONTINUE=true it is run. The exit code is 1 when a failure ended it.
 
 BUILD=$1
@@ -48,9 +48,20 @@ fi
 
 . $SPEC
 
-. tests/count.sh
-start_counts
+. tests/common.sh
 unset XMQ_TEST_FILTER
+# The number of tests is counted by a run of this script that runs nothing.
+if [ "$XMQ_TEST_COUNT_ONLY" != "true" ]
+then
+    start_counts
+    PARENT=$PARENT_COUNTS
+    XMQ_TEST_COUNT_ONLY=true "$0" "$BUILD" "$OUTPUT.count" > /dev/null 2>&1
+    XMQ_TEST_TOTAL=$(awk '{ n += $2 } END { print n + 0 }' "$XMQ_TEST_COUNTS")
+    export XMQ_TEST_TOTAL
+    rm -rf "$XMQ_TEST_COUNTS" "$OUTPUT.count" "$OUTPUT.count.bin"
+    XMQ_TEST_COUNTS=$PARENT
+fi
+start_counts
 ABORTED=false
 finish()
 {
@@ -71,9 +82,16 @@ then
     WINDOWS=true
 fi
 
-if [ -n "$USE_VALGRIND" ]
+# With valgrind PROG is a script too. Counting the tests does not need it.
+if [ -n "$USE_VALGRIND" ] && [ "$XMQ_TEST_COUNT_ONLY" != "true" ]
 then
-    export PROG="$USE_VALGRIND $PROG"
+    mkdir -p "$OUTPUT.bin/valgrind"
+    printf '#!/bin/sh\nexec %s "%s" "$@"\n' "$USE_VALGRIND" "$PROG" > "$OUTPUT.bin/valgrind/xmq"
+    chmod a+x "$OUTPUT.bin/valgrind/xmq"
+    # Some tests compile a program with the library next to PROG, with the CC of spec.mk.
+    ln -sf "$BUILD/libxmq.a" "$BUILD/libxmq.so" "$OUTPUT.bin/valgrind"
+    ln -sf "$(dirname "$BUILD")/spec.mk" "$OUTPUT.bin"
+    PROG=$OUTPUT.bin/valgrind/xmq
 fi
 
 # For a windows build PROG is a script that runs xmq.exe with wine, so that the tests can use
@@ -81,10 +99,10 @@ fi
 if [ "$WINDOWS" = "true" ]
 then
     EXE="$(cd "$BUILD" && pwd)/xmq.exe"
-    mkdir -p "$OUTPUT/wine"
-    printf '#!/bin/sh\nexec %s "%s" "$@"\n' "${WINE:-wine}" "$EXE" > "$OUTPUT/wine/xmq"
-    chmod a+x "$OUTPUT/wine/xmq"
-    PROG="$OUTPUT/wine/xmq"
+    mkdir -p "$OUTPUT.bin/wine"
+    printf '#!/bin/sh\nexec %s "%s" "$@"\n' "${WINE:-wine}" "$EXE" > "$OUTPUT.bin/wine/xmq"
+    chmod a+x "$OUTPUT.bin/wine/xmq"
+    PROG="$OUTPUT.bin/wine/xmq"
     # libxmq.so is an empty placeholder on windows, the test programs link the static library.
     LIB=$BUILD/libxmq.a
 fi
@@ -195,7 +213,7 @@ run_script()
         count_test skipped
         return
     fi
-    if XMQ_TEST_COUNTS= "$@"
+    if "$@"
     then
         count_test ok
     else
@@ -210,7 +228,7 @@ failed_count()
 }
 
 # run_cases feature script argument...: the same for a script that selects and counts its own
-# cases, see tests/count.sh. When FILTER matches the name of the script all the cases are run.
+# cases, see tests/common.sh. When FILTER matches the name of the script all the cases are run.
 run_cases()
 {
     local feature=$1

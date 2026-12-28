@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -38,9 +40,9 @@ $PROG $ARGS_FIRST $OUTPUT/${TEST_NAME}.input $CMDS_FIRST \
 
 if diff $OUTPUT/${TEST_NAME}.first_expected $OUTPUT/${TEST_NAME}.first > /dev/null
 then
-    echo OK: FORTH $TEST_NAME
+    printOK FORTH $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting first differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -53,9 +55,9 @@ fi
 
 if diff $OUTPUT/${TEST_NAME}.second_expected $OUTPUT/${TEST_NAME}.second > /dev/null
 then
-    echo OK: BACK $TEST_NAME
+    printOK BACK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting second differ:"
     if [ -n "$USE_MELD" ]
     then

@@ -9,6 +9,9 @@
 #  - debugcontent prints compound quotes and trims comments like C (Java).
 #  - an unknown type is an error, also the removed --type=location (C gave an
 #    internal error, Java printed nothing and exited with 0).
+
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -93,9 +96,9 @@ EOF
 
 if ! diff $O/expected $O/out > /dev/null
 then
-    echo "ERROR: test special 011 tokenize"
+    printERROR "test special 011 tokenize"
     if [ -n "$USE_MELD" ]; then meld $O/expected $O/out; else diff $O/expected $O/out; fi
     exit 1
 fi
 
-echo "OK: test special 011 tokenize"
+printOK "test special 011 tokenize"

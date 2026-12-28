@@ -7,6 +7,8 @@
 # default) changes nothing when a text cannot be parsed, keep leaves the element and remove
 # removes it. Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_016
 
@@ -31,7 +33,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 016 parse select $NAME (rc=$RC)"
+        printERROR "test cmd 016 parse select $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -169,7 +171,7 @@ esac
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 016 parse select"
+    printOK "test cmd 016 parse select"
 else
     exit 1
 fi

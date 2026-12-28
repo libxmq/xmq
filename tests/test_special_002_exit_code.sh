@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2025 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME=$(basename $1 2> /dev/null)
@@ -29,17 +31,17 @@ RC="$?"
 
 if [ "$?" = "0" ]
 then
-    echo "OK: test special 002 exit code"
+    printOK "test special 002 exit code"
 else
-    echo "ERROR: test special 002 exit code, expected 0 as exit code but got $RC"
+    printERROR "test special 002 exit code, expected 0 as exit code but got $RC"
     exit 1
 fi
 
 if diff $OUTPUT/output.xmq $OUTPUT/expected.xmq
 then
-    echo "OK: test special 002 xmq output"
+    printOK "test special 002 xmq output"
 else
-    echo "ERROR: test special 002 xmq"
+    printERROR "test special 002 xmq"
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

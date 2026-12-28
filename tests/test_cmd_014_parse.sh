@@ -7,6 +7,8 @@
 # The normalization is tested by tests/test_cli_plan.sh. Run by both the C (make test) and
 # the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_014
 
@@ -31,7 +33,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 014 parse $NAME (rc=$RC)"
+        printERROR "test cmd 014 parse $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -69,7 +71,7 @@ check "lines in a later parse" 1 'xmq: --lines can only be given to the first pa
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 014 parse"
+    printOK "test cmd 014 parse"
 else
     exit 1
 fi

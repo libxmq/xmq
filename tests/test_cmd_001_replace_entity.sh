@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2024 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME=$(basename $1 2> /dev/null)
@@ -22,9 +24,9 @@ echo "div(id=4711 style=color:red)='>Welcome stranger!<'" > $OUTPUT/expected_out
 
 if diff $OUTPUT/expected_output.xmq $OUTPUT/output.xmq
 then
-    echo "OK: test cmd 001 replace-entity"
+    printOK "test cmd 001 replace-entity"
 else
-    echo "ERROR: test cmd 001 replace-entity"
+    printERROR "test cmd 001 replace-entity"
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

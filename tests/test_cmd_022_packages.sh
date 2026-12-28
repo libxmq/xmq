@@ -7,6 +7,8 @@
 # packages are bound is tested by test_xslt30_static.sh and test_xslt30.sh. The java version does
 # not have the engine, there only the refusal of --package is tested.
 
+. "$(dirname "$0")/common.sh"
+
 case "$1" in /*) PROG=$1 ;; *) PROG=$PWD/$1 ;; esac
 OUTPUT=$2/test_cmd_022
 
@@ -32,7 +34,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 022 packages $1"
+        printERROR "test cmd 022 packages $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -63,7 +65,7 @@ case " $($PROG --features) " in
     *" xslt30 "*) ;;
     *)
         if [ "$FAILED" = "1" ]; then exit 1; fi
-        echo "OK: $0 (no xslt30)"
+        printOK "$0 (no xslt30)"
         exit 0
         ;;
 esac
@@ -124,4 +126,4 @@ check "not a package" "xmq: notpackage.xml is not an xsl:package" "$($PROG in.xm
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 
-echo "OK: $0"
+printOK "$0"

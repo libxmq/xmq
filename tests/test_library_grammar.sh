@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 GRAMMAR=$3
@@ -33,7 +35,7 @@ do
     $PROG $IXML $i $TR > $OUT 2>&1
     if diff $OUT $EXP
     then
-        echo OK: $IXML $XSLQ $i
+        printOK $IXML $XSLQ $i
     else
         if [ "$USE_MELD" = "true" ]
         then

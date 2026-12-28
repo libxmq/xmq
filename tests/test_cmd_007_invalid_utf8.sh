@@ -4,6 +4,8 @@
 # xmq, json and yaml input that is not valid UTF-8 is rejected with the position and the bad bytes.
 # Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_007
 
@@ -31,7 +33,7 @@ check()
     GOT=$(sed "s|$OUTPUT/||" $OUTPUT/$NAME.out)
     if [ "$RC" != "1" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 007 invalid utf8 $NAME (rc=$RC expected 1)"
+        printERROR "test cmd 007 invalid utf8 $NAME (rc=$RC expected 1)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -65,7 +67,7 @@ a:
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 007 invalid utf8"
+    printOK "test cmd 007 invalid utf8"
 else
     exit 1
 fi

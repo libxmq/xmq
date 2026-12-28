@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME=$(basename $1 2> /dev/null)
@@ -39,9 +41,9 @@ EOF
 
 if diff $OUTPUT/output.txt $OUTPUT/expected.txt
 then
-    echo "OK: test special 005 lines"
+    printOK "test special 005 lines"
 else
-    echo "ERROR: test special 005 lines"
+    printERROR "test special 005 lines"
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

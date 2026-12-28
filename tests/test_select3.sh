@@ -20,6 +20,8 @@
 #
 # Usage: tests/test_select3.sh XMQ_BINARY OUTPUT_DIR TEST_FILE
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_select3
 TEST_FILE=$3
@@ -63,7 +65,7 @@ do
     fi
     if [ "$RC" != "$WANT_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: $NAME: $EXPR (rc=$RC)"
+        printERROR "$NAME: $EXPR (rc=$RC)"
         echo "  expected: $EXPECTED"
         echo "  got:      $GOT"
         FAILED=1
@@ -73,7 +75,7 @@ done < <(sed -n '/^END$/,$p' "$TEST_FILE" | tail -n +2)
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: $NAME ($COUNT cases)"
+    printOK "$NAME ($COUNT cases)"
 else
     exit 1
 fi

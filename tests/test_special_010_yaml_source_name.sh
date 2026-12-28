@@ -4,6 +4,9 @@
 # parentheses of parse error messages, e.g.
 #   badflow.yaml:2:0: error: ...
 # and not "(null):2:0: error: ...".
+
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -18,7 +21,7 @@ mkdir -p $OUTPUT
 printf 'a: 1\nb: [\n' > $OUTPUT/badflow.yaml
 
 $PROG $OUTPUT/badflow.yaml > $OUTPUT/file.out 2> $OUTPUT/file.err
-[ $? -ne 0 ] || { echo "ERROR: expected a parse failure"; exit 1; }
+[ $? -ne 0 ] || { printERROR "expected a parse failure"; exit 1; }
 
 cat $OUTPUT/file.err | sed "s|$OUTPUT|...|" > $OUTPUT/file.err.norm
 cat << 'EOF' > $OUTPUT/file.expected
@@ -28,15 +31,15 @@ EOF
 
 if ! diff $OUTPUT/file.expected $OUTPUT/file.err.norm
 then
-    echo "ERROR: yaml file error should show the file name"
+    printERROR "yaml file error should show the file name"
     if [ -n "$USE_MELD" ]; then meld $OUTPUT/file.expected $OUTPUT/file.err.norm; else diff $OUTPUT/file.expected $OUTPUT/file.err.norm; fi
     exit 1
 fi
 
 printf 'a: 1\nb: [\n' | $PROG --yaml - > $OUTPUT/stdin.out 2> $OUTPUT/stdin.err
 grep -q '^stdin:[0-9]*:[0-9]*: error:' $OUTPUT/stdin.err || {
-    echo "ERROR: yaml stdin error should show 'stdin:'"
+    printERROR "yaml stdin error should show 'stdin:'"
     exit 1
 }
 
-echo "OK: test special 010 yaml source name"
+printOK "test special 010 yaml source name"

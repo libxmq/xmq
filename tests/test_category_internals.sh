@@ -16,7 +16,13 @@ then
 fi
 run_internals()
 {
-    $RUN "$BUILD/$1$SUFFIX"
+    if $RUN "$BUILD/$1$SUFFIX"
+    then
+        printOK --counted "$1"
+    else
+        printERROR --counted "$1"
+        return 1
+    fi
 }
 
 for i in testinternals parts/testinternals

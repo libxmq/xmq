@@ -22,6 +22,8 @@
 # The defaults are build/default/release, build/test_examples, build/xmq-<version>.jar,
 # build/libxmq_lite and build/libxmq_wasm.
 
+. "$(dirname "$0")/common.sh"
+
 LIBDIR=$(realpath "${1:-build/default/release}")
 OUT=${2:-build/test_examples}
 VERSION=$(sed -n 's/^VERSION=//p' jproject.settings)
@@ -39,8 +41,6 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -r examples/c "$OUT/c"
-
-. tests/count.sh
 
 FAILED=0
 failed()
@@ -68,11 +68,11 @@ check()
     fi
     if [ ! -f "$expected" ]
     then
-        echo "ERROR: no $expected"
+        printERROR "no $expected"
         failed
     elif ! diff -u "$expected" "$output"
     then
-        echo "ERROR: $lang example $name printed the wrong output"
+        printERROR "$lang example $name printed the wrong output"
         failed
     fi
 }
@@ -88,12 +88,12 @@ case "$LIBDIR" in */asan) CFLAGS="$CFLAGS --coverage -fsanitize=address,undefine
 for d in "$OUT"/c/*/
 do
     name=$(basename "$d")
-    begin_case "$name" || continue
+    begin_case "$name" "C example $name" || continue
     # A binary copied from the source tree could look up to date, remove it.
     make -s -C "$d" clean > /dev/null
     if ! make -s -C "$d" CC="$CC" XMQ_ROOT="$ROOT" LIBDIR="$LIBDIR" CFLAGS="$CFLAGS" > "$OUT/$name.c.build" 2>&1
     then
-        echo "ERROR: C example $name failed to build"
+        printERROR "C example $name failed to build"
         cat "$OUT/$name.c.build"
         failed
         continue
@@ -101,7 +101,7 @@ do
     (cd "$d" && "./$name") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.c.output"
     if [ "${PIPESTATUS[0]}" != "0" ]
     then
-        echo "ERROR: C example $name failed to run"
+        printERROR "C example $name failed to run"
         failed
     else
         check "$name" C "$OUT/$name.c.output"
@@ -113,11 +113,11 @@ cp -r examples/cli "$OUT/cli"
 for d in "$OUT"/cli/*/
 do
     name=$(basename "$d")
-    begin_case "$name" || continue
+    begin_case "$name" "command line example $name" || continue
     (cd "$d" && XMQ_LIBRARY="$ROOT/library" make -s run XMQ="$LIBDIR/xmq") > "$OUT/$name.cli.output" 2>&1
     if [ "$?" != "0" ]
     then
-        echo "ERROR: command line example $name failed to run"
+        printERROR "command line example $name failed to run"
         cat "$OUT/$name.cli.output"
         failed
     else
@@ -135,12 +135,12 @@ else
     for d in "$OUT"/java/*/
     do
         name=$(basename "$d")
-        begin_case "$name" || continue
+        begin_case "$name" "Java example $name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" JAR="$JAR" > "$OUT/$name.java.build" 2>&1 || [ -s "$OUT/$name.java.build" ]
         then
-            echo "ERROR: Java example $name failed to build or has warnings"
+            printERROR "Java example $name failed to build or has warnings"
             cat "$OUT/$name.java.build"
             failed
             continue
@@ -148,7 +148,7 @@ else
         (cd "$d" && java -cp "$JAR:." "$class") 2>&1 | grep -v ' took [0-9]* us$' > "$OUT/$name.java.output"
         if [ "${PIPESTATUS[0]}" != "0" ]
         then
-            echo "ERROR: Java example $name failed to run"
+            printERROR "Java example $name failed to run"
             failed
         else
             check "$name" Java "$OUT/$name.java.output"
@@ -166,13 +166,13 @@ else
     for d in "$OUT"/typescript/*/
     do
         name=$(basename "$d")
-        begin_case "$name" || continue
+        begin_case "$name" "TypeScript example $name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" PKG="$LIBXMQ_JS/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.typescript.build" 2>&1 \
            || [ -s "$OUT/$name.typescript.build" ]
         then
-            echo "ERROR: TypeScript example $name failed to build or has errors"
+            printERROR "TypeScript example $name failed to build or has errors"
             cat "$OUT/$name.typescript.build"
             failed
             continue
@@ -180,7 +180,7 @@ else
         (cd "$d" && node "out/$class.js") > "$OUT/$name.typescript.output" 2>&1
         if [ "$?" != "0" ]
         then
-            echo "ERROR: TypeScript example $name failed to run"
+            printERROR "TypeScript example $name failed to run"
             failed
         else
             check "$name" TypeScript "$OUT/$name.typescript.output"
@@ -200,13 +200,13 @@ else
     do
         name=$(basename "$d")
         [ -f "$d/Makefile" ] || continue
-        begin_case "$name" || continue
+        begin_case "$name" "wasm example $name" || continue
         class=$(sed -n 's/^PROG = //p' "$d/Makefile")
         make -s -C "$d" clean > /dev/null
         if ! make -s -C "$d" PKG="$LIBXMQ_WASM/package" TOOLS="$LIBXMQ_JS/tools/node_modules" > "$OUT/$name.wasm.build" 2>&1 \
            || [ -s "$OUT/$name.wasm.build" ]
         then
-            echo "ERROR: wasm example $name failed to build or has errors"
+            printERROR "wasm example $name failed to build or has errors"
             cat "$OUT/$name.wasm.build"
             failed
             continue
@@ -228,7 +228,7 @@ else
         fi
         if [ "$rc" != "0" ]
         then
-            echo "ERROR: wasm example $name failed to run"
+            printERROR "wasm example $name failed to run"
             cat "$OUT/$name.wasm.output"
             failed
         else
@@ -238,8 +238,4 @@ else
 fi
 
 end_case
-if [ "$FAILED" = "0" ]
-then
-    echo "OK: examples"
-fi
 exit $FAILED

@@ -19,6 +19,8 @@
 # With XMQ_IXML_ENGINE=markup-blitz (or another external ixml engine) the inputs are parsed
 # with that engine and the results compared by meaning, see tests/compare_ixml_engine.py.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output}
 
@@ -30,22 +32,20 @@ fi
 mkdir -p $OUTPUT
 echo "Using xmq: $PROG"
 
-. tests/count.sh
-
 passed=0
 failed=0
 
 pass()
 {
     passed=$((passed+1));
-    echo "OK: $1";
+    printOK "$1";
 }
 
 fail()
 {
     failed=$((failed+1));
     fail_case
-    echo "ERROR: $1";
+    printERROR "$1";
 }
 
 # ---------------------------------------------------------------- core checks

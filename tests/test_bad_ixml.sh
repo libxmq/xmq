@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -38,9 +40,9 @@ $PROG --ixml=$OUTPUT/${TEST_NAME}.ixml $ARGS $OUTPUT/${TEST_NAME}.input > $OUTPU
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output
 then
-    echo "OK: test ${TEST_NAME}"
+    printOK "test ${TEST_NAME}"
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml
     echo "......................................"

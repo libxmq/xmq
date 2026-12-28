@@ -169,6 +169,8 @@ Test:
                       CATEGORY="yaml json qt3" runs only these categories, FILTER then also
                       selects cases inside them. BINARY=release|debug|asan|valgrind|fil selects
                       the binaries. The output is in build/test_HOST_BINARY/CATEGORY.
+  test_all            All the categories with every binary that is built, those that are not built
+                      (or valgrind when it is not installed) are not tested. Continues after a failure.
   list-test-categories, categories   List the categories.
   testd, test_debug   The tests with the debug build.
   testa, test_asan    The tests with the asan build.
@@ -766,6 +768,10 @@ test test_release: $(TEST_BUILD)
 	$(if $(TEST_DIST),@$(MAKE) --no-print-directory $(TEST_DIST))
 	@BINARY="$(BINARY)" CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' RUN="$(RUN)" MAKE="$(MAKE)" ./tests/run_tests.sh $(TESTDIRS) $(SILENCER)
 
+#i:test/main All the categories with every binary that is built (release, debug, asan, valgrind, fil).
+test_all:
+	@CATEGORY="$(CATEGORY)" FILTER='$(FILTER)' MAKE="$(MAKE)" ./tests/test_all.sh $(TESTDIRS)
+
 #i:test/main The tests with the debug build.
 testd test_debug:
 	@$(MAKE) --no-print-directory test BINARY=debug $(TEST_HOSTS)
@@ -855,7 +861,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

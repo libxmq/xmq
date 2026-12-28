@@ -8,13 +8,15 @@
 # result as the ixml text.
 # Usage: tests/test_ixml_grammar_forms.sh <xmq binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/ixml_grammar_forms
 mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERROR: ixml grammar forms $1"
+    printERROR "ixml grammar forms $1"
     exit 1
 }
 
@@ -115,4 +117,4 @@ grep -q 'unexpected element gurka' "$OUTPUT/unknown.err" || fail "unknown elemen
 printf '<ixml><rule name="S"><alt><literal hex="CAFFEINE"/></alt></rule></ixml>\n' > "$OUTPUT/badhex.xml"
 "$PROG" --ixml="$OUTPUT/badhex.xml" -i a :to-xml > /dev/null 2>&1 && fail "bad hex: exit 0"
 
-echo "OK: ixml grammar forms"
+printOK "ixml grammar forms"

@@ -7,6 +7,8 @@
 # are written by hand, with a nested escape, an ambiguous parse and an error. Run by both
 # the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_017
 
@@ -26,7 +28,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 017 hilit transforms $1"
+        printERROR "test cmd 017 hilit transforms $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -92,7 +94,7 @@ check tex '\begin{Verbatim}[commandchars=\\\{\},fontsize=\small]
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 017 hilit transforms"
+    printOK "test cmd 017 hilit transforms"
 else
     exit 1
 fi

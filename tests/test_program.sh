@@ -1,5 +1,7 @@
 #!/bin/sh
 
+. "$(dirname "$0")/common.sh"
+
 LIB=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -61,9 +63,9 @@ rm -f ${OUTPUT}/test.gcda
 
 if (cd $OUTPUT; $RUN ${TEST_NAME}.xmq)
 then
-    echo "OK: $TEST_NAME"
+    printOK "$TEST_NAME"
     exit 0
 else
-    echo "ERROR: $TEST_NAME"
+    printERROR "$TEST_NAME"
     exit 1
 fi

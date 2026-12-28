@@ -8,6 +8,8 @@
 # A build must compile without warnings and link, and the excluded api must return errors.
 # Usage: tests/test_excluded.sh <build output dir>
 
+. "$(dirname "$0")/common.sh"
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -z "$1" ]
 then
@@ -44,12 +46,12 @@ one()
         fi
         if [ "$?" != "0" ]
         then
-            echo "ERROR: excluded build $name ($lang) does not build, see $OUT/excl_${name}_$lang.log" > "$r"
+            printERROR "excluded build $name ($lang) does not build, see $OUT/excl_${name}_$lang.log" > "$r"
             return
         fi
         if ! "$OUT/excl_${name}_$lang" > "$OUT/excl_${name}_$lang.out" 2>&1
         then
-            { echo "ERROR: excluded build $name ($lang) fails:"; cat "$OUT/excl_${name}_$lang.out"; } > "$r"
+            { printERROR "excluded build $name ($lang) fails:"; cat "$OUT/excl_${name}_$lang.out"; } > "$r"
         fi
     }
 }
@@ -90,4 +92,4 @@ if [ "$failed" != "0" ]
 then
     exit 1
 fi
-echo "OK: excluded builds (none, each of XMQ_NO_XMQ_PRINTING/JSON/YAML/LIBXSLT/XSD/IXML/HTML/XPATH31 and all, C and C++)"
+printOK "excluded builds (none, each of XMQ_NO_XMQ_PRINTING/JSON/YAML/LIBXSLT/XSD/IXML/HTML/XPATH31 and all, C and C++)"

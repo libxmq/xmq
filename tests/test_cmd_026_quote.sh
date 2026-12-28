@@ -4,6 +4,8 @@
 # :quote-c, :unquote-c, :quote-json and :unquote-json, and the strings of the clines, json and
 # yaml printers. Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_026
 
@@ -25,7 +27,7 @@ check()
     GOT=$($PROG --text $F $2 :to-text 2>&1)
     if [ "$GOT" != "$3" ]
     then
-        echo "ERROR: test cmd 026 quote $2 of $1"
+        printERROR "test cmd 026 quote $2 of $1"
         diff <(echo "$3") <(echo "$GOT")
         FAILED=1
     fi
@@ -63,7 +65,7 @@ printers()
     GOT=$($PROG $OUTPUT/control.json $1 | tail -1)
     if [ "$GOT" != "$2" ]
     then
-        echo "ERROR: test cmd 026 quote $1: $GOT"
+        printERROR "test cmd 026 quote $1: $GOT"
         FAILED=1
     fi
 }
@@ -73,7 +75,7 @@ printers :to-clines '/_/a="x\a\v\033cd"'
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 026 quote"
+    printOK "test cmd 026 quote"
 else
     exit 1
 fi

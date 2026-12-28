@@ -5,6 +5,8 @@
 # run by the C test suite, xmqj does not have them. Skipped by tests/test.sh when xpath31 is
 # excluded, and on windows, where for-each3 --shell is not implemented.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_012
 
@@ -29,7 +31,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 012 xpath3 edit $NAME (rc=$RC)"
+        printERROR "test cmd 012 xpath3 edit $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -84,7 +86,7 @@ check "for-each3 needs --shell" 1 'xmq: for-each3 expects --shell=<command>' \
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 012 xpath3 edit"
+    printOK "test cmd 012 xpath3 edit"
 else
     exit 1
 fi

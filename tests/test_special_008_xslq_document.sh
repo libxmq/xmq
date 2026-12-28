@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME="Test special 008 xsl transform documt('')"
@@ -51,9 +53,9 @@ EXPECT="result(xmlns:my = urn:my) = m³"
 
 if [ "$OUTPUT" = "$EXPECT" ]
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Got >$OUTPUT< but expected >$EXPECT<"
     exit 1
 fi

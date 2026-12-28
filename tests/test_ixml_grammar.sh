@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2024 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -25,9 +27,9 @@ sed -n '/^START$/,/^END$/p' $TEST_FILE | tail -n +2 | sed '$d' > $OUTPUT/${TEST_
 
 if $PROG --ixml=$OUTPUT/${TEST_NAME}.ixml -z > $OUTPUT/${TEST_NAME}.output 2>&1
 then
-    echo "OK: test ${TEST_NAME}"
+    printOK "test ${TEST_NAME}"
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml
     echo "......................................"

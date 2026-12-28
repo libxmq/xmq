@@ -14,6 +14,8 @@
 # With --print the results are printed instead of compared, useful when
 # adding new cases.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/cli_grammar}
 PRINT=$3
@@ -24,8 +26,6 @@ then
     echo "Note: $JAR has no CliJoin, skipping the Java joiner, run make xmqj."
     JAR=""
 fi
-
-. tests/count.sh
 
 mkdir -p "$OUTPUT"
 cc -o "$OUTPUT/cli_join" tests/cli_join_main.c || exit 1
@@ -57,7 +57,7 @@ check()
     local ok=true
     if [ "$line" != "$exp_line" ]
     then
-        echo "ERROR: C joiner gave: $line"
+        printERROR "C joiner gave: $line"
         echo "      expected:      $exp_line"
         ok=false
     fi
@@ -66,14 +66,14 @@ check()
         local jline=$(java -cp "$JAR" org.libxmq.imp.CliJoin "$@")
         if [ "$jline" != "$exp_line" ]
         then
-            echo "ERROR: Java joiner gave: $jline"
+            printERROR "Java joiner gave: $jline"
             echo "      expected:         $exp_line"
             ok=false
         fi
     fi
     if [ "$tree" != "$exp_tree" ]
     then
-        echo "ERROR: $line"
+        printERROR "$line"
         echo "      tree:     $tree"
         echo "      expected: $exp_tree"
         ok=false
@@ -81,6 +81,7 @@ check()
     if $ok
     then
         passed=$((passed+1))
+        printOK "cli grammar: $exp_line"
         count_test ok
     else
         failed=$((failed+1))

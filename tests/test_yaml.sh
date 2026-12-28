@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -31,9 +33,9 @@ $PROG $ARGS --yaml $OUTPUT/${TEST_NAME}.input.yaml $CMDS > $OUTPUT/${TEST_NAME}.
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

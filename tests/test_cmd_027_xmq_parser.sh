@@ -5,6 +5,8 @@
 # of xmq, the entity values of xml, and surrogate pairs in yaml. Run by both the C (make test)
 # and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_027
 
@@ -27,7 +29,7 @@ check()
     GOT=$(printf "$IN" | $PROG "$@" 2>&1)
     if [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 027 xmq parser $@ of $IN"
+        printERROR "test cmd 027 xmq parser $@ of $IN"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -94,7 +96,7 @@ $DECL
 $MARK^"
     if [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 027 xmq parser entity value $1"
+        printERROR "test cmd 027 xmq parser entity value $1"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -111,7 +113,7 @@ entity 'a&b' "error : EntityValue: '&' forbidden except for entities references"
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 027 xmq parser"
+    printOK "test cmd 027 xmq parser"
 else
     exit 1
 fi

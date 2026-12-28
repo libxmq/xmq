@@ -13,6 +13,8 @@
 #
 # Usage: tests/test_saxon_xslt.sh BUILD_DIR OUTPUT_DIR [XSLT30_OUTPUT_DIR]
 
+. "$(dirname "$0")/common.sh"
+
 BUILD=$1
 OUTPUT=$2
 XSLT30=$3
@@ -45,7 +47,7 @@ cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/xslt30_suite" tests/xslt30/xslt30_suite.c 
 
 "$OUTPUT/xslt30_suite" jobs "$SUITE" "$OUTPUT/jobs" || exit 1
 timeout 3600 java -Xmx6g -Djdk.xml.maxElementDepth=0 -cp "$SAXON_CP:$OUTPUT/classes" Xslt30Saxon "$OUTPUT/jobs" "$OUTPUT/out" > "$OUTPUT/engine.log" 2>&1 \
-    || { echo "ERROR: Xslt30Saxon failed, see $OUTPUT/engine.log"; exit 1; }
+    || { printERROR "Xslt30Saxon failed, see $OUTPUT/engine.log"; exit 1; }
 echo all > "$OUTPUT/test_sets.txt"
 "$OUTPUT/xslt30_suite" check "$SUITE" "$OUTPUT/out" "$OUTPUT/test_sets.txt" tests/xslt30/saxon_known_failures.txt \
                        tests/xslt30/whitespace.txt "$OUTPUT/saxon_results.txt" 2> "$OUTPUT/check.log"

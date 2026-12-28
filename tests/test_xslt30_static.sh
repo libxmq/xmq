@@ -8,6 +8,8 @@
 #
 # Usage: tests/test_xslt30_static.sh BUILD_DIR OUTPUT_DIR
 
+. "$(dirname "$0")/common.sh"
+
 BUILD=$1
 OUTPUT=$2
 
@@ -22,6 +24,14 @@ CC=$(sed -n 's/^CC:=//p' "$(dirname "$BUILD")/spec.mk" 2>/dev/null)
 CC=${CC:-cc}
 $CC -O1 -Wall -Isrc/main/c -o "$OUTPUT/xslt30_static" tests/xslt30/xslt30_static.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
 RC=0
-"$OUTPUT/xslt30_static" tests/xslt30/static.txt || RC=1
-"$OUTPUT/xslt30_static" tests/xslt30/run.txt || RC=1
+for f in static.txt run.txt
+do
+    if "$OUTPUT/xslt30_static" "tests/xslt30/$f"
+    then
+        printOK --counted "xslt30 $f"
+    else
+        printERROR --counted "xslt30 $f"
+        RC=1
+    fi
+done
 exit $RC

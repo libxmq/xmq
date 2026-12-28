@@ -21,7 +21,7 @@
 # binaries or categories do not disturb each other. HOST is the name of the build directory, eg
 # build/test_x86_64-pc-linux-gnu_asan/yaml. The make targets write where they always do.
 #
-# The last line is the number of tests, see tests/count.sh.
+# The last line is the number of tests, see tests/common.sh.
 #
 # Usage: tests/run_tests.sh BUILD_DIR...   the build/HOST directories
 #        tests/run_tests.sh --list         list the categories
@@ -40,7 +40,7 @@ error()
 
 if [ "$1" = "--list" ]
 then
-    awk -F'|' '$1 ~ /^[a-z]/ { gsub(/ /, "", $1); gsub(/ /, "", $2); sub(/^ /, "", $3); printf "%-27s %-32s %s\n", $1, $2, $3 }' tests/categories.txt
+    awk -F'|' '$1 ~ /^[a-z]/ { gsub(/ /, "", $1); gsub(/ /, "", $2); sub(/^ /, "", $4); printf "%-27s %-32s %s\n", $1, $2, $4 }' tests/categories.txt
     exit 0
 fi
 
@@ -112,8 +112,11 @@ fi
 # The parts of make test that do not depend on the kind of binary are run only once, for release.
 if [ "$BINARY" = "release" ]; then export XMQ_TEST_ALL=true; fi
 
-. tests/count.sh
+. tests/common.sh
 export XMQ_TEST_FILTER=$FILTER
+# tests/test_all.sh wants the sum of each binary.
+SHOW=$XMQ_TEST_SHOW_COUNTS
+unset XMQ_TEST_SHOW_COUNTS
 start_counts
 RC=0
 echo "Running $BINARY tests"
@@ -128,17 +131,29 @@ do
 done
 
 # A category that is a make target is one test here, FILTER must match its name.
+XMQ_TEST_TOTAL=$(echo $TARGETS | wc -w | tr -d ' ')
+export XMQ_TEST_TOTAL
+TESTS_COUNTS=$XMQ_TEST_COUNTS
+XMQ_TEST_COUNTS=$XMQ_TEST_COUNTS.targets
+: > "$XMQ_TEST_COUNTS"
 for t in $TARGETS
 do
     selected "$t" || continue
-    if env -u XMQ_TEST_COUNTS -u XMQ_TEST_FILTER "${MAKE:-make}" --no-print-directory CATEGORY= BINARY=release FILTER= "$t"
+    if env -u XMQ_TEST_COUNTS -u XMQ_TEST_TOTAL -u XMQ_TEST_FILTER -u XMQ_TEST_CONTINUE \
+           "${MAKE:-make}" --no-print-directory CATEGORY= BINARY=release FILTER= "$t"
     then
+        printOK "$t"
         count_test ok
     else
+        printERROR "$t"
         count_test failed
         RC=1
-        export XMQ_TEST_COUNT_ONLY=true
+        if [ "$XMQ_TEST_CONTINUE" != "true" ]; then export XMQ_TEST_COUNT_ONLY=true; fi
     fi
 done
-end_counts
+cat "$XMQ_TEST_COUNTS" >> "$TESTS_COUNTS"
+rm -f "$XMQ_TEST_COUNTS"
+XMQ_TEST_COUNTS=$TESTS_COUNTS
+end_counts "$SHOW"
+if [ "$XMQ_TEST_CONTINUE" = "true" ] && [ "$FAILED_TESTS" != "0" ]; then RC=1; fi
 exit $RC

@@ -15,6 +15,8 @@
 #
 # Usage: tests/test_cli_examples.sh [XMQ_BINARY] [OUTPUT_DIR]
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/cli_examples}
 ROOT=$PWD
@@ -42,7 +44,7 @@ export HOME=$OUTPUT/home
 EXAMPLES=$("$PROG" :commands :select3 'string-join(//command/example/concat(../@name, codepoints-to-string(9), (@test, "yes")[1], codepoints-to-string(9), string(.)), codepoints-to-string(10))' :to-text)
 if [ -z "$EXAMPLES" ]
 then
-    echo "ERROR: cli examples, no examples found in the registry"
+    printERROR "cli examples, no examples found in the registry"
     exit 1
 fi
 
@@ -58,8 +60,6 @@ fi
 # timeout is gtimeout (coreutils) on macOS, without either the examples run without a limit.
 TIMEOUT=""
 if command -v timeout > /dev/null; then TIMEOUT="timeout 60"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 60"; fi
-
-. tests/count.sh
 
 ok=0
 failed=0
@@ -84,6 +84,7 @@ run()
     then
         echo "OK $label $name: $cmd" >> "$RESULTS"
         ok=$((ok+1))
+        printOK "cli example of :$name with $label: $cmd"
         count_test ok
     elif [ "$label" = "java" ] && grep -q 'not implemented in xmqj' "$dir/out.txt"
     then
@@ -92,7 +93,7 @@ run()
         count_test skipped
     else
         echo "FAIL $label $name (rc=$rc): $cmd" >> "$RESULTS"
-        echo "ERROR: cli example of :$name with $label (rc=$rc): $cmd"
+        printERROR "cli example of :$name with $label (rc=$rc): $cmd"
         head -5 "$dir/out.txt"
         failed=$((failed+1))
         count_test failed
@@ -129,8 +130,8 @@ done <<< "$EXAMPLES"
 
 if [ "$failed" = "0" ]
 then
-    echo "OK: cli examples ($ok ok, $skipped skipped, $notinjava not in xmqj)"
+    echo "cli examples: $ok ok, $skipped skipped, $notinjava not in xmqj"
 else
-    echo "ERROR: cli examples ok: $ok failed: $failed skipped: $skipped not in xmqj: $notinjava, see $RESULTS"
+    echo "cli examples ok: $ok failed: $failed skipped: $skipped not in xmqj: $notinjava, see $RESULTS"
     exit 1
 fi

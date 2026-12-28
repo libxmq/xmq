@@ -5,6 +5,8 @@
 # highlighting transforms show the first alternative of an ambiguous place. The output of
 # =* is tested by tests/ixml_parse_078-086*.test. C only, xmqj needs an LL(*) grammar.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_019
 
@@ -23,7 +25,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 019 controlled ambiguity $1"
+        printERROR "test cmd 019 controlled ambiguity $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -65,7 +67,7 @@ check tex '\HLname{x} \HLkeyword{if}' \
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 019 controlled ambiguity"
+    printOK "test cmd 019 controlled ambiguity"
 else
     exit 1
 fi

@@ -26,6 +26,8 @@
 # Java), the ixml engine and the round trip are still checked.
 # Exit code 0 only if every example is SAME.
 
+. "$(dirname "$0")/common.sh"
+
 export LC_ALL=C
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 XMQJ=${2:-./build/xmqj}
@@ -57,8 +59,6 @@ fi
 
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT/examples" "$OUTPUT/candidates"
-
-. tests/count.sh
 
 # Collect the candidates.
 n=0
@@ -102,13 +102,13 @@ if [ "$GENERATED" = yes ]
 then
     if ! "$XMQJ" :generate-parser --c "$GRAMMAR" --prefix=xmqg > "$OUTPUT/xmqg.c" 2> "$OUTPUT/generate.err"
     then
-        echo "ERROR: cannot generate a parser from $GRAMMAR:"
+        printERROR "cannot generate a parser from $GRAMMAR:"
         head -20 "$OUTPUT/generate.err"
         exit 1
     fi
     if ! $CC -O2 -Isrc/main/c -o "$OUTPUT/xmqg" "$OUTPUT/xmqg.c" $(./tests/xmq_link_libs.sh "$LIBDIR") 2> "$OUTPUT/compile.err"
     then
-        echo "ERROR: cannot compile the generated parser:"
+        printERROR "cannot compile the generated parser:"
         head -20 "$OUTPUT/compile.err"
         exit 1
     fi
@@ -168,4 +168,9 @@ do
     [ "$c" != "0" ] && printf '  %-10s %4d\n' "$r" "$c"
 done
 echo "Details in $OUTPUT/results.txt (example inputs and outputs in $OUTPUT/examples)"
-[ "$(grep -vc '^SAME ' "$OUTPUT/results.txt")" = "0" ]
+if [ "$(grep -vc '^SAME ' "$OUTPUT/results.txt")" != "0" ]
+then
+    printERROR --counted "xmq grammar $GRAMMAR"
+    exit 1
+fi
+printOK --counted "xmq grammar $GRAMMAR"

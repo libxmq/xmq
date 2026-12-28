@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2024-2025 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -38,13 +40,13 @@ $PROG --ixml=$OUTPUT/${TEST_NAME}.ixml $ARGS $OUTPUT/${TEST_NAME}.input > $OUTPU
 # failure must be at the same position but the message is the engine's own.
 if diff -q $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
-    echo "OK: test ${TEST_NAME}"
+    printOK "test ${TEST_NAME}"
 elif [ -n "$XMQ_IXML_ENGINE" ] && REASON=$(python3 tests/compare_ixml_engine.py $PROG $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output)
 then
-    echo "OK: test ${TEST_NAME} (same meaning with $XMQ_IXML_ENGINE)"
+    printOK "test ${TEST_NAME} (same meaning with $XMQ_IXML_ENGINE)"
 else
     diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     [ -n "$XMQ_IXML_ENGINE" ] && echo "$XMQ_IXML_ENGINE: $REASON"
     echo "......................................"
     cat $OUTPUT/${TEST_NAME}.ixml

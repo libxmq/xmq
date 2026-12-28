@@ -17,6 +17,8 @@
 #
 # Usage: tests/test_sign.sh XMQ_BINARY [XMQJ_BINARY] OUTPUT_DIR
 
+. "$(dirname "$0")/common.sh"
+
 X=$1
 if [ $# -ge 3 ]
 then
@@ -59,7 +61,7 @@ result()
     if [ "$1" = "FAIL" ]
     then
         FAILED=$((FAILED+1))
-        echo "ERROR: sign $2"
+        printERROR "sign $2"
     fi
 }
 
@@ -364,7 +366,7 @@ fi
 SKIPPED=$(grep -c '^SKIP' "$RESULTS")
 if [ "$FAILED" != "0" ]
 then
-    echo "ERROR: sign $FAILED of $NUM failed, see $RESULTS"
+    printERROR "sign $FAILED of $NUM failed, see $RESULTS"
     exit 1
 fi
-echo "OK: sign $((NUM-SKIPPED)) of $NUM ($SKIPPED skipped)"
+printOK "sign $((NUM-SKIPPED)) of $NUM ($SKIPPED skipped)"

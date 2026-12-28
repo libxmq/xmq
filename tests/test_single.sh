@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -33,7 +35,7 @@ if diff $OUTPUT/${TEST_NAME}.expected_tokens $OUTPUT/${TEST_NAME}.tokens > /dev/
 then
     true
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Tokens differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -46,9 +48,9 @@ fi
 
 if diff $OUTPUT/${TEST_NAME}.expected_content $OUTPUT/${TEST_NAME}.content > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Values/quotes content differ:"
     if [ -n "$USE_MELD" ]
     then

@@ -3,6 +3,8 @@
 #
 # The expand-entities command. Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_006
 
@@ -27,7 +29,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 006 expand-entities $NAME (rc=$RC expected $EXPECTED_RC)"
+        printERROR "test cmd 006 expand-entities $NAME (rc=$RC expected $EXPECTED_RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -110,7 +112,7 @@ check "billion laughs" 1 'xmq: Maximum entity amplification factor exceeded, see
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 006 expand-entities"
+    printOK "test cmd 006 expand-entities"
 else
     exit 1
 fi

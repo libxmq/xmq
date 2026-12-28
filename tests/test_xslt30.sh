@@ -11,6 +11,8 @@
 # Usage: tests/test_xslt30.sh BUILD_DIR OUTPUT_DIR
 #   eg   tests/test_xslt30.sh build/x86_64-pc-linux-gnu/release build/x86_64-pc-linux-gnu/release/test_output/xslt30
 
+. "$(dirname "$0")/common.sh"
+
 BUILD=$1
 OUTPUT=$2
 SUITE=3rdparty/xslt30tests
@@ -37,7 +39,7 @@ do
 done
 
 "$OUTPUT/xslt30_suite" jobs "$SUITE" "$OUTPUT/jobs" || exit 1
-timeout 3600 "$OUTPUT/xslt30_run" "$OUTPUT/jobs" "$OUTPUT/out" 2> "$OUTPUT/engine.log" || { echo "ERROR: xslt30_run failed, see $OUTPUT/engine.log"; exit 1; }
+timeout 3600 "$OUTPUT/xslt30_run" "$OUTPUT/jobs" "$OUTPUT/out" 2> "$OUTPUT/engine.log" || { printERROR "xslt30_run failed, see $OUTPUT/engine.log"; exit 1; }
 "$OUTPUT/xslt30_suite" check "$SUITE" "$OUTPUT/out" tests/xslt30/test_sets.txt tests/xslt30/known_failures.txt \
                        tests/xslt30/whitespace.txt "$OUTPUT/xslt30_results.txt" 2> "$OUTPUT/check.log"
 RC=$?

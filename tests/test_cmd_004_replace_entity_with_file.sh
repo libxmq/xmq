@@ -2,6 +2,8 @@
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 # replace-entity --with-file NAME FILE and replace-entity --with-text-file NAME FILE
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -24,9 +26,9 @@ echo "div{b=bold p='a<b & c'}" > $OUTPUT/with_expected.xmq
 
 if diff $OUTPUT/with_expected.xmq $OUTPUT/with_output.xmq
 then
-    echo "OK: test cmd 004 replace-entity --with-file"
+    printOK "test cmd 004 replace-entity --with-file"
 else
-    echo "ERROR: test cmd 004 replace-entity --with-file"
+    printERROR "test cmd 004 replace-entity --with-file"
     exit 1
 fi
 
@@ -41,8 +43,8 @@ $PROG $OUTPUT/with_input.xmq :replace-entity dom --with-file=$OUTPUT/with_nodes.
 
 if diff $OUTPUT/with_expected.xmq $OUTPUT/with_output.xmq && diff $OUTPUT/with_expected.xmq $OUTPUT/with_output2.xmq
 then
-    echo "OK: test cmd 004 replace-entity --with-file with several nodes"
+    printOK "test cmd 004 replace-entity --with-file with several nodes"
 else
-    echo "ERROR: test cmd 004 replace-entity --with-file with several nodes"
+    printERROR "test cmd 004 replace-entity --with-file with several nodes"
     exit 1
 fi

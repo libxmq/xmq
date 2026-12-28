@@ -107,8 +107,8 @@ START=$(date +%s)
 RC=${PIPESTATUS[0]}
 
 count() { grep -c -E "$1" "$LOG"; }
-OK=$(count '^OK')
-ERROR=$(count '^ERROR')
+OK=$(count '^ OK ')
+ERROR=$(count '^ ERROR ')
 SKIP=$(count '^SKIP')
 RESULT=PASSED
 if [ "$RC" != "0" ] || [ "$ERROR" != "0" ]; then RESULT=FAILED; fi

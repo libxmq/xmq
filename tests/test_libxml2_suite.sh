@@ -5,6 +5,8 @@
 # Builds the test program (native code only, libxml2 is not needed) with the address
 # and undefined behaviour sanitizers into the output dir and runs it from the repository root.
 
+. "$(dirname "$0")/common.sh"
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -z "$1" ]
 then
@@ -36,3 +38,6 @@ cd "$ROOT" || exit 1
 LEAKS=0
 if [ "$(uname)" = "Linux" ]; then LEAKS=1; fi
 env -u LD_PRELOAD ASAN_OPTIONS=detect_leaks=$LEAKS "$OUT/libxml2_runtest" -k "$ROOT/tests/libxml2_suite/known_failures.txt" -d "$ROOT/tests/libxml2" "$@"
+RC=$?
+if [ "$RC" = "0" ]; then printOK --counted "libxml2 test suite"; else printERROR --counted "libxml2 test suite"; fi
+exit $RC

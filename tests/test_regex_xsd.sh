@@ -10,6 +10,8 @@
 #
 # Usage: tests/test_regex_xsd.sh BUILD_DIR OUTPUT_DIR [count:seed]
 
+. "$(dirname "$0")/common.sh"
+
 BUILD=$1
 OUTPUT=$2
 CORPUS=${3:-20000:1}
@@ -31,8 +33,8 @@ TIMEOUT=""
 if command -v timeout > /dev/null; then TIMEOUT="timeout 600"; elif command -v gtimeout > /dev/null; then TIMEOUT="gtimeout 600"; fi
 if $TIMEOUT "$OUTPUT/xsd_regex_compare" tests/libxml2/test/regexp "$CORPUS" tests/regex/expected_differences.txt "$OUTPUT/results.txt"
 then
-    echo "OK: regex xsd comparison"
+    printOK --counted "regex xsd comparison"
 else
-    echo "ERROR: regex xsd comparison, see $OUTPUT/results.txt"
+    printERROR --counted "regex xsd comparison, see $OUTPUT/results.txt"
     exit 1
 fi

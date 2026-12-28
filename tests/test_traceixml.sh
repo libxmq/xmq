@@ -6,13 +6,15 @@
 # render-trace-to-terminal.xslq that render it.
 # Usage: tests/test_traceixml.sh <xmq or xmqj binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/traceixml
 mkdir -p "$OUTPUT"
 
 fail()
 {
-    echo "ERROR: traceixml $1"
+    printERROR "traceixml $1"
     exit 1
 }
 
@@ -122,4 +124,4 @@ then
     grep -q 'node new' "$OUTPUT/xsl.html" || fail "transform xsl:xmq-utils/render-trace-to-web gave no trace"
 fi
 
-echo "OK: traceixml ($ENGINE)"
+printOK "traceixml ($ENGINE)"

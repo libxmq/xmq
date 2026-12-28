@@ -11,6 +11,8 @@
 #
 # Usage: tests/test_xmq_hilit.sh [XMQ_BINARY] [OUTPUT_DIR]
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/xmq_hilit}
 
@@ -29,19 +31,19 @@ do
     then
         if [ "$kind" = "SAME" ]
         then
-            echo "ERROR: $file is listed in tests/xmq_hilit_expected.txt but is SAME now, remove it"
+            printERROR "$file is listed in tests/xmq_hilit_expected.txt but is SAME now, remove it"
             FAILED=1
         fi
     elif [ "$kind" != "SAME" ]
     then
-        echo "ERROR: $kind $file $rest"
+        printERROR "$kind $file $rest"
         FAILED=1
     fi
 done < $OUTPUT/results.txt
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: xmq-hilit gives the colors of render-html ($(tail -1 $OUTPUT/results.txt | cut -d' ' -f2-), $(wc -l < $OUTPUT/expected.txt) expected)"
+    printOK "xmq-hilit gives the colors of render-html ($(tail -1 $OUTPUT/results.txt | cut -d' ' -f2-), $(wc -l < $OUTPUT/expected.txt) expected)"
 else
     echo "See $OUTPUT/results.txt"
     exit 1

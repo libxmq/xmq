@@ -22,6 +22,8 @@
 #
 # Usage: tests/test_saxon.sh BUILD_DIR OUTPUT_DIR
 
+. "$(dirname "$0")/common.sh"
+
 BUILD=$1
 OUTPUT=$2
 
@@ -52,8 +54,8 @@ run()
 {
     local exprs=$1
     shift
-    timeout 1800 "$OUTPUT/xp3_print" "$exprs" "$@" >> "$OUTPUT/c.txt" || { echo "ERROR: xp3_print failed"; exit 1; }
-    timeout 1800 java -cp "$SAXON_CP:$OUTPUT/classes" Xp31Saxon "$exprs" "$@" >> "$OUTPUT/saxon.txt" || { echo "ERROR: Xp31Saxon failed"; exit 1; }
+    timeout 1800 "$OUTPUT/xp3_print" "$exprs" "$@" >> "$OUTPUT/c.txt" || { printERROR "xp3_print failed"; exit 1; }
+    timeout 1800 java -cp "$SAXON_CP:$OUTPUT/classes" Xp31Saxon "$exprs" "$@" >> "$OUTPUT/saxon.txt" || { printERROR "Xp31Saxon failed"; exit 1; }
 }
 
 for t in tests/select3_*.test

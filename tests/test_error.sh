@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -36,9 +38,9 @@ mv $OUTPUT/${TEST_NAME}.error $OUTPUT/${TEST_NAME}.err
 
 if diff $OUTPUT/${TEST_NAME}.expected_error $OUTPUT/${TEST_NAME}.err > /dev/null
 then
-    echo "OK: test ${TEST_NAME}"
+    printOK "test ${TEST_NAME}"
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Error differ:"
     if [ -n "$USE_MELD" ]
     then

@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -37,7 +39,7 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.input $CMDS --pretty > $OUTPUT/${TEST_NAME}.out
 if ! jq . $OUTPUT/${TEST_NAME}.output >/dev/null 2>&1
 then
     jq . $OUTPUT/${TEST_NAME}.output
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     exit 1
 fi
 
@@ -47,7 +49,7 @@ then
     if ! jq . $OUTPUT/${TEST_NAME}.output_compact >/dev/null 2>&1
     then
         jq . $OUTPUT/${TEST_NAME}.output_compact
-        echo ERROR: compact $TEST_NAME
+        printERROR compact $TEST_NAME
         exit 1
     fi
 else
@@ -56,9 +58,9 @@ fi
 
 if diff $OUTPUT/${TEST_NAME}.expected $OUTPUT/${TEST_NAME}.output > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -71,9 +73,9 @@ fi
 
 if diff $OUTPUT/${TEST_NAME}.expected_compact $OUTPUT/${TEST_NAME}.output_compact > /dev/null
 then
-    echo OK: $TEST_NAME compact
+    printOK $TEST_NAME compact
 else
-    echo ERROR: $TEST_NAME compact
+    printERROR $TEST_NAME compact
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -97,9 +99,9 @@ $PROG $ARGS $OUTPUT/${TEST_NAME}.output :to-xmq --compact > $OUTPUT/${TEST_NAME}
 
 if diff $OUTPUT/${TEST_NAME}.output $OUTPUT/${TEST_NAME}.output_expanded > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then
@@ -112,9 +114,9 @@ fi
 
 if diff $OUTPUT/${TEST_NAME}.output_compact $OUTPUT/${TEST_NAME}.output_compressed > /dev/null
 then
-    echo OK: $TEST_NAME
+    printOK $TEST_NAME
 else
-    echo ERROR: $TEST_NAME
+    printERROR $TEST_NAME
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

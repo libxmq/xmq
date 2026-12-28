@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 # Run the tests of libxmq-lite (make libxmq_lite) with node:
 #   tests/test_libxmq_lite.sh build/libxmq_lite build/libxmq_lite/test_output
 # Every tests/libxmq_lite/test_*.mjs gets the package directory and the output directory
@@ -80,12 +82,12 @@ run_suite()
     do
         name=$(basename "$t" .test)
         listed=$(grep -c "^$name|" tests/libxmq_lite/format_expected_differences.txt)
-        if out=$("$runner" "$PROG" "$OUTPUT/suites" "$t" 2>&1) && echo "$out" | grep -q '^OK'
+        if out=$("$runner" "$PROG" "$OUTPUT/suites" "$t" 2>&1) && echo "$out" | grep -q '^ OK '
         then
             if [ "$listed" != 0 ]
             then
                 failed=$((failed+1))
-                echo "ERROR: $name passes, remove it from tests/libxmq_lite/format_expected_differences.txt"
+                printERROR "$name passes, remove it from tests/libxmq_lite/format_expected_differences.txt"
             else
                 ok=$((ok+1))
             fi
@@ -104,9 +106,9 @@ run_suite()
     done
     if [ "$failed" = 0 ]
     then
-        echo "OK: $runner with libxmq_lite ($ok tests, $expected expected differences, $not_run not run)"
+        printOK "$runner with libxmq_lite ($ok tests, $expected expected differences, $not_run not run)"
     else
-        echo "ERROR: $runner with libxmq_lite ($ok ok, $failed failed, $expected expected differences, $not_run not run)"
+        printERROR "$runner with libxmq_lite ($ok ok, $failed failed, $expected expected differences, $not_run not run)"
         status=1
     fi
 }

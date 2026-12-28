@@ -12,6 +12,8 @@
 #
 # Usage: tests/test_max_depth_parsers.sh <xmq or xmqj binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/max_depth_parsers
 MAX=10000
@@ -67,8 +69,6 @@ count_elements()
     echo $(( $(grep -o '<[a-z_]' "$1" | wc -l) ))
 }
 
-. tests/count.sh
-
 check()
 {
     local lang=$1
@@ -105,7 +105,7 @@ check()
         if [ "$out" = "to-xmq" ]; then in=$xmq_file; depth=$XMQ_MAX; fi
         if ! "${cmd[@]}" "$in" :$out > "$OUTPUT/out_$lang.$out" 2> "$OUTPUT/err_$lang.$out"
         then
-            echo "ERROR: max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
+            printERROR "max depth $lang $depth $out failed: $(head -c 200 "$OUTPUT/err_$lang.$out")"
             ok=false
         fi
     done
@@ -115,7 +115,7 @@ check()
         n=$(count_elements "$OUTPUT/out_$lang.to-xml")
         if [ "$n" != "$MAX" ]
         then
-            echo "ERROR: max depth $lang $MAX gave $n elements, expected $MAX"
+            printERROR "max depth $lang $MAX gave $n elements, expected $MAX"
             ok=false
         fi
     fi
@@ -125,16 +125,17 @@ check()
     local rc=$?
     if [ "$rc" -gt 128 ]
     then
-        echo "ERROR: max depth $lang $((MAX+1)) crashed (exit code $rc)"
+        printERROR "max depth $lang $((MAX+1)) crashed (exit code $rc)"
         ok=false
     elif ! grep -q "$expect" "$OUTPUT/over_$lang.out" "$OUTPUT/over_$lang.err"
     then
-        echo "ERROR: max depth $lang $((MAX+1)) did not report: $expect"
+        printERROR "max depth $lang $((MAX+1)) did not report: $expect"
         ok=false
     fi
 
     if $ok
     then
+        printOK "max depth $lang"
         passed=$((passed+1))
         count_test ok
     else
@@ -166,15 +167,16 @@ no_crash()
     local rc=$?
     if [ "$rc" -gt 128 ]
     then
-        echo "ERROR: max depth $name crashed (exit code $rc)"
+        printERROR "max depth $name crashed (exit code $rc)"
         failed=$((failed+1))
         count_test failed
     elif ! grep -q -- "$expect" "$OUTPUT/$name.out" "$OUTPUT/$name.err"
     then
-        echo "ERROR: max depth $name did not report: $expect"
+        printERROR "max depth $name did not report: $expect"
         failed=$((failed+1))
         count_test failed
     else
+        printOK "max depth $name"
         count_test ok
     fi
 }
@@ -200,8 +202,8 @@ fi
 if [ "$failed" = "0" ]
 then
     if [ "$XMQ_MAX" != "$MAX" ]; then note=", to-xmq with $XMQ_MAX on 32 bit"; else note=""; fi
-    echo "OK: max depth parsers ($passed languages accept $MAX and reject $((MAX+1)) nested elements$note)"
+    echo "Max depth parsers: $passed languages accept $MAX and reject $((MAX+1)) nested elements$note"
     exit 0
 fi
-echo "ERROR: max depth parsers passed: $passed failed: $failed"
+echo "Max depth parsers passed: $passed failed: $failed"
 exit 1

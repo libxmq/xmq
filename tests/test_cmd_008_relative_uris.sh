@@ -5,6 +5,8 @@
 # (XSLT 1.0 2.6.1 and 12.1, like libxslt). The files are in a subdirectory and xmq runs
 # from another directory, and from the directory of the stylesheet.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$(realpath "$1")
 OUTPUT=$2/test_cmd_008
 
@@ -56,9 +58,9 @@ check()
     local name=$1 expected=$2 output=$3
     if [ "$expected" = "$output" ]
     then
-        echo "OK: test cmd 008 relative uris $name"
+        printOK "test cmd 008 relative uris $name"
     else
-        echo "ERROR: test cmd 008 relative uris $name"
+        printERROR "test cmd 008 relative uris $name"
         echo "expected: $expected"
         echo "got:      $output"
         FAILED=1

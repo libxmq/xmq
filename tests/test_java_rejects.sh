@@ -10,11 +10,11 @@
 #
 # Usage: tests/test_java_rejects.sh <xmq binary> <output dir>
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/java_rejects
 GRAMMAR=library/lang/java.ixml
-
-. tests/count.sh
 
 mkdir -p "$OUTPUT"
 
@@ -34,11 +34,12 @@ reject()
     if $PROG "$GRAMMAR" "$OUTPUT/case.java" :to-xml 2> /dev/null | grep -q 'ixml:state="failed"'
     then
         passed=$((passed+1))
+        printOK "java rejects: $code"
         count_test ok
     else
         failed=$((failed+1))
+        printERROR "java.ixml accepts ($context) $code"
         count_test failed
-        echo "ERROR: java.ixml accepts ($context) $code"
     fi
 }
 
@@ -121,5 +122,4 @@ reject M 'x = (a) ++b;'
 reject M 'x = a--b;'
 
 echo "Java rejects passed: $passed failed: $failed"
-[ "$failed" = "0" ] && echo "OK: java rejects"
 [ "$failed" = "0" ]

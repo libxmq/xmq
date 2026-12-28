@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023-2024 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME=$(basename $1 2> /dev/null)
@@ -24,9 +26,9 @@ $PROG $OUTPUT/output.rerendered.html > $OUTPUT/output.rerendered.htmq
 
 if diff $OUTPUT/output.rendered.htmq $OUTPUT/output.rerendered.htmq
 then
-    echo "OK: test special 001 xmq -> html -> compact xmq -> html"
+    printOK "test special 001 xmq -> html -> compact xmq -> html"
 else
-    echo "ERROR: test special 001 xmq -> html -> compact xmq -> html"
+    printERROR "test special 001 xmq -> html -> compact xmq -> html"
     echo "Formatting differ:"
     if [ -n "$USE_MELD" ]
     then

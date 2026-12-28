@@ -5,6 +5,8 @@
 # element ends, a line belongs to the elements of the line before it as long as that is
 # possible. Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_025
 
@@ -26,7 +28,7 @@ check()
     GOT=$($PROG :parse --clines $F :to-xmq --compact 2>&1 | sed "s|$F|FILE|")
     if [ "$GOT" != "$2" ]
     then
-        echo "ERROR: test cmd 025 read clines $1"
+        printERROR "test cmd 025 read clines $1"
         diff <(echo "$2") <(echo "$GOT")
         FAILED=1
     fi
@@ -69,7 +71,7 @@ printf '{"a":"x\\u001bcd\\u0007"}' > $OUTPUT/control.json
 GOT=$($PROG $OUTPUT/control.json :to-clines; $PROG $OUTPUT/control.json :to-clines > $F; $PROG :parse --clines $F :to-clines)
 if [ "$GOT" != "$(printf '%s\n%s' '/_/a="x\033cd\a"' '/_/a="x\033cd\a"')" ]
 then
-    echo "ERROR: test cmd 025 read clines control characters: $GOT"
+    printERROR "test cmd 025 read clines control characters: $GOT"
     FAILED=1
 fi
 
@@ -78,13 +80,13 @@ printf 'say "hi" \\n å 😀\n\tend\\' > $OUTPUT/text.txt
 GOT=$($PROG --text $OUTPUT/text.txt :quote-c :to-text)
 if [ "$GOT" != '"say \"hi\" \\n å 😀\n\tend\\"' ]
 then
-    echo "ERROR: test cmd 025 read clines quote-c: $GOT"
+    printERROR "test cmd 025 read clines quote-c: $GOT"
     FAILED=1
 fi
 printf '%s' "$GOT" > $OUTPUT/quoted.txt
 if [ "$($PROG --text $OUTPUT/quoted.txt :unquote-c :to-text)" != "$(cat $OUTPUT/text.txt)" ]
 then
-    echo "ERROR: test cmd 025 read clines unquote-c"
+    printERROR "test cmd 025 read clines unquote-c"
     FAILED=1
 fi
 
@@ -111,13 +113,13 @@ $PROG $OUTPUT/doc.xml :to-clines > $OUTPUT/doc.clines
 $PROG :parse --clines $OUTPUT/doc.clines :to-clines > $OUTPUT/doc2.clines 2>&1
 if [ ! -s $OUTPUT/doc.clines ] || ! diff $OUTPUT/doc.clines $OUTPUT/doc2.clines
 then
-    echo "ERROR: test cmd 025 read clines round trip"
+    printERROR "test cmd 025 read clines round trip"
     FAILED=1
 fi
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 025 read clines"
+    printOK "test cmd 025 read clines"
 else
     exit 1
 fi

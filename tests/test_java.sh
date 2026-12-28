@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2023 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 JAR=$1
 OUTPUT=$2
 TEST_FILE=$3
@@ -21,15 +23,15 @@ fi
 
 mkdir -p $OUTPUT
 
-javac -d $OUTPUT -cp $OUTPUT:$JAR $TEST_FILE || { echo "ERROR: java $TEST_NAME does not compile"; exit 1; }
+javac -d $OUTPUT -cp $OUTPUT:$JAR $TEST_FILE || { printERROR "java $TEST_NAME does not compile"; exit 1; }
 java -cp $OUTPUT:$JAR $TEST_NAME > $OUTPUT/$TEST_NAME.out 2>&1
 
 if [ "$?" = "0" ]
 then
-    echo "OK: java $TEST_NAME"
+    printOK "java $TEST_NAME"
 else
     # Show what failed, the test prints an ERROR line for each failed check.
     cat $OUTPUT/$TEST_NAME.out
-    echo "ERROR: java $TEST_NAME"
+    printERROR "java $TEST_NAME"
     exit 1
 fi

@@ -6,6 +6,8 @@
 # engine itself is tested by test_xslt30_static.sh and test_xslt30.sh. The java version does
 # not have the engine (xslt30 is not one of its --features), there the stylesheet must be refused.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_020
 
@@ -24,7 +26,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 020 xslt30 $1"
+        printERROR "test cmd 020 xslt30 $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -65,7 +67,7 @@ case " $($PROG --features) " in
         case "$GOT" in *"XSLT 2.0 and later is not supported"*|*xslt30*) ;; *) check refused "a refusal" "$GOT" ;; esac
         [ $RC = 0 ] && check "refused exit code" 1 $RC
         if [ "$FAILED" = "1" ]; then exit 1; fi
-        echo "OK: $0 (no xslt30, refused)"
+        printOK "$0 (no xslt30, refused)"
         exit 0
         ;;
 esac
@@ -114,4 +116,4 @@ check json '{"a":[1,2]}' "$(run $OUTPUT/in.xml :transform $OUTPUT/json.xslq :to-
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 
-echo "OK: $0"
+printOK "$0"

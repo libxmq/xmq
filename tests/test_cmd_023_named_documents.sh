@@ -6,6 +6,8 @@
 # doc(), and in --package=. The XSLT 1.0 part and the errors run in the java version too, the long
 # command line with XSLT 3.0 packages (in xml and json), xsl:import, an ixml parse and doc() only in C.
 
+. "$(dirname "$0")/common.sh"
+
 case "$1" in /*) PROG=$1 ;; *) PROG=$PWD/$1 ;; esac
 OUTPUT=$2/test_cmd_023
 
@@ -32,7 +34,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 023 named documents $1"
+        printERROR "test cmd 023 named documents $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -103,7 +105,7 @@ case " $($PROG --features) " in
     *" xslt30 "*" ixml "*|*" ixml "*" xslt30 "*) ;;
     *)
         if [ "$FAILED" = "1" ]; then exit 1; fi
-        echo "OK: $0 (no xslt30 or ixml)"
+        printOK "$0 (no xslt30 or ixml)"
         exit 0
         ;;
 esac
@@ -191,4 +193,4 @@ check "missing doc()" "FODC0002" \
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 
-echo "OK: $0"
+printOK "$0"

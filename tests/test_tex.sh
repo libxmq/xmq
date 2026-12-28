@@ -1,5 +1,7 @@
 #!/bin/bash
 
+. "$(dirname "$0")/common.sh"
+
 PROG="$1"
 OUTPUT="$2"
 
@@ -20,8 +22,8 @@ fi
 if [ "$?" != "0" ]
 then
     cat $OUTPUT/texx.log
-    echo "ERROR: test tex"
+    printERROR "test tex"
     exit 1
 else
-    echo "OK: test tex"
+    printOK "test tex"
 fi

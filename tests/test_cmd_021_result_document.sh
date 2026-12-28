@@ -7,6 +7,8 @@
 # by test_xslt30_static.sh and test_xslt30.sh. The java version does not have the engine, there only
 # the refusal of --output-dir for a stylesheet of version 1.0 is tested.
 
+. "$(dirname "$0")/common.sh"
+
 case "$1" in /*) PROG=$1 ;; *) PROG=$PWD/$1 ;; esac
 OUTPUT=$2/test_cmd_021
 
@@ -32,7 +34,7 @@ check()
 {
     if [ "$3" != "$2" ]
     then
-        echo "ERROR: test cmd 021 result-document $1"
+        printERROR "test cmd 021 result-document $1"
         diff <(echo "$2") <(echo "$3")
         FAILED=1
     fi
@@ -49,7 +51,7 @@ case " $($PROG --features) " in
     *" xslt30 "*) ;;
     *)
         if [ "$FAILED" = "1" ]; then exit 1; fi
-        echo "OK: $0 (no xslt30)"
+        printOK "$0 (no xslt30)"
         exit 0
         ;;
 esac
@@ -148,4 +150,4 @@ check "read and written" "XTDE1500" "$($PROG in.xml :transform both.xslq :to-xml
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 
-echo "OK: $0"
+printOK "$0"

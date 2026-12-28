@@ -1369,8 +1369,12 @@ int main(int argc, char **argv)
     TESTS
 #undef X
 
-    if (all_ok_) printf("OK: testinternals\n");
-    else printf("ERROR: testinternals\n");
+    // The test scripts print the result with a number.
+    if (!getenv("XMQ_TEST_COUNTS"))
+    {
+        if (all_ok_) printf("OK: testinternals\n");
+        else printf("ERROR: testinternals\n");
+    }
     test_write_counts(ok_, failed_, skipped_);
     return all_ok_ ? 0 : 1;
 }

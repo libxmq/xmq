@@ -4,6 +4,8 @@
 # xmq :help <command> prints the help of the command and exits with 0, an unknown command
 # exits with 1. Run by both the C (make test) and the Java (make testj) test suites.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2/test_cmd_011
 
@@ -28,7 +30,7 @@ check()
     RC=$?
     if [ "$RC" != "$EXPECTED_RC" ] || [ "$GOT" != "$EXPECTED" ]
     then
-        echo "ERROR: test cmd 011 help $NAME (rc=$RC)"
+        printERROR "test cmd 011 help $NAME (rc=$RC)"
         diff <(echo "$EXPECTED") <(echo "$GOT")
         FAILED=1
     fi
@@ -53,7 +55,7 @@ check "unknown command" 1 'xmq: Unknown command bogus' :help bogus
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cmd 011 help"
+    printOK "test cmd 011 help"
 else
     exit 1
 fi

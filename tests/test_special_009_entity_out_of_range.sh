@@ -7,6 +7,8 @@
 # aborted on the assert "uc <= 0x10ffff" (SIGABRT). See src/main/c/xmq.c,
 # create_entity().
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -27,24 +29,24 @@ testerr() {
     RC=$?
     if [ $RC -eq 0 ]
     then
-        echo "ERROR: expected a parse error for '$IN' but it succeeded"
+        printERROR "expected a parse error for '$IN' but it succeeded"
         exit 1
     fi
     if [ $RC -ge 128 ]
     then
-        echo "ERROR: '$IN' aborted/crashed (exit $RC) instead of a clean parse error"
+        printERROR "'$IN' aborted/crashed (exit $RC) instead of a clean parse error"
         exit 1
     fi
     case "$OUT" in
         *Assertion*|*Segmentation*|*segfault*|*core\ dumped*)
-            echo "ERROR: '$IN' crashed/asserted instead of a clean parse error"
+            printERROR "'$IN' crashed/asserted instead of a clean parse error"
             exit 1 ;;
     esac
     case "$OUT" in
         *error*)
             return 0 ;;
         *)
-            echo "ERROR: expected an 'error' message for '$IN' but got: $OUT"
+            printERROR "expected an 'error' message for '$IN' but got: $OUT"
             exit 1 ;;
     esac
 }
@@ -56,7 +58,7 @@ testok() {
     RC=$?
     if [ $RC -ne 0 ]
     then
-        echo "ERROR: expected the valid entity '$IN' to succeed but got exit $RC"
+        printERROR "expected the valid entity '$IN' to succeed but got exit $RC"
         exit 1
     fi
     return 0
@@ -77,4 +79,4 @@ testok '&#1114111;'
 testok '&#x10ffff;'
 testok '&nbsp;'
 
-echo "OK: test special 009 entity out of range"
+printOK "test special 009 entity out of range"

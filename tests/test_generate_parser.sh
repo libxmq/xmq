@@ -10,6 +10,8 @@
 #
 # Usage: tests/test_generate_parser.sh [XMQ_BINARY] [XMQJ_BINARY] [OUTPUT_DIR]
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 XMQJ=${2:-./build/xmqj}
 OUTPUT=${3:-build/x86_64-pc-linux-gnu/release/test_output/generate_parser}
@@ -44,13 +46,13 @@ compare()
     fi
     if ! "$XMQJ" :generate-parser --c "$g" > "$OUTPUT/$name.c" 2> "$OUTPUT/$name.err"
     then
-        echo "ERROR: generate $g: $(head -1 "$OUTPUT/$name.err")"
+        printERROR "generate $g: $(head -1 "$OUTPUT/$name.err")"
         failed=$((failed+1))
         return
     fi
     if ! cc $CFLAGS -o "$OUTPUT/$name" "$OUTPUT/$name.c" $LIBS 2> "$OUTPUT/$name.cerr"
     then
-        echo "ERROR: compile $g"
+        printERROR "compile $g"
         head -5 "$OUTPUT/$name.cerr"
         failed=$((failed+1))
         return
@@ -64,7 +66,7 @@ compare()
         if [ ! -s "$OUTPUT/java_parsers/$cls.java" ] \
            || ! javac -nowarn -d "$OUTPUT/java_parsers" -cp "$JAR" "$OUTPUT/java_parsers/$cls.java" 2> "$OUTPUT/$name.jcerr"
         then
-            echo "ERROR: generate or compile java $g"
+            printERROR "generate or compile java $g"
             head -5 "$OUTPUT/$name.jerr" "$OUTPUT/$name.jcerr"
             failed=$((failed+1))
             cls=""
@@ -89,7 +91,7 @@ check_one()
         # Rejected by the ixml engine, the generated parser must reject too.
         if "$@" "$input" > /dev/null 2>&1
         then
-            echo "ERROR: $kind $g accepted $input, the ixml engine rejects it"
+            printERROR "$kind $g accepted $input, the ixml engine rejects it"
             failed=$((failed+1))
         else
             passed=$((passed+1))
@@ -98,7 +100,7 @@ check_one()
     then
         passed=$((passed+1))
     else
-        echo "ERROR: $kind $g $input"
+        printERROR "$kind $g $input"
         diff <(echo "$expected") <(echo "$got") | head -10
         failed=$((failed+1))
     fi
@@ -148,7 +150,7 @@ do
     then
         passed=$((passed+1))
     else
-        echo "ERROR: Java nesting $depth: $got"
+        printERROR "Java nesting $depth: $got"
         failed=$((failed+1))
     fi
 done
@@ -172,7 +174,7 @@ if "$XMQJ" :generate-parser --c src/main/internal_library/xmqcli.ixml --prefix=x
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/c/xmq-cli-parser.h is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
+    printERROR "src/main/c/xmq-cli-parser.h is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 if "$XMQJ" :generate-parser --java src/main/internal_library/xmqcli.ixml --package=org.libxmq.imp --class=XMQCliParser > "$OUTPUT/XMQCliParser.java" \
@@ -180,7 +182,7 @@ if "$XMQJ" :generate-parser --java src/main/internal_library/xmqcli.ixml --packa
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
+    printERROR "src/main/java/org/libxmq/imp/XMQCliParser.java is not up to date with src/main/internal_library/xmqcli.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 # The committed XPath 3.1 parsers must be what the generator produces.
@@ -189,7 +191,7 @@ if "$XMQJ" :generate-parser --java library/lang/xpath31.ixml --package=org.libxm
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    printERROR "src/main/java/org/libxmq/imp/xml/xpath31/XPath31Parser.java is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
@@ -197,7 +199,7 @@ if scripts/generate_xpath31_parser.sh "$XMQJ" "$OUTPUT/xml_xpath31_parser.c" \
 then
     passed=$((passed+1))
 else
-    echo "ERROR: src/main/c/parts/xml_xpath31_parser.c is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
+    printERROR "src/main/c/parts/xml_xpath31_parser.c is not up to date with library/lang/xpath31.ixml, run make generate_parsers"
     failed=$((failed+1))
 fi
 

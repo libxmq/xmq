@@ -7,6 +7,8 @@
 #
 # Usage: tests/test_libxslt_suite.sh OUTPUT_DIR
 
+. "$(dirname "$0")/common.sh"
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-$ROOT/build/libxslt_suite}
 mkdir -p "$OUT"
@@ -39,7 +41,7 @@ tail -1 "$OUT/runtest.txt"
 if [ $RC != 0 ]
 then
     grep -E "^(ERROR|KNOWN FAILURE PASSES)" "$OUT/runtest.txt"
-    echo "ERROR: libxslt test suite, see $OUT/runtest.txt"
+    printERROR --counted "libxslt test suite, see $OUT/runtest.txt"
     exit 1
 fi
-echo "OK: libxslt test suite"
+printOK --counted "libxslt test suite"

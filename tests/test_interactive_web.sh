@@ -10,6 +10,8 @@
 #
 # Usage: tests/test_interactive_web.sh [WEB_DIR] [OUTPUT_DIR]
 
+. "$(dirname "$0")/common.sh"
+
 WEB=${1:-build/web}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/interactive_web}
 TIMEOUT=${TIMEOUT:-300}
@@ -18,13 +20,13 @@ for tool in firefox node python3
 do
     if ! command -v $tool > /dev/null
     then
-        echo "ERROR: test_interactive_web needs $tool"
+        printERROR "test_interactive_web needs $tool"
         exit 1
     fi
 done
 if [ ! -f "$WEB/libxmq/libxmq.wasm" ]
 then
-    echo "ERROR: $WEB/libxmq/libxmq.wasm not found, run make libxmq_wasm and make web"
+    printERROR "$WEB/libxmq/libxmq.wasm not found, run make libxmq_wasm and make web"
     exit 1
 fi
 
@@ -62,7 +64,7 @@ do
 done
 if ! grep -q 'WebDriver BiDi listening' "$OUTPUT/firefox.log"
 then
-    echo "ERROR: firefox did not start, see $OUTPUT/firefox.log"
+    printERROR "firefox did not start, see $OUTPUT/firefox.log"
     exit 1
 fi
 
@@ -80,8 +82,8 @@ done
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test_interactive_web, the results and screenshots are in $OUTPUT"
+    printOK "test_interactive_web, the results and screenshots are in $OUTPUT"
 else
-    echo "ERROR: test_interactive_web failed, see $OUTPUT"
+    printERROR "test_interactive_web failed, see $OUTPUT"
 fi
 exit $FAILED

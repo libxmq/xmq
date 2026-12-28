@@ -371,7 +371,7 @@ int main(int argc, char **argv)
     if (update) return 0;
     test_write_counts((long)passed, (long)failed, (long)skipped);
     if (failed) printf("XSLT 3.0 cases of %s passed: %zu failed: %zu\n", argv[argc-1], passed, failed);
-    else printf("OK: xslt30 %s (%zu)\n", strrchr(argv[argc-1], '/') ? strrchr(argv[argc-1], '/') + 1 : argv[argc-1], passed);
+    else if (!getenv("XMQ_TEST_COUNTS")) printf("OK: xslt30 %s (%zu)\n", strrchr(argv[argc-1], '/') ? strrchr(argv[argc-1], '/') + 1 : argv[argc-1], passed);
     return failed ? 1 : 0;
 }
 

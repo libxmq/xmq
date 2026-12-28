@@ -778,3 +778,8 @@ Only the short names :pa and :br are left, in xmq, xmqj, the completion, the hel
 
 Every kind of test has a category in `tests/categories.txt` (`make list-test-categories`). `FILTER` also selects cases inside a
 category, the output is in `build/test_HOST_BINARY/CATEGORY` and a run ends with `#tests=123 #skipped=20 #ok=102 #failed=1`.
+
+## 2026-12-28: make test_all, and OK and ERROR with numbers
+
+`make test_all` runs every category with every binary that is built. All test scripts print with `printOK` and `printERROR`
+of `tests/common.sh`, ` OK  4/27 name` in color on a terminal, and a run ends with `OK=123 ERROR=3`.

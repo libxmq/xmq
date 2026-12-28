@@ -12,6 +12,8 @@
 # Usage: tests/test_cj.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 # JOBS=n sets the number of parallel jobs (default 8).
 
+. "$(dirname "$0")/common.sh"
+
 X=$1
 J=$2
 OUT=$3
@@ -210,8 +212,8 @@ D=$(( $(wc -l < "$OUT/differ.txt") ))
 sort "$OUT/differ.txt" | sed "s#$ROOT/##"
 if [ "$D" = "0" ]
 then
-    echo "OK: C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates)"
+    printOK "C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates)"
 else
-    echo "ERROR: C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates)"
+    printERROR "C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates)"
     exit 1
 fi

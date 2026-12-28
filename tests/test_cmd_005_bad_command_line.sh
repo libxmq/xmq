@@ -3,6 +3,8 @@
 # Error messages for command lines that the joiner, the grammar xmqcli.ixml or the
 # command registry xmqcommands.xmq rejects.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 
@@ -22,7 +24,7 @@ check()
     rc=$?
     if [ "$rc" = "0" ] || [ "$got" != "$expected" ]
     then
-        echo "ERROR: test cmd 005 bad command line: xmq $*"
+        printERROR "test cmd 005 bad command line: xmq $*"
         echo "rc=$rc"
         echo "Expected:"; echo "$expected"
         echo "Got:"; echo "$got"
@@ -52,4 +54,4 @@ check "xmq: --trim=none must come before the first command" pom.xml :to-xml --tr
 
 check "xmq: Unknown command bogus" :help bogus
 
-echo "OK: test cmd 005 bad command line"
+printOK "test cmd 005 bad command line"

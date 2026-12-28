@@ -1,6 +1,8 @@
 #!/bin/sh
 # libxmq - Copyright 2025 Fredrik Öhrström (spdx: MIT)
 
+. "$(dirname "$0")/common.sh"
+
 PROG=$1
 OUTPUT=$2
 TEST_NAME=$(basename $1 2> /dev/null)
@@ -15,7 +17,7 @@ fi
 testok() {
     if [ "$1" != "0" ]
     then
-        echo "ERROR: test special 003 expected succes for $2"
+        printERROR "test special 003 expected succes for $2"
         exit 1
     fi
 }
@@ -23,7 +25,7 @@ testok() {
 testerr() {
     if [ "$1" = "0" ]
     then
-        echo "ERROR: test special 003 expected fail for $2"
+        printERROR "test special 003 expected fail for $2"
         exit 1
     fi
 }
@@ -59,4 +61,4 @@ EOF
 $PROG $OUTPUT/test.ixml $OUTPUT/test.inp > null 2>&1
 testerr $? "lines fail"
 
-echo "OK: test special 004 exit codes"
+printOK "test special 004 exit codes"

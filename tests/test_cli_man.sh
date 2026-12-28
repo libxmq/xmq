@@ -11,13 +11,15 @@
 #
 # Usage: tests/test_cli_man.sh [XMQ_BINARY]
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 MAN=doc/xmq.1
 
 FAILED=0
 if ! scripts/generate_man.sh "$PROG" "$MAN" | cmp -s - "$MAN"
 then
-    echo "ERROR: test cli man, $MAN is not up to date with src/main/internal_library/xmqcommands.xmq, run make man"
+    printERROR "test cli man, $MAN is not up to date with src/main/internal_library/xmqcommands.xmq, run make man"
     scripts/generate_man.sh "$PROG" "$MAN" | diff "$MAN" - | head -20
     FAILED=1
 fi
@@ -26,7 +28,7 @@ COMMANDS=$("$PROG" :commands :select3 'string-join(//command/@name, " ")' :to-te
 OPTIONS=$("$PROG" :commands :select3 'string-join(distinct-values(//option/@name), " ")' :to-text)
 if [ -z "$COMMANDS" ] || [ -z "$OPTIONS" ]
 then
-    echo "ERROR: test cli man, could not read the registry with $PROG :commands"
+    printERROR "test cli man, could not read the registry with $PROG :commands"
     exit 1
 fi
 
@@ -36,7 +38,7 @@ do
     count=$((count+1))
     if ! grep -qF "\\fB:$c\\fR" $MAN && ! grep -qF "\\fB:$c:" $MAN
     then
-        echo "ERROR: test cli man, the command :$c has no heading \\fB:$c\\fR in $MAN"
+        printERROR "test cli man, the command :$c has no heading \\fB:$c\\fR in $MAN"
         FAILED=1
     fi
 done
@@ -45,14 +47,14 @@ do
     count=$((count+1))
     if ! grep -qE -- "\\\\-\\\\-$o([^a-z0-9-]|$)" $MAN
     then
-        echo "ERROR: test cli man, the option --$o is not in $MAN"
+        printERROR "test cli man, the option --$o is not in $MAN"
         FAILED=1
     fi
 done
 
 if [ "$FAILED" = "0" ]
 then
-    echo "OK: test cli man ($count commands and options)"
+    printOK "test cli man ($count commands and options)"
 else
     exit 1
 fi

@@ -12,6 +12,8 @@
 # With --print the results are printed instead of compared, useful when
 # adding new cases.
 
+. "$(dirname "$0")/common.sh"
+
 PROG=${1:-./build/x86_64-pc-linux-gnu/release/xmq}
 OUTPUT=${2:-build/x86_64-pc-linux-gnu/release/test_output/cli_plan}
 PRINT=$3
@@ -21,8 +23,6 @@ then
     echo "Note: no build/xmqj, skipping the Java command line, run make xmqj."
     XMQJ=""
 fi
-
-. tests/count.sh
 
 mkdir -p "$OUTPUT"
 
@@ -46,7 +46,7 @@ plan()
     local ok=true
     if [ "$out" != "$exp" ]
     then
-        echo "ERROR: xmq --show-cli $*"
+        printERROR "xmq --show-cli $*"
         diff <(echo "$exp") <(echo "$out") | head -10
         ok=false
     fi
@@ -55,7 +55,7 @@ plan()
         local jout=$("$XMQJ" --show-cli "$@" 2>&1; echo "rc=$?")
         if [ "$jout" != "$exp" ]
         then
-            echo "ERROR: xmqj --show-cli $*"
+            printERROR "xmqj --show-cli $*"
             diff <(echo "$exp") <(echo "$jout") | head -10
             ok=false
         fi
@@ -63,6 +63,7 @@ plan()
     if $ok
     then
         passed=$((passed+1))
+        printOK "cli plan: xmq --show-cli $*"
         count_test ok
     else
         failed=$((failed+1))
@@ -76,8 +77,8 @@ if [ -n "$PRINT" ]; then exit 0; fi
 
 if [ "$failed" = "0" ]
 then
-    echo "OK: cli plan ($passed cases)"
+    echo "cli plan: $passed cases"
 else
-    echo "ERROR: cli plan passed: $passed failed: $failed"
+    echo "cli plan passed: $passed failed: $failed"
     exit 1
 fi
