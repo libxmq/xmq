@@ -705,3 +705,8 @@ same trees and messages. 1 MB of json is 9 to 31% faster in C and 29 to 51% in J
 
 The rules made for groups, repetitions and options were named /1, /2, ... in the Java analyzer and the generated parsers.
 Now they start with | and at 0 like in C, but the numbers can differ since the repetitions are built differently.
+
+## 2026-12-28: data/json in the library and a speed comparison of the ixml parsers
+
+`xmq :ixml:data/json file.json` gives the same document as the json parser of xmq. scripts/ixml_speed_comparison.sh compares
+xmq, markup-blitz and the generated C and Java parsers. A generated Java parser can now insert a newline.
