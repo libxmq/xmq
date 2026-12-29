@@ -25,6 +25,9 @@ public final class IXMLGrammar {
     // True if the rules of %error get their alternatives, for the recovery pass.
     private final boolean recovery;
     private final String source;
+    /** The grammar declares a version other than 1.0 and 1.1, eg ixml version "1.3". Then the result
+     *  gets ixml:state="version-mismatch". */
+    public boolean version_mismatch;
     private int pos, serial;
     private String current; // The rule being read.
 
@@ -218,7 +221,9 @@ public final class IXMLGrammar {
             if (pos > after && source.startsWith("version", pos)) {
                 pos += 7; after = pos; whitespace();
                 if (pos == after) throw error("expected whitespace after version");
-                string(); whitespace(); expect('.');
+                String version = string();
+                version_mismatch = !version.equals("1.0") && !version.equals("1.1");
+                whitespace(); expect('.');
             } else pos = saved;
         }
         while (peek() >= 0) parseRule();

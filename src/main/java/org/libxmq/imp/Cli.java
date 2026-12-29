@@ -15,10 +15,12 @@ import org.libxmq.XMQ;
 import org.libxmq.XMQElement;
 import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLAnalyzer;
+import org.libxmq.imp.ixml.IxmlEngine;
 import org.libxmq.imp.ixml.earley.Earley;
 import org.libxmq.imp.ixml.earley.EarleySettings;
 import org.libxmq.imp.ixml.earley.EarleyTrace;
 import org.libxmq.imp.ixml.glr.IxmlFailure;
+import org.libxmq.imp.ixml.glr.IxmlParser;
 import org.libxmq.imp.xml.HtmlSave;
 import org.libxmq.imp.xml.XPath;
 import org.libxmq.imp.xml.XPathException;
@@ -302,11 +304,18 @@ final class Cli
     }
 
     /** Compile the grammar of --ixml. XMQJ_IXML=glr chooses the new LALR+GLR engine, see tests/test_ixml_glr.sh. */
-    static IXMLAnalyzer compileIxml(String source) throws Exit
+    static IxmlEngine compileIxml(String source) throws Exit
     {
         if ("glr".equals(System.getenv("XMQJ_IXML")))
         {
-            throw fail("xmq: the ixml engine glr is not implemented yet");
+            try
+            {
+                return IxmlParser.compile(source);
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw fail("xmq: " + e.getMessage());
+            }
         }
         try
         {
@@ -318,11 +327,25 @@ final class Cli
         }
     }
 
+    /** Parse with the grammar of --ixml, a rejected input gives the failure document. */
+    static XmlDocument parseIxml(IxmlEngine ixml, String input, boolean silent) throws Exit
+    {
+        try
+        {
+            return ixml.parseInputOrFailure(input, silent);
+        }
+        catch (UnsupportedOperationException e)
+        {
+            // Only with XMQJ_IXML=glr, until that engine is complete.
+            throw fail("xmq: the ixml engine glr: " + e.getMessage());
+        }
+    }
+
     /** Parse the input of a later :parse, null when it could not be parsed. */
     XmlDocument parseNow() throws Exit
     {
         String content = readInput();
-        IXMLAnalyzer ixml = null;
+        IxmlEngine ixml = null;
         if (ixml_source != null)
         {
             ixml = compileIxml(ixml_source);
@@ -863,7 +886,7 @@ final class Cli
             return;
         }
         String content = readInput();
-        IXMLAnalyzer ixml = null;
+        IxmlEngine ixml = null;
         // With --traceixml the Earley parser is used instead (see load), it takes any grammar.
         if (ixml_source != null && ixml_trace_file == null)
         {
@@ -938,7 +961,7 @@ final class Cli
         }
     }
 
-    void performOn(String content, IXMLAnalyzer ixml) throws Exit
+    void performOn(String content, IxmlEngine ixml) throws Exit
     {
         performOn(content, null, 0, 0, ixml);
     }
@@ -946,7 +969,7 @@ final class Cli
     /** Load the content and run the commands on it. The content is a String, or for the
      * Earley parser (--traceixml) the UTF-8 bytes start to stop of buf, then content is null
      * and is only decoded if a command needs the text. */
-    void performOn(String content, byte[] buf, int start, int stop, IXMLAnalyzer ixml) throws Exit
+    void performOn(String content, byte[] buf, int start, int stop, IxmlEngine ixml) throws Exit
     {
         if (content == null && buf != null && commandsNeedText())
         {
@@ -1136,14 +1159,14 @@ final class Cli
         return doc;
     }
 
-    XmlDocument load(String content, String source, IXMLAnalyzer ixml) throws Exit
+    XmlDocument load(String content, String source, IxmlEngine ixml) throws Exit
     {
         if (content == null) return new XmlDocument();
         if (ixml != null)
         {
             // A rejected input is output as a failure document, ixml(ixml:state=failed){info=...},
             // like in the C version, and xmq exits with 1.
-            XmlDocument d = ixml.parseInputOrFailure(content, ixml_fail_silent);
+            XmlDocument d = parseIxml(ixml, content, ixml_fail_silent);
             if (IxmlFailure.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
             {
                 XmlDocument recovered = ixml_recover ? recover(content) : null;
@@ -1288,13 +1311,13 @@ final class Cli
     }
 
     /** Parse the text of one selected element with the parser of p, the error is set on failure. */
-    static void parseSelected(Cli p, IXMLAnalyzer ixml, SelectParse sp)
+    static void parseSelected(Cli p, IxmlEngine ixml, SelectParse sp) throws Exit
     {
         String text = nodeStringValue(sp.node);
         String source = nodeName(sp.node);
         if (ixml != null)
         {
-            XmlDocument d = ixml.parseInputOrFailure(text, false);
+            XmlDocument d = parseIxml(ixml, text, false);
             if (IxmlFailure.isFailure(d))
             {
                 XmlNode info = null;
@@ -1378,7 +1401,7 @@ final class Cli
         for (SelectParse sp : parses) if (nodeUserData(sp.node) == selected_marker) nodeSetUserData(sp.node, null);
 
         // Parse every text before anything is changed.
-        IXMLAnalyzer ixml = null;
+        IxmlEngine ixml = null;
         if (ok && p.ixml_source != null)
         {
             ixml = compileIxml(p.ixml_source);

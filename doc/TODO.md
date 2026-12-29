@@ -768,3 +768,15 @@ When the first element has the name of the implicit root it is the root itself, 
 ```sh
 printf 'list { x = 1 } b = 2' | xmq --xmq --root=list - :to-xml   # <list><x>1</x></list> and <b>2</b>
 ```
+
+## xmqj reads two things in an ixml grammar differently from xmq
+
+The character categories come from the JVM, java 21 has Unicode 15, while xmq has Unicode 17. And an empty string is
+accepted, in xmq it is an error (`IXMLGrammar.java`):
+
+```sh
+xmqj --ixml=tests/ixml/correct/unicode-version-diagnostic.ixml tests/ixml/correct/unicode-version-diagnostic.inp :to-xml
+printf "s = +'', 'x'." > e.ixml
+xmq --ixml=e.ixml -i x :to-xml     # a string can not be empty
+xmqj --ixml=e.ixml -i x :to-xml    # <s>x</s>
+```

@@ -16,7 +16,7 @@ import org.libxmq.imp.ixml.glr.IxmlFailure;
 
 /** Character-level LL(*) analysis and parser-description DOM. Every decision gets a
  *  lookahead DFA, see IXMLLookahead. */
-public final class IXMLAnalyzer {
+public final class IXMLAnalyzer implements IxmlEngine {
 
     /** Fluent element helper on top of the xmq DOM. */
     static final class Element extends XmlElement {
@@ -97,6 +97,7 @@ public final class IXMLAnalyzer {
      * @param silent if true a rejected input gives an empty document
      * @return the parse tree or the failure document
      */
+    @Override
     public XmlDocument parseInputOrFailure(String input, boolean silent) {
         Element tree = new Element("tree");
         String error = run(input, tree);

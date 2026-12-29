@@ -59,7 +59,7 @@ def state(out):
 
 def failure(out):
     """What must agree for a rejected input: the error code of a dynamic error, else the position."""
-    code = re.search(rb'ixml:error-code="([^"]*)"', out)
+    code = re.search(rb'<info>(dynamic error[^:<]*)', out)
     if code:
         return code.group(1)
     line = re.search(rb'<line>([^<]*)</line>', out)
