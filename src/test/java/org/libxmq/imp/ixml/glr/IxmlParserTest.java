@@ -87,6 +87,42 @@ public class IxmlParserTest
         assertEquals("<s>a--</s>", text(IxmlParser.compile("s = 'a', !'--b', ~[]*.").parseInputOrFailure(buf, 0, 3, false)));
     }
 
+    private static final String AMBIGUOUS = " xmlns:ixml=\"http://invisiblexml.org/NS\" ixml:state=\"ambiguous\"";
+
+    @Test public void conflicts()
+    {
+        String comment = "s = -'<!--', (!'-->', ~[])*, -'-->'.";
+        assertEquals("<s>a - b -- c</s>", parse(comment, "<!--a - b -- c-->"));
+        assertTrue(error(comment, "<!--a-->b-->").startsWith("ixml:1:9: syntax error"));
+        // Palindromes need all readings until the end.
+        assertEquals("<s>a<s>b<s>c</s>b</s>a</s>", parse("s = 'a', s, 'a' | 'b', s, 'b' | 'c'.", "abcba"));
+        assertEquals("<s>a<s>a<s/>a</s>a</s>", parse("s = 'a', s, 'a' | .", "aaaa"));
+        // Only one reading of an earlier part fits.
+        assertEquals("<s><b>xx</b>2</s>", parse("s = a, '1' | b, '2'. a = 'x'+. b = 'x'+.", "xx2"));
+    }
+
+    @Test public void ambiguous()
+    {
+        assertEquals("<s" + AMBIGUOUS + "><a>x</a></s>", parse("s = a | b. a = 'x'. b = 'x'.", "x"));
+        assertTrue(parse("s = s, s | 'a'.", "aaa").startsWith("<s" + AMBIGUOUS + ">"));
+        assertEquals("<s><s>a</s><s>a</s></s>", parse("s = s, s | 'a'.", "aa"));
+        assertEquals("<s" + AMBIGUOUS + ">a</s>", parse("s = 'a'*, 'a'*.", "a"));
+    }
+
+    @Test public void emptyRulesAndLoops()
+    {
+        // Rules that end over an edge that is added later (hidden left and right recursion).
+        assertEquals("<s>a<s>a<s>a<e/></s><e/></s><e/></s>".replace("<s>a<e/></s>", "<s>a<s/><e/></s>"),
+                     parse("s = 'a', s, e | . e = .", "aaa"));
+        assertEquals("<s>xaa</s>", parse("s = t. -t = e, t, 'a' | 'x'. -e = .", "xaa"));
+        // Loops, D127.
+        assertEquals("<s" + AMBIGUOUS + ">a</s>", parse("s = s | 'a'.", "a"));
+        assertEquals("<s" + AMBIGUOUS + ">a</s>", parse("s = !'x', s | 'a'.", "a"));
+        assertEquals("<s>x</s>", parse("s = a | 'x'. a = a | 'y'.", "x"));
+        assertEquals("<s><a>x</a>cc</s>", parse("s = a, !'cd', 'c', 'c'. a = a, !'cc' | 'x'.", "xcc"));
+        assertTrue(error("s = a, !'cc', 'c', 'c'. a = a, !'cd' | 'x'.", "xcc").startsWith("ixml:1:2: syntax error"));
+    }
+
     @Test public void onlyAPartOfTheBuffer()
     {
         byte[] buf = "xxabxx".getBytes(StandardCharsets.UTF_8);

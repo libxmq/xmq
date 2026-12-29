@@ -780,3 +780,12 @@ printf "s = +'', 'x'." > e.ixml
 xmq --ixml=e.ixml -i x :to-xml     # a string can not be empty
 xmqj --ixml=e.ixml -i x :to-xml    # <s>x</s>
 ```
+
+## xmq exits with 0 for an ixml grammar that matches nothing
+
+When the start rule can not match any text there is an "internal error" message and no output, but the exit code is 0:
+
+```sh
+printf "s = s, 'a'." > g.ixml
+xmq --ixml=g.ixml -i a :to-xml ; echo $?   # nonterm `$' does not derive any term string, 0
+```

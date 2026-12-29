@@ -56,6 +56,9 @@ final class TreeWriter
     private final byte[] buf;
     private final int stop;
     private int at;
+    /** The tree has a node with several alternatives, the first one is written. */
+    private boolean ambiguous;
+    private boolean has_choices;
 
     private final XmlDocument doc = new XmlDocument();
     /** The element being written, null outside the root element. */
@@ -91,16 +94,20 @@ final class TreeWriter
      * @param buf the input as UTF-8
      * @param start the first byte of the input
      * @param stop the end of the input, exclusive
-     * @param state the words of ixml:state on the root element, or an empty string for none
+     * @param version_mismatch add version-mismatch to ixml:state on the root element
+     * @param has_choices the grammar has costs or =*
      * @return the document
      * @throws DynamicError if the tree can not be written as xml */
-    static XmlDocument write(Grammar grammar, Forest forest, byte[] buf, int start, int stop, String state)
+    static XmlDocument write(Grammar grammar, Forest forest, byte[] buf, int start, int stop, boolean version_mismatch, boolean has_choices)
         throws DynamicError
     {
         TreeWriter w = new TreeWriter(grammar, forest, buf, start, stop);
+        w.has_choices = has_choices;
         w.walk();
         XmlElement root = w.doc.rootElement();
         if (root == null) throw new DynamicError(" D06: the output has no root element");
+        String state = (w.ambiguous ? "ambiguous" : "") + (w.ambiguous && version_mismatch ? " " : "")
+            + (version_mismatch ? "version-mismatch" : "");
         if (!state.isEmpty())
         {
             XmlNs ns = root.searchNs("ixml");
@@ -157,6 +164,11 @@ final class TreeWriter
     /** Start with the node of a call. */
     private void enter(Call call, int node) throws DynamicError
     {
+        if (forest.nextAlternative(node) >= 0)
+        {
+            ambiguous = true;
+            if (has_choices) throw new UnsupportedOperationException("choosing with costs and =* is not implemented yet");
+        }
         byte end = NOTHING;
         char mark = attribute != null ? '-' : call.effectiveMark();
         if (mark == '@')

@@ -20,10 +20,14 @@ public final class IxmlParser implements IxmlEngine
 {
     private final Tables tables;
     private final boolean version_mismatch;
+    /** The grammar has costs or =*, that tell what to do with an ambiguity. */
+    private final boolean has_choices;
 
     private IxmlParser(IXMLGrammar ixml)
     {
+        Repetitions.prepare(ixml);
         tables = new Tables(new Grammar(ixml));
+        has_choices = ixml.rules.values().stream().anyMatch(r -> r.cost > 0 || r.packed);
         version_mismatch = ixml.version_mismatch;
     }
 
@@ -51,13 +55,13 @@ public final class IxmlParser implements IxmlEngine
      * @return the parse tree or the failure document */
     public XmlDocument parseInputOrFailure(byte[] buf, int start, int stop, boolean silent)
     {
-        GlrParser parser = new GlrParser(tables);
+        GlrParser parser = new GlrParser(tables, buf, start, stop);
         String error;
-        if (parser.parse(buf, start, stop))
+        if (parser.parse())
         {
             try
             {
-                return TreeWriter.write(tables.grammar, parser.forest, buf, start, stop, version_mismatch ? "version-mismatch" : "");
+                return TreeWriter.write(tables.grammar, parser.forest, buf, start, stop, version_mismatch, has_choices);
             }
             catch (TreeWriter.DynamicError e)
             {
@@ -66,7 +70,7 @@ public final class IxmlParser implements IxmlEngine
         }
         else
         {
-            if (!parser.invalid_utf8) parser.findInvalidUtf8(buf, stop);
+            if (!parser.invalid_utf8) parser.findInvalidUtf8();
             error = !parser.invalid_utf8 ? "syntax error"
                   : IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, parser.offset, stop);
         }
