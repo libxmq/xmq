@@ -64,13 +64,11 @@ public final class IxmlParser implements IxmlEngine
                 error = e.getMessage();
             }
         }
-        else if (parser.invalid_utf8)
-        {
-            error = IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, parser.offset, stop);
-        }
         else
         {
-            error = "syntax error";
+            if (!parser.invalid_utf8) parser.findInvalidUtf8(buf, stop);
+            error = !parser.invalid_utf8 ? "syntax error"
+                  : IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, parser.offset, stop);
         }
         if (silent) return new XmlDocument();
         // What the parser expected is not known yet.

@@ -10,8 +10,11 @@ import java.util.Arrays;
  * read it (shift) or that a production ends before it (reduce). A production that ends is
  * replaced on the stack by its left hand side, and becomes a node in the forest.
  *
+ * A not with a single character is decided by the tables, one with several, !'ab', is checked here
+ * when it is reduced.
+ *
  * Where the tables have several actions (a conflict) the parser stops, following all of them
- * is not implemented yet. A not with several characters is not implemented yet either.
+ * is not implemented yet.
  */
 final class GlrParser
 {
@@ -109,9 +112,10 @@ final class GlrParser
                         if (nodes[i] >= 0) forest.addChild(nodes[i]);
                     }
                 }
-                else if (tables.checks[value] != null)
+                else if (tables.checks[value] != null && startsWith(tables.checks[value], buf, stop))
                 {
-                    throw new UnsupportedOperationException("a not with several characters is not implemented yet");
+                    // A not with several characters, and they are here.
+                    return false;
                 }
                 top = first;
                 state = states[top] = tables.goTo(states[top - 1], left[value]);
@@ -119,6 +123,44 @@ final class GlrParser
             }
             offset += bytes;
             position++;
+        }
+    }
+
+    /** Does the input at the offset start with these characters?
+     * @param sequence the classes of each character, see Tables.checks */
+    private boolean startsWith(long[][] sequence, byte[] buf, int stop)
+    {
+        int at = offset;
+        for (long[] set : sequence)
+        {
+            if (at >= stop) return false;
+            int d = Utf8.decode(buf, at, stop);
+            if (d < 0) return false;
+            int c = tables.classes.classOf(Utf8.codepoint(d));
+            if ((set[c >> 6] >>> c & 1) == 0) return false;
+            at += Utf8.length(d);
+        }
+        return true;
+    }
+
+    /** After a rejected input: is there a byte later in it that is not valid UTF-8? That is a
+     * better explanation, and the C version checks it first. If so, the position is moved there.
+     * @param buf the input
+     * @param stop the end of the input, exclusive */
+    void findInvalidUtf8(byte[] buf, int stop)
+    {
+        int count = position;
+        for (int i = offset; i < stop; count++)
+        {
+            int d = Utf8.decode(buf, i, stop);
+            if (d < 0)
+            {
+                invalid_utf8 = true;
+                offset = i;
+                position = count;
+                return;
+            }
+            i += Utf8.length(d);
         }
     }
 }

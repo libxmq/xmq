@@ -61,6 +61,30 @@ public class IxmlParserTest
         assertEquals("ixml:1:2: invalid UTF-8: 0xC3",
                      p.parseInputOrFailure(bad, 0, bad.length, false).rootElement().element("info").textContent());
         assertNull(p.parseInputOrFailure(bad, 0, bad.length, true).rootElement());
+        // Also when the syntax error comes first.
+        p = IxmlParser.compile("s = 'b'.");
+        assertEquals("ixml:1:2: invalid UTF-8: 0xC3",
+                     p.parseInputOrFailure(bad, 0, bad.length, false).rootElement().element("info").textContent());
+    }
+
+    @Test public void nots()
+    {
+        String text = "s = (!'åb', ['a'-'z'; 'å'])*.";
+        assertEquals("<s>a--&gt;b</s>", parse("s = 'a', !'--b', ~[]*.", "a-->b"));
+        assertTrue(error("s = 'a', !'--b', ~[]*.", "a--b").startsWith("ixml:1:2: syntax error"));
+        // The forbidden characters are cut by the end of the input.
+        assertEquals("<s>a--</s>", parse("s = 'a', !'--b', ~[]*.", "a--"));
+        assertEquals("<s>xåxåab</s>", parse(text, "xåxåab"));
+        assertTrue(error(text, "xåxåba").startsWith("ixml:1:4: syntax error"));
+        // A rule after the not, each of its alternatives is forbidden.
+        String keyword = "s = !kw, ['a'-'z'; '1']+. kw = 'if', ['0'-'9'] | 'else'.";
+        assertTrue(error(keyword, "if1").startsWith("ixml:1:1: syntax error"));
+        assertEquals("<s>ifx</s>", parse(keyword, "ifx"));
+        // Nothing may follow.
+        assertEquals("<s>a</s>", parse("s = 'a', !~[], 'b'?.", "a"));
+        // The input ends in the middle of the buffer.
+        byte[] buf = "a--b".getBytes(StandardCharsets.UTF_8);
+        assertEquals("<s>a--</s>", text(IxmlParser.compile("s = 'a', !'--b', ~[]*.").parseInputOrFailure(buf, 0, 3, false)));
     }
 
     @Test public void onlyAPartOfTheBuffer()
