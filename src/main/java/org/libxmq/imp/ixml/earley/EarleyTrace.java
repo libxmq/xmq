@@ -6,10 +6,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.libxmq.imp.ixml.earley.Grammar.Call;
-import org.libxmq.imp.ixml.earley.Grammar.Chars;
-import org.libxmq.imp.ixml.earley.Grammar.Production;
-import org.libxmq.imp.ixml.earley.Grammar.Symbol;
+import org.libxmq.imp.ixml.glr.Grammar.Call;
+import org.libxmq.imp.ixml.glr.Grammar.Chars;
+import org.libxmq.imp.ixml.glr.Grammar.Production;
+import org.libxmq.imp.ixml.glr.Grammar.Symbol;
+import org.libxmq.imp.ixml.glr.Grammar;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlText;
@@ -236,6 +237,6 @@ public final class EarleyTrace
     {
         if (s instanceof Call c) return c.rule().name;
         if (s instanceof Chars c) return c.text();
-        return Item.show(s);
+        return Grammar.show(s);
     }
 }

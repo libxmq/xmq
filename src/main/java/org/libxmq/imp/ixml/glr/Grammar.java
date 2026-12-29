@@ -1,5 +1,5 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
-package org.libxmq.imp.ixml.earley;
+package org.libxmq.imp.ixml.glr;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -11,8 +11,8 @@ import java.util.Map;
 import org.libxmq.imp.ixml.IXMLGrammar;
 
 /**
- * The ixml grammar as the Earley parser sees it: rules with productions,
- * where each production is a sequence of symbols.
+ * The ixml grammar as the parsers see it (GlrParser and EarleyParser): rules with
+ * productions, where each production is a sequence of symbols.
  *
  * The grammar is read by IXMLGrammar, which has already rewritten the ixml
  * repetitions, options and groups into hidden generated rules (|0, |1, ...).
@@ -21,7 +21,7 @@ import org.libxmq.imp.ixml.IXMLGrammar;
  * - Call     a nonterminal, a call of another rule, eg the M in S = M, '+', M.
  * - Chars    a terminal, matches one code point from a set, eg '+' or [L].
  * - Insertion  +'text' inserts text into the output and matches nothing.
- * - Not      a negative lookahead !'x', matches nothing (see EarleyParser).
+ * - Not      a negative lookahead !'x', matches nothing.
  *
  * Insertion and Not are zero width: the parser steps over them without
  * reading input.
@@ -86,7 +86,7 @@ public final class Grammar
         @Override
         public String toString()
         {
-            return Item.show(this, -1);
+            return show(this, -1);
         }
     }
 
@@ -172,7 +172,7 @@ public final class Grammar
      * the token sets of the charsets that contain it, see addUsed. */
     private final Map<BitSet, BitSet> charset_tokens = new LinkedHashMap<>();
 
-    /** Build the Earley grammar from an ixml grammar.
+    /** Build the grammar from an ixml grammar.
      * @param ixml the grammar read by IXMLGrammar (without left recursion elimination)
      */
     public Grammar(IXMLGrammar ixml)
@@ -242,7 +242,7 @@ public final class Grammar
      * code points, not to the size of the charsets.
      * @param codes the new code points, they have tokens
      * @param count the number of new code points */
-    void addUsed(int[] codes, int count)
+    public void addUsed(int[] codes, int count)
     {
         if (count == 0) return;
         for (Map.Entry<BitSet, BitSet> e : charset_tokens.entrySet())
@@ -286,8 +286,10 @@ public final class Grammar
         return s.isZeroWidth();
     }
 
-    /** Write a character set the way the C trace does, eg '+' or ['0'-'9' 'a']. */
-    static String describe(BitSet set)
+    /** Write a character set the way the C trace does, eg '+' or ['0'-'9' 'a'].
+     * @param set the code points
+     * @return the text */
+    public static String describe(BitSet set)
     {
         if (set.cardinality() == 1) return quote(set.nextSetBit(0));
         StringBuilder b = new StringBuilder("[");
@@ -304,9 +306,42 @@ public final class Grammar
         return b.append(']').toString();
     }
 
-    static String quote(int codepoint)
+    /** Write a character, eg '+' or #a.
+     * @param codepoint the code point
+     * @return the text */
+    public static String quote(int codepoint)
     {
         if (codepoint < 0x21 || codepoint == 0x7f) return "#" + Integer.toHexString(codepoint);
         return "'" + new String(Character.toChars(codepoint)) + "'";
+    }
+
+    /** Write a production as rule → a b c, with a · at the dot.
+     * @param p the production
+     * @param dot the number of symbols before the dot, negative for no dot
+     * @return the text */
+    public static String show(Production p, int dot)
+    {
+        StringBuilder b = new StringBuilder(p.rule.name).append(" →");
+        for (int i = 0; i < p.symbols.size(); i++)
+        {
+            if (i == dot) b.append(" ·");
+            b.append(' ').append(show(p.symbols.get(i)));
+        }
+        if (dot == p.symbols.size()) b.append(" ·");
+        return b.toString();
+    }
+
+    /** Write a symbol, eg -'a' or !['a'-'z'].
+     * @param s the symbol
+     * @return the text */
+    public static String show(Symbol s)
+    {
+        if (s instanceof Call c) return (c.mark() != 0 ? Character.toString(c.mark()) : "") + c.rule().name;
+        if (s instanceof Chars c) return (c.hidden() ? "-" : "") + c.text();
+        if (s instanceof Insertion i) return "+'" + i.text() + "'";
+        Not n = (Not)s;
+        StringBuilder b = new StringBuilder("!");
+        for (var set : n.forbidden()) b.append(describe(set));
+        return b.toString();
     }
 }

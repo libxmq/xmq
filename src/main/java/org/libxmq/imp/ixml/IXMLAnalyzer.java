@@ -6,14 +6,13 @@ import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.XmlText;
 import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLGrammar.Rule;
 import org.libxmq.imp.ixml.IXMLGrammar.Term;
 import org.libxmq.imp.ixml.earley.Earley;
-import org.libxmq.imp.ixml.earley.EarleyParser;
-import org.libxmq.imp.ixml.earley.Utf8;
+import org.libxmq.imp.ixml.glr.IxmlFailure.Expected;
+import org.libxmq.imp.ixml.glr.IxmlFailure;
 
 /** Character-level LL(*) analysis and parser-description DOM. Every decision gets a
  *  lookahead DFA, see IXMLLookahead. */
@@ -90,9 +89,6 @@ public final class IXMLAnalyzer {
         return d;
     }
 
-    /** The namespace of the ixml:state attribute. */
-    public static final String IXML_NS = "http://invisiblexml.org/NS";
-
     /** Parse an input with a parser from compileParser. When the input is rejected,
      * the result is a failure document, like in the C version:
      * ixml(ixml:state=failed){info=... line=... column=... pos=...}
@@ -111,7 +107,7 @@ public final class IXMLAnalyzer {
             return d;
         }
         if (silent) return d;
-        List<EarleyParser.Expected> expected = List.of();
+        List<Expected> expected = List.of();
         if (!error.startsWith("dynamic error"))
         {
             expected = Earley.expectedAt(grammar.source(), input.getBytes(java.nio.charset.StandardCharsets.UTF_8),
@@ -120,7 +116,7 @@ public final class IXMLAnalyzer {
             expected = withEndOfInput(expected, acceptsEndAt(input, at));
             failed_at = at;
         }
-        return failureDocument(input, failed_at, error, expected);
+        return IxmlFailure.document(input, failed_at, error, expected);
     }
 
     /** Would the input be accepted if it ended before the code point at the position, where
@@ -133,146 +129,11 @@ public final class IXMLAnalyzer {
     }
 
     /** The expected with the end of the input last, or without it. */
-    private static List<EarleyParser.Expected> withEndOfInput(List<EarleyParser.Expected> expected, boolean end) {
-        List<EarleyParser.Expected> result = new ArrayList<>();
-        for (EarleyParser.Expected e : expected) if (e.rule() != null) result.add(e);
-        if (end) result.add(new EarleyParser.Expected(null, "end of input", null));
+    private static List<Expected> withEndOfInput(List<Expected> expected, boolean end) {
+        List<Expected> result = new ArrayList<>();
+        for (Expected e : expected) if (e.rule() != null) result.add(e);
+        if (end) result.add(new Expected(null, "end of input", null));
         return result;
-    }
-
-    /** The failure document of a rejected input, like in the C version:
-     * ixml(ixml:state=failed){info=... line=... column=... pos=...}
-     * A dynamic error, eg D02, has only the info.
-     * @param input the input
-     * @param failed_at the code point position of the failure
-     * @param error the error message
-     * @param expected what the parser could read at the position, see EarleyParser.expected
-     * @return the failure document
-     */
-    public static XmlDocument failureDocument(String input, int failed_at, String error, List<EarleyParser.Expected> expected) {
-        if (error.startsWith("dynamic error")) return dynamicErrorDocument(error);
-        // Like the C version: the line and column of the failing character, and the
-        // input around it with a ^ below the failing character.
-        int[] cps = input.codePoints().toArray();
-        int at = Math.min(failed_at, cps.length);
-        int line = 1, col = 1;
-        for (int i = 0; i < at; i++) {
-            if (cps[i] == '\n') { line++; col = 1; } else col++;
-        }
-        int start = Math.max(0, at - 20);
-        String around = new String(cps, start, Math.min(cps.length, at + 20) - start);
-        return syntaxErrorDocument(line, col, at, around, at - start, expected);
-    }
-
-    /** The failure document of a rejected input, like failureDocument for a String, but the
-     * input is UTF-8 bytes, only the code points up to the failure and around it are decoded.
-     * An error starting with Earley.INVALID_UTF8 gives the failure document of the C version
-     * for an input that is not valid UTF-8, the error is then at the invalid bytes.
-     * @param buf the input as UTF-8
-     * @param begin the first byte of the input
-     * @param stop the end of the input, exclusive
-     * @param failed_at the code point position of the failure
-     * @param error the error message
-     * @param expected what the parser could read at the position, see EarleyParser.expected
-     * @return the failure document
-     */
-    public static XmlDocument failureDocument(byte[] buf, int begin, int stop, int failed_at, String error,
-                                              List<EarleyParser.Expected> expected) {
-        if (error.startsWith("dynamic error")) return dynamicErrorDocument(error);
-        // The line and column of the failing character, and the byte offset of the
-        // code point 20 before it, where the text around it starts.
-        int line = 1, col = 1, at = 0, i = begin, around_offset = begin;
-        while (at < failed_at && i < stop) {
-            if (at == failed_at - 20) around_offset = i;
-            int d = Utf8.decode(buf, i, stop);
-            if (d < 0) break;
-            if (Utf8.codepoint(d) == '\n') { line++; col = 1; } else col++;
-            i += Utf8.length(d);
-            at++;
-        }
-        if (error.startsWith(Earley.INVALID_UTF8)) {
-            // Like ixml_reject_invalid_utf8: ixml:1:3: invalid UTF-8: 0xC3 0x28
-            XmlDocument d = failedDocument();
-            XmlElement root = d.rootElement();
-            addKey(root, "info", "ixml:" + line + ":" + col + ": " + error);
-            addKey(root, "line", Integer.toString(line));
-            addKey(root, "column", Integer.toString(col));
-            addKey(root, "pos", Integer.toString(at + 1));
-            return d;
-        }
-        // The text around the failing character, up to 20 code points after it.
-        StringBuilder around = new StringBuilder();
-        int caret = 0;
-        for (int k = Math.max(0, at - 20), j = around_offset; k < at + 20 && j < stop; k++) {
-            int d = Utf8.decode(buf, j, stop);
-            if (d < 0) break;
-            if (k < at) caret++;
-            around.appendCodePoint(Utf8.codepoint(d));
-            j += Utf8.length(d);
-        }
-        return syntaxErrorDocument(line, col, at, around.toString(), caret, expected);
-    }
-
-    /** ixml(ixml:state=failed) */
-    private static XmlDocument failedDocument() {
-        XmlDocument d = new XmlDocument();
-        XmlElement root = new XmlElement("ixml");
-        d.appendRaw(root);
-        XmlNs ns = root.declareNs("ixml", IXML_NS);
-        root.addAttribute(new XmlAttr("state", "failed")).setNs(ns);
-        return d;
-    }
-
-    /** A dynamic error, eg D02, has only the info. */
-    private static XmlDocument dynamicErrorDocument(String error) {
-        XmlDocument d = failedDocument();
-        addKey(d.rootElement(), "info", error);
-        return d;
-    }
-
-    /** The failure document of a syntax error at the code point position at, on line:col.
-     * around is the input around it, with the failing character caret code points in. */
-    private static XmlDocument syntaxErrorDocument(int line, int col, int at, String around, int caret,
-                                                   List<EarleyParser.Expected> expected) {
-        XmlDocument d = failedDocument();
-        XmlElement root = d.rootElement();
-        StringBuilder info = new StringBuilder("ixml:" + line + ":" + col + ": syntax error\n");
-        info.append(around).append('\n');
-        info.append(" ".repeat(caret)).append('^');
-        // Then: expected verb: 'gives', 'goes' or 'is'
-        info.append(EarleyParser.expectedLines(expected));
-        addKey(root, "info", info.toString());
-        addKey(root, "line", Integer.toString(line));
-        addKey(root, "column", Integer.toString(col));
-        addKey(root, "pos", Integer.toString(at + 1));
-        for (EarleyParser.Expected e : expected)
-        {
-            // expected(rule=verb) = 'gives'
-            XmlElement x = new XmlElement("expected");
-            root.appendRaw(x);
-            if (e.rule() != null) x.setAttribute("rule", e.rule());
-            x.appendRaw(new XmlText(e.text()));
-        }
-        return d;
-    }
-
-    /** Returns true if the document is a failure document from parseInputOrFailure.
-     * @param d the document
-     * @return true if the root has ixml:state=failed
-     */
-    public static boolean isFailure(XmlDocument d) {
-        XmlElement root = d.rootElement();
-        if (root == null) return false;
-        for (XmlAttr a : root.attributes()) {
-            if (a.name().equals("state") && a.ns() != null && IXML_NS.equals(a.ns().uri())) return "failed".equals(a.value());
-        }
-        return false;
-    }
-
-    private static void addKey(XmlElement root, String key, String value) {
-        XmlElement e = new XmlElement(key);
-        e.appendRaw(new XmlText(value));
-        root.appendRaw(e);
     }
 
     IXMLGrammar grammar() { return grammar; }

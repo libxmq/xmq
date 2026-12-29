@@ -6,6 +6,9 @@ import java.util.BitSet;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
+import org.libxmq.imp.ixml.glr.Grammar;
+import org.libxmq.imp.ixml.glr.Utf8;
+
 public class TokensTest {
     private static byte[] utf8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 

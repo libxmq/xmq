@@ -28,8 +28,9 @@ import java.nio.charset.StandardCharsets;
 import org.libxmq.imp.ixml.IXMLAnalyzer;
 import org.libxmq.imp.ixml.IXMLGrammar;
 import org.libxmq.imp.ixml.earley.Earley;
-import org.libxmq.imp.ixml.earley.Grammar;
-import org.libxmq.imp.ixml.earley.Utf8;
+import org.libxmq.imp.ixml.glr.Grammar;
+import org.libxmq.imp.ixml.glr.IxmlFailure;
+import org.libxmq.imp.ixml.glr.Utf8;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 
@@ -131,7 +132,7 @@ public final class IXML
         for (int i = start; i < stop; )
         {
             int d = Utf8.decode(buf, i, stop);
-            if (d < 0) throw error(Earley.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, i, stop), "input");
+            if (d < 0) throw error(IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, i, stop), "input");
             i += Utf8.length(d);
         }
         return parseLL(new String(buf, start, stop - start, StandardCharsets.UTF_8));
@@ -140,7 +141,7 @@ public final class IXML
     private XmlDocument parseLL(String input) throws ParseException
     {
         XmlDocument d = ll.parseInputOrFailure(input, false);
-        if (!IXMLAnalyzer.isFailure(d)) return d;
+        if (!IxmlFailure.isFailure(d)) return d;
         XmlElement info = d.rootElement().element("info");
         throw error(info != null ? info.textContent() : "syntax error", "input");
     }

@@ -9,6 +9,8 @@ import java.util.List;
 
 import org.libxmq.imp.XMQPrinter;
 import org.libxmq.imp.ixml.IXMLGrammar;
+import org.libxmq.imp.ixml.glr.Grammar;
+import org.libxmq.imp.ixml.glr.IxmlFailure.Expected;
 import org.libxmq.imp.xml.XmlDocument;
 
 /**
@@ -40,10 +42,7 @@ public final class Earley
      * @param steps the nodes in the order they were added to the tree, see TreeBuilder.steps
      * @param expected on a syntax error, what the parser could read at the position */
     public record Result(XmlDocument doc, String error, int position, Grammar grammar, Chart chart, Tree tree,
-                         List<TreeBuilder.Step> steps, List<EarleyParser.Expected> expected) { }
-
-    /** The start of the error message of an input that is not valid UTF-8, see Chart.InvalidUtf8. */
-    public static final String INVALID_UTF8 = "invalid UTF-8";
+                         List<TreeBuilder.Step> steps, List<Expected> expected) { }
 
     private Earley() { }
 
@@ -76,7 +75,7 @@ public final class Earley
      * @param position the code point position where the other parser failed
      * @return what could come next, or an empty list if the Earley parser does not
      *         reject the input at the same position (eg a not, which it does not check yet) */
-    public static List<EarleyParser.Expected> expectedAt(String grammar_source, byte[] input, int position)
+    public static List<Expected> expectedAt(String grammar_source, byte[] input, int position)
     {
         EarleyParser parser = new EarleyParser(grammar(grammar_source));
         Chart chart;
@@ -108,7 +107,7 @@ public final class Earley
      * @param buf the input as UTF-8
      * @param start the first byte of the input
      * @param stop the end of the input, exclusive
-     * @return the result, an input that is not valid UTF-8 gives an error starting with INVALID_UTF8
+     * @return the result, an input that is not valid UTF-8 gives an error starting with IxmlFailure.INVALID_UTF8
      */
     public static Result parse(Grammar grammar, byte[] buf, int start, int stop)
     {

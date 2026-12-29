@@ -2,9 +2,10 @@
 package org.libxmq.imp.ixml.earley;
 
 import org.libxmq.imp.ixml.IXMLGrammar;
-import org.libxmq.imp.ixml.earley.Grammar.Call;
-import org.libxmq.imp.ixml.earley.Grammar.Chars;
-import org.libxmq.imp.ixml.earley.Grammar.Insertion;
+import org.libxmq.imp.ixml.glr.Grammar.Call;
+import org.libxmq.imp.ixml.glr.Grammar.Chars;
+import org.libxmq.imp.ixml.glr.Grammar.Insertion;
+import org.libxmq.imp.ixml.glr.Grammar;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;

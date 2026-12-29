@@ -1,5 +1,5 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
-package org.libxmq.imp.ixml.earley;
+package org.libxmq.imp.ixml.glr;
 
 import java.util.Arrays;
 import java.util.BitSet;
@@ -57,7 +57,7 @@ public final class Tokens
     /** The token of the code point, a new token if it has none.
      * @param codepoint the code point, 0 to 0x10ffff
      * @return the token */
-    int tokenOrAdd(int codepoint)
+    public int tokenOrAdd(int codepoint)
     {
         int[] page = pages[codepoint >> PAGE_BITS];
         if (page == null) page = pages[codepoint >> PAGE_BITS] = new int[PAGE_SIZE];
@@ -72,7 +72,7 @@ public final class Tokens
     /** Mark the token as seen in an input.
      * @param token the token
      * @return true if it was not seen before: its code point is new to the charsets */
-    boolean markUsed(int token)
+    public boolean markUsed(int token)
     {
         if (used.get(token)) return false;
         used.set(token);

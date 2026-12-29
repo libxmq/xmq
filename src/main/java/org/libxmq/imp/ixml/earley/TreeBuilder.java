@@ -11,11 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.libxmq.imp.ixml.earley.Grammar.Call;
-import org.libxmq.imp.ixml.earley.Grammar.Chars;
-import org.libxmq.imp.ixml.earley.Grammar.Production;
-import org.libxmq.imp.ixml.earley.Grammar.Rule;
-import org.libxmq.imp.ixml.earley.Grammar.Symbol;
+import org.libxmq.imp.ixml.glr.Grammar.Call;
+import org.libxmq.imp.ixml.glr.Grammar.Chars;
+import org.libxmq.imp.ixml.glr.Grammar.Production;
+import org.libxmq.imp.ixml.glr.Grammar.Rule;
+import org.libxmq.imp.ixml.glr.Grammar.Symbol;
+import org.libxmq.imp.ixml.glr.Grammar;
 
 /**
  * Compose the parse tree from a chart that accepted the input.

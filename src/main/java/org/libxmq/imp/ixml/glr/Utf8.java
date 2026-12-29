@@ -1,5 +1,5 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
-package org.libxmq.imp.ixml.earley;
+package org.libxmq.imp.ixml.glr;
 
 /**
  * Decode UTF-8 directly from a byte buffer, one code point at a time. The ixml input

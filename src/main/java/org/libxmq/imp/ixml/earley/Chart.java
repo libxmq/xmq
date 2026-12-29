@@ -5,6 +5,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.libxmq.imp.ixml.glr.Grammar;
+import org.libxmq.imp.ixml.glr.Tokens;
+import org.libxmq.imp.ixml.glr.Utf8;
+
 /**
  * The result of the Earley recognizer: one Earley set for each input position, from 0
  * (before the first code point) to n (after the last).

@@ -18,6 +18,7 @@ import org.libxmq.imp.ixml.IXMLAnalyzer;
 import org.libxmq.imp.ixml.earley.Earley;
 import org.libxmq.imp.ixml.earley.EarleySettings;
 import org.libxmq.imp.ixml.earley.EarleyTrace;
+import org.libxmq.imp.ixml.glr.IxmlFailure;
 import org.libxmq.imp.xml.HtmlSave;
 import org.libxmq.imp.xml.XPath;
 import org.libxmq.imp.xml.XPathException;
@@ -127,9 +128,9 @@ final class Cli
     String loaded_format;    // The format of the loaded input, for the trimming hint of verify.
     String in;              // file name, "-" for stdin, or the content with -i
     String ixml_source;      // --ixml=grammar.ixml or a positional grammar
-    org.libxmq.imp.ixml.earley.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
+    org.libxmq.imp.ixml.glr.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
     // The Earley grammar of the recovery pass, shared by the lines.
-    org.libxmq.imp.ixml.earley.Grammar recovery_grammar;
+    org.libxmq.imp.ixml.glr.Grammar recovery_grammar;
     final List<Command> commands = new ArrayList<>();
     boolean yaml_input;      // The input was loaded as yaml.
     String loaded_content;   // The content of the current document.
@@ -1079,7 +1080,7 @@ final class Cli
             // Invalid UTF-8, like C nothing is parsed and no trace is written.
             ixml_failed = true;
             if (ixml_fail_silent) return new XmlDocument();
-            return IXMLAnalyzer.failureDocument(buf, start, stop, r.position(), r.error(), r.expected());
+            return IxmlFailure.document(buf, start, stop, r.position(), r.error(), r.expected());
         }
         XmlDocument trace = EarleyTrace.toXml(r.grammar(), r.chart(), r.steps());
         String text = ixml_trace_file.endsWith(".xml") ? XmlSave.docDump(trace, "utf-8", false, false) : XMQPrinter.toXmq(trace) + "\n";
@@ -1094,7 +1095,7 @@ final class Cli
         if (r.error() == null) return r.doc();
         ixml_failed = true;
         if (ixml_fail_silent) return new XmlDocument();
-        return IXMLAnalyzer.failureDocument(buf, start, stop, r.position(), r.error(), r.expected());
+        return IxmlFailure.document(buf, start, stop, r.position(), r.error(), r.expected());
     }
 
     /** The recovery pass, like ixml_read_grammar_and_parse in C: parse the rejected content with the
@@ -1143,7 +1144,7 @@ final class Cli
             // A rejected input is output as a failure document, ixml(ixml:state=failed){info=...},
             // like in the C version, and xmq exits with 1.
             XmlDocument d = ixml.parseInputOrFailure(content, ixml_fail_silent);
-            if (IXMLAnalyzer.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
+            if (IxmlFailure.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
             {
                 XmlDocument recovered = ixml_recover ? recover(content) : null;
                 if (recovered != null) return recovered;
@@ -1294,7 +1295,7 @@ final class Cli
         if (ixml != null)
         {
             XmlDocument d = ixml.parseInputOrFailure(text, false);
-            if (IXMLAnalyzer.isFailure(d))
+            if (IxmlFailure.isFailure(d))
             {
                 XmlNode info = null;
                 for (XmlNode c = nodeFirstChild(d.rootElement()); c != null; c = nodeNext(c))

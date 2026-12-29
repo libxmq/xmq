@@ -3,8 +3,8 @@ package org.libxmq.imp.ixml.earley;
 
 import java.util.List;
 
-import org.libxmq.imp.ixml.earley.Grammar.Production;
-import org.libxmq.imp.ixml.earley.Grammar.Symbol;
+import org.libxmq.imp.ixml.glr.Grammar.Production;
+import org.libxmq.imp.ixml.glr.Grammar.Symbol;
 
 /**
  * A node in the parse tree chosen by TreeBuilder.
