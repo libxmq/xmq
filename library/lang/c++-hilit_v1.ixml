@@ -23,7 +23,7 @@
     error      an unterminated comment or raw string (to the end), string or char
                (to the end of the line), an empty char '' or an unterminated <header>
 
-  Any text is accepted, without %error recovery, so that it can also color a source
+  Any text is accepted, so that it can also color a source
   while it is edited.
 
   Since it is the source before the preprocessor, the markup is a guess, eg a type

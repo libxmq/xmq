@@ -11,7 +11,7 @@
 // keyword primitive type function name macro annotation preproc directive tag key value
 // attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
 // name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-// (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+// (error) is span(class=error), and of an ambiguous place
 // (xmq:ambiguous) the first xmq:alternative is shown.
 //
 // A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with

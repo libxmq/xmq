@@ -11,12 +11,10 @@ xmq extends ixml with operators that are not in the ixml standard:
   the input is ambiguous, the alternative with the highest priority is chosen, before the costs.
 * `=*`, the controlled ambiguity: `name =* alts.` keeps all the parses of the rule in the
   output, for a later transform to choose from.
-* `%error`, the text that is skipped to recover from a syntax
-  error, see the last section.
 
 `library/core/ixmlnotcost.ixml` parses grammars that use them, it gives a `not` element
-for `!`, a `cost` attribute for `=<`, a `prio` attribute on the `alt` for a priority, an
-`ambiguity` attribute for `=*` and an `error` element for `%error`.
+for `!`, a `cost` attribute for `=<`, a `prio` attribute on the `alt` for a priority, and an
+`ambiguity` attribute for `=*`.
 
 ## The not operator `!name`
 
@@ -212,8 +210,6 @@ ambiguous.
 * It does not choose how a text is split, eg `s = ({[xmq prefer]} a | b)*. a = 'xx'. b = 'x'+.`
   is still ambiguous for `xx`, one `a` or two `b`. Use a cost or `!` for that.
 * A rule with `=*` can not have priorities, other rules in the same grammar can.
-* When a parse is recovered with `%error` the costs come before the priorities, so that as few
-  characters as possible are skipped.
 * An alternative that can derive itself without reading anything (a loop) makes the result
   ambiguous also when it is avoided, but the tree is the right one.
 
@@ -257,8 +253,8 @@ block(xmlns:xmq = https://libxmq.org/ns) {
 * Other rules can have costs (`=<`). All the alternatives of `=*` are kept whatever they
   cost, the costs decide only inside each alternative, also between its splits. Seen from
   outside, the `=*` rule costs as much as its cheapest alternative.
-* `=*` can not be used for an attribute (`@`), for a rule with a cost (`=<*`), or in a
-  grammar with `%error`. An ambiguous `=*` rule inside an attribute is a dynamic error.
+* `=*` can not be used for an attribute (`@`) or for a rule with a cost (`=<*`).
+  An ambiguous `=*` rule inside an attribute is a dynamic error.
 
 `library/lang/c.ixml` uses `=*` for the four places where C needs the typedef names.
 `library/lang/c.xslq` (XSLT 3.0) keeps the right reading, it follows the names and their scopes.
@@ -273,40 +269,3 @@ are needed. A single `=<` anywhere in the grammar loses this: all parses are bui
 pruned, which keeps the alternatives of `=*` (`prune_alternatives`). But each alternative builds what is below it, so n nested `=*` places can give
 2^n nodes. The LL(*) parser generators and the analyzer refuse `=*`, the Java Earley parser
 supports it. Java ignores `--ixml-all-parses`.
-
-## Error recovery with `%error`
-
-`%error` is a factor that is written like a nonterminal, with an optional mark and
-rename: `%error`, `-%error`, `@%error` or `%error>bad`. A rule name can not start with
-`%`, so it does not clash with a rule named `error`.
-
-```
-prog = stmt*.
-stmt = name, -"=", num, -";" | %error, -";".
-name = ["a"-"z"]+.
-num = ["0"-"9"]+.
-```
-
-* The normal parse ignores `%error`, it matches nothing. A correct input is parsed as
-  if the alternatives with `%error` were not there, and costs nothing extra.
-* Recovery is only tried when asked for, with `--ixml-recover` (eg
-  `xmq :parse --ixml=prog.ixml --ixml-recover prog.txt`), or the flag
-  `XMQ_FLAG_IXML_TRY_TO_RECOVER` of `xmqParseBufferWithIXML`. Without it a failed parse
-  gives the failure document, as if the grammar had no `%error`.
-* If the normal parse fails and the grammar uses `%error`, the input is parsed
-  again. Now `%error` matches one or more characters, each skipped character costs 2
-  and each `%error` 1 more (like `=<`). So the tree that skips the fewest characters is
-  chosen, and then the one with the fewest errors: adjacent errors are one error.
-  The input `a=1;b=x2;c=3;` gives `stmt { xmq:error = b=x2 }` for the middle statement.
-* The skipped text is the element `xmq:error` in the namespace `https://libxmq.org/ns`,
-  or with `@` the attribute `xmq:error`. A rename `%error>bad` gives a plain `bad`, and
-  `-%error` keeps only the text. The root element gets `ixml:state="recovered"`.
-* If the recovery parse also fails, the failure document of the normal parse is the
-  result.
-
-In C (`ixml.c`) `%error` is the nonterminal `|%error` with the hidden helper rules
-`|%errors` and `|%errorchar`, which are marked `recovery` and given to yaep only in the
-recovery pass (`ixml_read_grammar_and_parse` in `xmq.c`). yaep has no error recovery of
-its own (its yacc style recovery was removed, D117). In Java the grammar of the normal parse drops the alternatives
-that use `%error`, so the LL(*) parser can be used, and the recovery pass runs the Earley
-parser (`Cli.recover`).

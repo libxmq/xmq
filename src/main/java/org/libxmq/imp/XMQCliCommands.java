@@ -62,7 +62,6 @@ final class XMQCliCommands
         new Option("ixml-engine", null, null, "ENGINE", false, "Use an external ixml engine."),
         new Option("ixml-all-parses", null, null, null, false, "Print all parses of an ambiguous input."),
         new Option("ixml-fail-silent", null, null, null, false, "Do not print the failure document of a failed ixml parse."),
-        new Option("ixml-recover", null, null, null, false, "Recover from a failed ixml parse with the %error rules of the grammar."),
         new Option("traceixml", null, null, "FILE", false, "Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br."),
         new Option("complete", null, null, null, false, "Print the completions of an incomplete ixml input."),
     };
@@ -838,11 +837,6 @@ final class XMQCliCommands
         + "                      grammar can ask for this for a single rule, name =* alternatives.'''\n"
         + "        }\n"
         + "        option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')\n"
-        + "        option(name=ixml-recover help='Recover from a failed ixml parse with the %error rules of the grammar.') {\n"
-        + "            text = '''Recover from a failed ixml parse with the %error rules of the grammar: the input is parsed\n"
-        + "                      again where %error skips as few characters as possible, the skipped text becomes xmq:error.\n"
-        + "                      Without it %error matches nothing.'''\n"
-        + "        }\n"
         + "        option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.') {\n"
         + "            text = '''Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley\n"
         + "                      item and the nodes added to the tree, in the order the tree is built, with their costs and\n"

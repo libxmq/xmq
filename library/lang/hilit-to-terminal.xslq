@@ -8,7 +8,7 @@
 // The colors are the 16 standard ansi colors, so they follow the palette of the
 // terminal and work on both dark and light backgrounds. After a token the color of the
 // token around it is restored, eg the rest of a doc comment after a doctag. Text that
-// could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+// could not be parsed (error) is red and underlined,
 // with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
 // foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
 xsl:stylesheet(version   = 1.0

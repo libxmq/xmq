@@ -278,7 +278,7 @@ do
     # The sources, not any built binary.
     find "$d" -maxdepth 1 -type f ! -perm -u+x -exec cp {} "$out" \;
     mv "$out/Makefile" "$out/Makefile.txt"
-    $XMQ --ixml-recover library/lang/c-hilit.ixml "$d$name.c" \
+    $XMQ library/lang/c-hilit.ixml "$d$name.c" \
          :transform library/lang/hilit-to-web.xslq page=yes title="$name.c" \
          :to-html > "$out/$name.c.html"
 done

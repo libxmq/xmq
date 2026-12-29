@@ -10,8 +10,7 @@
 # classes, and what is needed for them, are described in tests/compare_ixml_glr.py.
 # The script fails on DIFF, REJECT, REFUSED and TIMEOUT.
 #
-# Not run: the tests with --ixml-recover, since xmqj will not recover with %error, and
-# tests/ixml_grammar_*.test and a few grammars in tests/ixml/correct, which have no input.
+# Not run: tests/ixml_grammar_*.test and a few grammars in tests/ixml/correct, which have no input.
 #
 # Usage: tests/test_ixml_glr.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 #   ENGINE=glr      the engine of xmqj (XMQJ_IXML): glr (default), or old for the one it replaces.
@@ -52,7 +51,6 @@ for t in tests/ixml_parse_*.test tests/ixml_not_*.test tests/ixml_cost_*.test te
 do
     n=$(basename "$t" .test)
     args=$(sed -n 's/^ARGS=//p' "$t" | tr -d '\n')
-    case "$args" in *--ixml-recover*) continue ;; esac
     sed -n '/^START$/,/^INPUT$/p' "$t" | tail -n +2 | sed '$d' > "$OUT/$n.ixml"
     sed -n '/^INPUT$/,/^OUTPUT$/p' "$t" | tail -n +2 | sed '$d' > "$OUT/$n.inp"
     # As in test_ixml_parse.sh and test_ixml_not.sh: the first drops all newlines of the input,

@@ -108,8 +108,7 @@ After all terminals are read, `set_terminal_classes` (`yaep.c`) asks
 - `grammar->max_terminal_classes`: the most classes of one terminal.
 
 A rule refers to a charset like any terminal, with its tmark in `rule->marks`. A
-mark on a class is a terminal mark: `-` deletes the character. (The `%error` rules
-refer to `~[]` with no mark for that reason.) A scanned class becomes a terminal node
+mark on a class is a terminal mark: `-` deletes the character. A scanned class becomes a terminal node
 with the code of the input character (`yaep_tree.c`), the not operators `|![..]` and
 `|!N` test membership with `match` (`match_not_rule`), and the expected lists report a
 class as `YAEP_EXPECTED_CLASS`, printed as the charset.
@@ -365,8 +364,7 @@ why yaep must build the whole forest before it can choose. The alternatives disc
   The tree builder picks the lowest level in the candidate loop, in one pass, so it is as
   fast as one parse. It says the intent where the decision is made (c.ixml's three costs
   move to `cast_expression`, `-block_item` and `unary_expression`), but it cannot count:
-  markdown.ixml uses sums for "as few paragraphs as possible", and %error recovery counts
-  skipped characters. A split within one alternative (the same rule with its children
+  markdown.ixml uses sums for "as few paragraphs as possible". A split within one alternative (the same rule with its children
   splitting the input differently) is not decided by levels.
 - **Packed ambiguity** (`=*` on a rule, implemented, see the controlled ambiguity in
   doc/IXML_NOT_AND_COST_OPERATORS.md; used by c.ixml from v2a). An ambiguity at a `=*`

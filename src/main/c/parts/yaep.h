@@ -117,9 +117,6 @@ struct YaepParseRun
     bool one_parse_p;
     // Build the tree with the minimal cost, or all of them when one_parse_p is not set.
     bool cost_p;
-    // Compare the costs before the priorities of the rules, otherwise the priorities come first.
-    // Used by the recovery of ixml, where the fewest skipped characters is the most important.
-    bool cost_first_p;
     // Called once when the parse fails, with the number of the token where it failed.
     // It must be set.
     void (*syntax_error)(YaepParseRun *pr, int err_tok_num);

@@ -1,5 +1,5 @@
 // The library index, made by scripts/release_library.py, see xmq :help list-library.
-library(created = 2026-12-25T15:30:17Z)
+library(created = 2026-12-29T19:31:45Z)
 {
     file(path        = conf/crontab.ixml
          size        = 728
@@ -178,37 +178,34 @@ library(created = 2026-12-25T15:30:17Z)
          sha256      = 31e7c9fd5fad0585fcf2d4ac50fe7830c252ab0a9fb2a64ac95c118e5a5046da
          mtime       = 2026-11-22T15:18:11Z)
     file(path        = core/ixml2html.ixml
-         size        = 4630
-         sha256      = 9dd6cdc812546f49507a644749031dfb70242e1a89f81c1f4ee9b9bd91206ac2
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4590
+         sha256      = 60073277e52c7f1bb2a7745807f23896f2f0aec10bb0e743149a4025bd4b2e79
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
-                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
+                        =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1.ixml
-         size        = 4630
-         sha256      = 9dd6cdc812546f49507a644749031dfb70242e1a89f81c1f4ee9b9bd91206ac2
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4590
+         sha256      = 60073277e52c7f1bb2a7745807f23896f2f0aec10bb0e743149a4025bd4b2e79
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
-                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
+                        =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor.
                         The characters < and & are escaped.')
     file(path        = core/ixml2html_v1a.ixml
-         size        = 4630
-         sha256      = 9dd6cdc812546f49507a644749031dfb70242e1a89f81c1f4ee9b9bd91206ac2
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4590
+         sha256      = 60073277e52c7f1bb2a7745807f23896f2f0aec10bb0e743149a4025bd4b2e79
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render an ixml grammar as html, from the ixml specification.'
          description = 'Render an ixml grammar as html, from the ixml specification.
                         Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-                        =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
-                        -%error or %error>bad) for the text skipped by xmq --ixml-recover.
+                        =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor.
                         The characters < and & are escaped.')
     file(path        = core/ixml_v1.ixml
          size        = 2345
@@ -225,43 +222,46 @@ library(created = 2026-12-25T15:30:17Z)
          summary     = 'The ixml grammar for ixml, from the ixml specification.'
          description = 'The ixml grammar for ixml, from the ixml specification.')
     file(path        = core/ixmlnotcost.ixml
-         size        = 3246
-         sha256      = d574b75fd94661e6d5d2785c98e6d1d0c96c574683ed1dcbeea4af0d88c45beb
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 3451
+         sha256      = aad66c3c83ecfe61630ae64b83948a8e7ef09c06e388c7f04ed22f997b3a9156
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-                        the controlled ambiguity =*,
-                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
+                        the controlled ambiguity =*, the priorities {{[xmq prefer]}}, {{[xmq avoid]}} and
+                        {{[xmq prio 3]}} first in an alternative,
+                        and renaming name>alias. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq :ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1.ixml
-         size        = 3246
-         sha256      = d574b75fd94661e6d5d2785c98e6d1d0c96c574683ed1dcbeea4af0d88c45beb
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 3451
+         sha256      = aad66c3c83ecfe61630ae64b83948a8e7ef09c06e388c7f04ed22f997b3a9156
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-                        the controlled ambiguity =*,
-                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
+                        the controlled ambiguity =*, the priorities {{[xmq prefer]}}, {{[xmq avoid]}} and
+                        {{[xmq prio 3]}} first in an alternative,
+                        and renaming name>alias. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq :ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
                         Based on the ixml grammar for ixml from the ixml specification.')
     file(path        = core/ixmlnotcost_v1a.ixml
-         size        = 3246
-         sha256      = d574b75fd94661e6d5d2785c98e6d1d0c96c574683ed1dcbeea4af0d88c45beb
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 3451
+         sha256      = aad66c3c83ecfe61630ae64b83948a8e7ef09c06e388c7f04ed22f997b3a9156
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'The ixml grammar for ixml with the xmq extensions.'
          description = 'The ixml grammar for ixml with the xmq extensions.
                         The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-                        the controlled ambiguity =*,
-                        renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
+                        the controlled ambiguity =*, the priorities {{[xmq prefer]}}, {{[xmq avoid]}} and
+                        {{[xmq prio 3]}} first in an alternative,
+                        and renaming name>alias. Comments are kept as comment elements, so that they can
                         be deleted, eg to compare two versions of a grammar ignoring changes in the
                         comments:
                           xmq :ixml:core/ixmlnotcost grammar.ixml :delete //comment :to-xmq
@@ -449,6 +449,93 @@ library(created = 2026-12-25T15:30:17Z)
          summary     = 'Create a table/tr/td from a csv file (comma separated values).'
          description = 'Create a table/tr/td from a csv file (comma separated values).
                         by Fredrik Öhrström spdx: CC0-1.0')
+    file(path        = data/json.ixml
+         size        = 1067
+         sha256      = 9021f8ce915a1ea24c719402f376e346c1c408891401071d88916f3f4270584c
+         mtime       = 2026-12-28T00:09:00Z
+         version     = 1a
+         summary     = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.'
+         description = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.
+                        With json.xslq, that ixml:data/json uses too, it gives the same document as xmq gives for json:
+                            xmq :ixml:data/json input.json
+                        The simple escapes in strings are decoded here, \u00e5 becomes the element u with
+                        the hex digits (also \b and \f, that are not allowed in xml), decoded by json.xslq.
+                        by Fredrik Öhrström spdx: MIT')
+    file(path        = data/json.xslq
+         size        = 17894
+         sha256      = 7ce5c5eea716926eb75d7b61fea86821f82ac086f23126b601550f875caa35de
+         mtime       = 2026-12-28T10:09:24Z
+         version     = 1a
+         summary     = 'Build the document that xmq gives for json from the parse tree of json.ixml.'
+         description = 'Build the document that xmq gives for json from the parse tree of json.ixml.
+                        by Fredrik Öhrström spdx: MIT
+
+                            xmq :ixml:data/json input.json
+
+                        See parse_json in src/main/c/parts/json.c. The empty texts, the characters written
+                        as \uXXXX, the attributes and the comments are markers that xmq replaces after the
+                        transform, see xmq_replace_transform_markers.
+
+                        A \uXXXX outside ascii in a comment, a doctype or a namespace uri becomes U+FFFD,
+                        since the markers for these only take text.')
+    file(path        = data/json_v1.ixml
+         size        = 1067
+         sha256      = 9021f8ce915a1ea24c719402f376e346c1c408891401071d88916f3f4270584c
+         mtime       = 2026-12-28T00:09:00Z
+         version     = 1a
+         summary     = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.'
+         description = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.
+                        With json.xslq, that ixml:data/json uses too, it gives the same document as xmq gives for json:
+                            xmq :ixml:data/json input.json
+                        The simple escapes in strings are decoded here, \u00e5 becomes the element u with
+                        the hex digits (also \b and \f, that are not allowed in xml), decoded by json.xslq.
+                        by Fredrik Öhrström spdx: MIT')
+    file(path        = data/json_v1.xslq
+         size        = 17894
+         sha256      = 7ce5c5eea716926eb75d7b61fea86821f82ac086f23126b601550f875caa35de
+         mtime       = 2026-12-28T10:09:24Z
+         version     = 1a
+         summary     = 'Build the document that xmq gives for json from the parse tree of json.ixml.'
+         description = 'Build the document that xmq gives for json from the parse tree of json.ixml.
+                        by Fredrik Öhrström spdx: MIT
+
+                            xmq :ixml:data/json input.json
+
+                        See parse_json in src/main/c/parts/json.c. The empty texts, the characters written
+                        as \uXXXX, the attributes and the comments are markers that xmq replaces after the
+                        transform, see xmq_replace_transform_markers.
+
+                        A \uXXXX outside ascii in a comment, a doctype or a namespace uri becomes U+FFFD,
+                        since the markers for these only take text.')
+    file(path        = data/json_v1a.ixml
+         size        = 1067
+         sha256      = 9021f8ce915a1ea24c719402f376e346c1c408891401071d88916f3f4270584c
+         mtime       = 2026-12-28T00:09:00Z
+         version     = 1a
+         summary     = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.'
+         description = 'A json grammar (RFC 8259) that needs no runtime decisions in a generated parser.
+                        With json.xslq, that ixml:data/json uses too, it gives the same document as xmq gives for json:
+                            xmq :ixml:data/json input.json
+                        The simple escapes in strings are decoded here, \u00e5 becomes the element u with
+                        the hex digits (also \b and \f, that are not allowed in xml), decoded by json.xslq.
+                        by Fredrik Öhrström spdx: MIT')
+    file(path        = data/json_v1a.xslq
+         size        = 17894
+         sha256      = 7ce5c5eea716926eb75d7b61fea86821f82ac086f23126b601550f875caa35de
+         mtime       = 2026-12-28T10:09:24Z
+         version     = 1a
+         summary     = 'Build the document that xmq gives for json from the parse tree of json.ixml.'
+         description = 'Build the document that xmq gives for json from the parse tree of json.ixml.
+                        by Fredrik Öhrström spdx: MIT
+
+                            xmq :ixml:data/json input.json
+
+                        See parse_json in src/main/c/parts/json.c. The empty texts, the characters written
+                        as \uXXXX, the attributes and the comments are markers that xmq replaces after the
+                        transform, see xmq_replace_transform_markers.
+
+                        A \uXXXX outside ascii in a comment, a doctype or a namespace uri becomes U+FFFD,
+                        since the markers for these only take text.')
     file(path        = data/scsv.ixml
          size        = 297
          sha256      = 98fe3241b6b041cdcc7509a371d4c02f79d93cc96b93268e14179dee5f0a127e
@@ -516,9 +603,9 @@ library(created = 2026-12-25T15:30:17Z)
          summary     = 'Create a table/tr/td from a file with lines containing tab separated values.'
          description = 'Create a table/tr/td from a file with lines containing tab separated values.')
     file(path        = lang/bash-hilit.ixml
-         size        = 8826
-         sha256      = 1c0de7562a9ef89b0a3bd2c2d876cf650747a51497117eaef1a18b011ffd7d5c
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8801
+         sha256      = 8801dc29bc53baeae83ab2d0e2b730c54a1c5f897e1fa6ec0c495502e548679b
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.'
          description = '''Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
@@ -545,7 +632,7 @@ library(created = 2026-12-25T15:30:17Z)
                                        command substitution
                             error      an unterminated quote or ${...}, or a \ at the end
 
-                          Any text is accepted, without %error recovery, so that it can also color a script while it
+                          Any text is accepted, so that it can also color a script while it
                           is edited. It is a highlighter, not a shell parser: the body of a here document is colored
                           as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
                           pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that
@@ -555,9 +642,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-web :to-html > build.html
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/bash-hilit_v1.ixml
-         size        = 8826
-         sha256      = 1c0de7562a9ef89b0a3bd2c2d876cf650747a51497117eaef1a18b011ffd7d5c
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8801
+         sha256      = 8801dc29bc53baeae83ab2d0e2b730c54a1c5f897e1fa6ec0c495502e548679b
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.'
          description = '''Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
@@ -584,7 +671,7 @@ library(created = 2026-12-25T15:30:17Z)
                                        command substitution
                             error      an unterminated quote or ${...}, or a \ at the end
 
-                          Any text is accepted, without %error recovery, so that it can also color a script while it
+                          Any text is accepted, so that it can also color a script while it
                           is edited. It is a highlighter, not a shell parser: the body of a here document is colored
                           as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
                           pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that
@@ -594,9 +681,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-web :to-html > build.html
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/bash-hilit_v1a.ixml
-         size        = 8826
-         sha256      = 1c0de7562a9ef89b0a3bd2c2d876cf650747a51497117eaef1a18b011ffd7d5c
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 8801
+         sha256      = 8801dc29bc53baeae83ab2d0e2b730c54a1c5f897e1fa6ec0c495502e548679b
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.'
          description = '''Find the syntax elements of shell code (sh, bash, dash, zsh...), for syntax highlighting.
@@ -623,7 +710,7 @@ library(created = 2026-12-25T15:30:17Z)
                                        command substitution
                             error      an unterminated quote or ${...}, or a \ at the end
 
-                          Any text is accepted, without %error recovery, so that it can also color a script while it
+                          Any text is accepted, so that it can also color a script while it
                           is edited. It is a highlighter, not a shell parser: the body of a here document is colored
                           as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
                           pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that
@@ -633,9 +720,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-web :to-html > build.html
                             xmq :ixml:lang/bash-hilit build.sh :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit.ixml
-         size        = 10560
-         sha256      = fc764ab9bad532fb65159b011a5c2c46b8bb187ac0a073fb4bf6fd5c9b1d0881
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 10535
+         sha256      = 68c9c2a01e775be6bf6c8d7af487a7ce8ff32bd29fb3a8b529e18f84b8a7b3b1
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -663,7 +750,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment or raw string (to the end), string or char
                                        (to the end of the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -675,9 +762,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit_v1.ixml
-         size        = 10560
-         sha256      = fc764ab9bad532fb65159b011a5c2c46b8bb187ac0a073fb4bf6fd5c9b1d0881
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 10535
+         sha256      = 68c9c2a01e775be6bf6c8d7af487a7ce8ff32bd29fb3a8b529e18f84b8a7b3b1
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -705,7 +792,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment or raw string (to the end), string or char
                                        (to the end of the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -717,9 +804,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/c++-hilit foo.cc :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c++-hilit_v1a.ixml
-         size        = 10560
-         sha256      = fc764ab9bad532fb65159b011a5c2c46b8bb187ac0a073fb4bf6fd5c9b1d0881
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 10535
+         sha256      = 68c9c2a01e775be6bf6c8d7af487a7ce8ff32bd29fb3a8b529e18f84b8a7b3b1
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C++ source code, for syntax highlighting.'
          description = '''Find the syntax elements of C++ source code, for syntax highlighting.
@@ -747,7 +834,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment or raw string (to the end), string or char
                                        (to the end of the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -1059,9 +1146,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/c++ foo.ii           (uses this cleanup automatically)
                           xmq library/lang/c++.ixml foo.ii :transform library/lang/c++.xslq")
     file(path        = lang/c-hilit.ixml
-         size        = 7250
-         sha256      = 282cd1800ad012d611b6a6d99c2dec5fe0b7333367d953d2a0153f0c7561218a
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 7225
+         sha256      = ffea859135feb65964d8f6978211553f73b694d9c55f43e17cd7182c36523724
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1087,7 +1174,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment (to the end), string or char (to the end of
                                        the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -1097,9 +1184,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c-hilit_v1.ixml
-         size        = 7250
-         sha256      = 282cd1800ad012d611b6a6d99c2dec5fe0b7333367d953d2a0153f0c7561218a
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 7225
+         sha256      = ffea859135feb65964d8f6978211553f73b694d9c55f43e17cd7182c36523724
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1125,7 +1212,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment (to the end), string or char (to the end of
                                        the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -1135,9 +1222,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c-hilit_v1a.ixml
-         size        = 7250
-         sha256      = 282cd1800ad012d611b6a6d99c2dec5fe0b7333367d953d2a0153f0c7561218a
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 7225
+         sha256      = ffea859135feb65964d8f6978211553f73b694d9c55f43e17cd7182c36523724
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of C source code, for syntax highlighting.'
          description = '''Find the syntax elements of C source code, for syntax highlighting.
@@ -1163,7 +1250,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error      an unterminated comment (to the end), string or char (to the end of
                                        the line), an empty char '' or an unterminated <header>
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           Since it is the source before the preprocessor, the markup is a guess, eg a type
@@ -1173,9 +1260,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/c-hilit foo.c :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/c.ixml
-         size        = 21201
-         sha256      = f485af7e45a0962ad56018dfb0c65f41f01bdc0e24e41fb281c2e6ef80e8671e
-         mtime       = 2026-12-22T15:22:46Z
+         size        = 21159
+         sha256      = 2738df27b64f039aee7990ad3ea830bd48f6822d78b10fdaff6853b1acd1e959
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1248,7 +1335,7 @@ library(created = 2026-12-25T15:30:17Z)
                           - The dangling else binds to the closest if, using !kw_else.
 
                         The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
-                        reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory.')
+                        reading with costs (=<). It is slower and needs more memory.')
     file(path        = lang/c.xslq
          size        = 7354
          sha256      = ea40b8b0f6380ae240f80556ee27cf31e82bf758a97e4263b98ad07975a69863
@@ -1282,9 +1369,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/c foo.i           (uses this cleanup automatically)
                           xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/c_v1.ixml
-         size        = 21201
-         sha256      = f485af7e45a0962ad56018dfb0c65f41f01bdc0e24e41fb281c2e6ef80e8671e
-         mtime       = 2026-12-22T15:22:46Z
+         size        = 21159
+         sha256      = 2738df27b64f039aee7990ad3ea830bd48f6822d78b10fdaff6853b1acd1e959
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1357,7 +1444,7 @@ library(created = 2026-12-25T15:30:17Z)
                           - The dangling else binds to the closest if, using !kw_else.
 
                         The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
-                        reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory.')
+                        reading with costs (=<). It is slower and needs more memory.')
     file(path        = lang/c_v1.xslq
          size        = 7354
          sha256      = ea40b8b0f6380ae240f80556ee27cf31e82bf758a97e4263b98ad07975a69863
@@ -1391,9 +1478,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/c foo.i           (uses this cleanup automatically)
                           xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/c_v1a.ixml
-         size        = 21201
-         sha256      = f485af7e45a0962ad56018dfb0c65f41f01bdc0e24e41fb281c2e6ef80e8671e
-         mtime       = 2026-12-22T15:22:46Z
+         size        = 21159
+         sha256      = 2738df27b64f039aee7990ad3ea830bd48f6822d78b10fdaff6853b1acd1e959
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'A C grammar written in IXML.'
          description = 'A C grammar written in IXML.
@@ -1466,7 +1553,7 @@ library(created = 2026-12-25T15:30:17Z)
                           - The dangling else binds to the closest if, using !kw_else.
 
                         The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
-                        reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory.')
+                        reading with costs (=<). It is slower and needs more memory.')
     file(path        = lang/c_v1a.xslq
          size        = 7354
          sha256      = ea40b8b0f6380ae240f80556ee27cf31e82bf758a97e4263b98ad07975a69863
@@ -1500,9 +1587,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/c foo.i           (uses this cleanup automatically)
                           xmq library/lang/c.ixml foo.i :transform library/lang/c.xslq')
     file(path        = lang/hilit-to-terminal.xslq
-         size        = 4027
-         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 3992
+         sha256      = 9fdf179418909c240921cfc0876645aada13bdc824b9c3e599b768b1ad2df322
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1515,13 +1602,13 @@ library(created = 2026-12-25T15:30:17Z)
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. After a token the color of the
                         token around it is restored, eg the rest of a doc comment after a doctag. Text that
-                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        could not be parsed (error) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1.xslq
-         size        = 4027
-         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 3992
+         sha256      = 9fdf179418909c240921cfc0876645aada13bdc824b9c3e599b768b1ad2df322
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1534,13 +1621,13 @@ library(created = 2026-12-25T15:30:17Z)
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. After a token the color of the
                         token around it is restored, eg the rest of a doc comment after a doctag. Text that
-                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        could not be parsed (error) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-terminal_v1a.xslq
-         size        = 4027
-         sha256      = 4a49ec915042f77d4bb29678857ee921c41cc700308acdfe9968c91e6afa460a
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 3992
+         sha256      = 9fdf179418909c240921cfc0876645aada13bdc824b9c3e599b768b1ad2df322
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), with ansi colors in the terminal.
@@ -1553,13 +1640,13 @@ library(created = 2026-12-25T15:30:17Z)
                         The colors are the 16 standard ansi colors, so they follow the palette of the
                         terminal and work on both dark and light backgrounds. After a token the color of the
                         token around it is restored, eg the rest of a doc comment after a doctag. Text that
-                        could not be parsed (error, or xmq:error from %error recovery) is red and underlined,
+                        could not be parsed (error) is red and underlined,
                         with a wavy underline (4:3) where the terminal supports it, eg kitty, WezTerm, iTerm2,
                         foot and VTE. Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex.xslq
-         size        = 6950
-         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 6915
+         sha256      = dce286a29bf0e3ad6a7d0977095a7f082385aefaf93147a6f13b466031a92197
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1571,12 +1658,12 @@ library(created = 2026-12-25T15:30:17Z)
                         The tokens have the shared names of the highlighting grammars, see lang/hilit-to-web.
                         The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
                         \HLkeyword{return}, with the light colors of lang/hilit-to-web. Text that could not be
-                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        parsed (error) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1.xslq
-         size        = 6950
-         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 6915
+         sha256      = dce286a29bf0e3ad6a7d0977095a7f082385aefaf93147a6f13b466031a92197
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1588,12 +1675,12 @@ library(created = 2026-12-25T15:30:17Z)
                         The tokens have the shared names of the highlighting grammars, see lang/hilit-to-web.
                         The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
                         \HLkeyword{return}, with the light colors of lang/hilit-to-web. Text that could not be
-                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        parsed (error) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-tex_v1a.xslq
-         size        = 6950
-         sha256      = f03bf15640f6dd535d04411dfa1184e9e0e26b3e2558a807654ba6207f4967b3
-         mtime       = 2026-12-22T16:13:12Z
+         size        = 6915
+         sha256      = dce286a29bf0e3ad6a7d0977095a7f082385aefaf93147a6f13b466031a92197
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.'
          description = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as a LaTeX document.
@@ -1605,12 +1692,12 @@ library(created = 2026-12-25T15:30:17Z)
                         The tokens have the shared names of the highlighting grammars, see lang/hilit-to-web.
                         The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
                         \HLkeyword{return}, with the light colors of lang/hilit-to-web. Text that could not be
-                        parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+                        parsed (error) is red with a wavy underline (ulem).
                         Of an ambiguous place (xmq:ambiguous) the first alternative is shown.')
     file(path        = lang/hilit-to-web.xslq
-         size        = 8743
-         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
-         mtime       = 2026-12-22T20:22:32Z
+         size        = 8717
+         sha256      = 5548d002c7018f176272fb60f7dd5ae5fe2eeb5591c0b4f8712aaeaf5a968259
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1626,7 +1713,7 @@ library(created = 2026-12-25T15:30:17Z)
                           keyword primitive type function name macro annotation preproc directive tag key value
                           attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
                           name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (error) is span(class=error), and of an ambiguous place
                           (xmq:ambiguous) the first xmq:alternative is shown.
 
                           A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
@@ -1642,9 +1729,9 @@ library(created = 2026-12-25T15:30:17Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1.xslq
-         size        = 8743
-         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
-         mtime       = 2026-12-22T20:22:32Z
+         size        = 8717
+         sha256      = 5548d002c7018f176272fb60f7dd5ae5fe2eeb5591c0b4f8712aaeaf5a968259
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1660,7 +1747,7 @@ library(created = 2026-12-25T15:30:17Z)
                           keyword primitive type function name macro annotation preproc directive tag key value
                           attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
                           name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (error) is span(class=error), and of an ambiguous place
                           (xmq:ambiguous) the first xmq:alternative is shown.
 
                           A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
@@ -1676,9 +1763,9 @@ library(created = 2026-12-25T15:30:17Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/hilit-to-web_v1a.xslq
-         size        = 8743
-         sha256      = 012d00d3ee3ef33ebfaff0df182401a4731aff5966da5327b0e97e02da21915b
-         mtime       = 2026-12-22T20:22:32Z
+         size        = 8717
+         sha256      = 5548d002c7018f176272fb60f7dd5ae5fe2eeb5591c0b4f8712aaeaf5a968259
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.'
          description = '''Render source code, parsed with a highlighting grammar (lang/*-hilit), as html.
@@ -1694,7 +1781,7 @@ library(created = 2026-12-25T15:30:17Z)
                           keyword primitive type function name macro annotation preproc directive tag key value
                           attr attrvalue entity ns nsdecl nsxsl punct error. Every token becomes a span with its
                           name as class, eg <span class="keyword">return</span>. Text that could not be parsed
-                          (xmq:error, from %error recovery) is span(class=error), and of an ambiguous place
+                          (error) is span(class=error), and of an ambiguous place
                           (xmq:ambiguous) the first xmq:alternative is shown.
 
                           A parsed source, a root element with only tokens in it, becomes pre(class=hilit) with
@@ -1710,9 +1797,9 @@ library(created = 2026-12-25T15:30:17Z)
                             title     the title of the page, default Source
                             The html output adds a doctype, with page=no :select /pre or :select /* drops it.''')
     file(path        = lang/ixml-hilit.ixml
-         size        = 4557
-         sha256      = f9f99010931fa6b051ff5785dea7158e93d78c270f6509fd8afc08bb6d3a6f4b
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4661
+         sha256      = 4e060ef91eae825fb02975cec63b8e6fed7fb1feeb4cb77e53c3fa6c8bd4442d
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -1725,7 +1812,7 @@ library(created = 2026-12-25T15:30:17Z)
                             function   the name of a rule where it is defined, and its alias name>alias
                             name       a reference to a rule, and its alias
                             keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
-                                       the not operator !, %error, and ixml version
+                                       the not operator !, the priorities {{[xmq prefer]}}, and ixml version
                             string     a string "abc" or 'abc'
                             char       a character set [...] or ~[...], and an encoded character #a
                             constant   a unicode class inside a character set, eg L or Nd
@@ -1735,20 +1822,20 @@ library(created = 2026-12-25T15:30:17Z)
                             error      text that is not a rule, up to the next dot (or the end), eg a rule
                                        that is still being written, and a comment that is not closed
 
-                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          Any text is accepted, so that it can also color a grammar
                           while it is edited. A part that is not a rule costs more than a rule, the parts are
                           separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
-                          %error. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
+                          rule), costs =< and =<<, the controlled ambiguity =*, the priorities and the not operator
+                          !factor. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-web :to-html > g.html
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/ixml-hilit_v1.ixml
-         size        = 4557
-         sha256      = f9f99010931fa6b051ff5785dea7158e93d78c270f6509fd8afc08bb6d3a6f4b
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4661
+         sha256      = 4e060ef91eae825fb02975cec63b8e6fed7fb1feeb4cb77e53c3fa6c8bd4442d
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -1761,7 +1848,7 @@ library(created = 2026-12-25T15:30:17Z)
                             function   the name of a rule where it is defined, and its alias name>alias
                             name       a reference to a rule, and its alias
                             keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
-                                       the not operator !, %error, and ixml version
+                                       the not operator !, the priorities {{[xmq prefer]}}, and ixml version
                             string     a string "abc" or 'abc'
                             char       a character set [...] or ~[...], and an encoded character #a
                             constant   a unicode class inside a character set, eg L or Nd
@@ -1771,20 +1858,20 @@ library(created = 2026-12-25T15:30:17Z)
                             error      text that is not a rule, up to the next dot (or the end), eg a rule
                                        that is still being written, and a comment that is not closed
 
-                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          Any text is accepted, so that it can also color a grammar
                           while it is edited. A part that is not a rule costs more than a rule, the parts are
                           separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
-                          %error. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
+                          rule), costs =< and =<<, the controlled ambiguity =*, the priorities and the not operator
+                          !factor. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-web :to-html > g.html
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/ixml-hilit_v1a.ixml
-         size        = 4557
-         sha256      = f9f99010931fa6b051ff5785dea7158e93d78c270f6509fd8afc08bb6d3a6f4b
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4661
+         sha256      = 4e060ef91eae825fb02975cec63b8e6fed7fb1feeb4cb77e53c3fa6c8bd4442d
+         mtime       = 2026-12-29T19:30:48Z
          version     = 1a
          summary     = 'Find the syntax elements of an ixml grammar, for syntax highlighting.'
          description = '''Find the syntax elements of an ixml grammar, for syntax highlighting.
@@ -1797,7 +1884,7 @@ library(created = 2026-12-25T15:30:17Z)
                             function   the name of a rule where it is defined, and its alias name>alias
                             name       a reference to a rule, and its alias
                             keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
-                                       the not operator !, %error, and ixml version
+                                       the not operator !, the priorities {{[xmq prefer]}}, and ixml version
                             string     a string "abc" or 'abc'
                             char       a character set [...] or ~[...], and an encoded character #a
                             constant   a unicode class inside a character set, eg L or Nd
@@ -1807,20 +1894,20 @@ library(created = 2026-12-25T15:30:17Z)
                             error      text that is not a rule, up to the next dot (or the end), eg a rule
                                        that is still being written, and a comment that is not closed
 
-                          Any text is accepted, without %error recovery, so that it can also color a grammar
+                          Any text is accepted, so that it can also color a grammar
                           while it is edited. A part that is not a rule costs more than a rule, the parts are
                           separated by their dots.
 
                           It covers the ixml specification and the xmq extensions: renames name>alias (also of a
-                          rule), costs =< and =<<, the controlled ambiguity =*, the not operator !factor and
-                          %error. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
+                          rule), costs =< and =<<, the controlled ambiguity =*, the priorities and the not operator
+                          !factor. Render it with lang/hilit-to-web, lang/hilit-to-terminal or lang/hilit-to-tex:
 
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-web :to-html > g.html
                             xmq :ixml:lang/ixml-hilit g.ixml :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit.ixml
-         size        = 6086
-         sha256      = a9727c0b636dd19c63c569e949afa0602b9768b0eda2967f8507bf214c5c6963
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6061
+         sha256      = 2e2979c8e51f5d6df005e4e8cd7871229a89ea0e7631bc43e973e8875323482d
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1847,7 +1934,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or text block (to the end), string or
                                         char (to the end of the line), or an empty char ''
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
@@ -1856,9 +1943,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-web :to-html > Foo.html
                             xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit_v1.ixml
-         size        = 6086
-         sha256      = a9727c0b636dd19c63c569e949afa0602b9768b0eda2967f8507bf214c5c6963
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6061
+         sha256      = 2e2979c8e51f5d6df005e4e8cd7871229a89ea0e7631bc43e973e8875323482d
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1885,7 +1972,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or text block (to the end), string or
                                         char (to the end of the line), or an empty char ''
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
@@ -1894,9 +1981,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-web :to-html > Foo.html
                             xmq :ixml:lang/java-hilit Foo.java :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/java-hilit_v1a.ixml
-         size        = 6086
-         sha256      = a9727c0b636dd19c63c569e949afa0602b9768b0eda2967f8507bf214c5c6963
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6061
+         sha256      = 2e2979c8e51f5d6df005e4e8cd7871229a89ea0e7631bc43e973e8875323482d
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of Java source code, for syntax highlighting.'
          description = '''Find the syntax elements of Java source code, for syntax highlighting.
@@ -1923,7 +2010,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or text block (to the end), string or
                                         char (to the end of the line), or an empty char ''
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           The element names are the shared ones of the highlighting grammars, so
@@ -2454,9 +2541,9 @@ library(created = 2026-12-25T15:30:17Z)
                         references (& is text) and hard line breaks. The lines end with LF or CR LF, the last line
                         may lack it.')
     file(path        = lang/typescript-hilit.ixml
-         size        = 6842
-         sha256      = 2f62302f5e98161cb2c81e8266a8aa05e0f44ccaaacbed19bd7cb9ecacd28597
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6817
+         sha256      = 083f9208c0b4f79e404069791d5c2266c84b2e0b0a5cb89d11004f63ed5a5666
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -2484,7 +2571,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or template string (to the end), or
                                         string (to the end of the line)
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
@@ -2496,9 +2583,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/typescript-hilit_v1.ixml
-         size        = 6842
-         sha256      = 2f62302f5e98161cb2c81e8266a8aa05e0f44ccaaacbed19bd7cb9ecacd28597
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6817
+         sha256      = 083f9208c0b4f79e404069791d5c2266c84b2e0b0a5cb89d11004f63ed5a5666
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -2526,7 +2613,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or template string (to the end), or
                                         string (to the end of the line)
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
@@ -2538,9 +2625,9 @@ library(created = 2026-12-25T15:30:17Z)
                             xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-web :to-html > foo.html
                             xmq :ixml:lang/typescript-hilit foo.ts :xsl:lang/hilit-to-terminal :to-text''')
     file(path        = lang/typescript-hilit_v1a.ixml
-         size        = 6842
-         sha256      = 2f62302f5e98161cb2c81e8266a8aa05e0f44ccaaacbed19bd7cb9ecacd28597
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 6817
+         sha256      = 083f9208c0b4f79e404069791d5c2266c84b2e0b0a5cb89d11004f63ed5a5666
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of TypeScript source code, for syntax highlighting.'
          description = '''Find the syntax elements of TypeScript source code, for syntax highlighting.
@@ -2568,7 +2655,7 @@ library(created = 2026-12-25T15:30:17Z)
                             error       an unterminated comment, doc or template string (to the end), or
                                         string (to the end of the line)
 
-                          Any text is accepted, without %error recovery, so that it can also color a source
+                          Any text is accepted, so that it can also color a source
                           while it is edited.
 
                           A regular expression literal is not marked, its parts are text and names, since it
@@ -2958,9 +3045,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/typescript foo.ts           (uses this cleanup automatically)
                           xmq library/lang/typescript.ixml foo.ts :transform library/lang/typescript.xslq')
     file(path        = lang/xml-hilit.ixml
-         size        = 4426
-         sha256      = d13945780032e0da4ccd29ce368dbf52bf583dd816b47feb788648913f7561cc
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4401
+         sha256      = c909fb1c8a6298d811c9a1af4a92d32a520383626b2ac92ce529191586a588b4
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xml, for syntax highlighting.'
          description = 'Find the syntax elements of xml, for syntax highlighting.
@@ -2984,7 +3071,7 @@ library(created = 2026-12-25T15:30:17Z)
                           error      an unterminated comment, CDATA section or processing instruction (to
                                      the end), or a < or & that does not start a tag or an entity
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited.
 
                         The tags are not matched with each other, so a fragment or a document with an unclosed
@@ -2995,9 +3082,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-web :to-html > foo.html
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xml-hilit_v1.ixml
-         size        = 4426
-         sha256      = d13945780032e0da4ccd29ce368dbf52bf583dd816b47feb788648913f7561cc
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4401
+         sha256      = c909fb1c8a6298d811c9a1af4a92d32a520383626b2ac92ce529191586a588b4
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xml, for syntax highlighting.'
          description = 'Find the syntax elements of xml, for syntax highlighting.
@@ -3021,7 +3108,7 @@ library(created = 2026-12-25T15:30:17Z)
                           error      an unterminated comment, CDATA section or processing instruction (to
                                      the end), or a < or & that does not start a tag or an entity
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited.
 
                         The tags are not matched with each other, so a fragment or a document with an unclosed
@@ -3032,9 +3119,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-web :to-html > foo.html
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xml-hilit_v1a.ixml
-         size        = 4426
-         sha256      = d13945780032e0da4ccd29ce368dbf52bf583dd816b47feb788648913f7561cc
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 4401
+         sha256      = c909fb1c8a6298d811c9a1af4a92d32a520383626b2ac92ce529191586a588b4
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xml, for syntax highlighting.'
          description = 'Find the syntax elements of xml, for syntax highlighting.
@@ -3058,7 +3145,7 @@ library(created = 2026-12-25T15:30:17Z)
                           error      an unterminated comment, CDATA section or processing instruction (to
                                      the end), or a < or & that does not start a tag or an entity
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited.
 
                         The tags are not matched with each other, so a fragment or a document with an unclosed
@@ -3069,9 +3156,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-web :to-html > foo.html
                           xmq :ixml:lang/xml-hilit foo.xml :xsl:lang/hilit-to-terminal :to-text')
     file(path        = lang/xmq-hilit.ixml
-         size        = 14831
-         sha256      = 83118ba9ba44ea9143225341762f3a16103925ee49ba35f50ddda1b466c8af0e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 14806
+         sha256      = 8218acea47aa17b79c93115b163bd266f4d1464d49198b8b586e247fa18348c0
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
          description = "Find the syntax elements of xmq, for syntax highlighting.
@@ -3098,7 +3185,7 @@ library(created = 2026-12-25T15:30:17Z)
                                      digit or a tab, an unterminated quote or comment (to the end), an & that
                                      is not an entity, or a < that does not start an xml fragment
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited. A brace or parenthesis that is not closed at the end is fine, as
                         is an = without a value. Only one parse is possible, except after a < that does not
                         start an xml fragment, so a document without one is parsed without costs.
@@ -3111,9 +3198,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-web :to-html > foo.html
                           xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xmq-hilit_v1.ixml
-         size        = 14831
-         sha256      = 83118ba9ba44ea9143225341762f3a16103925ee49ba35f50ddda1b466c8af0e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 14806
+         sha256      = 8218acea47aa17b79c93115b163bd266f4d1464d49198b8b586e247fa18348c0
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
          description = "Find the syntax elements of xmq, for syntax highlighting.
@@ -3140,7 +3227,7 @@ library(created = 2026-12-25T15:30:17Z)
                                      digit or a tab, an unterminated quote or comment (to the end), an & that
                                      is not an entity, or a < that does not start an xml fragment
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited. A brace or parenthesis that is not closed at the end is fine, as
                         is an = without a value. Only one parse is possible, except after a < that does not
                         start an xml fragment, so a document without one is parsed without costs.
@@ -3153,9 +3240,9 @@ library(created = 2026-12-25T15:30:17Z)
                           xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-web :to-html > foo.html
                           xmq :ixml:lang/xmq-hilit foo.xmq :xsl:lang/hilit-to-terminal :to-text")
     file(path        = lang/xmq-hilit_v1a.ixml
-         size        = 14831
-         sha256      = 83118ba9ba44ea9143225341762f3a16103925ee49ba35f50ddda1b466c8af0e
-         mtime       = 2026-12-22T15:22:29Z
+         size        = 14806
+         sha256      = 8218acea47aa17b79c93115b163bd266f4d1464d49198b8b586e247fa18348c0
+         mtime       = 2026-12-29T19:30:25Z
          version     = 1a
          summary     = 'Find the syntax elements of xmq, for syntax highlighting.'
          description = "Find the syntax elements of xmq, for syntax highlighting.
@@ -3182,7 +3269,7 @@ library(created = 2026-12-25T15:30:17Z)
                                      digit or a tab, an unterminated quote or comment (to the end), an & that
                                      is not an entity, or a < that does not start an xml fragment
 
-                        Any text is accepted, without %error recovery, so that it can also color a document
+                        Any text is accepted, so that it can also color a document
                         while it is edited. A brace or parenthesis that is not closed at the end is fine, as
                         is an = without a value. Only one parse is possible, except after a < that does not
                         start an xml fragment, so a document without one is parsed without costs.

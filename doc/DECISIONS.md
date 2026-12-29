@@ -832,3 +832,8 @@ last one: an attribute name (with its prefix) given twice, a second doctype and 
 
 `{[xmq prefer]}` (1), `{[xmq avoid]}` (-1) and `{[xmq prio N]}` build on CoffeePot's `{[nineml priority N]}`, not new syntax
 like `%prefer`. The highest wins among the alternatives over the same text, then the cost decides. Misplaced is an error.
+
+## D163 2026-12-29 No %error recovery in ixml grammars
+
+Replaces D97 and D106: `%error`, `--ixml-recover` and `XMQ_FLAG_IXML_TRY_TO_RECOVER` are removed from xmq and xmqj. A failed
+parse gives the failure document. A grammar that shall accept broken text has a fallback of its own, with a priority or a cost.

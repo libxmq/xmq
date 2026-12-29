@@ -315,8 +315,6 @@ struct IXMLRule
     int cost;  // 0, 1, 2 or more. I higher cost is avoided when ambiguity arises.
     int prio;  // The priority of this alternative, {[xmq prio 3]}, 0 if it has none. The highest wins, before the costs.
     bool expected_ambiguity; // The rule is written with =*, all its parses over the same input are kept.
-    // A rule of the %error extension, given to yaep only in the recovery pass.
-    bool recovery;
     Vector *rhs_terms;
 };
 typedef struct IXMLRule IXMLRule;
@@ -425,8 +423,6 @@ struct XMQParseState
     bool ixml_prios_enabled; // An alternative has a priority, eg {[xmq prefer]}.
     bool ixml_alt_start; // Reading the whitespace before an alternative, the only place for a priority.
     bool ixml_prio_seen; // The alternative has got its priority.
-    // The grammar uses the %error extension, the rules for it have been added.
-    bool ixml_has_error_rules;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
     // The most recently parsed mark.
     char ixml_mark;

@@ -100,11 +100,10 @@ static const XMQCliOptionDef xmq_cli_parse_options[] = {
     { "ixml-engine", NULL, NULL, "ENGINE", false, "Use an external ixml engine." },
     { "ixml-all-parses", NULL, NULL, NULL, false, "Print all parses of an ambiguous input." },
     { "ixml-fail-silent", NULL, NULL, NULL, false, "Do not print the failure document of a failed ixml parse." },
-    { "ixml-recover", NULL, NULL, NULL, false, "Recover from a failed ixml parse with the %error rules of the grammar." },
     { "traceixml", NULL, NULL, "FILE", false, "Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br." },
     { "complete", NULL, NULL, NULL, false, "Print the completions of an incomplete ixml input." },
 };
-#define XMQ_CLI_NUM_PARSE_OPTIONS 25
+#define XMQ_CLI_NUM_PARSE_OPTIONS 24
 
 static const XMQCliArgumentDef xmq_cli_args_help[] = {
     { "command", "command", true },
@@ -960,11 +959,6 @@ static const char *xmq_cli_registry =
     "                      grammar can ask for this for a single rule, name =* alternatives.'''\n"
     "        }\n"
     "        option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')\n"
-    "        option(name=ixml-recover help='Recover from a failed ixml parse with the %error rules of the grammar.') {\n"
-    "            text = '''Recover from a failed ixml parse with the %error rules of the grammar: the input is parsed\n"
-    "                      again where %error skips as few characters as possible, the skipped text becomes xmq:error.\n"
-    "                      Without it %error matches nothing.'''\n"
-    "        }\n"
     "        option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.') {\n"
     "            text = '''Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley\n"
     "                      item and the nodes added to the tree, in the order the tree is built, with their costs and\n"

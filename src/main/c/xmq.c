@@ -4794,13 +4794,6 @@ void xmqSetPrintAllParsesIXML(XMQParseState *state, bool all_parses)
     state->ixml_all_parses = all_parses;
 }
 
-void xmqSetTryToRecoverIXML(XMQParseState *state, bool try_recover)
-{
-    // Ignored, a grammar with %error always recovers.
-    (void)state;
-    (void)try_recover;
-}
-
 size_t calculate_buffer_size(const char *start, const char *stop, int indent, const char *pre_line, const char *post_line)
 {
     size_t pre_n = strlen(pre_line);
@@ -7833,55 +7826,10 @@ static void ixml_add_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, XM
     else xml_node_add_child(node, new_node);
 }
 
-/** The skipped text of a recovered parse, %error without a rename: the element (or with @
-    the attribute) error in the namespace IXML_ERROR_NS with the prefix xmq. */
-static void ixml_generate_error_node(XmlDom *doc, IXMLDomWorkStack *work, XMQNode *node, YaepTreeNode *n, int depth)
-{
-    YaepAbstractNode *an = &n->val.anode;
-    if (an->mark == '@')
-    {
-        if (!node || xml_node_kind(node) != XML_DOM_ELEMENT)
-        {
-            ixml_dynamic_error("D05", "the attribute xmq:error is not inside an element");
-            return;
-        }
-        if (xml_node_get_attr(node, "error", IXML_ERROR_NS))
-        {
-            ixml_dynamic_error("D02", "the attribute xmq:error occurs more than once on an element");
-            return;
-        }
-        MemBuffer *mb = new_membuffer();
-        collect_text(n, mb);
-        membuffer_append_null(mb);
-        // The namespace is declared once, on the root element.
-        xml_node_set_attr_xmqns(node, "error", mb->buffer_, NS_ANCESTOR("{xmq}" IXML_ERROR_NS), NULL);
-        free_membuffer_and_free_content(mb);
-        return;
-    }
-    if (ixml_element_depth_ >= XMQ_MAX_NESTING_DEPTH)
-    {
-        if (!ixml_dynamic_error_) ixml_dynamic_error_ = strdup(IXML_TOO_DEEP_MSG);
-        return;
-    }
-    ixml_element_depth_++;
-    XMQNode *new_node = xml_node_new_element(doc, "error", NULL);
-    ixml_add_node(doc, work, node, new_node);
-    // The namespace is declared once, on the root element.
-    xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
-
-    dom_work_push(work, NULL, NULL, NULL, 0, 0, true);
-    size_t from = work->size;
-    for (int i=0; an->children[i] != NULL; ++i)
-    {
-        dom_work_push(work, an->children[i], n, new_node, depth+1, i, false);
-    }
-    dom_work_reverse_from(work, from);
-}
-
 /** Set an attribute in the xmq namespace, eg xmq:hidden. */
 static void ixml_set_xmq_attr(XMQNode *node, const char *name, const char *value)
 {
-    xml_node_set_attr_xmqns(node, name, value, NS_ANCESTOR("{xmq}" IXML_ERROR_NS), NULL);
+    xml_node_set_attr_xmqns(node, name, value, NS_ANCESTOR("{xmq}" IXML_XMQ_NS), NULL);
 }
 
 /** Add the element of an ambiguity or of an alternative: the rule of an, or xmq:_ when an is NULL
@@ -7901,7 +7849,7 @@ static XMQNode *ixml_add_ambiguity_element(XmlDom *doc, IXMLDomWorkStack *work, 
     if (named) ixml_check_name(an->name);
     XMQNode *new_node = xml_node_new_element(doc, named ? an->name : "_", NULL);
     ixml_add_node(doc, work, node, new_node);
-    if (!named) xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_ERROR_NS));
+    if (!named) xml_node_apply_xmqns(new_node, NS_ANCESTOR("{xmq}" IXML_XMQ_NS));
     if (ambiguous) ixml_set_xmq_attr(new_node, "ambiguous", "");
     if (alternative) ixml_set_xmq_attr(new_node, "alternative", "");
     if (!named || an->mark == '-') ixml_set_xmq_attr(new_node, "hidden", "");
@@ -8026,10 +7974,6 @@ static void generate_dom_from_yaep_one(XmlDom* doc, IXMLDomWorkStack *work, XMQN
                     ixml_check_output_text(an->name+2);
                     ixml_add_text(doc, work, node, an->name+2, strlen(an->name+2));
                 }
-            }
-            else if (an->mark != '-' && !strcmp(an->name, IXML_ERROR_RULE_NAME))
-            {
-                ixml_generate_error_node(doc, work, node, n, depth);
             }
             else if (an->mark != '-')
             {
@@ -8328,16 +8272,14 @@ static bool ixml_reject_invalid_utf8(XMQDoc *doc, const char *start, const char 
     return true;
 }
 
-/** Give the ixml grammar to yaep, with the rules of %error in the recovery pass, and parse
-    the content. Returns false if yaep rejected the grammar, otherwise *rc is the result of yaepParse. */
+/** Give the ixml grammar to yaep and parse the content. Returns false if yaep rejected the grammar, otherwise *rc is the result of yaepParse. */
 static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQParseState *state,
-                                        const char *start, const char *stop, int flags,
-                                        bool recovery, int *rc)
+                                        const char *start, const char *stop, int flags, int *rc)
 {
     YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
     YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
 
-    int r = ixml_add_grammar_to_yaep(state, run, recovery);
+    int r = ixml_add_grammar_to_yaep(state, run);
 
     if (r != 0)
     {
@@ -8350,13 +8292,12 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
 
     run->one_parse_p = (flags & XMQ_FLAG_IXML_ALL_PARSES) == 0;
     run->cost_p = false;
-    run->cost_first_p = recovery;
 
-    if (state->ixml_costs_enabled || state->ixml_prios_enabled || recovery)
+    if (state->ixml_costs_enabled || state->ixml_prios_enabled)
     {
         verbose("xmq=", "ixml rule costs and priorities are used to resolve ambigiuity");
-        // A rule has a cost (=<), an alternative has a priority ({[xmq prefer]}), or %error
-        // costs 1 for each skipped character. Find all parses and pick the best.
+        // A rule has a cost (=<) or an alternative has a priority ({[xmq prefer]}). Find all
+        // parses and pick the best.
         run->one_parse_p = false;
         run->cost_p = true;
     }
@@ -8371,7 +8312,7 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
     // The document gets the completions, from the normal parse.
     free(doc->ixml_completions_);
     doc->ixml_completions_ = NULL;
-    run->at_end = (!recovery && (flags & XMQ_FLAG_IXML_COMPLETE)) ? complete_at_end : NULL;
+    run->at_end = (flags & XMQ_FLAG_IXML_COMPLETE) ? complete_at_end : NULL;
     run->at_end_data = doc;
 
     // Parse source content using the yaep grammar, previously generated from the ixml source.
@@ -8401,36 +8342,12 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     ixml_print_grammar(state);
 
-    // The normal parse, without the rules of %error.
     YaepParseRun *run = xmq_get_yaep_parse_run(ixml_grammar);
     YaepGrammar *grammar = xmq_get_yaep_grammar(ixml_grammar);
     int rc = 0;
-    if (!ixml_read_grammar_and_parse(doc, ixml_grammar, state, start, stop, flags, false, &rc)) return false;
+    if (!ixml_read_grammar_and_parse(doc, ixml_grammar, state, start, stop, flags, &rc)) return false;
     run->at_end = NULL;
     run->at_end_data = NULL;
-
-    bool recovered = false;
-    if (rc && run->failure && state->ixml_has_error_rules && (flags & XMQ_FLAG_IXML_TRY_TO_RECOVER))
-    {
-        // Parse again where %error matches the skipped text, each skipped character costs 1,
-        // so the cheapest tree skips the least. Keep the first failure document, its message
-        // is about the grammar as written, if the recovery fails too.
-        XMQDoc *first_failure = run->failure;
-        run->failure = NULL;
-        verbose("xmq=", "trying to recover with %%error");
-        bool read_ok = ixml_read_grammar_and_parse(doc, ixml_grammar, state, start, stop, flags, true, &rc);
-        if (read_ok && rc == 0)
-        {
-            xmqFreeDoc(first_failure);
-            recovered = true;
-        }
-        else
-        {
-            if (run->failure) xmqFreeDoc(run->failure);
-            run->failure = first_failure;
-            rc = 1;
-        }
-    }
 
     // The completions are kept also when the document is cleared below.
     char *completions = doc->ixml_completions_;
@@ -8503,10 +8420,8 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
 
     // A result gets ixml:state="ambiguous", "version-mismatch" or both separated by space,
     // as the ixml specification says. A failure document has ixml:state="failed".
-    // A recovered parse (%error) also gets "recovered".
     bool version_mismatch = ok && state->ixml_version_mismatch;
-    recovered = recovered && ok;
-    if (run->ambiguous_p || version_mismatch || recovered)
+    if (run->ambiguous_p || version_mismatch)
     {
         XMQNode *element = xml_dom_root_element(doc->dom_);
         if (element)
@@ -8520,7 +8435,6 @@ bool xmq_parse_buffer_with_ixml(XMQDoc *doc, const char *start, const char *stop
             value[0] = 0;
             if (run->ambiguous_p) strcat(value, " ambiguous");
             if (version_mismatch) strcat(value, " version-mismatch");
-            if (recovered) strcat(value, " recovered");
             xml_node_set_attr(element, "state", ns, value+1);
         }
     }

@@ -326,7 +326,6 @@ struct XMQCliCommand
     bool ixml_trace_terminal; // --traceixml=terminal shows the trace in the terminal, saved in trace_grammar.xmq.
     bool ixml_trace_browser; // --traceixml=br shows the trace in the browser, saved in trace_grammar.xmq and .html.
     bool ixml_all_parses; // Print all possible parses when parse is ambiguous.
-    bool ixml_recover; // --ixml-recover recovers from a failed parse with the %error rules of the grammar.
     const char *select_xpath; // :parse --select=XPATH parses the text of these elements.
     bool select_replace_content; // --replace-content, else the result replaces the whole element.
     bool select_unwrap; // --unwrap, the children of the generated root replace the content.
@@ -2434,11 +2433,6 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         command->ixml_fail_silent = true;
         return true;
     }
-    if (!strcmp(arg, "--ixml-recover"))
-    {
-        command->ixml_recover = true;
-        return true;
-    }
     if (!strncmp(arg, "--traceixml=", 12))
     {
         // A file ending in .xmq .xml or .json, terminal to show the trace in the terminal
@@ -3126,7 +3120,6 @@ static int ixml_parse_flags(XMQCliCommand *command)
     int flags = 0;
     if (command->ixml_all_parses) flags |= XMQ_FLAG_IXML_ALL_PARSES;
     if (command->ixml_fail_silent) flags |= XMQ_FLAG_IXML_FAIL_SILENT;
-    if (command->ixml_recover) flags |= XMQ_FLAG_IXML_TRY_TO_RECOVER;
     return flags;
 }
 
@@ -3137,7 +3130,6 @@ void load_using_internal_ixml_engine(XMQCliCommand *command, const char *from)
     int flags = 0;
     if (command->ixml_all_parses) flags |= XMQ_FLAG_IXML_ALL_PARSES;
     if (command->ixml_fail_silent) flags |= XMQ_FLAG_IXML_FAIL_SILENT;
-    if (command->ixml_recover) flags |= XMQ_FLAG_IXML_TRY_TO_RECOVER;
     if (command->ixml_trace_file) flags |= XMQ_FLAG_IXML_TRACE;
     if (command->ixml_complete) flags |= XMQ_FLAG_IXML_COMPLETE | XMQ_FLAG_IXML_FAIL_SILENT;
 
@@ -5701,7 +5693,7 @@ static const char *cli_check_select_result(XMQCliCommand *command, XMQNode *node
     if (command->select_unwrap)
     {
         if (num_elements != 1 || num != 1) return "--unwrap needs exactly one generated root element";
-        // The attributes of the parser, eg ixml:state=recovered, tell about the parse and are not content.
+        // The attributes of the parser, eg ixml:state=ambiguous, tell about the parse and are not content.
         for (XMQAttr *a = xml_first_attribute(root); a; a = xml_next_attribute(a))
         {
             XmlNs *ns = xml_node_ns(xml_attr_node(a));

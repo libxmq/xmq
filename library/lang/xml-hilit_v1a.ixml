@@ -19,7 +19,7 @@
     error      an unterminated comment, CDATA section or processing instruction (to
                the end), or a < or & that does not start a tag or an entity
 
-  Any text is accepted, without %error recovery, so that it can also color a document
+  Any text is accepted, so that it can also color a document
   while it is edited.
 
   The tags are not matched with each other, so a fragment or a document with an unclosed

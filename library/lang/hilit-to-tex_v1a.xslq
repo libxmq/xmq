@@ -7,7 +7,7 @@
 // The tokens have the shared names of the highlighting grammars, see lang/hilit-to-web.
 // The source is a Verbatim environment (fancyvrb) where every token is a macro, eg
 // \HLkeyword{return}, with the light colors of lang/hilit-to-web. Text that could not be
-// parsed (error, or xmq:error from %error recovery) is red with a wavy underline (ulem).
+// parsed (error) is red with a wavy underline (ulem).
 // Of an ambiguous place (xmq:ambiguous) the first alternative is shown.
 xsl:stylesheet(version   = 1.0
                xmlns:xsl = http://www.w3.org/1999/XSL/Transform

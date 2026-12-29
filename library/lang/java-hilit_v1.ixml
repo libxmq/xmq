@@ -22,7 +22,7 @@
     error       an unterminated comment, doc or text block (to the end), string or
                 char (to the end of the line), or an empty char ''
 
-  Any text is accepted, without %error recovery, so that it can also color a source
+  Any text is accepted, so that it can also color a source
   while it is edited.
 
   The element names are the shared ones of the highlighting grammars, so

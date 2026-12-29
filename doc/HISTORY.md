@@ -807,3 +807,8 @@ attribute, and text is buffered. 200000 nested hidden rules take 0.3 s instead o
 
 `{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio 3]}` first in an alternative choose the tree of an ambiguous parse, by the
 highest priority, before the costs. For other ixml processors they are comments. xmqj refuses such a grammar for now.
+
+## 2026-12-29 The ixml error recovery with %error is removed
+
+No library grammar used it, it was slow, and the new ixml engine of xmqj will not have it (D163). Now a grammar is given to
+yaep once and parsed once. `:parse --on-error=keep` and the failure document are as before.

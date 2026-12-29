@@ -22,7 +22,7 @@
                digit or a tab, an unterminated quote or comment (to the end), an & that
                is not an entity, or a < that does not start an xml fragment
 
-  Any text is accepted, without %error recovery, so that it can also color a document
+  Any text is accepted, so that it can also color a document
   while it is edited. A brace or parenthesis that is not closed at the end is fine, as
   is an = without a value. Only one parse is possible, except after a < that does not
   start an xml fragment, so a document without one is parsed without costs.

@@ -63,30 +63,6 @@ xmq:element(name = a:b) {...}  the element renamed to a:b'''
                          https://libxmq.org/xmq/markers is still accepted.'
                 }
             }
-            section(class = 'band alt')
-            {
-                div(class = wrap)
-                {
-                    h2 = 'ixml error recovery'
-                    p = 'An ixml grammar can use the extension %error. When the input does not parse
-                         and --ixml-recover is given, xmq parses it again where %error skips as few
-                         characters as possible. The
-                         skipped text becomes the element xmq:error, or the attribute xmq:error when
-                         written @%error, and the root gets ixml:state="recovered".'
-                    pre(class = cook) = '''prog = stmt*.
-stmt = name, -"=", num, -";" | %error, -";".
-name = ["a"-"z"]+.
-num = ["0"-"9"]+.
-
-a=1;b=x2;c=3;  gives
-
-prog(ixml:state = recovered) {
-    stmt { name = a num = 1 }
-    stmt { xmq:error = b=x2 }
-    stmt { name = c num = 3 }
-}'''
-                }
-            }
         }
     }
 }

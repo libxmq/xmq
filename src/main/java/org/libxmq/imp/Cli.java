@@ -111,8 +111,6 @@ final class Cli
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
-    // --ixml-recover: recover from a failed parse with the %error rules of the grammar.
-    boolean ixml_recover;
     String select_xpath;              // :parse --select=XPATH parses the text of these elements.
     boolean select_replace_content;   // --replace-content, else the result replaces the whole element.
     boolean select_unwrap;            // --unwrap, the children of the generated root replace the content.
@@ -131,8 +129,6 @@ final class Cli
     String in;              // file name, "-" for stdin, or the content with -i
     String ixml_source;      // --ixml=grammar.ixml or a positional grammar
     org.libxmq.imp.ixml.glr.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
-    // The Earley grammar of the recovery pass, shared by the lines.
-    org.libxmq.imp.ixml.glr.Grammar recovery_grammar;
     final List<Command> commands = new ArrayList<>();
     boolean yaml_input;      // The input was loaded as yaml.
     String loaded_content;   // The content of the current document.
@@ -426,7 +422,6 @@ final class Cli
              "ixml-all-parses" -> { }
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
-        case "ixml-recover" -> ixml_recover = true;
         case "select" -> select_xpath = value;
         case "replace" -> select_replace_content = false;
         case "replace-content" -> select_replace_content = true;
@@ -1121,44 +1116,6 @@ final class Cli
         return IxmlFailure.document(buf, start, stop, r.position(), r.error(), r.expected());
     }
 
-    /** The recovery pass, like ixml_read_grammar_and_parse in C: parse the rejected content with the
-     * Earley parser where %error matches the skipped text, each skipped character costs 1, so the
-     * cheapest tree skips the least. The result gets ixml:state="recovered".
-     * @return the recovered document, or null if the grammar has no %error or the content is
-     *         rejected also with it */
-    XmlDocument recover(String content) throws Exit
-    {
-        if (recovery_grammar == null)
-        {
-            recovery_grammar = org.libxmq.imp.ixml.earley.Earley.recoveryGrammar(ixml_source);
-            if (recovery_grammar == null) return null;
-        }
-        byte[] buf = content.getBytes(StandardCharsets.UTF_8);
-        Earley.Result[] result = new Earley.Result[1];
-        // Composing the tree recurses as deep as the tree, use a large stack.
-        Thread t = new Thread(null, () -> result[0] = Earley.parse(recovery_grammar, buf, 0, buf.length), "earley", 1L << 30);
-        t.start();
-        try
-        {
-            t.join();
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-            return null;
-        }
-        XmlDocument doc = result[0] == null ? null : result[0].doc();
-        if (doc == null || doc.rootElement() == null) return null;
-        XmlElement root = doc.rootElement();
-        org.libxmq.imp.xml.XmlNs ns = root.searchNs("ixml");
-        if (ns == null) ns = root.declareNs("ixml", org.libxmq.imp.ixml.earley.XmlWriter.IXML_NS);
-        org.libxmq.imp.xml.XmlAttr state = root.attributeByFullName("ixml:state");
-        if (state != null) root.removeAttribute(state);
-        String value = state != null ? state.value() + " recovered" : "recovered";
-        root.addAttribute(new org.libxmq.imp.xml.XmlAttr("state", value)).setNs(ns);
-        return doc;
-    }
-
     XmlDocument load(String content, String source, IxmlEngine ixml) throws Exit
     {
         if (content == null) return new XmlDocument();
@@ -1169,8 +1126,6 @@ final class Cli
             XmlDocument d = parseIxml(ixml, content, ixml_fail_silent);
             if (IxmlFailure.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
             {
-                XmlDocument recovered = ixml_recover ? recover(content) : null;
-                if (recovered != null) return recovered;
                 ixml_failed = true;
             }
             return d;
@@ -1244,7 +1199,7 @@ final class Cli
         if (p.select_unwrap)
         {
             if (num[1] != 1 || num[0] != 1) return "--unwrap needs exactly one generated root element";
-            // The attributes of the parser, eg ixml:state=recovered, tell about the parse and are not content.
+            // The attributes of the parser, eg ixml:state=ambiguous, tell about the parse and are not content.
             for (org.libxmq.imp.xml.XmlAttr a : ((org.libxmq.imp.xml.XmlElement)root[0]).attributes())
             {
                 org.libxmq.imp.xml.XmlNs ns = nodeNs(attrNode(a));

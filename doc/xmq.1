@@ -262,12 +262,6 @@ grammar can ask for this for a single rule, name =* alternatives.
 Do not print the failure document of a failed ixml parse.
 
 .TP
-\fB\-\-ixml-recover\fR
-Recover from a failed ixml parse with the %error rules of the grammar: the input is parsed
-again where %error skips as few characters as possible, the skipped text becomes xmq:error.
-Without it %error matches nothing.
-
-.TP
 \fB\-\-traceixml\fR=\fIFILE\fR
 Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley
 item and the nodes added to the tree, in the order the tree is built, with their costs and

@@ -165,11 +165,6 @@ commands {
                       grammar can ask for this for a single rule, name =* alternatives.'''
         }
         option(name=ixml-fail-silent help='Do not print the failure document of a failed ixml parse.')
-        option(name=ixml-recover help='Recover from a failed ixml parse with the %error rules of the grammar.') {
-            text = '''Recover from a failed ixml parse with the %error rules of the grammar: the input is parsed
-                      again where %error skips as few characters as possible, the skipped text becomes xmq:error.
-                      Without it %error matches nothing.'''
-        }
         option(name=traceixml value=FILE help='Write a trace of the ixml parse to FILE (.xmq .xml .json), terminal or br.') {
             text = '''Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley
                       item and the nodes added to the tree, in the order the tree is built, with their costs and

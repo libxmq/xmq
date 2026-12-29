@@ -68,7 +68,7 @@ These are decided by the grammar:
   - The dangling else binds to the closest if, using !kw_else.
 
 The earlier grammar (tests/grammars/c_costs.ixml in the libxmq source) chooses one
-reading with costs (=<) and skips what does not parse with %error. It is slower and needs more memory. }
+reading with costs (=<). It is slower and needs more memory. }
 
 translation_unit = ws, external_declaration*.
 

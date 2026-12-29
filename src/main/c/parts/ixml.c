@@ -109,7 +109,6 @@ bool is_ixml_charset_start(XMQParseState *state);
 int  is_ixml_code_start(XMQParseState *state);
 bool is_ixml_comment_start(XMQParseState *state);
 bool is_ixml_encoded_start(XMQParseState *state);
-bool is_ixml_error_start(XMQParseState *state);
 bool is_ixml_factor_start(XMQParseState *state);
 bool is_ixml_group_start(XMQParseState *state);
 bool is_ixml_group_end(XMQParseState *state);
@@ -146,8 +145,6 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *tmark);
 void parse_ixml_comment(XMQParseState *state);
 void parse_ixml_encoded(XMQParseState *state, bool add_terminal);
 void check_controlled_ambiguity(XMQParseState *state);
-void parse_ixml_error(XMQParseState *state);
-static void add_error_rules(XMQParseState *state);
 void parse_ixml_factor(XMQParseState *state);
 void parse_ixml_group(XMQParseState *state);
 void parse_ixml_hex(XMQParseState *state, int *value);
@@ -264,7 +261,6 @@ bool is_ixml_alt_start(XMQParseState *state)
         c == '\'' || // 'string'
         c == '[' || // Charset
         c == '~' || // Negative charset
-        c == '%' || // The extension %error
         is_ixml_mark_char(c) || // @^-
         is_ixml_name_start(state);
 }
@@ -322,23 +318,9 @@ bool is_ixml_encoded_start(XMQParseState *state)
     return false;
 }
 
-/** The extension %error, with an optional mark before it, eg -%error or %error>bad. */
-bool is_ixml_error_start(XMQParseState *state)
-{
-    const char *i = state->i;
-    const char *stop = state->buffer_stop;
-    if (i < stop && is_ixml_mark_char(*i))
-    {
-        i++;
-        while (i < stop && is_ixml_whitespace_char(*i)) i++;
-    }
-    return stop - i >= 6 && !strncmp(i, "%error", 6);
-}
-
 bool is_ixml_factor_start(XMQParseState *state)
 {
     return
-        is_ixml_error_start(state) ||
         is_ixml_terminal_start(state) ||
         is_ixml_nonterminal_start(state) ||
         is_ixml_insertion_start(state) ||
@@ -1057,11 +1039,7 @@ void parse_ixml_factor(XMQParseState *state)
     IXML_STEP(factor, state);
     ASSERT(is_ixml_factor_start(state));
 
-    if (is_ixml_error_start(state))
-    {
-        parse_ixml_error(state);
-    }
-    else if (is_ixml_terminal_start(state))
+    if (is_ixml_terminal_start(state))
     {
         allocate_yaep_tmp_terminals(state);
 
@@ -1125,118 +1103,6 @@ void parse_ixml_factor(XMQParseState *state)
     parse_ixml_whitespace(state);
 
     IXML_DONE(factor, state);
-}
-
-/** The extension %error: (mark, s)?, -"%error", s, (-">", s, alias, s)?.
-    It matches the text that the recovery pass skips, see IXML_ERROR_RULE_NAME. */
-void parse_ixml_error(XMQParseState *state)
-{
-    IXML_STEP(error, state);
-    ASSERT(is_ixml_error_start(state));
-
-    char mark = 0;
-    if (is_ixml_mark_char(*(state->i)))
-    {
-        mark = *(state->i);
-        EAT(error_mark, 1);
-        parse_ixml_whitespace(state);
-    }
-    EAT(error_keyword, 6);
-    if (is_ixml_name_follower(state))
-    {
-        // Eg %errors, a name can not start with %.
-        state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
-        state->error_info = "expected %error";
-        longjmp(state->error_handler, 1);
-    }
-    parse_ixml_whitespace(state);
-
-    char *alias = NULL;
-    if (is_ixml_alias_start(state))
-    {
-        const char *alias_start, *alias_stop;
-        parse_ixml_alias(state, &alias_start, &alias_stop);
-        alias = strndup(alias_start, alias_stop-alias_start);
-    }
-
-    add_error_rules(state);
-
-    // The reference carries its own mark and alias, like a nonterminal reference rule>alias.
-    IXMLNonTerminal *nt = new_ixml_nonterminal();
-    nt->name = strdup(IXML_ERROR_RULE_NAME);
-    nt->alias = alias;
-    state->ixml_mark = mark;
-    add_yaep_nonterminal(state, nt);
-    add_yaep_term_to_rule(state, mark, NULL, nt);
-
-    IXML_DONE(error, state);
-}
-
-/** Add the rules of %error once, they are used only in the recovery pass:
-      |%error = -|%errors.
-      -|%errors = -|%errorchar | -|%errors, -|%errorchar.
-      -|%errorchar =< ~[].
-    So %error is one or more characters, where each character costs 1. The characters
-    are kept in the output, the hidden helper rules only avoid nested error elements. */
-static void add_error_rules(XMQParseState *state)
-{
-    if (state->ixml_has_error_rules) return;
-    state->ixml_has_error_rules = true;
-
-    // ~[] any character, a class terminal of yaep.
-    IXMLCharset *cs = new_ixml_charset(true);
-    char *cs_name = generate_charset_rule_name(cs, 0);
-    IXMLNonTerminal *any = lookup_yaep_nonterminal_already(state, cs_name);
-    if (!any)
-    {
-        any = new_ixml_nonterminal();
-        any->name = cs_name;
-        any->charset = cs;
-        add_yaep_nonterminal(state, any);
-    }
-    else
-    {
-        free_ixml_charset(cs);
-        free(cs_name);
-    }
-
-    IXMLRule *saved = state->ixml_rule;
-    const char *names[3] = { IXML_ERROR_RULE_NAME, "|%errors", "|%errorchar" };
-    IXMLNonTerminal *nts[3];
-    for (int k = 0; k < 3; ++k)
-    {
-        nts[k] = new_ixml_nonterminal();
-        nts[k]->name = strdup(names[k]);
-        add_yaep_nonterminal(state, nts[k]);
-    }
-    // |%error =< -|%errors.                                  (cost 1)
-    // -|%errors = -|%errorchar | -|%errors, -|%errorchar.
-    // -|%errorchar =< ~[].                                  (cost 2)
-    // A skipped character costs 2 and an error 1 more, so the fewest skipped characters
-    // win and then the fewest errors: adjacent errors, eg t and orkel, are one error torkel.
-    struct { int lhs; char mark; int cost; IXMLNonTerminal *rhs[2]; } defs[4] =
-    {
-        { 0, ' ', 1, { nts[1], NULL } },
-        { 1, '-', 0, { nts[2], NULL } },
-        { 1, '-', 0, { nts[1], nts[2] } },
-        { 2, '-', 2, { any, NULL } },
-    };
-    for (int d = 0; d < 4; ++d)
-    {
-        IXMLRule *rule = new_ixml_rule();
-        rule->rule_name->name = strdup(names[defs[d].lhs]);
-        rule->mark = defs[d].mark;
-        rule->cost = defs[d].cost;
-        rule->recovery = true;
-        vector_push_back(state->ixml_rules, rule);
-        state->ixml_rule = rule;
-        for (int r = 0; r < 2 && defs[d].rhs[r]; ++r)
-        {
-            // ~[] is a class terminal, a - mark would delete the skipped character.
-            add_yaep_term_to_rule(state, defs[d].rhs[r] == any ? 0 : '-', NULL, defs[d].rhs[r]);
-        }
-    }
-    state->ixml_rule = saved;
 }
 
 void parse_ixml_group(XMQParseState *state)
@@ -2010,16 +1876,14 @@ static int ixml_add_rule_to_yaep(IXMLRule *rule, YaepParseRun *run)
     return rc;
 }
 
-/* Give the ixml grammar to yaep. The rules of %error are only included for the recovery pass.
-   Returns zero or the error code of yaep. */
-int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run, bool recovery)
+/* Give the ixml grammar to yaep. Returns zero or the error code of yaep. */
+int ixml_add_grammar_to_yaep(XMQParseState *state, YaepParseRun *run)
 {
     int rc = yaep_grammar_start(run);
     if (rc == 0) rc = ixml_add_terminals_to_yaep(state, run);
     for (size_t i = 0; rc == 0 && i < state->ixml_rules->size; i++)
     {
         IXMLRule *rule = (IXMLRule*)vector_element_at(state->ixml_rules, i);
-        if (rule->recovery && !recovery) continue;
         rc = ixml_add_rule_to_yaep(rule, run);
     }
     if (rc == 0) rc = yaep_grammar_done(run, ixml_class_has_code);
@@ -2486,19 +2350,17 @@ void check_undefined_nonterminals(XMQParseState *state)
     hashmap_free(defined);
 }
 
-/** A controlled ambiguity (=*) gives elements, so it can not be an attribute. It can not be
-    combined with %error. Other rules can have costs =<, but not the rule itself. */
+/** A controlled ambiguity (=*) gives elements, so it can not be an attribute.
+    Other rules can have costs =<, but not the rule itself. */
 void check_controlled_ambiguity(XMQParseState *state)
 {
     const char *packed = NULL;
     const char *both = NULL; // A rule with both =< and =*.
-    bool error = false;
     // The rules with =*, by name.
     HashMap *packed_rules = hashmap_create(64);
     for (size_t i = 0; i < state->ixml_rules->size; ++i)
     {
         IXMLRule *r = (IXMLRule*)vector_element_at(state->ixml_rules, i);
-        if (r->recovery) error = true;
         if (!r->expected_ambiguity) continue;
         if (!packed) packed = r->rule_name->name;
         if (r->cost > 0) both = r->rule_name->name;
@@ -2520,7 +2382,6 @@ void check_controlled_ambiguity(XMQParseState *state)
     if (!packed) return;
     if (attribute) ixml_grammar_error(state, "the rule %s is =* and can not be an attribute", attribute);
     if (both) ixml_grammar_error(state, "the rule %s is =*, it can not have a cost =< too", both);
-    if (error) ixml_grammar_error(state, "the rule %s is =*, that can not be combined with %%error", packed);
 }
 
 // The ixml text of a grammar in xml form //////////////////////////////////////////////
@@ -2652,15 +2513,6 @@ static void fx_factor(IXMLFromXml *x, XMQNode *e)
     {
         fx_append_attr(x, e, "mark");
         fx_append_attr(x, e, "name");
-        char *alias = fx_attr(e, "alias");
-        if (alias) { membuffer_append(x->mb, ">"); membuffer_append(x->mb, alias); }
-        free(alias);
-    }
-    else if (fx_is(e, "error"))
-    {
-        // The extension %error, with the mark and the alias of a nonterminal.
-        fx_append_attr(x, e, "mark");
-        membuffer_append(x->mb, "%error");
         char *alias = fx_attr(e, "alias");
         if (alias) { membuffer_append(x->mb, ">"); membuffer_append(x->mb, alias); }
         free(alias);

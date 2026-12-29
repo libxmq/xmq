@@ -50,21 +50,6 @@ ixml {
     ' '
     punct = |
     ' '
-    keyword = %error
-    punct   = ,
-    ' '
-    keyword = -
-    string  = '";"'
-    ' '
-    punct = |
-    ' '
-    keyword = -
-    keyword = %error
-    punct   = >
-    name    = bad
-    ' '
-    punct = |
-    ' '
     keyword = !
     string  = '"#"'
     punct   = ,

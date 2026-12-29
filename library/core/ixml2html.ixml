@@ -1,7 +1,6 @@
-{ v1b Render an ixml grammar as html, from the ixml specification.
+{ v1a Render an ixml grammar as html, from the ixml specification.
   Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-  =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
-  -%error or %error>bad) for the text skipped by xmq --ixml-recover.
+  =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor.
   The characters < and & are escaped. }
 {version 2022-06-07}
          ixml:  +"<HTML>", HEADER, +"<BODY><PRE>", s, prolog?, rule++RS, s, +"</PRE></BODY></HTML>".
@@ -35,7 +34,6 @@
                repeat1.
       -factor: terminal;
                nonterminal;
-               error;
                insertion;
                "(", s, alts, ")", s;
                +'<SPAN CLASS="mark">', "!", +'</SPAN>', s, factor.
@@ -45,9 +43,6 @@
          -sep: factor.
  -nonterminal: (mark, s)?, +'<SPAN CLASS="ref">', name, +'</SPAN>', s,
                (">", s, +'<SPAN CLASS="ref">', name, +'</SPAN>', s)?.
-
-       -error: (mark, s)?, +'<SPAN CLASS="mark">', "%error", +'</SPAN>', s,
-               (">", s, +'<SPAN CLASS="ref">', name, +'</SPAN>', s)?. {the skipped text of a recovered parse}
 
         -name: namestart, namefollower*.
    -namestart: ["_"; L].

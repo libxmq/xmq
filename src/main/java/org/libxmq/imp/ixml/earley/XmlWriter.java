@@ -106,11 +106,6 @@ public final class XmlWriter
 
         char mark = attribute != null ? '-' : call.effectiveMark();
         String name = call.effectiveName();
-        if (name.equals(IXMLGrammar.ERROR_RULE) && mark != '-')
-        {
-            writeError(node, parent, mark, depth);
-            return;
-        }
         switch (mark)
         {
         case '^' -> {
@@ -133,33 +128,6 @@ public final class XmlWriter
         }
         default -> writeChildren(node, parent, attribute, depth); // Hidden, the content goes into the parent.
         }
-    }
-
-    /** The skipped text of a recovered parse, %error without a rename: the element (or with @ the
-     * attribute) error in the namespace IXMLGrammar.ERROR_NS with the prefix xmq, like
-     * ixml_generate_error_node in C. */
-    private static void writeError(Tree node, XmlElement parent, char mark, int depth) throws DynamicError
-    {
-        if (mark == '@')
-        {
-            XmlNs ns = errorNs(parent);
-            if (parent.attributeByFullName("xmq:error") != null)
-            {
-                throw new DynamicError("dynamic error D02: the attribute xmq:error occurs more than once on an element");
-            }
-            StringBuilder value = new StringBuilder();
-            writeChildren(node, parent, value, depth);
-            parent.addAttribute(new org.libxmq.imp.xml.XmlAttr("error", value.toString())).setNs(ns);
-            return;
-        }
-        if (depth >= MAX_NESTING_DEPTH)
-        {
-            throw new DynamicError("dynamic error: nesting is too deep, the output has more than 10000 nested elements");
-        }
-        XmlElement element = new XmlElement("error");
-        parent.appendRaw(element);
-        element.setNs(errorNs(element));
-        writeChildren(node, element, null, depth + 1);
     }
 
     /** The parses of a controlled ambiguity: the element of the rule marked with xmq:ambiguous,
@@ -204,10 +172,10 @@ public final class XmlWriter
         return isGenerated(call) || call.effectiveMark() == '@' ? null : single;
     }
 
-    /** A rule made for a group, a repetition or an option (|1) or for %error. */
+    /** A rule made for a group, a repetition or an option (|1). */
     private static boolean isGenerated(Call call)
     {
-        return IXMLGrammar.isGenerated(call.effectiveName()) || call.effectiveName().startsWith("%");
+        return IXMLGrammar.isGenerated(call.effectiveName());
     }
 
     /** Add the element of an ambiguity or of an alternative: the rule of the call, or xmq:_ when
@@ -223,7 +191,7 @@ public final class XmlWriter
         boolean named = call != null && !isGenerated(call);
         XmlElement element = new XmlElement(named ? call.effectiveName() : "_");
         parent.appendRaw(element);
-        if (!named) element.setNs(errorNs(element));
+        if (!named) element.setNs(xmqNs(element));
         if (ambiguous) setXmqAttribute(element, "ambiguous", "");
         if (alternative) setXmqAttribute(element, "alternative", "");
         if (!named || call.effectiveMark() == '-') setXmqAttribute(element, "hidden", "");
@@ -233,19 +201,19 @@ public final class XmlWriter
     /** Set an attribute in the xmq namespace, eg xmq:hidden. */
     private static void setXmqAttribute(XmlElement element, String name, String value)
     {
-        XmlNs ns = errorNs(element);
+        XmlNs ns = xmqNs(element);
         element.addAttribute(new org.libxmq.imp.xml.XmlAttr(name, value)).setNs(ns);
     }
 
     /** The xmq namespace for the element, declared once on the root element (the child of the
      * holder), like NS_ANCESTOR in C. */
-    private static XmlNs errorNs(XmlElement element)
+    private static XmlNs xmqNs(XmlElement element)
     {
         XmlNs ns = element.searchNs("xmq");
-        if (ns != null && IXMLGrammar.ERROR_NS.equals(ns.uri())) return ns;
+        if (ns != null && IXMLGrammar.XMQ_NS.equals(ns.uri())) return ns;
         XmlElement top = element;
         while (top.parent() instanceof XmlElement p && p.parent() != null) top = p;
-        return top.declareNs("xmq", IXMLGrammar.ERROR_NS);
+        return top.declareNs("xmq", IXMLGrammar.XMQ_NS);
     }
 
     private static void writeChildren(Tree node, XmlElement parent, StringBuilder attribute, int depth) throws DynamicError

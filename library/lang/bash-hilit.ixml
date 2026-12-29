@@ -22,7 +22,7 @@
                command substitution
     error      an unterminated quote or ${...}, or a \ at the end
 
-  Any text is accepted, without %error recovery, so that it can also color a script while it
+  Any text is accepted, so that it can also color a script while it
   is edited. It is a highlighter, not a shell parser: the body of a here document is colored
   as commands, the patterns of a case are colored as commands, inside $(...) a ) of a case
   pattern ends the substitution, the text of $((...)) and `...` is plain, and a keyword that

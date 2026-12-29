@@ -12,23 +12,6 @@ not yet implemented on Windows." (C, `cli_sign_temp` and `cli_sign_run` in
 xmq doc.xmq :sign //part --key=key.pem :to-xml
 ```
 
-## The offsets of an ixml xmq:error element
-
-An `xmq:error` from `%error` recovery (D97) does not say where in the source it is, and
-with a grammar that drops text, eg `tests/grammars/c_costs.ixml` (whitespace), the offset cannot
-be computed from the output. Only the trace has it (`from`/`to` of the chosen `|%error`
-nodes), and the trace is about 10 MB for a 6 line file.
-
-```sh
-printf 'int y = 2 +;\n' > e.c
-xmq tests/grammars/c_costs.ixml e.c        # five xmq:error: int y = 2 +, without positions
-```
-
-Add the range as attributes of `xmq:error`, eg `start` and `end` (0 based, end exclusive), in
-C and Java. To decide (a DECISIONS entry next to D97): characters (what the engine counts) or
-bytes or UTF-16 units, line and column too, and whether errors separated only by text that
-the grammar skips (eg `ws`) should merge. Every expected output with `xmq:error` changes.
-
 ## Investigate an iterative xmq parser and printer in C
 
 The C xmq parser recurses once per nested body (`parse_xmq_element_internal` in
@@ -246,32 +229,6 @@ than 12 GB for 41 characters.
 
 Found by `make run_fuzz_clang_ixmlparse`, which also finds slow parses with changed copies of the grammars of
 library/lang/*-hilit.ixml, whose cause is not known. No crash or invalid memory access was found.
-
-## Speed up %error recovery
-
-The recovery pass (`--ixml-recover`, `XMQ_FLAG_IXML_TRY_TO_RECOVER`) parses again with
-`%error` matching any run of characters, each skipped character at a cost. Its time and
-memory grow about with the cube of the input, so one error in a small input is already too
-slow, eg to highlight a grammar on every keystroke in the playground. Each doubling below
-takes about 8 times longer (0.01 s, 0.09 s, 0.63 s, 5.6 s and 610 MB):
-
-```sh
-cat > r.ixml <<'X'
-s = rule*.
-rule = name, -' '*, '=', -' '*, (string | name)++(',', -' '*), '.', -#a* | %error, '.', -#a*.
--name = ['a'-'z']+.
-string = "'", ~["'"]*, "'", -' '*.
-X
-for n in 10 20 40 80; do
-  python3 -c "n=$n; print(\"a = 'b'.\n\"*n + \"c = 'd.\n\" + \"a = 'b'.\n\"*n, end='')" > r.txt
-  /usr/bin/time -f "%es %MKB" xmq --ixml-recover r.ixml r.txt > /dev/null
-done
-```
-
-Ideas: let %error start only where the normal parse failed (the furthest position it
-reached) and bound how far it may skip, or recover in the Earley sets as error-correcting
-parsers do, instead of a second full parse with an any-length %error everywhere. Until then
-the lang/*-hilit grammars do not use %error.
 
 ## The markdown grammar: limitations
 
@@ -831,6 +788,5 @@ for g in prio cost none; do time xmq --ixml=$g.ixml in.txt :to-xml > $g.xml; don
   the same way and let the costs choose among the rest.
 - If the highest priority can only be built by going round a loop, the next one is needed. A loop in an
   alternative that is dropped should not make the parse ambiguous, see the entry about an avoided loop.
-- The recovery with `%error` compares the costs first (`cost_first_p`) and must keep all the trees.
 - The trees must be the same as now: `tests/ixml_prio_*.test`, and random grammars with priorities before and after the change.
 - Add a case with priorities to `scripts/yaep_speed_test.sh`, there is none.
