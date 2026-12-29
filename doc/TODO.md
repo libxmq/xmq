@@ -809,3 +809,28 @@ The tree is right, but `ixml:state="ambiguous"` is set, since any loop that cost
 printf "a = 'x' | {[xmq avoid]} a." > g.ixml
 xmq --ixml=g.ixml -i x :to-xml     # ambiguous, but only 'x' can be chosen
 ```
+
+## Choose by priority while the ixml tree is built, not afterwards as with costs
+
+`{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio N]}` give the right tree in `xmq`, but are as slow as a cost: a grammar with
+a priority sets `run->cost_p` (`ixml_read_grammar_and_parse` in `xmq.c`), so all the trees are built and then pruned
+(`prune_alternatives` in `yaep_tree.c`). A cost is a sum and needs that, a priority is local and does not.
+
+```sh
+printf "s = ({[xmq prefer]} f | l)*. f = 'f', ~[#a]*, -#a. l = ~[#a]*, -#a." > prio.ixml
+sed 's/{.*]} //; s/ l = / l =< /' prio.ixml > cost.ixml
+sed 's/{.*]} //' prio.ixml > none.ixml
+for i in $(seq 10000); do echo "f some text"; echo "other text"; done > in.txt
+for g in prio cost none; do time xmq --ixml=$g.ixml in.txt :to-xml > $g.xml; done  # prio is as slow as cost
+```
+
+- The candidates of a nonterminal are found in `next_candidate` in `yaep_tree.c`. Of those with the same origin
+  (`from_i`) only the ones with the highest priority should be built. Those with another origin split the text
+  in another way, they are not compared, and still make the parse ambiguous.
+- Build one tree (`one_parse_p`) when the grammar has priorities but no costs. With both, drop the lower priorities in
+  the same way and let the costs choose among the rest.
+- If the highest priority can only be built by going round a loop, the next one is needed. A loop in an
+  alternative that is dropped should not make the parse ambiguous, see the entry about an avoided loop.
+- The recovery with `%error` compares the costs first (`cost_first_p`) and must keep all the trees.
+- The trees must be the same as now: `tests/ixml_prio_*.test`, and random grammars with priorities before and after the change.
+- Add a case with priorities to `scripts/yaep_speed_test.sh`, there is none.
