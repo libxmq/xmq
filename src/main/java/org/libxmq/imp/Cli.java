@@ -300,6 +300,23 @@ final class Cli
         }
     }
 
+    /** Compile the grammar of --ixml. XMQJ_IXML=glr chooses the new LALR+GLR engine, see tests/test_ixml_glr.sh. */
+    static IXMLAnalyzer compileIxml(String source) throws Exit
+    {
+        if ("glr".equals(System.getenv("XMQJ_IXML")))
+        {
+            throw fail("xmq: the ixml engine glr is not implemented yet");
+        }
+        try
+        {
+            return IXMLAnalyzer.compileParser(source);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
+        }
+    }
+
     /** Parse the input of a later :parse, null when it could not be parsed. */
     XmlDocument parseNow() throws Exit
     {
@@ -307,14 +324,7 @@ final class Cli
         IXMLAnalyzer ixml = null;
         if (ixml_source != null)
         {
-            try
-            {
-                ixml = IXMLAnalyzer.compileParser(ixml_source);
-            }
-            catch (IllegalArgumentException e)
-            {
-                throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
-            }
+            ixml = compileIxml(ixml_source);
         }
         loaded_content = content;
         return load(content, source(), ixml);
@@ -856,14 +866,7 @@ final class Cli
         // With --traceixml the Earley parser is used instead (see load), it takes any grammar.
         if (ixml_source != null && ixml_trace_file == null)
         {
-            try
-            {
-                ixml = IXMLAnalyzer.compileParser(ixml_source);
-            }
-            catch (IllegalArgumentException e)
-            {
-                throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
-            }
+            ixml = compileIxml(ixml_source);
         }
         if (!lines)
         {
@@ -1377,14 +1380,7 @@ final class Cli
         IXMLAnalyzer ixml = null;
         if (ok && p.ixml_source != null)
         {
-            try
-            {
-                ixml = IXMLAnalyzer.compileParser(p.ixml_source);
-            }
-            catch (IllegalArgumentException e)
-            {
-                throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
-            }
+            ixml = compileIxml(p.ixml_source);
         }
         int num_failed = 0;
         for (int i = 0; i < parses.size() && ok; i++)
