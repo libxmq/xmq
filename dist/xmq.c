@@ -8655,6 +8655,9 @@ struct YaepParseRun
     bool one_parse_p;
     // Build the tree with the minimal cost, or all of them when one_parse_p is not set.
     bool cost_p;
+    // Compare the costs before the priorities of the rules, otherwise the priorities come first.
+    // Used by the recovery of ixml, where the fewest skipped characters is the most important.
+    bool cost_first_p;
     // Called once when the parse fails, with the number of the token where it failed.
     // It must be set.
     void (*syntax_error)(YaepParseRun *pr, int err_tok_num);
@@ -8736,6 +8739,8 @@ struct YaepAbstractNode
     /* References for nodes for which the abstract node refers.  The end
        marker of the array is value NULL. */
     YaepTreeNode **children;
+    /* The priority of its rule, the alternative with the highest is chosen. */
+    int prio;
     /* The position, from 1, of its rule among the rules with the same left hand side. */
     int position;
     /* The build step that added the node (YAEP_TRACE_TREE). */
@@ -8823,7 +8828,7 @@ extern int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool 
 
 /* Add a rule for the nonterminal LHS. RHS has the names of its RHS_LEN symbols, those that
    are not terminals are nonterminals. The translation of the rule is a node with the name
-   NODE_NAME and the cost COST, its children are the translations of the rhs symbols.
+   NODE_NAME, the cost COST and the priority PRIO, its children are the translations of the rhs symbols.
    MARK is the ixml mark of the node, MARKS and ALIASES (NULL if it has none) are those of
    each rhs symbol. PACKED is true when the LHS is a controlled ambiguity (=* in ixml): all
    its parses over the same input are kept as alternatives, also when only one parse is built. */
@@ -8836,6 +8841,7 @@ extern int yaep_add_rule(YaepParseRun *pr,
                          const char *node_name,
                          char mark,
                          int cost,
+                         int prio,
                          bool packed);
 
 /* CLASS_HAS_CODE decides if the code of a terminal is a member of a class terminal.
@@ -9302,6 +9308,7 @@ struct YaepRule
 
     const char *anode;             /* abstract node name if any. */
     int anode_cost;                /* the cost of the abstract node if any, otherwise 0. */
+    int prio;                      /* the priority of the rule among the rules of its lhs, the highest wins. */
     int trans_len;                 /* number of symbol translations in the rule translation. */
 
     /* The following array elements correspond to element of rhs with
@@ -10118,6 +10125,7 @@ struct IXMLRule
     IXMLNonTerminal *rule_name;
     char mark; // ^@-+
     int cost;  // 0, 1, 2 or more. I higher cost is avoided when ambiguity arises.
+    int prio;  // The priority of this alternative, {[xmq prio 3]}, 0 if it has none. The highest wins, before the costs.
     bool expected_ambiguity; // The rule is written with =*, all its parses over the same input are kept.
     // A rule of the %error extension, given to yaep only in the recovery pass.
     bool recovery;
@@ -10226,6 +10234,9 @@ struct XMQParseState
     Vector *ixml_rhs_tmp_marks;
     // Has the cost marker "=<" or ":<" or "=<<<" etc been used for a rule in this ixml grammar?
     bool ixml_costs_enabled;
+    bool ixml_prios_enabled; // An alternative has a priority, eg {[xmq prefer]}.
+    bool ixml_alt_start; // Reading the whitespace before an alternative, the only place for a priority.
+    bool ixml_prio_seen; // The alternative has got its priority.
     // The grammar uses the %error extension, the rules for it have been added.
     bool ixml_has_error_rules;
     bool ixml_version_mismatch; // The grammar declares a version other than 1.0 and 1.1 (ixml version "1.3").
@@ -18784,12 +18795,13 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
 
     run->one_parse_p = (flags & XMQ_FLAG_IXML_ALL_PARSES) == 0;
     run->cost_p = false;
+    run->cost_first_p = recovery;
 
-    if (state->ixml_costs_enabled || recovery)
+    if (state->ixml_costs_enabled || state->ixml_prios_enabled || recovery)
     {
-        verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
-        // A rule has a cost (=<), or %error costs 1 for each skipped character. Find all
-        // parses and pick the cheapest.
+        verbose("xmq=", "ixml rule costs and priorities are used to resolve ambigiuity");
+        // A rule has a cost (=<), an alternative has a priority ({[xmq prefer]}), or %error
+        // costs 1 for each skipped character. Find all parses and pick the best.
         run->one_parse_p = false;
         run->cost_p = true;
     }
@@ -22602,6 +22614,16 @@ void parse_ixml_alias(XMQParseState *state, const char **alias_start, const char
     IXML_DONE(alias, state);
 }
 
+/** Read the whitespace and comments before an alternative, here it can get a priority, eg
+    a = b | {[xmq prefer]} c. The rule that is being read is the alternative. */
+static void parse_ixml_alt_start(XMQParseState *state)
+{
+    state->ixml_alt_start = true;
+    state->ixml_prio_seen = false;
+    parse_ixml_whitespace(state);
+    state->ixml_alt_start = false;
+}
+
 void parse_ixml_alt(XMQParseState *state)
 {
     // alt: term**(-",", s).
@@ -22648,7 +22670,7 @@ void parse_ixml_alts(XMQParseState *state)
     // alts: alt++(-[";|"], s).
     for (;;)
     {
-        parse_ixml_whitespace(state);
+        parse_ixml_alt_start(state);
 
         if (is_ixml_eob(state) ||
             is_ixml_rule_end(*(state->i)) ||
@@ -22682,7 +22704,6 @@ void parse_ixml_alts(XMQParseState *state)
         // The yaep grammar performs | by having mutiple rule entries
         // with the same name. We reached an alternative version of this
         // rule, create a new rule with the same name.
-        parse_ixml_whitespace(state);
         IXMLNonTerminal *name = state->ixml_rule->rule_name;
         char mark = state->ixml_rule->mark;
         // The cost rule =< ... applies to all alternatives of the rule.
@@ -22841,10 +22862,61 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *out_tmark)
     return nt;
 }
 
+/** Is the comment from start to stop a pragma of xmq, {[xmq ...]}? For other ixml processors it is
+    a comment. The pragmas of others, eg {[nineml ...]}, are comments here. */
+static bool is_ixml_xmq_pragma(const char *start, const char *stop)
+{
+    if (stop - start < 7 || strncmp(start, "{[xmq", 5)) return false;
+    char c = start[5];
+    return c == ']' || c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+/** The priorities {[xmq prefer]} (1), {[xmq avoid]} (-1) and {[xmq prio 3]}, first in an alternative. */
+static void parse_ixml_xmq_pragma(XMQParseState *state, const char *start, const char *stop)
+{
+    char text[64], word[16], number[16], rest;
+    size_t len = stop - start;
+    int prio = 0;
+    bool ok = len < sizeof(text) && stop[-2] == ']';
+    if (ok)
+    {
+        // The words between {[xmq and ]}.
+        memcpy(text, start+5, len-7);
+        text[len-7] = 0;
+        int n = sscanf(text, "%15s %15s %c", word, number, &rest);
+        if (n == 1 && !strcmp(word, "prefer")) prio = 1;
+        else if (n == 1 && !strcmp(word, "avoid")) prio = -1;
+        else if (n == 2 && !strcmp(word, "prio"))
+        {
+            const char *digits = number[0] == '-' ? number+1 : number;
+            size_t num_digits = strspn(digits, "0123456789");
+            ok = num_digits > 0 && num_digits <= 9 && digits[num_digits] == 0;
+            if (ok) prio = atoi(number);
+        }
+        else ok = false;
+    }
+    if (!ok)
+    {
+        ixml_grammar_error(state, "a pragma of xmq must be {[xmq prefer]}, {[xmq avoid]} or {[xmq prio N]},"
+                           " where N has at most 9 digits");
+    }
+    if (!state->ixml_alt_start) ixml_grammar_error(state, "a priority must be first in an alternative");
+    if (state->ixml_prio_seen) ixml_grammar_error(state, "the alternative already has a priority");
+    if (state->ixml_rule->expected_ambiguity)
+    {
+        ixml_grammar_error(state, "the rule %s is =*, its alternatives can not have priorities",
+                           state->ixml_rule->rule_name->name);
+    }
+    state->ixml_prio_seen = true;
+    state->ixml_prios_enabled = true;
+    state->ixml_rule->prio = prio;
+}
+
 void parse_ixml_comment(XMQParseState *state)
 {
     IXML_STEP(comment, state);
     assert (*(state->i) == '{');
+    const char *start = state->i;
 
     EAT(comment_start, 1);
 
@@ -22864,6 +22936,7 @@ void parse_ixml_comment(XMQParseState *state)
         else if (c == '}' && --depth == 0) break;
         EAT(comment_inside, 1);
     }
+    if (is_ixml_xmq_pragma(start, state->i+1)) parse_ixml_xmq_pragma(state, start, state->i+1);
     EAT(comment_stop, 1);
 
     IXML_DONE(comment, state);
@@ -23111,8 +23184,6 @@ void parse_ixml_group(XMQParseState *state)
     }
 
     EAT(left_par, 1);
-
-    parse_ixml_whitespace(state);
 
     // The group is a generated rule with the alternatives. They may be empty,
     // eg () or (; 'a'), then the group matches the empty input.
@@ -23590,8 +23661,6 @@ void parse_ixml_rule(XMQParseState *state)
         state->i++;
     }
 
-    parse_ixml_whitespace(state);
-
     parse_ixml_alts(state);
 
     c = *(state->i);
@@ -23867,7 +23936,7 @@ static int ixml_add_rule_to_yaep(IXMLRule *rule, YaepParseRun *run)
     const char *name = rule->rule_name->name;
     const char *alias = rule->rule_name->alias;
     int rc = yaep_add_rule(run, name, num_rhs, rhs, marks, aliases, alias ? alias : name,
-                           rule->mark, rule->cost, rule->expected_ambiguity);
+                           rule->mark, rule->cost, rule->prio, rule->expected_ambiguity);
     free(rhs);
     free(aliases);
     free(marks);
@@ -24601,6 +24670,16 @@ static void fx_alts(IXMLFromXml *x, XMQNode *e)
         if (!fx_is(alt, "alt")) { fx_error(x, "expected alt, not %s", xml_node_name(alt)); continue; }
         if (!first_alt) membuffer_append(x->mb, "; ");
         first_alt = false;
+        // The extension {[xmq prio 3]}, the reader checks the number.
+        char *prio = fx_attr(alt, "prio");
+        if (prio)
+        {
+            if (!prio[0] || strspn(prio, "-0123456789") != strlen(prio)) fx_error(x, "the prio of an alt must be a number, not %s", prio);
+            membuffer_append(x->mb, "{[xmq prio ");
+            membuffer_append(x->mb, prio);
+            membuffer_append(x->mb, "]} ");
+        }
+        free(prio);
         bool first = true;
         for (XMQNode *f = fx_first(alt); f; f = fx_next(f))
         {
@@ -185354,6 +185433,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
         node->val.anode.name = child_rule->caller_anode;
     }
     node->val.anode.cost = child_rule->anode_cost;
+    node->val.anode.prio = child_rule->prio;
     node->val.anode.position = child_rule->position;
     node->val.anode.next_copy = NULL;
     // IXML Copy the rule name mark to the generated abstract node, or the mark of the rhs position.
@@ -185701,7 +185781,20 @@ static int pruned_cost(YaepTreeNode *node)
     return node->type == YAEP_ANODE ? -node->val.anode.cost - 1 : 0;
 }
 
-/* Keep the cheapest alternatives of the list node, whose alternatives have been pruned, only
+/* Is the pruned node a better than the pruned node b? A dead node is the worst. Then the rule with
+   the highest priority is the best, and among those the cheapest (cost_first_p: the other way around). */
+static bool is_better(YaepParseState *ps, YaepTreeNode *a, YaepTreeNode *b)
+{
+    int cost_a = pruned_cost(a), cost_b = pruned_cost(b);
+    int prio_a = a->type == YAEP_ANODE ? a->val.anode.prio : 0;
+    int prio_b = b->type == YAEP_ANODE ? b->val.anode.prio : 0;
+    if ((cost_a == DEAD_COST) != (cost_b == DEAD_COST)) return cost_b == DEAD_COST;
+    if (ps->run.cost_first_p && cost_a != cost_b) return cost_a < cost_b;
+    if (prio_a != prio_b) return prio_a > prio_b;
+    return cost_a < cost_b;
+}
+
+/* Keep the best alternatives of the list node, whose alternatives have been pruned, only
    the first one when one parse is wanted. A controlled ambiguity keeps all its alternatives,
    whatever they cost, but only the cheapest split of each. Its cost is the cost of the cheapest
    alternative. The list is compacted in place and pruned once (was_pruned is then true), since
@@ -185709,12 +185802,12 @@ static int pruned_cost(YaepTreeNode *node)
 static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, bool was_pruned, int *cost)
 {
     bool packed = node->val.alt.packed;
-    int min_cost = INT_MAX;
-    for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
+    YaepTreeNode *best = node->val.alt.node;
+    for (YaepTreeNode *alt = node->val.alt.next; alt != NULL; alt = alt->val.alt.next)
     {
-        int c = pruned_cost(alt->val.alt.node);
-        if (c < min_cost) min_cost = c;
+        if (is_better(ps, alt->val.alt.node, best)) best = alt->val.alt.node;
     }
+    int min_cost = pruned_cost(best);
     *cost = min_cost;
     if (!was_pruned)
     {
@@ -185724,7 +185817,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
         {
             YaepTreeNode *n = alt->val.alt.node;
             if (pruned_cost(n) == DEAD_COST && min_cost != DEAD_COST) continue;
-            if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
+            if (packed ? has_other_split(node, alt, true) : is_better(ps, best, n)) continue;
             if (!packed && last != NULL && ps->run.one_parse_p) break;
             last = last == NULL ? node : last->val.alt.next;
             last->val.alt.node = n;
@@ -186484,6 +186577,7 @@ static YaepRule *rule_new_start(YaepParseState *ps, YaepSymbol *lhs, const char 
     rule->lhs = lhs;
     rule->mark = 0;
     rule->contains_not_operator = false;
+    rule->prio = 0;
     if (anode == NULL)
     {
         rule->anode = NULL;
@@ -187763,6 +187857,7 @@ int yaep_add_rule(YaepParseRun *pr,
                   const char *node_name,
                   char mark,
                   int cost,
+                  int prio,
                   bool packed)
 {
     YaepParseState *ps = (YaepParseState*)pr;
@@ -187793,6 +187888,7 @@ int yaep_add_rule(YaepParseRun *pr,
     rule_new_stop(ps);
 
     rule->mark = mark;
+    rule->prio = prio;
     memcpy(rule->marks, marks, rhs_len);
     // Every symbol of the rhs is a child of the node, in the same order.
     rule->trans_len = (int)rhs_len;

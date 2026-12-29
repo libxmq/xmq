@@ -802,3 +802,8 @@ The client is `xmqjd`, in C. `make testj` uses a daemon, `DAEMON=no` does not.
 
 Each rule entered searched the whole call stack, now a frame remembers its element and
 attribute, and text is buffered. 200000 nested hidden rules take 0.3 s instead of 52 s.
+
+## 2026-12-29 Priorities in ixml grammars
+
+`{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio 3]}` first in an alternative choose the tree of an ambiguous parse, by the
+highest priority, before the costs. For other ixml processors they are comments. xmqj refuses such a grammar for now.

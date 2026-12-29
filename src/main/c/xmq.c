@@ -8350,12 +8350,13 @@ static bool ixml_read_grammar_and_parse(XMQDoc *doc, XMQDoc *ixml_grammar, XMQPa
 
     run->one_parse_p = (flags & XMQ_FLAG_IXML_ALL_PARSES) == 0;
     run->cost_p = false;
+    run->cost_first_p = recovery;
 
-    if (state->ixml_costs_enabled || recovery)
+    if (state->ixml_costs_enabled || state->ixml_prios_enabled || recovery)
     {
-        verbose("xmq=", "ixml rule costs are used to resolve ambigiuity");
-        // A rule has a cost (=<), or %error costs 1 for each skipped character. Find all
-        // parses and pick the cheapest.
+        verbose("xmq=", "ixml rule costs and priorities are used to resolve ambigiuity");
+        // A rule has a cost (=<), an alternative has a priority ({[xmq prefer]}), or %error
+        // costs 1 for each skipped character. Find all parses and pick the best.
         run->one_parse_p = false;
         run->cost_p = true;
     }

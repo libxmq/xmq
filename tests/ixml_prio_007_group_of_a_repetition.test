@@ -1,0 +1,17 @@
+START
+{ The lines with a needle, the others are dropped. }
+lines = ({ a comment } {[xmq prefer]} found | -other)++-#a.
+found = c*, 'needle', c*.
+other = -~[#a]*.
+-c = ~[#a].
+INPUT
+hay
+a needle here
+hay hay
+needle
+OUTPUT
+lines {
+    found = 'a needle here'
+    found = needle
+}
+END

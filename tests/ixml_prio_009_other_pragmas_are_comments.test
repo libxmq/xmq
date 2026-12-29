@@ -1,0 +1,13 @@
+START
+{[+pragma nineml "https://nineml.org/ns/pragma/"]}
+{ {[xmq prefer]} }
+number = {[nineml priority 2]} hex | {[xmqx avoid]} {[xmq prefer]} dec.
+hex = ['0'-'9'; 'a'-'f']+.
+dec = ['0'-'9']+.
+INPUT
+42
+OUTPUT
+number {
+    dec = 42
+}
+END

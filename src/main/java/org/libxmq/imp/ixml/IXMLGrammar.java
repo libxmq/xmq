@@ -201,6 +201,10 @@ public final class IXMLGrammar {
         while (true) {
             int c = peek();
             if (c == '{') {
+                // The priorities of xmq change which tree is chosen, so do not skip them silently as comments.
+                if (source.startsWith("{[xmq", pos) && pos + 5 < source.length() && "] \t\n\r".indexOf(source.charAt(pos + 5)) >= 0) {
+                    throw error("the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]} are not implemented in xmqj");
+                }
                 take(); int depth = 1;
                 while (depth != 0) {
                     c = take();

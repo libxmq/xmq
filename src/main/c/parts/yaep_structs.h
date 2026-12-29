@@ -444,6 +444,7 @@ struct YaepRule
 
     const char *anode;             /* abstract node name if any. */
     int anode_cost;                /* the cost of the abstract node if any, otherwise 0. */
+    int prio;                      /* the priority of the rule among the rules of its lhs, the highest wins. */
     int trans_len;                 /* number of symbol translations in the rule translation. */
 
     /* The following array elements correspond to element of rhs with

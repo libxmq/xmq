@@ -1,0 +1,50 @@
+ixml {
+    comment = '{ numbers {[xmq prefer]} }'
+    &#10;
+    function = number
+    ' '
+    punct = '='
+    ' '
+    name = hex
+    ' '
+    punct = |
+    ' '
+    comment = '{ decimal wins }'
+    ' '
+    keyword = '{[xmq prefer]}'
+    ' '
+    name = dec
+    ' '
+    punct = |
+    ' '
+    punct   = '('
+    keyword = '{[xmq  prio -2 ]}'
+    ' '
+    string = "'x'"
+    ' '
+    punct = |
+    ' '
+    keyword = '{[xmq avoid]}'
+    ' '
+    punct = ')'
+    punct = .
+    ' '
+    comment = '{[other thing]}'
+    &#10;
+    function = hex
+    ' '
+    punct = '='
+    ' '
+    char  = "['0'-'9';'a'-'f']"
+    punct = +
+    punct = .
+    &#10;
+    function = dec
+    ' '
+    punct = '='
+    ' '
+    char  = "['0'-'9']"
+    punct = +
+    punct = .
+    &#10;
+}

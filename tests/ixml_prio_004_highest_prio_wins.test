@@ -1,0 +1,13 @@
+START
+number = hex | {[xmq prio 2]} dec | {[xmq  prio 3 ]} oct | {[xmq prio -1]} any.
+hex = ['0'-'9'; 'a'-'f']+.
+dec = ['0'-'9']+.
+oct = ['0'-'7']+.
+any = ~[]+.
+INPUT
+42
+OUTPUT
+number {
+    oct = 42
+}
+END

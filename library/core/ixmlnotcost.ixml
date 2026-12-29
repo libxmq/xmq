@@ -1,6 +1,7 @@
-{ v1a The ixml grammar for ixml with the xmq extensions.
+{ v1b The ixml grammar for ixml with the xmq extensions.
   The extensions are the negative lookahead !factor, the rule costs =< and =<<,
-  the controlled ambiguity =*,
+  the controlled ambiguity =*, the priorities {{[xmq prefer]}}, {{[xmq avoid]}} and
+  {{[xmq prio 3]}} first in an alternative,
   renaming name>alias and %error, the text skipped by xmq --ixml-recover. Comments are kept as comment elements, so that they can
   be deleted, eg to compare two versions of a grammar ignoring changes in the
   comments:
@@ -15,7 +16,9 @@
          -tab: -#9.
           -lf: -#a.
           -cr: -#d.
-      comment: -"{", (cchar; comment)*, -"}".
+      comment: -"{", !pragmastart, (cchar; nested>comment)*, -"}".
+       nested: -"{", (cchar; nested>comment)*, -"}".
+ -pragmastart: "[xmq", [" "; #9; #a; #d; "]"].
        -cchar: ~["{}"].
 
        prolog: version, s.
@@ -26,7 +29,9 @@
         @cost: "<"+. {=< and =<< are rule costs}
    @ambiguity: "*". {=* keeps all the parses of the rule}
          alts: alt++(-[";|"], s).
-          alt: term**(-",", s).
+          alt: (prio, s)?, term**(-",", s).
+        @prio: -"{[xmq", pws, (-"prefer", +"1"; -"avoid", +"-1"; -"prio", pws, "-"?, ["0"-"9"]+), pws?, -"]}".
+         -pws: -[" "; #9; #a; #d]+.
         -term: factor;
                option;
                repeat0;

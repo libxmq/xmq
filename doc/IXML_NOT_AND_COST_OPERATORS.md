@@ -7,13 +7,15 @@ xmq extends ixml with operators that are not in the ixml standard:
 * `=<`, the cost operator: `name =< alts.` gives the rule a cost of 1, each extra `<`
   adds 1 (`=<<` costs 2). When the input is ambiguous, the tree with the lowest total
   cost is chosen.
+* `{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio 3]}`, the priority of an alternative. When
+  the input is ambiguous, the alternative with the highest priority is chosen, before the costs.
 * `=*`, the controlled ambiguity: `name =* alts.` keeps all the parses of the rule in the
   output, for a later transform to choose from.
 * `%error`, the text that is skipped to recover from a syntax
   error, see the last section.
 
 `library/core/ixmlnotcost.ixml` parses grammars that use them, it gives a `not` element
-for `!`, a `cost` attribute for `=<`, an
+for `!`, a `cost` attribute for `=<`, a `prio` attribute on the `alt` for a priority, an
 `ambiguity` attribute for `=*` and an `error` element for `%error`.
 
 ## The not operator `!name`
@@ -187,6 +189,37 @@ the sum of the costs of its rules, the lowest cost wins and equal lowest costs a
 ambiguous. The LL(*) parser generator (`IXMLLookahead.java`) carries the cost of the rules
 entered in each lookahead configuration, and when two alternatives reach the same
 position with the same stack it drops the more expensive one.
+
+## The priorities `{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio N]}`
+
+```
+number = hex | {[xmq prefer]} dec.
+hex = ['0'-'9'; 'a'-'f']+.
+dec = ['0'-'9']+.
+```
+
+The input `42` is both a `hex` and a `dec`, `dec` is chosen and the result is not marked as
+ambiguous.
+
+* A priority is a pragma. It builds on `{[nineml priority 2]}` of CoffeePot. Other ixml
+  processors read it as a comment, they accept the grammar but can choose another tree.
+* The default is 0 and the highest wins. `prefer` is `prio 1` and `avoid` is `prio -1`.
+* It stands first in an alternative and counts for the whole alternative, also in a group:
+  `lines = ({[xmq prefer]} found | -other)++-#a.` Whitespace and comments can be before it.
+  Anywhere else, twice in an alternative, or with other words, it is a grammar error.
+* Only the alternatives of one rule (or group) over the same text are compared. Nothing is summed.
+  With the same priority the cost decides, and with the same cost too the result is ambiguous.
+* It does not choose how a text is split, eg `s = ({[xmq prefer]} a | b)*. a = 'xx'. b = 'x'+.`
+  is still ambiguous for `xx`, one `a` or two `b`. Use a cost or `!` for that.
+* A rule with `=*` can not have priorities, other rules in the same grammar can.
+* When a parse is recovered with `%error` the costs come before the priorities, so that as few
+  characters as possible are skipped.
+* An alternative that can derive itself without reading anything (a loop) makes the result
+  ambiguous also when it is avoided, but the tree is the right one.
+
+`parse_ixml_xmq_pragma` in `ixml.c` stores the priority in `IXMLRule.prio`, yaep has it in the
+abstract node, and `prune_alternatives` in `yaep_tree.c` compares it in `is_better`. As with costs
+all the parses are built first. `xmqj` does not have the priorities yet, it refuses such a grammar.
 
 ## The controlled ambiguity `=*`
 

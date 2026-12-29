@@ -1,4 +1,4 @@
-{ v1a Find the syntax elements of an ixml grammar, for syntax highlighting.
+{ v1b Find the syntax elements of an ixml grammar, for syntax highlighting.
   Fredrik Öhrström (c) 2026 spdx: MIT
 
   Every character of the grammar is kept, so the text of the parse is the grammar. The
@@ -8,7 +8,7 @@
     function   the name of a rule where it is defined, and its alias name>alias
     name       a reference to a rule, and its alias
     keyword    the marks @ ^ -, the costs < and the controlled ambiguity * after = or :,
-               the not operator !, %error, and ixml version
+               the not operator !, %error, the priorities {{[xmq prefer]}}, and ixml version
     string     a string "abc" or 'abc'
     char       a character set [...] or ~[...], and an encoded character #a
     constant   a unicode class inside a character set, eg L or Nd
@@ -37,10 +37,13 @@ ixml = s, prolog?, (-rule, s | -bad, s)*, -tail?.
 -tail =<< ^badtext>error.
 -badtext = ~['.'; ' '; #9; #a; #d; '{'], ~['.']*.
 
--s = (whitespace | comment | ^badcomment>error)*.
--RS = (whitespace | comment | ^badcomment>error)+.
+-s = (whitespace | comment | pragma>keyword | ^badcomment>error)*.
+-RS = (whitespace | comment | pragma>keyword | ^badcomment>error)+.
 -whitespace = [Zs; #9; #a; #d].
-comment = '{', (cchar | ccomment)*, '}'.
+comment = '{', !pragmastart, (cchar | ccomment)*, '}'.
+{ A pragma of xmq, {{[xmq prefer]}}, other pragmas are comments. }
+pragma = '{', pragmastart, (cchar | ccomment)*, '}'.
+-pragmastart = '[xmq', [' '; #9; #a; #d; ']'].
 -ccomment = '{', (cchar | ccomment)*, '}'.
 -cchar = ~['{}'].
 { A comment that is not closed, to the end. }

@@ -724,6 +724,7 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
         node->val.anode.name = child_rule->caller_anode;
     }
     node->val.anode.cost = child_rule->anode_cost;
+    node->val.anode.prio = child_rule->prio;
     node->val.anode.position = child_rule->position;
     node->val.anode.next_copy = NULL;
     // IXML Copy the rule name mark to the generated abstract node, or the mark of the rhs position.
@@ -1071,7 +1072,20 @@ static int pruned_cost(YaepTreeNode *node)
     return node->type == YAEP_ANODE ? -node->val.anode.cost - 1 : 0;
 }
 
-/* Keep the cheapest alternatives of the list node, whose alternatives have been pruned, only
+/* Is the pruned node a better than the pruned node b? A dead node is the worst. Then the rule with
+   the highest priority is the best, and among those the cheapest (cost_first_p: the other way around). */
+static bool is_better(YaepParseState *ps, YaepTreeNode *a, YaepTreeNode *b)
+{
+    int cost_a = pruned_cost(a), cost_b = pruned_cost(b);
+    int prio_a = a->type == YAEP_ANODE ? a->val.anode.prio : 0;
+    int prio_b = b->type == YAEP_ANODE ? b->val.anode.prio : 0;
+    if ((cost_a == DEAD_COST) != (cost_b == DEAD_COST)) return cost_b == DEAD_COST;
+    if (ps->run.cost_first_p && cost_a != cost_b) return cost_a < cost_b;
+    if (prio_a != prio_b) return prio_a > prio_b;
+    return cost_a < cost_b;
+}
+
+/* Keep the best alternatives of the list node, whose alternatives have been pruned, only
    the first one when one parse is wanted. A controlled ambiguity keeps all its alternatives,
    whatever they cost, but only the cheapest split of each. Its cost is the cost of the cheapest
    alternative. The list is compacted in place and pruned once (was_pruned is then true), since
@@ -1079,12 +1093,12 @@ static int pruned_cost(YaepTreeNode *node)
 static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, bool was_pruned, int *cost)
 {
     bool packed = node->val.alt.packed;
-    int min_cost = INT_MAX;
-    for (YaepTreeNode *alt = node; alt != NULL; alt = alt->val.alt.next)
+    YaepTreeNode *best = node->val.alt.node;
+    for (YaepTreeNode *alt = node->val.alt.next; alt != NULL; alt = alt->val.alt.next)
     {
-        int c = pruned_cost(alt->val.alt.node);
-        if (c < min_cost) min_cost = c;
+        if (is_better(ps, alt->val.alt.node, best)) best = alt->val.alt.node;
     }
+    int min_cost = pruned_cost(best);
     *cost = min_cost;
     if (!was_pruned)
     {
@@ -1094,7 +1108,7 @@ static YaepTreeNode *prune_alternatives(YaepParseState *ps, YaepTreeNode *node, 
         {
             YaepTreeNode *n = alt->val.alt.node;
             if (pruned_cost(n) == DEAD_COST && min_cost != DEAD_COST) continue;
-            if (packed ? has_other_split(node, alt, true) : pruned_cost(n) != min_cost) continue;
+            if (packed ? has_other_split(node, alt, true) : is_better(ps, best, n)) continue;
             if (!packed && last != NULL && ps->run.one_parse_p) break;
             last = last == NULL ? node : last->val.alt.next;
             last->val.alt.node = n;

@@ -1,0 +1,9 @@
+START
+s = a | {[xmq prefer]} | {[xmq avoid]} b, b.
+a = .
+b = .
+INPUT
+
+OUTPUT
+s
+END

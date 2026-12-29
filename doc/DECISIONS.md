@@ -827,3 +827,8 @@ character is read in the loop only when the lookahead tables decide it alone, ev
 
 Xmq that has no well-formed xml is refused when it is read, in C, Java and javascript, instead of keeping the first or the
 last one: an attribute name (with its prefix) given twice, a second doctype and a doctype after the first element (r5).
+
+## D162 2026-12-29 Priorities in ixml are pragmas, first in an alternative
+
+`{[xmq prefer]}` (1), `{[xmq avoid]}` (-1) and `{[xmq prio N]}` build on CoffeePot's `{[nineml priority N]}`, not new syntax
+like `%prefer`. The highest wins among the alternatives over the same text, then the cost decides. Misplaced is an error.

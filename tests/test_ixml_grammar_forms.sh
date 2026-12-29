@@ -57,6 +57,29 @@ printf 's = r, q. r =* a | b. q =<< a | b. a = "x". b =< "x".' > "$OUTPUT/cost.i
 diff "$OUTPUT/cost.out" "$OUTPUT/cost_xml.out" || fail "cost: the xml form gives another result"
 grep -q "ambiguous" "$OUTPUT/cost.out" || fail "cost: the rule r is not ambiguous"
 
+# The attribute prio of an alternative.
+printf 's = a | {[xmq prefer]} b | ({[xmq prio -7]} "x"). a = "x". b = "x".' > "$OUTPUT/prio.ixml"
+"$PROG" library/core/ixmlnotcost.ixml "$OUTPUT/prio.ixml" :to-xml > "$OUTPUT/prio.xml" || fail "prio: no xml form"
+grep -q 'alt prio="-7"' "$OUTPUT/prio.xml" || fail "prio: no attribute prio"
+test "$("$PROG" --ixml="$OUTPUT/prio.xml" -i x :to-xml)" = "<s><b>x</b></s>" || fail "prio: the xml form gives another result"
+
+# The errors of the priorities.
+prio_error()
+{
+    printf '%s' "$1" > "$OUTPUT/prio_error.ixml"
+    if "$PROG" --ixml="$OUTPUT/prio_error.ixml" -i x :to-xml > "$OUTPUT/prio_error.out" 2>&1; then fail "prio: accepted $1"; fi
+    grep -qF "$2" "$OUTPUT/prio_error.out" || fail "prio: another error for $1"
+}
+prio_error '{[xmq prefer]} s = "x".' "a priority must be first in an alternative"
+prio_error 's = "x", {[xmq prefer]} "y".' "a priority must be first in an alternative"
+prio_error 's = "x" {[xmq prefer]} | "y".' "a priority must be first in an alternative"
+prio_error 's = {[xmq prefer]} {[xmq avoid]} "x".' "the alternative already has a priority"
+prio_error 's =* {[xmq prefer]} "x" | a. a = "x".' "its alternatives can not have priorities"
+for p in "" " " " foo" " prefer 1" " prio" " prio x" " prio 1-" " prio 1 2" " prio 1234567890" " prefer {} "
+do
+    prio_error "s = {[xmq$p]} \"x\"." "a pragma of xmq must be"
+done
+
 check marks 'abcd' <<'G'
 S: @a, ^b, -c, d. a: "a". -b: "b". c: "c". @d: "d".
 G

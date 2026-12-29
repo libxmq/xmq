@@ -1,0 +1,11 @@
+START
+number = {[xmq prefer]} hex | {[xmq prefer]} dec.
+hex =< ['0'-'9'; 'a'-'f']+.
+dec = ['0'-'9']+.
+INPUT
+42
+OUTPUT
+number {
+    dec = 42
+}
+END

@@ -162,6 +162,7 @@ static YaepRule *rule_new_start(YaepParseState *ps, YaepSymbol *lhs, const char 
     rule->lhs = lhs;
     rule->mark = 0;
     rule->contains_not_operator = false;
+    rule->prio = 0;
     if (anode == NULL)
     {
         rule->anode = NULL;
@@ -1441,6 +1442,7 @@ int yaep_add_rule(YaepParseRun *pr,
                   const char *node_name,
                   char mark,
                   int cost,
+                  int prio,
                   bool packed)
 {
     YaepParseState *ps = (YaepParseState*)pr;
@@ -1471,6 +1473,7 @@ int yaep_add_rule(YaepParseRun *pr,
     rule_new_stop(ps);
 
     rule->mark = mark;
+    rule->prio = prio;
     memcpy(rule->marks, marks, rhs_len);
     // Every symbol of the rhs is a child of the node, in the same order.
     rule->trans_len = (int)rhs_len;

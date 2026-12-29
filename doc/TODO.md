@@ -789,3 +789,23 @@ When the start rule can not match any text there is an "internal error" message 
 printf "s = s, 'a'." > g.ixml
 xmq --ixml=g.ixml -i a :to-xml ; echo $?   # nonterm `$' does not derive any term string, 0
 ```
+
+## xmqj has no priorities in ixml grammars
+
+`xmq` chooses `dec` here, `xmqj` (also `:generate-parser`) refuses the grammar:
+
+```sh
+printf "n = hex | {[xmq prefer]} dec. hex = ['0'-'9']+. dec = ['0'-'9']+." > g.ixml
+xmq --ixml=g.ixml -i 42 :to-xml    # <n><dec>42</dec></n>
+xmqj --ixml=g.ixml -i 42 :to-xml   # the priorities ... are not implemented in xmqj
+```
+
+## An avoided loop in an ixml grammar is still reported as ambiguous
+
+The tree is right, but `ixml:state="ambiguous"` is set, since any loop that costs 0 sets it (`next_candidate` in
+`yaep_tree.c`), also when its alternative has a lower priority than the one that is chosen:
+
+```sh
+printf "a = 'x' | {[xmq avoid]} a." > g.ixml
+xmq --ixml=g.ixml -i x :to-xml     # ambiguous, but only 'x' can be chosen
+```

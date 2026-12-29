@@ -1,18 +1,21 @@
-{ v1a Render an ixml grammar as html, from the ixml specification.
+{ v1b Render an ixml grammar as html, from the ixml specification.
   Extended with the xmq ixml extensions: renaming name>alias, rule costs =< and
-  =<<, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
+  =<<, priorities {{[xmq prefer]}}, controlled ambiguity =* and negative lookahead !factor, and %error (with a mark and a rename, eg
   -%error or %error>bad) for the text skipped by xmq --ixml-recover.
   The characters < and & are escaped. }
 {version 2022-06-07}
          ixml:  +"<HTML>", HEADER, +"<BODY><PRE>", s, prolog?, rule++RS, s, +"</PRE></BODY></HTML>".
 
-           -s: (whitespace; comment)*. {Optional spacing}
-          -RS: (whitespace; comment)+. {Required spacing}
+           -s: (whitespace; comment; pragma)*. {Optional spacing}
+          -RS: (whitespace; comment; pragma)+. {Required spacing}
   -whitespace: [Zs]; tab; lf; cr.
          -tab: #9.
           -lf: #a.
           -cr: #d.
-     -comment: +'<SPAN CLASS="comment">', "{", (cchar; comment)*, "}", +'</SPAN>'.
+     -comment: +'<SPAN CLASS="comment">', "{", !pragmastart, (cchar; nested)*, "}", +'</SPAN>'.
+      -nested: +'<SPAN CLASS="comment">', "{", (cchar; nested)*, "}", +'</SPAN>'.
+      -pragma: +'<SPAN CLASS="mark">', "{", pragmastart, (cchar; nested)*, "}", +'</SPAN>'.
+ -pragmastart: "[xmq", [" "; #9; #a; #d; "]"].
        -cchar: ~["{}<&"]; lt; amp.
           -lt: -"<", +"&lt;".
          -amp: -"&", +"&amp;".

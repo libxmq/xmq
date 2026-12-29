@@ -359,7 +359,8 @@ why yaep must build the whole forest before it can choose. The alternatives disc
 - **Costs on alternatives** (`%cost=N` in an alternative instead of `=<` on a rule).
   yaep already has a cost per alternative internally (each alternative is a yaep rule), so
   only the syntax changes. It is still a sum, and still needs the forest or Viterbi.
-- **Local preference** (`%prefer`/`%avoid`, or `<` and `>` levels on an alternative).
+- **Local preference** (added 2026-12-29 as `{[xmq prefer]}` and `{[xmq avoid]}`, but chosen after all
+  the parses are built; or `<` and `>` levels on an alternative).
   Compared only between the alternatives of one rule over the same span, nothing is summed.
   The tree builder picks the lowest level in the candidate loop, in one pass, so it is as
   fast as one parse. It says the intent where the decision is made (c.ixml's three costs

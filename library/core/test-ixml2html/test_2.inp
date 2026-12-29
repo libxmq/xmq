@@ -1,0 +1,4 @@
+{ numbers {[xmq prefer]} }
+number = hex | { decimal wins } {[xmq prefer]} dec | ({[xmq  prio -2 ]} 'x' | {[xmq avoid]} ). {[other thing]}
+hex = ['0'-'9';'a'-'f']+.
+dec = ['0'-'9']+.

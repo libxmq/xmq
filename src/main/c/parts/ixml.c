@@ -681,6 +681,16 @@ void parse_ixml_alias(XMQParseState *state, const char **alias_start, const char
     IXML_DONE(alias, state);
 }
 
+/** Read the whitespace and comments before an alternative, here it can get a priority, eg
+    a = b | {[xmq prefer]} c. The rule that is being read is the alternative. */
+static void parse_ixml_alt_start(XMQParseState *state)
+{
+    state->ixml_alt_start = true;
+    state->ixml_prio_seen = false;
+    parse_ixml_whitespace(state);
+    state->ixml_alt_start = false;
+}
+
 void parse_ixml_alt(XMQParseState *state)
 {
     // alt: term**(-",", s).
@@ -727,7 +737,7 @@ void parse_ixml_alts(XMQParseState *state)
     // alts: alt++(-[";|"], s).
     for (;;)
     {
-        parse_ixml_whitespace(state);
+        parse_ixml_alt_start(state);
 
         if (is_ixml_eob(state) ||
             is_ixml_rule_end(*(state->i)) ||
@@ -761,7 +771,6 @@ void parse_ixml_alts(XMQParseState *state)
         // The yaep grammar performs | by having mutiple rule entries
         // with the same name. We reached an alternative version of this
         // rule, create a new rule with the same name.
-        parse_ixml_whitespace(state);
         IXMLNonTerminal *name = state->ixml_rule->rule_name;
         char mark = state->ixml_rule->mark;
         // The cost rule =< ... applies to all alternatives of the rule.
@@ -920,10 +929,61 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *out_tmark)
     return nt;
 }
 
+/** Is the comment from start to stop a pragma of xmq, {[xmq ...]}? For other ixml processors it is
+    a comment. The pragmas of others, eg {[nineml ...]}, are comments here. */
+static bool is_ixml_xmq_pragma(const char *start, const char *stop)
+{
+    if (stop - start < 7 || strncmp(start, "{[xmq", 5)) return false;
+    char c = start[5];
+    return c == ']' || c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+/** The priorities {[xmq prefer]} (1), {[xmq avoid]} (-1) and {[xmq prio 3]}, first in an alternative. */
+static void parse_ixml_xmq_pragma(XMQParseState *state, const char *start, const char *stop)
+{
+    char text[64], word[16], number[16], rest;
+    size_t len = stop - start;
+    int prio = 0;
+    bool ok = len < sizeof(text) && stop[-2] == ']';
+    if (ok)
+    {
+        // The words between {[xmq and ]}.
+        memcpy(text, start+5, len-7);
+        text[len-7] = 0;
+        int n = sscanf(text, "%15s %15s %c", word, number, &rest);
+        if (n == 1 && !strcmp(word, "prefer")) prio = 1;
+        else if (n == 1 && !strcmp(word, "avoid")) prio = -1;
+        else if (n == 2 && !strcmp(word, "prio"))
+        {
+            const char *digits = number[0] == '-' ? number+1 : number;
+            size_t num_digits = strspn(digits, "0123456789");
+            ok = num_digits > 0 && num_digits <= 9 && digits[num_digits] == 0;
+            if (ok) prio = atoi(number);
+        }
+        else ok = false;
+    }
+    if (!ok)
+    {
+        ixml_grammar_error(state, "a pragma of xmq must be {[xmq prefer]}, {[xmq avoid]} or {[xmq prio N]},"
+                           " where N has at most 9 digits");
+    }
+    if (!state->ixml_alt_start) ixml_grammar_error(state, "a priority must be first in an alternative");
+    if (state->ixml_prio_seen) ixml_grammar_error(state, "the alternative already has a priority");
+    if (state->ixml_rule->expected_ambiguity)
+    {
+        ixml_grammar_error(state, "the rule %s is =*, its alternatives can not have priorities",
+                           state->ixml_rule->rule_name->name);
+    }
+    state->ixml_prio_seen = true;
+    state->ixml_prios_enabled = true;
+    state->ixml_rule->prio = prio;
+}
+
 void parse_ixml_comment(XMQParseState *state)
 {
     IXML_STEP(comment, state);
     assert (*(state->i) == '{');
+    const char *start = state->i;
 
     EAT(comment_start, 1);
 
@@ -943,6 +1003,7 @@ void parse_ixml_comment(XMQParseState *state)
         else if (c == '}' && --depth == 0) break;
         EAT(comment_inside, 1);
     }
+    if (is_ixml_xmq_pragma(start, state->i+1)) parse_ixml_xmq_pragma(state, start, state->i+1);
     EAT(comment_stop, 1);
 
     IXML_DONE(comment, state);
@@ -1190,8 +1251,6 @@ void parse_ixml_group(XMQParseState *state)
     }
 
     EAT(left_par, 1);
-
-    parse_ixml_whitespace(state);
 
     // The group is a generated rule with the alternatives. They may be empty,
     // eg () or (; 'a'), then the group matches the empty input.
@@ -1669,8 +1728,6 @@ void parse_ixml_rule(XMQParseState *state)
         state->i++;
     }
 
-    parse_ixml_whitespace(state);
-
     parse_ixml_alts(state);
 
     c = *(state->i);
@@ -1946,7 +2003,7 @@ static int ixml_add_rule_to_yaep(IXMLRule *rule, YaepParseRun *run)
     const char *name = rule->rule_name->name;
     const char *alias = rule->rule_name->alias;
     int rc = yaep_add_rule(run, name, num_rhs, rhs, marks, aliases, alias ? alias : name,
-                           rule->mark, rule->cost, rule->expected_ambiguity);
+                           rule->mark, rule->cost, rule->prio, rule->expected_ambiguity);
     free(rhs);
     free(aliases);
     free(marks);
@@ -2680,6 +2737,16 @@ static void fx_alts(IXMLFromXml *x, XMQNode *e)
         if (!fx_is(alt, "alt")) { fx_error(x, "expected alt, not %s", xml_node_name(alt)); continue; }
         if (!first_alt) membuffer_append(x->mb, "; ");
         first_alt = false;
+        // The extension {[xmq prio 3]}, the reader checks the number.
+        char *prio = fx_attr(alt, "prio");
+        if (prio)
+        {
+            if (!prio[0] || strspn(prio, "-0123456789") != strlen(prio)) fx_error(x, "the prio of an alt must be a number, not %s", prio);
+            membuffer_append(x->mb, "{[xmq prio ");
+            membuffer_append(x->mb, prio);
+            membuffer_append(x->mb, "]} ");
+        }
+        free(prio);
         bool first = true;
         for (XMQNode *f = fx_first(alt); f; f = fx_next(f))
         {

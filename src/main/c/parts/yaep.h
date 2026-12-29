@@ -117,6 +117,9 @@ struct YaepParseRun
     bool one_parse_p;
     // Build the tree with the minimal cost, or all of them when one_parse_p is not set.
     bool cost_p;
+    // Compare the costs before the priorities of the rules, otherwise the priorities come first.
+    // Used by the recovery of ixml, where the fewest skipped characters is the most important.
+    bool cost_first_p;
     // Called once when the parse fails, with the number of the token where it failed.
     // It must be set.
     void (*syntax_error)(YaepParseRun *pr, int err_tok_num);
@@ -198,6 +201,8 @@ struct YaepAbstractNode
     /* References for nodes for which the abstract node refers.  The end
        marker of the array is value NULL. */
     YaepTreeNode **children;
+    /* The priority of its rule, the alternative with the highest is chosen. */
+    int prio;
     /* The position, from 1, of its rule among the rules with the same left hand side. */
     int position;
     /* The build step that added the node (YAEP_TRACE_TREE). */
@@ -285,7 +290,7 @@ extern int yaep_add_terminal(YaepParseRun *pr, const char *name, int code, bool 
 
 /* Add a rule for the nonterminal LHS. RHS has the names of its RHS_LEN symbols, those that
    are not terminals are nonterminals. The translation of the rule is a node with the name
-   NODE_NAME and the cost COST, its children are the translations of the rhs symbols.
+   NODE_NAME, the cost COST and the priority PRIO, its children are the translations of the rhs symbols.
    MARK is the ixml mark of the node, MARKS and ALIASES (NULL if it has none) are those of
    each rhs symbol. PACKED is true when the LHS is a controlled ambiguity (=* in ixml): all
    its parses over the same input are kept as alternatives, also when only one parse is built. */
@@ -298,6 +303,7 @@ extern int yaep_add_rule(YaepParseRun *pr,
                          const char *node_name,
                          char mark,
                          int cost,
+                         int prio,
                          bool packed);
 
 /* CLASS_HAS_CODE decides if the code of a terminal is a member of a class terminal.
