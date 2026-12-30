@@ -216,17 +216,18 @@ if test "x$CLANG" = xyes; then
     GCC_EXTRA_CFLAGS=""
 else
     AC_MSG_RESULT([checking type of compiler: using g++])
-    GCC_EXTRA_CXXFLAGS="-Wno-maybe-uninitialized"
-    GCC_EXTRA_CFLAGS=""
+    # Only gcc has these warnings, clang (also on macos, where it is called gcc) warns about them.
+    GCC_EXTRA_CXXFLAGS="-Wno-clobbered -Wno-maybe-uninitialized"
+    GCC_EXTRA_CFLAGS="-Wno-clobbered"
 fi
 
-CXXFLAGS="-DPLATFORM_${PLATFORM} ${CXXFLAGS_EXTRAS} -D${MNEMONIC} -Wall -Wunused-variable -Wextra -Wno-clobbered -Wno-unused-parameter -Wno-attributes -Wparentheses -Wmissing-declarations -Werror=implicit-function-declaration -Wredundant-decls -Wimplicit -Wno-unused-variable -Wno-error=deprecated-declarations -fmessage-length=0 -std=c++11 $GCC_EXTRA_CXXFLAGS -Wno-unused-function -Wreturn-type"
+CXXFLAGS="-DPLATFORM_${PLATFORM} ${CXXFLAGS_EXTRAS} -D${MNEMONIC} -Wall -Wunused-variable -Wextra -Wno-unused-parameter -Wno-attributes -Wparentheses -Wmissing-declarations -Werror=implicit-function-declaration -Wredundant-decls -Wimplicit -Wno-unused-variable -Wno-error=deprecated-declarations -fmessage-length=0 -std=c++11 $GCC_EXTRA_CXXFLAGS -Wno-unused-function -Wreturn-type"
 
 CXXFLAGS_release="-O3"
 CXXFLAGS_debug="-O0 -g"
 CXXFLAGS_asan="-O0 -g ${ASAN_CFLAGS}"
 
-CFLAGS="-DPLATFORM_${PLATFORM} ${CFLAGS_EXTRAS} -D${MNEMONIC} $GCC_EXTRA_CFLAGS -Wall -Wunused-variable -Wextra -Wno-clobbered -Wno-unused-parameter -Wno-attributes -Wparentheses -Wmissing-declarations -Werror=implicit-function-declaration -Wredundant-decls -Wimplicit -Wno-unused-variable -Wno-error=deprecated-declarations -fmessage-length=0 -Wno-unused-function -Wreturn-type"
+CFLAGS="-DPLATFORM_${PLATFORM} ${CFLAGS_EXTRAS} -D${MNEMONIC} $GCC_EXTRA_CFLAGS -Wall -Wunused-variable -Wextra -Wno-unused-parameter -Wno-attributes -Wparentheses -Wmissing-declarations -Werror=implicit-function-declaration -Wredundant-decls -Wimplicit -Wno-unused-variable -Wno-error=deprecated-declarations -fmessage-length=0 -Wno-unused-function -Wreturn-type"
 
 CFLAGS_release="-O3"
 CFLAGS_debug="-O0 -g"
