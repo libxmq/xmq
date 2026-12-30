@@ -606,6 +606,11 @@ The atomic types, casts, `xs:decimal`, the printing of doubles and dates and dur
 logs in `build/i/logs/`. The menus come from `#i:` markers in the Makefile; the Configure menu finds cross compilers
 and filc (built in `build/<cpu>-filc-<os>/`) and switches hosts off and on.
 
+## 2026-12-18: signed xml, :sign, :verify and :to-xml --c14n
+
+An xmq document can be signed and stay valid when it is formatted again. `:to-xml --c14n` prints the canonical bytes (a port of
+libxml2's c14n.c, C and Java), `:sign` and `:verify` use them and run `openssl`. Tested against xmlsec1 and samlsign.
+
 ## 2026-12-22: the getters return an XMQStatus
 
 `xmqGetString(doc, xpath, &value)` etc could not tell a missing node from an empty one, a bad xpath or `12abc`;
@@ -827,3 +832,8 @@ grammar works, also ambiguous ones, `--ixml-all-parses` too, and java.ixml takes
 
 The LL(*) interpreter, the Earley parser and `xmqj --traceixml`, which showed the Earley parse, are gone. `xmq` keeps
 `--traceixml`. `:analyze` still tells whether a grammar is LL(*), and tests an input with the new engine.
+
+## 2026-12-30 The ixml engines of xmq and xmqj are compared and tested with the ixml suite
+
+`make testcj` also compares the ixml results of `xmq` and `xmqj` on 280 grammars and inputs. `make test_ixml_standard_xmq` (3 of
+890 fail) and `make test_ixml_standard_xmqj` (45 fail) run the ixml community suite, the failures are in TODO.
