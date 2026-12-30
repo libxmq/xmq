@@ -817,3 +817,8 @@ yaep once and parsed once. `:parse --on-error=keep` and the failure document are
 
 A rule reused while it still waited to be built only got the splits found so far, so `--ixml-all-parses` lacked parses and a
 cost could choose a dearer tree. The late splits are now added when the tree is built (`add_late_splits`).
+
+## 2026-12-30 xmqj parses ixml with one engine for all grammars
+
+`xmqj` and `IXML.java` use the new LALR+GLR engine instead of the LL(*) interpreter and the Earley parser. So any
+grammar works, also ambiguous ones, `--ixml-all-parses` too, and java.ixml takes 0.7 s for 117 KB instead of over 10 s.

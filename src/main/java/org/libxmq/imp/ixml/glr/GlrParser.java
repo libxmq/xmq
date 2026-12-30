@@ -1,7 +1,14 @@
 /* libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) */
 package org.libxmq.imp.ixml.glr;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+import org.libxmq.imp.ixml.IXMLGrammar;
 
 /**
  * Parse one input with the tables of a grammar.
@@ -97,6 +104,11 @@ final class GlrParser
     private int[] alternatives = new int[64], alternative_hash = new int[64], alternative_stamp = new int[64];
     private int num_alternatives;
 
+    /** When the input is rejected: the stacks at the position, before any reductions there. */
+    private int[] rejected_top;
+    /** Do the reductions for any next character, see findExpected. */
+    private boolean any_character;
+
     // The path of a reduction: for each symbol the edge to try next, and the symbol.
     private int[] path_node = new int[16], path_edge = new int[16], path_symbol = new int[16];
 
@@ -182,7 +194,7 @@ final class GlrParser
                     a = onlyAction(a >> 2);
                     if (a == Tables.CONFLICT) return goBack(first, forest_mark);
                 }
-                if (a == 0) return -1;
+                if (a == 0) return reject(first, forest_mark);
                 int value = a >> 2;
                 if ((a & 3) == Tables.SHIFT)
                 {
@@ -199,7 +211,7 @@ final class GlrParser
                     forest.root = symbol[node];
                     return -1;
                 }
-                if (isForbidden(value)) return -1;
+                if (isForbidden(value)) return reject(first, forest_mark);
 
                 // Go down to where the production started.
                 int down = node, n = length[value];
@@ -287,6 +299,97 @@ final class GlrParser
         return first;
     }
 
+    /** The input is rejected by parseOne.
+     * @return -1 */
+    private int reject(int first, long forest_mark)
+    {
+        rejected_top = new int[] { goBack(first, forest_mark) };
+        return -1;
+    }
+
+    /** After a rejected input: find what could have come at the position, instead of the character
+     * that is there. The reductions are done again, now for any next character. Then the
+     * states on top of the stacks have all that can be read.
+     * @return the expected, sorted */
+    List<IxmlFailure.Expected> findExpected()
+    {
+        List<IxmlFailure.Expected> expected = new ArrayList<>();
+        if (rejected_top == null) return expected;
+        any_character = true;
+        startPosition();
+        for (int node : rejected_top) addTop(node);
+        reduceAll();
+        boolean end = false;
+        for (int t = 0; t < num_top; t++)
+        {
+            for (int item : tables.itemsOf(state[top[t]]))
+            {
+                IxmlFailure.Expected e = tables.expectedAt(item);
+                if (e == null) continue;
+                for (String rule : findNamedRules(top[t], item)) expected.add(new IxmlFailure.Expected(rule, e.text(), e.chars()));
+            }
+            for (int p : tables.reductionsOf(state[top[t]])) end |= p == tables.accept_production;
+        }
+        return IxmlFailure.sorted(expected, end);
+    }
+
+    /** The named rules that an item belongs to. The rule of the item can be a generated rule, for a
+     * repetition or a group, that several named rules share (see Repetitions). The stack tells
+     * which of them called it here. */
+    private Set<String> findNamedRules(int node, int item)
+    {
+        Set<String> names = new TreeSet<>();
+        Set<List<Integer>> seen = new HashSet<>();
+        List<List<Integer>> todo = new ArrayList<>();
+        todo.add(List.of(node, item));
+        while (!todo.isEmpty())
+        {
+            List<Integer> next = todo.remove(todo.size() - 1);
+            if (!seen.add(next)) continue;
+            int at = next.get(1);
+            Grammar.Rule rule = tables.ruleOf(at);
+            if (rule == null) continue;
+            if (!IXMLGrammar.isGenerated(rule.name))
+            {
+                names.add(rule.name);
+                continue;
+            }
+            // Go back to where the rule started, the items there with the rule after the dot called it.
+            Set<Integer> nodes = Set.of(next.get(0));
+            for (int i = tables.dotOf(at); i > 0; i--) nodes = findBelow(nodes);
+            for (int n : nodes)
+            {
+                for (int caller : tables.itemsOf(state[n]))
+                {
+                    if (tables.ruleAfter(caller) == tables.leftOf(at)) todo.add(List.of(n, caller));
+                }
+            }
+        }
+        return names;
+    }
+
+    /** The nodes directly below some nodes. */
+    private Set<Integer> findBelow(Set<Integer> nodes)
+    {
+        Set<Integer> result = new HashSet<>();
+        for (int n : nodes)
+        {
+            if (below[n] >= 0) result.add(below[n]);
+            for (int e = more[n]; e >= 0; e = edge_next[e]) result.add(edge_below[e]);
+        }
+        return result;
+    }
+
+    /** Forget the tables of the previous position. */
+    private void startPosition()
+    {
+        stamp++;
+        num_top = 0;
+        num_found = 0;
+        num_pairs = 0;
+        num_alternatives = 0;
+    }
+
     /** The only action of a conflict, when the others are nots that forbid what comes here.
      * @param index the index of the conflict
      * @return the action, 0 if all are forbidden, or CONFLICT if several remain */
@@ -306,7 +409,7 @@ final class GlrParser
     /** Is the production for nots with several characters, and are the characters of one of them here? */
     private boolean isForbidden(int production)
     {
-        if (production <= tables.accept_production || tables.checks[production] == null) return false;
+        if (production <= tables.accept_production || tables.checks[production] == null || any_character) return false;
         for (long[][] sequence : tables.checks[production])
         {
             if ((sequence[0][look >> 6] >>> look & 1) != 0 && startsWith(sequence)) return true;
@@ -350,18 +453,16 @@ final class GlrParser
      * @return the top of the stack for parseOne, or -1 at the end as for parseOne */
     private int parseAll(int node)
     {
-        stamp++;
-        num_top = 0;
-        num_found = 0;
-        num_pairs = 0;
-        num_alternatives = 0;
+        startPosition();
         addTop(node);
         while (true)
         {
+            int num_started = num_top;
             reduceAll();
             if (offset >= stop)
             {
                 acceptAny();
+                if (forest.root < 0) rejected_top = Arrays.copyOf(top, num_started);
                 return -1;
             }
 
@@ -387,17 +488,14 @@ final class GlrParser
             if (num_next == 0)
             {
                 offset -= look_bytes;
+                rejected_top = Arrays.copyOf(top, num_started);
                 return -1;
             }
             position++;
             if (num_next == 1) return next_top[0];
 
             if (!look()) return -1;
-            num_top = 0;
-            num_found = 0;
-            num_pairs = 0;
-            num_alternatives = 0;
-            stamp++;
+            startPosition();
             for (int t = 0; t < num_next; t++) addTop(next_top[t]);
         }
     }
@@ -487,6 +585,11 @@ final class GlrParser
      * @param first the edge must be the first of the path */
     private void reduceNode(int t, int edge, boolean first)
     {
+        if (any_character)
+        {
+            for (int p : tables.reductionsOf(state[top[t]])) reducePaths(top[t], p, edge, first);
+            return;
+        }
         int a = action[state[top[t]] * columns + look];
         if ((a & 3) != Tables.CONFLICT)
         {

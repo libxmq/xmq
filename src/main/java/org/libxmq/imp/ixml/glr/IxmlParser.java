@@ -91,7 +91,8 @@ public final class IxmlParser implements IxmlEngine
                   : IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, parser.offset, stop);
         }
         if (silent) return new XmlDocument();
-        // What the parser expected is not known yet.
-        return IxmlFailure.document(buf, start, stop, parser.position, error, List.of());
+        // Only a syntax error has something else that was expected.
+        List<IxmlFailure.Expected> expected = error.equals("syntax error") ? parser.findExpected() : List.of();
+        return IxmlFailure.document(buf, start, stop, parser.position, error, expected);
     }
 }

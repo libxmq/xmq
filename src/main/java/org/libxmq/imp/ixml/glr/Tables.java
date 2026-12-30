@@ -78,6 +78,9 @@ public final class Tables
     /** For the productions of the nots with several characters: the forbidden sequences, each
      * character a set of classes. Null for the others, they need no check. */
     final long[][][][] checks;
+    /** The productions that end in state s are reductions[reduction_start[s]] to
+     * reductions[reduction_start[s+1]-1]. */
+    private final int[] reduction_start, reductions;
 
     /** For each state the run of characters that can be read there in one go, or null. */
     final Run[] runs;
@@ -177,6 +180,8 @@ public final class Tables
         States states = new States();
         num_states = states.count;
         kernels = states.kernels.toArray(new int[0][]);
+        reduction_start = states.reduction_start.toArray();
+        reductions = states.reductions.toArray();
         long[] lookahead = new Lookahead(states).compute();
 
         // Fill in the actions.
@@ -327,6 +332,72 @@ public final class Tables
             for (int g = goto_start[s]; g < goto_start[s + 1]; g++) table[s * num_left + goto_left[g]] = goto_state[g];
         }
         goto_table = table;
+    }
+
+    /** The productions that end in a state, whatever character comes next.
+     * @param state the state
+     * @return the numbers of the productions */
+    int[] reductionsOf(int state)
+    {
+        return Arrays.copyOfRange(reductions, reduction_start[state], reduction_start[state + 1]);
+    }
+
+    /** All items of a state: those it is made of, and the rules that can start there.
+     * @param state the state
+     * @return the items */
+    int[] itemsOf(int state)
+    {
+        BitSet started = new BitSet(num_left);
+        IntList items = new IntList();
+        for (int item : kernels[state]) items.add(item);
+        for (int i = 0; i < items.size; i++)
+        {
+            int s = item_symbol[items.items[i]];
+            if (s < 0 || s == END || started.get(s)) continue;
+            started.set(s);
+            for (int p : productions_of[s]) items.add(item_start[p]);
+        }
+        return items.toArray();
+    }
+
+    /** The rule after the dot of an item.
+     * @param item the item
+     * @return the number of the rule, -1 if there is a character or nothing */
+    int ruleAfter(int item)
+    {
+        return item_symbol[item] == END ? -1 : Math.max(item_symbol[item], -1);
+    }
+
+    /** The number of symbols on the stack before the dot of an item. */
+    int dotOf(int item)
+    {
+        return item - item_start[item_production[item]];
+    }
+
+    /** The rule of an item, null for the item that accepts the input. */
+    Grammar.Rule ruleOf(int item)
+    {
+        int p = item_production[item];
+        return p < accept_production ? grammar.productions.get(p).rule : null;
+    }
+
+    /** The number of the rule of an item. */
+    int leftOf(int item)
+    {
+        return left[item_production[item]];
+    }
+
+    /** What can be read after the dot of an item, as it is written in the grammar.
+     * @param item the item
+     * @return what is expected, null if there is no character after the dot */
+    IxmlFailure.Expected expectedAt(int item)
+    {
+        if (item_symbol[item] >= 0 || item_symbol[item] == END) return null;
+        int p = item_production[item];
+        Production production = grammar.productions.get(p);
+        int dot = symbolIndex(p, dotOf(item));
+        while (production.symbols.get(dot) instanceof Insertion) dot++;
+        return IxmlFailure.expectedAt(production, dot);
     }
 
     /** The index in the goto lists, the goto must exist. */
@@ -962,7 +1033,14 @@ public final class Tables
     {
         int p = item_production[item], dot = item - item_start[p];
         if (p == accept_production) return "accept → " + (dot == 0 ? "· " : "") + grammar.start + (dot == 1 ? " ·" : "");
-        // The dot counts the symbols on the stack, see stackSymbols.
+        return Grammar.show(grammar.productions.get(p), symbolIndex(p, dot));
+    }
+
+    /** The symbol after the dot in a production of the grammar.
+     * @param dot the number of symbols on the stack before it, see stackSymbols
+     * @return its index among all the symbols, with the insertions and each of the nots */
+    private int symbolIndex(int p, int dot)
+    {
         List<Symbol> symbols = grammar.productions.get(p).symbols;
         int i = 0;
         boolean in_nots = false;
@@ -975,7 +1053,7 @@ public final class Tables
             in_nots = s instanceof Not;
             seen++;
         }
-        return Grammar.show(grammar.productions.get(p), i);
+        return i;
     }
 
     private String describeLeft(int l)

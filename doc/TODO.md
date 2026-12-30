@@ -416,27 +416,23 @@ END
 cc -O2 -Isrc/main/c -o first first.c build/default/release/libxmq.a -lm && ./first
 ```
 
-## xmqj: parse ixml only with the Earley parser
+## xmq: the column of an ixml error is one too small after the first line
 
-`xmqj` analyzes the grammar as LL(*) and interprets it (`IXMLAnalyzer`), while `xmq` always uses its Earley engine. The
-analysis runs for every command and takes about 10 s for java.ixml, and `xmqj` refuses a grammar that is not LL(*), eg an
-ambiguous one. Use the Earley parser (`imp/ixml/earley`) for all ixml parsing in `xmqj` and in the api (`IXML.java`, which
-now uses it only when the grammar is not LL(*)), and drop the analyze step there. `:analyze` and `:generate-parser` still
-need the analysis.
+`find_line_col` in `src/main/c/parts/text.c` starts a new line at column 0, but the first line at column 1.
 
 ```sh
-time xmqj src/main/java/org/libxmq/XMQAttr.java --ixml=library/lang/java.ixml :to-xml > /dev/null   # 11 s
-time xmq  src/main/java/org/libxmq/XMQAttr.java --ixml=library/lang/java.ixml :to-xml > /dev/null   # 0.02 s
+printf "s = 'a', #a, 'b'." > g.ixml; printf 'a\nx' > i.txt
+xmq g.ixml i.txt     # ixml:2:0: syntax error
+xmqj g.ixml i.txt    # ixml:2:1: syntax error, the x is the first character of line 2
 ```
 
-The Java Earley parser first needs:
+## xmq and xmqj exit differently with --ixml-fail-silent
 
-- **The not operator.** `EarleyParser.removeForbiddenByNots` is not implemented, so a `!` is ignored:
-  `s = 'a', !'b', ['a'-'z'].` accepts `ab`, which `xmq` rejects.
-- **Speed.** A repetition takes more than quadratic time: `s = c*. -c = ['a'-'z'].` takes 2 s for 1000 characters and
-  12 s for 2000, and XMQAttr.java (2.4 KB) takes 29 s after the grammar is read. The time is in `EarleyParser.complete`.
-
-Then compare the trees and the error messages with `xmq` on the ixml tests (`make testcj` has only xml, html, xslt and xsd).
+```sh
+printf "s = 'a'." > g.ixml
+xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
+xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
+```
 
 ## Keep the types of an XPath 3.1 result in the DOM
 

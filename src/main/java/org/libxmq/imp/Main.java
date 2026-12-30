@@ -244,9 +244,9 @@ public class Main
             String input = files.size() > 1 ? Files.readString(Path.of(files.get(1)), StandardCharsets.UTF_8) : null;
             if (tree)
             {
-                XmlDocument doc = org.libxmq.imp.ixml.IXMLAnalyzer.parse(grammar, input);
+                XmlDocument doc = org.libxmq.imp.ixml.glr.IxmlParser.compile(grammar).parseInputOrFailure(input, false);
                 System.out.println(XMQPrinter.toXmq(doc));
-                return 0;
+                return org.libxmq.imp.ixml.glr.IxmlFailure.isFailure(doc) ? 1 : 0;
             }
             XmlDocument result = org.libxmq.imp.ixml.IXMLAnalyzer.analyze(grammar, input);
             System.out.print(XmlSave.docDump(result, "UTF-8", true));

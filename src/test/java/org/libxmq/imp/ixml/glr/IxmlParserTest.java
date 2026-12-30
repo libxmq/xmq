@@ -266,4 +266,32 @@ public class IxmlParserTest
                      all("s = i. i = i | a | b. a = 'x'. b = 'x'.", "x"));
         assertEquals("<s>x</s>", all("s = 'x'.", "x"));
     }
+
+    /** The lines about what was expected in the error of a rejected input. */
+    private static String expected(String grammar, String input)
+    {
+        String e = error(grammar, input);
+        int i = e.indexOf("\nexpected ");
+        return i < 0 ? "" : e.substring(i + 1);
+    }
+
+    @Test public void expectedSymbols()
+    {
+        assertEquals("expected s: 'bc'", expected("s = 'abc'.", "ax"));
+        assertEquals("expected s: 'c'\nexpected t: ['a'-'b']\nexpected end of input", expected("s = t*, 'c'?. t = ['a'-'b'].", "ax"));
+        // The end of the input is rejected.
+        assertEquals("expected s: 'c'\nexpected t: ['a'-'b']", expected("s = t*, 'c'. t = ['a'-'b'].", "a"));
+        // Several stacks, a and b.
+        assertEquals("expected a: 'y' or 'z'\nexpected b: 'w'", expected("s = a | b. a = 'x', ('y' | 'z'). b = 'x', 'w'.", "xq"));
+        // The repetitions of s and t are one rule in the tables, the stack tells which of them it is.
+        String same = "s = 'q', ['0'-'9']*, 'a' | t. t = 'r', ['0'-'9']*, 'b'.";
+        assertEquals("expected s: 'a' or ['0'-'9']", expected(same, "q1x"));
+        assertEquals("expected t: 'b' or ['0'-'9']", expected(same, "r1x"));
+        // An insertion is not in the input.
+        assertEquals("expected s: 'a'", expected("s = +'i', 'a'.", "x"));
+        // Without the character that the not refuses, b could come.
+        assertEquals("expected s: 'b'", expected("s = 'a', !'x', 'b'.", "ax"));
+        // A dynamic error is not about what was read.
+        assertEquals("", expected("s = @a, @a. a = 'x'.", "xx"));
+    }
 }

@@ -13,7 +13,6 @@
 # Not run: tests/ixml_grammar_*.test and a few grammars in tests/ixml/correct, which have no input.
 #
 # Usage: tests/test_ixml_glr.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
-#   ENGINE=glr      the engine of xmqj (XMQJ_IXML): glr (default), or old for the one it replaces.
 #   FILTER=regexp   only the cases with a matching name.
 #   JOBS=n          the number of parallel jobs, default all cores.
 #   TIMEOUT=n       seconds for one command, default 60.
@@ -82,6 +81,4 @@ done
 # A java daemon would run the commands with its own environment.
 unset XMQ_JAVA_DAEMON
 unset XMQ_IXML_ENGINE
-export XMQJ_IXML=${ENGINE:-glr}
-if [ "$XMQJ_IXML" = "old" ]; then unset XMQJ_IXML; fi
 exec python3 "$(dirname "$0")/compare_ixml_glr.py" "$X" "$J" "$OUT" "${JOBS:-0}" "${TIMEOUT:-60}"

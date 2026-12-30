@@ -23,36 +23,25 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package org.libxmq;
 
-import java.nio.charset.StandardCharsets;
-
-import org.libxmq.imp.ixml.IXMLAnalyzer;
-import org.libxmq.imp.ixml.IXMLGrammar;
-import org.libxmq.imp.ixml.earley.Earley;
-import org.libxmq.imp.ixml.glr.Grammar;
 import org.libxmq.imp.ixml.glr.IxmlFailure;
-import org.libxmq.imp.ixml.glr.Utf8;
+import org.libxmq.imp.ixml.glr.IxmlParser;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 
 /**
    A compiled ixml grammar, used to parse many inputs, see XMQ.compileIXML and
    XMQ.parseBufferWithIXML. Like an XMQDoc parsed with XMQ_CONTENT_IXML in xmq.h.
-   A grammar that is LL(*) is parsed with the fast predictive parser, any other
-   grammar with the Earley parser.
+   Any ixml grammar can be used. Several threads can parse with it at the same time.
 */
 public final class IXML
 {
     private final String source;
-    private final IXMLAnalyzer ll; // null if the grammar is not LL(*).
-    // The grammar of the Earley parser, created on the first parse. It keeps the tokens of
-    // the code points seen in the inputs, like used_unicodes in the C version, so only the
-    // new code points of an input are added to it. Parses with it are synchronized on it.
-    private Grammar earley;
+    private final IxmlParser parser;
 
-    private IXML(String source, IXMLAnalyzer ll)
+    private IXML(String source, IxmlParser parser)
     {
         this.source = source;
-        this.ll = ll;
+        this.parser = parser;
     }
 
     /**
@@ -65,22 +54,12 @@ public final class IXML
     {
         try
         {
-            IXMLGrammar.parse(grammar);
+            return new IXML(grammar, IxmlParser.compile(grammar));
         }
         catch (IllegalArgumentException e)
         {
             throw error(e.getMessage(), "grammar");
         }
-        IXMLAnalyzer ll = null;
-        try
-        {
-            ll = IXMLAnalyzer.compileParser(grammar);
-        }
-        catch (IllegalArgumentException e)
-        {
-            // Not LL(*), use the Earley parser.
-        }
-        return new IXML(grammar, ll);
     }
 
     /**
@@ -100,14 +79,12 @@ public final class IXML
      */
     public XMQDoc parse(String input) throws ParseException
     {
-        if (ll != null) return parseLL(input);
-        byte[] buf = input.getBytes(StandardCharsets.UTF_8);
-        return parseEarley(buf, 0, buf.length);
+        return result(parser.parseInputOrFailure(input, false));
     }
 
     /**
-       Parse an UTF-8 input with the grammar. The Earley parser decodes the code points
-       directly from the bytes, the input is not copied into a String.
+       Parse an UTF-8 input with the grammar. The code points are decoded directly from
+       the bytes, the input is not copied into a String.
        @param input The input to parse, UTF-8.
        @return The parse tree.
        @throws ParseException if the input is rejected by the grammar, or is not valid UTF-8.
@@ -127,35 +104,14 @@ public final class IXML
      */
     public XMQDoc parse(byte[] buf, int start, int stop) throws ParseException
     {
-        if (ll == null) return parseEarley(buf, start, stop);
-        // The LL(*) parser still works on a String.
-        for (int i = start; i < stop; )
-        {
-            int d = Utf8.decode(buf, i, stop);
-            if (d < 0) throw error(IxmlFailure.INVALID_UTF8 + ": " + Utf8.describeInvalid(buf, i, stop), "input");
-            i += Utf8.length(d);
-        }
-        return parseLL(new String(buf, start, stop - start, StandardCharsets.UTF_8));
+        return result(parser.parseInputOrFailure(buf, start, stop, false));
     }
 
-    private XmlDocument parseLL(String input) throws ParseException
+    private static XmlDocument result(XmlDocument d) throws ParseException
     {
-        XmlDocument d = ll.parseInputOrFailure(input, false);
         if (!IxmlFailure.isFailure(d)) return d;
         XmlElement info = d.rootElement().element("info");
         throw error(info != null ? info.textContent() : "syntax error", "input");
-    }
-
-    private XmlDocument parseEarley(byte[] buf, int start, int stop) throws ParseException
-    {
-        Earley.Result r;
-        synchronized (this)
-        {
-            if (earley == null) earley = Earley.grammar(source);
-            r = Earley.parse(earley, buf, start, stop);
-        }
-        if (r.doc() != null) return r.doc();
-        throw error(r.error() + " at position " + r.position(), "input");
     }
 
     private static ParseException error(String message, String source)

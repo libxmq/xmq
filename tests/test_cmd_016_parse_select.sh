@@ -158,16 +158,11 @@ check "not the first parse" 1 'xmq: --select=//house can only be given to a late
 check "not an explicit first parse" 1 'xmq: --select=//house can only be given to a later :parse' \
       :parse --select=//house $C :to-xmq -c
 
-# An ambiguous parse (both readings give the same tree), its root has the attribute ixml:state, that is not content. xmqj refuses the grammar.
-case "$PROG" in
-*xmqj*|*jar*) ;;
-*)
-    printf 's = a | a. a = "x".' > $OUTPUT/ambiguous.ixml
-    echo "<r><h>x</h></r>" > $OUTPUT/ambiguous.xml
-    check "unwrap an ambiguous parse" 0 'r{h{a=x}}' \
-          $OUTPUT/ambiguous.xml :parse --ixml=$OUTPUT/ambiguous.ixml --select=//h --replace-content --unwrap :to-xmq -c
-    ;;
-esac
+# An ambiguous parse (both readings give the same tree), its root has the attribute ixml:state, that is not content.
+printf 's = a | a. a = "x".' > $OUTPUT/ambiguous.ixml
+echo "<r><h>x</h></r>" > $OUTPUT/ambiguous.xml
+check "unwrap an ambiguous parse" 0 'r{h{a=x}}' \
+      $OUTPUT/ambiguous.xml :parse --ixml=$OUTPUT/ambiguous.ixml --select=//h --replace-content --unwrap :to-xmq -c
 
 if [ "$FAILED" = "0" ]
 then

@@ -3,7 +3,7 @@
 #
 # The controlled ambiguity =* of ixml: the grammars that are refused, and that the
 # highlighting transforms show the first alternative of an ambiguous place. The output of
-# =* is tested by tests/ixml_parse_078-086*.test. C only, xmqj needs an LL(*) grammar.
+# =* is tested by tests/ixml_parse_078-086*.test.
 
 . "$(dirname "$0")/common.sh"
 
@@ -36,7 +36,7 @@ refused()
 {
     echo "$2" > $OUTPUT/$1.ixml
     printf x > $OUTPUT/x.txt
-    check "$1" "ixml syntax error: $3" "$($PROG $OUTPUT/$1.ixml $OUTPUT/x.txt 2>&1 | grep -o 'ixml syntax error.*')"
+    check "$1" "$3" "$($PROG $OUTPUT/$1.ixml $OUTPUT/x.txt 2>&1 | grep -oF "$3")"
 }
 
 refused attribute-rule 's = r. @r =* a | b. a = "x". b = "x".' \

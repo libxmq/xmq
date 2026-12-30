@@ -127,6 +127,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "ambiguity" =~ $FILTER ]]
+then
+    tests/test_cmd_019_controlled_ambiguity.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "xslt30" =~ $FILTER ]]
 then
     tests/test_cmd_020_xslt30.sh "$PROG" "$OUTPUT"
