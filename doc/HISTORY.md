@@ -898,3 +898,9 @@ clock, since `date-018` expects that 2026-12-23 is in the future, and runs the c
 `XPath31Host.java` and `XPath31Pattern.java`: the variables, functions and documents of a host, patterns, sort keys, key tables and the
 values that a host makes and looks into. `make test_xslt30_host` compares them with C for all expressions, patterns and types of the
 W3C stylesheets, there is no difference.
+
+## 2026-12-30 Reading XSLT 3.0 stylesheets in Java
+
+`Xslt30Module.java`, the first part of `Xslt30Package.java` and `Xslt30Elements.java`, whose table a script writes from `xml_xslt30.h`. `make
+test_xslt30_module` compares them with C for all W3C stylesheets and 296 own cases, there is no difference. C no longer cuts an error
+message in the middle of a character.

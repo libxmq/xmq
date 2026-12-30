@@ -28,6 +28,7 @@ import static org.libxmq.imp.xml.XmlDomApi.*;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import org.libxmq.ParseException;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.XmlNs;
@@ -40,10 +41,22 @@ import org.libxmq.imp.xml.XmlParser;
  * xmq-cli.c), and the transform markers are replaced after a transform
  * (xmq_replace_transform_markers in xmq.c).
  */
-final class XsltSupport
+public final class XsltSupport
 {
     private XsltSupport()
     {
+    }
+
+    /**
+     * Parse a stylesheet module that is not xml, its content type is detected and all
+     * whitespace is kept.
+     * @param content The content.
+     * @return The document or null.
+     * @throws ParseException If the content cannot be parsed.
+     */
+    public static XmlDocument parseModule(byte[] content) throws ParseException
+    {
+        return Main.load(new String(content, java.nio.charset.StandardCharsets.UTF_8), content, "buffer", true, false, null, null);
     }
 
     /** Like decode_entity_ref in parts/xml.c. */

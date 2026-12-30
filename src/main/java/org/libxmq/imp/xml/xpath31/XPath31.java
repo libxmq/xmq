@@ -750,7 +750,8 @@ public final class XPath31
         /** Prefix and uri pairs that may be used in addition to the predeclared ones. */
         public String[][] namespaces = new String[0][];
         final List<Variable> variables = new ArrayList<>();
-        final List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
+        /** The decimal formats, a compiled expression keeps the list. */
+        public List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
         final List<Resource> resources = new ArrayList<>();
         final List<Document> documents = new ArrayList<>();
         final List<Collection> collections = new ArrayList<>();
@@ -772,6 +773,28 @@ public final class XPath31
         public Long randomSeed;
         /** fn:transform, null when it is not available (FOXT0004). */
         public Transform transform;
+
+        /** A copy that can be changed. The list of the decimal formats is shared. */
+        public Settings copy()
+        {
+            Settings s = new Settings();
+            s.namespaces = namespaces;
+            s.variables.addAll(variables);
+            s.decimalFormats = decimalFormats;
+            s.resources.addAll(resources);
+            s.documents.addAll(documents);
+            s.collections.addAll(collections);
+            s.baseUri = baseUri;
+            s.defaultCollation = defaultCollation;
+            s.collationAliases = collationAliases;
+            s.defaultElementNamespace = defaultElementNamespace;
+            s.noPredeclared = noPredeclared;
+            s.names = names;
+            s.now = now;
+            s.randomSeed = randomSeed;
+            s.transform = transform;
+            return s;
+        }
     }
 
     /** The function fn:transform of the settings. */
@@ -1087,7 +1110,7 @@ public final class XPath31
 
     /** The longest prefix of s that has at most max bytes in UTF-8, as C cuts a message:
         a character that does not fit is dropped (xp3_copy_message). */
-    static String cutBytes(String s, int max)
+    public static String cutBytes(String s, int max)
     {
         if (s.length() * 3 <= max) return s;
         int bytes = 0;

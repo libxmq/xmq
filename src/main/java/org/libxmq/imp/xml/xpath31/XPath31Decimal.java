@@ -40,7 +40,7 @@ public final class XPath31Decimal
     }
 
     // Xp3DecStatus.
-    static final int DEC_OK = 0;
+    public static final int DEC_OK = 0;
     static final int DEC_OVERFLOW = 1;   // The integer part does not fit in 128 bits.
     static final int DEC_DIV_ZERO = 2;
     static final int DEC_SYNTAX = 3;     // Not a lexical form of xs:decimal or xs:integer.
@@ -444,7 +444,7 @@ public final class XPath31Decimal
     /** Parse the lexical form of xs:decimal ([+-]? digits with an optional point) or, when
         integer is true, of xs:integer ([+-]? digits), without any whitespace. */
     // xp3_dec_parse
-    static int parse(String s, boolean integer, Dec[] out)
+    public static int parse(String s, boolean integer, Dec[] out)
     {
         int p = 0, end = s.length();
         boolean neg = false;
@@ -551,7 +551,7 @@ public final class XPath31Decimal
     };
 
     // xp3_dec_to_double
-    static double toDouble(Dec d)
+    public static double toDouble(Dec d)
     {
         // Both are exact as doubles, so the division is correctly rounded, like the string below.
         if (d.hi == 0 && d.lo >= 0 && d.lo <= 1L << 53 && d.scale >= 0 && d.scale < POW10.length)

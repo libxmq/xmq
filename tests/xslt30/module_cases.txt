@@ -1,0 +1,382 @@
+# Stylesheets for tests/test_xslt30_module.sh, which compares what the reading of the modules makes of them in C and in
+# Java: the whitespace, the static context, use-when, shadow attributes, static variables, modules and packages. The
+# format is that of static.txt, but there is no expected value since C is the reference.
+
+# Whitespace, comments and texts that become one.
+case	space_comment	-	xsl:template(name=a){'a ' /*c*/ ' b' /*d*/ ' ' x ' ' /*e*/ ' '}
+case	space_preserve	-	xsl:template(name=a xml:space=preserve){' ' xsl:param(name=x) ' ' xsl:choose{' ' xsl:when(test=1){' '} ' ' xsl:otherwise{' ' b(xml:space=default){' ' c ' '} ' '}} ' ' xsl:sort ' ' xsl:text{' '} ' '}
+case	space_catch	-	xsl:template(name=a xml:space=preserve){xsl:try{' ' xsl:catch{' '} ' ' xsl:catch ' '}}
+case	space_other	-	xsl:template(name=a xml:space=other){' ' b ' '}
+case	space_never	-	xsl:mode(xml:space=preserve){' '} xsl:character-map(name=a xml:space=preserve){' ' xsl:output-character(character=a string=b) ' '}
+case	space_before_completion	-	xsl:template(name=a xml:space=preserve){xsl:iterate(select=1){' ' xsl:on-completion ' ' b ' '}}
+case	entity	-	xsl:template(name=a){'a' &#10; 'b' &nbsp; 'c' &#x20ac;}
+case	pi	-	xsl:template(name=a){'a' ?x y? 'b'}
+case	text_in_root	-	'  ' xsl:template(name=a) 'x'
+
+# The static context.
+case	namespaces	-	xsl:template(name=a xmlns:f=http://g xmlns:n=http://n xmlns=http://d){b(xmlns='' xmlns:f=http://h){c}}
+case	base	-	xsl:template(name=a xml:base=sub/){b(xml:base='../x?y#z'){c(xml:base='http://other/é')}}
+case	base_bad	-	xsl:template(name=a xml:base='http://[bad')
+case	versions	-	xsl:template(name=a version=1.0){b(xsl:version=2.0){xsl:text(version=' 3.10 ')}} xsl:output(version=1.1)
+case	version_0	-	xsl:template(name=a version='')
+case	version_1	-	xsl:template(name=a version='1.')
+case	version_2	-	xsl:template(name=a version='.5')
+case	version_3	-	xsl:template(name=a version='-1')
+case	version_4	-	xsl:template(name=a version='+2.0')
+case	version_5	-	xsl:template(name=a version='1e1')
+case	version_6	-	xsl:template(name=a version='1 0')
+case	version_7	-	xsl:template(name=a version='one')
+case	version_8	-	xsl:template(name=a version='99999999999999999999999999999999999999999.0')
+case	version_9	-	xsl:template(name=a version='0.1234567890123')
+case	expand	-	xsl:template(name=a expand-text=yes){b(xsl:expand-text=' 0 '){'{1}' c(expand-text=1)}}
+case	expand_bad	-	xsl:template(name=a expand-text=maybe)
+case	mode	-	xsl:template(name=a default-mode='f:m'){b(xsl:default-mode='#unnamed') c(xsl:default-mode=' Q{http://x}m ')}
+case	mode_bad	-	xsl:template(name=a default-mode='#all')
+case	mode_prefix	-	xsl:template(name=a default-mode='n:m')
+case	element_ns	-	xsl:template(name=a xpath-default-namespace=http://e){b(xsl:xpath-default-namespace='')}
+case	collation	-	xsl:template(name=a default-collation='nothing http://www.w3.org/2013/collation/UCA?lang=sv;strength=primary http://other'){b(xsl:default-collation='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive')}
+case	collation_none	-	xsl:template(name=a default-collation='nothing http://www.w3.org/2013/collation/UCA?fallback=no;lang=xx;strength=77')
+case	collation_empty	-	xsl:template(name=a default-collation='')
+case	collation_static	-	xsl:variable(name=a static=yes select="'a' = 'A'" default-collation='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive') xsl:mode(name=x use-when="'a' = 'A'" default-collation='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive')
+case	validation_strict	-	xsl:template(name=a default-validation='strict')
+case	validation_lax	-	xsl:template(name=a default-validation='lax')
+case	validation_preserve	-	xsl:template(name=a default-validation='preserve')
+case	validation_strip	-	xsl:template(name=a default-validation=' strip ')
+case	validation_other	-	xsl:template(name=a default-validation='other')
+case	exclude	-	xsl:template(name=a exclude-result-prefixes='f e f'){b(xmlns=http://d xsl:exclude-result-prefixes='#default f'){c(xsl:exclude-result-prefixes='#all')}}
+case	exclude_all_and	-	xsl:template(name=a exclude-result-prefixes='#all f')
+case	exclude_and_all	-	xsl:template(name=a exclude-result-prefixes='f #all')
+case	exclude_default	-	xsl:template(name=a exclude-result-prefixes='#default')
+case	exclude_unknown	-	xsl:template(name=a exclude-result-prefixes='f zz')
+case	extension	-	xsl:template(name=a extension-element-prefixes='f e'){b(xsl:extension-element-prefixes=xml)}
+case	extension_ok	-	xsl:template(name=a extension-element-prefixes='f e'){b(xmlns=http://d xsl:extension-element-prefixes='#default f')}
+case	extension_unknown	-	xsl:template(name=a extension-element-prefixes='zz')
+case	extension_default	-	xsl:template(name=a extension-element-prefixes='#default')
+case	extension_reserved	-	xsl:template(name=a extension-element-prefixes='xs')
+
+# Names, value templates and patterns, the program reads every attribute as each of them.
+case	value_0	-	xsl:template(name=a){b(c='a')}
+case	value_1	-	xsl:template(name=a){b(c='f:a')}
+case	value_2	-	xsl:template(name=a){b(c=' f:a ')}
+case	value_3	-	xsl:template(name=a){b(c='zz:a')}
+case	value_4	-	xsl:template(name=a){b(c='f:')}
+case	value_5	-	xsl:template(name=a){b(c='  ')}
+case	value_6	-	xsl:template(name=a){b(c='a b')}
+case	value_7	-	xsl:template(name=a){b(c=':a')}
+case	value_8	-	xsl:template(name=a){b(c='a:b:c')}
+case	value_9	-	xsl:template(name=a){b(c='Q{http://x}a')}
+case	value_10	-	xsl:template(name=a){b(c='Q{ http://x }a')}
+case	value_11	-	xsl:template(name=a){b(c='Q{}a')}
+case	value_12	-	xsl:template(name=a){b(c='Q{a')}
+case	value_13	-	xsl:template(name=a){b(c='Q{a{b}c')}
+case	value_14	-	xsl:template(name=a){b(c='Q{a}b:c')}
+case	value_15	-	xsl:template(name=a){b(c='Q{a} b')}
+case	value_16	-	xsl:template(name=a){b(c='xml:a')}
+case	value_17	-	xsl:template(name=a){b(c='å')}
+case	value_18	-	xsl:template(name=a){b(c='a·b')}
+case	value_19	-	xsl:template(name=a){b(c='1a')}
+case	value_20	-	xsl:template(name=a){b(c='-a')}
+case	value_21	-	xsl:template(name=a){b(c='𝓐x')}
+case	value_22	-	xsl:template(name=a){b(c='à')}
+case	value_23	-	xsl:template(name=a){b(c='̀a')}
+case	value_24	-	xsl:template(name=a){b(c='a×')}
+case	value_25	-	xsl:template(name=a){b(c='{')}
+case	value_26	-	xsl:template(name=a){b(c='}')}
+case	value_27	-	xsl:template(name=a){b(c='{{')}
+case	value_28	-	xsl:template(name=a){b(c='}}')}
+case	value_29	-	xsl:template(name=a){b(c='{}')}
+case	value_30	-	xsl:template(name=a){b(c='{ }')}
+case	value_31	-	xsl:template(name=a){b(c='{(: c :)}')}
+case	value_32	-	xsl:template(name=a){b(c='{(: ( :) :)}')}
+case	value_33	-	xsl:template(name=a){b(c='{1}{2}')}
+case	value_34	-	xsl:template(name=a){b(c="a{1}b{{c}}d{'}'}e")}
+case	value_35	-	xsl:template(name=a){b(c='{"}"}')}
+case	value_36	-	xsl:template(name=a){b(c="{'a''}'}")}
+case	value_37	-	xsl:template(name=a){b(c="{map{'a':1}?a}")}
+case	value_38	-	xsl:template(name=a){b(c="{Q{u'}a}")}
+case	value_39	-	xsl:template(name=a){b(c='{Q{u}')}
+case	value_40	-	xsl:template(name=a){b(c='{(:')}
+case	value_41	-	xsl:template(name=a){b(c='{(: (: :) }')}
+case	value_42	-	xsl:template(name=a){b(c="{'a}")}
+case	value_43	-	xsl:template(name=a){b(c='{1 +}')}
+case	value_44	-	xsl:template(name=a){b(c='{$x}')}
+case	value_45	-	xsl:template(name=a){b(c="{key('a',1)}")}
+case	value_46	-	xsl:template(name=a){b(c='}{')}
+case	value_47	-	xsl:template(name=a){b(c='a}b')}
+case	value_48	-	xsl:template(name=a){b(c='{1}}')}
+case	value_49	-	xsl:template(name=a){b(c='{{{1}}}')}
+case	value_50	-	xsl:template(name=a){b(c='{{{1}')}
+case	value_51	-	xsl:template(name=a){b(c='{f:x(1)}')}
+case	value_52	-	xsl:template(name=a){b(c='{current()}')}
+case	value_53	-	xsl:template(name=a){b(c="{system-property('xsl:version')}")}
+case	value_54	-	xsl:template(name=a){b(c='{1(: } :)}')}
+case	value_55	-	xsl:template(name=a){b(c='{array{1}}')}
+case	value_56	-	xsl:template(name=a){b(c='{ {1} }')}
+case	long_template	-	xsl:template(name=a){b(c='xåååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå{' d='xyåååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå}' e='{åååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå +}' f='xxåååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå')}
+case	pattern_0	-	xsl:template(match='a')
+case	pattern_1	-	xsl:template(match='a/b')
+case	pattern_2	-	xsl:template(match='/')
+case	pattern_3	-	xsl:template(match='//a')
+case	pattern_4	-	xsl:template(match='a[1]')
+case	pattern_5	-	xsl:template(match='a[current-group()]')
+case	pattern_6	-	xsl:template(match='a[current-grouping-key()]')
+case	pattern_7	-	xsl:template(match='a[current-merge-group()]')
+case	pattern_8	-	xsl:template(match="a[current-merge-group('x')]")
+case	pattern_9	-	xsl:template(match='a[current-merge-key()]')
+case	pattern_10	-	xsl:template(match='a[current()]')
+case	pattern_11	-	xsl:template(match="key('k','v')")
+case	pattern_12	-	xsl:template(match="key('k',$x)")
+case	pattern_13	-	xsl:template(match='$x')
+case	pattern_14	-	xsl:template(match="id('a')")
+case	pattern_15	-	xsl:template(match='a|b')
+case	pattern_16	-	xsl:template(match='a except b')
+case	pattern_17	-	xsl:template(match='.')
+case	pattern_18	-	xsl:template(match='.[. instance of xs:string]')
+case	pattern_19	-	xsl:template(match='a[')
+case	pattern_20	-	xsl:template(match='1')
+case	pattern_21	-	xsl:template(match='a/')
+case	pattern_22	-	xsl:template(match='f:x()')
+case	pattern_23	-	xsl:template(match='a[f:x()]')
+case	pattern_24	-	xsl:template(match='zz:a')
+case	pattern_25	-	xsl:template(match='text()')
+case	pattern_26	-	xsl:template(match='document-node()')
+case	pattern_27	-	xsl:template(match="a[function-available('current-group')]")
+case	type_0	-	xsl:function(name='f:a' as='xs:string')
+case	type_1	-	xsl:function(name='f:a' as='xs:string?')
+case	type_2	-	xsl:function(name='f:a' as='map(*)')
+case	type_3	-	xsl:function(name='f:a' as='element(f:a)*')
+case	type_4	-	xsl:function(name='f:a' as='zz:a')
+case	type_5	-	xsl:function(name='f:a' as='item(')
+case	type_6	-	xsl:function(name='f:a' as='')
+case	type_7	-	xsl:function(name='f:a' as='xs:nothing')
+case	type_8	-	xsl:function(name='f:a' as='empty-sequence()')
+case	type_9	-	xsl:function(name='f:a' as='function(xs:int) as item()')
+case	type_10	-	xsl:function(name='f:a' as='1')
+
+# use-when, the static functions, shadow attributes.
+case	use_when_nested	-	xsl:template(name=a){b(xsl:use-when='1 = 2'){c(xsl:use-when='nothing()')} d(xsl:use-when="''") e(xsl:use-when='(1,2)[2]')}
+case	use_when_ebv	-	xsl:template(name=a use-when='(1,2)')
+case	use_when_type	-	xsl:template(name=a use-when="1 + 'a'")
+case	use_when_context	-	xsl:template(name=a use-when='a')
+case	use_when_error	-	xsl:template(name=a use-when="error(QName('http://f','f:oops'),'the text',3)")
+case	use_when_root	-	=xsl:stylesheet(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform use-when='false()'){xsl:template(name=a)}
+case	use_when_simplified	-	=a(xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xsl:use-when='false()')
+case	use_when_data	-	data(use-when='false()') f:data(xsl:use-when='false()') f:data(xsl:use-when='true()')
+case	use_when_data_excluded	-	data(xsl:use-when='false()') xsl:mode
+case	static_0	-	xsl:variable(name=a static=yes select="system-property('xsl:version')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_1	-	xsl:variable(name=a static=yes select="system-property('Q{http://www.w3.org/1999/XSL/Transform}vendor')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_2	-	xsl:variable(name=a static=yes select="system-property('version')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_3	-	xsl:variable(name=a static=yes select="system-property('zz:a')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_4	-	xsl:variable(name=a static=yes select="system-property('xsl:nothing')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_5	-	xsl:variable(name=a static=yes select="system-property('')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_6	-	xsl:variable(name=a static=yes select="available-system-properties()") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_8	-	xsl:variable(name=a static=yes select="element-available('xsl:if')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_9	-	xsl:variable(name=a static=yes select="element-available('if')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_10	-	xsl:variable(name=a static=yes select="element-available('xsl:import-schema')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_11	-	xsl:variable(name=a static=yes select="element-available('xsl:when')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_12	-	xsl:variable(name=a static=yes select="element-available('a b')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_13	-	xsl:variable(name=a static=yes select="element-available('Q{http://www.w3.org/1999/XSL/Transform}sort')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_14	-	xsl:variable(name=a static=yes select="function-available('current')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_15	-	xsl:variable(name=a static=yes select="function-available('current-group')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_16	-	xsl:variable(name=a static=yes select="function-available('concat')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_17	-	xsl:variable(name=a static=yes select="function-available('concat', 1)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_18	-	xsl:variable(name=a static=yes select="function-available('concat', 40)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_19	-	xsl:variable(name=a static=yes select="function-available('fn:count')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_20	-	xsl:variable(name=a static=yes select="function-available('f:x')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_21	-	xsl:variable(name=a static=yes select="function-available('xs:int')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_22	-	xsl:variable(name=a static=yes select="function-available('xs:int', 1)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_23	-	xsl:variable(name=a static=yes select="function-available('substring', 2)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_24	-	xsl:variable(name=a static=yes select="function-available('substring', -2)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_25	-	xsl:variable(name=a static=yes select="function-available('zz:a')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_26	-	xsl:variable(name=a static=yes select="function-available('')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_27	-	xsl:variable(name=a static=yes select="function-available('system-property')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_28	-	xsl:variable(name=a static=yes select="type-available('xs:int')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_29	-	xsl:variable(name=a static=yes select="type-available('xs:nothing')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_30	-	xsl:variable(name=a static=yes select="type-available('int')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_31	-	xsl:variable(name=a static=yes select="type-available('xs:anyType')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_32	-	xsl:variable(name=a static=yes select="type-available('xs:untyped')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_33	-	xsl:variable(name=a static=yes select="type-available('zz:a')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_34	-	xsl:variable(name=a static=yes select="type-available('xs:anyAtomicType')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_35	-	xsl:variable(name=a static=yes select="type-available(())") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_36	-	xsl:variable(name=a static=yes select="system-property(('a','b'))") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_37	-	xsl:variable(name=a static=yes select="system-property#1('xsl:vendor')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_38	-	xsl:variable(name=a static=yes select="function-lookup(QName('http://www.w3.org/2005/xpath-functions','element-available'),1)('xsl:for-each')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_39	-	xsl:variable(name=a static=yes select="function-lookup(QName('http://www.w3.org/2005/xpath-functions','current'),0)") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_40	-	xsl:variable(name=a static=yes select="current()") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_41	-	xsl:variable(name=a static=yes select="document('a')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_42	-	xsl:variable(name=a static=yes select="static-base-uri()") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_43	-	xsl:variable(name=a static=yes select="default-collation()") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_44	-	xsl:variable(name=a static=yes select="map{'a':1}") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_45	-	xsl:variable(name=a static=yes select="[1,2]") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_46	-	xsl:variable(name=a static=yes select="string#1") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_47	-	xsl:variable(name=a static=yes select="(1, 'a', 2.5, xs:date('2020-01-01'))") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_48	-	xsl:variable(name=a static=yes select="parse-xml('<a/>')") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_49	-	xsl:variable(name=a static=yes select="()") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_50	-	xsl:variable(name=a static=yes select="1 to 3") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	static_51	-	xsl:variable(name=a static=yes select="transform(map{})") xsl:param(name=b static=yes as="xs:string*" select="$a")
+case	element_available_default	-	xsl:variable(name=a static=yes xmlns=http://www.w3.org/1999/XSL/Transform select="element-available('if')")
+case	type_available_default	-	xsl:variable(name=a static=yes xpath-default-namespace='http://www.w3.org/2001/XMLSchema' select="type-available('int')")
+case	shadow_order	-	xsl:template(_name="{'a'}{'b'}" name=old _match='{(1,2,3)}' _x='' priority=1 _=1 __y=2)
+case	shadow_ns	-	xsl:template(name=a){b(_c="{1}") xsl:text(_f:x=1 f:_y='{1}' _expand-text='{0}'){'{1}'}}
+case	shadow_version	-	xsl:template(name=a _version='{1.0}' _use-when="{'false()'}")
+case	shadow_own_ns	-	xsl:template(_name='{static-base-uri()}' _xpath-default-namespace=http://a)
+case	shadow_function	-	xsl:template(_name='{string#1}')
+case	shadow_braces	-	xsl:template(_name='{{a}}' _match='{1')
+case	shadow_undeclared	-	xsl:template(_name='{$n}')
+case	shadow_root	-	=xsl:stylesheet(_version='{1+2}' xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(name=a)}
+
+# Static variables.
+case	no_name	-	xsl:variable(static=yes select=1)
+case	bad_name	-	xsl:variable(static=yes name='1a' select=1)
+case	uri_name	-	xsl:variable(static=yes name='Q{http://u}a' select=1) xsl:variable(static=yes name=b select='$Q{http://u}a + 1')
+case	content	-	xsl:variable(static=yes name=a){b}
+case	select_and_content	-	xsl:variable(static=yes name=a select=1){b}
+case	visible	-	xsl:variable(static=yes name=a select=1 visibility=public)
+case	private	-	xsl:variable(static=' yes ' name=a select=1 visibility=' private ')
+case	required_select	-	xsl:param(static=yes name=a select=1 required=yes)
+case	no_value	-	xsl:param(static=yes name=a) xsl:param(static=yes name=b as='xs:string?') xsl:param(static=yes name=c as='xs:string')
+case	convert	-	xsl:variable(static=yes name=a as='xs:double' select=1) xsl:variable(static=yes name=b as='xs:string' select="parse-xml('<a>x</a>')")
+case	convert_error	-	xsl:param(static=yes name=a as='xs:integer' select="'x'")
+case	type_error	-	xsl:variable(static=yes name=a as='xs:nothing' select=1)
+param	a	'x'
+case	param_type	-	xsl:param(static=yes name=a as='xs:integer' select=1)
+param	a	'x'
+case	param_not_of_variable	-	xsl:variable(static=yes name=a select=1)
+param	a	(1, 2)
+param	b	$a
+case	param_sees	-	xsl:param(static=yes name=a) xsl:param(static=yes name=b)
+param	a	error()
+case	param_error	-	xsl:param(static=yes name=a)
+case	twice	-	xsl:variable(static=yes name=a select=1) xsl:variable(static=yes name=a select=2) xsl:variable(static=yes name=b select='$a')
+case	itself	-	xsl:variable(static=yes name=a select='$a')
+case	not_static	-	xsl:variable(static=no name=a select=1) xsl:variable(static=yes name=b select='$a')
+case	static_bad	-	xsl:variable(static=maybe name=a select=1)
+case	closure	-	xsl:variable(static=yes name=a select='function($x) { $x + 1 }') xsl:variable(static=yes name=b select='$a(2)')
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_1	-	xsl:import(href=low) xsl:variable(name=a static=yes select="1")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_1_s	-	xsl:import(href=low) xsl:variable(name=a static=yes select="'1'")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_2	-	xsl:import(href=low) xsl:variable(name=a static=yes select="2")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_1.0	-	xsl:import(href=low) xsl:variable(name=a static=yes select="1.0")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_1	-	xsl:import(href=low) xsl:variable(name=a static=yes select="(1)")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_xs_int_1	-	xsl:import(href=low) xsl:variable(name=a static=yes select="xs:int(1)")
+module	low	xsl:variable(name=a static=yes select="1")
+case	consistent_	-	xsl:import(href=low) xsl:variable(name=a static=yes select="()")
+module	low	xsl:param(name=a static=yes select=1)
+case	consistent_kind	-	xsl:import(href=low) xsl:variable(name=a static=yes select=1)
+module	low	xsl:variable(name=a static=yes select='map{}')
+case	consistent_map	-	xsl:import(href=low) xsl:variable(name=a static=yes select='map{}')
+module	low	xsl:variable(name=a static=yes select=1)
+module	high	xsl:variable(name=a static=yes select=2)
+case	two_imports	-	xsl:import(href=low) xsl:import(href=high)
+module	low	xsl:variable(name=b static=yes select='$a')
+case	import_sees	-	xsl:variable(name=a static=yes select=1) xsl:import(href=low) xsl:variable(name=c static=yes select='$b')
+module	low	xsl:variable(name=a static=yes select=2)
+case	include_static	-	xsl:variable(name=a static=yes select=1) xsl:include(href=low) xsl:variable(name=c static=yes select='$a')
+module	low	xsl:variable(name=a static=yes select=2) xsl:variable(name=b static=yes select='$a')
+case	import_after	-	xsl:variable(name=a static=yes select=1) xsl:import(href=low) xsl:variable(name=c static=yes select='$a, $b')
+module	high	xsl:variable(name=a static=yes select=2) xsl:variable(name=b static=yes select='$a')
+module	low	xsl:variable(name=a static=yes select=1) xsl:import(href=high) xsl:variable(name=d static=yes select='$a')
+case	import_after_twice	-	xsl:import(href=low) xsl:variable(name=c static=yes select='$a, $b, $d')
+
+# Modules and precedence.
+module	a	xsl:import(href=b) xsl:template(name=a)
+module	b	xsl:include(href=c) xsl:template(name=b)
+module	c	xsl:template(name=c)
+case	tree	-	xsl:import(href=a) xsl:import(href=c) xsl:include(href=b) xsl:template(name=m)
+module	low	xsl:import(href=main2)
+module	main2	xsl:import(href=low)
+case	cycle	-	xsl:import(href=low)
+module	main	xsl:mode
+case	cycle_main	-	xsl:include(href=main)
+case	include_no_href	-	xsl:include
+case	include_content	-	xsl:include(href=x){b}
+case	include_bad_uri	-	xsl:include(href='http://[x')
+case	import_base	-	xsl:import(href='sub/x.xsl' xml:base='http://b/c/')
+module	low	=xsl:package(name=x version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	include_package	-	xsl:include(href=low)
+module	low	=html(xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){body}
+case	include_simplified	-	xsl:include(href=low)
+module	low	=html
+case	include_html	-	xsl:include(href=low)
+module	low	=xsl:template(name=a xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	include_template	-	xsl:include(href=low)
+module	low	=doc{xsl:stylesheet(version=3.0 id=s xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(name=a)} x(xml:id=' t ' xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)}
+case	fragment	-	xsl:include(href='low#s')
+module	low	=doc{xsl:stylesheet(version=3.0 id=s xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(name=a)} x(xml:id=' t ' xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)}
+case	fragment_xml_id	-	xsl:include(href=' low#t ')
+module	low	=doc
+case	fragment_none	-	xsl:include(href='low#t')
+module	low	=doc(xsl:version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	fragment_empty	-	xsl:include(href='low#')
+case	ignored	-	xsl:new(version=4.0){xsl:template} xsl:new2(version=3.0)
+case	unprefixed	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no default-mode=m){xsl:mode(name=m)}
+case	package_modes	-	=xsl:package(version=3.0 name=' p ' package-version=' 1.2 ' xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=' 1 '){xsl:mode}
+
+# Packages.
+package	p0	=xsl:package(version=3.0 name=p package-version=1.0 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:mode(name=m visibility=public)}
+package	p1	=xsl:package(version=3.0 name=p package-version=1.2 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:variable(name=v static=yes select=7)}
+package	p2	=xsl:package(version=3.0 name=q package-version=3 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:use-package(name=p package-version='1.0')}
+case	use	-	xsl:use-package(name=p){xsl:accept(component=template names='a f:b *:c f:* Q{http://z}* * Q{u}d' visibility=final) xsl:accept(component=function names='f:x#2 f:y#99999999999999999999' visibility=hidden) xsl:accept(component='*' names='*' visibility=private) xsl:override{xsl:template(name=t) xsl:variable(name=w)}} xsl:use-package(name=q) xsl:variable(name=v static=yes select=8)
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_0	-	xsl:use-package(name=p){xsl:accept}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_1	-	xsl:use-package(name=p){xsl:accept(component=x names=a visibility=public)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_2	-	xsl:use-package(name=p){xsl:accept(component=template names=a visibility=x)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_3	-	xsl:use-package(name=p){xsl:accept(component=template visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_4	-	xsl:use-package(name=p){xsl:accept(component=function names='f:x#a' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_5	-	xsl:use-package(name=p){xsl:accept(component=function names='f:x#' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_6	-	xsl:use-package(name=p){xsl:accept(component=function names='*#1' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_7	-	xsl:use-package(name=p){xsl:accept(component='*' names='f:a' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_8	-	xsl:use-package(name=p){xsl:accept(component=template names='zz:*' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_9	-	xsl:use-package(name=p){xsl:accept(component=template names='1a' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_10	-	xsl:use-package(name=p){xsl:accept(component=function names='Q{http://z}*#1 b' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_11	-	xsl:use-package(name=p){xsl:accept(component=function names='Q{a#b}c#1 Q{a#b}d' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_12	-	xsl:use-package(name=p){xsl:accept(component=template names='' visibility=final)}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_13	-	xsl:use-package(name=p){xsl:override{xsl:mode}}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_14	-	xsl:use-package(name=p){xsl:override{b}}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_15	-	xsl:use-package(name=p){xsl:override{'x'}}
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	accept_16	-	xsl:use-package(name=p){xsl:expose(component=template names=a visibility=final)}
+case	no_package	-	xsl:use-package(name=p)
+case	no_package_name	-	xsl:use-package
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	bad_range	-	xsl:use-package(name=p package-version='1 to')
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	no_version	-	xsl:use-package(name=p package-version='2.*')
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+package	p1	=xsl:package(version=3.0 name=p package-version=1.10 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+package	p2	=xsl:package(version=3.0 name=p package-version=1.9 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+package	p3	=xsl:package(version=3.0 name=p package-version=x xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+case	versions	-	xsl:use-package(name=' p ' package-version='1 to 2')
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:use-package(name=p)}
+case	uses_itself	-	xsl:use-package(name=p)
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+package	p1	=xsl:package(version=3.0 name=p package-version=2 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:use-package(name=p package-version=1)}
+case	uses_other_version	-	xsl:use-package(name=p)
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:variable(name=v static=yes select='$u')}
+case	two_uses	-	xsl:variable(name=u static=yes select=1) xsl:use-package(name=p)
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+module	low	xsl:use-package(name=p)
+case	use_in_import	-	xsl:import(href=low)
+package	p0	=xsl:package(version=3.0 name=p package-version=1 xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f xmlns:xsl=http://www.w3.org/1999/XSL/Transform){}
+module	low	xsl:use-package(name=p)
+case	use_in_include	-	xsl:include(href=low)

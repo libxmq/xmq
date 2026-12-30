@@ -17,7 +17,7 @@ import java.util.Arrays;
  * backwards secondaries and numeric digits are applied to the elements, which then give a sort key
  * or the collation units of the matching functions.</p>
  */
-final class XPath31Collation
+public final class XPath31Collation
 {
     static final String CODEPOINT = "http://www.w3.org/2005/xpath-functions/collation/codepoint";
     static final String HTML_ASCII = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive";
@@ -67,7 +67,7 @@ final class XPath31Collation
         UCA parameter that is unknown or has a value that is not supported is ignored with
         fallback=yes (the default) and is an error with fallback=no. */
     // xp3_collation_parse
-    static XPath31Collation parse(String uri)
+    public static XPath31Collation parse(String uri)
     {
         XPath31Collation out = new XPath31Collation();
         if (uri.equals(CODEPOINT))

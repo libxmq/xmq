@@ -108779,6 +108779,26 @@ static void x30_error_position(Xslt30Error *e, const XMQNode *node, const Xslt30
     e->line = node ? xml_node_line(node) : at->line;
 }
 
+/** Drop the characters of a message that lost their last bytes, when a long text or the message itself
+    was cut. */
+static void x30_drop_cut_characters(char *s)
+{
+    char *to = s;
+    while (*s)
+    {
+        unsigned char c = (unsigned char)*s;
+        size_t n = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc0 ? 2 : 1, i = 1;
+        while (i < n && ((unsigned char)s[i] & 0xc0) == 0x80) i++;
+        if (i == n)
+        {
+            memmove(to, s, n);
+            to += n;
+        }
+        s += i;
+    }
+    *to = 0;
+}
+
 void xml_xslt30_raise(Xslt30Compiler *c, const XMQNode *node, const char *code, const char *format, ...)
 {
     Xslt30Error *e = c->error;
@@ -108789,6 +108809,7 @@ void xml_xslt30_raise(Xslt30Compiler *c, const XMQNode *node, const char *code, 
     va_start(args, format);
     vsnprintf(e->message, sizeof(e->message), format, args);
     va_end(args);
+    x30_drop_cut_characters(e->message);
     x30_error_position(e, node, c->at);
     longjmp(c->jump, 1);
 }
@@ -109429,6 +109450,7 @@ bool xml_xslt30_runtime_name(Xslt30Compiler *c, const char *s, const char *defau
     memset(error, 0, sizeof(*error));
     snprintf(error->code, sizeof(error->code), "%s", code);
     snprintf(error->message, sizeof(error->message), "\"%.100s\" is not a name with a declared prefix", s);
+    x30_drop_cut_characters(error->message);
     return false;
 }
 
