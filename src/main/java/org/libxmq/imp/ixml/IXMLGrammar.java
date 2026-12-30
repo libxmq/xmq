@@ -6,7 +6,7 @@ package org.libxmq.imp.ixml;
 import java.util.*;
 
 /** Grammar reader ported from ixml.c; independent of the YAEP backend.
- *  The rules and terms are public for the Earley parser in the earley package. */
+ *  The rules and terms are public for the parser in the glr package. */
 public final class IXMLGrammar {
     /** The code point after the last unicode code point, used for end of input. */
     public static final int EOF = 0x110000;

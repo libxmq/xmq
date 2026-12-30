@@ -3,8 +3,7 @@ package org.libxmq.imp.ixml;
 
 /**
  * The C runtime for adaptive prediction, emitted into generated parsers that
- * have decisions without a static lookahead DFA. It is a port of
- * IXMLLookahead.predictAdaptive and predictDynamic (ALL(*) style):
+ * have decisions without a static lookahead DFA (ALL(*) style):
  *
  * - The grammar is available as ATN tables (PFX_atn_*, emitted by
  *   IXMLGenerateC.genAtn).

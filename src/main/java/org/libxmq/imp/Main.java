@@ -562,8 +562,6 @@ A command starts with a colon. Write -- before an argument that starts with a co
   --xmq|--htmq|--xml|--html|--ixml|--json|--clines
              The input format is auto detected for xmq/xml/json but you can force the input format here.
   --ixml=grammar.ixml Parse the content using the supplied grammar file.
-  --traceixml=trace.xmq Write a trace of the ixml parse (rules, Earley items, tree) to the file,
-             render it with library/xmq-utils/render-trace-to-web.xslq or render-trace-to-tex.xslq.
   -z         Do not read from stdin nor from a file. Start with an empty dom.
   -i "a=2" Do not read from a file, use the next argument as the content to parse.
 

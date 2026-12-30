@@ -151,7 +151,7 @@ public class TablesTest
                         {
                             if (s instanceof Chars c)
                             {
-                                if (e < input.length() && c.matches(input.charAt(e))) next.set(e + 1);
+                                if (e < input.length() && c.set().get(input.charAt(e))) next.set(e + 1);
                             }
                             else if (s instanceof Call c)
                             {

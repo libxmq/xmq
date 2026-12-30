@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.libxmq.imp.ixml.IXMLGrammar;
-import org.libxmq.imp.ixml.IxmlEngine;
 import org.libxmq.imp.xml.XmlDocument;
 
 /**
@@ -18,7 +17,7 @@ import org.libxmq.imp.xml.XmlDocument;
  *
  * Nothing here changes after compile, so several threads can parse with it at the same time.
  */
-public final class IxmlParser implements IxmlEngine
+public final class IxmlParser
 {
     private final Tables tables;
     private final boolean version_mismatch;
@@ -54,7 +53,10 @@ public final class IxmlParser implements IxmlEngine
         return new IxmlParser(IXMLGrammar.parseWithPriorities(source), all_parses);
     }
 
-    @Override
+    /** Parse an input. A rejected input gives a failure document, see IxmlFailure.isFailure.
+     * @param input the input to parse
+     * @param silent if true a rejected input gives an empty document
+     * @return the parse tree or the failure document */
     public XmlDocument parseInputOrFailure(String input, boolean silent)
     {
         byte[] buf = input.getBytes(StandardCharsets.UTF_8);

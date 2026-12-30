@@ -2,21 +2,18 @@
 package org.libxmq.imp.ixml;
 
 import java.util.*;
-import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlElement;
 import org.libxmq.imp.xml.XmlNode;
-import org.libxmq.imp.xml.XmlText;
-import org.libxmq.XMQNode;
 import org.libxmq.imp.ixml.IXMLGrammar.Rule;
 import org.libxmq.imp.ixml.IXMLGrammar.Term;
-import org.libxmq.imp.ixml.earley.Earley;
-import org.libxmq.imp.ixml.glr.IxmlFailure.Expected;
 import org.libxmq.imp.ixml.glr.IxmlFailure;
+import org.libxmq.imp.ixml.glr.IxmlParser;
 
 /** Character-level LL(*) analysis and parser-description DOM. Every decision gets a
- *  lookahead DFA, see IXMLLookahead. */
-public final class IXMLAnalyzer implements IxmlEngine {
+ *  lookahead DFA, see IXMLLookahead. The parsers generated from a grammar use it, xmqj itself
+ *  parses with IxmlParser, which takes any grammar. */
+public final class IXMLAnalyzer {
 
     /** Fluent element helper on top of the xmq DOM. */
     static final class Element extends XmlElement {
@@ -43,7 +40,7 @@ public final class IXMLAnalyzer implements IxmlEngine {
         this.lookahead = new IXMLLookahead(grammar);
     }
 
-    /** Analyze a grammar and test its predictive parser against the whole input.
+    /** Analyze a grammar and parse a sample input with IxmlParser.
      * @param source iXML grammar
      * @param input sample input (not used to infer grammar properties), or null for no test
      * @return an analysis DOM containing diagnostics or a parser and test result
@@ -67,75 +64,6 @@ public final class IXMLAnalyzer implements IxmlEngine {
         }
         return a;
     }
-    /** Compile a grammar for parsing many inputs with the LL(*) parser, see parseInput.
-     * @param source iXML grammar
-     * @return the compiled parser
-     * @throws IllegalArgumentException if the grammar is not LL(*)
-     */
-    public static IXMLAnalyzer compileParser(String source) { return compile(source); }
-
-    /** Parse an input with a parser from compileParser.
-     * @param input the input to parse
-     * @return the parse tree
-     * @throws IllegalArgumentException if the input is rejected
-     */
-    public XmlDocument parseInput(String input) {
-        Element tree = new Element("tree");
-        String error = run(input, tree);
-        if (error != null) throw new IllegalArgumentException(error);
-        XmlDocument d = new XmlDocument();
-        XmlNode root = tree.firstChild();
-        if (root instanceof XmlElement e) d.appendRaw(e);
-        return d;
-    }
-
-    /** Parse an input with a parser from compileParser. When the input is rejected,
-     * the result is a failure document, like in the C version:
-     * ixml(ixml:state=failed){info=... line=... column=... pos=...}
-     * A dynamic error, eg D02, has only the info.
-     * @param input the input to parse
-     * @param silent if true a rejected input gives an empty document
-     * @return the parse tree or the failure document
-     */
-    @Override
-    public XmlDocument parseInputOrFailure(String input, boolean silent) {
-        Element tree = new Element("tree");
-        String error = run(input, tree);
-        XmlDocument d = new XmlDocument();
-        if (error == null) {
-            XmlNode root = tree.firstChild();
-            if (root instanceof XmlElement e) d.appendRaw(e);
-            return d;
-        }
-        if (silent) return d;
-        List<Expected> expected = List.of();
-        if (!error.startsWith("dynamic error"))
-        {
-            expected = Earley.expectedAt(grammar.source(), input.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                                         Math.min(failed_at, input.codePointCount(0, input.length())));
-            int at = failed_at;
-            expected = withEndOfInput(expected, acceptsEndAt(input, at));
-            failed_at = at;
-        }
-        return IxmlFailure.document(input, failed_at, error, expected);
-    }
-
-    /** Would the input be accepted if it ended before the code point at the position, where
-     * the parse stopped? The Earley parser does not check the nots, so its answer is not used.
-     * Like accepts_end_here in the C version. */
-    private boolean acceptsEndAt(String input, int position) {
-        if (position >= input.codePointCount(0, input.length())) return false;
-        String error = run(input.substring(0, input.offsetByCodePoints(0, position)), new Element("tree"));
-        return error == null || error.startsWith("dynamic error");
-    }
-
-    /** The expected with the end of the input last, or without it. */
-    private static List<Expected> withEndOfInput(List<Expected> expected, boolean end) {
-        List<Expected> result = new ArrayList<>();
-        for (Expected e : expected) if (e.rule() != null) result.add(e);
-        if (end) result.add(new Expected(null, "end of input", null));
-        return result;
-    }
 
     IXMLGrammar grammar() { return grammar; }
     Set<String> reachable() { return reachable; }
@@ -143,28 +71,6 @@ public final class IXMLAnalyzer implements IxmlEngine {
     Map<String, IXMLLookahead.Failure> dynamic() { return dynamic; }
     IXMLLookahead lookahead() { return lookahead; }
 
-    /** Parse the input with the LL(*) parser of the grammar and return the ixml parse tree.
-     * @param source iXML grammar
-     * @param input the input to parse
-     * @return the parse tree
-     * @throws IllegalArgumentException if the grammar is not LL(*) or the input is rejected
-     */
-    public static XmlDocument parse(String source, String input) {
-        IXMLAnalyzer a = new IXMLAnalyzer(IXMLGrammar.parse(source));
-        a.prepare();
-        if (!a.diagnostics.isEmpty()) {
-            StringBuilder b = new StringBuilder("grammar is not LL(*):");
-            for (Element d : a.diagnostics) b.append("\n").append(d.attributeValue("rule")).append(": ").append(d.textContent());
-            throw new IllegalArgumentException(b.toString());
-        }
-        Element tree = new Element("tree");
-        String error = a.run(input, tree);
-        if (error != null) throw new IllegalArgumentException(error);
-        XmlDocument d = new XmlDocument();
-        XmlNode root = tree.firstChild();
-        if (root instanceof XmlElement e) d.appendRaw(e);
-        return d;
-    }
     private Rule rule(Term t) { return grammar.rules.get(t.ref); }
     private boolean nullable(Term t) { return t.ref != null ? rule(t).nullable : t.chars == null; }
     private BitSet first(Term t) { return t.ref != null ? rule(t).first : t.chars == null ? new BitSet() : t.chars; }
@@ -248,7 +154,7 @@ public final class IXMLAnalyzer implements IxmlEngine {
                     diagnose(f.code, name, f.getMessage());
                 } else {
                     // No static lookahead DFA (the lookahead is not regular, too large,
-                    // or the context was lost): predicted at runtime, see predictDynamic.
+                    // or the context was lost): predicted at runtime by the generated parsers.
                     dynamic.put(name, f);
                 }
                 result = f.code;
@@ -321,209 +227,17 @@ public final class IXMLAnalyzer implements IxmlEngine {
         }
         return d;
     }
-    /** A rule invocation in the LL(*) interpreter. */
-    private static final class Frame {
-        Rule rule; List<Term> terms; int idx; int alt;
-        char kind;           // '^' element, '-' hidden, '@' attribute
-        String name;         // element or attribute name
-        Element element;     // for '^'
-        StringBuilder text;  // for '@'
-        // Where the content of this rule goes. They are copied from the frame below when the
-        // frame is pushed, so the stack, which can be very deep, is never searched for them.
-        Element into;             // The nearest element, of this frame or of a frame below it.
-        StringBuilder into_text;  // The value of the attribute that this frame is or is inside, else null.
-        // For a rule rewritten from left recursion: where its content starts.
-        Element lr_target;    // The element that receives the content, null if none.
-        int lr_children, lr_text_len, lr_attrs;
-    }
-    private int failed_at;
-    /** At most this many nested elements in the output, like the other parsers. */
-    static final int MAX_NESTING_DEPTH = 10000;
-    // The number of elements being built, the '^' frames on the stack.
-    private int element_depth;
-    // Text to be added last in pending_into, it is collected here because adding a character
-    // at a time to a text node copies the whole text for each character.
-    private final StringBuilder pending = new StringBuilder();
-    private Element pending_into; // Null if there is no pending text.
-    // Run the LL(*) parser on the input, the tree is added below into.
-    // Returns null if accepted, else an error message. An explicit call stack
-    // executes the parser without Java stack limits.
-    private String run(String input, Element into) {
-        int[] cps = input.codePoints().toArray(); int offset = 0;
-        Deque<Frame> stack = new ArrayDeque<>();
-        element_depth = 0;
-        pending.setLength(0);
-        pending_into = null;
-        Term start_term = Term.call(grammar.start);
-        String err = enter(stack, start_term, cps, offset, into);
-        if (err != null) return err;
-        while (!stack.isEmpty()) {
-            Frame f = stack.peek();
-            if (f.idx == f.terms.size()) {
-                stack.pop();
-                if (f.kind == '^') element_depth--;
-                if (f.kind == '@') {
-                    Element target = f.into;
-                    if (target.attribute(f.name) != null) {
-                        // It is a dynamic error (D02) if an element gets the same attribute twice.
-                        failed_at = offset;
-                        return "dynamic error D02: the attribute " + f.name + " occurs more than once on an element";
-                    }
-                    target.attr(f.name, f.text.toString());
-                }
-                continue;
-            }
-            Term t = f.terms.get(f.idx++);
-            if (t.ref != null) {
-                err = enter(stack, t, cps, offset, into);
-                if (err != null) return err;
-            } else if (t.chars != null) {
-                int cp = offset == cps.length ? IXMLGrammar.EOF : cps[offset];
-                if (!t.chars.get(cp)) { failed_at = offset; return "Expected " + ranges(t.chars) + ", found " + hex(cp); }
-                if (!t.mark.equals("-")) text(f, new String(Character.toChars(cp)));
-                offset++;
-            } else if (t.not != null) {
-                if (notMatches(t.not, cps, offset)) {
-                    failed_at = offset;
-                    return "Negative lookahead matched at " + hex(offset == cps.length ? IXMLGrammar.EOF : cps[offset]);
-                }
-            } else {
-                text(f, t.insertion);
-            }
-        }
-        flushText();
-        if (offset != cps.length) { failed_at = offset; return "Expected EOF"; }
-        failed_at = offset;
-        return null;
-    }
-    /** Does the input at offset start with the forbidden sequence of a negative lookahead? */
-    static boolean notMatches(List<BitSet> not, int[] cps, int offset) {
-        if (offset + not.size() > cps.length) return false;
-        for (int k = 0; k < not.size(); k++) if (!not.get(k).get(cps[offset + k])) return false;
-        return true;
-    }
-    private String enter(Deque<Frame> stack, Term t, int[] cps, int offset, Element into) {
-        Rule r = rule(t);
-        int alt = 0;
-        if (r.alternatives.size() > 1) {
-            IXMLLookahead.Dfa dfa = dfas.get(r.name);
-            if (dfa != null) {
-                alt = dfa.predict(cps, offset);
-            } else {
-                // Runtime prediction with the actual return stack.
-                IXMLLookahead.Stack ctx = null;
-                Iterator<Frame> it = stack.descendingIterator(); // From the start rule frame.
-                while (it.hasNext()) {
-                    Frame fr = it.next();
-                    // A frame at its end (a tail call) returns immediately, like in the ATN
-                    // where tail calls push nothing. This keeps loops from growing the context.
-                    if (fr.idx == fr.terms.size()) continue;
-                    ctx = lookahead.push(lookahead.index.get(fr.rule.name), fr.alt, fr.idx, ctx);
-                }
-                alt = lookahead.predictAdaptive(lookahead.index.get(r.name), ctx, cps, offset);
-            }
-            if (alt < 0) {
-                failed_at = offset;
-                int cp = offset == cps.length ? IXMLGrammar.EOF : cps[offset];
-                return "No alternative in " + r.name + " for " + hex(cp);
-            }
-        }
-        Frame f = new Frame();
-        f.rule = r; f.terms = r.alternatives.get(alt); f.alt = alt;
-        String mark = !t.mark.isEmpty() ? t.mark : !r.mark.isEmpty() ? r.mark : "^";
-        f.name = !t.alias.isEmpty() ? t.alias : !r.alias.isEmpty() ? r.alias : r.name;
-        Frame below = stack.peek();
-        f.into = below == null ? into : below.into;
-        f.into_text = below == null ? null : below.into_text;
-        boolean in_attribute = f.into_text != null;
-        f.kind = in_attribute ? '-' : mark.charAt(0);
-        if (f.kind == '^') {
-            if (element_depth >= MAX_NESTING_DEPTH) {
-                // Like the other parsers, deeper nesting is an error, as in C.
-                failed_at = offset;
-                return "dynamic error: nesting is too deep, the output has more than 10000 nested elements";
-            }
-            element_depth++;
-            f.element = new Element(f.name);
-            flushText();
-            f.into.addContent(f.element);
-            f.into = f.element;
-        } else if (f.kind == '@') {
-            f.text = new StringBuilder();
-            f.into_text = f.text;
-        }
-        stack.push(f);
-        if (r.lr_tail != null && !in_attribute && f.kind != '@') {
-            // Remember where the content of this rule starts, for wrapping it
-            // in the loop that replaced the left recursion.
-            flushText();
-            Element target = f.into;
-            f.lr_target = target;
-            f.lr_children = target.numChildren();
-            XmlNode last = target.lastChild();
-            f.lr_text_len = last instanceof XmlText ? last.content().length() : -1;
-            f.lr_attrs = target.attributes().size();
-        }
-        if (r.lr_wrap != null && r.lr_wrap.get(alt) != null) {
-            for (Frame o : stack) {
-                if (o.rule.name.equals(r.lr_owner)) {
-                    flushText();
-                    if (o.lr_target != null) wrap(o, r.lr_wrap.get(alt));
-                    break;
-                }
-            }
-        }
-        return null;
-    }
-    // Move the content produced since the mark in the owner frame into a new
-    // element, which is added last. This builds the left nested tree.
-    private static void wrap(Frame o, String name) {
-        Element target = o.lr_target;
-        Element w = new Element(name);
-        List<XMQNode> children = target.children();
-        int from = o.lr_children;
-        if (o.lr_text_len >= 0 && from > 0) {
-            // Text added after the mark may have been merged into the last text node.
-            XMQNode t = children.get(from - 1);
-            String c = t.content();
-            if (c.length() > o.lr_text_len) {
-                t.setContent(c.substring(0, o.lr_text_len));
-                w.appendRaw(new XmlText(c.substring(o.lr_text_len)));
-            }
-        }
-        for (int i = from; i < children.size(); i++) {
-            XMQNode n = children.get(i);
-            n.unlink();
-            w.appendRaw(n);
-        }
-        List<org.libxmq.imp.xml.XmlAttr> attrs = new ArrayList<>(target.attributes()); // A copy, the list is live.
-        for (int i = o.lr_attrs; i < attrs.size(); i++) {
-            org.libxmq.imp.xml.XmlAttr a = attrs.get(i);
-            target.removeAttribute(a);
-            w.addAttribute(a);
-        }
-        target.appendRaw(w);
-    }
-    // Add text to the attribute or the element that the frame is inside.
-    private void text(Frame f, String s) {
-        if (f.into_text != null) { f.into_text.append(s); return; }
-        if (pending_into != f.into) flushText();
-        pending_into = f.into;
-        pending.append(s);
-    }
-    // Add the pending text to its element, before the children of an element are used or added to.
-    private void flushText() {
-        if (pending_into == null) return;
-        pending_into.addChild(new XmlText(pending.toString())); // Merges with a text just before it.
-        pending.setLength(0);
-        pending_into = null;
-    }
     private Element test(String input) {
-        Element tree = new Element("tree");
-        String err = run(input, tree);
-        if (err != null) return rejected(failed_at, err);
-        Element accepted = new Element("test").attr("status", "accepted").attr("consumed-codepoints", Integer.toString(failed_at));
-        return accepted.addContent(tree);
+        XmlDocument d = IxmlParser.compile(grammar.source()).parseInputOrFailure(input, false);
+        XmlElement root = d.rootElement();
+        if (IxmlFailure.isFailure(d)) {
+            XmlElement pos = root.element("pos"); // A dynamic error, eg D02, has no position.
+            return rejected(pos == null ? 0 : Integer.parseInt(pos.textContent()) - 1, root.element("info").textContent());
+        }
+        Element accepted = new Element("test").attr("status", "accepted")
+            .attr("consumed-codepoints", Integer.toString(input.codePointCount(0, input.length())));
+        root.unlink();
+        return accepted.addContent(new Element("tree").addContent(root));
     }
     private Element rejected(int offset, String message) {
         return new Element("test").attr("status", "rejected").attr("offset-codepoints", Integer.toString(offset)).setText(message);

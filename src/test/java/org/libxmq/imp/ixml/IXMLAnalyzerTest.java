@@ -8,6 +8,9 @@ public class IXMLAnalyzerTest {
     private XmlElement analyze(String grammar, String input) {
         return IXMLAnalyzer.analyze(grammar, input).rootElement();
     }
+    private static org.libxmq.imp.xml.XmlDocument parse(String grammar, String input) {
+        return org.libxmq.imp.ixml.glr.IxmlParser.compile(grammar).parseInputOrFailure(input, false);
+    }
     private void accepts(String grammar, String input) {
         XmlElement e = analyze(grammar, input);
         assertEquals(e.toString(), "true", e.attributeValue("supported"));
@@ -63,8 +66,8 @@ public class IXMLAnalyzerTest {
         var e = analyze(g, "((()))y");
         assertEquals("true", e.attributeValue("supported"));
         assertEquals("accepted", e.element("test").attributeValue("status"));
-        assertEquals("b", IXMLAnalyzer.parse(g, "((()))y").rootElement().firstChild().name());
-        assertEquals("a", IXMLAnalyzer.parse(g, "(())x").rootElement().firstChild().name());
+        assertEquals("b", parse(g, "((()))y").rootElement().firstChild().name());
+        assertEquals("a", parse(g, "(())x").rootElement().firstChild().name());
         assertEquals("rejected", analyze(g, "(()x").element("test").attributeValue("status"));
     }
     @Test public void tokensBeforeDeepRules() {
@@ -81,7 +84,7 @@ public class IXMLAnalyzerTest {
     }
     private String fastChars(String grammar) {
         // The characters that the generated parsers read in a loop, kept/dropped for each repetition.
-        IXMLAnalyzer a = IXMLAnalyzer.compileParser(grammar);
+        IXMLAnalyzer a = IXMLAnalyzer.compile(grammar);
         StringBuilder r = new StringBuilder();
         for (var rule : a.grammar().rules.values()) {
             IXMLGenerateC.FastChars f = IXMLGenerateC.fastChars(a, rule);
@@ -105,8 +108,8 @@ public class IXMLAnalyzerTest {
     @Test public void costs() {
         // The alternative with the least cost wins an ambiguity.
         accepts("s: a; b. a: 'x'. b =< 'x'.", "x");
-        assertEquals("a", IXMLAnalyzer.parse("s: a; b. a: 'x'. b =< 'x'.", "x").rootElement().firstChild().name());
-        assertEquals("b", IXMLAnalyzer.parse("s: a; b. a =<< 'x'. b =< 'x'.", "x").rootElement().firstChild().name());
+        assertEquals("a", parse("s: a; b. a: 'x'. b =< 'x'.", "x").rootElement().firstChild().name());
+        assertEquals("b", parse("s: a; b. a =<< 'x'. b =< 'x'.", "x").rootElement().firstChild().name());
         // Equal costs are still ambiguous.
         conflict("s: a; b. a =< 'x'. b =< 'x'.", "ambiguous");
     }
@@ -118,7 +121,7 @@ public class IXMLAnalyzerTest {
         conflict("s: n, (' '?, n)*. n: [N]+.", "ambiguous");
         // With ! the number is greedy and the grammar is LL(*).
         accepts("s: (w; n; -' ')+. w: [Ll]+, ![Ll]. n: [N]+, ![N].", "h hh1h11 12");
-        assertEquals("[w, w, n, w, n, n]", names(IXMLAnalyzer.parse("s: (w; n; -' ')+. w: [Ll]+, ![Ll]. n: [N]+, ![N].", "h hh1h11 12")));
+        assertEquals("[w, w, n, w, n, n]", names(parse("s: (w; n; -' ')+. w: [Ll]+, ![Ll]. n: [N]+, ![N].", "h hh1h11 12")));
         // A string predicate, any prefix of the forbidden string is fine.
         accepts("s: !'chapter', [L]+.", "chap");
         rejects("s: !'chapter', [L]+.", "chapterchopper");
@@ -129,7 +132,7 @@ public class IXMLAnalyzerTest {
         // The keyword wins over the more expensive name, but iffy is a name.
         String kw = "s: (k; i)++' '. k: 'if', ![L]. i =< [L]+, ![L].";
         accepts(kw, "if iffy");
-        assertEquals("[k, i]", names(IXMLAnalyzer.parse(kw, "if iffy")));
+        assertEquals("[k, i]", names(parse(kw, "if iffy")));
         // The predicate kills the empty alternative of the loop, so the
         // exiting alternative is predicted after one symbol.
         accepts("s: 'x', 'y'*, !'z', ~[].", "xyyw");
@@ -139,7 +142,7 @@ public class IXMLAnalyzerTest {
         // Direct left recursion is rewritten into a loop, the tree stays left nested.
         String g = "e: -t; e, '+', t. t: [N]+, ![N].";
         accepts(g, "1+2+3");
-        var root = IXMLAnalyzer.parse(g, "1+2+3").rootElement();
+        var root = parse(g, "1+2+3").rootElement();
         assertEquals("e", root.name());
         assertEquals("e", root.firstChild().name());
         assertEquals("e", root.firstChild().firstChild().name());
@@ -158,12 +161,13 @@ public class IXMLAnalyzerTest {
         return l.toString();
     }
     @Test public void cReaderSyntax() {
-        accepts("{outer {inner} tail} ixml version '1.0'. -s > root = @a > value, +'ok', -#a. a: 'it''s'.", "it's\n");
+        accepts("{outer {inner} tail} ixml version '1.0'. ^s > root = @a > value, +'ok', -#a. a: 'it''s'.", "it's\n");
         accepts("s: (); 'x'.", "");
         accepts("s: a.b. a.b: 'x'.", "x");
         accepts("s: ~['x'; #a], [#1f600-#1f64f].", "y😀");
         accepts("s: [Nd]+.", "123");
-        accepts("s: #0.", "\u0000");
+        accepts("s: -#0.", "\u0000");
+        rejects("s: #0.", "\u0000"); // Dynamic error D04, it can not be written as xml.
     }
     @Test public void existingCGrammarFixtures() throws Exception {
         try (var paths = java.nio.file.Files.walk(java.nio.file.Path.of("tests/ixml/correct"))) {

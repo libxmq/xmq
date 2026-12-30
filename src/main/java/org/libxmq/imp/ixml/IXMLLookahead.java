@@ -55,12 +55,6 @@ final class IXMLLookahead {
     static final long APPROX_WORK_LIMIT = 30_000;
     static final long APPROX_STEP_LIMIT = 300_000;
     private long steps; // Closure steps of the current decision attempt.
-    // Runtime prediction (predictDynamic): no limits, and an ambiguity picks the
-    // first of the cheapest alternatives instead of failing.
-    private boolean dynamic;
-    // Runtime SLL: a conflict with an exact stack is resolved like LL would, only
-    // a conflict with an UNKNOWN bottom is a failure (fall back to LL).
-    private boolean sll_runtime;
     // Static analysis with approximated recursion (buildApproximate): the number of return
     // positions that are kept, or -1 for the exact stacks.
     private int keep = -1;
@@ -271,7 +265,7 @@ final class IXMLLookahead {
             Config c = todo.pop();
             if (!seen.add(c)) continue;
             long step_limit = keep >= 0 ? APPROX_STEP_LIMIT : STEP_LIMIT;
-            if (++steps > step_limit && !dynamic && !sll_runtime)
+            if (++steps > step_limit)
                 throw new Failure("too-large", "The lookahead analysis needs too much work, more than "
                                   + step_limit + " steps.");
             if (isTransition(c)) { result.add(c); continue; }
@@ -298,7 +292,7 @@ final class IXMLLookahead {
                 if (c.idx + 1 < terms.length) {
                     s = push(c.rule, c.alt, c.idx + 1, c.stack);
                     if (keep >= 0) s = truncate(s, keep);
-                    else if (s.depth > STACK_LIMIT && !dynamic && !sll_runtime)
+                    else if (s.depth > STACK_LIMIT)
                         throw new Failure("non-regular", "The lookahead needs a recursion deeper than "
                                           + STACK_LIMIT + ", it is not a regular language. The recursion: "
                                           + recursion(s) + ".");
@@ -357,22 +351,6 @@ final class IXMLLookahead {
         final String rule;
         final List<State> states = new ArrayList<>();
         Dfa(String rule) { this.rule = rule; }
-
-        /** Predict the alternative (0 based) for the input at pos, or -1 if no alternative matches. */
-        int predict(int[] input, int pos) {
-            State s = states.get(0);
-            int p = pos;
-            while (s.predict < 0) {
-                int c = p < input.length ? input[p] : EOF;
-                State next = null;
-                for (Edge e : s.edges) if (c >= e.lo && c <= e.hi) { next = e.target; break; }
-                if (next == null) return -1;
-                s = next;
-                p++;
-                if (p > input.length + 1) return -1;
-            }
-            return s.predict;
-        }
 
         /** Max number of symbols needed to decide, -1 if unbounded. */
         int maxLookahead() {
@@ -695,17 +673,13 @@ final class IXMLLookahead {
             int min = Collections.min(m.values());
             List<Integer> cheapest = new ArrayList<>();
             for (Map.Entry<Integer, Integer> a : m.entrySet()) if (a.getValue() == min) cheapest.add(a.getKey());
-            if (cheapest.size() > 1 && !dynamic) {
-                boolean exact = true;
-                for (Stack i = (Stack)e.getKey().get(3); i != null; i = i.next) if (i == UNKNOWN) exact = false;
-                if (!(sll_runtime && exact)) {
-                    try {
-                        checkConflict(rule, state, cheapest, e.getKey());
-                    } catch (Failure f) {
-                        // An ambiguity is certain, so it goes before a conflict where the context was lost.
-                        if (f.code.equals("ambiguous")) throw f;
-                        if (lost == null) lost = f;
-                    }
+            if (cheapest.size() > 1) {
+                try {
+                    checkConflict(rule, state, cheapest, e.getKey());
+                } catch (Failure f) {
+                    // An ambiguity is certain, so it goes before a conflict where the context was lost.
+                    if (f.code.equals("ambiguous")) throw f;
+                    if (lost == null) lost = f;
                 }
             }
             for (Integer a : m.keySet()) if (a != cheapest.get(0)) dropped.add(withAlt(e.getKey(), a));
@@ -761,7 +735,6 @@ final class IXMLLookahead {
     /** The input leading from the DFA start to the state, for diagnostics. */
     static String example(State s) {
         StringBuilder b = new StringBuilder();
-        if (s == null) return ""; // Runtime prediction has no DFA state.
         for (State i = s; i.parent != null; i = i.parent) {
             int c = i.via;
             String t;
@@ -777,204 +750,11 @@ final class IXMLLookahead {
         return b.toString();
     }
 
-    /**
-     * Predict the alternative of the decision in rule at runtime, like ALL(*):
-     * simulate the ATN from the input position with the actual call stack of
-     * the parser (ctx, innermost return position first, null is the start
-     * rule's empty context) until only one alternative remains. This is used
-     * for decisions that have no static lookahead DFA. Costs resolve
-     * conflicts like in the static analysis, a remaining ambiguity picks the
-     * first alternative.
-     * @param ri The rule index.
-     * @param ctx The return stack of the parser.
-     * @param input The input code points.
-     * @param pos The position of the decision.
-     * @return The alternative, or -1 if no alternative matches.
-     */
-    int predictDynamic(int ri, Stack ctx, int[] input, int pos) {
-        dynamic = true;
-        try {
-            return predictDynamicInternal(ri, ctx, input, pos);
-        } catch (Failure f) {
-            throw new IllegalStateException("Runtime prediction cannot fail: " + f.getMessage());
-        } finally {
-            dynamic = false;
-        }
-    }
-
-    /**
-     * A state of the runtime SLL DFA of a decision (built lazily, cached across
-     * predictions): predict is the alternative, -1 if more lookahead is needed,
-     * -2 if no alternative matches, and conflict means that SLL cannot decide
-     * here and the exact LL simulation with the real stack must be used.
-     */
-    static final class DState {
-        Set<Config> configs; // The resolved configurations, the ones that move on.
-        int predict = -1;
-        boolean conflict;
-        final Map<Integer, DState> edges = new HashMap<>();
-        DState(Set<Config> configs) { this.configs = configs; }
-    }
-    private final Map<Integer, Map<Set<Config>, DState>> sll_states = new HashMap<>();
-    // The start state per decision and truncated context (rule, stack identity).
-    private final Map<Integer, Map<Stack, DState>> sll_start = new HashMap<>();
-    private final Map<Integer, DState> sll_start_null = new HashMap<>();
-    static final int CTX_K = System.getenv("XMQ_CTX_K") != null ? Integer.parseInt(System.getenv("XMQ_CTX_K")) : 4;
-
     // The top k return positions of the stack with an UNKNOWN bottom (exact if shallower).
     Stack truncate(Stack ctx, int k) {
         if (ctx == null || ctx == UNKNOWN) return ctx;
         if (k == 0) return UNKNOWN;
         return push(ctx.rule, ctx.alt, ctx.idx, truncate(ctx.next, k - 1));
-    }
-    static long sll_hits, ll_fallbacks, sll_states_built, sll_state_configs;
-
-    // Resolve and classify a set of SLL configurations as a DFA state.
-    private DState sllState(int ri, Set<Config> configs) {
-        Map<Set<Config>, DState> known = sll_states.computeIfAbsent(ri, k -> new HashMap<>());
-        DState d = known.get(configs);
-        if (d != null) return d;
-        d = new DState(configs);
-        known.put(configs, d);
-        sll_states_built++;
-        sll_state_configs += configs.size();
-        Set<Config> resolved;
-        try {
-            resolved = resolve(names[ri], null, configs);
-        } catch (Failure f) {
-            d.conflict = true;
-            return d;
-        }
-        int predicted = -1;
-        boolean unique = true;
-        for (Config c : resolved) {
-            if (predicted == -1) predicted = c.predicted;
-            else if (predicted != c.predicted) { unique = false; break; }
-        }
-        if (predicted == -1) d.predict = -2;
-        else if (unique) d.predict = predicted;
-        d.configs = resolved; // The key set of the cache is not changed.
-        return d;
-    }
-
-    /**
-     * Predict at runtime with the cached SLL DFA, falling back to the exact LL
-     * simulation (predictDynamic) when the SLL DFA has a conflict.
-     * @param ri The rule index.
-     * @param ctx The return stack of the parser, used by the LL fallback.
-     * @param input The input code points.
-     * @param pos The position of the decision.
-     * @return The alternative, or -1 if no alternative matches.
-     */
-    int predictAdaptive(int ri, Stack ctx, int[] input, int pos) {
-        sll_runtime = true;
-        try {
-            return predictAdaptiveInternal(ri, ctx, input, pos);
-        } finally {
-            sll_runtime = false;
-        }
-    }
-
-    private int predictAdaptiveInternal(int ri, Stack ctx, int[] input, int pos) {
-        try {
-            // The DFA is cached per decision and the top CTX_K frames of the real
-            // stack, which removes most conflicts that come from merging call sites.
-            Stack tctx = truncate(ctx, CTX_K);
-            DState d = tctx == null ? sll_start_null.get(ri) : sll_start.computeIfAbsent(ri, k -> new HashMap<>()).get(tctx);
-            if (d == null) {
-                List<Config> seeds = new ArrayList<>();
-                for (int a = 0; a < alts[ri].length; a++) seeds.add(new Config(ri, a, 0, a, tctx));
-                steps = 0;
-                d = sllState(ri, closure(seeds));
-                if (tctx == null) sll_start_null.put(ri, d);
-                else sll_start.get(ri).put(tctx, d);
-            }
-            for (int p = pos; ; p++) {
-                if (d.conflict) break;
-                if (d.predict >= 0) { sll_hits++; return d.predict; }
-                if (d.predict == -2) return -1;
-                if (p > input.length) break;
-                int sym = p < input.length ? input[p] : EOF;
-                DState next = d.edges.get(sym);
-                if (next == null) {
-                    List<Config> moved = new ArrayList<>();
-                    for (Config c : d.configs) {
-                        if (matches(c, sym)) {
-                            Config m = advance(c, sym);
-                            if (m != null) moved.add(m);
-                        }
-                    }
-                    steps = 0;
-                    Set<Config> target;
-                    try {
-                        target = closure(moved);
-                    } catch (Failure f) {
-                        // Too deep or too large for SLL here, use LL.
-                        DState c = new DState(new LinkedHashSet<>());
-                        c.conflict = true;
-                        d.edges.put(sym, c);
-                        break;
-                    }
-                    next = sllState(ri, target);
-                    d.edges.put(sym, next);
-                }
-                d = next;
-            }
-        } catch (Failure f) {
-            // The start state could not be built, use LL.
-        }
-        ll_fallbacks++;
-        sll_runtime = false;
-        return predictDynamic(ri, ctx, input, pos);
-    }
-
-    static final boolean DYN_STATS = System.getenv("XMQ_DYN_STATS") != null;
-    static long dyn_calls, dyn_symbols, dyn_configs;
-    static final Map<String, long[]> dyn_per_rule = new TreeMap<>();
-    static {
-        if (DYN_STATS) Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            System.err.println("sll hits " + sll_hits + " ll fallbacks " + ll_fallbacks + " sll states " + sll_states_built + " sll state configs " + sll_state_configs);
-            System.err.println("dynamic predictions " + dyn_calls + " symbols " + dyn_symbols + " configs " + dyn_configs);
-            dyn_per_rule.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[2], a.getValue()[2])).limit(15)
-                .forEach(e -> System.err.printf("  %-30s calls %8d symbols %9d configs %11d%n", e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2]));
-        }));
-    }
-
-    private int predictDynamicInternal(int ri, Stack ctx, int[] input, int pos) throws Failure {
-        long[] st = DYN_STATS ? dyn_per_rule.computeIfAbsent(names[ri], k -> new long[3]) : null;
-        if (DYN_STATS) { dyn_calls++; st[0]++; }
-        {
-            List<Config> seeds = new ArrayList<>();
-            for (int a = 0; a < alts[ri].length; a++) seeds.add(new Config(ri, a, 0, a, ctx));
-            Set<Config> configs = closure(seeds);
-            for (int p = pos; ; p++) {
-                configs = resolve(names[ri], null, configs);
-                int predicted = -1;
-                boolean unique = true;
-                for (Config c : configs) {
-                    if (predicted == -1) predicted = c.predicted;
-                    else if (predicted != c.predicted) { unique = false; break; }
-                }
-                if (predicted == -1) return -1;
-                if (unique) return predicted;
-                if (p > input.length) {
-                    // All input including EOF consumed and still ambiguous, pick the first.
-                    int min = Integer.MAX_VALUE;
-                    for (Config c : configs) min = Math.min(min, c.predicted);
-                    return min;
-                }
-                int sym = p < input.length ? input[p] : EOF;
-                List<Config> moved = new ArrayList<>();
-                for (Config c : configs) {
-                    if (matches(c, sym)) {
-                        Config m = advance(c, sym);
-                        if (m != null) moved.add(m);
-                    }
-                }
-                configs = closure(moved);
-                if (DYN_STATS) { dyn_symbols++; dyn_configs += configs.size(); st[1]++; st[2] += configs.size(); }
-            }
-        }
     }
 
     /** The rules that are decisions, ie have more than one alternative. */

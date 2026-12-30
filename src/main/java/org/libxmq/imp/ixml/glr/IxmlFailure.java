@@ -154,36 +154,7 @@ public final class IxmlFailure
     /** The failure document of a rejected input, like in the C version:
      * ixml(ixml:state=failed){info=... line=... column=... pos=...}
      * A dynamic error, eg D02, has only the info.
-     * @param input the input
-     * @param failed_at the code point position of the failure
-     * @param error the error message
-     * @param expected what the parser could read at the position
-     * @return the failure document
-     */
-    public static XmlDocument document(String input, int failed_at, String error, List<Expected> expected)
-    {
-        if (error.startsWith("dynamic error")) return dynamicErrorDocument(error);
-        // Like the C version: the line and column of the failing character, and the
-        // input around it with a ^ below the failing character.
-        int[] cps = input.codePoints().toArray();
-        int at = Math.min(failed_at, cps.length);
-        int line = 1, col = 1;
-        for (int i = 0; i < at; i++)
-        {
-            if (cps[i] == '\n')
-            {
-                line++;
-                col = 1;
-            }
-            else col++;
-        }
-        int start = Math.max(0, at - 20);
-        String around = new String(cps, start, Math.min(cps.length, at + 20) - start);
-        return syntaxErrorDocument(line, col, at, around, at - start, expected);
-    }
-
-    /** The failure document of a rejected input, like document for a String, but the
-     * input is UTF-8 bytes, only the code points up to the failure and around it are decoded.
+     * Only the code points up to the failure and around it are decoded.
      * An error starting with INVALID_UTF8 gives the failure document of the C version
      * for an input that is not valid UTF-8, the error is then at the invalid bytes.
      * @param buf the input as UTF-8

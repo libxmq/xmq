@@ -169,7 +169,7 @@ commands {
             text = '''Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley
                       item and the nodes added to the tree, in the order the tree is built, with their costs and
                       whether they are in the chosen tree. The trace is xmq, or xml or json if FILE ends with .xml
-                      or .json. xmqj parses with its Earley parser when tracing. Render the trace as a web page,
+                      or .json. Only xmq has it, not xmqj. Render the trace as a web page,
                       as LaTeX or in the terminal:
                         xmq --traceixml=trace.xmq formula.ixml -i 1+2*3+4
                         xmq trace.xmq :xsl:xmq-utils/render-trace-to-web :to-html > trace.html
@@ -793,10 +793,10 @@ commands {
         text = '''Analyze whether the ixml grammar can be parsed by the LL(*) parsers of :generate-parser
                   and print the result as xml, with the decisions that need lookahead. Exits with 1
                   when the grammar is not supported. With a test input it is also parsed, with --tree
-                  the parse tree of the LL(*) parser is printed as xmq. Only xmqj has it.'''
+                  only the parse tree is printed, as xmq. Only xmqj has it.'''
         argument(name=grammar type=file)
         argument(name=input type=file optional=true)
-        option(name=tree help='Parse the input with the LL(*) parser and print the parse tree.')
+        option(name=tree help='Parse the input and print the parse tree.')
         example(help='Analyze a grammar, parse a test input and print the tree.') = 'xmqj :analyze date.ixml date.txt --tree'
     }
     command(name=generate-cli-commands category=xmqj input=none help='Generate the command table of the command line (xmqj only).') {

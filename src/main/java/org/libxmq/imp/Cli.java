@@ -14,9 +14,6 @@ import org.libxmq.ParseException;
 import org.libxmq.XMQ;
 import org.libxmq.XMQElement;
 import org.libxmq.XMQNode;
-import org.libxmq.imp.ixml.earley.Earley;
-import org.libxmq.imp.ixml.earley.EarleySettings;
-import org.libxmq.imp.ixml.earley.EarleyTrace;
 import org.libxmq.imp.ixml.glr.IxmlFailure;
 import org.libxmq.imp.ixml.glr.IxmlParser;
 import org.libxmq.imp.xml.HtmlSave;
@@ -120,15 +117,12 @@ final class Cli
     String default_element_namespace;
     /** An ixml input was rejected, the failure document was output and xmq exits with 1. */
     boolean ixml_failed;
-    /** --traceixml=file: parse with the Earley parser and write a trace of the parse to the file. */
-    String ixml_trace_file;
     /** --we-should-stop-using-yaml: no reminder comment before the to-yaml output. */
     boolean we_should_stop_using_yaml;
     String in_format;        // null = detect, else xmq xml html text
     String loaded_format;    // The format of the loaded input, for the trimming hint of verify.
     String in;              // file name, "-" for stdin, or the content with -i
     String ixml_source;      // --ixml=grammar.ixml or a positional grammar
-    org.libxmq.imp.ixml.glr.Grammar earley_grammar; // The Earley grammar for --traceixml, shared by the lines.
     final List<Command> commands = new ArrayList<>();
     boolean yaml_input;      // The input was loaded as yaml.
     String loaded_content;   // The content of the current document.
@@ -275,7 +269,6 @@ final class Cli
             pc.parse = new Cli();
             pc.parse.setupParse(c);
             if (pc.parse.as_name != null) uses_names = true;
-            if (pc.parse.ixml_trace_file != null) throw fail("xmq: --traceixml in a later :parse is not implemented in xmqj yet");
             commands.add(pc);
         }
     }
@@ -404,10 +397,8 @@ final class Cli
         case "replace-content" -> select_replace_content = true;
         case "unwrap" -> select_unwrap = true;
         case "on-error" -> select_on_error = value.equals("keep") ? 1 : value.equals("remove") ? 2 : 0;
-        case "traceixml" -> {
-            if (value == null) throw fail("xmq: --traceixml needs a file name, eg --traceixml=trace.xmq");
-            ixml_trace_file = value;
-        }
+        // The trace shows how the Earley parser of xmq works, xmqj has another parser.
+        case "traceixml" -> throw fail("xmq: --traceixml is not implemented in xmqj, only in xmq");
         case "check-cli" -> check_cli = true;
         case "version" -> { System.out.println("xmqj"); throw new Exit(0); }
         // Like the C version built without any XMQ_NO_... define.
@@ -841,19 +832,6 @@ final class Cli
 
         if (ixml_source != null)
         {
-            // Like C, an unknown setting in XMQ_EARLEY_SETTINGS fails the parse. The settings
-            // name optimizations of the C parser, they change nothing here.
-            try
-            {
-                EarleySettings.read();
-            }
-            catch (IllegalArgumentException e)
-            {
-                throw fail("xmq: " + e.getMessage());
-            }
-        }
-        if (ixml_source != null)
-        {
             performOnIxml();
             return;
         }
@@ -876,11 +854,11 @@ final class Cli
 
     /** Parse the input with the grammar of --ixml and run the commands. The parser reads the UTF-8
      * bytes of the input, so it can tell where they are invalid. With --lines each line is a slice
-     * of the bytes. With --traceixml the Earley parser is used (see loadIxml). */
+     * of the bytes. */
     void performOnIxml() throws Exit
     {
         byte[] b = readIxmlInput();
-        IxmlParser ixml = ixml_trace_file == null ? compileIxml() : null;
+        IxmlParser ixml = compileIxml();
         if (b == null || !lines)
         {
             performOn(null, b, 0, b == null ? 0 : b.length, ixml);
@@ -1048,57 +1026,11 @@ final class Cli
         return false;
     }
 
-    /** Parse the UTF-8 bytes start to stop of buf with the Earley parser and write the trace to
-     * the --traceixml file, as xml if the file ends with .xml, else as xmq. A rejected input
-     * gives the failure document. */
-    XmlDocument loadWithEarleyTrace(byte[] buf, int start, int stop) throws Exit
-    {
-        Earley.Result[] result = new Earley.Result[1];
-        // Composing the tree recurses as deep as the tree, use a large stack.
-        Thread t = new Thread(null, () -> {
-            if (earley_grammar == null) earley_grammar = Earley.grammar(ixml_source);
-            result[0] = Earley.parse(earley_grammar, buf, start, stop);
-        }, "earley", 1L << 30);
-        t.start();
-        try
-        {
-            t.join();
-        }
-        catch (InterruptedException e)
-        {
-            throw new Exit(1);
-        }
-        Earley.Result r = result[0];
-        if (r.chart() == null)
-        {
-            // Invalid UTF-8, like C nothing is parsed and no trace is written.
-            ixml_failed = true;
-            if (ixml_fail_silent) return new XmlDocument();
-            return IxmlFailure.document(buf, start, stop, r.position(), r.error(), r.expected());
-        }
-        XmlDocument trace = EarleyTrace.toXml(r.grammar(), r.chart(), r.steps());
-        String text = ixml_trace_file.endsWith(".xml") ? XmlSave.docDump(trace, "utf-8", false, false) : XMQPrinter.toXmq(trace) + "\n";
-        try
-        {
-            Files.writeString(Path.of(ixml_trace_file), text, StandardCharsets.UTF_8);
-        }
-        catch (IOException e)
-        {
-            throw fail("xmq: could not write the ixml trace to " + ixml_trace_file);
-        }
-        if (r.error() == null) return r.doc();
-        ixml_failed = true;
-        if (ixml_fail_silent) return new XmlDocument();
-        return IxmlFailure.document(buf, start, stop, r.position(), r.error(), r.expected());
-    }
-
     /** Parse the UTF-8 bytes start to stop of buf with the grammar of --ixml. A rejected input is
      * output as a failure document, ixml(ixml:state=failed){info=...}, like in the C version, and
-     * xmq exits with 1.
-     * @param ixml the parser, null to parse with the Earley parser and write its trace */
+     * xmq exits with 1. */
     XmlDocument loadIxml(byte[] buf, int start, int stop, IxmlParser ixml) throws Exit
     {
-        if (ixml == null) return loadWithEarleyTrace(buf, start, stop);
         XmlDocument d = ixml.parseInputOrFailure(buf, start, stop, ixml_fail_silent);
         if (IxmlFailure.isFailure(d) || (ixml_fail_silent && d.rootElement() == null)) ixml_failed = true;
         return d;

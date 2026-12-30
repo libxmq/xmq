@@ -822,3 +822,8 @@ cost could choose a dearer tree. The late splits are now added when the tree is 
 
 `xmqj` and `IXML.java` use the new LALR+GLR engine instead of the LL(*) interpreter and the Earley parser. So any
 grammar works, also ambiguous ones, `--ixml-all-parses` too, and java.ixml takes 0.7 s for 117 KB instead of over 10 s.
+
+## 2026-12-30 The old ixml parsers of xmqj are removed
+
+The LL(*) interpreter, the Earley parser and `xmqj --traceixml`, which showed the Earley parse, are gone. `xmq` keeps
+`--traceixml`. `:analyze` still tells whether a grammar is LL(*), and tests an input with the new engine.

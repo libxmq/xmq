@@ -318,7 +318,7 @@ public class XMQ
 
     /**
        Parse an UTF-8 buffer with an ixml grammar, like xmqParseBufferWithIXML. The
-       Earley parser decodes the code points directly from the bytes.
+       parser decodes the code points directly from the bytes.
        @param buffer The input to parse, UTF-8.
        @param ixml The compiled grammar.
        @return The parse tree.

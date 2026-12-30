@@ -266,7 +266,7 @@ Do not print the failure document of a failed ixml parse.
 Write a trace of the ixml parse to FILE: the grammar rules, the input tokens, every Earley
 item and the nodes added to the tree, in the order the tree is built, with their costs and
 whether they are in the chosen tree. The trace is xmq, or xml or json if FILE ends with .xml
-or .json. xmqj parses with its Earley parser when tracing. Render the trace as a web page,
+or .json. Only xmq has it, not xmqj. Render the trace as a web page,
 as LaTeX or in the terminal:
 .br
 \ \ \fBxmq \-\-traceixml=trace.xmq formula.ixml \-i 1+2*3+4\fR
@@ -1033,7 +1033,7 @@ Generate a Java parser.
 Analyze whether the ixml grammar can be parsed by the LL(*) parsers of \fB:generate\-parser\fR
 and print the result as xml, with the decisions that need lookahead. Exits with 1
 when the grammar is not supported. With a test input it is also parsed, with \fB\-\-tree\fR
-the parse tree of the LL(*) parser is printed as xmq. Only xmqj has it.
+only the parse tree is printed, as xmq. Only xmqj has it.
 .IP
 Options: \fB\-\-tree\fR, see COMMAND OPTIONS.
 .IP
@@ -1271,7 +1271,7 @@ all packages in the directory DIR (the files ending in .xsl, .xslt, .xslq, .xml,
 
 .TP
 \fB\-\-tree\fR
-(:analyze) Parse the input with the LL(*) parser and print the parse tree.
+(:analyze) Parse the input and print the parse tree.
 .\" END GENERATED
 .SH THEME AND COLORS
 
@@ -1390,8 +1390,8 @@ spaces or commas. \fBcores\fP (default on) shares the state set cores
 between sets. \fBstats\fP (default off)
 prints the statistics of every parse on stderr: time, sets, cores,
 dotted rules, caches, hash tables and memory per part, as lines
-starting with \fBearley\fP. xmqj checks the settings but has none of
-these optimizations. An unknown setting is an error.
+starting with \fBearley\fP. An unknown setting is an error. xmqj has
+another parser and ignores this variable.
 
 .TP
 .BR XMQ_LIBRARY

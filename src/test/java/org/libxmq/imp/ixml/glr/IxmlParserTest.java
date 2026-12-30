@@ -294,4 +294,39 @@ public class IxmlParserTest
         // A dynamic error is not about what was read.
         assertEquals("", expected("s = @a, @a. a = 'x'.", "xx"));
     }
+
+    @Test public void utf8()
+    {
+        byte[] b = "aå€𝄞".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int i = 0;
+        int[] expected = { 'a', 0xe5, 0x20ac, 0x1d11e };
+        for (int k = 0; k < expected.length; k++)
+        {
+            int d = Utf8.decode(b, i, b.length);
+            assertEquals(expected[k], Utf8.codepoint(d));
+            assertEquals(k + 1, Utf8.length(d));
+            i += Utf8.length(d);
+        }
+        // Overlong, a surrogate, truncated and a stray continuation.
+        for (int[] bad : new int[][] { { 0xc0, 0x80 }, { 0xed, 0xa0, 0x80 }, { 0xe2, 0x82 }, { 0x80 } })
+        {
+            byte[] bytes = new byte[bad.length];
+            for (int k = 0; k < bad.length; k++) bytes[k] = (byte)bad[k];
+            assertEquals(-1, Utf8.decode(bytes, 0, bytes.length));
+        }
+    }
+
+    @Test public void slicesAndInvalidUtf8()
+    {
+        IxmlParser p = IxmlParser.compile("name = -'Hej ', [L]+, '!'.");
+        byte[] lines = "Hej aaa!\nHej Hå!\nHej 𝄞!".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals("aaa!", p.parseInputOrFailure(lines, 0, 8, false).rootElement().textContent());
+        assertEquals("Hå!", p.parseInputOrFailure(lines, 9, 17, false).rootElement().textContent());
+        // Not a letter.
+        assertEquals("5", p.parseInputOrFailure(lines, 18, lines.length, false).rootElement().element("pos").textContent());
+        byte[] bad = { 'H', 'e', 'j', ' ', 'q', (byte)0xc3, '(', '!' };
+        XmlDocument d = p.parseInputOrFailure(bad, 0, bad.length, false);
+        assertEquals("ixml:1:6: invalid UTF-8: 0xC3", d.rootElement().element("info").textContent());
+        assertNull(p.parseInputOrFailure(bad, 0, bad.length, true).rootElement());
+    }
 }

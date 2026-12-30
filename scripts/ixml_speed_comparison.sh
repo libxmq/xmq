@@ -102,7 +102,7 @@ make_inputs()
     local lang=$1 i=1 f files
     local src=src/main/java/org/libxmq/imp
     case $lang in
-    java) files="$src/ixml/earley/EarleyTrace.java $src/ixml/IXMLGenerateC.java $src/Cli.java $src/xml/xpath31/XPath31Parser.java" ;;
+    java) files="$src/ixml/glr/IxmlFailure.java $src/ixml/IXMLGenerateC.java $src/Cli.java $src/xml/xpath31/XPath31Parser.java" ;;
     c)    files="$BUILD/parts/xml_chars.o.source $BUILD/parts/stack.o.source $BUILD/parts/yaep_util.o.source $BUILD/parts/xml_xpath.o.source" ;;
     *)    files="10000 50000 125000 350000" ;;
     esac

@@ -132,7 +132,6 @@ of the input, its code point is the token code. yaep maps the code to
 its terminal with `symb_find_by_code` (`src/main/c/parts/yaep_symbols.c`), that looks in the table
 `code_pages[code >> 8][code & 0xff]`. A page is allocated when its first terminal is added,
 so code points far apart, eg `a` (0x61) and a tag character (0xe0001), cost one page each.
-The Java `Tokens` has the same table.
 
 ## Only the new characters are scanned
 
@@ -145,32 +144,6 @@ The class memberships are computed on every grammar read, about (characters x
 charsets) tests, a few thousand for a C grammar on a C file. That is not measurable:
 crontab.ixml with `--lines` over 20 000 lines went from 7.8 s (charset rules) to
 3.6 s (class terminals).
-
-## The Java Earley parser does the same
-
-The Java Earley parser (`src/main/java/org/libxmq/imp/ixml/earley`) reads the input
-as UTF-8 bytes. The input is never turned into a String (two bytes per char) or an
-int[] of code points (four bytes per code point).
-
-- `Utf8.decode` decodes one code point from a `byte[]` and rejects invalid UTF-8 like
-  `find_invalid_utf8`. The failure document is the same as the one from C.
-- `Tokens` gives each used code point a dense token number, like the yaep `term_id`.
-  The single character literals of the grammar get their tokens first. A code point
-  of the input that has no token gets the next free number. Code points are looked up
-  in a two level table (page, then offset), so code points far apart are no problem.
-- `Chart` is built by one scan of the bytes. It does the UTF-8 check and the token
-  lookup in the same pass, and each Earley set stores the token at its position. The
-  code points that the grammar has not seen before are sorted and added to the token
-  sets of the charsets that contain them (`Grammar.addUsed`), like the C engine once
-  added charset rules.
-- Every terminal (`Grammar.Chars`) has a `BitSet` of the tokens it matches, one bit
-  per token. The scan step of the parser tests the token, not the code point.
-- The grammar keeps its tokens between parses, like `used_unicodes`. `IXML` keeps one
-  Earley grammar per compiled grammar, and `xmqj --lines --traceixml` uses one grammar
-  for all lines.
-
-The token sets are not used to prune the predictions: yaep has no static lookahead
-either (D116).
 
 ## The state sets and their caches
 
@@ -200,8 +173,7 @@ completes (`check_leading_dotted_rules`), builds or finds the new core
 ## XMQ_EARLEY_SETTINGS
 
 Turns the optimizations of the C engine on and off to measure them, eg
-`XMQ_EARLEY_SETTINGS="-cores +stats"` (`read_earley_settings`, doc/xmq.1). Java parses
-the variable and reports the same errors, but the settings do nothing there.
+`XMQ_EARLEY_SETTINGS="-cores +stats"` (`read_earley_settings`, doc/xmq.1).
 
 - `+cores` (default) shares the cores. `-cores` makes a new core at every position:
   languages.xmq takes 7.7 s and 795 MB instead of 0.14 s and 46 MB.

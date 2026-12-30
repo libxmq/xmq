@@ -1031,8 +1031,6 @@ run_testj:
 # Run jar test and compiled Java programs using libxmq
 	@./tests/test_java_daemon.sh build/xmqj build/test_output
 	@./tests/testj.sh "" build build/test_output $(FILTER)
-# The ixml trace of the Java Earley parser (xmqj --traceixml=file) and its rendering.
-	@./tests/test_traceixml.sh build/xmqj build/test_output
 # At most 10000 nested elements in xmq, json, xml, yaml and ixml.
 	@./tests/test_max_depth_parsers.sh build/xmqj build/test_output
 # The xmq parse errors of tests/error_*.test, the same messages as xmq.
