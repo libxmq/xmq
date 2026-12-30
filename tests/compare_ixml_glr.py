@@ -15,6 +15,7 @@
 #   POSITION            both reject the input, but at another position. Reported, not a failure.
 #   REFUSED             xmqj refuses a grammar that xmq uses.
 #   REJECT              only one of them accepts the input.
+#   KNOWN_DIFF          a difference listed in KNOWN with its reason, not a failure.
 #   DIFF                anything else.
 #   TIMEOUT             one of them did not finish in time.
 #
@@ -30,7 +31,12 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BAD = ('REFUSED', 'REJECT', 'DIFF', 'TIMEOUT')
-ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'SAME_OTHER_ORDER', 'POSITION') + BAD
+ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'SAME_OTHER_ORDER', 'POSITION', 'KNOWN_DIFF') + BAD
+
+# The cases that are known to differ, and why. See doc/TODO.md.
+KNOWN = {
+    'correct_unicode-version-diagnostic': 'java has the character categories of an older Unicode version',
+}
 
 xmq, xmqj, out_dir, jobs, timeout = sys.argv[1:]
 jobs = int(jobs) or os.cpu_count()
@@ -140,7 +146,10 @@ def first_line(err):
 def one(case):
     c = run(xmq, 'c', case)
     j = run(xmqj, 'j', case)
-    return case[0], *classify(case, c, j), c[3], j[3]
+    cls, note = classify(case, c, j)
+    if cls == 'DIFF' and case[0] in KNOWN:
+        cls, note = 'KNOWN_DIFF', KNOWN[case[0]]
+    return case[0], cls, note, c[3], j[3]
 
 
 def main():

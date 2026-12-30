@@ -338,7 +338,7 @@ but check it in the test.
 ## Controlled ambiguity (=*) in the LL(*) parsers
 
 The analyzer and the generated C and Java parsers refuse a grammar with a `=*` rule (D120), so `lang/c.ixml` can only
-be parsed with the Earley engine:
+be parsed with the ixml engines of `xmq` and `xmqj`:
 
 ```sh
 xmqj :generate-parser --java library/lang/c.ixml --class=C   # the rule unary_expression is a controlled ambiguity (=*) ...
@@ -353,12 +353,12 @@ Only the decision of a `=*` rule needs new work, the other decisions and grammar
 - A prediction that returns the set of alternatives instead of one: the exact LL simulation advances all
   configurations one position at a time, so alternatives whose configurations become equal (except the predicted
   alternative) have returned from the rule at the same position and are all kept. If groups with different ends
-  survive, it is an ordinary ambiguity and the first group wins (D122). The same code in `IXMLRuntime` (Java),
-  `IXMLRuntimeC` (C) and `IXMLLookahead` (the interpreter).
+  survive, it is an ordinary ambiguity and the first group wins (D122). The same code in `IXMLRuntime` (Java)
+  and `IXMLRuntimeC` (C).
 - The generated C and Java code of a `=*` rule: the element with `xmq:ambiguous`, then for each predicted alternative
   reset the position and the return stack and parse it into its alternative element (`xmq:alternative`, `xmq:hidden`
   on the top node of a hidden one, `xmq:_` with `xmq:position` for an unnamed one), all ending at the same position.
-- Check the trees against the Earley engine and markup-blitz on the `lang/c` tests and C sources.
+- Check the trees against `xmq` and markup-blitz on the `lang/c` tests and C sources.
 
 An ordinary ambiguity outside `=*` stays resolved by cost and then the first alternative, without
 `ixml:state="ambiguous"`, since LL(*) never follows the reading it drops.
@@ -647,7 +647,8 @@ to raise it, like the limit of 10000 nested elements. It must be possible to ove
 option on the command line and a setting in the C api. Count the nodes of the parse tree too (`yaep_tree.c`), since
 a loop with many rules can also make that large. The default must be well above real use: a 7.5 MB C source
 (`dist/xmq.c` preprocessed) with `c.ixml` gives tens of millions of tree nodes. A limit relative to the
-length of the input, with a minimum, may fit better than a fixed number. Do the same in the Java Earley parser.
+length of the input, with a minimum, may fit better than a fixed number. Do the same in `xmqj`
+(`TreeWriter.java`), which gives the same 45 MB and does not finish `xxxx` in 25 s.
 
 The fuzzer found such a case in the tree itself: xml-hilit with `-text = ~['<'; '&']+, !~['<'; '&']*.` (a not operator
 repeated with `*`, a loop over the empty input) and 1.8 KB of xml used 66 GB in `build_tree` before it was stopped.
@@ -745,15 +746,13 @@ xmq --ixml=g.ixml -i a :to-xml ; echo $?   # nonterm `$' does not derive any ter
 
 ## xmqj has no priorities in ixml grammars
 
-`xmq` chooses `dec` here, `xmqj` (also `:generate-parser`) refuses the grammar:
+`xmq` and `xmqj` choose `dec` here when they parse, but `:generate-parser` and `:analyze` refuse the grammar:
 
 ```sh
 printf "n = hex | {[xmq prefer]} dec. hex = ['0'-'9']+. dec = ['0'-'9']+." > g.ixml
-xmq --ixml=g.ixml -i 42 :to-xml    # <n><dec>42</dec></n>
-xmqj --ixml=g.ixml -i 42 :to-xml   # the priorities ... are not implemented in xmqj
+xmqj --ixml=g.ixml -i 42 :to-xml                # <n><dec>42</dec></n>
+xmqj :generate-parser --c g.ixml --prefix=g     # the priorities ... are only supported when parsing with the grammar
 ```
-
-The new LALR+GLR parser (`imp/ixml/glr`) has them, but `xmqj` does not use it yet. `:generate-parser` needs them on its own.
 
 ## An avoided loop in an ixml grammar is still reported as ambiguous
 

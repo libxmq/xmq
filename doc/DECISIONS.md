@@ -837,3 +837,8 @@ like `%prefer`. The highest wins among the alternatives over the same text, then
 
 Replaces D97 and D106: `%error`, `--ixml-recover` and `XMQ_FLAG_IXML_TRY_TO_RECOVER` are removed from xmq and xmqj. A failed
 parse gives the failure document. A grammar that shall accept broken text has a fallback of its own, with a priority or a cost.
+
+## D164 2026-12-30 xmqj has one ixml engine, LALR+GLR, and xmq keeps yaep
+
+Our own code in `imp/ixml/glr` replaces the LL(*) interpreter and the Earley parser. The document must be the same as from
+`xmq`, except which tree is given when nothing decides an ambiguity. `:generate-parser` stays LL(*). No `--traceixml` in xmqj.

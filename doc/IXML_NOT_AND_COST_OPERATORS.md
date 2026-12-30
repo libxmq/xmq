@@ -180,13 +180,12 @@ x = ID | x, '*', ID.
 ID = 'T' | 'p'.
 ```
 
-### The Java engines
+### The Java engine and the generated parsers
 
-The Java Earley engine (`TreeBuilder.java`) chooses in the same way: the cost of a tree is
-the sum of the costs of its rules, the lowest cost wins and equal lowest costs are
-ambiguous. The LL(*) parser generator (`IXMLLookahead.java`) carries the cost of the rules
-entered in each lookahead configuration, and when two alternatives reach the same
-position with the same stack it drops the more expensive one.
+`xmqj` has another engine (LALR+GLR, `imp/ixml/glr`), see below. `Chooser.java` chooses in the same way: the cost of a
+tree is the sum of the costs of its rules, the lowest cost wins and equal lowest costs are ambiguous. The LL(*) parser
+generator (`IXMLLookahead.java`) carries the cost of the rules entered in each lookahead configuration, and when two
+alternatives reach the same position with the same stack it drops the more expensive one.
 
 ## The priorities `{[xmq prefer]}`, `{[xmq avoid]}` and `{[xmq prio N]}`
 
@@ -215,7 +214,7 @@ ambiguous.
 
 `parse_ixml_xmq_pragma` in `ixml.c` stores the priority in `IXMLRule.prio`, yaep has it in the
 abstract node, and `prune_alternatives` in `yaep_tree.c` compares it in `is_better`. As with costs
-all the parses are built first. `xmqj` does not have the priorities yet, it refuses such a grammar.
+all the parses are built first. `xmqj` has the priorities too, but its `:analyze` and `:generate-parser` refuse such a grammar.
 
 ## The controlled ambiguity `=*`
 
@@ -267,5 +266,30 @@ yaep still builds one parse, only at a `=*` rule `step_nonterminal` (`yaep_tree.
 every rule that matched the same input. So no costs, no table of shared nodes and no pruning
 are needed. A single `=<` anywhere in the grammar loses this: all parses are built and then
 pruned, which keeps the alternatives of `=*` (`prune_alternatives`). But each alternative builds what is below it, so n nested `=*` places can give
-2^n nodes. The LL(*) parser generators and the analyzer refuse `=*`, the Java Earley parser
-supports it. Java ignores `--ixml-all-parses`.
+2^n nodes. The LL(*) parser generators and the analyzer refuse `=*`. `xmqj` supports it, and
+`--ixml-all-parses`, when it parses with a grammar.
+
+## The engine of xmqj
+
+`xmqj` and the Java api (`IXML.java`) parse any ixml grammar with one engine of their own in `imp/ixml/glr`, it shares no
+code with yaep. Each class starts with a comment that explains it, begin with `IxmlParser.java`:
+
+* `Repetitions` prepares the generated rules of repetitions and groups, `CharClasses` finds the characters that the
+  grammar treats alike, and `Tables` makes the LALR(1) tables. Where they have several actions all of them are kept.
+* `GlrParser` reads the input. While there is one action at a time it is a plain LR parser. When there are several it
+  follows them all, with a shared stack. The result is a `Forest`, where trees share their nodes.
+* `Chooser` applies the priorities, costs and `=*`, `TreeWriter` writes the document.
+
+How the operators work there:
+
+* `!` with a single character or set is a part of the tables: there is no action when the next character is forbidden,
+  so nothing is checked when parsing. A `!` with several characters is checked by the parser (`isForbidden`).
+* Costs and priorities are compared in the finished forest, once for each node, so the time does not grow with the
+  number of trees.
+
+`xmq` and `xmqj` must give the same document, `make testcj` checks it on the grammars of the tests and the library. Except:
+
+* When nothing decides an ambiguity (no `=*`, cost or priority) each may give another of the trees. Both mark the result
+  with `ixml:state="ambiguous"`.
+* Alternatives that split the same text in different ways can be listed in another order.
+* The texts of the errors differ. After a `!` that stopped the parse, `xmqj` lists what could follow it, `xmq` does not.

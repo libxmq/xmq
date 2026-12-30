@@ -112,7 +112,7 @@ public final class IXMLGrammar {
     public static IXMLGrammar parse(String source) {
         IXMLGrammar g = parseWithPriorities(source);
         for (Rule r : g.rules.values()) {
-            if (r.priorities != null) throw new IllegalArgumentException("the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]} are not implemented in xmqj");
+            if (r.priorities != null) throw new IllegalArgumentException("the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]} are only supported when parsing with the grammar, not by the analyzer and the parser generators");
         }
         return g;
     }

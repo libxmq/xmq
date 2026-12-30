@@ -746,6 +746,8 @@ test_without:
 	@if [ -z "$(WITHOUT)" ]; then echo 'Usage: make test_without WITHOUT="IXML JSON"'; exit 1; fi
 	@JOBS="$(JOBS)" ./tests/build_without.sh $(WITHOUT_DIR) $(WITHOUT)
 	@./tests/test.sh $(WITHOUT_DIR)/release $(WITHOUT_DIR)/release/test_output
+	@echo "Comparing the ixml engines of the C and Java command lines"
+	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_ixml_glr.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj_ixml || exit 1 ; done
 
 # Build the dist style xmq.c with each of the XMQ_NO_... defines (xmq.h) that exclude a
 # part, as C and C++, and check that the excluded api returns errors. JOBS=n parallel builds.

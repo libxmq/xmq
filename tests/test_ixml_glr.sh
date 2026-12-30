@@ -12,6 +12,8 @@
 #
 # Not run: tests/ixml_grammar_*.test and a few grammars in tests/ixml/correct, which have no input.
 #
+# Part of make testcj.
+#
 # Usage: tests/test_ixml_glr.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 #   FILTER=regexp   only the cases with a matching name.
 #   JOBS=n          the number of parallel jobs, default all cores.

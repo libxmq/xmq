@@ -86,7 +86,8 @@ or not yet implemented features.
   `imp/XMQCliParser.java` and `parts/xml_xpath31_parser.c` (from
   `library/lang/xpath31.ixml`) are committed generated files; regenerate with
   `make generate_parsers`.
-  `src/main/java/org/libxmq/`: Java port; `imp/ixml/` analyzer + generators.
+  `src/main/java/org/libxmq/`: Java port; `imp/ixml/` LL(*) analyzer + parser generators,
+  `imp/ixml/glr/` the ixml engine of `xmqj` (LALR+GLR, start with `IxmlParser.java`).
 - `library/<category>/`: grammars (`*.ixml`, `*.xslq`, `test-*/`).
   `library/core/xmq.ixml` + `xmq.xslq` define xmq itself.
 - `tests/`: `*.test` files (sections `START`/`INPUT`, `IXML`, `ARGS`, `CMDS`,
@@ -139,12 +140,12 @@ or not yet implemented features.
 ## The analyzer and generators (Java)
 
 - **Analyze first:** `build/xmqj :analyze grammar.ixml` reports LL(*)
-  problems. "dynamic" decisions use runtime ALL(*) prediction in generated
-  C; the Java generator refuses such grammars.
+  problems. "dynamic" decisions use runtime ALL(*) prediction in the generated
+  C and Java. This is only for the generated parsers, `xmqj` parses any grammar.
 - **Lookahead:** a grammar that needs very long lookahead is a grammar
   problem. Prefer greedy tokens written with `!` (eg
   `name = [L], namechar*, ![namechar chars].`) over relying on prediction
   power.
 - **Generated function names:** `prefix_eat_<rule>` in C and `eat_<rule>` in
-  Java. Characters outside `[A-Za-z0-9_]` become `_`, `/1` becomes `1`,
+  Java. Characters outside `[A-Za-z0-9_]` become `_`, `|1` becomes `1`,
   and collisions get `_2`, `_3`.
