@@ -1,0 +1,11 @@
+INPUT
+r {
+   'a text'
+   name = Howdy
+   'more'
+}
+OUTPUT
+NAME=Howdy
+END
+ARGS
+CMDS :for-each /r --shell='echo NAME="${name}"'

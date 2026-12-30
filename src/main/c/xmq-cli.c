@@ -1266,10 +1266,10 @@ static bool parse_doc_param(XMQCliCommand *command, const char *arg, bool xpath3
         }
         if (xmqParseFileWithType(doq, file, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
         {
-            fprintf(stderr, "xmq: cannot read the file \"%s\" of the parameter %s: %s\n", file, key, xmqDocError(doq));
-            xmqFreeDoc(doq);
-            free(key);
-            return false;
+            // The errors of the xml parser are already printed.
+            const char *why = xmqDocError(doq);
+            fprintf(stderr, "xmq: cannot read the file \"%s\" of the parameter %s%s%s\n", file, key, why ? ": " : "", why ? why : "");
+            exit(1);
         }
         size_t k = command->num_param_docs++;
         command->param_docs = (XMQDoc**)realloc(command->param_docs, command->num_param_docs * sizeof(XMQDoc*));
@@ -5042,7 +5042,7 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     }
 
     // The static base URI is the current directory, as for an expression of the command
-    // line in Saxon, and the input document has the URI of its file.
+    // line in Saxon, and the input document has the URI of its file during the evaluation.
     char base_uri[4200] = "";
     char cwd[4096];
     if (getcwd(cwd, sizeof(cwd)))
@@ -5053,7 +5053,8 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
         settings.base_uri = base_uri;
     }
     const char *source = xmqGetDocSourceName(command->env->doc);
-    if (!xml_dom_url(doc) && source && strcmp(source, "-"))
+    bool set_url = !xml_dom_url(doc) && source && strcmp(source, "-") && strcmp(source, "stdin") && strcmp(source, "-i argument");
+    if (set_url)
     {
         char url[4200] = "";
         select3_uri_path(url, sizeof(url), source);
@@ -5062,6 +5063,8 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
 
     Xp3Error error;
     Xp3Result *result = xp3_evaluate(xpath, xml_dom_document(doc), &settings, &error);
+    // A later transform must not depend on it.
+    if (set_url) xml_dom_set_url(doc, NULL);
     for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
     if (!result)
     {
@@ -5214,15 +5217,19 @@ static int cli_compare_node_order(const void *a, const void *b)
 }
 
 /** The nodes of the result in document order without duplicates, without the document
-    node and the namespace nodes, which cannot be changed. Free nodes->nodes. */
-static void cli_xpath3_changeable_nodes(Xp3Result *result, CliSelectNodes *nodes)
+    node and the namespace nodes, which cannot be changed, and the nodes that are not in the
+    document of the command, which are freed with the result. Free nodes->nodes. */
+static void cli_xpath3_changeable_nodes(XMQCliCommand *command, Xp3Result *result, CliSelectNodes *nodes)
 {
+    XMQNode *document = xml_dom_document(xmq_get_dom(command->env->doc));
     for (size_t i = 0; i < xp3_result_size(result); i++)
     {
         XMQNode *n = xp3_result_node(result, i);
         XmlNodeKind k = xml_node_kind(n);
         if (k == XML_DOM_DOCUMENT || k == XML_DOM_NAMESPACE) continue;
-        cli_select_nodes_add(nodes, n);
+        XMQNode *top = n;
+        while (xml_node_parent(top)) top = xml_node_parent(top);
+        if (top == document) cli_select_nodes_add(nodes, n);
     }
     if (nodes->size > 1) qsort(nodes->nodes, nodes->size, sizeof(XMQNode*), cli_compare_node_order);
     size_t o = 0;
@@ -5249,7 +5256,7 @@ bool cmd_delete3(XMQCliCommand *command)
     }
     // Like delete: free in reverse document order, the deeper nodes first.
     CliSelectNodes nodes = { NULL, 0, 0 };
-    cli_xpath3_changeable_nodes(result, &nodes);
+    cli_xpath3_changeable_nodes(command, result, &nodes);
     xp3_result_free(result);
     for (size_t i = nodes.size; i > 0; i--) xml_node_free(nodes.nodes[i - 1]);
     free(nodes.nodes);
@@ -5278,7 +5285,7 @@ bool cmd_replace3(XMQCliCommand *command)
     // In reverse document order, so that a node inside another matched node is replaced
     // before the content of the outer node replaces it.
     CliSelectNodes nodes = { NULL, 0, 0 };
-    cli_xpath3_changeable_nodes(result, &nodes);
+    cli_xpath3_changeable_nodes(command, result, &nodes);
     xp3_result_free(result);
     for (size_t i = nodes.size; i > 0; i--) xml_node_set_content(nodes.nodes[i - 1], command->content);
     free(nodes.nodes);
@@ -6585,7 +6592,9 @@ char *grab_content(XMQNode *n, const char *name)
         XMQNode *i = xml_node_first_child(n);
         while (i)
         {
-            if (!strcmp((char*)xml_node_name(i), name))
+            // A text has no name.
+            const char *node_name = xml_node_name(i);
+            if (node_name && !strcmp(node_name, name))
             {
                 XMQNode *j = xml_node_first_child(i);
                 while (j)
