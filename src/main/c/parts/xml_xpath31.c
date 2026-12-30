@@ -8214,7 +8214,8 @@ static const char *xp3_check_escapes(Xp3Ctx *c, const char *s)
         uint32_t cp;
         bool esc;
         size_t n = xp3_json_string_char(p, end, &cp, &esc);
-        xp3_sb_char(c, &b, cp);
+        // \u0000 would end the string, it becomes a number that no character has.
+        xp3_sb_char(c, &b, cp ? cp : 0x1FFFFF);
         p += n;
     }
     return b.s;
@@ -8338,7 +8339,7 @@ static void xp3_x2j(Xp3Ctx *c, Xp3StrBuf *b, XMQNode *e, int parent, size_t dept
                 Xp3Item nk_item = xp3_string_item(XP3_STRING, normal);
                 if (xp3_map_find(c, keys, nk_item))
                 {
-                    xp3_raise(c, "FOJS0006", "the map of fn:xml-to-json has the key \"%s\" twice", normal);
+                    xp3_raise(c, "FOJS0006", "the map of fn:xml-to-json has the key \"%s\" twice", key);
                 }
                 xp3_map_set(c, keys, nk_item, xp3_empty());
                 xp3_json_quote_x2j(c, b, key, key_escaped);
@@ -9842,6 +9843,11 @@ extern char **environ;
 XP3_OUTLINE static Xp3Seq xp3_from_host(Xp3Ctx *c, const Xp3Value *v, const Xp3Error *e);
 static Xp3Value *xp3_to_host(Xp3Ctx *c, Xp3Seq s);
 
+static int xp3_compare_item_strings(const void *a, const void *b)
+{
+    return strcmp(((const Xp3Item*)a)->v.s, ((const Xp3Item*)b)->v.s);
+}
+
 static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
 {
     char msg[300];
@@ -10005,6 +10011,8 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
             const char *eq = strchr(*e, '=');
             if (eq && eq > *e) xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, *e, (size_t)(eq - *e))));
         }
+        // Sorted, the order of the environment means nothing.
+        if (r.n) qsort(r.it, r.n, sizeof(Xp3Item), xp3_compare_item_strings);
         return r;
     }
     case XP3_FN_DEFAULT_LANGUAGE:
@@ -11112,6 +11120,8 @@ Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
         c->num_documents = settings->num_documents;
         c->collections = settings->collections;
         c->num_collections = settings->num_collections;
+        c->has_random_seed = settings->random_seed != NULL;
+        if (settings->random_seed) c->random_seed = *settings->random_seed;
     }
     xp3_init_clock(c);
     return c;

@@ -135,13 +135,21 @@ static bool xp3_json_string(Xp3JsonParser *jp, const char **text, size_t *len)
                 jp->p += 6;
                 continue;
             }
-            if (!strchr("\"\\/bfnrt", e) || !e) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "invalid escape \\%c in a JSON string", e);
+            if (!strchr("\"\\/bfnrt", e) || !e)
+            {
+                // The whole character, not the first byte of it.
+                uint32_t cp;
+                bool escaped;
+                size_t n = xp3_json_string_char(jp->p + 1, jp->end, &cp, &escaped);
+                return xp3_json_fail(jp, XP3_JSON_SYNTAX, "invalid escape \\%.*s in a JSON string", (int)n, jp->p + 1);
+            }
             jp->p += 2;
             continue;
         }
         jp->p++;
     }
-    if (jp->p >= jp->end) return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a JSON string is not terminated");
+    // It can also stop at a backslash that is the last character.
+    if (jp->p >= jp->end || *jp->p != '"') return xp3_json_fail(jp, XP3_JSON_SYNTAX, "a JSON string is not terminated");
     *text = s;
     *len = (size_t)(jp->p - s);
     jp->p++;

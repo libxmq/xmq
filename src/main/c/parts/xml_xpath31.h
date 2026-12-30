@@ -185,6 +185,9 @@ typedef struct Xp3Settings
     size_t num_documents;
     const Xp3Collection *collections;
     size_t num_collections;
+    /** The seed of fn:random-number-generator() without a seed, NULL for a new one in every
+        evaluation. */
+    const uint64_t *random_seed;
     /** The static base URI, an absolute URI, or NULL for none. Relative URIs of fn:doc,
         fn:unparsed-text, fn:json-doc and fn:resolve-uri are resolved against it. */
     const char *base_uri;

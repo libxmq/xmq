@@ -10,6 +10,10 @@ parse-json('"a\\b\u0001\/"', map{'escape':true()}), parse-json('"\uDEAD!"', map{
 => 'a\\b\u0001/ [\uDEAD]! 65533'
 parse-json('[1,]')
 => ERROR XPath error : FOJS0001 fn:parse-json: expected a JSON value at offset 3
+parse-json('"a\')
+=> ERROR XPath error : FOJS0001 fn:parse-json: a JSON string is not terminated at offset 2
+parse-json('"\é"')
+=> ERROR XPath error : FOJS0001 fn:parse-json: invalid escape \é in a JSON string at offset 1
 parse-json('{"a":1,"a":2}', map{'duplicates':'reject'})
 => ERROR XPath error : FOJS0003 the JSON object has the key "a" twice
 parse-json('1', map{'duplicates':'retain'})
@@ -37,6 +41,8 @@ json-to-xml('1', map{'duplicates':'use-last'})
 json-to-xml('1', map{'validate':true()})
 => ERROR XPath error : FOJS0004 fn:json-to-xml cannot validate, XPath 3.1 in xmq is not schema aware
 # fn:xml-to-json writes the XML representation of JSON as JSON.
+xml-to-json(json-to-xml('{"a\u0000b":1,"a\u0000c":2}', map{'escape':true()}))
+=> '{"a\u0000b":1,"a\u0000c":2}'
 xml-to-json(json-to-xml('{"a":[1,"x/y",true,null],"b":{"c":2.50e1}}')), xml-to-json(json-to-xml('"a\\b"', map{'escape':true()})), xml-to-json(())
 => '{"a":[1,"x\/y",true,null],"b":{"c":25}} "a\\b"'
 xml-to-json(json-to-xml('"q\"\u0007\u0080"')), xml-to-json(json-to-xml('[1]')/*), xml-to-json(json-to-xml('[" true "]')/*/*)
