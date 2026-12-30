@@ -34,6 +34,8 @@ public class XmlNs implements XMQNS
 {
     String uri_;
     String prefix_;
+    /** Data attached by the user of the dom, as in C. */
+    Object user_data_;
 
     /**
      * Create a namespace.

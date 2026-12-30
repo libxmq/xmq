@@ -18,7 +18,7 @@ import org.libxmq.imp.xml.XmlNs;
  * itself and the steps of the sequence normalization that need items). What the input is and what
  * the encoding means is described in xml_xpath31_serialize.h.
  */
-final class XPath31Serialize
+public final class XPath31Serialize
 {
     // Xp3SerMethod
     static final int XML = 0, XHTML = 1, HTML = 2, TEXT = 3;
@@ -834,13 +834,13 @@ final class XPath31Serialize
 
     /** Mark a text node as output without escaping (disable-output-escaping of XSLT). */
     // xp3_ser_set_raw
-    static void setRaw(XmlNode text)
+    public static void setRaw(XmlNode text)
     {
         XmlDomApi.nodeSetUserData(text, RAW_MARK);
     }
 
     // xp3_ser_is_raw
-    static boolean isRaw(XmlNode text)
+    public static boolean isRaw(XmlNode text)
     {
         return XmlDomApi.nodeUserData(text) == RAW_MARK;
     }

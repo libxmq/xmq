@@ -1870,6 +1870,7 @@ final class Xslt30Compile
     {
         // fn:transform in a static expression is not there yet, it needs the port of xml_xslt30_transform.c.
         Compiler c = Xslt30Module.newCompiler(settings);
+        c.plain.transform = Xslt30Run.NO_TRANSFORM;
         try
         {
             Xslt30Module.readModules(c, dom);

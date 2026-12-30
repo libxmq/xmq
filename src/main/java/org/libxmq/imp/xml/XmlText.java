@@ -30,7 +30,10 @@ import org.libxmq.XMQNodeType;
  */
 public class XmlText extends XmlNode
 {
-    String content_;
+    /** The text, null while grown_ has it. */
+    private String content_;
+    /** All of a text that was grown, until somebody reads it. */
+    private StringBuilder grown_;
 
     /**
      * Create a text node.
@@ -51,6 +54,11 @@ public class XmlText extends XmlNode
     @Override
     public String content()
     {
+        if (grown_ != null)
+        {
+            content_ = grown_.toString();
+            grown_ = null;
+        }
         return content_;
     }
 
@@ -58,12 +66,25 @@ public class XmlText extends XmlNode
     public void setContent(String content)
     {
         content_ = content;
+        grown_ = null;
+    }
+
+    /**
+     * Append to the text (xml_node_grow_content), many times in a row without copying what is there.
+     * @param content The text to append.
+     */
+    public void grow(String content)
+    {
+        if (grown_ == null) grown_ = new StringBuilder(content_ == null ? "" : content_);
+        grown_.append(content);
+        content_ = null;
     }
 
     @Override
     public String textContent()
     {
-        return content_ == null ? "" : content_;
+        String s = content();
+        return s == null ? "" : s;
     }
 
     @Override

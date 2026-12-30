@@ -1,7 +1,7 @@
 #!/bin/bash
 # libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT)
 #
-# Run the W3C XSLT 3.0 test suite with xmqj (tests/xslt30/Xslt30Run.java) and with xmq
+# Run the W3C XSLT 3.0 test suite with xmqj (tests/xslt30/SuiteRun.java) and with xmq
 # (tests/xslt30/xslt30_run.c), and compare the outputs case by case with tests/xslt30/compare_out.py:
 # the result, the messages, and the errors with their codes, positions and texts. The test fails
 # when a case differs. The engine is being ported, a case that needs more of it is NOT_YET.
@@ -39,11 +39,11 @@ mkdir -p "$OUTPUT/jobs" "$OUTPUT/java"
 rm -f "$OUTPUT"/java/*.out
 build_xslt30 xslt30_suite || exit 1
 "$OUTPUT/xslt30_suite" jobs "$SUITE" "$OUTPUT/jobs" || exit 1
-javac -nowarn -cp $CLASSES -d "$OUTPUT/classes" tests/xslt30/Xslt30Run.java || exit 1
+javac -nowarn -cp $CLASSES -d "$OUTPUT/classes" tests/xslt30/SuiteRun.java || exit 1
 
 run_java()
 {
-    timeout 1800 java -cp "$CLASSES:$OUTPUT/classes" org.libxmq.imp.xml.xslt30.Xslt30Run "$OUTPUT/jobs" "$OUTPUT/java" > "$OUTPUT/java.log" 2>&1
+    timeout 1800 java -cp "$CLASSES:$OUTPUT/classes" org.libxmq.imp.xml.xslt30.SuiteRun "$OUTPUT/jobs" "$OUTPUT/java" > "$OUTPUT/java.log" 2>&1
 }
 
 if [ "$MODE" = "java" ]

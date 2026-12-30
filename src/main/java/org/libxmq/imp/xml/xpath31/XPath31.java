@@ -774,6 +774,34 @@ public final class XPath31
         /** fn:transform, null when it is not available (FOXT0004). */
         public Transform transform;
 
+        /** The URI is read from the local file. */
+        public void addResource(String uri, String file)
+        {
+            resources.add(resource(uri, file));
+        }
+
+        /** Add an empty collection, uri is "" for the default one. */
+        public void addCollection(String uri)
+        {
+            Collection c = new Collection();
+            c.uri = uri;
+            collections.add(c);
+        }
+
+        /** Add a resource to the collection that was added last. */
+        public void addCollectionItem(String uri, String file)
+        {
+            collections.get(collections.size() - 1).items.add(resource(uri, file));
+        }
+
+        private static Resource resource(String uri, String file)
+        {
+            Resource r = new Resource();
+            r.uri = uri;
+            r.file = file;
+            return r;
+        }
+
         /** A copy that can be changed. The list of the decimal formats is shared. */
         public Settings copy()
         {

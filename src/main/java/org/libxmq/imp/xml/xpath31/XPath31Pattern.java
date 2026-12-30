@@ -412,8 +412,12 @@ public final class XPath31Pattern
     // xp3_pattern_match
     public static boolean match(Ctx c, Expr p, int i, Seq v, int index)
     {
+        return match(c, p, i, v.get(index));
+    }
+
+    public static boolean match(Ctx c, Expr p, int i, Item it)
+    {
         Ast a = alternative(p.ast, i);
-        Item it = v.get(index);
         boolean anyItem = isItemPattern(a);
         if (anyItem && a.kind == XPath31.XA_CONTEXT) return true;
         if (!anyItem && (it.t != XPath31.NODE || cannotMatch(a, it.n))) return false;

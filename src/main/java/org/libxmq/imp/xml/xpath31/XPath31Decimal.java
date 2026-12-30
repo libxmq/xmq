@@ -403,7 +403,7 @@ public final class XPath31Decimal
 
     /** The value as an int64, null when it has a fraction or does not fit. */
     // xp3_dec_to_int64
-    static Long toInt64(Dec d)
+    public static Long toInt64(Dec d)
     {
         if (d.scale != 0 || d.hi != 0) return null;
         long mag = d.lo;

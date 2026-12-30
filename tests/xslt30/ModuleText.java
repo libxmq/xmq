@@ -456,7 +456,7 @@ public class ModuleText
         catch (Xslt30Error e)
         {
             // fn:transform in a static expression is not ported, the script leaves the stylesheet out.
-            if (e.code.equals("FOXT0004") && e.text.equals("fn:transform is not available here"))
+            if (e.notImplemented && e.text.equals("not ported yet"))
             {
                 beginLine("NOT_YET", -1);
                 endLine();

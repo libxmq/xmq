@@ -47,7 +47,13 @@ public final class XPath31Error extends RuntimeException
         this(code, text, notImplemented, 0, 0);
     }
 
-    XPath31Error(String code, String text, Info info)
+    /**
+     * An error with the parts of fn:error.
+     * @param code the error code
+     * @param text the message
+     * @param info the parts
+     */
+    public XPath31Error(String code, String text, Info info)
     {
         this(code, text, false, 0, 0, info);
     }
@@ -55,6 +61,20 @@ public final class XPath31Error extends RuntimeException
     XPath31Error(String code, String text, boolean notImplemented, int line, int col)
     {
         this(code, text, notImplemented, line, col, null);
+    }
+
+    /**
+     * An error of a callback of the host, which gets it back as the cause of the error of the evaluation.
+     * @param code the error code
+     * @param text the message
+     * @param notImplemented the host does not have what is needed
+     * @param info the parts of fn:error, or null
+     * @param cause the error of the host
+     */
+    public XPath31Error(String code, String text, boolean notImplemented, Info info, RuntimeException cause)
+    {
+        this(code, text, notImplemented, 0, 0, info);
+        initCause(cause);
     }
 
     private XPath31Error(String code, String text, boolean notImplemented, int line, int col, Info info)

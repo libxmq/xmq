@@ -28,29 +28,31 @@ import org.libxmq.imp.xml.libxslt1.Settings;
 import org.libxmq.imp.xml.libxslt1.Stylesheet;
 import org.libxmq.imp.xml.libxslt1.Transform;
 import org.libxmq.imp.xml.libxslt1.Xslt;
+import org.libxmq.imp.xml.xpath31.XPath31.Seq;
 import org.libxmq.imp.xml.xpath31.XPath31Error;
+import org.libxmq.imp.xml.xpath31.XPath31Host;
 import org.libxmq.imp.xml.xpath31.XPath31Query;
+import org.libxmq.imp.xml.xslt30.Xslt30.Name;
 
 /**
    Run the jobs of the W3C XSLT 3.0 test suite with the engines of xmqj, see xslt30_suite.c for the
    job files and the output files. It is the same program as xslt30_run.c, so that the output files
    can be compared.
 
-     java -cp build/classes:. org.libxmq.imp.xml.xslt30.Xslt30Run JOB_DIR OUT_DIR [SET...]
+     java -cp build/classes:. org.libxmq.imp.xml.xslt30.SuiteRun JOB_DIR OUT_DIR [SET...]
 
    Each case runs in its own thread with a time limit and a large stack, in one process.
 
    A stylesheet with version 1.0 or 1.1 is run with the XSLT 1.0 engine, the ways to start a
    transform that XSLT 1.0 does not have are notimpl. The others need the XSLT 3.0 engine.
 */
-public class Xslt30Run
+public class SuiteRun
 {
     static final long TIMEOUT_MS = 20000;
     static final long STACK = 1L << 30;
     static final String XSL = "http://www.w3.org/1999/XSL/Transform";
     static final String TREE = "serialize(., map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() })";
-    /** compare_out.py counts a case with this message as not yet ported. */
-    static final String NOT_YET = "not ported yet";
+    static final String AS_XML = "map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() }";
 
     /** A line of a job: the keyword and the fields, null when there are fewer. */
     record Line(String key, String a, String b, String c)
@@ -159,7 +161,172 @@ public class Xslt30Run
         /** Run the job with a stylesheet of version 2.0 or 3.0. */
         void run30(XmlDocument xsl, XmlDocument source)
         {
-            throw stop("notimpl", NOT_YET);
+            Xslt30.Settings settings = new Xslt30.Settings();
+            Xslt30.Start start = new Xslt30.Start();
+            start.xpath.baseUri = first("base");
+            start.xpath.now = Long.parseLong(System.getenv("XSLT30_NOW")) * 1000;
+            List<String[]> namespaces = new ArrayList<>();
+            for (Line l : lines)
+            {
+                if (l.a == null) continue;
+                Name name = splitName(l.a);
+                switch (l.key)
+                {
+                case "static":
+                {
+                    Xslt30.StaticParam p = new Xslt30.StaticParam();
+                    p.uri = name.uri();
+                    p.local = name.local();
+                    p.select = l.b;
+                    settings.staticParams.add(p);
+                    break;
+                }
+                case "param": case "tparam": case "ttunnel":
+                {
+                    Xslt30.Param p = new Xslt30.Param();
+                    p.uri = name.uri();
+                    p.local = name.local();
+                    p.select = l.b;
+                    p.tunnel = l.key.equals("ttunnel");
+                    (l.key.equals("param") ? start.params : start.templateParams).add(p);
+                    break;
+                }
+                case "arg": start.args.add(l.a); break;
+                case "package": settings.packages.add(readXml(l.a)); break;
+                case "template":
+                    start.templateUri = name.uri();
+                    start.templateName = name.local();
+                    break;
+                case "mode":
+                    start.modeUri = name.uri();
+                    start.mode = name.local();
+                    break;
+                case "function":
+                    start.functionUri = name.uri();
+                    start.function = name.local();
+                    break;
+                case "ns": namespaces.add(new String[] { l.a, l.b }); break;
+                case "document": case "resource": start.xpath.addResource(l.a, l.b); break;
+                case "collection": start.xpath.addCollection(l.a); break;
+                case "item": start.xpath.addCollectionItem(l.a, l.b); break;
+                default: break;
+                }
+            }
+            start.xpath.namespaces = namespaces.toArray(new String[0][]);
+            String output = first("output");
+            start.baseOutputUri = output == null || output.equals("#absent") ? null : output;
+            start.select = first("select");
+            start.matchSelect = first("match");
+            start.raw = first("raw") != null;
+            start.assertions = first("assertions") != null;
+            start.messages = new Xslt30.Messages()
+            {
+                @Override
+                public void message(String xml, boolean terminate)
+                {
+                    line("message", xml);
+                }
+
+                @Override
+                public void warning(String text)
+                {
+                    line("warning", text);
+                }
+
+                @Override
+                public boolean wantsWarnings()
+                {
+                    return true;
+                }
+            };
+            start.compile = settings;
+            start.source = source;
+            Xslt30.Run r;
+            try
+            {
+                r = Xslt30Run.run(Xslt30Compile.compile(xsl, settings), start);
+            }
+            catch (Xslt30Error e)
+            {
+                writeError(e);
+                return;
+            }
+            if (start.raw) writeItems(r);
+            else write(r, r.results, first("serialize") != null, "text", "tree");
+            boolean isText = first("serialize-docs") != null;
+            for (Xslt30.Result d = r.results.next; d != null; d = d.next) write(r, d, isText, "doctext", "doc", d.uri);
+        }
+
+        /** Split Q{uri}local, the uri is null for other names. */
+        static Name splitName(String name)
+        {
+            int close = name.startsWith("Q{") ? name.indexOf('}') : -1;
+            return close < 0 ? new Name(null, name) : new Name(name.substring(2, close), name.substring(close + 1));
+        }
+
+        void writeError(Xslt30Error e)
+        {
+            if (e.notImplemented) line("notimpl", e.text);
+            else line("error", e.code, e.uri + ":" + e.line + ": " + e.text);
+        }
+
+        /** The result as xml, or the message when it cannot be written so. */
+        static String tree(Xslt30.Run r, Seq v)
+        {
+            try
+            {
+                return XPath31Host.serialize(r.ctx, v, AS_XML);
+            }
+            catch (XPath31Error e)
+            {
+                return e.text;
+            }
+        }
+
+        /** Write the result as text with the serialization parameters, or as a tree, after the uri. */
+        void write(Xslt30.Run r, Xslt30.Result d, boolean isText, String textKey, String treeKey, String... uri)
+        {
+            try
+            {
+                List<String> fields = new ArrayList<>(Arrays.asList(uri));
+                fields.add(isText ? Xslt30Output.serialize(r, d) : tree(r, d.value));
+                line(isText ? textKey : treeKey, fields.toArray(new String[0]));
+            }
+            catch (Xslt30Error e)
+            {
+                writeError(e);
+            }
+        }
+
+        void writeItems(Xslt30.Run r)
+        {
+            Seq v = r.results.value;
+            for (int i = 0; i < v.n(); i++)
+            {
+                XmlNode n = XPath31Host.node(v, i);
+                String type = XPath31Host.type(v, i), s = "";
+                int kind = n != null ? XmlDomApi.nodeKind(n) : 0;
+                if (n != null && (kind == XmlDomApi.ATTRIBUTE || kind == XmlDomApi.NAMESPACE))
+                {
+                    type = "attribute";
+                    s = XmlDomApi.nodeStringValue(n);
+                }
+                else if (n != null)
+                {
+                    type = kind == XmlDomApi.DOCUMENT ? "document" : "node";
+                    Seq one = new Seq();
+                    XPath31Host.addItem(one, v, i);
+                    s = tree(r, one);
+                }
+                else if (type.indexOf('(') >= 0) type = "function";
+                else if (type.equals("xs:QName"))
+                {
+                    String[] q = XPath31Host.qname(v, i);
+                    s = "Q{" + (q[0] != null ? q[0] : "") + "}" + q[1];
+                }
+                else s = XPath31Host.string(v, i);
+                line("item", type, s);
+            }
         }
 
         /** Run the job with a stylesheet of version 1.0 or 1.1. */
@@ -320,7 +487,7 @@ public class Xslt30Run
     {
         if (args.length < 2)
         {
-            System.err.println("Usage: Xslt30Run JOB_DIR OUT_DIR [SET...]");
+            System.err.println("Usage: SuiteRun JOB_DIR OUT_DIR [SET...]");
             System.exit(2);
         }
         List<File> jobs = new ArrayList<>();

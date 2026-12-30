@@ -9,6 +9,7 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.xpath31.XPath31;
 import org.libxmq.imp.xml.xpath31.XPath31.Expr;
+import org.libxmq.imp.xml.xpath31.XPath31.Focus;
 import org.libxmq.imp.xml.xpath31.XPath31.HostFunction;
 import org.libxmq.imp.xml.xpath31.XPath31.NamedDecimalFormat;
 import org.libxmq.imp.xml.xpath31.XPath31.Names;
@@ -424,5 +425,205 @@ public final class Xslt30
         Component component;       // The declaration that is being compiled.
         XPath31.Settings plain;    // Settings where xs, fn... are predeclared.
         Expr[] types;              // The types of the system functions, when they are used.
+    }
+
+    // Running a stylesheet ///////////////////////////////////////////////////////////////////
+
+    /** A value that the caller gives (Xslt30Param), an expression without a context item. */
+    static final class Param
+    {
+        String uri, local;         // uri is null for no namespace.
+        String select;
+        /** The value, in place of select when it is not null (fn:transform). */
+        Seq value;
+        boolean tunnel;
+    }
+
+    /** Gets the messages of a transform. */
+    interface Messages
+    {
+        /** The content of an xsl:message as xml. */
+        default void message(String xml, boolean terminate)
+        {
+        }
+
+        default void warning(String text)
+        {
+        }
+
+        /** Whether the warnings are wanted, finding them takes time. */
+        default boolean wantsWarnings()
+        {
+            return false;
+        }
+    }
+
+    /** How to run the stylesheet (Xslt30Start). Without a template, a mode or a function it starts with the
+        document in the default mode, or when there is none with the template xsl:initial-template. */
+    static final class Start
+    {
+        /** The source document (or another node), null for none. It is not changed. */
+        XmlNode source;
+        String select;             // The global context item in the source, null for the source.
+        String matchSelect;        // The items for the initial mode, null for the source.
+        String modeUri, mode;      // The mode can also be #default and #unnamed.
+        String templateUri, templateName;
+        String functionUri, function;
+        final List<String> args = new ArrayList<>();           // Expressions, the arguments of the function.
+        final List<Param> params = new ArrayList<>();          // Of the stylesheet,
+        final List<Param> templateParams = new ArrayList<>();  // and of the initial template or the initial mode.
+        /** The result is the sequence as it is, not a document. */
+        boolean raw;
+        String baseOutputUri;
+        /** The namespaces of the expressions above, and the documents that fn:doc can read. */
+        XPath31.Settings xpath = new XPath31.Settings();
+        Messages messages;         // null for none.
+        boolean assertions;        // xsl:assert is evaluated.
+        /** Reads the documents of fn:doc, document() and fn:collection in place of the files. The run
+            takes over the document. null reads the files. */
+        Loader loader;
+        /** Values in place of the expressions above, for fn:transform: the global context item, the items
+            for the initial mode and the arguments of the initial function, null when they are not given. */
+        Seq globalValue;
+        Seq matchValue;
+        Seq[] argValues;
+        /** How fn:transform compiles a stylesheet: the modules, the packages and the collations. null
+            for the defaults (files, no packages). */
+        Settings compile;
+    }
+
+    /** A result (Xslt30Result): the principal one, or one of xsl:result-document. */
+    static final class Result
+    {
+        String uri;                // Absolute when the base output URI is, null for that one when it is absent.
+        Seq value;
+        Merged output;             // Its serialization parameters, null when there are none.
+        Instr at;                  // The xsl:result-document, null for the result of the initial template.
+        Result next;
+    }
+
+    // Shared by the parts that run a stylesheet //////////////////////////////////////////////
+
+    /** A parameter given to a template (Xslt30Arg). */
+    record Arg(Name name, Seq value, boolean tunnel, Arg next)
+    {
+    }
+
+    /** Where the results of instructions go (Xslt30Out): into the content of a node, or at the end of a sequence. */
+    static final class Out
+    {
+        XmlNode parent;            // An element or a document node, null for a sequence.
+        Seq seq;
+        boolean afterAtomic;       // The last item was an atomic value, the next one gets a space before it.
+        boolean noInherit;         // The children do not inherit the namespaces of the parent.
+        boolean isFinal;           // A part of the final result, where output escaping can be disabled.
+
+        /** Content of the parent, or for null the end of the sequence. */
+        // xml_xslt30_out
+        Out(XmlNode parent, Seq seq)
+        {
+            this.parent = parent;
+            this.seq = seq;
+        }
+
+        Out copy()
+        {
+            Out o = new Out(parent, seq);
+            o.afterAtomic = afterAtomic;
+            o.noInherit = noInherit;
+            o.isFinal = isFinal;
+            return o;
+        }
+    }
+
+    /** The dynamic context (Xslt30State). See Run.save. */
+    static final class State implements Cloneable
+    {
+        Focus focus;               // null when there is no context item.
+        Seq[] slots;               // The values of the local variables.
+        Mode mode;                 // The current mode,
+        Rule rule;                 // and the current template rule, null for none,
+        int ruleNumber;            // and its place in the rules of the mode.
+        Arg tunnel;
+        int depth;                 // The nesting of templates, functions and variables.
+        boolean noOutputUri;       // The current output URI is absent.
+        boolean isTemporary;       // In a variable, a parameter or a sort key. See inTemporary.
+        String outputUri;          // Of the xsl:result-document around, null for the base output URI.
+        Seq group, groupKey;       // Of xsl:for-each-group, null when they are absent.
+        Seq captured;              // The strings of regex-group(0), regex-group(1)...
+        boolean copyAccumulators;  // The copies being made are added to Run.copied.
+
+        /** The temporary output state, where xsl:result-document is an error. */
+        // XSLT30_IS_TEMPORARY
+        boolean inTemporary()
+        {
+            return isTemporary || noOutputUri;
+        }
+
+        State copy()
+        {
+            try
+            {
+                return (State)clone();
+            }
+            catch (CloneNotSupportedException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /** The attribute use-accumulators when there is none (xml_xslt30_no_accumulators). */
+    static final Attr NO_ACCUMULATORS = new Attr();
+
+    /** A run of a stylesheet (Xslt30Run). The result is results. */
+    static final class Run
+    {
+        Stylesheet s;
+        Start start;
+        /** For the functions shared with the compiler: the errors and the position. */
+        final Compiler c = new Compiler();
+        XPath31.Ctx ctx;
+        XPath31.Settings settings;
+        State d = new State();
+        Focus current;             // The context item of the whole expression, for current().
+        Focus global;              // The global context item.
+        Seq[] globals;
+        boolean[] evaluating;      // The global variables that are being evaluated.
+        /** The calls of the functions that are remembered, by their hash. */
+        final java.util.Map<Long, List<Call>> calls = new java.util.HashMap<>();
+        final java.util.Map<XmlNode, XmlNode> copied = new java.util.IdentityHashMap<>();    // A copied node with the node whose accumulators it has.
+        final java.util.Map<XmlNode, Attr> applicable = new java.util.IdentityHashMap<>();   // A document with its attribute use-accumulators.
+        boolean hasAccumulators;
+        Result results;            // While it runs those of xsl:result-document, the last one first.
+        // The tail call that the running template is to make next (Instr.isTail), with its arguments
+        // and the dynamic context to call it in.
+        Component tailTarget;
+        Arg tailArgs;
+        Instr tailAt;
+        State tailState;
+
+        /** The dynamic context as it is now, to put it back with d = saved. d is then a copy that can be
+            changed. C copies the struct when it saves it and when it puts it back. */
+        State save()
+        {
+            State saved = d;
+            d = saved.copy();
+            return saved;
+        }
+    }
+
+    /** A call of a function with new-each-time="no" or cache="yes", and its result (Xslt30Call). */
+    record Call(Component function, Seq[] args, Seq result)
+    {
+    }
+
+    /** A result that is being made (Xslt30Building). */
+    static final class Building
+    {
+        Out out;                   // Where to add its content.
+        Out all;
+        boolean buildTree;
+        String separator;          // The item separator, null when it is absent.
     }
 }

@@ -1155,6 +1155,26 @@ public final class XmlDomApi
     }
 
     /**
+     * The user data of a namespace declaration.
+     * @param ns The namespace.
+     * @return The data or null.
+     */
+    public static Object nsUserData(XmlNs ns)
+    {
+        return ns.user_data_;
+    }
+
+    /**
+     * Set the user data of a namespace declaration.
+     * @param ns The namespace.
+     * @param data The data.
+     */
+    public static void nsSetUserData(XmlNs ns, Object data)
+    {
+        ns.user_data_ = data;
+    }
+
+    /**
      * The namespace declarations of an element (the live list, copy it to change it while
      * iterating).
      * @param e The element.

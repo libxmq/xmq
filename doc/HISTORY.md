@@ -910,3 +910,9 @@ message in the middle of a character.
 `Xslt30Compile.java` and the checks of `Xslt30Package.java`. `make test_xslt30_module` now also compares the compiled form with C, for all W3C
 stylesheets and 718 own cases, there is no difference. Only `fn:transform` in a static expression is left. A wrong `xsl:original` in an
 expression no longer leaks memory in C and has a line, and `XmlParser.java` gives a long text the same line as C.
+
+## 2026-12-30 The core of XSLT 3.0 in Java
+
+`Xslt30Run.java`, `Xslt30Tree.java` and the first part of `Xslt30Output.java`: templates, modes, variables, functions, sort and the new nodes.
+`make test_xslt30j`: 6891 cases of the W3C suite are the same as in C, 3751 need parts that are not ported yet, none differs. `make testj`
+runs the own cases of `tests/xslt30/run.txt` too, which got 85 new ones.

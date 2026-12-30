@@ -602,6 +602,11 @@ public final class XPath31Host
         v.it.add(from.get(i));
     }
 
+    public static void addItem(Seq v, Item it)
+    {
+        v.it.add(it);
+    }
+
     // Looking into values ///////////////////////////////////////////////////////////////////////
 
     /** The node of item i, null when it is not a node. */
@@ -609,6 +614,24 @@ public final class XPath31Host
     public static XmlNode node(Seq v, int i)
     {
         return i < v.n() && v.get(i).t == XPath31.NODE ? v.get(i).n : null;
+    }
+
+    /** The node of the item, null when it is null or not a node. */
+    public static XmlNode node(Item it)
+    {
+        return it != null && it.t == XPath31.NODE ? it.n : null;
+    }
+
+    /** Item i, for a focus. */
+    public static Item item(Seq v, int i)
+    {
+        return v.get(i);
+    }
+
+    /** The type of the item, as type(v, i). */
+    public static String type(Item it)
+    {
+        return XPath31.typeName(it.t);
     }
 
     /** The type of item i, eg xs:integer, node() for a node, map(*), array(*) or function(*). */
