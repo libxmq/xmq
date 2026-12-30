@@ -4,8 +4,8 @@
 # The files that xsl:result-document of XSLT 3.0 writes: where they are written (the current
 # directory or --output-dir), that the directories are made, the encodings, parameter documents, and
 # that nothing is written when the transform fails. How the results are made and serialized is tested
-# by test_xslt30_static.sh and test_xslt30.sh. The java version does not have the engine, there only
-# the refusal of --output-dir for a stylesheet of version 1.0 is tested.
+# by test_xslt30_static.sh and test_xslt30.sh. Without the engine (see --features) only the
+# refusal of --output-dir for a stylesheet of version 1.0 is tested.
 
 . "$(dirname "$0")/common.sh"
 

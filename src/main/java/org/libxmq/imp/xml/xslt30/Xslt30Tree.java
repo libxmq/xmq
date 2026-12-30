@@ -23,8 +23,6 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Run;
  * The nodes that the instructions make, a port of xml_xslt30_tree.c. An element is made in its place in
  * the result, and its content is then added to it. Only a node in a sequence, eg of a variable with the
  * attribute as, has no parent, and it is copied when it is added to the content of another node.
- *
- * <p>xml_xslt30_take_result, for the command line, is not ported yet.
  */
 final class Xslt30Tree
 {
@@ -308,6 +306,45 @@ final class Xslt30Tree
         o.afterAtomic = false;
         XPath31Host.addNode(o.seq, doc);
         return new Out(doc, null);
+    }
+
+    /** Forget what the run has noted on the node. */
+    // x30_unmark
+    private static void unmark(XmlNode n)
+    {
+        if (XPath31Serialize.isRaw(n))
+        {
+            // The name that the other serializers look for, as in a result of XSLT 1.0.
+            XmlDomApi.nodeSetName(n, "textnoenc");
+            return;
+        }
+        XmlDomApi.nodeSetUserData(n, null);
+        if (!isElement(n)) return;
+        for (XmlNs ns : XmlDomApi.nodeNsDecls(n)) XmlDomApi.nsSetUserData(ns, null);
+        for (XmlAttr a = XmlDomApi.nodeFirstAttr(n); a != null; a = XmlDomApi.attrNext(a)) XmlDomApi.nodeSetUserData(XmlDomApi.attrNode(a), null);
+    }
+
+    /** Take over a document that the run has made or read, without the notes of the run. */
+    // xml_xslt30_take_result
+    static void takeResult(XmlDocument document)
+    {
+        XmlDomApi.nodeSetUserData(document, null);
+        XmlNode n = XmlDomApi.nodeFirstChild(document);
+        while (n != null)
+        {
+            unmark(n);
+            if (isElement(n) && XmlDomApi.nodeFirstChild(n) != null)
+            {
+                n = XmlDomApi.nodeFirstChild(n);
+                continue;
+            }
+            while (n != null && XmlDomApi.nodeNext(n) == null)
+            {
+                n = XmlDomApi.nodeParent(n);
+                if (n == document) n = null;
+            }
+            if (n != null) n = XmlDomApi.nodeNext(n);
+        }
     }
 
     /** Check that an attribute or a namespace node can be added to the content. */

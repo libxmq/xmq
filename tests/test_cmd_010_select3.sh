@@ -57,9 +57,8 @@ check "not implemented yet" 1 'xmq: select3 does not implement the function fn:l
 
 # fn:transform runs a stylesheet of a file, relative to the current directory.
 printf '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:param name="p"/><xsl:template match="/"><n p="{$p}"><xsl:value-of select="count(//*)"/></n></xsl:template></xsl:stylesheet>' > $OUTPUT/count.xslt
-# xmqj always has it, but no feature xslt30 yet since :transform does not use the engine.
-case " $($PROG --features) $(basename "$PROG") " in
-*" xslt30 "*|*" xmqj "*)
+case " $($PROG --features) " in
+*" xslt30 "*)
 check "transform" 0 '<n p="7">2</n>' \
       $OUTPUT/doc.xml :select3 "transform(map{'stylesheet-location':'$OUTPUT/count.xslt','source-node':/,'stylesheet-params':map{QName('','p'):7}})?output" :to-xml
 check "transform without a stylesheet" 1 'XPath error : FOXT0002 fn:transform needs one of stylesheet-location, stylesheet-node, stylesheet-text and package-name' \

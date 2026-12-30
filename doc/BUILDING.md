@@ -19,7 +19,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | `make test_generate_parser` | generates a C and a Java parser for every test grammar and compares them with the ixml engine | >2 min, run in the background |
 | `make test_xmq_grammar` | every xmq example of the suite through `library/core/xmq.ixml`: the ixml engine vs the generated C parser (skipped without `build/xmqj`), plus the `xmq.xslq` round trip. Part of `make test` | ~15 s |
 | `tests/test_library.sh build/x86_64-pc-linux-gnu/release/xmq` | `library/*/test-*` | fast |
-| `make testcj` | C `xmq` vs Java `xmqj` byte for byte (stdout, stderr, exit code): `to-xml` on every xml file, `transform` on the libxslt suite, `validate` on the libxml2 schema suite, and the ixml engines on the grammars of the tests and the library (`tests/test_ixml_glr.sh`) | ~1 min with many cores. `JOBS=n` or `make -jn`, default all cores |
+| `make testcj` | C `xmq` vs Java `xmqj` byte for byte (stdout, stderr, exit code): `to-xml` on every xml file, `transform` on the libxslt suite and with XSLT 3.0 the command lines of `tests/xslt30_commands`, `validate` on the libxml2 schema suite, and the ixml engines on the grammars of the tests and the library (`tests/test_ixml_glr.sh`) | ~1 min with many cores. `JOBS=n` or `make -jn`, default all cores |
 | `make test_qt3` | the W3C QT3 test sets of `tests/qt3/test_sets.txt` with the XPath 3.1 evaluator of `select3`, the cases that do not pass yet are in `tests/qt3/known_failures.txt` (needs `3rdparty/fetch_and_build.sh qt3tests`, optional dev test) | seconds |
 | `make test_qt3j` | the same test sets with the XPath 3.1 evaluator of `xmqj`, compared with `xmq` case by case: the syntax tree or static error of every expression, and the result (`tests/test_qt3j.sh`, optional dev test) | ~20 s |
 | `make test_qt3_xmqj` | the same test sets with only `xmqj` (`tests/test_qt3_xmqj.sh`, optional dev test) | seconds |
@@ -28,7 +28,7 @@ Detailed build and test guide; `AGENTS.md` holds the short form.
 | `make test_xslt30j` | the same suite with `xmqj`, compared with `xmq` case by case: SAME or DIFF (`tests/test_xslt30j.sh`, optional dev test) | ~20 s on many cores |
 | `make test_xslt30_host` | the interface of the XPath 3.1 evaluator that XSLT 3.0 uses: every expression, pattern and type of the stylesheets of the suite in `xmqj` and `xmq` (`tests/test_xslt30_host.sh`, optional dev test) | ~30 s on many cores |
 | `make test_xslt30_module` | the compiler of XSLT 3.0 stylesheets in `xmqj` and `xmq`: first the modules, packages, whitespace, `use-when` and the static context, then the compiled form or the static error, for all stylesheets of the suite and own cases (`tests/test_xslt30_module.sh`) | ~20 s on many cores |
-| `make test_xslt30_xmqj` | the same suite and checks with only `xmqj`, it fails until the engine is ported | seconds |
+| `make test_xslt30_xmqj` | the same suite and checks with only `xmqj` | seconds |
 | `make test_saxon_xslt` | the same suite and checks with Saxon-HE, which tests the harness, the known failures are in `tests/xslt30/saxon_known_failures.txt` (needs the suite, Saxon-HE 13.1 in `~/.m2` and a JDK, optional dev test) | ~30 s |
 | `make testdiff` | the differential harnesses in `tests/xml_diff`: every native part against the real libxml2/libxslt (needs `3rdparty/fetch_and_build.sh libxml2` and `libxslt`, optional dev test) | >10 min, background |
 | `make build_fuzz_clang`, `make run_fuzz_clang` | libFuzzer + ASan/UBSan harness `tests/fuzz/fuzz_xmq.c` over all parsers and printers | until stopped |

@@ -3,8 +3,8 @@
 #
 # The named documents of the command line: :parse --as=NAME keeps a document, :use NAME makes it
 # current, and xmq:NAME refers to it as the stylesheet of :transform, in xsl:include, document() and
-# doc(), and in --package=. The XSLT 1.0 part and the errors run in the java version too, the long
-# command line with XSLT 3.0 packages (in xml and json), xsl:import, an ixml parse and doc() only in C.
+# doc(), and in --package=. The long command line with XSLT 3.0 packages (in xml and json), xsl:import,
+# an ixml parse and doc() is skipped without xslt30 or ixml (see --features).
 
 . "$(dirname "$0")/common.sh"
 
@@ -23,6 +23,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 export XMQ_LIBRARY="$ROOT/library"
 export XMQ_INSTALLED_LIBRARY=
 export XMQ_LIBRARY_URL="file://$ROOT/library/"
+CSV=ixml:data/csv
+# The java version does not find the grammars of the library by their names.
+if [ "$(basename "$PROG")" = "xmqj" ]; then CSV="$ROOT/library/data/csv.ixml"; fi
 
 mkdir -p "$OUTPUT"
 cd "$OUTPUT" || exit 1
@@ -179,17 +182,17 @@ check "packages, include, import and doc()" "$R3" \
                :parse lib.xslq    --as=lib \
                :parse cities.xml  --as=cities \
                :parse main.xslq   --as=main \
-               :parse people.csv  --ixml=ixml:data/csv --as=people \
+               :parse people.csv  --ixml=$CSV --as=people \
                :use people \
                :transform --package=xmq:greet --package=xmq:format xmq:main \
                :to-xml 2>&1)"
 check "unknown package" "xmq: there is no document named nope
-rc=1" "$($PROG :parse cities.xml --as=cities :parse people.csv --ixml=ixml:data/csv :transform --package=xmq:nope main.xslq :to-xml 2>&1; echo rc=$?)"
+rc=1" "$($PROG :parse cities.xml --as=cities :parse people.csv --ixml=$CSV :transform --package=xmq:nope main.xslq :to-xml 2>&1; echo rc=$?)"
 check "not a package" "xmq: xmq:cities is not an xsl:package
-rc=1" "$($PROG :parse cities.xml --as=cities :parse people.csv --ixml=ixml:data/csv :transform --package=xmq:cities main.xslq :to-xml 2>&1; echo rc=$?)"
+rc=1" "$($PROG :parse cities.xml --as=cities :parse people.csv --ixml=$CSV :transform --package=xmq:cities main.xslq :to-xml 2>&1; echo rc=$?)"
 check "missing doc()" "FODC0002" \
       "$($PROG :parse greet.xml --as=greet :parse format.json --as=format :parse common.xslq --as=common :parse lib.xslq --as=lib \
-         :parse people.csv --ixml=ixml:data/csv :transform --package=xmq:greet --package=xmq:format main.xslq :to-xml 2>&1 | grep -o FODC0002)"
+         :parse people.csv --ixml=$CSV :transform --package=xmq:greet --package=xmq:format main.xslq :to-xml 2>&1 | grep -o FODC0002)"
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 

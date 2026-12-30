@@ -720,7 +720,9 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - Streaming (`streamable="yes"`) works on a document in memory. `xsl:fork` runs its parts one after the other.
 - `xsl:merge-key` and `xsl:sort` do not know the order of a language (`lang="sv"`), only that of the collation.
 - The nodes of temporary trees are freed when the transform ends, not before.
-- `xmqj` refuses stylesheets of version 2.0 and later. `tests/test_cj.sh` skips them.
+- A parameter `NAME@=FILE` is the expression `document('FILE')`, which only XSLT 1.0 has in a parameter. In `xmq` and
+  `xmqj`, with a 3.0 stylesheet `t.xslq` that uses `$d`: `xmq in.xml :transform t.xslq d@=in.xml` is the error XPST0017
+  "there is no function fn:document". `doc('FILE')` would not read a file in xmq or json, which `document()` does.
 - `fn:transform` in `:transform` or the C API cannot find a package by `package-name`: the packages of
   `--package` and `XMQXsltSettings.packages` are only kept during the compile. In `:select3` there are no packages
   at all. Repro, with `p.xslq` a package named `urn:p`:
@@ -736,6 +738,21 @@ newline is lost each time. The spaces at the end of a line are lost too. C, Java
 
 ```sh
 printf '<r><!--\n\na--></r>' | xmq --trim=none - :to-xmq | xmq --xmq - :to-xml   # <!--\na--> with one newline
+```
+
+## A doctype inside an element is only printed by xmqj :to-html
+
+A stylesheet can make one there with the marker `xmq:doctype`. `:to-xmq` prints `!DOCTYPE = html` inside `r` in both:
+
+```sh
+cat > d.xslq <<'E'
+xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform xmlns:xmq = https://libxmq.org/xmq/markers)
+{
+    xsl:template(match = /) { r { xmq:doctype = html } }
+}
+E
+xmq  -i x :transform d.xslq :to-html    # <r></r>
+xmqj -i x :transform d.xslq :to-html    # <!DOCTYPE html> before <r></r>
 ```
 
 ## The warnings of embedded xml are only printed by xmqj

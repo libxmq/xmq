@@ -4,8 +4,8 @@
 # The packages of xsl:use-package (XSLT 3.0) given with --package=FILE or --package=DIR: a package
 # can be written in xml, xmq or json, the version is chosen from the given packages, a directory
 # gives all packages in it, and the option can be written before or after the stylesheet. How
-# packages are bound is tested by test_xslt30_static.sh and test_xslt30.sh. The java version does
-# not have the engine, there only the refusal of --package is tested.
+# packages are bound is tested by test_xslt30_static.sh and test_xslt30.sh. Without the
+# engine (see --features) only the refusal of --package is tested.
 
 . "$(dirname "$0")/common.sh"
 

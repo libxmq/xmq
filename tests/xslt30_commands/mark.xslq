@@ -1,0 +1,5 @@
+xsl:stylesheet(version = 3.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform xmlns:xmq = https://libxmq.org/xmq/markers exclude-result-prefixes = xmq)
+{
+    xsl:template(match = /) { r { xmq:entity(name = nbsp) x &#10; 'y
+    z' xmq:doctype = 'html' } }
+}

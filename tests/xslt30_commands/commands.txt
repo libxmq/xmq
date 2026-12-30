@@ -1,0 +1,69 @@
+# The command lines of :transform with the XSLT 3.0 engine that tests/test_cj.sh runs with xmq and xmqj,
+# each in its own copy of this directory. The output, the errors, the exit code and the files that
+# xsl:result-document writes must be the same.
+in.xml :transform base.xsl :to-xml
+- :transform base.xsl :to-xml < in.xml
+:parse -i '<q/>' :transform base.xsl :to-xml
+./in.xmq :transform base.xsl :to-xmq
+in.xml :transform base.xsl x:=//p y='<k>' '--param={urn:q}z=7' :to-xml
+in.xml :transform base.xsl :transform base.xsl :to-xml
+in.xml :transform base.xsl :transform one.xsl :to-xml
+in.xml :transform one.xsl :transform base.xsl :to-xml
+in.xml :select3 //p :transform base.xsl :to-xml
+in.xml :transform base.xsl :select3 'base-uri(/)' :to-xml
+in.xml :transform raw.xsl :to-html
+in.xml :transform raw.xsl :to-xml
+in.xml :transform raw.xsl :to-xmq
+in.xml :transform raw.xsl :to-text
+in.xml :transform raw.xsl :transform base.xsl :to-xml
+in.xml :transform raw.xsl :transform one.xsl :to-xml
+in.xml :transform same.xsl :to-xml
+in.xml :transform same.xsl :transform same.xsl :to-xmq
+in.xml :transform samedoc.xsl :to-xml
+in.xml :transform samedoc.xsl :transform base.xsl :to-xml
+in.xml :transform seq.xsl :to-xml
+in.xml :transform seq.xsl :to-text
+in.xml :transform mark.xslq :to-xmq
+in.xml :transform msg.xsl :to-xml
+in.xml :transform meth.xsl :to-xml
+in.xml :transform rd.xsl h=isdir :to-xml
+in.xml :transform rd.xsl h=isdir/ :to-xml
+in.xml :transform rd.xsl h=in.xml/x :to-xml
+in.xml :transform rd.xsl h=out/a%20b/%C3%A5.xml :to-xml
+in.xml :transform rd.xsl h=x --output-dir=./w/../w2//z/ :to-xml
+in.xml :transform rd.xsl h=x --output-dir=urn:x :to-xml
+in.xml :transform rd.xsl h=x --output-dir=http://a.b/c :to-xml
+in.xml :transform rd.xsl h='http://a b' :to-xml
+in.xml :transform rd.xsl h='x?y' :to-xml
+in.xml :transform rd.xsl h= :to-xml
+in.xml :transform broken.xsl :to-xml
+in.xml :transform simple.xsl :to-xml
+in.xml :transform inc.xsl :to-xml
+in.xml :transform nope.xsl :to-xml
+in.xml :transform base.xsl :validate nope.xsd
+in.xml :transform base.xsl
+# Packages.
+in.xml :transform --package=greet.xsl use.xslq :to-xml
+in.xml :transform use.xslq --package=packages :to-xml
+in.xml :transform --package=packages --package=greet.xsl use.xslq :to-xml
+in.xml :transform use.xslq :to-xml
+in.xml :transform --package=in.xmq use.xslq :to-xml
+in.xml :transform --package=in.xml use.xslq :to-xml
+in.xml :transform --package=nope use.xslq :to-xml
+in.xml :transform --package=broken.xsl use.xslq :to-xml
+in.xml :transform --package=packages one.xsl :to-xml
+in.xml :transform --package=xmq:nope use.xslq :to-xml
+in.xml :transform --output-dir=x one.xsl :to-xml
+# Named documents.
+:parse in.xml --as=k :parse in.xmq :transform dp.xsl "d:=doc('xmq:k')" :to-xml
+:parse in.xml --as=k :parse in.xmq :transform dp.xsl "d:=doc('in.xml')" :to-xml
+:parse in.xml --as=k :parse in.xmq :transform dp.xsl "d:=doc('xmq:z')" :to-xml
+:parse in.xml --as=k :parse in.xmq :transform inc.xsl :to-xml
+:parse in.xml --as=k :transform base.xsl :use k :to-xml
+:parse greet.xsl --as=g :parse use.xslq --as=u :parse in.xml :transform --package=xmq:g xmq:u :to-xml
+:parse in.xml --as=k :transform --package=xmq:k use.xslq :to-xml
+# The readings of C are chosen by an accumulator.
+$ROOT/library/lang/test-c/test_1.inp --ixml=$ROOT/library/lang/c.ixml :transform $ROOT/library/lang/c.xslq :to-xmq
+$ROOT/library/lang/test-c/test_2.inp --ixml=$ROOT/library/lang/c.ixml :transform $ROOT/library/lang/c.xslq :to-xmq
+$ROOT/library/lang/test-c/test_3.inp --ixml=$ROOT/library/lang/c.ixml :transform $ROOT/library/lang/c.xslq :to-xmq
+$ROOT/library/lang/test-c/test_4.inp --ixml=$ROOT/library/lang/c.ixml :transform $ROOT/library/lang/c.xslq :to-xmq

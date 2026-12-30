@@ -932,3 +932,8 @@ test_xslt30j`: 10579 cases give the same as `xmq`, 63 wait for the parts that ar
 The XSLT 3.0 engine in Java is complete, all 10642 cases of the W3C suite give the same as `xmq`, and `:select3` in `xmqj` has `fn:transform`.
 A stylesheet that called itself without end with `fn:transform` crashed `xmq`: now 100 levels is the limit in both, and nested transforms
 share the stack limit in C. `tests/xslt30/run.txt` got 136 new cases.
+
+## 2026-12-30 The command line of XSLT 3.0 in Java
+
+`xmqj :transform` runs stylesheets of version 2.0 and later (`Xslt30Command.java`), with `--package`, `--output-dir`, the
+messages and `xslt30` in `--features`. `make testcj` runs them too, with the command lines of `tests/xslt30_commands`.

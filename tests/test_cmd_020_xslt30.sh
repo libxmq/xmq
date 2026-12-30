@@ -3,8 +3,8 @@
 #
 # :transform with a stylesheet of version 2.0 or later uses the XSLT 3.0 engine (xslt30):
 # the parameters, the messages, the errors and the output methods of the command line. The
-# engine itself is tested by test_xslt30_static.sh and test_xslt30.sh. The java version does
-# not have the engine (xslt30 is not one of its --features), there the stylesheet must be refused.
+# engine itself is tested by test_xslt30_static.sh and test_xslt30.sh. Built without the engine
+# (xslt30 is not one of the --features) the stylesheet must be refused.
 
 . "$(dirname "$0")/common.sh"
 
@@ -64,7 +64,7 @@ case " $($PROG --features) " in
     *)
         GOT=$($PROG $OUTPUT/in.xml :transform $OUTPUT/a.xslq :to-xml 2>&1)
         RC=$?
-        case "$GOT" in *"XSLT 2.0 and later is not supported"*|*xslt30*) ;; *) check refused "a refusal" "$GOT" ;; esac
+        case "$GOT" in *xslt30*) ;; *) check refused "a refusal" "$GOT" ;; esac
         [ $RC = 0 ] && check "refused exit code" 1 $RC
         if [ "$FAILED" = "1" ]; then exit 1; fi
         printOK "$0 (no xslt30, refused)"

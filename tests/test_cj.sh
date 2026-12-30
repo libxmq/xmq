@@ -8,7 +8,8 @@
 # and "to-xml" on every html file, of "transform" (to-xml and to-html) on the libxslt test suite
 # (tests/libxslt) and of "validate" on the libxml2 schema test suite
 # (tests/libxml2/test/schemas) and the tests/xsd_*.test cases, and of the XPath 3.1 commands: "select3"
-# (to-json) with every expression of tests/select3_*.test and the cases of tests/xpath31_commands.
+# (to-json) with every expression of tests/select3_*.test and the cases of tests/xpath31_commands,
+# and of "transform" with XSLT 3.0 the cases of tests/xslt30_commands.
 #
 # Usage: tests/test_cj.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 # JOBS=n sets the number of parallel jobs, otherwise it is the number of make -jN, otherwise all cores.
@@ -140,8 +141,6 @@ do
     for x in "$d"/*.xsl
     do
         b=$(basename "$x" .xsl)
-        # Java has no XSLT 3.0 engine yet, C uses it for the versions 2.0 and later.
-        grep -qzE '<xsl:(stylesheet|transform)[^>]*version="([2-9]|[1-9][0-9])' "$x" && continue
         [ -f "$d/$b.xml" ] && echo "$k $b $d :to-xml" >> "$XSLT_CASES" && echo "$k $b $d :to-html" >> "$XSLT_CASES"
     done
 done
@@ -154,6 +153,8 @@ onex()
     r="$OUT/x_${k}_${b}_${to}"
     (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
     (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
+    # The messages of XSLT 3.0 have the whole path of the stylesheet, also that of the copy.
+    for c in c j; do sed "s#$OUT/xslt/$c/#DIR/#g" "$r.$c" > "$r.tmp"; mv "$r.tmp" "$r.$c"; done
     if cmp -s "$r.c" "$r.j"
     then
         rm "$r.c" "$r.j"
@@ -253,7 +254,39 @@ onep()
     echo SAME
 }
 export -f onep
-N=$(( $(wc -l < "$CASES") + NX + NV + NP ))
+
+# transform with XSLT 3.0: a line of xslt30_cases.txt is the arguments as shell words. C and Java run in
+# their own copies of the directory, the files that they write are compared below. The name of the copy
+# is taken out of the messages.
+grep -v '^#\|^$' "$ROOT/tests/xslt30_commands/commands.txt" > "$OUT/xslt30_cases.txt"
+NT=$(( $(wc -l < "$OUT/xslt30_cases.txt") ))
+export ROOT
+onet()
+{
+    line=$(sed -n "$1p" "$OUT/xslt30_cases.txt")
+    r="$OUT/t_$1"
+    for b in c j
+    do
+        d="$OUT/xslt30/$b/$1"
+        mkdir -p "$d"
+        cp -r "$ROOT/tests/xslt30_commands/." "$d"
+        if [ $b = c ]; then P=$X; else P=$J; fi
+        (cd "$d"; eval "with_timeout 120 \"\$P\" $line" > "$r.$b.tmp" 2>&1; echo "rc=$?" >> "$r.$b.tmp")
+        sed "s#$OUT/xslt30/$b/#DIR/#g" "$r.$b.tmp" > "$r.$b"
+        rm "$r.$b.tmp"
+    done
+    if cmp -s "$r.c" "$r.j"
+    then
+        rm "$r.c" "$r.j"
+    else
+        echo "DIFF: $line (diff $r.c $r.j)" >> "$OUT/differ.txt"
+        echo DIFF
+        return
+    fi
+    echo SAME
+}
+export -f onet
+N=$(( $(wc -l < "$CASES") + NX + NV + NP + NT ))
 
 # Read a SAME or DIFF for each finished case and show how many of the N cases are done.
 progress()
@@ -282,6 +315,7 @@ progress()
     xargs -P "$JOBS" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
     xargs -P "$JOBS" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
     seq 1 "$NP" | xargs -P "$JOBS" -L 1 bash -c 'onep "$@"' _
+    seq 1 "$NT" | xargs -P "$JOBS" -L 1 bash -c 'onet "$@"' _
 } | progress
 
 # The files written by xsl:document.
@@ -289,13 +323,18 @@ if ! diff -r "$OUT/xslt/c" "$OUT/xslt/j" > "$OUT/xslt_files.diff"
 then
     echo "DIFF: files written by the transforms (see $OUT/xslt_files.diff)" >> "$OUT/differ.txt"
 fi
+# The files written by xsl:result-document.
+if ! diff -r "$OUT/xslt30/c" "$OUT/xslt30/j" > "$OUT/xslt30_files.diff"
+then
+    echo "DIFF: files written by xsl:result-document (see $OUT/xslt30_files.diff)" >> "$OUT/differ.txt"
+fi
 
 D=$(( $(wc -l < "$OUT/differ.txt") ))
 sort "$OUT/differ.txt" | sed "s#$ROOT/##"
 if [ "$D" = "0" ]
 then
-    printOK "C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1)"
+    printOK "C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1, $NT XSLT 3.0)"
 else
-    printERROR "C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1)"
+    printERROR "C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1, $NT XSLT 3.0)"
     exit 1
 fi

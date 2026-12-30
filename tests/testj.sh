@@ -155,6 +155,8 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
     tests/test_cmd_021_result_document.sh "$PROG" "$OUTPUT"
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+    tests/test_cmd_022_packages.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
 if [ -n "$LIB" ] && { [ -z "$FILTER" ] || [[ "xslt30" =~ $FILTER ]]; }

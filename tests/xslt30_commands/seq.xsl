@@ -1,0 +1,1 @@
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="adaptive"/><xsl:template match="/"><xsl:sequence select="1,'a',//p,map{'k':true()}"/></xsl:template></xsl:stylesheet>
