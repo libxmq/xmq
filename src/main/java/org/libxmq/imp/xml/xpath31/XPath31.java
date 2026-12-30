@@ -9,7 +9,9 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
@@ -24,7 +26,8 @@ import org.libxmq.imp.xml.xpath31.XPath31Format.DecimalFormat;
  * XPath 3.1 on the native dom, a port of xml_xpath31.c. So far the values (the atomic types
  * and their hierarchy, the items and sequences, the conversion of numbers and strings, the
  * effective boolean value and the casts), the compiler, from the text of an expression to
- * its syntax tree with the static errors, and the evaluation of paths, operators and control.
+ * its syntax tree with the static errors, and the evaluation of paths, operators and control,
+ * functions as values, maps and arrays.
  *
  * <p>As in C a function is named after the C function, xp3_foo_bar becomes fooBar with a
  * comment with the C name. Strings are Java strings, positions and lengths count code points.
@@ -177,10 +180,26 @@ public final class XPath31
         byte[] bin;      // xs:hexBinary and xs:base64Binary.
         DateTime dt;     // The date and time types.
         Duration du;     // The duration types.
+        Object f;        // The function items: an XMap, the members of an array or a Fn.
 
         Item(int t)
         {
             this.t = t;
+        }
+
+        XMap map()
+        {
+            return (XMap)f;
+        }
+
+        Seq[] members()
+        {
+            return (Seq[])f;
+        }
+
+        Fn fn()
+        {
+            return (Fn)f;
         }
     }
 
@@ -715,6 +734,76 @@ public final class XPath31
         HostFunction findFunction(String uri, String local, int arity);
     }
 
+    // Maps, arrays and functions as values /////////////////////////////////////////////////
+
+    // A map is never changed once it is built: map:put makes a new map that shares most of its
+    // memory with the old one. The entries are in a trie over the hashes of their keys, with
+    // MAP_BITS bits of the hash for every level. The path to a changed entry is copied, the
+    // other nodes are shared.
+    //
+    // The order of the entries is that of their numbers. They are listed in order (mapEntries)
+    // the first time that somebody needs it, and the list is kept in the map.
+    static final int MAP_BITS = 4;
+    // The keys of the nodes at this level have the same hash, their entries are just a list.
+    static final int MAP_LEVELS = 64 / MAP_BITS;
+
+    /** An entry of a map (Xp3MapEntry). */
+    static final class MapEntry
+    {
+        Item key;
+        Seq value;
+        long hash;
+        long number;
+    }
+
+    /** A node of the trie (Xp3MapNode). */
+    private static final class MapNode
+    {
+        int used;                     // A bit for every value of the hash bits that has a slot, the slots are in this order.
+        Object[] slots = NO_SLOTS;    // Each is a MapNode or a MapEntry.
+        XMap owner;                   // The map that is building the node and can change it.
+    }
+
+    private static final Object[] NO_SLOTS = new Object[0];
+
+    // Several types.
+    static final int MIXED = -1;
+
+    /** A map (Xp3Map). */
+    static final class XMap
+    {
+        private MapNode root;         // null for the empty map.
+        int n;
+        private long nextNumber;      // The number of the next new entry.
+        private MapEntry[] order;     // The entries in order, null until it is needed.
+        // What is true for all entries, so that a test of the type does not have to look at them:
+        // the type of the keys and of the items in the values, MIXED when there are several,
+        // and the limits of the number of items in a value. They are not updated when an entry is
+        // removed or replaced, so a map can be of a type also when they say that it is not.
+        int keyType, valueType;
+        int minItems, maxItems;
+    }
+
+    // Xp3FnKind
+    static final int FI_BUILTIN = 0;      // A function of F&O, def is the call.
+    static final int FI_CONSTRUCTOR = 1;  // xs:T#1, def is the cast.
+    static final int FI_INLINE = 2;       // def is the inline function expression.
+    static final int FI_PARTIAL = 3;      // base with some of its arguments.
+
+    /** A function item (Xp3Fn). */
+    static final class Fn
+    {
+        int kind;
+        int arity;
+        Ast def;
+        String uri, prefix, local;    // local is null for an anonymous function.
+        Seq[] closure;                // The captured variables of an inline function.
+        Focus focus;                  // The focus of the reference to a built-in function.
+        Item base;                    // The function of a partial application, with its arguments,
+        Seq[] args;                   // null for those that the new function takes.
+        Static st;                    // The static context where the item was made.
+    }
+
     // The syntax tree //////////////////////////////////////////////////////////////////////////
 
     /** A sequence type (Xp3SeqType). */
@@ -767,10 +856,25 @@ public final class XPath31
         // For patterns: the expression was in parentheses, a step was written without its axis
         // and a kind test has a type name.
         boolean inParentheses, abbreviated, hasTypeName;
+        Seq value;            // XA_VALUE
 
         Ast(int kind)
         {
             this.kind = kind;
+        }
+
+        /** A copy of a call or a cast without its arguments. */
+        Ast copyCall()
+        {
+            Ast a = new Ast(kind);
+            a.op = op;
+            a.uri = uri;
+            a.local = local;
+            a.prefix = prefix;
+            a.type = type;
+            a.optional = optional;
+            a.list = list;
+            return a;
         }
     }
 
@@ -1259,7 +1363,11 @@ public final class XPath31
     private static void atomizeInto(Seq r, Item it)
     {
         if (it.t == NODE) r.it.add(atomizeNode(it.n));
-        else if (it.t == ARRAY) throw notImplemented("arrays");
+        else if (it.t == ARRAY)
+        {
+            // An array atomizes to the atomized members.
+            for (Seq m : it.members()) for (Item k : m.it) atomizeInto(r, k);
+        }
         else if (isFunctionItem(it.t)) throw raise("FOTY0013", functionItemKind(it.t) + " cannot be atomized");
         else r.it.add(it);
     }
@@ -3943,7 +4051,530 @@ public final class XPath31
         return s;
     }
 
-    // Sequence types ///////////////////////////////////////////////////////////////////////
+    // Maps and arrays ///////////////////////////////////////////////////////////////////////
+
+    /** Whether two atomic values are equal by eq, false when they cannot be compared. An
+        untyped value compares as a string. NaN equals NaN when nanEqual, as in
+        distinct-values and deep-equal. */
+    // xp3_atomic_equal
+    static boolean atomicEqual(Ctx c, Item x, Item y, boolean nanEqual)
+    {
+        x = untypedAsString(x);
+        y = untypedAsString(y);
+        int px = primitive(x.t), py = primitive(y.t);
+        boolean comparable = (isStringlike(x.t) && isStringlike(y.t)) ||
+            (isNumeric(x.t) && isNumeric(y.t)) ||
+            (px == py && (px == BOOLEAN || px == QNAME || px == NOTATION || px == HEX_BINARY || px == BASE64_BINARY)) ||
+            (isDate(x.t) && dateKind(x.t) == dateKind(y.t)) ||
+            (isDuration(x.t) && isDuration(y.t));
+        if (!comparable) return false;
+        int r = compareAtomic(c, x, y, OP_EQ);
+        if (r == 2) return nanEqual && Double.isNaN(numericValue(x)) && Double.isNaN(numericValue(y));
+        return r == 0;
+    }
+
+    private static long hashLong(long v, long h)
+    {
+        for (int i = 0; i < 64; i += 8) h = (h ^ (v >>> i & 0xff)) * 1099511628211L;
+        return h;
+    }
+
+    private static long hashString(String s, long h)
+    {
+        for (int i = 0; i < s.length(); i++) h = (h ^ s.charAt(i)) * 1099511628211L;
+        return h;
+    }
+
+    /** The hash of a map key, the same for keys that are the same key. */
+    // xp3_key_hash
+    private static long keyHash(Item k)
+    {
+        long h = 0xcbf29ce484222325L;
+        if (isStringlike(k.t)) return hashString(k.s, h);
+        if (isNumeric(k.t))
+        {
+            double d = numericValue(k);
+            if (Double.isNaN(d)) return 7;
+            if (d == 0) d = 0.0; // -0 is the same key as 0.
+            return hashLong(Double.doubleToLongBits(d), h);
+        }
+        if (isDate(k.t))
+        {
+            h = hashLong(XPath31DateTime.timeline(k.dt, 0), h);
+            return hashLong(k.dt.nanos, h) ^ (k.dt.hasTz ? 1 : 0);
+        }
+        if (isDuration(k.t)) return hashLong(k.du.nanos, hashLong(k.du.seconds, hashLong(k.du.months, h)));
+        switch (primitive(k.t))
+        {
+            case BOOLEAN: return k.b ? 3 : 5;
+            case QNAME:
+            case NOTATION:
+                if (k.q.uri != null) h = hashString(k.q.uri, h);
+                return hashString(k.q.local, h);
+            case HEX_BINARY:
+            case BASE64_BINARY:
+                for (byte b : k.bin) h = (h ^ (b & 0xff)) * 1099511628211L;
+                return h;
+            default: return h;
+        }
+    }
+
+    /** op:same-key: strings by codepoints, numbers by their exact values (NaN is the same key
+        as NaN), dates only when both or neither have a timezone, else like eq. */
+    // xp3_same_key
+    static boolean sameKey(Ctx c, Item a, Item b)
+    {
+        if (isStringlike(a.t) || isStringlike(b.t)) return isStringlike(a.t) && isStringlike(b.t) && a.s.equals(b.s);
+        if (isNumeric(a.t) && isNumeric(b.t))
+        {
+            boolean da = isDecimal(a.t), db = isDecimal(b.t);
+            if (da && db) return XPath31Decimal.cmp(a.dec, b.dec) == 0;
+            if (!da && !db) return (Double.isNaN(a.d) && Double.isNaN(b.d)) || a.d == b.d;
+            double d = da ? b.d : a.d;
+            Dec[] x = new Dec[1];
+            if (Double.isNaN(d) || Double.isInfinite(d) || XPath31Decimal.fromDouble(d, x) != XPath31Decimal.DEC_OK) return false;
+            return XPath31Decimal.cmp(x[0], da ? a.dec : b.dec) == 0;
+        }
+        if (isDate(a.t) && isDate(b.t) && a.dt.hasTz != b.dt.hasTz) return false;
+        return atomicEqual(c, a, b, true);
+    }
+
+    /** A map with the entries of m, to be changed with mapSet and mapDrop. */
+    // xp3_map_share
+    static XMap mapShare(XMap m)
+    {
+        XMap r = new XMap();
+        r.root = m.root;
+        r.n = m.n;
+        r.nextNumber = m.nextNumber;
+        r.keyType = m.keyType;
+        r.valueType = m.valueType;
+        r.minItems = m.minItems;
+        r.maxItems = m.maxItems;
+        return r;
+    }
+
+    /** The hash of the key with all bits mixed, the trie uses a few of them at a time. */
+    // xp3_map_hash
+    private static long mapHash(Item key)
+    {
+        long h = keyHash(key);
+        h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+        return h ^ (h >>> 31);
+    }
+
+    // xp3_map_bit
+    private static int mapBit(long hash, int depth)
+    {
+        return 1 << ((int)(hash >>> (depth * MAP_BITS)) & ((1 << MAP_BITS) - 1));
+    }
+
+    /** The entry of the key, or null. */
+    // xp3_map_find
+    static MapEntry mapFind(Ctx c, XMap m, Item key)
+    {
+        long hash = mapHash(key);
+        MapNode node = m.root;
+        for (int depth = 0; node != null && depth < MAP_LEVELS; depth++)
+        {
+            int bit = mapBit(hash, depth);
+            if ((node.used & bit) == 0) return null;
+            Object s = node.slots[Integer.bitCount(node.used & (bit - 1))];
+            if (s instanceof MapEntry e) return e.hash == hash && sameKey(c, e.key, key) ? e : null;
+            node = (MapNode)s;
+        }
+        if (node == null) return null;
+        for (Object s : node.slots) if (sameKey(c, ((MapEntry)s).key, key)) return (MapEntry)s;
+        return null;
+    }
+
+    /** The node, or a copy of it, that the map m that is being built can change. It gets a
+        free slot at gap, or is without the slot skip, when they are not -1. */
+    // xp3_map_own
+    private static MapNode mapOwn(XMap m, MapNode node, int gap, int skip)
+    {
+        MapNode r = node;
+        if (node == null || node.owner != m)
+        {
+            r = new MapNode();
+            r.owner = m;
+            if (node != null) r.used = node.used;
+        }
+        else if (gap < 0 && skip < 0) return r;
+        Object[] from = node != null ? node.slots : NO_SLOTS;
+        Object[] to = new Object[from.length + (gap >= 0 ? 1 : 0) - (skip >= 0 ? 1 : 0)];
+        int k = 0;
+        for (int i = 0; i < from.length; i++)
+        {
+            if (i == gap) k++;
+            if (i != skip) to[k++] = from[i];
+        }
+        r.slots = to;
+        return r;
+    }
+
+    /** Put the entry into the node (null for none) at the depth, returns the node to use instead.
+        When the key is there, the new entry gets the number of the old one. */
+    // xp3_map_insert
+    private static MapNode mapInsert(Ctx c, XMap m, MapNode node, int depth, MapEntry e)
+    {
+        int i = 0;
+        if (depth == MAP_LEVELS)
+        {
+            int num = node != null ? node.slots.length : 0;
+            while (i < num && !sameKey(c, ((MapEntry)node.slots[i]).key, e.key)) i++;
+            if (i == num)
+            {
+                node = mapOwn(m, node, i, -1);
+                m.n++;
+            }
+            else
+            {
+                e.number = ((MapEntry)node.slots[i]).number;
+                node = mapOwn(m, node, -1, -1);
+            }
+            node.slots[i] = e;
+            return node;
+        }
+        int bit = mapBit(e.hash, depth);
+        if (node != null) i = Integer.bitCount(node.used & (bit - 1));
+        if (node == null || (node.used & bit) == 0)
+        {
+            node = mapOwn(m, node, i, -1);
+            node.used |= bit;
+            node.slots[i] = e;
+            m.n++;
+            return node;
+        }
+        node = mapOwn(m, node, -1, -1);
+        if (node.slots[i] instanceof MapNode kid) node.slots[i] = mapInsert(c, m, kid, depth + 1, e);
+        else
+        {
+            MapEntry old = (MapEntry)node.slots[i];
+            if (old.hash == e.hash && sameKey(c, old.key, e.key))
+            {
+                e.number = old.number;
+                node.slots[i] = e;
+            }
+            else
+            {
+                // Both move to a new node, where the old one counts as new.
+                MapNode kid = mapInsert(c, m, null, depth + 1, old);
+                m.n--;
+                node.slots[i] = mapInsert(c, m, kid, depth + 1, e);
+            }
+        }
+        return node;
+    }
+
+    /** Remove the key from the node at the depth, returns the node to use instead, null when it
+        has no more slots. */
+    // xp3_map_remove
+    private static MapNode mapRemove(Ctx c, XMap m, MapNode node, int depth, long hash, Item key)
+    {
+        int i = 0, bit = 0;
+        if (depth == MAP_LEVELS)
+        {
+            while (!sameKey(c, ((MapEntry)node.slots[i]).key, key)) i++;
+        }
+        else
+        {
+            bit = mapBit(hash, depth);
+            i = Integer.bitCount(node.used & (bit - 1));
+            if (node.slots[i] instanceof MapNode n)
+            {
+                MapNode kid = mapRemove(c, m, n, depth + 1, hash, key);
+                if (kid != null)
+                {
+                    node = mapOwn(m, node, -1, -1);
+                    node.slots[i] = kid;
+                    return node;
+                }
+            }
+        }
+        if (node.slots.length == 1) return null;
+        node = mapOwn(m, node, -1, i);
+        node.used &= ~bit;
+        return node;
+    }
+
+    /** Add an entry to the map m that is being built. When it has the key, the new key and value
+        replace the old ones in the same place, the type of the key may differ, eg 1 and 1.0. */
+    // xp3_map_set
+    static void mapSet(Ctx c, XMap m, Item key, Seq value)
+    {
+        MapEntry e = new MapEntry();
+        e.key = key;
+        e.value = value;
+        e.hash = mapHash(key);
+        e.number = m.nextNumber++;
+        int n = value.n();
+        if (m.n == 0)
+        {
+            m.keyType = key.t;
+            m.minItems = n;
+            m.maxItems = 0;
+        }
+        if (n > 0 && m.maxItems == 0) m.valueType = value.get(0).t;
+        if (m.keyType != key.t) m.keyType = MIXED;
+        for (int i = 0; i < n && m.valueType != MIXED; i++)
+        {
+            if (m.valueType != value.get(i).t) m.valueType = MIXED;
+        }
+        m.minItems = Math.min(m.minItems, n);
+        m.maxItems = Math.max(m.maxItems, n);
+        m.root = mapInsert(c, m, m.root, 0, e);
+        m.order = null;
+    }
+
+    /** Remove the key, if it is there, from the map m that is being built. */
+    // xp3_map_drop
+    static void mapDrop(Ctx c, XMap m, Item key)
+    {
+        if (mapFind(c, m, key) == null) return;
+        m.root = mapRemove(c, m, m.root, 0, mapHash(key), key);
+        m.n--;
+        m.order = null;
+    }
+
+    // xp3_map_collect
+    private static int mapCollect(MapNode node, MapEntry[] out, int n)
+    {
+        for (Object s : node.slots)
+        {
+            if (s instanceof MapNode k) n = mapCollect(k, out, n);
+            else out[n++] = (MapEntry)s;
+        }
+        return n;
+    }
+
+    /** The entries of the map in order, m.n of them. */
+    // xp3_map_entries
+    static MapEntry[] mapEntries(XMap m)
+    {
+        if (m.order == null)
+        {
+            MapEntry[] order = new MapEntry[m.n];
+            if (m.n > 0) mapCollect(m.root, order, 0);
+            Arrays.sort(order, (x, y) -> Long.compare(x.number, y.number));
+            m.order = order;
+        }
+        return m.order;
+    }
+
+    // xp3_map_item
+    static Item mapItem(XMap m)
+    {
+        Item it = new Item(MAP);
+        it.f = m;
+        return it;
+    }
+
+    // xp3_array_item, the array is never changed after this.
+    static Item arrayItem(Seq[] members)
+    {
+        Item it = new Item(ARRAY);
+        it.f = members;
+        return it;
+    }
+
+    // URI references ///////////////////////////////////////////////////////////////////////
+
+    private static boolean isAlpha(char ch)
+    {
+        return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+    }
+
+    // The index of the first of the characters in s from start, or the length.
+    private static int span(String s, int start, String chars)
+    {
+        int i = start;
+        while (i < s.length() && chars.indexOf(s.charAt(i)) < 0) i++;
+        return i;
+    }
+
+    /** The parts of a URI reference (RFC 3986 section 3 and appendix B), null when a part is
+        absent, the path is never null (Xp3Uri). */
+    private static final class Uri
+    {
+        String scheme, authority, path, query, fragment;
+
+        Uri()
+        {
+        }
+
+        // xp3_uri_split
+        Uri(String s)
+        {
+            int p = 0, q = 0;
+            if (!s.isEmpty() && isAlpha(s.charAt(0)))
+            {
+                while (q < s.length() && (isAlpha(s.charAt(q)) || isDigit(s.charAt(q)) || "+-.".indexOf(s.charAt(q)) >= 0)) q++;
+                if (q < s.length() && s.charAt(q) == ':')
+                {
+                    scheme = s.substring(0, q);
+                    p = q + 1;
+                }
+            }
+            if (s.startsWith("//", p))
+            {
+                q = span(s, p + 2, "/?#");
+                authority = s.substring(p + 2, q);
+                p = q;
+            }
+            q = span(s, p, "?#");
+            path = s.substring(p, q);
+            p = q;
+            if (s.startsWith("?", p))
+            {
+                q = span(s, p + 1, "#");
+                query = s.substring(p + 1, q);
+                p = q;
+            }
+            if (s.startsWith("#", p)) fragment = s.substring(p + 1);
+        }
+
+        // xp3_uri_join
+        @Override
+        public String toString()
+        {
+            return (scheme != null ? scheme + ":" : "") + (authority != null ? "//" + authority : "") + path +
+                (query != null ? "?" + query : "") + (fragment != null ? "#" + fragment : "");
+        }
+    }
+
+    /** Whether s is a URI reference: no spaces or control characters, no invalid %
+        escape, a scheme that starts with a letter. */
+    // xp3_uri_valid
+    static boolean uriValid(String s)
+    {
+        for (int i = 0; i < s.length(); i++)
+        {
+            char ch = s.charAt(i);
+            if (ch <= ' ' || ch == 0x7F || "<>\"{}|\\^`".indexOf(ch) >= 0) return false;
+            if (ch == '%' && !(i + 2 < s.length() && hexDigit(s.charAt(i + 1)) >= 0 && hexDigit(s.charAt(i + 2)) >= 0)) return false;
+        }
+        int colon = s.indexOf(':');
+        if (colon >= 0 && colon < span(s, 0, "/?#"))
+        {
+            if (colon == 0 || !isAlpha(s.charAt(0))) return false;
+            for (int i = 0; i < colon; i++)
+            {
+                char ch = s.charAt(i);
+                if (!isAlpha(ch) && !isDigit(ch) && ch != '+' && ch != '-' && ch != '.') return false;
+            }
+        }
+        return s.indexOf('#') == s.lastIndexOf('#');
+    }
+
+    // xp3_uri_absolute
+    static boolean uriAbsolute(String s)
+    {
+        int colon = s.indexOf(':');
+        return colon > 0 && colon < span(s, 0, "/?#") && isAlpha(s.charAt(0));
+    }
+
+    /** Remove the dot segments of a path (RFC 3986 section 5.2.4). */
+    // xp3_uri_remove_dots
+    private static String uriRemoveDots(String in)
+    {
+        StringBuilder out = new StringBuilder();
+        int p = 0;
+        while (p < in.length())
+        {
+            String rest = in.substring(p);
+            if (rest.startsWith("../")) p += 3;
+            else if (rest.startsWith("./") || rest.startsWith("/./")) p += 2;
+            else if (rest.equals("/."))
+            {
+                out.append('/');
+                break;
+            }
+            else if (rest.startsWith("/../") || rest.equals("/.."))
+            {
+                p += 3;
+                out.setLength(Math.max(out.lastIndexOf("/"), 0));
+                if (rest.length() == 3)
+                {
+                    out.append('/');
+                    break;
+                }
+            }
+            else if (rest.equals(".") || rest.equals("..")) break;
+            else
+            {
+                int end = span(in, p + (in.charAt(p) == '/' ? 1 : 0), "/");
+                out.append(in, p, end);
+                p = end;
+            }
+        }
+        return out.toString();
+    }
+
+    /** Resolve the reference rel against the absolute URI base (RFC 3986 section 5.2.2). */
+    // xp3_uri_resolve
+    static String uriResolve(String rel, String base)
+    {
+        Uri r = new Uri(rel), b = new Uri(base), t = new Uri();
+        t.fragment = r.fragment;
+        t.query = r.query;
+        if (r.scheme != null || r.authority != null)
+        {
+            t.scheme = r.scheme != null ? r.scheme : b.scheme;
+            t.authority = r.authority;
+            t.path = uriRemoveDots(r.path);
+            return t.toString();
+        }
+        t.scheme = b.scheme;
+        t.authority = b.authority;
+        if (r.path.isEmpty())
+        {
+            t.path = b.path;
+            if (r.query == null) t.query = b.query;
+        }
+        else if (r.path.charAt(0) == '/') t.path = uriRemoveDots(r.path);
+        // Merge (section 5.2.3).
+        else if (b.authority != null && b.path.isEmpty()) t.path = uriRemoveDots("/" + r.path);
+        else t.path = uriRemoveDots(b.path.substring(0, b.path.lastIndexOf('/') + 1) + r.path);
+        return t.toString();
+    }
+
+    // Function items ////////////////////////////////////////////////////////////////////////
+
+    // xp3_function_arity
+    static int functionArity(Item fi)
+    {
+        return fi.t == FUNCTION ? fi.fn().arity : 1;
+    }
+
+    // xp3_new_fn
+    private static Fn newFn(Ctx c, int kind, int arity)
+    {
+        Fn fn = new Fn();
+        fn.kind = kind;
+        fn.arity = arity;
+        fn.st = c.st;
+        return fn;
+    }
+
+    // xp3_function_item
+    private static Item functionItem(Fn fn)
+    {
+        Item it = new Item(FUNCTION);
+        it.f = fn;
+        return it;
+    }
+
+    // xp3_new_seqtype
+    static SeqType newSeqtype(int kind, int atomic, char occurrence)
+    {
+        SeqType st = new SeqType();
+        st.kind = kind;
+        st.atomic = atomic;
+        st.occurrence = occurrence;
+        return st;
+    }
 
     // xp3_occurrence_allows
     static boolean occurrenceAllows(char occurrence, int n)
@@ -3957,6 +4588,142 @@ public final class XPath31
         }
     }
 
+    /** Whether every sequence that the occurrence a allows is allowed by b. */
+    // xp3_occurrence_subtype
+    private static boolean occurrenceSubtype(char a, char b)
+    {
+        return b == '*' || a == b || ((b == '?' || b == '+') && a == 0);
+    }
+
+    // The types of the signatures do not depend on an evaluation and are never changed, so all share them.
+    private static final Map<String, SeqType> SIGNATURE_TYPES = new ConcurrentHashMap<>();
+
+    /** The sequence type of the text of a signature (XPath31Signatures), parsed with the
+        grammar of the expressions the first time. */
+    // xp3_signature_type
+    private static SeqType signatureType(String text)
+    {
+        // The result type none of fn:error is not a type of XPath 3.1 (it comes from the
+        // Formal Semantics), it is item()* (null) as in Saxon.
+        if (text.equals("none")) return null;
+        SeqType t = SIGNATURE_TYPES.get(text);
+        if (t == null)
+        {
+            t = compileType(text, null).type;
+            SIGNATURE_TYPES.put(text, t);
+        }
+        return t;
+    }
+
+    /** The parameter types and last the result type of a function item, null for item()*. Built-in
+        functions have the signatures of F&amp;O 3.1 (XPath31Signatures). */
+    // xp3_signature
+    private static SeqType[] signature(Item fi)
+    {
+        Fn fn = fi.fn();
+        SeqType[] r = new SeqType[fn.arity + 1];
+        switch (fn.kind)
+        {
+            case FI_INLINE:
+                for (int i = 0; i < fn.arity; i++) r[i] = fn.def.paramTypes.get(i);
+                r[fn.arity] = fn.def.seqtype;
+                return r;
+            case FI_BUILTIN:
+            {
+                XPath31Signatures.Signature sig = XPath31Signatures.lookup(fn.prefix, fn.local, fn.arity);
+                if (sig == null) throw notImplemented("the signature of " + fn.prefix + ":" + fn.local + "#" + fn.arity);
+                // A variadic function (fn:concat) repeats its last parameter.
+                for (int i = 0; i < fn.arity; i++) r[i] = signatureType(sig.params[Math.min(i, sig.arity - 1)]);
+                r[fn.arity] = signatureType(sig.ret);
+                return r;
+            }
+            case FI_CONSTRUCTOR:
+                r[0] = newSeqtype(ST_ATOMIC, ANY_ATOMIC, '?');
+                // xs:NMTOKENS#1 and the other list constructors return a sequence of the item type.
+                r[1] = newSeqtype(ST_ATOMIC, fn.def.type, fn.def.list ? '*' : '?');
+                return r;
+            default:
+            {
+                SeqType[] base = signature(fn.base);
+                int j = 0;
+                for (int i = 0; i < fn.args.length; i++) if (fn.args[i] == null) r[j++] = base[i];
+                r[j] = base[base.length - 1];
+                return r;
+            }
+        }
+    }
+
+    // xp3_map_node_matches
+    private static boolean mapNodeMatches(Ctx c, int key, SeqType value, MapNode node)
+    {
+        for (Object s : node.slots)
+        {
+            if (s instanceof MapNode k)
+            {
+                if (!mapNodeMatches(c, key, value, k)) return false;
+            }
+            else
+            {
+                MapEntry e = (MapEntry)s;
+                if (!derivesFrom(e.key.t, key) || !seqMatches(c, value, e.value)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the keys of the map have the atomic type and the values the sequence type. A map
+        that grows by one entry at a time is often tested for each of them, so this only looks at
+        the entries when what the map knows about them does not answer it. */
+    // xp3_map_matches
+    private static boolean mapMatches(Ctx c, int key, SeqType value, XMap m)
+    {
+        if (m.n == 0) return true;
+        boolean keys = m.keyType != MIXED && derivesFrom(m.keyType, key);
+        boolean items = value.kind == ST_ITEM || m.maxItems == 0;
+        int t = m.valueType;
+        if (!items && t != MIXED)
+        {
+            items = (value.kind == ST_ATOMIC && isAtomic(t) && derivesFrom(t, value.atomic)) ||
+                (value.kind == ST_NODE && t == NODE && value.test.test == TEST_NODE) ||
+                (value.kind == ST_MAP && t == MAP && value.any) ||
+                (value.kind == ST_ARRAY && t == ARRAY && value.any);
+        }
+        if (keys && items && occurrenceAllows(value.occurrence, m.minItems) && occurrenceAllows(value.occurrence, m.maxItems)) return true;
+        return mapNodeMatches(c, key, value, m.root);
+    }
+
+    private static boolean membersMatch(Ctx c, SeqType st, Seq[] members)
+    {
+        for (Seq m : members) if (!seqMatches(c, st, m)) return false;
+        return true;
+    }
+
+    /** Whether the item matches a typed function test. A map is a function of one atomic
+        value that gives the value of the key or the empty sequence, an array one of an
+        integer that gives a member. */
+    // xp3_function_matches
+    private static boolean functionMatches(Ctx c, SeqType st, Item it)
+    {
+        if (functionArity(it) != st.params.size()) return false;
+        if (it.t == MAP || it.t == ARRAY)
+        {
+            boolean map = it.t == MAP;
+            SeqType key = newSeqtype(ST_ATOMIC, map ? ANY_ATOMIC : INTEGER, (char)0);
+            if (!seqtypeSubtype(st.params.get(0), key)) return false;
+            if (map && !occurrenceAllows(st.ret.occurrence, 0) && st.ret.kind != ST_EMPTY) return false;
+            return map ? mapMatches(c, ANY_ATOMIC, st.ret, it.map()) : membersMatch(c, st.ret, it.members());
+        }
+        SeqType[] sig = signature(it);
+        for (int i = 0; i < st.params.size(); i++)
+        {
+            // A parameter of the function must accept every value of the parameter of the test.
+            if (sig[i] != null && !seqtypeSubtype(st.params.get(i), sig[i])) return false;
+        }
+        SeqType ret = sig[sig.length - 1];
+        if (ret == null) return st.ret.kind == ST_ITEM && st.ret.occurrence == '*';
+        return seqtypeSubtype(ret, st.ret);
+    }
+
     // xp3_item_matches
     static boolean itemMatches(Ctx c, SeqType st, Item it)
     {
@@ -3965,19 +4732,11 @@ public final class XPath31
             case ST_ITEM: return true;
             case ST_ATOMIC: return isAtomic(it.t) && derivesFrom(it.t, st.atomic);
             case ST_NODE: return it.t == NODE && testMatches(st.test, it.n);
-            case ST_FUNCTION:
-                if (!isFunctionItem(it.t)) return false;
-                break;
-            case ST_MAP:
-                if (it.t != MAP) return false;
-                break;
-            case ST_ARRAY:
-                if (it.t != ARRAY) return false;
-                break;
+            case ST_FUNCTION: return isFunctionItem(it.t) && (st.any || functionMatches(c, st, it));
+            case ST_MAP: return it.t == MAP && (st.any || mapMatches(c, st.atomic, st.ret, it.map()));
+            case ST_ARRAY: return it.t == ARRAY && (st.any || membersMatch(c, st.ret, it.members()));
             default: return false;
         }
-        if (st.any) return true;
-        throw notImplemented("the test of a function type");
     }
 
     // xp3_seq_matches
@@ -3987,6 +4746,917 @@ public final class XPath31
         if (!occurrenceAllows(st.occurrence, s.n())) return false;
         for (Item it : s.it) if (!itemMatches(c, st, it)) return false;
         return true;
+    }
+
+    /** Whether the item type of a is the same as or derived from the one of b. */
+    // xp3_itemtype_subtype
+    private static boolean itemtypeSubtype(SeqType a, SeqType b)
+    {
+        switch (b.kind)
+        {
+            case ST_ITEM: return true;
+            case ST_ATOMIC:
+                return a.kind == ST_ATOMIC && (a.atomic == b.atomic || b.atomic == ANY_ATOMIC ||
+                                               (a.atomic < ANY_ATOMIC && derivesFrom(a.atomic, b.atomic)));
+            case ST_NODE:
+                if (a.kind != ST_NODE) return false;
+                if (b.test.test == TEST_NODE) return true;
+                if (a.test.test != b.test.test || (b.test.hasTypeName && !a.test.hasTypeName)) return false;
+                if (b.test.wildcardLocal && b.test.wildcardUri) return true;
+                return a.test.wildcardLocal == b.test.wildcardLocal && sameUri(a.test.local, b.test.local) && sameUri(a.test.uri, b.test.uri);
+            case ST_FUNCTION:
+            {
+                if (a.kind != ST_FUNCTION && a.kind != ST_MAP && a.kind != ST_ARRAY) return false;
+                if (b.any) return true;
+                if (a.kind == ST_FUNCTION)
+                {
+                    if (a.any || a.params.size() != b.params.size()) return false;
+                    for (int i = 0; i < b.params.size(); i++) if (!seqtypeSubtype(b.params.get(i), a.params.get(i))) return false;
+                    return seqtypeSubtype(a.ret, b.ret);
+                }
+                if (b.params.size() != 1) return false;
+                // map(K, V) is a function(xs:anyAtomicType) as V?, array(T) a function(xs:integer) as T.
+                boolean map = a.kind == ST_MAP;
+                if (!seqtypeSubtype(b.params.get(0), newSeqtype(ST_ATOMIC, map ? ANY_ATOMIC : INTEGER, (char)0))) return false;
+                SeqType val = a.any ? newSeqtype(ST_ITEM, 0, '*') : a.ret;
+                if (map && !a.any)
+                {
+                    SeqType opt = newSeqtype(val.kind, val.atomic, val.occurrence);
+                    opt.test = val.test;
+                    opt.any = val.any;
+                    opt.params.addAll(val.params);
+                    opt.ret = val.ret;
+                    if (opt.occurrence == 0) opt.occurrence = '?';
+                    else if (opt.occurrence == '+') opt.occurrence = '*';
+                    val = opt;
+                }
+                return seqtypeSubtype(val, b.ret);
+            }
+            case ST_MAP:
+                if (a.kind != ST_MAP) return false;
+                if (b.any) return true;
+                return !a.any && (a.atomic == b.atomic || derivesFrom(a.atomic, b.atomic)) && seqtypeSubtype(a.ret, b.ret);
+            case ST_ARRAY:
+                if (a.kind != ST_ARRAY) return false;
+                return b.any || (!a.any && seqtypeSubtype(a.ret, b.ret));
+            default: return false;
+        }
+    }
+
+    // xp3_seqtype_subtype
+    private static boolean seqtypeSubtype(SeqType a, SeqType b)
+    {
+        if (b == null) return true;
+        if (a == null) return b.kind == ST_ITEM && b.occurrence == '*';
+        if (a.kind == ST_EMPTY) return b.kind == ST_EMPTY || b.occurrence == '?' || b.occurrence == '*';
+        if (b.kind == ST_EMPTY) return false;
+        return occurrenceSubtype(a.occurrence, b.occurrence) && itemtypeSubtype(a, b);
+    }
+
+    /** The function conversion rules (XPath 3.1 3.1.5.2): atomization, untyped values cast to
+        the expected atomic type, numeric and URI promotion; a function only needs the arity of
+        a typed function test. XPTY0004 when the value does not match. */
+    // xp3_coerce
+    static Seq coerce(Ctx c, Seq s, SeqType st, String what)
+    {
+        if (st == null) return s;
+        if (st.kind == ST_ATOMIC)
+        {
+            s = atomize(s);
+            Seq r = new Seq();
+            int t = st.atomic;
+            for (Item it : s.it)
+            {
+                if (it.t == UNTYPED && t != ANY_ATOMIC && t != UNTYPED) it = castOrRaise(c.st, it, t == NUMERIC ? DOUBLE : t);
+                else if (isNumeric(it.t) && !derivesFrom(it.t, t) && (t == DOUBLE || (t == FLOAT && isDecimal(it.t))))
+                {
+                    it = doubleItem(t, numericValue(it));
+                }
+                else if (it.t == ANYURI && t == STRING) it = stringItem(STRING, it.s);
+                r.it.add(it);
+            }
+            s = r;
+        }
+        boolean ok = st.kind == ST_EMPTY ? s.n() == 0 : occurrenceAllows(st.occurrence, s.n());
+        for (int i = 0; ok && i < s.n(); i++)
+        {
+            Item it = s.get(i);
+            if (st.kind == ST_FUNCTION && !st.any) ok = isFunctionItem(it.t) && functionArity(it) == st.params.size();
+            else ok = itemMatches(c, st, it);
+        }
+        if (!ok)
+        {
+            if (s.n() == 1) throw raise("XPTY0004", "the " + what + " is " + typeName(s.get(0).t) + ", which does not match the declared type");
+            throw raise("XPTY0004", "the " + what + " is a sequence of " + s.n() + " items, which does not match the declared type");
+        }
+        return s;
+    }
+
+    /** The single atomic key of a lookup or a map function. */
+    // xp3_single_key
+    private static Item singleKey(Seq s, String what)
+    {
+        s = atomize(s);
+        if (s.n() != 1) throw raise("XPTY0004", "the " + what + " is a sequence of " + s.n() + " items, not one atomic value");
+        return s.get(0);
+    }
+
+    /** The member at the position of an array, FOAY0001 when it is out of bounds. */
+    // xp3_array_member
+    private static Seq arrayMember(Ctx c, Seq[] a, Item pos)
+    {
+        if (pos.t == UNTYPED) pos = castOrRaise(c.st, pos, INTEGER);
+        if (!isInteger(pos.t)) throw raise("XPTY0004", "an array position is an xs:integer, not " + typeName(pos.t));
+        long p = position(pos.dec);
+        if (p < 1 || p > a.length) throw raise("FOAY0001", "the array of size " + a.length + " has no member " + toString(pos));
+        return a[(int)p - 1];
+    }
+
+    // xp3_call_function
+    static Seq callFunction(Ctx c, Item fi, Seq... args)
+    {
+        if (!isFunctionItem(fi.t)) throw raise("XPTY0004", typeName(fi.t) + " is not a function");
+        int arity = functionArity(fi);
+        int n = args.length;
+        if (n != arity) throw raise("XPTY0004", "the function takes " + arity + " argument" + (arity == 1 ? "" : "s") + ", not " + n);
+        if (++c.depth > MAX_DEPTH) throw raise("XPDY0130", "the function calls nest too deeply");
+        Seq r;
+        if (fi.t == MAP)
+        {
+            MapEntry e = mapFind(c, fi.map(), singleKey(args[0], "key"));
+            r = e != null ? e.value : new Seq();
+        }
+        else if (fi.t == ARRAY) r = arrayMember(c, fi.members(), singleKey(args[0], "position"));
+        else
+        {
+            // An error ends the whole evaluation, so the context is only put back after a value.
+            Fn fn = fi.fn();
+            Static before = c.st;
+            c.st = fn.st;
+            c.collation = c.st.defaultCollation;
+            switch (fn.kind)
+            {
+                case FI_INLINE:
+                {
+                    Ast d = fn.def;
+                    Seq[] frame = new Seq[Math.max(d.numSlots, n)];
+                    for (int i = 0; i < n; i++) frame[i] = coerce(c, args[i], d.paramTypes.get(i), "argument");
+                    Seq[] savedVars = c.vars, savedClosure = c.closure;
+                    c.vars = frame;
+                    c.closure = fn.closure;
+                    // The body has no focus.
+                    r = eval(c, d.kids.get(0), new Focus(null, 0, 0));
+                    c.vars = savedVars;
+                    c.closure = savedClosure;
+                    r = coerce(c, r, d.seqtype, "result of the function");
+                    break;
+                }
+                case FI_PARTIAL:
+                {
+                    Seq[] all = new Seq[fn.args.length];
+                    int j = 0;
+                    for (int i = 0; i < all.length; i++) all[i] = fn.args[i] != null ? fn.args[i] : args[j++];
+                    r = callFunction(c, fn.base, all);
+                    break;
+                }
+                default:
+                {
+                    // A copy of the call with the values as arguments, in the focus of the reference.
+                    Ast call = fn.def.copyCall();
+                    for (Seq v : args)
+                    {
+                        Ast k = new Ast(XA_VALUE);
+                        k.value = v;
+                        call.kids.add(k);
+                    }
+                    r = eval(c, call, fn.focus);
+                    break;
+                }
+            }
+            c.st = before;
+            c.collation = c.st.defaultCollation;
+        }
+        c.depth--;
+        return r;
+    }
+
+    /** function ($p) { body }: a function item with the values of the captured variables. */
+    // xp3_eval_inline
+    private static Seq evalInline(Ctx c, Ast a, Focus f)
+    {
+        Fn fn = newFn(c, FI_INLINE, a.paramTypes.size());
+        fn.def = a;
+        fn.closure = new Seq[a.captures.size()];
+        for (int k = 0; k < fn.closure.length; k++) fn.closure[k] = eval(c, a.captures.get(k), f);
+        return seq1(functionItem(fn));
+    }
+
+    /** A function item of a built-in or constructor function, ref is the function reference. */
+    // xp3_builtin_item
+    private static Item builtinItem(Ctx c, Ast ref, Focus f)
+    {
+        if (ref.call.kind == XA_HOST_CALL) throw notImplemented("the functions of the host");
+        Fn fn = newFn(c, ref.call.kind == XA_CAST ? FI_CONSTRUCTOR : FI_BUILTIN, ref.arity);
+        fn.def = ref.call;
+        fn.uri = ref.uri;
+        fn.prefix = ref.prefix;
+        fn.local = ref.local;
+        // A context dependent function, eg fn:position#0, uses the focus of the reference.
+        fn.focus = f;
+        return functionItem(fn);
+    }
+
+    // xp3_eval_dynamic_call
+    private static Seq evalDynamicCall(Ctx c, Ast a, Focus f)
+    {
+        Seq fs = eval(c, a.kids.get(0), f);
+        if (fs.n() != 1 || !isFunctionItem(fs.get(0).t))
+        {
+            throw raise("XPTY0004", "a dynamic call needs one function item, not " + (fs.n() == 1 ? typeName(fs.get(0).t) : "a sequence"));
+        }
+        Item fi = fs.get(0);
+        int n = a.kids.size() - 1;
+        Seq[] args = new Seq[n];
+        int holes = 0;
+        for (int i = 0; i < n; i++)
+        {
+            Ast k = a.kids.get(i + 1);
+            if (k.kind == XA_PLACEHOLDER) holes++;
+            else args[i] = eval(c, k, f);
+        }
+        if (holes == 0) return callFunction(c, fi, args);
+        // A partial application: a function of the arguments that are placeholders.
+        if (functionArity(fi) != n) throw raise("XPTY0004", "the function takes " + functionArity(fi) + " arguments, not " + n);
+        Fn fn = newFn(c, FI_PARTIAL, holes);
+        fn.base = fi;
+        fn.args = args;
+        return seq1(functionItem(fn));
+    }
+
+    /** E?K and ?K: the values of keys in maps, members of arrays. */
+    // xp3_eval_lookup
+    private static Seq evalLookup(Ctx c, Ast a, Focus f)
+    {
+        Seq base = a.kids.get(0) != null ? eval(c, a.kids.get(0), f) : seq1(contextItem(f));
+        Seq keys = a.wildcardLocal ? new Seq() : atomize(eval(c, a.kids.get(1), f));
+        Seq r = new Seq();
+        for (Item it : base.it)
+        {
+            if (it.t == MAP)
+            {
+                if (a.wildcardLocal) for (MapEntry e : mapEntries(it.map())) r.it.addAll(e.value.it);
+                for (Item k : keys.it)
+                {
+                    MapEntry e = mapFind(c, it.map(), k);
+                    if (e != null) r.it.addAll(e.value.it);
+                }
+            }
+            else if (it.t == ARRAY)
+            {
+                if (a.wildcardLocal) for (Seq m : it.members()) r.it.addAll(m.it);
+                for (Item k : keys.it)
+                {
+                    if (!isInteger(k.t)) throw raise("XPTY0004", "an array is looked up with an xs:integer, not " + typeName(k.t));
+                    r.it.addAll(arrayMember(c, it.members(), k).it);
+                }
+            }
+            else throw raise("XPTY0004", "the lookup operator ? needs a map or an array, not " + typeName(it.t));
+        }
+        return r;
+    }
+
+    // xp3_eval_map_constructor
+    private static Seq evalMapConstructor(Ctx c, Ast a, Focus f)
+    {
+        XMap m = new XMap();
+        for (int i = 0; i + 1 < a.kids.size(); i += 2)
+        {
+            Item key = singleKey(eval(c, a.kids.get(i), f), "key of a map constructor");
+            if (mapFind(c, m, key) != null) throw raise("XQDY0137", "the key " + toString(key) + " occurs twice in the map constructor");
+            mapSet(c, m, key, eval(c, a.kids.get(i + 1), f));
+        }
+        return seq1(mapItem(m));
+    }
+
+    // xp3_eval_array_constructor
+    private static Seq evalArrayConstructor(Ctx c, Ast a, Focus f)
+    {
+        Seq[] m;
+        if (a.kind == XA_SQUARE_ARRAY)
+        {
+            m = new Seq[a.kids.size()];
+            for (int i = 0; i < m.length; i++) m[i] = eval(c, a.kids.get(i), f);
+        }
+        else
+        {
+            Seq s = eval(c, a.kids.get(0), f);
+            m = new Seq[s.n()];
+            for (int i = 0; i < m.length; i++) m[i] = seq1(s.get(i));
+        }
+        return seq1(arrayItem(m));
+    }
+
+    // Arguments of functions ////////////////////////////////////////////////////////////////
+
+    /** Argument i of a function call converted to one xs:integer, as the function conversion
+        rules do: atomized, an untyped value cast. */
+    // xp3_arg_integer
+    static Dec argInteger(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() != 1) throw raise("XPTY0004", "argument " + (i + 1) + " of fn:" + a.local + " is one xs:integer, not " + s.n() + " items");
+        Item it = s.get(0);
+        if (it.t == UNTYPED) it = castOrRaise(c.st, it, INTEGER);
+        if (!isInteger(it.t)) throw raise("XPTY0004", "argument " + (i + 1) + " of fn:" + a.local + " is an xs:integer, not " + typeName(it.t));
+        return it.dec;
+    }
+
+    /** An integer position, outside of int64 it is the nearest bound. */
+    // xp3_position
+    static long position(Dec d)
+    {
+        Long v = XPath31Decimal.toInt64(d);
+        if (v != null) return v;
+        return d.neg ? Long.MIN_VALUE : Long.MAX_VALUE;
+    }
+
+    /** Argument i, when present, names the collation, else it is the default collation. Returns
+        null for the codepoint collation. */
+    // xp3_arg_collation
+    static XPath31Collation argCollation(Ctx c, Ast a, int i, Focus f)
+    {
+        if (a.kids.size() <= i) return c.st.defaultCollation;
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() != 1 || !isStringlike(s.get(0).t)) throw raise("XPTY0004", "the collation of fn:" + a.local + " is not one string");
+        // A relative collation URI is resolved against the static base URI.
+        String uri = s.get(0).s;
+        if (!uriAbsolute(uri) && c.st.baseUri != null && uriValid(uri)) uri = uriResolve(uri, c.st.baseUri);
+        return findCollation(c.st, uri);
+    }
+
+    private static String argName(Ast a, int i)
+    {
+        return "argument " + (i + 1) + " of " + a.prefix + ":" + a.local;
+    }
+
+    /** A single function item of the arity (-1 for any). */
+    // xp3_arg_function
+    private static Item argFunction(Ctx c, Ast a, int i, Focus f, int arity)
+    {
+        Seq s = eval(c, a.kids.get(i), f);
+        if (s.n() != 1 || !isFunctionItem(s.get(0).t)) throw raise("XPTY0004", argName(a, i) + " is not a function item");
+        int n = functionArity(s.get(0));
+        if (arity >= 0 && n != arity) throw raise("XPTY0004", argName(a, i) + " is a function of " + n + " arguments, not " + arity);
+        return s.get(0);
+    }
+
+    // xp3_arg_map
+    static XMap argMap(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s = eval(c, a.kids.get(i), f);
+        if (s.n() != 1 || s.get(0).t != MAP) throw raise("XPTY0004", argName(a, i) + " is not a map");
+        return s.get(0).map();
+    }
+
+    // xp3_arg_array
+    static Seq[] argArray(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s = eval(c, a.kids.get(i), f);
+        if (s.n() != 1 || s.get(0).t != ARRAY) throw raise("XPTY0004", argName(a, i) + " is not an array");
+        return s.get(0).members();
+    }
+
+    // Higher order functions, maps and arrays ///////////////////////////////////////////////
+
+    private static final SeqType ONE_BOOLEAN = newSeqtype(ST_ATOMIC, BOOLEAN, (char)0);
+
+    /** The result of a predicate function of filter: a single xs:boolean. */
+    // xp3_predicate_result
+    private static boolean predicateResult(Ctx c, Seq r)
+    {
+        return coerce(c, r, ONE_BOOLEAN, "result of the predicate").get(0).b;
+    }
+
+    /** Compare two sort keys as fn:sort does: item by item, NaN before other values, a shorter
+        sequence before a longer one that starts with it. */
+    // xp3_sort_compare
+    private static int sortCompare(Ctx c, Seq x, Seq y)
+    {
+        int n = Math.min(x.n(), y.n());
+        for (int i = 0; i < n; i++)
+        {
+            Item a = untypedAsString(x.get(i)), b = untypedAsString(y.get(i));
+            boolean nanA = isNumeric(a.t) && !isDecimal(a.t) && Double.isNaN(a.d);
+            boolean nanB = isNumeric(b.t) && !isDecimal(b.t) && Double.isNaN(b.d);
+            if (nanA || nanB)
+            {
+                if (nanA && nanB) continue;
+                if (!isNumeric(a.t) || !isNumeric(b.t)) throw raise("XPTY0004", typeName(a.t) + " and " + typeName(b.t) + " cannot be compared");
+                return nanA ? -1 : 1;
+            }
+            int r = compareAtomic(c, a, b, OP_LT);
+            if (r != 0) return r;
+        }
+        return Integer.compare(x.n(), y.n());
+    }
+
+    /** A stable merge sort of the items by their keys. The same as in C, since two keys that cannot
+        be compared are an error only when they are compared. */
+    // xp3_sort_by_keys
+    private static void sortByKeys(Ctx c, int[] order, Seq[] keys)
+    {
+        int n = order.length;
+        int[] tmp = new int[n];
+        for (long width = 1; width < n; width *= 2)
+        {
+            for (long lo = 0; lo < n; lo += 2 * width)
+            {
+                int mid = (int)Math.min(lo + width, n), hi = (int)Math.min(lo + 2 * width, n);
+                int i = (int)lo, j = mid, k = i;
+                while (i < mid && j < hi) tmp[k++] = sortCompare(c, keys[order[j]], keys[order[i]]) < 0 ? order[j++] : order[i++];
+                while (i < mid) tmp[k++] = order[i++];
+                while (j < hi) tmp[k++] = order[j++];
+            }
+            System.arraycopy(tmp, 0, order, 0, n);
+        }
+    }
+
+    /** fn:sort and array:sort: the order of the values by their keys. */
+    // xp3_sort_order
+    private static int[] sortOrder(Ctx c, Ast a, Focus f, Seq[] values)
+    {
+        // The collation is xs:string?, the empty sequence is the default collation.
+        XPath31Collation coll = c.st.defaultCollation;
+        if (a.kids.size() > 1 && eval(c, a.kids.get(1), f).n() > 0) coll = argCollation(c, a, 1, f);
+        Item key = a.kids.size() > 2 ? argFunction(c, a, 2, f, 1) : null;
+        Seq[] keys = new Seq[values.length];
+        int[] order = new int[values.length];
+        for (int i = 0; i < keys.length; i++)
+        {
+            keys[i] = atomize(key != null ? callFunction(c, key, values[i]) : values[i]);
+            order[i] = i;
+        }
+        c.collation = coll;
+        sortByKeys(c, order, keys);
+        c.collation = c.st.defaultCollation;
+        return order;
+    }
+
+    private static final List<String> DUPLICATES = Arrays.asList("use-first", "use-last", "use-any", "combine", "reject");
+
+    /** The value of the duplicates option of map:merge. */
+    // xp3_merge_duplicates
+    private static int mergeDuplicates(Ctx c, Ast a, Focus f)
+    {
+        if (a.kids.size() < 2) return 0;
+        MapEntry e = mapFind(c, argMap(c, a, 1, f), stringItem(STRING, "duplicates"));
+        if (e == null) return 0;
+        Seq v = atomize(e.value);
+        int i = v.n() == 1 && isStringlike(v.get(0).t) ? DUPLICATES.indexOf(v.get(0).s) : -1;
+        if (i < 0) throw raise("FOJS0005", "the duplicates option of map:merge is not one of use-first, use-last, use-any, combine or reject");
+        return i;
+    }
+
+    /** One map with the entries of all the maps, dup is the option duplicates. */
+    // xp3_merge_maps
+    private static XMap mergeMaps(Ctx c, Seq maps, int dup)
+    {
+        if (maps.n() == 0) return new XMap();
+        // The others are added to the first one.
+        XMap r = mapShare(maps.get(0).map());
+        for (int i = 1; i < maps.n(); i++)
+        {
+            for (MapEntry n : mapEntries(maps.get(i).map()))
+            {
+                MapEntry e = mapFind(c, r, n.key);
+                // With use-last the last key replaces the first, its type may differ, eg 3 and 3.0e0.
+                if (e == null || dup == 1) mapSet(c, r, n.key, n.value);
+                else if (dup == 4) throw raise("FOJS0003", "the key " + toString(n.key) + " occurs twice in map:merge");
+                else if (dup == 3)
+                {
+                    Seq v = new Seq();
+                    v.it.addAll(e.value.it);
+                    v.it.addAll(n.value.it);
+                    mapSet(c, r, e.key, v);
+                }
+            }
+        }
+        return r;
+    }
+
+    /** map:find: the values of the key in all maps within the items, also in arrays. */
+    // xp3_map_find_all
+    private static void mapFindAll(Ctx c, Seq s, Item key, List<Seq> out)
+    {
+        for (Item it : s.it)
+        {
+            if (it.t == MAP)
+            {
+                MapEntry found = mapFind(c, it.map(), key);
+                if (found != null) out.add(found.value);
+                for (MapEntry e : mapEntries(it.map())) mapFindAll(c, e.value, key, out);
+            }
+            else if (it.t == ARRAY)
+            {
+                for (Seq m : it.members()) mapFindAll(c, m, key, out);
+            }
+        }
+    }
+
+    // xp3_flatten
+    private static void flatten(Seq s, Seq out)
+    {
+        for (Item it : s.it)
+        {
+            if (it.t == ARRAY) for (Seq m : it.members()) flatten(m, out);
+            else out.it.add(it);
+        }
+    }
+
+    /** A position argument of an array function, FOAY0001 unless 1 &lt;= p &lt;= max. */
+    // xp3_arg_array_position
+    private static int argArrayPosition(Ctx c, Ast a, int i, Focus f, int max)
+    {
+        Dec d = argInteger(c, a, i, f);
+        long p = position(d);
+        if (p < 1 || p > max) throw raise("FOAY0001", "the position " + decimalToString(d) + " is out of the bounds 1 to " + max);
+        return (int)p;
+    }
+
+    private static Seq arraySeq(List<Seq> members)
+    {
+        return seq1(arrayItem(members.toArray(new Seq[0])));
+    }
+
+    // xp3_eval_array_function
+    private static Seq evalArrayFunction(Ctx c, Ast a, Focus f)
+    {
+        List<Seq> r = new ArrayList<>();
+        if (a.op == FN_ARRAY_JOIN)
+        {
+            Seq s = eval(c, a.kids.get(0), f);
+            for (Item it : s.it)
+            {
+                if (it.t != ARRAY) throw raise("XPTY0004", "array:join takes arrays, not " + typeName(it.t));
+                Collections.addAll(r, it.members());
+            }
+            return arraySeq(r);
+        }
+        if (a.op == FN_ARRAY_FLATTEN)
+        {
+            Seq out = new Seq();
+            flatten(eval(c, a.kids.get(0), f), out);
+            return out;
+        }
+        Seq[] arr = argArray(c, a, 0, f);
+        int n = arr.length;
+        switch (a.op)
+        {
+            case FN_ARRAY_SIZE:
+                return seq1(integerItem(n));
+            case FN_ARRAY_GET:
+                return arr[argArrayPosition(c, a, 1, f, n) - 1];
+            case FN_ARRAY_PUT:
+            {
+                int p = argArrayPosition(c, a, 1, f, n);
+                Seq[] m = arr.clone();
+                m[p - 1] = eval(c, a.kids.get(2), f);
+                return seq1(arrayItem(m));
+            }
+            case FN_ARRAY_APPEND:
+            case FN_ARRAY_INSERT_BEFORE:
+            {
+                boolean append = a.op == FN_ARRAY_APPEND;
+                int p = append ? n + 1 : argArrayPosition(c, a, 1, f, n + 1);
+                Seq[] m = new Seq[n + 1];
+                m[p - 1] = eval(c, a.kids.get(append ? 1 : 2), f);
+                System.arraycopy(arr, 0, m, 0, p - 1);
+                System.arraycopy(arr, p - 1, m, p, n - p + 1);
+                return seq1(arrayItem(m));
+            }
+            case FN_ARRAY_SUBARRAY:
+            {
+                long start = position(argInteger(c, a, 1, f));
+                if (start < 1 || start > n + 1L)
+                {
+                    throw raise("FOAY0001", "the start " + start + " of array:subarray is out of the bounds 1 to " + (n + 1L));
+                }
+                long len = n - start + 1;
+                if (a.kids.size() > 2)
+                {
+                    len = position(argInteger(c, a, 2, f));
+                    if (len < 0) throw raise("FOAY0002", "the length of array:subarray is negative");
+                    if (len > n - start + 1) throw raise("FOAY0001", "array:subarray ends beyond the size " + n);
+                }
+                return seq1(arrayItem(Arrays.copyOfRange(arr, (int)start - 1, (int)(start - 1 + len))));
+            }
+            case FN_ARRAY_REMOVE:
+            {
+                boolean[] drop = new boolean[n];
+                for (Item p : atomize(eval(c, a.kids.get(1), f)).it)
+                {
+                    if (p.t == UNTYPED) p = castOrRaise(c.st, p, INTEGER);
+                    if (!isInteger(p.t)) throw raise("XPTY0004", "the positions of array:remove are xs:integer, not " + typeName(p.t));
+                    long v = position(p.dec);
+                    if (v < 1 || v > n) throw raise("FOAY0001", "the position " + toString(p) + " is out of the bounds 1 to " + n);
+                    drop[(int)v - 1] = true;
+                }
+                for (int i = 0; i < n; i++) if (!drop[i]) r.add(arr[i]);
+                return arraySeq(r);
+            }
+            case FN_ARRAY_HEAD:
+            case FN_ARRAY_TAIL:
+                if (n == 0) throw raise("FOAY0001", "array:" + a.local + " of an empty array");
+                return a.op == FN_ARRAY_HEAD ? arr[0] : seq1(arrayItem(Arrays.copyOfRange(arr, 1, n)));
+            case FN_ARRAY_REVERSE:
+                for (int i = n - 1; i >= 0; i--) r.add(arr[i]);
+                return arraySeq(r);
+            case FN_ARRAY_FOR_EACH:
+            case FN_ARRAY_FILTER:
+            {
+                Item fn = argFunction(c, a, 1, f, 1);
+                for (Seq m : arr)
+                {
+                    Seq v = callFunction(c, fn, m);
+                    if (a.op == FN_ARRAY_FOR_EACH) r.add(v);
+                    else if (predicateResult(c, v)) r.add(m);
+                }
+                return arraySeq(r);
+            }
+            case FN_ARRAY_FOLD_LEFT:
+            case FN_ARRAY_FOLD_RIGHT:
+            {
+                Seq acc = eval(c, a.kids.get(1), f);
+                Item fn = argFunction(c, a, 2, f, 2);
+                for (int i = 0; i < n; i++)
+                {
+                    if (a.op == FN_ARRAY_FOLD_LEFT) acc = callFunction(c, fn, acc, arr[i]);
+                    else acc = callFunction(c, fn, arr[n - 1 - i], acc);
+                }
+                return acc;
+            }
+            case FN_ARRAY_FOR_EACH_PAIR:
+            {
+                Seq[] other = argArray(c, a, 1, f);
+                Item fn = argFunction(c, a, 2, f, 2);
+                for (int i = 0; i < n && i < other.length; i++) r.add(callFunction(c, fn, arr[i], other[i]));
+                return arraySeq(r);
+            }
+            default: // FN_ARRAY_SORT
+                for (int i : sortOrder(c, a, f, arr)) r.add(arr[i]);
+                return arraySeq(r);
+        }
+    }
+
+    // xp3_eval_map_function
+    private static Seq evalMapFunction(Ctx c, Ast a, Focus f)
+    {
+        if (a.op == FN_MAP_MERGE)
+        {
+            Seq maps = eval(c, a.kids.get(0), f);
+            int dup = mergeDuplicates(c, a, f);
+            for (Item it : maps.it) if (it.t != MAP) throw raise("XPTY0004", "map:merge takes maps, not " + typeName(it.t));
+            return seq1(mapItem(mergeMaps(c, maps, dup)));
+        }
+        if (a.op == FN_MAP_ENTRY)
+        {
+            XMap r = new XMap();
+            Item key = singleKey(eval(c, a.kids.get(0), f), "key");
+            mapSet(c, r, key, eval(c, a.kids.get(1), f));
+            return seq1(mapItem(r));
+        }
+        if (a.op == FN_MAP_FIND)
+        {
+            Seq input = eval(c, a.kids.get(0), f);
+            Item key = singleKey(eval(c, a.kids.get(1), f), "key");
+            List<Seq> r = new ArrayList<>();
+            mapFindAll(c, input, key, r);
+            return arraySeq(r);
+        }
+        XMap m = argMap(c, a, 0, f);
+        switch (a.op)
+        {
+            case FN_MAP_SIZE:
+                return seq1(integerItem(m.n));
+            case FN_MAP_KEYS:
+            {
+                Seq r = new Seq();
+                for (MapEntry e : mapEntries(m)) r.it.add(e.key);
+                return r;
+            }
+            case FN_MAP_CONTAINS:
+            case FN_MAP_GET:
+            {
+                MapEntry e = mapFind(c, m, singleKey(eval(c, a.kids.get(1), f), "key"));
+                if (a.op == FN_MAP_CONTAINS) return seq1(booleanItem(e != null));
+                return e != null ? e.value : new Seq();
+            }
+            case FN_MAP_PUT:
+            {
+                Item key = singleKey(eval(c, a.kids.get(1), f), "key");
+                Seq value = eval(c, a.kids.get(2), f);
+                XMap r = mapShare(m);
+                mapSet(c, r, key, value);
+                return seq1(mapItem(r));
+            }
+            case FN_MAP_REMOVE:
+            {
+                Seq keys = atomize(eval(c, a.kids.get(1), f));
+                XMap r = mapShare(m);
+                for (Item k : keys.it) mapDrop(c, r, k);
+                return seq1(mapItem(r));
+            }
+            default: // FN_MAP_FOR_EACH
+            {
+                Item fn = argFunction(c, a, 1, f, 2);
+                Seq r = new Seq();
+                for (MapEntry e : mapEntries(m)) r.it.addAll(callFunction(c, fn, seq1(e.key), e.value).it);
+                return r;
+            }
+        }
+    }
+
+    // xp3_eval_hof_function
+    private static Seq evalHofFunction(Ctx c, Ast a, Focus f)
+    {
+        if (a.op >= FN_ARRAY_SIZE) return evalArrayFunction(c, a, f);
+        if (a.op >= FN_MAP_MERGE) return evalMapFunction(c, a, f);
+        switch (a.op)
+        {
+            case FN_FOR_EACH:
+            case FN_FILTER:
+            {
+                Seq s = eval(c, a.kids.get(0), f);
+                Item fn = argFunction(c, a, 1, f, 1);
+                Seq r = new Seq();
+                for (Item it : s.it)
+                {
+                    Seq v = callFunction(c, fn, seq1(it));
+                    if (a.op == FN_FOR_EACH) r.it.addAll(v.it);
+                    else if (predicateResult(c, v)) r.it.add(it);
+                }
+                return r;
+            }
+            case FN_FOLD_LEFT:
+            case FN_FOLD_RIGHT:
+            {
+                Seq s = eval(c, a.kids.get(0), f);
+                Seq acc = eval(c, a.kids.get(1), f);
+                Item fn = argFunction(c, a, 2, f, 2);
+                for (int i = 0; i < s.n(); i++)
+                {
+                    if (a.op == FN_FOLD_LEFT) acc = callFunction(c, fn, acc, seq1(s.get(i)));
+                    else acc = callFunction(c, fn, seq1(s.get(s.n() - 1 - i)), acc);
+                }
+                return acc;
+            }
+            case FN_FOR_EACH_PAIR:
+            {
+                Seq x = eval(c, a.kids.get(0), f);
+                Seq y = eval(c, a.kids.get(1), f);
+                Item fn = argFunction(c, a, 2, f, 2);
+                Seq r = new Seq();
+                for (int i = 0; i < x.n() && i < y.n(); i++) r.it.addAll(callFunction(c, fn, seq1(x.get(i)), seq1(y.get(i))).it);
+                return r;
+            }
+            case FN_SORT:
+            {
+                Seq s = eval(c, a.kids.get(0), f);
+                Seq[] values = new Seq[s.n()];
+                for (int i = 0; i < values.length; i++) values[i] = seq1(s.get(i));
+                Seq r = new Seq();
+                for (int i : sortOrder(c, a, f, values)) r.it.add(s.get(i));
+                return r;
+            }
+            case FN_APPLY:
+            {
+                Item fn = argFunction(c, a, 0, f, -1);
+                Seq[] args = argArray(c, a, 1, f);
+                if (functionArity(fn) != args.length)
+                {
+                    throw raise("FOAP0001", "fn:apply of a function of " + functionArity(fn) + " arguments with an array of " + args.length + " members");
+                }
+                return callFunction(c, fn, args);
+            }
+            case FN_FUNCTION_LOOKUP:
+            {
+                Seq q = atomize(eval(c, a.kids.get(0), f));
+                if (q.n() != 1 || q.get(0).t != QNAME) throw raise("XPTY0004", "argument 1 of fn:function-lookup is one xs:QName");
+                long arity = position(argInteger(c, a, 1, f));
+                if (arity < 0 || arity > MAX_ARITY) return new Seq();
+                Ast ref = functionRef(c, q.get(0).q.uri, q.get(0).q.local, (int)arity, true);
+                if (ref == null) return new Seq();
+                if (ref.kind == XA_NOT_IMPLEMENTED) throw notImplemented(ref.str);
+                return seq1(builtinItem(c, ref, f));
+            }
+            default: // FN_FUNCTION_NAME, FN_FUNCTION_ARITY
+            {
+                Item fn = argFunction(c, a, 0, f, -1);
+                if (a.op == FN_FUNCTION_ARITY) return seq1(integerItem(functionArity(fn)));
+                if (fn.t != FUNCTION || fn.fn().local == null) return new Seq();
+                return seq1(qnameItem(QNAME, new QName(fn.fn().uri, fn.fn().prefix, fn.fn().local)));
+            }
+        }
+    }
+
+    // The path of a node (fn:path) //////////////////////////////////////////////////////////
+
+    // xp3_node_uri
+    static String nodeUri(XmlNode n)
+    {
+        String uri = XmlDomApi.nodeNsUri(n);
+        return uri != null && !uri.isEmpty() ? uri : null;
+    }
+
+    /** The position of n among the preceding siblings that match the same step of fn:path. */
+    // xp3_path_index
+    private static int pathIndex(XmlNode n)
+    {
+        int k = XmlDomApi.nodeKind(n);
+        boolean text = k == XmlDomApi.TEXT || k == XmlDomApi.CDATA;
+        int i = 1;
+        for (XmlNode s = prevSibling(n); s != null; s = prevSibling(s))
+        {
+            int sk = XmlDomApi.nodeKind(s);
+            if (text ? sk != XmlDomApi.TEXT && sk != XmlDomApi.CDATA : sk != k) continue;
+            if (text || k == XmlDomApi.COMMENT) i++;
+            else if (XmlDomApi.nodeName(s).equals(XmlDomApi.nodeName(n)) && (k == XmlDomApi.PI || sameUri(nodeUri(s), nodeUri(n)))) i++;
+        }
+        return i;
+    }
+
+    // xp3_node_path
+    static String nodePath(XmlNode n)
+    {
+        // The steps from n up to the root.
+        String steps = "";
+        XmlNode p = n;
+        for (; parent(p) != null; p = parent(p))
+        {
+            String uri = nodeUri(p), name = XmlDomApi.nodeName(p), step = "";
+            switch (XmlDomApi.nodeKind(p))
+            {
+                case XmlDomApi.ELEMENT: step = "Q{" + (uri != null ? uri : "") + "}" + name + "[" + pathIndex(p) + "]"; break;
+                case XmlDomApi.ATTRIBUTE: step = "@" + (uri != null ? "Q{" + uri + "}" : "") + name; break;
+                case XmlDomApi.TEXT:
+                case XmlDomApi.CDATA: step = "text()[" + pathIndex(p) + "]"; break;
+                case XmlDomApi.COMMENT: step = "comment()[" + pathIndex(p) + "]"; break;
+                case XmlDomApi.PI: step = "processing-instruction(" + name + ")[" + pathIndex(p) + "]"; break;
+                case XmlDomApi.NAMESPACE:
+                    step = name != null && !name.isEmpty() ? "namespace::" + name : "namespace::*[Q{" + FN_NS + "}local-name()=\"\"]";
+                    break;
+                default: break;
+            }
+            steps = "/" + step + steps;
+        }
+        if (XmlDomApi.nodeKind(p) != XmlDomApi.DOCUMENT) return "Q{" + FN_NS + "}root()" + steps;
+        return steps.isEmpty() ? "/" : steps;
+    }
+
+    // The canonical text of a function item, to compare results in the tests: an atomic
+    // value is xs:type "value", a node node PATH, a map map{KEY:(V, ...), ...} with the
+    // entries ordered by the text of the key, an array [(M, ...), ...], and a function
+    // function Q{uri}local#arity, or function anonymous#arity.
+
+    // xp3_canonical_seq
+    private static String canonicalSeq(Seq s)
+    {
+        StringBuilder b = new StringBuilder("(");
+        for (int i = 0; i < s.n(); i++) b.append(i > 0 ? ", " : "").append(canonical(s.get(i)));
+        return b.append(')').toString();
+    }
+
+    // xp3_canonical
+    static String canonical(Item it)
+    {
+        if (it.t == NODE) return "node " + nodePath(it.n);
+        if (it.t == MAP)
+        {
+            List<String> entries = new ArrayList<>();
+            for (MapEntry e : mapEntries(it.map())) entries.add(canonical(e.key) + ":" + canonicalSeq(e.value));
+            entries.sort(XPath31::compareCodePoints);
+            return "map{" + String.join(", ", entries) + "}";
+        }
+        if (it.t == ARRAY)
+        {
+            List<String> members = new ArrayList<>();
+            for (Seq m : it.members()) members.add(canonicalSeq(m));
+            return "[" + String.join(", ", members) + "]";
+        }
+        if (it.t == FUNCTION)
+        {
+            Fn fn = it.fn();
+            String name = fn.local != null ? "Q{" + (fn.uri != null ? fn.uri : "") + "}" + fn.local : "anonymous";
+            return "function " + name + "#" + fn.arity;
+        }
+        return typeName(it.t) + " \"" + toString(it).replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
+    }
+
+    /** The text of an item of the result, a function item as its canonical text. */
+    // xp3_make_result
+    static String resultString(Item it)
+    {
+        return isFunctionItem(it.t) ? canonical(it) : toString(it);
     }
 
     // Function calls ///////////////////////////////////////////////////////////////////////
@@ -4002,6 +5672,7 @@ public final class XPath31
     // xp3_eval_call
     private static Seq evalCall(Ctx c, Ast a, Focus f)
     {
+        if (a.op >= FN_FOR_EACH && a.op < FN_MATCHES) return evalHofFunction(c, a, f);
         switch (a.op)
         {
             case FN_COUNT:
@@ -4137,7 +5808,7 @@ public final class XPath31
             case XA_DOUBLE: return seq1(doubleItem(DOUBLE, a.d));
             case XA_STRING: return seq1(stringItem(STRING, a.str));
             case XA_CONTEXT: return seq1(contextItem(f));
-            case XA_FUNCTION_REF: throw notImplemented("a named function reference");
+            case XA_FUNCTION_REF: return seq1(builtinItem(c, a, f));
             case XA_OR: return seq1(booleanItem(ebv(eval(c, a.kids.get(0), f)) || ebv(eval(c, a.kids.get(1), f))));
             case XA_AND: return seq1(booleanItem(ebv(eval(c, a.kids.get(0), f)) && ebv(eval(c, a.kids.get(1), f))));
             case XA_GENERAL_COMP: return evalGeneralComp(c, a, f);
@@ -4190,12 +5861,13 @@ public final class XPath31
                 }
                 return seq1(booleanItem(!some));
             }
-            case XA_INLINE: throw notImplemented("an inline function");
-            case XA_DYNAMIC_CALL: throw notImplemented("a dynamic function call");
-            case XA_LOOKUP: throw notImplemented("a lookup");
-            case XA_MAP_CONSTRUCTOR: throw notImplemented("a map constructor");
+            case XA_VALUE: return a.value;
+            case XA_INLINE: return evalInline(c, a, f);
+            case XA_DYNAMIC_CALL: return evalDynamicCall(c, a, f);
+            case XA_LOOKUP: return evalLookup(c, a, f);
+            case XA_MAP_CONSTRUCTOR: return evalMapConstructor(c, a, f);
             case XA_SQUARE_ARRAY:
-            case XA_CURLY_ARRAY: throw notImplemented("an array constructor");
+            case XA_CURLY_ARRAY: return evalArrayConstructor(c, a, f);
             case XA_NOT_IMPLEMENTED: throw notImplemented(a.str);
             default: return new Seq();
         }

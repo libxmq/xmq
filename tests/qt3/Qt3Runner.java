@@ -277,7 +277,7 @@ public final class Qt3Runner
     private static boolean itemsEqual(Item a, Item b, boolean nanEqual)
     {
         if (a.n != null || b.n != null) return a.n == b.n;
-        String sa = XPath31.toString(a), sb = XPath31.toString(b);
+        String sa = XPath31.resultString(a), sb = XPath31.resultString(b);
         if (isNumericType(a) && isNumericType(b))
         {
             if (isDecimalType(a) && isDecimalType(b)) return sa.equals(sb);
@@ -297,7 +297,7 @@ public final class Qt3Runner
         {
             if (i > 0) s.append(sep);
             Item it = r.get(i);
-            s.append(it.n != null ? text(it.n) : XPath31.toString(it));
+            s.append(it.n != null ? text(it.n) : XPath31.resultString(it));
         }
         return s.toString();
     }
@@ -393,7 +393,7 @@ public final class Qt3Runner
             else
             {
                 if (i > 0 && r.get(i - 1).n == null) got.append(' ');
-                escaped(got, XPath31.toString(it));
+                escaped(got, XPath31.resultString(it));
             }
         }
         // The expected value is a sequence of nodes, parsed inside a wrapper element.
@@ -615,7 +615,7 @@ public final class Qt3Runner
                 canonicalNode(c, it.n);
                 b.append(oneLine(c.toString()));
             }
-            else b.append(oneLine(XPath31.toString(it)));
+            else b.append(oneLine(XPath31.resultString(it)));
             b.append(')');
         }
         return b.toString();

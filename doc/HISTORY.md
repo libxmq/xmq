@@ -847,3 +847,8 @@ runs the QT3 suite with `xmqj` and compares each case with `xmq`, the 21434 tree
 
 The evaluator of select3 in Java has axes, predicates, arithmetic, comparisons, sets, ranges, `if`, `for`, `let`, `some`,
 `every`, casts and `instance of`. 8058 of the 18648 QT3 cases give the same as `xmq`, the others need functions not ported yet.
+
+## 2026-12-30 Functions as values, maps and arrays of XPath 3.1 in xmqj
+
+The evaluator of select3 in Java has function items, dynamic and partial calls, lookup, maps, arrays and the higher order
+functions. 8909 of the 18648 QT3 cases give the same as `xmq`. `map:entry` in C now always evaluates the key before the value.
