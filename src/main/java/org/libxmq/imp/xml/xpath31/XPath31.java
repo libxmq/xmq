@@ -947,6 +947,10 @@ public final class XPath31
         int implicitTz;
         final DateTime now = new DateTime();
         int numTrees;   // See numberTree.
+        // The compiled regular expressions, by the flags, a newline and the pattern.
+        final Map<String, XPath31Regex> regexes = new HashMap<>();
+        // The document that holds the nodes made by the evaluation (fn:analyze-string).
+        XmlDocument constructed;
     }
 
     // xp3_predeclared
@@ -3628,8 +3632,7 @@ public final class XPath31
         // Strings compare by codepoints, or by the collation.
         if (isStringlike(x.t) && isStringlike(y.t))
         {
-            if (c.collation != null) throw notImplemented("the comparison with a collation");
-            return compareCodePoints(x.s, y.s);
+            return c.collation != null ? c.collation.compare(x.s, y.s) : compareCodePoints(x.s, y.s);
         }
         if (isNumeric(x.t) && isNumeric(y.t))
         {
@@ -5692,8 +5695,8 @@ public final class XPath31
             for (Item k : s.it)
             {
                 long one;
-                if (isStringlike(k.t) && c.collation != null) throw notImplemented("the comparison with a collation");
-                if (isNumeric(k.t))
+                if (isStringlike(k.t) && c.collation != null) one = Arrays.hashCode(c.collation.key(k.s));
+                else if (isNumeric(k.t))
                 {
                     double d = numericValue(k);
                     one = keyHash(doubleItem(DOUBLE, hasFloat ? (float)d : d));
@@ -6012,14 +6015,50 @@ public final class XPath31
         return ch >= 0x20 && ch < 0x7F;
     }
 
+    /** The normalization forms, by their numbers in XPath31Normalize. */
+    // xp3_normalization_form
+    private static final List<String> NORMALIZATION_FORMS = Arrays.asList("NFC", "NFD", "NFKC", "NFKD");
+
+    /** fn:normalize-unicode: the form is trimmed and upper cased, "" leaves the text as it is.
+        FULLY-NORMALIZED is NFC of the text, with a space before a composing character at its start. */
+    // xp3_normalize_unicode
+    private static String normalizeUnicode(String s, String formName)
+    {
+        String t = trim(formName);
+        StringBuilder b = new StringBuilder(t);
+        for (int i = 0; i < b.length(); i++) if (b.charAt(i) >= 'a' && b.charAt(i) <= 'z') b.setCharAt(i, (char)(b.charAt(i) - 32));
+        String upper = b.toString();
+        if (upper.isEmpty()) return s;
+        if (upper.equals("FULLY-NORMALIZED"))
+        {
+            if (!s.isEmpty() && XPath31Normalize.isComposing(s.codePointAt(0))) s = " " + s;
+            return XPath31Normalize.normalize(s, XPath31Normalize.NFC);
+        }
+        int form = NORMALIZATION_FORMS.indexOf(upper);
+        if (form < 0)
+        {
+            throw raise("FOCH0003", "the normalization form " + t + " is not supported, only NFC, NFD, NFKC, NFKD and FULLY-NORMALIZED");
+        }
+        return XPath31Normalize.normalize(s, form);
+    }
+
+    // xp3_change_case
+    private static String changeCase(String s, boolean upper)
+    {
+        StringBuilder b = new StringBuilder(s.length());
+        s.codePoints().forEach(cp -> XPath31Case.append(b, cp, upper));
+        return b.toString();
+    }
+
     /** Whether the whitespace separated tokens of s contain token. */
     // xp3_has_token
     private static boolean hasToken(XPath31Collation coll, String s, String token)
     {
         if (token.isEmpty()) return false;
         List<String> tokens = tokens(s);
-        if (coll != null && !tokens.isEmpty()) throw notImplemented("the comparison with a collation");
-        return tokens.contains(token);
+        if (coll == null) return tokens.contains(token);
+        for (String t : tokens) if (coll.compare(t, token) == 0) return true;
+        return false;
     }
 
     /** fn:substring, the characters at the positions p with
@@ -6077,8 +6116,7 @@ public final class XPath31
                 XPath31Collation coll = a.op == FN_COMPARE ? argCollation(c, a, 2, f) : null;
                 if (x == null || y == null) return new Seq();
                 if (a.op == FN_CODEPOINT_EQUAL) return seq1(booleanItem(x.equals(y)));
-                if (coll != null) throw notImplemented("the comparison with a collation");
-                return seq1(integerItem(Integer.signum(compareCodePoints(x, y))));
+                return seq1(integerItem(coll != null ? coll.compare(x, y) : Integer.signum(compareCodePoints(x, y))));
             }
             case FN_CONCAT:
             {
@@ -6107,6 +6145,14 @@ public final class XPath31
             }
             case FN_NORMALIZE_SPACE:
                 return stringResult(normalizeSpace(n > 0 ? argString(c, a, 0, f) : toString(contextItem(f))));
+            case FN_NORMALIZE_UNICODE:
+            {
+                String s = argString(c, a, 0, f);
+                return stringResult(normalizeUnicode(s, n > 1 ? argStringOne(c, a, 1, f) : "NFC"));
+            }
+            case FN_UPPER_CASE:
+            case FN_LOWER_CASE:
+                return stringResult(changeCase(argString(c, a, 0, f), a.op == FN_UPPER_CASE));
             case FN_TRANSLATE:
             {
                 String s = argString(c, a, 0, f);
@@ -6122,7 +6168,16 @@ public final class XPath31
             {
                 String s = argString(c, a, 0, f);
                 String t = argString(c, a, 1, f);
-                if (argCollation(c, a, 2, f) != null) throw notImplemented("the comparison with a collation");
+                XPath31Collation coll = argCollation(c, a, 2, f);
+                if (coll != null)
+                {
+                    int match = a.op == FN_STARTS_WITH ? XPath31Collation.STARTS_WITH :
+                        a.op == FN_ENDS_WITH ? XPath31Collation.ENDS_WITH : XPath31Collation.CONTAINS;
+                    int[] m = coll.find(s, t, match);
+                    if (a.op == FN_SUBSTRING_BEFORE) return stringResult(m == null ? "" : s.substring(0, m[0]));
+                    if (a.op == FN_SUBSTRING_AFTER) return stringResult(m == null ? "" : s.substring(m[1]));
+                    return seq1(booleanItem(m != null));
+                }
                 int at = s.indexOf(t);
                 switch (a.op)
                 {
@@ -6155,13 +6210,11 @@ public final class XPath31
                 // With the codepoint collation the UTF-8 bytes are a key: their order is the
                 // order of the codepoints.
                 String s = argStringOne(c, a, 0, f);
-                if (argCollation(c, a, 1, f) != null) throw notImplemented("the comparison with a collation");
-                return seq1(binaryItem(BASE64_BINARY, utf8(s)));
+                XPath31Collation coll = argCollation(c, a, 1, f);
+                return seq1(binaryItem(BASE64_BINARY, coll != null ? coll.key(s) : utf8(s)));
             }
-            case FN_DEFAULT_COLLATION:
+            default: // FN_DEFAULT_COLLATION
                 return stringResult(c.st.defaultCollationUri != null ? c.st.defaultCollationUri : FN_NS + "/collation/codepoint");
-            default: // FN_NORMALIZE_UNICODE, FN_UPPER_CASE, FN_LOWER_CASE
-                throw notImplementedFunction(a);
         }
     }
 
@@ -7070,6 +7123,239 @@ public final class XPath31
         return isFunctionItem(it.t) ? canonical(it) : toString(it);
     }
 
+    // Regular expressions //////////////////////////////////////////////////////////////////
+
+    /** The compiled expression of the pattern and flags, compiled once per context. Raises
+        FORX0001 for invalid flags and FORX0002 for an invalid expression. */
+    // xp3_regex
+    private static XPath31Regex regex(Ctx c, String pattern, String flags)
+    {
+        String key = flags + "\n" + pattern;
+        XPath31Regex re = c.regexes.get(key);
+        if (re != null) return re;
+        try
+        {
+            re = new XPath31Regex(pattern, flags, 0);
+        }
+        catch (XPath31Regex.RegexError e)
+        {
+            if (e.status == XPath31Regex.BAD_FLAGS) throw raise("FORX0001", e.getMessage());
+            if (e.status == XPath31Regex.LIMIT) throw raise("XPDY0130", e.getMessage());
+            throw raise("FORX0002", "invalid regular expression \"" + pattern + "\": " + e.getMessage());
+        }
+        c.regexes.put(key, re);
+        return re;
+    }
+
+    /** The groups of the next match at or after start, null when there is none. */
+    // xp3_regex_next
+    private static int[] regexNext(XPath31Regex re, String s, int start)
+    {
+        try
+        {
+            return re.search(s, start);
+        }
+        catch (XPath31Regex.RegexError e)
+        {
+            if (e.status == XPath31Regex.MEMORY) throw raise("XPDY0130", "out of memory");
+            throw raise("XPDY0130", "the regular expression needs more than " + XPath31Regex.MAX_STEPS + " steps of backtracking");
+        }
+    }
+
+    /** FORX0003 when the expression matches the empty string, for replace, tokenize and
+        analyze-string. */
+    // xp3_regex_not_empty
+    private static void regexNotEmpty(Ast a, XPath31Regex re, String pattern)
+    {
+        boolean empty;
+        try
+        {
+            empty = re.matchesEmpty();
+        }
+        catch (XPath31Regex.RegexError e)
+        {
+            throw raise("XPDY0130", "the regular expression needs too many steps of backtracking");
+        }
+        if (empty) throw raise("FORX0003", "the regular expression \"" + pattern + "\" of fn:" + a.local + " matches the empty string");
+    }
+
+    /** Append the replacement of fn:replace for the match in groups: $N is group N, \$ and \\
+        are $ and \. FORX0004 for any other $ or \. With literal (the flag q) as is. */
+    // xp3_append_replacement
+    private static void appendReplacement(StringBuilder b, String repl, boolean literal, String s, int[] groups, int numGroups)
+    {
+        if (literal)
+        {
+            b.append(repl);
+            return;
+        }
+        int len = repl.length();
+        for (int p = 0; p < len; p++)
+        {
+            char ch = repl.charAt(p);
+            char next = p + 1 < len ? repl.charAt(p + 1) : 0;
+            if (ch == '\\')
+            {
+                if (next != '\\' && next != '$') throw raise("FORX0004", "in the replacement string \\ must be followed by \\ or $");
+                b.append(next);
+                p++;
+            }
+            else if (ch == '$')
+            {
+                if (!isDigit(next)) throw raise("FORX0004", "in the replacement string $ must be followed by a digit");
+                // The digits after $ form N, while N is above both the groups and 9 the last
+                // digit is taken as a character.
+                int d = p + 1;
+                int used = 0;
+                while (d + used < len && isDigit(repl.charAt(d + used))) used++;
+                for (;;)
+                {
+                    long n = 0;
+                    boolean big = false;
+                    for (int i = 0; i < used && !big; i++)
+                    {
+                        n = n * 10 + (repl.charAt(d + i) - '0');
+                        big = n > 1000000;
+                    }
+                    if (big || (n > numGroups && n > 9 && used > 1))
+                    {
+                        used--;
+                        continue;
+                    }
+                    if (n <= numGroups && groups[2 * (int)n] >= 0) b.append(s, groups[2 * (int)n], groups[2 * (int)n + 1]);
+                    break;
+                }
+                p += used;
+            }
+            else b.append(ch);
+        }
+    }
+
+    // xp3_append_text
+    private static void appendText(XmlDocument dom, XmlNode parent, String s, int from, int to)
+    {
+        if (to > from) XmlDomApi.nodeAppendChild(parent, XmlDomApi.nodeNewText(dom, s.substring(from, to)));
+    }
+
+    /** The content of a fn:match or fn:group from..to, with the groups inside the group
+        parent as fn:group elements. A group outside the range (the last iteration of an
+        enclosing repetition did not include it) is left out. */
+    // xp3_append_groups
+    private static void appendGroups(Ctx c, XPath31Regex re, XmlNs ns, XmlNode parent, String s, int[] groups, int from, int to, int parentGroup)
+    {
+        XmlDocument dom = c.constructed;
+        int at = from;
+        for (int g = parentGroup + 1; g <= re.numGroups(); g++)
+        {
+            if (re.groupParent(g) != parentGroup) continue;
+            int gs = groups[2 * g], ge = groups[2 * g + 1];
+            if (gs < 0 || gs < at || ge > to) continue;
+            appendText(dom, parent, s, at, gs);
+            XmlNode e = XmlDomApi.nodeNewElement(dom, "group", ns);
+            XmlDomApi.nodeAppendChild(parent, e);
+            XmlDomApi.nodeAppendAttr(e, "nr", null, Integer.toString(g));
+            appendGroups(c, re, ns, e, s, groups, gs, ge, g);
+            at = ge;
+        }
+        appendText(dom, parent, s, at, to);
+    }
+
+    // xp3_eval_regex_function
+    private static Seq evalRegexFunction(Ctx c, Ast a, Focus f)
+    {
+        if (a.op == FN_TOKENIZE && a.kids.size() == 1)
+        {
+            // tokenize($input) is tokenize(normalize-space($input), ' ').
+            Seq r = new Seq();
+            for (String t : tokens(argString(c, a, 0, f))) r.it.add(stringItem(STRING, t));
+            return r;
+        }
+        String input = argString(c, a, 0, f);
+        String pattern = argStringOne(c, a, 1, f);
+        int flagsArg = a.op == FN_REPLACE ? 3 : 2;
+        String flags = a.kids.size() > flagsArg ? argStringOne(c, a, flagsArg, f) : "";
+        String replacement = a.op == FN_REPLACE ? argStringOne(c, a, 2, f) : null;
+        XPath31Regex re = regex(c, pattern, flags);
+        int len = input.length();
+        if (a.op == FN_MATCHES) return seq1(booleanItem(regexNext(re, input, 0) != null));
+        regexNotEmpty(a, re, pattern);
+        int at = 0, from = 0;
+        int[] groups;
+        switch (a.op)
+        {
+            case FN_REPLACE:
+            {
+                boolean literal = flags.indexOf('q') >= 0;
+                StringBuilder b = new StringBuilder();
+                while (at <= len && (groups = regexNext(re, input, at)) != null)
+                {
+                    b.append(input, at, groups[0]);
+                    appendReplacement(b, replacement, literal, input, groups, re.numGroups());
+                    at = groups[1];
+                    if (groups[1] == groups[0])
+                    {
+                        // An empty match in context, eg $ with the flag m, the next character is kept.
+                        if (at >= len) break;
+                        int ch = input.codePointAt(at);
+                        b.appendCodePoint(ch);
+                        at += Character.charCount(ch);
+                    }
+                }
+                return stringResult(b.append(input, Math.min(at, len), len).toString());
+            }
+            case FN_TOKENIZE:
+            {
+                Seq r = new Seq();
+                if (len == 0) return r;
+                while (at <= len && (groups = regexNext(re, input, at)) != null)
+                {
+                    if (groups[1] == groups[0])
+                    {
+                        if (groups[1] >= len) break;
+                        at = groups[1] + Character.charCount(input.codePointAt(groups[1]));
+                        continue;
+                    }
+                    r.it.add(stringItem(STRING, input.substring(from, groups[0])));
+                    at = from = groups[1];
+                }
+                r.it.add(stringItem(STRING, input.substring(from)));
+                return r;
+            }
+            default: // FN_ANALYZE_STRING
+            {
+                if (c.constructed == null) c.constructed = XmlDomApi.domNew();
+                XmlDocument dom = c.constructed;
+                XmlNode root = XmlDomApi.nodeNewElement(dom, "analyze-string-result", null);
+                numberTree(c, root);
+                XmlNs ns = XmlDomApi.nsDeclare(root, null, FN_NS);
+                XmlDomApi.nodeSetNs(root, ns);
+                while (at <= len && (groups = regexNext(re, input, at)) != null)
+                {
+                    if (groups[1] == groups[0])
+                    {
+                        if (groups[1] >= len) break;
+                        at = groups[1] + Character.charCount(input.codePointAt(groups[1]));
+                        continue;
+                    }
+                    if (groups[0] > from) appendNonMatch(dom, root, ns, input, from, groups[0]);
+                    XmlNode m = XmlDomApi.nodeNewElement(dom, "match", ns);
+                    XmlDomApi.nodeAppendChild(root, m);
+                    appendGroups(c, re, ns, m, input, groups, groups[0], groups[1], 0);
+                    at = from = groups[1];
+                }
+                if (from < len) appendNonMatch(dom, root, ns, input, from, len);
+                return seq1(nodeItem(root));
+            }
+        }
+    }
+
+    private static void appendNonMatch(XmlDocument dom, XmlNode root, XmlNs ns, String s, int from, int to)
+    {
+        XmlNode nm = XmlDomApi.nodeNewElement(dom, "non-match", ns);
+        XmlDomApi.nodeAppendChild(root, nm);
+        appendText(dom, nm, s, from, to);
+    }
+
     // Function calls ///////////////////////////////////////////////////////////////////////
 
     /** The argument of a function that takes the context item when the argument is absent. */
@@ -7083,7 +7369,8 @@ public final class XPath31
     // xp3_eval_call
     private static Seq evalCall(Ctx c, Ast a, Focus f)
     {
-        if (a.op >= FN_MATCHES) throw notImplementedFunction(a);
+        if (a.op > FN_ANALYZE_STRING) throw notImplementedFunction(a);
+        if (a.op >= FN_MATCHES) return evalRegexFunction(c, a, f);
         if (a.op >= FN_FOR_EACH) return evalHofFunction(c, a, f);
         if (a.op >= FN_DATETIME) return evalDateFunction(c, a, f);
         if (a.op >= FN_QNAME) return evalNodeFunction(c, a, f);
