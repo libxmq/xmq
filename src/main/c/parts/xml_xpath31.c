@@ -3073,7 +3073,9 @@ static Xp3Ast *xp3_build(Xp3Ctx *c, XMQNode *n)
         else if (!strcmp(o, "is")) code = XP3_OP_IS;
         else if (!strcmp(o, "<<")) code = XP3_OP_PRECEDES;
         else if (!strcmp(o, ">>")) code = XP3_OP_FOLLOWS;
-        a = xp3_binary(c, kind, code, xp3_build(c, l), xp3_build(c, r));
+        // The left operand first, its static error is the one that is reported.
+        Xp3Ast *left = xp3_build(c, l);
+        a = xp3_binary(c, kind, code, left, xp3_build(c, r));
     }
     else if (!strcmp(name, "UnaryExpr"))
     {
