@@ -201,9 +201,10 @@ Test:
   test_examples       Build, run and compare the C and Java examples.
   test_library        The library tests with xmq and markup-blitz (and kaffepot, see below).
   test_generate_parser  Generated C and Java parsers vs the ixml engine (>2 min).
-  test_ixml_standard  The ixml community test suite. PROCESSOR=coffeepot|markup-blitz, FILTER=.
-  test_ixml_standard_coffeepot, test_ixml_standard_markup_blitz
-                      The same suite run with coffeepot or markup-blitz.
+  test_ixml_standard  The ixml community test suite. PROCESSOR=xmq|xmqj|coffeepot|markup-blitz, FILTER=.
+  test_ixml_standard_xmq, test_ixml_standard_xmqj, test_ixml_standard_coffeepot,
+  test_ixml_standard_markup_blitz
+                      The same suite run with that processor.
   test_markup_blitz, test_kaffepot
                       The ixml tests with markup-blitz or kaffepot as the ixml engine. kaffepot
                       is slow, it is only run with TEST_KAFFEPOT=true.
@@ -542,11 +543,20 @@ release_library:
 
 # Run the ixml community group test suite (cloned into 3rdparty/ixml if it is missing),
 # the catalogs are followed and the results verified with xmq, see tests/test_ixml_standard.sh.
-# Run it with another ixml processor: make test_ixml_standard PROCESSOR=coffeepot (or markup-blitz)
+# Run it with another ixml processor: make test_ixml_standard PROCESSOR=xmqj (or coffeepot, markup-blitz)
 # Only some tests: make test_ixml_standard FILTER=ambiguous
 #i:test/grammars The ixml community test suite.
 test_ixml_standard: release
 	@for x in $(TESTDIRS); do XMQ=$${x}release/xmq FILTER="$(FILTER)" ./tests/test_ixml_standard.sh $(or $(PROCESSOR),xmq) $${x}release/test_output/ixml_standard/$(or $(PROCESSOR),xmq) || exit 1 ; done
+
+#i:test/grammars The ixml community test suite run with xmq.
+test_ixml_standard_xmq:
+	@$(MAKE) --no-print-directory test_ixml_standard PROCESSOR=xmq
+
+# With a java daemon of its own, DAEMON=no without.
+#i:test/grammars The ixml community test suite run with xmqj.
+test_ixml_standard_xmqj: build/xmqj
+	@./tests/with_java_daemon.sh $(MAKE) --no-print-directory test_ixml_standard PROCESSOR=xmqj
 
 # The same test suite run with coffeepot or markup-blitz (found in PATH or ~/bin), xmq
 # still makes the plan and verifies the results. Each starts a JVM per test, so these
@@ -736,6 +746,8 @@ testdiff:
 testcj: build/xmqj release
 	@echo "Comparing the C and Java command lines"
 	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_cj.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj || exit 1 ; done
+	@echo "Comparing the ixml engines of the C and Java command lines"
+	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_ixml_glr.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj_ixml || exit 1 ; done
 
 # Build xmq with parts excluded and run tests/test.sh on it, the tests that need an
 # excluded part are skipped (xmq --features). WITHOUT is one or more of
@@ -746,8 +758,6 @@ test_without:
 	@if [ -z "$(WITHOUT)" ]; then echo 'Usage: make test_without WITHOUT="IXML JSON"'; exit 1; fi
 	@JOBS="$(JOBS)" ./tests/build_without.sh $(WITHOUT_DIR) $(WITHOUT)
 	@./tests/test.sh $(WITHOUT_DIR)/release $(WITHOUT_DIR)/release/test_output
-	@echo "Comparing the ixml engines of the C and Java command lines"
-	@for x in $(TESTDIRS); do JOBS="$(JOBS)" ./tests/test_ixml_glr.sh $${x}release/xmq build/xmqj $${x}release/test_output/cj_ixml || exit 1 ; done
 
 # Build the dist style xmq.c with each of the XMQ_NO_... defines (xmq.h) that exclude a
 # part, as C and C++, and check that the excluded api returns errors. JOBS=n parallel builds.
@@ -882,7 +892,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: run_testj test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: run_testj test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_xmq test_ixml_standard_xmqj test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

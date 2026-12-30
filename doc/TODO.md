@@ -723,16 +723,28 @@ When the first element has the name of the implicit root it is the root itself, 
 printf 'list { x = 1 } b = 2' | xmq --xmq --root=list - :to-xml   # <list><x>1</x></list> and <b>2</b>
 ```
 
-## xmqj reads two things in an ixml grammar differently from xmq
+## xmqj reads some ixml grammars differently from xmq
 
-The character categories come from the JVM, java 21 has Unicode 15, while xmq has Unicode 17. And an empty string is
-accepted, in xmq it is an error (`IXMLGrammar.java`):
+These are the 45 tests that fail in `make test_ixml_standard_xmqj` (845 pass), `xmq` passes them all. The new engine is not
+the cause, it is how the grammar is read (`IXMLGrammar.java`) and the character tables of java:
+
+- 37 tests, all of `syntax-xml-instance` in `syntax/catalog-as-instance-tests-xml.xml`: `xmqj` can not read a grammar in
+  xml form (`--ixml=grammar.xml`).
+- 4 tests, `hex-not-a-character` and `hex-also-not-a-character` in `error/test-catalog.xml`, the grammar test and the test
+  case of each: the noncharacters `#fffe` and `#1fffe` are accepted.
+- 3 tests, `empty-string.ixml`, `multiline-strings-LF` and `multiline-strings-CRLF` in `syntax/catalog-as-grammar-tests.xml`:
+  an empty string and a string with a line break are accepted.
+- 1 test, `unicode-version-17.0-diagnostic` in `correct/test-catalog.xml`: the character categories come from the JVM,
+  java 21 has Unicode 15 and `xmq` has Unicode 17.
 
 ```sh
 xmqj --ixml=tests/ixml/correct/unicode-version-diagnostic.ixml tests/ixml/correct/unicode-version-diagnostic.inp :to-xml
 printf "s = +'', 'x'." > e.ixml
 xmq --ixml=e.ixml -i x :to-xml     # a string can not be empty
 xmqj --ixml=e.ixml -i x :to-xml    # <s>x</s>
+printf "s = #fffe." > n.ixml
+xmqj --ixml=n.ixml -i x :to-xml    # should refuse the grammar, not the input
+make test_ixml_standard_xmqj FILTER=syntax-xml-instance   # the grammars in xml form
 ```
 
 ## xmq exits with 0 for an ixml grammar that matches nothing
@@ -744,7 +756,10 @@ printf "s = s, 'a'." > g.ixml
 xmq --ixml=g.ixml -i a :to-xml ; echo $?   # nonterm `$' does not derive any term string, 0
 ```
 
-## xmqj has no priorities in ixml grammars
+These are the 3 tests that fail in `make test_ixml_standard_xmq` (887 pass): `np-7`, `np-8` and `np-9` of `non-productive-3` in
+`grammar-misc/test-catalog.xml`. They expect a document with `ixml:state="failed"`, as `xmqj` gives.
+
+## The parser generators have no priorities in ixml grammars
 
 `xmq` and `xmqj` choose `dec` here when they parse, but `:generate-parser` and `:analyze` refuse the grammar:
 

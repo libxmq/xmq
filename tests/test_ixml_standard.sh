@@ -6,11 +6,12 @@
 # verify the results with xmq.
 #
 # Usage: tests/test_ixml_standard.sh [processor] [output dir]
-#   processor   xmq (default), coffeepot or markup-blitz (found in PATH or ~/bin)
+#   processor   xmq (default), xmqj, coffeepot or markup-blitz (the last two found in PATH or ~/bin)
 #
 # Environment:
 #   XMQ             the xmq binary, used for the plan and the comparisons, and as the
 #                   processor xmq (default build/x86_64-pc-linux-gnu/release/xmq)
+#   XMQJ            the xmqj program, for the processor xmqj (default build/xmqj)
 #   FILTER          only run the tests whose catalog/set/case contains this text
 #   UNICODE_VERSION the Unicode version for the dependencies of tests (default 17.0, the
 #                   version of xmq's character classes, see the unicode-version-*-diagnostic tests)
@@ -39,6 +40,7 @@ PROCESSOR=${1:-xmq}
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 OUTPUT=${2:-$ROOT/build/test_output/ixml_standard/$PROCESSOR}
 XMQ=${XMQ:-$ROOT/build/x86_64-pc-linux-gnu/release/xmq}
+XMQJ=${XMQJ:-$ROOT/build/xmqj}
 SUITE=${IXML_SUITE:-$ROOT/3rdparty/ixml}
 UNICODE_VERSION=${UNICODE_VERSION:-17.0}
 TIMEOUT=${TIMEOUT:-60}
@@ -73,6 +75,17 @@ case "$PROCESSOR" in
         # The xml form of a grammar: the grammar parsed with the ixml grammar.
         run_grammar_xml() { run_processor "$IXML_IXML" "$1" "$2" "$3"; }
         ;;
+    xmqj)
+        if [ ! -x "$XMQJ" ]
+        then
+            echo "No xmqj program $XMQJ, run make xmqj first or set XMQJ."
+            exit 1
+        fi
+        PROG=$XMQJ
+        XML_GRAMMARS=1
+        run_processor() { timeout "$TIMEOUT" "$XMQJ" --ixml="$1" "$2" :to-xml > "$3" 2> "$4"; }
+        run_grammar_xml() { run_processor "$IXML_IXML" "$1" "$2" "$3"; }
+        ;;
     coffeepot)
         PROG=$(find_program coffeepot)
         run_processor() { timeout "$TIMEOUT" "$PROG" -g:"$1" -i:"$2" > "$3" 2> "$4"; }
@@ -85,7 +98,7 @@ case "$PROCESSOR" in
         run_grammar_xml() { timeout "$TIMEOUT" "$PROG" "$1" > "$2" 2> "$3"; }
         ;;
     *)
-        echo "Unknown processor $PROCESSOR, use xmq, coffeepot or markup-blitz."
+        echo "Unknown processor $PROCESSOR, use xmq, xmqj, coffeepot or markup-blitz."
         exit 1
         ;;
 esac
@@ -94,6 +107,10 @@ then
     echo "Cannot find $PROCESSOR in PATH or ~/bin."
     exit 1
 fi
+
+# The command in the list of failures, xmq also for the external processors.
+RUN_AS=xmq
+if [ "$PROCESSOR" = xmqj ]; then RUN_AS=xmqj; fi
 
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT/work" "$OUTPUT/grammars" "$OUTPUT/failures"
@@ -299,18 +316,18 @@ test_end()
         cp "$grammar" "$WORK/input.txt"
         if [ -n "$expects_xml" ]
         then
-            RUN="xmq --ixml=$IXML_IXML $WORK/input.txt :to-xml"
+            RUN="$RUN_AS --ixml=$IXML_IXML $WORK/input.txt :to-xml"
             run_grammar_xml "$WORK/input.txt" "$WORK/out.xml" "$WORK/err.txt"
         else
             # Is the grammar accepted? Parse an empty input with it.
             : > "$WORK/empty.txt"
-            RUN="xmq --ixml=$grammar -i '' :to-xml"
+            RUN="$RUN_AS --ixml=$grammar -i '' :to-xml"
             run_processor "$grammar" "$WORK/empty.txt" "$WORK/out.xml" "$WORK/err.txt"
         fi
         rc=$?
     else
         cp "$INPUT" "$WORK/input.txt"
-        RUN="xmq --ixml=$grammar $WORK/input.txt :to-xml"
+        RUN="$RUN_AS --ixml=$grammar $WORK/input.txt :to-xml"
         run_processor "$grammar" "$WORK/input.txt" "$WORK/out.xml" "$WORK/err.txt"
         rc=$?
     fi

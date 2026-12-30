@@ -46,7 +46,8 @@ saxon                      | test_saxon                     |    |      | java ~
 saxon_xslt                 | test_saxon_xslt                |    |      | java 3rdparty/xslt30tests ~/.m2/repository/net/sf/saxon/Saxon-HE | The W3C XSLT 3.0 suite with Saxon-HE.
 normalization              | test_normalization             |    |      | 3rdparty/ucd                                                 | The Unicode normalization forms.
 collation                  | test_collation                 |    |      | 3rdparty/ucd                                                 | The Unicode collation.
-ixml_standard              | test_ixml_standard             |    |      | 3rdparty/ixml                                                | The ixml community suite.
+ixml_standard_xmq          | test_ixml_standard_xmq         |    |      | 3rdparty/ixml                                                | The ixml community suite with xmq.
+ixml_standard_xmqj         | test_ixml_standard_xmqj        |    |      | 3rdparty/ixml java                                           | The same suite with xmqj.
 ixml_standard_coffeepot    | test_ixml_standard_coffeepot   |    |      | 3rdparty/ixml coffeepot                                      | The same suite with coffeepot.
 ixml_standard_markup_blitz | test_ixml_standard_markup_blitz |    |      | 3rdparty/ixml markup-blitz                                   | The same suite with markup-blitz.
 markup_blitz               | test_markup_blitz              |    |      | markup-blitz                                                 | The ixml tests with markup-blitz as the engine.
