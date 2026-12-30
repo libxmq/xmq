@@ -176,7 +176,7 @@ public final class XPath31
 
     /** An item (Xp3Item): a node, an atomic value or a function item. The field of the
         representation of its primitive type is set. */
-    static final class Item
+    public static final class Item
     {
         final int t;
         XmlNode n;
@@ -212,11 +212,11 @@ public final class XPath31
     }
 
     /** A sequence of items (Xp3Seq). */
-    static final class Seq
+    public static final class Seq
     {
         final List<Item> it;
 
-        Seq()
+        public Seq()
         {
             it = new ArrayList<>();
         }
@@ -226,7 +226,7 @@ public final class XPath31
             this.it = it;
         }
 
-        int n()
+        public int n()
         {
             return it.size();
         }
@@ -705,90 +705,140 @@ public final class XPath31
 
     /** An external variable (Xp3Variable): its value is the node when it is not null, else the
         value of the expression select, which sees no other variables and has no context item. */
-    static final class Variable
+    public static final class Variable
     {
-        String uri;     // null for no namespace.
-        String local;
-        String select;
-        XmlNode node;
+        public String uri;     // null for no namespace.
+        public String local;
+        public String select;
+        public XmlNode node;
     }
 
     /** A decimal format of the static context (Xp3NamedDecimalFormat), local null for the unnamed one. */
-    static final class NamedDecimalFormat
+    public static final class NamedDecimalFormat
     {
-        String uri;
-        String local;
-        DecimalFormat format = new DecimalFormat();
+        public String uri;
+        public String local;
+        public DecimalFormat format = new DecimalFormat();
     }
 
     /** A resource (Xp3Resource): the URI uri is read from the local file. */
-    static final class Resource
+    public static final class Resource
     {
-        String uri;
-        String file;
+        public String uri;
+        public String file;
     }
 
     /** A document (Xp3Document) that fn:doc returns for the URI uri. */
-    static final class Document
+    public static final class Document
     {
-        String uri;
-        XmlNode document;
+        public String uri;
+        public XmlNode document;
+        // The whitespace rules of the host that it was read with, null for none.
+        Object space;
     }
 
     /** A collection (Xp3Collection), the uri is "" for the default collection. */
-    static final class Collection
+    public static final class Collection
     {
-        String uri;
+        public String uri;
         final List<Resource> items = new ArrayList<>();
     }
 
     /** What an expression is compiled and evaluated with (Xp3Settings). */
-    static final class Settings
+    public static final class Settings
     {
         /** Prefix and uri pairs that may be used in addition to the predeclared ones. */
-        String[][] namespaces = new String[0][];
+        public String[][] namespaces = new String[0][];
         final List<Variable> variables = new ArrayList<>();
         final List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
         final List<Resource> resources = new ArrayList<>();
         final List<Document> documents = new ArrayList<>();
         final List<Collection> collections = new ArrayList<>();
         /** The static base URI, an absolute URI, or null for none. */
-        String baseUri;
+        public String baseUri;
         /** The default collation, an absolute collation URI (or an alias), null for the codepoint collation. */
-        String defaultCollation;
+        public String defaultCollation;
         /** Pairs of a collation URI of the host and the collation URI that it means. */
-        String[][] collationAliases = new String[0][];
+        public String[][] collationAliases = new String[0][];
         /** The default element/type namespace, null or "" for no namespace. */
-        String defaultElementNamespace;
+        public String defaultElementNamespace;
         /** Only the prefix xml is predeclared, as in a stylesheet. */
-        boolean noPredeclared;
+        public boolean noPredeclared;
         /** The variables and functions of the host, null for none. */
-        Names names;
+        public Names names;
         /** The current time in milliseconds since 1970, null for the clock. */
-        Long now;
+        public Long now;
         /** The seed of fn:random-number-generator() without a seed, null for a new one in every evaluation. */
-        Long randomSeed;
+        public Long randomSeed;
+        /** fn:transform, null when it is not available (FOXT0004). */
+        public Transform transform;
     }
 
-    /** A function of the host (Xp3HostFunction). */
-    static final class HostFunction
+    /** The function fn:transform of the settings. */
+    public interface Transform
+    {
+        /** Run the transformation of the options (one map) and return the map of its results, made in
+            c. The static base URI is that of the call. */
+        Seq transform(Ctx c, Seq options, String baseUri);
+    }
+
+    /** A function of the host (Xp3HostFunction). The arguments and the result are converted to the
+        types with the function conversion rules, a value that does not match is the error XPTY0004. */
+    public static final class HostFunction
     {
         /** The id that the host gets when it is called. */
-        int id;
+        public int id;
         /** The types of the parameters (compileType), null is item()*, for all of them or for one. */
-        Expr[] paramTypes;
+        public Expr[] paramTypes;
         /** The type of the result, null for item()*. */
-        Expr resultType;
+        public Expr resultType;
     }
 
     /** The variables and functions that the host adds to the static context (Xp3Names). */
-    interface Names
+    public interface Names
     {
         /** The id of the variable, uri is null for no namespace, -1 when there is none. */
         int findVariable(String uri, String local);
 
         /** The function, or null. It is called for the functions that are not built in. */
         HostFunction findFunction(String uri, String local, int arity);
+    }
+
+    /** The values of the variables and the calls of the functions of Names (Xp3Host). A callback may
+        run other expressions in the same context. When it throws an XPath31Error the evaluation
+        fails with that error. */
+    public interface Host
+    {
+        /** The value of the variable with the id of Names.findVariable. */
+        Seq variable(int id);
+
+        /** Call the function with the id, item is null in a context without a context item. */
+        Seq call(int id, Seq[] args, Focus context);
+
+        /** A document was read by fn:doc, the host may change it, eg strip its whitespace with the
+            rules space. */
+        default void loaded(XmlNode document, Object space)
+        {
+        }
+
+        /** The whitespace rules (of the package) that fn:doc reads a document with now. A document is
+            read once for each rules, null when there are no rules. */
+        default Object space()
+        {
+            return null;
+        }
+
+        /** Whether the host reads the documents of fn:doc and fn:collection, in place of the files. */
+        default boolean loads()
+        {
+            return false;
+        }
+
+        /** Read the document of the absolute uri, null when it cannot be read. */
+        default XmlDocument load(String uri)
+        {
+            return null;
+        }
     }
 
     // Maps, arrays and functions as values /////////////////////////////////////////////////
@@ -847,6 +897,7 @@ public final class XPath31
     static final int FI_INLINE = 2;       // def is the inline function expression.
     static final int FI_PARTIAL = 3;      // base with some of its arguments.
     static final int FI_RANDOM = 4;       // next (arity 0) or permute (arity 1) of fn:random-number-generator.
+    static final int FI_HOST = 5;         // A function of the host, def is the call.
 
     /** A function item (Xp3Fn). */
     static final class Fn
@@ -859,7 +910,8 @@ public final class XPath31
         Focus focus;                  // The focus of the reference to a built-in function.
         Item base;                    // The function of a partial application, with its arguments,
         Seq[] args;                   // null for those that the new function takes.
-        Static st;                    // The static context where the item was made.
+        Static st;                    // The static context where the item was made,
+        Host host;                    // and its host.
         long randomState;             // FI_RANDOM: the state of the generator.
     }
 
@@ -904,6 +956,7 @@ public final class XPath31
         boolean captured;     // XA_VAR: slot is in the closure of the inline function.
         Ast call;             // XA_FUNCTION_REF: the call or cast to copy.
         HostFunction host;    // XA_HOST_CALL
+        boolean dynamic;      // XA_HOST_CALL: a call through a function item.
         int arity;            // XA_FUNCTION_REF
         String prefix;        // The prefix of the library of a call, for messages.
         // XA_INLINE: the parameter types (null for item()*), the slots of the frame, and the
@@ -912,9 +965,9 @@ public final class XPath31
         int numSlots;
         List<Ast> captures;
         List<VarName> captureNames;
-        // For patterns: the expression was in parentheses, a step was written without its axis
-        // and a kind test has a type name.
-        boolean inParentheses, abbreviated, hasTypeName;
+        // For patterns: the expression was in parentheses, a step was written without its axis,
+        // a kind test has a type name, and no predicate can depend on the position.
+        boolean inParentheses, abbreviated, hasTypeName, anyPosition;
         Seq value;            // XA_VALUE
 
         Ast(int kind)
@@ -933,6 +986,7 @@ public final class XPath31
             a.type = type;
             a.optional = optional;
             a.list = list;
+            a.host = host;
             return a;
         }
     }
@@ -956,7 +1010,7 @@ public final class XPath31
     }
 
     /** A compiled expression, or a compiled sequence type (Xp3Expr), then type is set and there is no ast. */
-    static final class Expr
+    public static final class Expr
     {
         Static st;
         Ast ast;
@@ -977,8 +1031,9 @@ public final class XPath31
         }
     }
 
-    /** The building of a syntax tree and the evaluation (Xp3Ctx). */
-    static final class Ctx
+    /** The building of a syntax tree and the evaluation (Xp3Ctx). The host keeps it for as long as
+        the values live, eg a whole transform. XPath31Host.enter sets the fields of one evaluation. */
+    public static final class Ctx
     {
         Static st;
         int depth;
@@ -992,8 +1047,9 @@ public final class XPath31
         // evaluating. The values are never changed after they are made, so they can be shared.
         Seq[] vars;
         Seq[] closure;
-        // The values of the external variables of the settings.
-        Seq[] externals;
+        // The values of the variables and the functions of the host, null for none.
+        Host host;
+        boolean dynamicCall;   // See XPath31Host.dynamicCall.
         // The collation of the comparisons of strings, null for the codepoint collation.
         XPath31Collation collation;
         // The implicit timezone in minutes east of UTC, and the current dateTime.
@@ -1117,7 +1173,7 @@ public final class XPath31
         return it;
     }
 
-    private static Item qnameItem(int type, QName q)
+    static Item qnameItem(int type, QName q)
     {
         Item it = new Item(type);
         it.q = q;
@@ -3347,7 +3403,7 @@ public final class XPath31
 
     /** Compile the expression, throws XPath31Error. */
     // xp3_compile
-    static Expr compile(String expr, Settings settings)
+    public static Expr compile(String expr, Settings settings)
     {
         XmlDocument tree;
         try
@@ -3363,7 +3419,7 @@ public final class XPath31
 
     /** Compile a sequence type, eg element(a)*. */
     // xp3_compile_type
-    static Expr compileType(String type, Settings settings)
+    public static Expr compileType(String type, Settings settings)
     {
         String before = "() instance of ";
         XmlDocument tree;
@@ -3382,12 +3438,13 @@ public final class XPath31
     // Evaluation ///////////////////////////////////////////////////////////////////////////
 
     /** The context item with its position (Xp3Focus), item is null for none. */
-    static final class Focus
+    public static final class Focus
     {
-        final Item item;
-        final long pos, size;
+        public final Item item;
+        /** position() and last(), size is 0 when last() is absent. */
+        public final long pos, size;
 
-        Focus(Item item, long pos, long size)
+        public Focus(Item item, long pos, long size)
         {
             this.item = item;
             this.pos = pos;
@@ -3899,7 +3956,7 @@ public final class XPath31
 
     /** Evaluate the predicate for each item of s, keep those where it holds. */
     // xp3_apply_predicate
-    private static Seq applyPredicate(Ctx c, Seq s, Ast pred)
+    static Seq applyPredicate(Ctx c, Seq s, Ast pred)
     {
         Seq r = new Seq();
         for (int i = 0; i < s.n(); i++)
@@ -4056,7 +4113,7 @@ public final class XPath31
     }
 
     // xp3_eval_step
-    private static Seq evalStep(Ctx c, Ast a, Focus f)
+    static Seq evalStep(Ctx c, Ast a, Focus f)
     {
         Item ctx = contextItem(f);
         if (ctx.t != NODE) throw raise("XPTY0020", "the context item of an axis step is not a node but " + typeName(ctx.t));
@@ -4152,7 +4209,7 @@ public final class XPath31
 
     /** The hash of a map key, the same for keys that are the same key. */
     // xp3_key_hash
-    private static long keyHash(Item k)
+    static long keyHash(Item k)
     {
         long h = 0xcbf29ce484222325L;
         if (isStringlike(k.t)) return hashString(k.s, h);
@@ -4620,6 +4677,7 @@ public final class XPath31
         fn.kind = kind;
         fn.arity = arity;
         fn.st = c.st;
+        fn.host = c.host;
         return fn;
     }
 
@@ -4680,6 +4738,12 @@ public final class XPath31
         return t;
     }
 
+    // xp3_host_param_type
+    private static SeqType hostParamType(HostFunction hf, int i)
+    {
+        return hf.paramTypes != null && hf.paramTypes[i] != null ? hf.paramTypes[i].type : null;
+    }
+
     /** The parameter types and last the result type of a function item, null for item()*. Built-in
         functions have the signatures of F&amp;O 3.1 (XPath31Signatures). */
     // xp3_signature
@@ -4702,6 +4766,10 @@ public final class XPath31
                 r[fn.arity] = signatureType(sig.ret);
                 return r;
             }
+            case FI_HOST:
+                for (int i = 0; i < fn.arity; i++) r[i] = hostParamType(fn.def.host, i);
+                r[fn.arity] = fn.def.host.resultType != null ? fn.def.host.resultType.type : null;
+                return r;
             case FI_CONSTRUCTOR:
                 r[0] = newSeqtype(ST_ATOMIC, ANY_ATOMIC, '?');
                 // xs:NMTOKENS#1 and the other list constructors return a sequence of the item type.
@@ -4927,7 +4995,7 @@ public final class XPath31
 
     /** The single atomic key of a lookup or a map function. */
     // xp3_single_key
-    private static Item singleKey(Seq s, String what)
+    static Item singleKey(Seq s, String what)
     {
         s = atomize(s);
         if (s.n() != 1) throw raise("XPTY0004", "the " + what + " is a sequence of " + s.n() + " items, not one atomic value");
@@ -4965,7 +5033,9 @@ public final class XPath31
             // An error ends the whole evaluation, so the context is only put back after a value.
             Fn fn = fi.fn();
             Static before = c.st;
+            Host hostBefore = c.host;
             c.st = fn.st;
+            if (fn.host != null) c.host = fn.host;
             c.collation = c.st.defaultCollation;
             switch (fn.kind)
             {
@@ -4999,6 +5069,7 @@ public final class XPath31
                 {
                     // A copy of the call with the values as arguments, in the focus of the reference.
                     Ast call = fn.def.copyCall();
+                    call.dynamic = true;
                     for (Seq v : args)
                     {
                         Ast k = new Ast(XA_VALUE);
@@ -5010,6 +5081,7 @@ public final class XPath31
                 }
             }
             c.st = before;
+            c.host = hostBefore;
             c.collation = c.st.defaultCollation;
         }
         c.depth--;
@@ -5031,8 +5103,7 @@ public final class XPath31
     // xp3_builtin_item
     private static Item builtinItem(Ctx c, Ast ref, Focus f)
     {
-        if (ref.call.kind == XA_HOST_CALL) throw notImplemented("the functions of the host");
-        Fn fn = newFn(c, ref.call.kind == XA_CAST ? FI_CONSTRUCTOR : FI_BUILTIN, ref.arity);
+        Fn fn = newFn(c, ref.call.kind == XA_CAST ? FI_CONSTRUCTOR : ref.call.kind == XA_HOST_CALL ? FI_HOST : FI_BUILTIN, ref.arity);
         fn.def = ref.call;
         fn.uri = ref.uri;
         fn.prefix = ref.prefix;
@@ -5216,7 +5287,7 @@ public final class XPath31
     /** Compare two sort keys as fn:sort does: item by item, NaN before other values, a shorter
         sequence before a longer one that starts with it. */
     // xp3_sort_compare
-    private static int sortCompare(Ctx c, Seq x, Seq y)
+    static int sortCompare(Ctx c, Seq x, Seq y)
     {
         int n = Math.min(x.n(), y.n());
         for (int i = 0; i < n; i++)
@@ -5295,7 +5366,7 @@ public final class XPath31
 
     /** One map with the entries of all the maps, dup is the option duplicates. */
     // xp3_merge_maps
-    private static XMap mergeMaps(Ctx c, Seq maps, int dup)
+    static XMap mergeMaps(Ctx c, Seq maps, int dup)
     {
         if (maps.n() == 0) return new XMap();
         // The others are added to the first one.
@@ -5340,7 +5411,7 @@ public final class XPath31
     }
 
     // xp3_flatten
-    private static void flatten(Seq s, Seq out)
+    static void flatten(Seq s, Seq out)
     {
         for (Item it : s.it)
         {
@@ -5749,11 +5820,18 @@ public final class XPath31
     /** A table of key values (Xp3KeyTable). The keys are hashed so that those which are equal have
         the same hash. An xs:decimal that is compared with an xs:float is cast to it, so with a float
         among the keys all numbers are hashed as floats. */
-    static final class KeyTable
+    public static final class KeyTable
     {
         private boolean hasFloat;
+        final XPath31Collation collation;   // null for the codepoint collation, find uses that of the context.
         private final List<Seq> keys = new ArrayList<>();
         private final Map<Long, List<Integer>> numbers = new HashMap<>(); // The numbers of the keys with a hash, in order.
+
+        // xp3_table_new
+        KeyTable(XPath31Collation collation)
+        {
+            this.collation = collation;
+        }
 
         // xp3_table_hash
         private long hash(Ctx c, Seq s)
@@ -5787,10 +5865,12 @@ public final class XPath31
                 numbers.clear();
                 for (int i = 0; i < keys.size(); i++) numbers.computeIfAbsent(hash(c, keys.get(i)), h -> new ArrayList<>()).add(i);
             }
-            List<Integer> same = numbers.computeIfAbsent(hash(c, s), h -> new ArrayList<>());
+            long hash = hash(c, s);
+            List<Integer> same = numbers.get(hash);
             // With several that are equal, eg a float and two decimals, it is the first one.
-            for (int i : same) if (deepEqual(c, keys.get(i), s)) return i;
+            if (same != null) for (int i : same) if (deepEqual(c, keys.get(i), s)) return i;
             if (!add) return -1;
+            if (same == null) numbers.put(hash, same = new ArrayList<>());
             same.add(keys.size());
             keys.add(s);
             return keys.size() - 1;
@@ -5803,6 +5883,10 @@ public final class XPath31
     {
         String code = "FOER0000";
         String message = "fn:error was called";
+        XPath31Error.Info info = new XPath31Error.Info();
+        info.uri = ERR_NS;
+        info.prefix = "err";
+        info.local = code;
         if (a.kids.size() >= 1)
         {
             Seq s = atomize(eval(c, a.kids.get(0), f));
@@ -5815,6 +5899,9 @@ public final class XPath31
                 else if (q.prefix != null) code = q.prefix + ":" + q.local;
                 else if (q.uri != null && !q.uri.isEmpty()) code = "Q{" + q.uri + "}" + q.local;
                 else code = q.local;
+                info.uri = q.uri != null && !q.uri.isEmpty() ? q.uri : null;
+                info.prefix = q.prefix;
+                info.local = q.local;
             }
         }
         if (a.kids.size() >= 2)
@@ -5822,11 +5909,11 @@ public final class XPath31
             Seq s = atomize(eval(c, a.kids.get(1), f));
             if (s.n() != 1 || !isStringlike(s.get(0).t)) throw raise("XPTY0004", "the description of fn:error is not one string");
             message = s.get(0).s;
+            info.description = message;
         }
-        // The error object is only seen by the try instruction of XSLT 3.0.
-        if (a.kids.size() >= 3) eval(c, a.kids.get(2), f);
+        if (a.kids.size() >= 3) info.value = eval(c, a.kids.get(2), f);
         // The code has room for 15 bytes in C.
-        return raise(cutBytes(code, 15), message);
+        return new XPath31Error(cutBytes(code, 15), message, info);
     }
 
     // xp3_eval_sequence_function
@@ -5854,7 +5941,7 @@ public final class XPath31
                 Seq s = atomize(eval(c, a.kids.get(0), f));
                 c.collation = argCollation(c, a, 1, f);
                 Seq r = new Seq();
-                KeyTable t = new KeyTable();
+                KeyTable t = new KeyTable(c.collation);
                 for (Item it : s.it) if (t.find(c, seq1(it), true) == r.n()) r.it.add(it);
                 c.collation = c.st.defaultCollation;
                 return r;
@@ -7144,7 +7231,7 @@ public final class XPath31
     // function Q{uri}local#arity, or function anonymous#arity.
 
     // xp3_canonical_seq
-    private static String canonicalSeq(Seq s)
+    static String canonicalSeq(Seq s)
     {
         StringBuilder b = new StringBuilder("(");
         for (int i = 0; i < s.n(); i++) b.append(i > 0 ? ", " : "").append(canonical(s.get(i)));
@@ -7189,7 +7276,7 @@ public final class XPath31
     /** The compiled expression of the pattern and flags, compiled once per context. Raises
         FORX0001 for invalid flags and FORX0002 for an invalid expression. */
     // xp3_regex
-    private static XPath31Regex regex(Ctx c, String pattern, String flags)
+    static XPath31Regex regex(Ctx c, String pattern, String flags)
     {
         String key = flags + "\n" + pattern;
         XPath31Regex re = c.regexes.get(key);
@@ -8076,13 +8163,13 @@ public final class XPath31
 
     // serialize ////////////////////////////////////////////////////////////////////////////
 
-    private static final String OUTPUT_NS = "http://www.w3.org/2010/xslt-xquery-serialization";
+    static final String OUTPUT_NS = "http://www.w3.org/2010/xslt-xquery-serialization";
 
     // The methods after those of XPath31Serialize.
     private static final int SER_JSON = 10, SER_ADAPTIVE = 11;
 
     /** Xp3SerOptions. */
-    private static final class SerOptions
+    static final class SerOptions
     {
         final XPath31Serialize.Params ser = new XPath31Serialize.Params();
         int method = XPath31Serialize.XML;         // A method of XPath31Serialize, SER_JSON or SER_ADAPTIVE.
@@ -8092,7 +8179,7 @@ public final class XPath31
     }
 
     // xp3_ser_param_names
-    private static final List<String> SER_PARAM_NAMES = Arrays.asList(
+    static final List<String> SER_PARAM_NAMES = Arrays.asList(
         "allow-duplicate-names", "byte-order-mark", "cdata-section-elements", "doctype-public",
         "doctype-system", "encoding", "escape-uri-attributes", "html-version", "include-content-type",
         "indent", "item-separator", "json-node-output-method", "media-type", "method",
@@ -8112,7 +8199,7 @@ public final class XPath31
 
     /** Set a parameter from the map of fn:serialize. */
     // xp3_ser_param_from_map
-    private static void serParamFromMap(Ctx c, SerOptions o, XMap m, String name)
+    static void serParamFromMap(Ctx c, SerOptions o, XMap m, String name)
     {
         XPath31Serialize.Params p = o.ser;
         String fn = "serialize";
@@ -8314,7 +8401,7 @@ public final class XPath31
         section 3.1): SEPM0017 for an element that is not valid, SEPM0019 for a parameter given
         twice. */
     // xp3_ser_params_from_element
-    private static void serParamsFromElement(Ctx c, SerOptions o, XmlNode root)
+    static void serParamsFromElement(Ctx c, SerOptions o, XmlNode root)
     {
         Set<List<String>> seen = new HashSet<>();
         for (XmlNode e : serElements(root, "serialization-parameters"))
@@ -8643,7 +8730,7 @@ public final class XPath31
 
     /** fn:serialize of the sequence s. */
     // xp3_serialize_seq
-    private static String serializeSeq(Ctx c, Seq s, SerOptions o)
+    static String serializeSeq(Ctx c, Seq s, SerOptions o)
     {
         if (o.method == SER_JSON || o.method == SER_ADAPTIVE)
         {
@@ -8890,7 +8977,7 @@ public final class XPath31
 
     /** Whether the URIs are the same, a file can be written with file:// before its path or without. */
     // xp3_same_file
-    private static boolean sameFile(String a, String b)
+    static boolean sameFile(String a, String b)
     {
         if (a.startsWith("file:///")) a = a.substring(7);
         if (b.startsWith("file:///")) b = b.substring(7);
@@ -8903,36 +8990,49 @@ public final class XPath31
     private static XmlNode loadDoc(Ctx c, String href, String uri, String file)
     {
         for (Document d : c.settings.documents) if (d.uri.equals(uri) || d.uri.equals(href)) return d.document;
-        for (Document d : c.loaded) if (sameFile(d.uri, uri)) return d.document;
-        if (c.contextDoc != null)
+        Object space = c.host != null ? c.host.space() : null;
+        for (Document d : c.loaded) if (sameFile(d.uri, uri) && d.space == space) return d.document;
+        if (c.contextDoc != null && space == null)
         {
             String url = XmlDomApi.domUrl(XmlDomApi.nodeDom(c.contextDoc));
             if (url != null && !url.isEmpty() && (url.equals(href) || absoluteUri(c, url).equals(uri))) return c.contextDoc;
         }
-        if (file == null) file = uriFile(c, href, uri);
-        if (file == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read, only local files can be read");
-        byte[] text = readFile(file);
-        if (text == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read");
         XmlDocument dom;
-        try
+        if (c.host != null && c.host.loads())
         {
-            dom = parseXmlText(c, text);
+            // The host reads every document, also those that are not files.
+            dom = c.host.load(uri);
+            if (dom == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read");
+            keepDoc(c, dom);
         }
-        catch (NotWellFormed e)
+        else
         {
-            throw raise("FODC0002", "the document \"" + href + "\" is not well-formed: " + e.getMessage());
+            if (file == null) file = uriFile(c, href, uri);
+            if (file == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read, only local files can be read");
+            byte[] text = readFile(file);
+            if (text == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read");
+            try
+            {
+                dom = parseXmlText(c, text);
+            }
+            catch (NotWellFormed e)
+            {
+                throw raise("FODC0002", "the document \"" + href + "\" is not well-formed: " + e.getMessage());
+            }
         }
         XmlDomApi.domSetUrl(dom, uri);
         Document d = new Document();
         d.uri = uri;
         d.document = XmlDomApi.domDocument(dom);
+        d.space = space;
         c.loaded.add(d);
+        if (c.host != null) c.host.loaded(d.document, space);
         return d.document;
     }
 
     /** fn:doc and fn:doc-available: the document. */
     // xp3_doc
-    private static XmlNode doc(Ctx c, String href)
+    static XmlNode doc(Ctx c, String href)
     {
         if (!uriValid(href)) throw raise("FODC0005", "\"" + href + "\" is not a valid URI");
         if (href.indexOf('#') >= 0) throw raise("FODC0005", "the URI \"" + href + "\" of fn:doc has a fragment identifier");
@@ -9032,7 +9132,7 @@ public final class XPath31
 
     /** The base URI of a node (XDM 3.1 section 5.2), null when it has none. */
     // xp3_node_base_uri
-    private static String nodeBaseUri(Ctx c, XmlNode n)
+    static String nodeBaseUri(Ctx c, XmlNode n)
     {
         if (XmlDomApi.nodeKind(n) == XmlDomApi.NAMESPACE) return null;
         // The xml:base attributes that are relative, from the node and up to an absolute one or the document.
@@ -9046,15 +9146,23 @@ public final class XPath31
                 else
                 {
                     String url = XmlDomApi.domUrl(XmlDomApi.nodeDom(n));
-                    base = url == null || url.isEmpty() ? null : absoluteUri(c, url);
+                    // A document that a host made has its base URI as user data, it has no document URI.
+                    if (url != null && !url.isEmpty()) base = absoluteUri(c, url);
+                    else if (c.host != null && XmlDomApi.nodeUserData(n) instanceof String made) base = made;
                 }
                 break;
             }
-            XmlAttr attr = XmlDomApi.nodeKind(n) == XmlDomApi.ELEMENT ? XmlDomApi.nodeGetAttr(n, "base", XML_NS) : null;
-            if (attr == null) continue;
-            String v = stringValue(XmlDomApi.attrNode(attr));
-            if (uriAbsolute(v)) base = v;
-            else relative.add(v);
+            if (XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT) continue;
+            XmlAttr attr = XmlDomApi.nodeGetAttr(n, "base", XML_NS);
+            String v = attr != null ? stringValue(XmlDomApi.attrNode(attr)) : null;
+            if (v != null && uriAbsolute(v)) base = v;
+            else
+            {
+                if (v != null) relative.add(v);
+                // An element without a parent that a host made.
+                if (XmlDomApi.nodeParent(n) == null && XmlDomApi.nodeDom(n) == c.constructed &&
+                    XmlDomApi.nodeUserData(n) instanceof String made) base = made;
+            }
         }
         for (int i = relative.size() - 1; i >= 0; i--)
         {
@@ -9231,8 +9339,12 @@ public final class XPath31
             {
                 Seq options = eval(c, a.kids.get(0), f);
                 if (options.n() != 1 || options.get(0).t != MAP) throw raise("XPTY0004", "the options of fn:transform are not a map");
-                // XSLT 3.0 is not ported.
-                throw raise("FOXT0004", "fn:transform is not available here");
+                if (c.settings.transform == null) throw raise("FOXT0004", "fn:transform is not available here");
+                // The transformation evaluates expressions in contexts of its own.
+                int depth = c.depth;
+                Seq r = c.settings.transform.transform(c, options, c.st.baseUri);
+                c.depth = depth;
+                return r;
             }
             case FN_COLLECTION:
             case FN_URI_COLLECTION:
@@ -9449,6 +9561,29 @@ public final class XPath31
         return seq1(booleanItem(ok));
     }
 
+    // xp3_eval_host_var
+    private static Seq evalHostVar(Ctx c, Ast a)
+    {
+        if (c.host == null) throw raise("XPDY0002", "the variable has no value");
+        return c.host.variable(a.slot);
+    }
+
+    // xp3_eval_host_call
+    private static Seq evalHostCall(Ctx c, Ast a, Focus f)
+    {
+        if (c.host == null) throw raise("XPDY0002", "the function " + a.local + " cannot be called here");
+        HostFunction hf = a.host;
+        Seq[] args = new Seq[a.kids.size()];
+        for (int i = 0; i < args.length; i++) args[i] = coerce(c, eval(c, a.kids.get(i), f), hostParamType(hf, i), "argument");
+        // The stack limits the nesting of the calls, an expression in one starts from zero.
+        int depth = c.depth;
+        c.depth = 0;
+        c.dynamicCall = a.dynamic;
+        Seq r = c.host.call(hf.id, args, f);
+        c.depth = depth;
+        return coerce(c, r, hf.resultType != null ? hf.resultType.type : null, "result of the function");
+    }
+
     // xp3_eval_kind
     private static Seq evalKind(Ctx c, Ast a, Focus f)
     {
@@ -9507,8 +9642,8 @@ public final class XPath31
             }
             // A value is never changed after it is made, so the variables share it.
             case XA_VAR: return a.captured ? c.closure[a.slot] : c.vars[a.slot];
-            case XA_HOST_VAR: return c.externals[a.slot];
-            case XA_HOST_CALL: throw notImplemented("the functions of the host");
+            case XA_HOST_VAR: return evalHostVar(c, a);
+            case XA_HOST_CALL: return evalHostCall(c, a, f);
             case XA_FOR:
             {
                 Seq r = new Seq();
@@ -9552,7 +9687,7 @@ public final class XPath31
     }
 
     // xp3_init_clock
-    private static void initClock(Ctx c, Settings settings)
+    static void initClock(Ctx c, Settings settings)
     {
         long now = settings.now != null ? settings.now : System.currentTimeMillis();
         int tz = Env.timeZone().getOffset(now) / 60000;
@@ -9561,34 +9696,13 @@ public final class XPath31
         XPath31DateTime.fromTimeline(Math.floorDiv(now, 1000L), 0, true, c.implicitTz, c.now);
     }
 
-    /** Evaluate the compiled expression with the context node, or without a context item when it is null. */
-    // xp3_run
-    private static Seq run(Ctx c, Expr e, XmlNode context)
-    {
-        c.st = e.st;
-        c.collation = e.st.defaultCollation;
-        c.depth = 0;
-        c.vars = new Seq[e.numSlots];
-        c.closure = null;
-        XmlNode root = context != null ? root(context) : null;
-        c.contextDoc = root != null && XmlDomApi.nodeKind(root) == XmlDomApi.DOCUMENT ? root : null;
-        try
-        {
-            return eval(c, e.ast, context != null ? new Focus(nodeItem(context), 1, 1) : new Focus(null, 0, 0));
-        }
-        catch (StackOverflowError s)
-        {
-            // The stack of the thread is smaller than what the limit needs.
-            throw raise("XPDY0130", "the evaluation nests too deeply");
-        }
-    }
-
     // One evaluation of a text //////////////////////////////////////////////////////////////
 
     /** The external variables of the settings (Xp3Externals), the id of a variable is its index. */
-    private static final class Externals implements Names
+    private static final class Externals implements Names, Host
     {
         private final Settings settings;
+        private Seq[] values;
 
         Externals(Settings settings)
         {
@@ -9609,6 +9723,19 @@ public final class XPath31
 
         @Override
         public HostFunction findFunction(String uri, String local, int arity)
+        {
+            return null;
+        }
+
+        // xp3_external_value
+        @Override
+        public Seq variable(int id)
+        {
+            return values[id];
+        }
+
+        @Override
+        public Seq call(int id, Seq[] args, Focus context)
         {
             return null;
         }
@@ -9638,7 +9765,7 @@ public final class XPath31
         settings.names = null;
         try
         {
-            return run(c, compile(var.select, settings), null);
+            return XPath31Host.run(c, compile(var.select, settings), null);
         }
         catch (XPath31Error e)
         {
@@ -9770,11 +9897,10 @@ public final class XPath31
     private static Seq evaluate(Ctx c, String expr, XmlNode context, Settings settings)
     {
         Expr e = compileWithVariables(expr, settings);
-        initClock(c, settings);
-        c.settings = settings;
-        c.randomSeed = settings.randomSeed;
-        c.externals = new Seq[settings.variables.size()];
-        for (int i = 0; i < c.externals.length; i++) c.externals[i] = externalEval(c, settings.variables.get(i), settings);
-        return run(c, e, context);
+        Externals ext = new Externals(settings);
+        XPath31Host.setUp(c, settings, ext);
+        ext.values = new Seq[settings.variables.size()];
+        for (int i = 0; i < ext.values.length; i++) ext.values[i] = externalEval(c, settings.variables.get(i), settings);
+        return XPath31Host.run(c, e, context != null ? new Focus(nodeItem(context), 1, 1) : null);
     }
 }

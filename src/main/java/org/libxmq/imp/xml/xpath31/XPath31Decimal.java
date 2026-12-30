@@ -24,7 +24,7 @@ public final class XPath31Decimal
     }
 
     /** An xs:decimal value (Xp3Dec), never changed. */
-    static final class Dec
+    public static final class Dec
     {
         final long hi, lo;   // The coefficient, unsigned.
         final int scale;

@@ -18,7 +18,7 @@ import org.libxmq.imp.xml.XmlUnicode;
  * that has its own stack and stops after MAX_STEPS steps. The positions are indexes of the chars of
  * the strings, a step takes a whole code point.</p>
  */
-final class XPath31Regex
+public final class XPath31Regex
 {
     // Xp3RegexStatus
     static final int BAD_FLAGS = 1; // FORX0001

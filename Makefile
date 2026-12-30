@@ -733,6 +733,10 @@ test_xslt30: release
 test_xslt30j: release build/xmqj
 	@for x in $(TESTDIRS); do ./tests/test_xslt30j.sh $${x}release $${x}release/test_output/xslt30j || exit 1 ; done
 
+# The interface of the XPath 3.1 evaluator that XSLT 3.0 uses, xmqj compared with xmq.
+test_xslt30_host: release build/xmqj
+	@for x in $(TESTDIRS); do ./tests/test_xslt30_host.sh $${x}release $${x}release/test_output/xslt30_host || exit 1 ; done
+
 # The same suite with only the engine of xmqj, as test_xslt30 with that of xmq.
 test_xslt30_xmqj: release build/xmqj
 	@./tests/test_xslt30j.sh $(FIRSTDIR)/release build/test_output/xslt30_xmqj java
@@ -909,7 +913,7 @@ import_category:
 	curl -s https://www.fileformat.info/info/unicode/category/$(CATEGORY)/list.htm > tmp.lista
 	xmq tmp.lista :select //a | grep -o U+.... | sort | awk '{ print $$1","}' | tr -d '\n' | sed 's/U+/0x/g'
 
-.PHONY: run_testj test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_xmq test_ixml_standard_xmqj test_qt3j test_qt3_xmqj test_xslt30j test_xslt30_xmqj test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
+.PHONY: run_testj test_fast test_all list-test-categories categories testd testa testv test_asan test_valgrind all all_doc release xmq libxmq debug asan dist_files fuzz afl_prepared build_fuzz build_fuzz_clang test_excluded test_without extract_fuzz_clang_seeds run_fuzz_clang test testdiff testcj test_wine_32 test_wine_64 test_release test_debug test_c_parse_myself test_c_parse_myself_fast test_java_parse_myself test_java_parse_myself_fast test_typescript_parse_myself test_ixml_standard test_ixml_standard_xmq test_ixml_standard_xmqj test_qt3j test_qt3_xmqj test_xslt30j test_xslt30_host test_xslt30_xmqj test_ixml_standard_coffeepot test_ixml_standard_markup_blitz test_markup_blitz test_kaffepot test_library test_generate_parser test_xmq_grammar test_xmq_hilit test_interactive_web test_examples run_benchmarks generate_parsers man clean clean-all help linux64 winapi64 arm32 filc gtkdoc build/gtkdoc generate_categories
 
 pom.xml: pom.xmq jproject.settings
 	@if [ "$(KEEP_POM_XML)" = "true" ]; then touch $@ ; else xmq pom.xmq :to-xml > pom.xml ; xmllint --format pom.xml > tmpo; mv tmpo pom.xml; echo "Generated pom.xml" ; fi

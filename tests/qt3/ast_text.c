@@ -86,6 +86,7 @@ static void ast_node(Xp3Ctx *c, AstText *b, const Xp3Ast *a)
     if (a->in_parentheses) ast_add(b, " parentheses");
     if (a->abbreviated) ast_add(b, " abbreviated");
     if (a->has_type_name) ast_add(b, " typename");
+    if (a->any_position) ast_add(b, " anyposition");
     if (a->element_test) ast_node(c, b, a->element_test);
     if (a->seqtype) ast_seqtype(c, b, a->seqtype);
     if (a->kind == XA_INLINE)

@@ -17,6 +17,20 @@ public final class XPath31Error extends RuntimeException
     public final boolean notImplemented;
     /** A syntax error (XPST0003) has a position, line and col start at 1, otherwise they are 0. */
     public final int line, col;
+    /** What fn:error was called with, null for the other errors: then the code is in the namespace of
+        err and the message says all. */
+    public final Info info;
+
+    /** The parts of an error of fn:error (Xp3ErrorInfo). */
+    public static final class Info
+    {
+        /** The name of the code, uri is null for no namespace. */
+        public String uri, prefix, local;
+        /** All of the description, null for none. */
+        public String description;
+        /** The error object, null for none. */
+        public XPath31.Seq value;
+    }
 
     /**
      * An error with a code of the specification.
@@ -33,7 +47,17 @@ public final class XPath31Error extends RuntimeException
         this(code, text, notImplemented, 0, 0);
     }
 
+    XPath31Error(String code, String text, Info info)
+    {
+        this(code, text, false, 0, 0, info);
+    }
+
     XPath31Error(String code, String text, boolean notImplemented, int line, int col)
+    {
+        this(code, text, notImplemented, line, col, null);
+    }
+
+    private XPath31Error(String code, String text, boolean notImplemented, int line, int col, Info info)
     {
         super(code + " " + XPath31.cutBytes(text, 255));
         this.code = code;
@@ -41,5 +65,6 @@ public final class XPath31Error extends RuntimeException
         this.notImplemented = notImplemented;
         this.line = line;
         this.col = col;
+        this.info = info;
     }
 }

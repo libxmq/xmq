@@ -591,7 +591,7 @@ public final class Qt3Runner
     // Details ////////////////////////////////////////////////////////////////////////////////
 
     /** The text on one line, a long one as its length in bytes and its FNV-1a hash. */
-    private static String oneLine(String s)
+    static String oneLine(String s)
     {
         byte[] b = s.getBytes(StandardCharsets.UTF_8);
         if (b.length > 400)
@@ -603,7 +603,7 @@ public final class Qt3Runner
         return s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r");
     }
 
-    private static String errorText(XPath31Error e)
+    static String errorText(XPath31Error e)
     {
         if (e.notImplemented) return "N " + oneLine(e.text);
         return "E " + e.code + " " + e.line + ":" + e.col + " " + oneLine(e.text);
@@ -634,7 +634,7 @@ public final class Qt3Runner
         b.append("Q{").append(orEmpty(uri)).append('}').append(local != null ? local : "*");
     }
 
-    private static void astSeqtype(StringBuilder b, SeqType t)
+    static void astSeqtype(StringBuilder b, SeqType t)
     {
         if (t == null)
         {
@@ -655,7 +655,7 @@ public final class Qt3Runner
         b.append(']');
     }
 
-    private static void astNode(StringBuilder b, Ast a)
+    static void astNode(StringBuilder b, Ast a)
     {
         astNode(b, a, true);
     }
@@ -687,6 +687,7 @@ public final class Qt3Runner
         if (a.inParentheses) b.append(" parentheses");
         if (a.abbreviated) b.append(" abbreviated");
         if (a.hasTypeName) b.append(" typename");
+        if (a.anyPosition) b.append(" anyposition");
         if (a.elementTest != null) astNode(b, a.elementTest);
         if (a.seqtype != null) astSeqtype(b, a.seqtype);
         if (a.kind == XPath31.XA_INLINE)

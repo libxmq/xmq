@@ -892,3 +892,9 @@ java. `fn:transform` in `xmqj` waits for XSLT 3.0.
 
 `make test_xslt30j` runs the suite with xmqj and compares every case with xmq, the engine itself is not ported yet. The suite has a fixed
 clock, since `date-018` expects that 2026-12-23 is in the future, and runs the cases at the same time: 17 s instead of 4 minutes.
+
+## 2026-12-30 The XPath 3.1 interface for XSLT 3.0 in Java
+
+`XPath31Host.java` and `XPath31Pattern.java`: the variables, functions and documents of a host, patterns, sort keys, key tables and the
+values that a host makes and looks into. `make test_xslt30_host` compares them with C for all expressions, patterns and types of the
+W3C stylesheets, there is no difference.

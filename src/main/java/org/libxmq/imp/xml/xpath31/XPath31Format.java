@@ -11,7 +11,7 @@ import org.libxmq.imp.xml.xpath31.XPath31Decimal.Dec;
  * (9.8.4). The languages, numbering sequences and calendars are described in xml_xpath31_format.h.
  * An invalid picture is the error FODF1310 for numbers and FOFD1340 for dates.
  */
-final class XPath31Format
+public final class XPath31Format
 {
     private XPath31Format()
     {
@@ -24,19 +24,19 @@ final class XPath31Format
 
     /** The properties of a decimal format (Xp3DecimalFormat, F&amp;O 4.7.1), the characters are code
         points. These are those of the unnamed decimal format (xp3_decimal_format_default). */
-    static final class DecimalFormat
+    public static final class DecimalFormat
     {
-        int decimalSeparator = '.';
-        int groupingSeparator = ',';
-        int exponentSeparator = 'e';
-        int minusSign = '-';
-        int percent = '%';
-        int perMille = 0x2030;
-        int zeroDigit = '0';
-        int digit = '#';
-        int patternSeparator = ';';
-        String infinity = "Infinity";
-        String nan = "NaN";
+        public int decimalSeparator = '.';
+        public int groupingSeparator = ',';
+        public int exponentSeparator = 'e';
+        public int minusSign = '-';
+        public int percent = '%';
+        public int perMille = 0x2030;
+        public int zeroDigit = '0';
+        public int digit = '#';
+        public int patternSeparator = ';';
+        public String infinity = "Infinity";
+        public String nan = "NaN";
     }
 
     // Unicode //////////////////////////////////////////////////////////////////////////////
