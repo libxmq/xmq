@@ -4,7 +4,7 @@
 # Run the W3C XSLT 3.0 test suite with xmqj (tests/xslt30/SuiteRun.java) and with xmq
 # (tests/xslt30/xslt30_run.c), and compare the outputs case by case with tests/xslt30/compare_out.py:
 # the result, the messages, and the errors with their codes, positions and texts. The test fails
-# when a case differs. The engine is being ported, a case that needs more of it is NOT_YET.
+# when a case differs.
 #
 # With the argument java only xmqj is run, and its output is checked as that of xmq in
 # tests/test_xslt30.sh, with the same tests/xslt30/known_failures.txt.

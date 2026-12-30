@@ -97,6 +97,12 @@ public final class XPath31Query
         settings.defaultElementNamespace = element_namespace;
     }
 
+    /** What fn:transform does, without it the function is the error FOXT0004. */
+    public void setTransform(XPath31.Transform transform)
+    {
+        settings.transform = transform;
+    }
+
     /**
      * Evaluate an expression.
      * @param expr The expression.

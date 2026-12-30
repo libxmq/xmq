@@ -222,7 +222,6 @@ export -f onev
 NV=$(( $(wc -l < "$VALIDATE_CASES") ))
 
 # The XPath 3.1 commands: a line of xpath31_cases.txt is an input file and the commands as shell words.
-# The expressions with fn:transform are left out, xmqj has no XSLT 3.0.
 XPATH_CASES="$OUT/xpath31_cases.txt"
 : > "$XPATH_CASES"
 mkdir -p "$OUT/xpath31"
@@ -230,7 +229,7 @@ for t in "$ROOT"/tests/select3_*.test
 do
     n=$(basename "$t" .test)
     sed -n '/^INPUT$/,/^END$/p' "$t" | tail -n +2 | sed '$d' > "$OUT/xpath31/$n.xml"
-    sed -n '/^END$/,$p' "$t" | tail -n +2 | grep -v '^=>\|^#\|^$\|transform(' |
+    sed -n '/^END$/,$p' "$t" | tail -n +2 | grep -v '^=>\|^#\|^$' |
         while IFS= read -r e; do printf '%s :select3 -- %q :to-json\n' "$n.xml" "$e"; done >> "$XPATH_CASES"
 done
 cp "$ROOT"/tests/xpath31_commands/* "$OUT/xpath31"

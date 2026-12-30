@@ -18,18 +18,16 @@ import org.libxmq.imp.xml.xslt30.Xslt30.StaticParam;
 
      java -cp build/classes:. org.libxmq.imp.xml.xslt30.RunText run.txt
 
-   Prints the cases that fail. A case that needs a part of the engine that is not ported is not yet,
-   it is counted.
+   Prints the cases that fail.
 */
 public class RunText
 {
     private static final long STACK = 1L << 30;
 
-    private static int passed_, notYet_, failed_;
+    private static int passed_, failed_;
 
     private static String errorText(Xslt30Error e)
     {
-        if (e.notImplemented && e.text.equals("not ported yet")) throw e;
         return e.notImplemented ? "not implemented" : e.code;
     }
 
@@ -121,16 +119,7 @@ public class RunText
                     String body = m.get(uri.substring(uri.lastIndexOf('/') + 1));
                     return body != null ? ModuleText.parse(body, uri) : null;
                 };
-                String got;
-                try
-                {
-                    got = run(ModuleText.parse(f[3], "file:///test/main"), source != null ? ModuleText.parse(source, "file:///test/source") : null, settings, documents);
-                    check(f[1], f[2], got);
-                }
-                catch (Xslt30Error e)
-                {
-                    notYet_++;
-                }
+                check(f[1], f[2], run(ModuleText.parse(f[3], "file:///test/main"), source != null ? ModuleText.parse(source, "file:///test/source") : null, settings, documents));
                 modules = new HashMap<>();
                 documents = new HashMap<>();
                 settings = new Xslt30.Settings();
@@ -160,7 +149,7 @@ public class RunText
             error[0].printStackTrace();
             System.exit(2);
         }
-        System.out.println("XSLT 3.0 own cases: " + passed_ + " passed, " + notYet_ + " not yet, " + failed_ + " failed");
+        System.out.println("XSLT 3.0 own cases: " + passed_ + " passed, " + failed_ + " failed");
         System.exit(failed_ > 0 ? 1 : 0);
     }
 }

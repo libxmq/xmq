@@ -839,3 +839,12 @@ nodes.xml :parse --as=x data.json :select3 / :to-json
 -i r :select3 -- '-9223372036854775807 - 1 to -9223372036854775807' :to-text
 -i r :select3 -- 'map:size(map:merge(for $n in 1 to 100000 return map:entry($n div 8, $n)))' :to-text
 -i r :select3 -- 'xs:double(9007199254740993), xs:double(9007199254740992.1), xs:double(0.1), xs:double(-0.0000000000000000000001)' :to-text
+# fn:transform.
+nodes.xml :select3 -- "transform(map{'stylesheet-location':'transform.xsl','source-node':/})?output" :to-xml
+nodes.xml :select3 -- "transform(map{'stylesheet-location':'transform.xsl','source-node':/,'stylesheet-params':map{QName('','p'):7},'delivery-format':'serialized'})?output" :to-text
+nodes.xml :select3 -- "transform(map{'stylesheet-node':doc('transform.xsl'),'source-node':/})?output" :to-xml
+nodes.xml :select3 -- "transform(map{'stylesheet-location':'transform.xsl','initial-template':QName('','wrong')})" :to-xml
+nodes.xml :select3 -- "transform(map{'stylesheet-location':'missing.xsl'})" :to-xml
+nodes.xml :select3 -- "transform(map{'stylesheet-location':'broken.txt'})" :to-xml
+nodes.xml :select3 -- "transform(map{'stylesheet-text':'<a>'})" :to-xml
+nodes.xml :select3 -- "transform(map{})" :to-xml

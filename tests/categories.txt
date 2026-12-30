@@ -45,6 +45,7 @@ qt3j                       | test_qt3j                      |    |      | 3rdpar
 qt3_xmqj                   | test_qt3_xmqj                  |    |      | 3rdparty/qt3tests java                                       | XPath 3.1, the W3C QT3 suite with only xmqj.
 xslt30                     | test_xslt30                    |    |      | 3rdparty/xslt30tests                                         | XSLT 3.0, the W3C suite.
 xslt30j                    | test_xslt30j                   |    |      | 3rdparty/xslt30tests java                                    | XSLT 3.0, the W3C suite with xmqj, compared with xmq.
+xslt30_xmqj                | test_xslt30_xmqj               |    |      | 3rdparty/xslt30tests java                                    | XSLT 3.0, the W3C suite with only xmqj.
 xslt30_host                | test_xslt30_host               |    |      | 3rdparty/xslt30tests java                                    | The XPath 3.1 interface of XSLT 3.0, xmqj compared with xmq.
 xslt30_module              | test_xslt30_module             |    |      | java                                                         | The compiler of XSLT 3.0 stylesheets, xmqj compared with xmq.
 saxon                      | test_saxon                     |    |      | java ~/.m2/repository/net/sf/saxon/Saxon-HE                  | select3 against Saxon-HE.

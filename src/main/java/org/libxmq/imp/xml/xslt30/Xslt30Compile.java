@@ -1868,9 +1868,10 @@ final class Xslt30Compile
     // xml_xslt30_compile
     static Stylesheet compile(XmlDocument dom, Xslt30.Settings settings)
     {
-        // fn:transform in a static expression is not there yet, it needs the port of xml_xslt30_transform.c.
+        // fn:transform in a static expression compiles with the same settings.
         Compiler c = Xslt30Module.newCompiler(settings);
-        c.plain.transform = Xslt30Run.NO_TRANSFORM;
+        Xslt30Transform transformer = new Xslt30Transform(settings, null);
+        c.plain.transform = transformer;
         try
         {
             Xslt30Module.readModules(c, dom);
@@ -1883,6 +1884,7 @@ final class Xslt30Compile
         }
         // The callbacks are only for the compiler.
         Xslt30Module.finishNames(c);
+        transformer.forgetSettings();
         return c.s;
     }
 }

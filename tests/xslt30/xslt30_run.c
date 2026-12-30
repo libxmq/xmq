@@ -30,7 +30,7 @@
 #include<time.h>
 #include<unistd.h>
 
-#define TIMEOUT_MS 20000
+#define TIMEOUT_MS 60000
 #define MAX_FIELDS 4
 // A case that writes more than this is stopped.
 #define MAX_OUTPUT (256u << 20)

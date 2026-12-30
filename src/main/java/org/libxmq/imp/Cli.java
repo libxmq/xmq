@@ -1868,6 +1868,8 @@ final class Cli
     {
         XPath31Query q = new XPath31Query();
         q.mapsAsElements = maps_as_elements;
+        // fn:transform reads the stylesheets from files.
+        q.setTransform(org.libxmq.imp.xml.xslt30.Xslt30Transform.FROM_FILES);
         java.util.Map<String, String> prefixes = new java.util.HashMap<>();
         if (doc.rootElement() != null)
         {

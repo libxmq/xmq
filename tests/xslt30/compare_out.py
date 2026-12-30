@@ -15,7 +15,7 @@
 # Usage: compare_out.py C_DIR JAVA_DIR RESULTS
 #
 # RESULTS gets the class of every case and both outputs of those that are not SAME. The exit code is 1
-# when there is a case that is not SAME or NOT_YET.
+# when there is a case that is not SAME.
 import collections
 import glob
 import os
@@ -65,7 +65,6 @@ with open(results, 'w', encoding='utf-8', errors='surrogateescape') as out:
         out.write('%s %s\n' % (kind, case))
         if kind != 'SAME':
             out.write(''.join('    C    %s\n' % l for l in a or []) + ''.join('    Java %s\n' % l for l in b or []))
-        if kind not in ('SAME', 'NOT_YET'):
             bad.append((kind, case, a, b))
 for kind, case, a, b in bad[:10]:
     text = '%s: %s\n    C    %s\n    Java %s' % (kind, case, ' | '.join(a or [])[:300], ' | '.join(b or [])[:300])

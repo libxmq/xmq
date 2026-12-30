@@ -369,6 +369,7 @@ public final class Xslt30
         String[][] collationAliases = new String[0][];
         /** The packages that xsl:use-package can use, they are not changed. */
         final List<XmlDocument> packages = new ArrayList<>();
+        int transformDepth;        // The number of calls of fn:transform around the compile.
     }
 
     /** The id of a variable in an expression: a slot of the frame, or a number in globals. */
@@ -502,6 +503,7 @@ public final class Xslt30
         /** How fn:transform compiles a stylesheet: the modules, the packages and the collations. null
             for the defaults (files, no packages). */
         Settings compile;
+        int transformDepth;        // The number of calls of fn:transform around the run.
     }
 
     /** A result (Xslt30Result): the principal one, or one of xsl:result-document. */
@@ -615,6 +617,7 @@ public final class Xslt30
         final java.util.Map<XmlNode, XmlNode> copied = new java.util.IdentityHashMap<>();    // A copied node with the node whose accumulators it has.
         final java.util.Map<XmlNode, Attr> applicable = new java.util.IdentityHashMap<>();   // A document with its attribute use-accumulators.
         boolean hasAccumulators;
+        final java.util.Map<Instr, java.util.Map<String, Expr>> evaluated = new java.util.IdentityHashMap<>();   // The target expressions of xsl:evaluate, by their text and context.
         Xslt30Control.Reading readings;        // The documents of xsl:source-document and xsl:merge-source.
         Expr stringType;           // xs:string? and
         Expr stringsType;          // xs:string*, when they have been used.

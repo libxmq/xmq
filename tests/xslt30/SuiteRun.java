@@ -48,7 +48,7 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Name;
 */
 public class SuiteRun
 {
-    static final long TIMEOUT_MS = 60000;   // More than for xmq, the cases share one process and its memory.
+    static final long TIMEOUT_MS = 60000;
     static final long STACK = 1L << 30;
     static final String XSL = "http://www.w3.org/1999/XSL/Transform";
     static final String TREE = "serialize(., map { 'method': 'xml', 'omit-xml-declaration': true(), 'indent': false() })";

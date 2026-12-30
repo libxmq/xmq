@@ -2,9 +2,18 @@
 
 package org.libxmq.imp.xml.xslt30;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.imp.xml.XmlNs;
+import org.libxmq.imp.xml.XmlUri;
 import org.libxmq.imp.xml.xpath31.XPath31;
+import org.libxmq.imp.xml.xpath31.XPath31.Expr;
+import org.libxmq.imp.xml.xpath31.XPath31.Focus;
 import org.libxmq.imp.xml.xpath31.XPath31.Seq;
 import org.libxmq.imp.xml.xpath31.XPath31Error;
 import org.libxmq.imp.xml.xpath31.XPath31Host;
@@ -13,16 +22,16 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Attr;
 import org.libxmq.imp.xml.xslt30.Xslt30.Instr;
 import org.libxmq.imp.xml.xslt30.Xslt30.Name;
 import org.libxmq.imp.xml.xslt30.Xslt30.Out;
+import org.libxmq.imp.xml.xslt30.Xslt30.Package;
 import org.libxmq.imp.xml.xslt30.Xslt30.Result;
 import org.libxmq.imp.xml.xslt30.Xslt30.Run;
 import org.libxmq.imp.xml.xslt30.Xslt30.State;
+import org.libxmq.imp.xml.xslt30.Xslt30.Static;
 
 /**
  * The instructions that decide what runs and what is kept, a port of xml_xslt30_control.c: xsl:iterate
  * (XSLT 3.0 section 8.2), xsl:try (8.3), xsl:where-populated, xsl:on-empty and xsl:on-non-empty (8.4),
- * xsl:map (21.3) and xsl:source-document (18.1).
- *
- * <p>xsl:evaluate (10.4) is not ported yet.
+ * xsl:map (21.3), xsl:source-document (18.1) and xsl:evaluate (10.4).
  */
 final class Xslt30Control
 {
@@ -337,5 +346,185 @@ final class Xslt30Control
         r.d.rule = null;
         Xslt30Run.sequence(r, i.first, o);
         r.d = before;
+    }
+
+    // Evaluate ///////////////////////////////////////////////////////////////////////////////
+
+    /** The parameters of an evaluation, the target expression sees them as its only variables
+        (X30EvaluateNames). fn:function-lookup uses the names while the expression is evaluated. */
+    private static final class EvaluateNames implements XPath31.Names
+    {
+        private final Package pkg;
+        private final List<Name> names;
+        private boolean compiling = true;
+
+        EvaluateNames(Package pkg, List<Name> names)
+        {
+            this.pkg = pkg;
+            this.names = names;
+        }
+
+        // x30_evaluate_variable
+        @Override
+        public int findVariable(String uri, String local)
+        {
+            // A slot of the frame that the evaluation gets.
+            int k = names.indexOf(new Name(uri, local));
+            return k < 0 ? -1 : k << 1;
+        }
+
+        // x30_evaluate_function
+        @Override
+        public XPath31.HostFunction findFunction(String uri, String local, int arity)
+        {
+            return Xslt30Module.evaluateFunction(pkg, uri, local, arity, compiling);
+        }
+    }
+
+    /** Add the text to the key. */
+    // x30_key_add
+    private static void addKey(StringBuilder key, String text)
+    {
+        if (text != null) key.append(text);
+        key.append('\1');
+    }
+
+    /** The namespaces in scope of the node of the attribute namespace-context, the default one sets the
+        default element namespace. */
+    // x30_node_namespaces
+    private static void nodeNamespaces(XmlNode node, XPath31.Settings settings)
+    {
+        List<String[]> all = new ArrayList<>();
+        settings.defaultElementNamespace = null;
+        boolean seenDefault = false;
+        XmlNode e = node;
+        while (e != null && XmlDomApi.nodeKind(e) != XmlDomApi.ELEMENT) e = XmlDomApi.nodeParent(e);
+        for (; e != null && XmlDomApi.nodeKind(e) == XmlDomApi.ELEMENT; e = XmlDomApi.nodeParent(e))
+        {
+            for (XmlNs ns : XmlDomApi.nodeNsDecls(e))
+            {
+                String prefix = ns.prefix(), uri = ns.uri();
+                if (prefix == null)
+                {
+                    if (!seenDefault) settings.defaultElementNamespace = uri != null && !uri.isEmpty() ? uri : null;
+                    seenDefault = true;
+                    continue;
+                }
+                if (uri != null && !uri.isEmpty() && all.stream().noneMatch(a -> a[0].equals(prefix))) all.add(new String[] { prefix, uri });
+            }
+        }
+        settings.namespaces = all.toArray(new String[0][]);
+    }
+
+    /** The parameters of the attribute with-params, a map with xs:QName keys, and of the children
+        xsl:with-param. A name in both has the value in the map, as in the W3C suite. */
+    // x30_evaluate_params
+    private static void evaluateParams(Run r, Instr i, List<Name> names, List<Seq> values)
+    {
+        Attr with = Xslt30Compile.attr(i, "with-params");
+        Seq map = with != null ? Xslt30Run.eval(r, with.expr) : null;
+        if (map != null && (map.n() != 1 || XPath31Host.mapSize(map, 0) < 0)) throw Xslt30Run.fail(r, "XTTE3165", "the value of with-params is not a map");
+        int inMap = map != null ? XPath31Host.mapSize(map, 0) : 0;
+        Arg args = Xslt30Run.args(r, i, new Arg[1]);
+        for (int k = 0; k < inMap; k++)
+        {
+            Seq[] entry = XPath31Host.mapEntry(map, 0, k);
+            String[] q = entry[0].n() == 1 ? XPath31Host.qname(entry[0], 0) : null;
+            if (q == null) throw Xslt30Run.fail(r, "XTTE3165", "a key of the map of with-params is not an xs:QName");
+            names.add(new Name(q[0] != null && !q[0].isEmpty() ? q[0] : null, q[1]));
+            values.add(entry[1]);
+        }
+        for (Arg a = args; a != null; a = a.next())
+        {
+            if (names.contains(a.name())) continue;
+            names.add(a.name());
+            values.add(a.value());
+        }
+    }
+
+    // xml_xslt30_evaluate
+    static void evaluate(Run r, Instr i, Out o)
+    {
+        Static st = i.st;
+        String text = Xslt30Tree.join(r, Xslt30Run.eval(r, Xslt30Compile.attr(i, "xpath").expr), "");
+        // The attribute schema-aware must be a boolean, there are no schema types to import.
+        Xslt30Run.avtBool(r, i, "schema-aware", false);
+
+        XPath31.Settings settings = st.xpath.copy();
+        settings.decimalFormats = st.pkg != null ? st.pkg.formats : new ArrayList<>();
+        String base = Xslt30Run.avt(r, i, "base-uri", null);
+        if (base != null)
+        {
+            int[] error = new int[1];
+            settings.baseUri = XmlUri.buildSafe(base, st.xpath.baseUri, error);
+            if (error[0] != 0 || settings.baseUri == null) throw Xslt30Run.fail(r, "XTDE3160", "the base-uri \"" + XPath31.cutBytes(base, 200) + "\" is not a URI");
+        }
+        Attr nsc = Xslt30Compile.attr(i, "namespace-context");
+        if (nsc != null)
+        {
+            Seq v = Xslt30Run.eval(r, nsc.expr);
+            XmlNode node = v.n() == 1 ? XPath31Host.node(v, 0) : null;
+            if (node == null) throw Xslt30Run.fail(r, "XTTE3170", "the namespace-context is not a single node");
+            nodeNamespaces(node, settings);
+        }
+
+        // The context item: absent, or one item.
+        Focus focus = null;
+        Attr ci = Xslt30Compile.attr(i, "context-item");
+        if (ci != null)
+        {
+            Seq v = Xslt30Run.eval(r, ci.expr);
+            if (v.n() > 1) throw Xslt30Run.fail(r, "XTTE3210", "the context-item is a sequence of " + v.n() + " items");
+            if (v.n() == 1) focus = Xslt30Run.focus(v, 0, 1);
+        }
+
+        List<Name> names = new ArrayList<>();
+        List<Seq> values = new ArrayList<>();
+        evaluateParams(r, i, names, values);
+
+        // The same text with the same static context is compiled once.
+        StringBuilder key = new StringBuilder();
+        addKey(key, text);
+        addKey(key, settings.baseUri);
+        addKey(key, settings.defaultElementNamespace);
+        for (int k = 0; nsc != null && k < settings.namespaces.length; k++)
+        {
+            addKey(key, settings.namespaces[k][0]);
+            addKey(key, settings.namespaces[k][1]);
+        }
+        for (Name name : names)
+        {
+            addKey(key, name.uri());
+            addKey(key, name.local());
+        }
+        Map<String, Expr> evaluated = r.evaluated.computeIfAbsent(i, k -> new HashMap<>());
+        Expr expr = evaluated.get(key.toString());
+        if (expr == null)
+        {
+            EvaluateNames en = new EvaluateNames(st.pkg, names);
+            settings.names = en;
+            try
+            {
+                expr = XPath31.compile(text, settings);
+            }
+            catch (XPath31Error e)
+            {
+                // An undeclared variable keeps its code, as in the W3C suite, the other static errors
+                // are XTDE3160.
+                String code = e.notImplemented ? "" : e.code.equals("XPST0008") ? "XPST0008" : "XTDE3160";
+                throw Xslt30Run.fail(r, code, e.text + " in the target expression \"" + XPath31.cutBytes(text, 200) + "\" of xsl:evaluate");
+            }
+            en.compiling = false;
+            evaluated.put(key.toString(), expr);
+        }
+
+        // The parameters are the slots of a new frame, and the target expression has its own focus.
+        State before = r.save();
+        r.d.slots = values.toArray(new Seq[0]);
+        r.d.focus = focus;
+        Seq v = Xslt30Run.eval(r, expr);
+        r.d = before;
+        r.c.at = i;
+        Xslt30Tree.addValue(r, o, Xslt30Run.convert(r, v, Xslt30Compile.attr(i, "as"), "result of xsl:evaluate", "XTTE0780"));
     }
 }

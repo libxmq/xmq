@@ -66,18 +66,6 @@ final class Xslt30Run
         throw Xslt30Module.raise(r.c, null, code, message);
     }
 
-    /** The stylesheet needs a part of the C engine that is not ported yet. */
-    static Xslt30Error notPorted(Run r)
-    {
-        throw fail(r, "", "not ported yet");
-    }
-
-    /** xml_xslt30_fn_transform is not ported yet. */
-    static final XPath31.Transform NO_TRANSFORM = (c, options, base) ->
-    {
-        throw new XPath31Error("", "not ported yet", true, null, null);
-    };
-
     /** Raise the error of the evaluator. An error from a callback keeps its position. */
     // xml_xslt30_rethrow
     static Xslt30Error rethrow(Run r, XPath31Error e)
@@ -1281,7 +1269,8 @@ final class Xslt30Run
             Xslt30Merge.merge(r, i, o);
             return;
         case Xslt30Tables.EVALUATE:
-            throw notPorted(r);
+            Xslt30Control.evaluate(r, i, o);
+            return;
         case Xslt30Tables.RESULT_DOCUMENT:
             Xslt30Output.resultDocument(r, i);
             return;
@@ -1980,7 +1969,8 @@ final class Xslt30Run
         r.c.settings = new Xslt30.Settings();
         for (Component k = s.first; k != null; k = k.next) if (k.kind == Xslt30.C_ACCUMULATOR) r.hasAccumulators = true;
         r.settings = start.xpath.copy();
-        if (r.settings.transform == null) r.settings.transform = NO_TRANSFORM;
+        // fn:transform compiles with the settings of the start, and starts like this run.
+        if (r.settings.transform == null) r.settings.transform = new Xslt30Transform(start.compile, start);
         r.ctx = r.c.s.ctx = XPath31Host.newContext(r.settings, new Host(r));
         XPath31Host.numberAfter(r.ctx, s.ctx);
         r.globals = new Seq[s.globals.size()];

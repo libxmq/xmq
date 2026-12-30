@@ -926,3 +926,9 @@ runs the own cases of `tests/xslt30/run.txt` too, which got 85 new ones.
 
 Groups, keys, `xsl:number`, `xsl:iterate`, `xsl:try`, maps, `xsl:source-document`, `xsl:merge` and accumulators run in Java. `make
 test_xslt30j`: 10579 cases give the same as `xmq`, 63 wait for the parts that are left, none differ. `tests/xslt30/run.txt` got 161 new cases.
+
+## 2026-12-30 xsl:evaluate and fn:transform in Java
+
+The XSLT 3.0 engine in Java is complete, all 10642 cases of the W3C suite give the same as `xmq`, and `:select3` in `xmqj` has `fn:transform`.
+A stylesheet that called itself without end with `fn:transform` crashed `xmq`: now 100 levels is the limit in both, and nested transforms
+share the stack limit in C. `tests/xslt30/run.txt` got 136 new cases.

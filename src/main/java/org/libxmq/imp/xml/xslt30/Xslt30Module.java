@@ -1330,7 +1330,10 @@ final class Xslt30Module
         {
             try
             {
-                return XmlParser.parse(buf, null, 0);
+                // The parser gives a document without a name another url.
+                XmlDocument dom = XmlParser.parse(buf, null, 0);
+                XmlDomApi.domSetUrl(dom, null);
+                return dom;
             }
             catch (XmlParseException e)
             {
@@ -1342,6 +1345,7 @@ final class Xslt30Module
         {
             XmlDocument dom = XsltSupport.parseModule(buf);
             if (dom == null) message[0] = "it is not xmq";
+            else XmlDomApi.domSetUrl(dom, null);
             return dom;
         }
         catch (ParseException e)

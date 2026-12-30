@@ -14,7 +14,7 @@
 # Usage: compare_details.py TITLE C_DETAILS JAVA_DETAILS RESULTS
 #
 # RESULTS gets the class of every case and both lines of those that are not SAME. The exit code is 1
-# when there is a case that is not SAME or NOT_YET.
+# when there is a case that is not SAME.
 import collections
 import sys
 
@@ -50,7 +50,6 @@ with open(results, 'w', encoding='utf-8', errors='surrogateescape') as out:
         out.write('%s %s\n' % (kind, case))
         if kind != 'SAME':
             out.write('    C    %s\n    Java %s\n' % (a, b))
-        if kind not in ('SAME', 'NOT_YET'):
             bad.append((kind, case, a, b))
 for kind, case, a, b in bad[:10]:
     text = '%s: %s %s\n    C    %s\n    Java %s' % (title, kind, case, (a or '')[:300], (b or '')[:300])

@@ -122,14 +122,6 @@ then
     exit 1
 fi
 rm -rf "$OUTPUT/parts"
-# A stylesheet with fn:transform in a static expression cannot be compiled in Java yet.
-for x in c java
-do
-    awk 'NR == FNR { if ($2 == "NOT_YET") skip[$1] = 1; next } !($1 in skip)' "$OUTPUT/compiled_java.txt" "$OUTPUT/compiled_$x.txt" > "$OUTPUT/$x.tmp"
-done
-echo "XSLT 3.0 compiled: $(awk '$2 == "NOT_YET"' "$OUTPUT/compiled_java.txt" | wc -l) stylesheets left out, they have fn:transform in a static expression"
-mv "$OUTPUT/c.tmp" "$OUTPUT/compiled_c.txt"
-mv "$OUTPUT/java.tmp" "$OUTPUT/compiled_java.txt"
 python3 tests/qt3/compare_details.py "XSLT 3.0 modules" "$OUTPUT/modules_c.txt" "$OUTPUT/modules_java.txt" "$OUTPUT/modules_compared.txt" &
 MODULES_PID=$!
 python3 tests/qt3/compare_details.py "XSLT 3.0 compiled" "$OUTPUT/compiled_c.txt" "$OUTPUT/compiled_java.txt" "$OUTPUT/compiled_compared.txt"
