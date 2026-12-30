@@ -837,3 +837,8 @@ The LL(*) interpreter, the Earley parser and `xmqj --traceixml`, which showed th
 
 `make testcj` also compares the ixml results of `xmq` and `xmqj` on 280 grammars and inputs. `make test_ixml_standard_xmq` (3 of
 890 fail) and `make test_ixml_standard_xmqj` (45 fail) run the ixml community suite, the failures are in TODO.
+
+## 2026-12-30 The XPath 3.1 compiler of xmqj
+
+The compiler of select3 is ported to Java: the syntax tree, the names and types and the static errors. `make test_qt3j`
+runs the QT3 suite with `xmqj` and compares each case with `xmq`, the 21434 trees and errors are the same. No evaluation yet.

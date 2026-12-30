@@ -41,6 +41,7 @@ java                       | testj                          |    |      | java  
 cj                         | testcj                         |    |      | java                                                         | The C xmq against the Java xmqj byte for byte.
 diff                       | testdiff                       |    |      | 3rdparty/libxml2 3rdparty/libxslt                            | The native xml parts against the real libxml2 and libxslt.
 qt3                        | test_qt3                       |    |      | 3rdparty/qt3tests                                            | XPath 3.1, the W3C QT3 suite.
+qt3j                       | test_qt3j                      |    |      | 3rdparty/qt3tests java                                       | XPath 3.1, the W3C QT3 suite with xmqj, compared with xmq.
 xslt30                     | test_xslt30                    |    |      | 3rdparty/xslt30tests                                         | XSLT 3.0, the W3C suite.
 saxon                      | test_saxon                     |    |      | java ~/.m2/repository/net/sf/saxon/Saxon-HE                  | select3 against Saxon-HE.
 saxon_xslt                 | test_saxon_xslt                |    |      | java 3rdparty/xslt30tests ~/.m2/repository/net/sf/saxon/Saxon-HE | The W3C XSLT 3.0 suite with Saxon-HE.

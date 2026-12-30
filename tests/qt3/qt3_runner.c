@@ -3,7 +3,7 @@
 /* Run test sets of the W3C QT3 test suite (3rdparty/qt3tests, fetched with
    3rdparty/fetch_and_build.sh qt3tests) with the XPath 3.1 evaluator of select3.
 
-   Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS
+   Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS [DETAILS]
 
    TEST_SETS lists the names of the test sets to run, one per line. Every test case is
    classified and written to RESULTS, one line per case: "set case STATUS detail".
@@ -17,7 +17,18 @@
 
    KNOWN_FAILURES lists the cases ("set case") that are expected not to pass, grouped by a
    # comment with the reason. The run fails (exit 1) when a case that is not listed does
-   not pass, or when a listed case passes or is skipped (remove it from the list). */
+   not pass, or when a listed case passes or is skipped (remove it from the list).
+
+   DETAILS is written for the comparison with xmqj (tests/qt3/Qt3Runner.java, the same runner in
+   Java, and tests/qt3/compare_details.py), one line per case that runs: "set case" and
+     R size (type text)...   the result, a long text is replaced by its length and a hash.
+     E code line:col message
+     N what                  not implemented.
+
+   Built with QT3_AST and linked with tests/qt3/ast_text.c before the library, the runner only
+   compiles the expression of every case, also of those that do not apply, and writes to DETAILS
+     A tree                  the syntax tree
+   or the static error, and nothing to RESULTS. */
 
 #include"xmq.h"
 #include"parts/xmq_internals.h"
@@ -30,6 +41,11 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
+
+#ifdef QT3_AST
+/** The syntax tree of the expression as text, malloced, or NULL and the error (ast_text.c). */
+char *xp3_ast_text(const char *expr, const Xp3Settings *settings, Xp3Error *error);
+#endif
 
 typedef struct
 {
@@ -506,6 +522,71 @@ static void canonical_node(Buf *b, XMQNode *n)
     default:
         break;
     }
+}
+
+// Details ////////////////////////////////////////////////////////////////////////////////
+
+static FILE *details;
+
+/** Write the text on one line, a long one as its length in bytes and its FNV-1a hash. */
+static void write_text(const char *s)
+{
+    size_t n = strlen(s);
+    if (n > 400)
+    {
+        uint64_t h = 14695981039346656037ULL;
+        for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 1099511628211ULL;
+        fprintf(details, "#%zu:%016llx", n, (unsigned long long)h);
+        return;
+    }
+    for (; *s; s++)
+    {
+        if (*s == '\n') fputs("\\n", details);
+        else if (*s == '\r') fputs("\\r", details);
+        else if (*s == '\\') fputs("\\\\", details);
+        else fputc(*s, details);
+    }
+}
+
+static void write_details(const char *set, const char *name, const Xp3Result *r, const char *ast, const Xp3Error *error)
+{
+    if (!details) return;
+    fprintf(details, "%s %s ", set, name);
+    if (ast)
+    {
+        fputs("A ", details);
+        write_text(ast);
+    }
+    else if (r)
+    {
+        fprintf(details, "R %zu", xp3_result_size(r));
+        for (size_t i = 0; i < xp3_result_size(r); i++)
+        {
+            fprintf(details, " (%s ", xp3_result_type(r, i));
+            XMQNode *n = xp3_result_node(r, i);
+            if (n)
+            {
+                Buf b = { NULL, 0, 0 };
+                buf_add(&b, "");
+                canonical_node(&b, n);
+                write_text(b.s);
+                free(b.s);
+            }
+            else write_text(xp3_result_string(r, i));
+            fputs(")", details);
+        }
+    }
+    else if (error->not_implemented)
+    {
+        fputs("N ", details);
+        write_text(error->message);
+    }
+    else
+    {
+        fprintf(details, "E %s %zu:%zu ", error->code, error->line, error->col);
+        write_text(error->message);
+    }
+    fputs("\n", details);
 }
 
 /** assert-xml: the result serialized is the expected xml, compared as canonical texts. */
@@ -1102,6 +1183,9 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
         else if (!set_applies && !strncmp(set_reason, "spec ", 5)) set_applies = true;
     }
     XMQDoc *context = NULL;
+#ifdef QT3_AST
+    set_applies = case_applies = true;
+#endif
     if (!set_applies || !case_applies)
     {
         set_verdict(&v, "SKIP", "%s%s", !case_applies ? reason : set_reason, NULL);
@@ -1162,22 +1246,36 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
         if (ok && test && result)
         {
             char *expr = text(test);
+#ifdef QT3_AST
+            (void)check;
+            Xp3Error ast_error;
+            char *ast = xp3_ast_text(expr, &settings, &ast_error);
+            write_details(set, name, NULL, ast, &ast_error);
+            free(ast);
+#else
             Outcome o;
             XMQNode *ctx = context ? xml_dom_document(xmq_get_dom(context)) : NULL;
             o.result = xp3_evaluate(expr, ctx, &settings, &o.error);
             o.expr = expr;
             o.context = ctx;
             o.settings = &settings;
+            write_details(set, name, o.result, NULL, &o.error);
             Verdict cv;
             if (check(first_element(result), &o, &cv)) v.status = "PASS";
             else v = cv;
             xp3_result_free(o.result);
+#endif
             free(expr);
         }
         for (size_t i = 0; i < settings.num_resources; i++) free((char*)resources[i].file);
         free_extra(&extra);
     }
     if (context) xmqFreeDoc(context);
+#ifdef QT3_AST
+    (void)known;
+    (void)out;
+    return;
+#endif
 
     char key[512];
     snprintf(key, sizeof(key), "%s %s", set, name);
@@ -1204,9 +1302,9 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
 
 int main(int argc, char **argv)
 {
-    if (argc != 5)
+    if (argc != 5 && argc != 6)
     {
-        fprintf(stderr, "Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS\n");
+        fprintf(stderr, "Usage: qt3_runner QT3_DIR TEST_SETS KNOWN_FAILURES RESULTS [DETAILS]\n");
         return 2;
     }
     const char *qt3 = argv[1];
@@ -1221,6 +1319,16 @@ int main(int argc, char **argv)
     {
         fprintf(stderr, "qt3_runner: cannot write %s\n", argv[4]);
         return 2;
+    }
+
+    if (argc == 6)
+    {
+        details = fopen(argv[5], "w");
+        if (!details)
+        {
+            fprintf(stderr, "qt3_runner: cannot write %s\n", argv[5]);
+            return 2;
+        }
     }
 
     char *catalog_file = join_path(qt3, "catalog.xml");
@@ -1277,6 +1385,7 @@ int main(int argc, char **argv)
         free(path);
     }
     fclose(out);
+    if (details) fclose(details);
 
     printf("QT3: %d passed, %d failed, %d wrong error, %d not implemented, %d skipped, %d unexpected\n",
            num_pass, num_fail, num_wrong_error, num_notimpl, num_skip, num_unexpected);

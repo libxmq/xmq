@@ -4,18 +4,24 @@ package org.libxmq.imp.xml.xpath31;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.DateTime;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.Duration;
 import org.libxmq.imp.xml.xpath31.XPath31Decimal.Dec;
+import org.libxmq.imp.xml.xpath31.XPath31Format.DecimalFormat;
 
 /**
- * XPath 3.1 on the native dom, a port of xml_xpath31.c. So far the values: the atomic types
+ * XPath 3.1 on the native dom, a port of xml_xpath31.c. So far the values (the atomic types
  * and their hierarchy, the items and sequences, the conversion of numbers and strings, the
- * effective boolean value and the casts.
+ * effective boolean value and the casts) and the compiler, from the text of an expression to
+ * its syntax tree with the static errors.
  *
  * <p>As in C a function is named after the C function, xp3_foo_bar becomes fooBar with a
  * comment with the C name. Strings are Java strings, positions and lengths count code points.
@@ -191,7 +197,7 @@ public final class XPath31
         }
     }
 
-    /** The parts of the static context that the values use (Xp3Static), the evaluator adds the rest. */
+    /** The static context of an expression (Xp3Static), taken from the settings it is compiled with. */
     static final class Static
     {
         // Prefix and uri pairs that may be used in addition to the predeclared ones.
@@ -200,6 +206,620 @@ public final class XPath31
         String defaultElementNamespace;
         // Only xml is predeclared.
         boolean noPredeclared;
+        List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
+        // The static base URI, null for none.
+        String baseUri;
+        // The default collation (null for the codepoint collation), its URI and the aliases.
+        XPath31Collation defaultCollation;
+        String defaultCollationUri;
+        String[][] collationAliases = new String[0][];
+        // The variables and functions of the host, null for none.
+        Names names;
+    }
+
+    // Xp3AstKind, the same numbers as in C.
+    static final int XA_SEQUENCE = 0; // The comma, kids are concatenated, no kids is ().
+    static final int XA_INTEGER = 1;
+    static final int XA_DECIMAL = 2;
+    static final int XA_DOUBLE = 3;
+    static final int XA_STRING = 4;
+    static final int XA_CONTEXT = 5; // .
+    static final int XA_OR = 6;
+    static final int XA_AND = 7;
+    static final int XA_GENERAL_COMP = 8;
+    static final int XA_VALUE_COMP = 9;
+    static final int XA_NODE_COMP = 10;
+    static final int XA_CONCAT = 11; // ||
+    static final int XA_RANGE = 12; // to
+    static final int XA_ARITH = 13;
+    static final int XA_UNARY = 14;
+    static final int XA_UNION = 15;
+    static final int XA_INTERSECT = 16;
+    static final int XA_EXCEPT = 17;
+    static final int XA_MAP = 18; // !
+    static final int XA_ROOT = 19; // /
+    static final int XA_PATH = 20; // E1/E2
+    static final int XA_STEP = 21;
+    static final int XA_FILTER = 22; // E[p]...
+    static final int XA_CALL = 23;
+    static final int XA_CAST = 24; // cast as, and the constructor functions.
+    static final int XA_CASTABLE = 25;
+    static final int XA_INSTANCE_OF = 26;
+    static final int XA_TREAT = 27;
+    static final int XA_VAR = 28; // $name, the value in the slot of the variable.
+    static final int XA_HOST_VAR = 29; // $name of a variable of the host, slot is its id.
+    static final int XA_HOST_CALL = 30; // A call of the function host of the host.
+    static final int XA_FOR = 31; // for, kids are the bound sequence and the return expression.
+    static final int XA_LET = 32;
+    static final int XA_SOME = 33;
+    static final int XA_EVERY = 34;
+    static final int XA_IF = 35; // kids are the condition, then and else.
+    static final int XA_VALUE = 36; // A value computed already, the argument of a dynamic call of a built-in function.
+    static final int XA_FUNCTION_REF = 37; // f#n, call is the call (or the cast) to copy when it is called.
+    static final int XA_INLINE = 38; // function ($p) { body }, kids[0] is the body.
+    static final int XA_DYNAMIC_CALL = 39; // kids[0] is the function, the others the arguments.
+    static final int XA_PLACEHOLDER = 40; // The argument ? of a partial application.
+    static final int XA_LOOKUP = 41; // E?K, kids[0] is E or NULL for the unary ?K, kids[1] K unless a wildcard.
+    static final int XA_MAP_CONSTRUCTOR = 42; // map { k: v }, the kids are the keys and values.
+    static final int XA_SQUARE_ARRAY = 43; // [ a, b ], a member per kid.
+    static final int XA_CURLY_ARRAY = 44; // array { E }, a member per item.
+    static final int XA_NOT_IMPLEMENTED = 45;
+
+    // Xp3Op, the same numbers as in C.
+    static final int OP_ADD = 0, OP_SUB = 1, OP_MUL = 2, OP_DIV = 3, OP_IDIV = 4, OP_MOD = 5;
+    static final int OP_EQ = 6, OP_NE = 7, OP_LT = 8, OP_LE = 9, OP_GT = 10, OP_GE = 11;
+    static final int OP_IS = 12, OP_PRECEDES = 13, OP_FOLLOWS = 14;
+
+    // Xp3Axis, the same numbers as in C.
+    static final int AXIS_CHILD = 0, AXIS_DESCENDANT = 1, AXIS_ATTRIBUTE = 2, AXIS_SELF = 3;
+    static final int AXIS_DESCENDANT_OR_SELF = 4, AXIS_FOLLOWING_SIBLING = 5, AXIS_FOLLOWING = 6;
+    static final int AXIS_PARENT = 7, AXIS_ANCESTOR = 8, AXIS_PRECEDING_SIBLING = 9, AXIS_PRECEDING = 10;
+    static final int AXIS_ANCESTOR_OR_SELF = 11;
+
+    // Xp3Test, the same numbers as in C.
+    static final int TEST_NAME = 0; // uri and local, either may be NULL for a wildcard.
+    static final int TEST_NODE = 1;
+    static final int TEST_TEXT = 2;
+    static final int TEST_COMMENT = 3;
+    static final int TEST_PI = 4; // local is the target or NULL.
+    static final int TEST_ELEMENT = 5; // element(name) or element(*), with the name in uri and local.
+    static final int TEST_ATTRIBUTE = 6;
+    static final int TEST_DOCUMENT = 7;
+    static final int TEST_NAMESPACE_NODE = 8;
+
+    // Xp3Function, the same numbers as in C.
+    static final int FN_NONE = -1; // A function of F&O 3.1 that is not implemented yet.
+    static final int FN_COUNT = 0, FN_STRING = 1, FN_STRING_LENGTH = 2, FN_NUMBER = 3, FN_BOOLEAN = 4;
+    static final int FN_NOT = 5, FN_TRUE = 6, FN_FALSE = 7, FN_POSITION = 8, FN_LAST = 9;
+    static final int FN_EMPTY = 10, FN_EXISTS = 11, FN_HEAD = 12, FN_TAIL = 13, FN_INSERT_BEFORE = 14;
+    static final int FN_REMOVE = 15;
+    static final int FN_REVERSE = 16, FN_SUBSEQUENCE = 17, FN_UNORDERED = 18, FN_INDEX_OF = 19;
+    static final int FN_DISTINCT_VALUES = 20;
+    static final int FN_ZERO_OR_ONE = 21, FN_ONE_OR_MORE = 22, FN_EXACTLY_ONE = 23, FN_DATA = 24, FN_ERROR = 25;
+    static final int FN_DEEP_EQUAL = 26;
+    // Strings, xp3_eval_string_function.
+    static final int FN_CODEPOINTS_TO_STRING = 27, FN_STRING_TO_CODEPOINTS = 28, FN_COMPARE = 29;
+    static final int FN_CODEPOINT_EQUAL = 30;
+    static final int FN_CONCAT = 31, FN_STRING_JOIN = 32, FN_SUBSTRING = 33, FN_NORMALIZE_SPACE = 34;
+    static final int FN_NORMALIZE_UNICODE = 35, FN_UPPER_CASE = 36;
+    static final int FN_LOWER_CASE = 37, FN_TRANSLATE = 38, FN_CONTAINS = 39, FN_STARTS_WITH = 40;
+    static final int FN_ENDS_WITH = 41;
+    static final int FN_SUBSTRING_BEFORE = 42, FN_SUBSTRING_AFTER = 43, FN_CONTAINS_TOKEN = 44;
+    static final int FN_ENCODE_FOR_URI = 45;
+    static final int FN_IRI_TO_URI = 46, FN_ESCAPE_HTML_URI = 47, FN_COLLATION_KEY = 48;
+    static final int FN_DEFAULT_COLLATION = 49;
+    // Numbers and aggregates, xp3_eval_numeric_function.
+    static final int FN_ABS = 50, FN_CEILING = 51, FN_FLOOR = 52, FN_ROUND = 53, FN_ROUND_HALF_TO_EVEN = 54;
+    static final int FN_SUM = 55, FN_AVG = 56, FN_MIN = 57, FN_MAX = 58;
+    static final int FN_MATH_PI = 59, FN_MATH_EXP = 60, FN_MATH_EXP10 = 61, FN_MATH_LOG = 62, FN_MATH_LOG10 = 63;
+    static final int FN_MATH_POW = 64, FN_MATH_SQRT = 65, FN_MATH_SIN = 66, FN_MATH_COS = 67, FN_MATH_TAN = 68;
+    static final int FN_MATH_ASIN = 69, FN_MATH_ACOS = 70, FN_MATH_ATAN = 71, FN_MATH_ATAN2 = 72;
+    // QNames and nodes, xp3_eval_node_function.
+    static final int FN_QNAME = 73, FN_RESOLVE_QNAME = 74, FN_PREFIX_FROM_QNAME = 75;
+    static final int FN_LOCAL_NAME_FROM_QNAME = 76;
+    static final int FN_NAMESPACE_URI_FROM_QNAME = 77, FN_NAMESPACE_URI_FOR_PREFIX = 78;
+    static final int FN_IN_SCOPE_PREFIXES = 79;
+    static final int FN_NAME = 80, FN_LOCAL_NAME = 81, FN_NAMESPACE_URI = 82, FN_NODE_NAME = 83, FN_NILLED = 84;
+    static final int FN_ROOT = 85, FN_HAS_CHILDREN = 86, FN_INNERMOST = 87, FN_OUTERMOST = 88, FN_PATH = 89;
+    static final int FN_LANG = 90;
+    static final int FN_GENERATE_ID = 91, FN_ID = 92, FN_IDREF = 93, FN_ELEMENT_WITH_ID = 94, FN_TRACE = 95;
+    // Dates, times and durations, xp3_eval_date_function.
+    static final int FN_DATETIME = 96, FN_YEARS_FROM_DURATION = 97, FN_MONTHS_FROM_DURATION = 98;
+    static final int FN_DAYS_FROM_DURATION = 99;
+    static final int FN_HOURS_FROM_DURATION = 100, FN_MINUTES_FROM_DURATION = 101;
+    static final int FN_SECONDS_FROM_DURATION = 102;
+    static final int FN_YEAR_FROM_DATETIME = 103, FN_MONTH_FROM_DATETIME = 104, FN_DAY_FROM_DATETIME = 105;
+    static final int FN_HOURS_FROM_DATETIME = 106, FN_MINUTES_FROM_DATETIME = 107;
+    static final int FN_SECONDS_FROM_DATETIME = 108;
+    static final int FN_TIMEZONE_FROM_DATETIME = 109, FN_YEAR_FROM_DATE = 110, FN_MONTH_FROM_DATE = 111;
+    static final int FN_DAY_FROM_DATE = 112;
+    static final int FN_TIMEZONE_FROM_DATE = 113, FN_HOURS_FROM_TIME = 114, FN_MINUTES_FROM_TIME = 115;
+    static final int FN_SECONDS_FROM_TIME = 116;
+    static final int FN_TIMEZONE_FROM_TIME = 117, FN_ADJUST_DATETIME_TO_TIMEZONE = 118;
+    static final int FN_ADJUST_DATE_TO_TIMEZONE = 119;
+    static final int FN_ADJUST_TIME_TO_TIMEZONE = 120, FN_CURRENT_DATETIME = 121, FN_CURRENT_DATE = 122;
+    static final int FN_CURRENT_TIME = 123;
+    static final int FN_IMPLICIT_TIMEZONE = 124, FN_PARSE_IETF_DATE = 125;
+    // Higher order functions, maps and arrays, xp3_eval_hof_function.
+    static final int FN_FOR_EACH = 126, FN_FILTER = 127, FN_FOLD_LEFT = 128, FN_FOLD_RIGHT = 129;
+    static final int FN_FOR_EACH_PAIR = 130, FN_SORT = 131;
+    static final int FN_APPLY = 132, FN_FUNCTION_LOOKUP = 133, FN_FUNCTION_NAME = 134, FN_FUNCTION_ARITY = 135;
+    static final int FN_MAP_MERGE = 136, FN_MAP_SIZE = 137, FN_MAP_KEYS = 138, FN_MAP_CONTAINS = 139;
+    static final int FN_MAP_GET = 140, FN_MAP_FIND = 141;
+    static final int FN_MAP_PUT = 142, FN_MAP_ENTRY = 143, FN_MAP_REMOVE = 144, FN_MAP_FOR_EACH = 145;
+    static final int FN_ARRAY_SIZE = 146, FN_ARRAY_GET = 147, FN_ARRAY_PUT = 148, FN_ARRAY_APPEND = 149;
+    static final int FN_ARRAY_SUBARRAY = 150;
+    static final int FN_ARRAY_REMOVE = 151, FN_ARRAY_INSERT_BEFORE = 152, FN_ARRAY_HEAD = 153;
+    static final int FN_ARRAY_TAIL = 154, FN_ARRAY_REVERSE = 155;
+    static final int FN_ARRAY_JOIN = 156, FN_ARRAY_FOR_EACH = 157, FN_ARRAY_FILTER = 158;
+    static final int FN_ARRAY_FOLD_LEFT = 159;
+    static final int FN_ARRAY_FOLD_RIGHT = 160, FN_ARRAY_FOR_EACH_PAIR = 161, FN_ARRAY_SORT = 162;
+    static final int FN_ARRAY_FLATTEN = 163;
+    // Regular expressions, xp3_eval_regex_function.
+    static final int FN_MATCHES = 164, FN_REPLACE = 165, FN_TOKENIZE = 166, FN_ANALYZE_STRING = 167;
+    // Formatting, xp3_eval_format_function.
+    static final int FN_FORMAT_INTEGER = 168, FN_FORMAT_NUMBER = 169, FN_FORMAT_DATE = 170, FN_FORMAT_TIME = 171;
+    static final int FN_FORMAT_DATETIME = 172;
+    // Json and serialization, xp3_eval_json_function.
+    static final int FN_PARSE_JSON = 173, FN_JSON_DOC = 174, FN_JSON_TO_XML = 175, FN_XML_TO_JSON = 176;
+    static final int FN_SERIALIZE = 177;
+    // Documents and the environment, xp3_eval_doc_function.
+    static final int FN_DOC = 178, FN_DOC_AVAILABLE = 179, FN_DOCUMENT_URI = 180, FN_BASE_URI = 181;
+    static final int FN_STATIC_BASE_URI = 182;
+    static final int FN_RESOLVE_URI = 183, FN_PARSE_XML = 184, FN_PARSE_XML_FRAGMENT = 185;
+    static final int FN_UNPARSED_TEXT = 186;
+    static final int FN_UNPARSED_TEXT_LINES = 187, FN_UNPARSED_TEXT_AVAILABLE = 188, FN_TRANSFORM = 189;
+    static final int FN_COLLECTION = 190, FN_URI_COLLECTION = 191;
+    static final int FN_ENVIRONMENT_VARIABLE = 192, FN_AVAILABLE_ENVIRONMENT_VARIABLES = 193;
+    static final int FN_DEFAULT_LANGUAGE = 194;
+    static final int FN_RANDOM_NUMBER_GENERATOR = 195;
+
+    // Xp3SeqTypeKind, the same numbers as in C.
+    static final int ST_ITEM = 0; // item()
+    static final int ST_ATOMIC = 1; // An atomic type, or xs:anyAtomicType or xs:numeric.
+    static final int ST_NODE = 2; // A kind test, held in a step.
+    static final int ST_EMPTY = 3; // empty-sequence()
+    static final int ST_FUNCTION = 4; // function(*) or function(...) as T
+    static final int ST_MAP = 5; // map(*) or map(K, V)
+    static final int ST_ARRAY = 6; // array(*) or array(T)
+
+    // Xp3FunctionInfo: the name, the arities (a digit is an allowed number of arguments, a digit followed
+    // by + that number or more) and the function.
+    private static final class FunctionInfo
+    {
+        final String name;
+        final String arities;
+        final int fn;
+
+        FunctionInfo(String name, String arities, int fn)
+        {
+            this.name = name;
+            this.arities = arities;
+            this.fn = fn;
+        }
+    }
+
+    private static FunctionInfo f(String name, String arities, int fn)
+    {
+        return new FunctionInfo(name, arities, fn);
+    }
+
+    // xp3_fn_functions
+    private static final FunctionInfo[] FN_FUNCTIONS =
+    {
+        f("abs", "1", FN_ABS),
+        f("adjust-date-to-timezone", "12", FN_ADJUST_DATE_TO_TIMEZONE),
+        f("adjust-dateTime-to-timezone", "12", FN_ADJUST_DATETIME_TO_TIMEZONE),
+        f("adjust-time-to-timezone", "12", FN_ADJUST_TIME_TO_TIMEZONE),
+        f("analyze-string", "23", FN_ANALYZE_STRING),
+        f("apply", "2", FN_APPLY),
+        f("available-environment-variables", "0", FN_AVAILABLE_ENVIRONMENT_VARIABLES),
+        f("avg", "1", FN_AVG),
+        f("base-uri", "01", FN_BASE_URI),
+        f("boolean", "1", FN_BOOLEAN),
+        f("ceiling", "1", FN_CEILING),
+        f("codepoint-equal", "2", FN_CODEPOINT_EQUAL),
+        f("codepoints-to-string", "1", FN_CODEPOINTS_TO_STRING),
+        f("collation-key", "12", FN_COLLATION_KEY),
+        f("collection", "01", FN_COLLECTION),
+        f("compare", "23", FN_COMPARE),
+        f("concat", "2+", FN_CONCAT),
+        f("contains", "23", FN_CONTAINS),
+        f("contains-token", "23", FN_CONTAINS_TOKEN),
+        f("count", "1", FN_COUNT),
+        f("current-date", "0", FN_CURRENT_DATE),
+        f("current-dateTime", "0", FN_CURRENT_DATETIME),
+        f("current-time", "0", FN_CURRENT_TIME),
+        f("data", "01", FN_DATA),
+        f("dateTime", "2", FN_DATETIME),
+        f("day-from-date", "1", FN_DAY_FROM_DATE),
+        f("day-from-dateTime", "1", FN_DAY_FROM_DATETIME),
+        f("days-from-duration", "1", FN_DAYS_FROM_DURATION),
+        f("deep-equal", "23", FN_DEEP_EQUAL),
+        f("default-collation", "0", FN_DEFAULT_COLLATION),
+        f("default-language", "0", FN_DEFAULT_LANGUAGE),
+        f("distinct-values", "12", FN_DISTINCT_VALUES),
+        f("doc", "1", FN_DOC),
+        f("doc-available", "1", FN_DOC_AVAILABLE),
+        f("document-uri", "01", FN_DOCUMENT_URI),
+        f("element-with-id", "12", FN_ELEMENT_WITH_ID),
+        f("empty", "1", FN_EMPTY),
+        f("encode-for-uri", "1", FN_ENCODE_FOR_URI),
+        f("ends-with", "23", FN_ENDS_WITH),
+        f("environment-variable", "1", FN_ENVIRONMENT_VARIABLE),
+        f("error", "0123", FN_ERROR),
+        f("escape-html-uri", "1", FN_ESCAPE_HTML_URI),
+        f("exactly-one", "1", FN_EXACTLY_ONE),
+        f("exists", "1", FN_EXISTS),
+        f("false", "0", FN_FALSE),
+        f("filter", "2", FN_FILTER),
+        f("floor", "1", FN_FLOOR),
+        f("fold-left", "3", FN_FOLD_LEFT),
+        f("fold-right", "3", FN_FOLD_RIGHT),
+        f("for-each", "2", FN_FOR_EACH),
+        f("for-each-pair", "3", FN_FOR_EACH_PAIR),
+        f("format-date", "25", FN_FORMAT_DATE),
+        f("format-dateTime", "25", FN_FORMAT_DATETIME),
+        f("format-integer", "23", FN_FORMAT_INTEGER),
+        f("format-number", "23", FN_FORMAT_NUMBER),
+        f("format-time", "25", FN_FORMAT_TIME),
+        f("function-arity", "1", FN_FUNCTION_ARITY),
+        f("function-lookup", "2", FN_FUNCTION_LOOKUP),
+        f("function-name", "1", FN_FUNCTION_NAME),
+        f("generate-id", "01", FN_GENERATE_ID),
+        f("has-children", "01", FN_HAS_CHILDREN),
+        f("head", "1", FN_HEAD),
+        f("hours-from-dateTime", "1", FN_HOURS_FROM_DATETIME),
+        f("hours-from-duration", "1", FN_HOURS_FROM_DURATION),
+        f("hours-from-time", "1", FN_HOURS_FROM_TIME),
+        f("id", "12", FN_ID),
+        f("idref", "12", FN_IDREF),
+        f("implicit-timezone", "0", FN_IMPLICIT_TIMEZONE),
+        f("in-scope-prefixes", "1", FN_IN_SCOPE_PREFIXES),
+        f("index-of", "23", FN_INDEX_OF),
+        f("innermost", "1", FN_INNERMOST),
+        f("insert-before", "3", FN_INSERT_BEFORE),
+        f("iri-to-uri", "1", FN_IRI_TO_URI),
+        f("json-doc", "12", FN_JSON_DOC),
+        f("json-to-xml", "12", FN_JSON_TO_XML),
+        f("lang", "12", FN_LANG),
+        f("last", "0", FN_LAST),
+        f("load-xquery-module", "12", FN_NONE),
+        f("local-name", "01", FN_LOCAL_NAME),
+        f("local-name-from-QName", "1", FN_LOCAL_NAME_FROM_QNAME),
+        f("lower-case", "1", FN_LOWER_CASE),
+        f("matches", "23", FN_MATCHES),
+        f("max", "12", FN_MAX),
+        f("min", "12", FN_MIN),
+        f("minutes-from-dateTime", "1", FN_MINUTES_FROM_DATETIME),
+        f("minutes-from-duration", "1", FN_MINUTES_FROM_DURATION),
+        f("minutes-from-time", "1", FN_MINUTES_FROM_TIME),
+        f("month-from-date", "1", FN_MONTH_FROM_DATE),
+        f("month-from-dateTime", "1", FN_MONTH_FROM_DATETIME),
+        f("months-from-duration", "1", FN_MONTHS_FROM_DURATION),
+        f("name", "01", FN_NAME),
+        f("namespace-uri", "01", FN_NAMESPACE_URI),
+        f("namespace-uri-for-prefix", "2", FN_NAMESPACE_URI_FOR_PREFIX),
+        f("namespace-uri-from-QName", "1", FN_NAMESPACE_URI_FROM_QNAME),
+        f("nilled", "01", FN_NILLED),
+        f("node-name", "01", FN_NODE_NAME),
+        f("normalize-space", "01", FN_NORMALIZE_SPACE),
+        f("normalize-unicode", "12", FN_NORMALIZE_UNICODE),
+        f("not", "1", FN_NOT),
+        f("number", "01", FN_NUMBER),
+        f("one-or-more", "1", FN_ONE_OR_MORE),
+        f("outermost", "1", FN_OUTERMOST),
+        f("parse-ietf-date", "1", FN_PARSE_IETF_DATE),
+        f("parse-json", "12", FN_PARSE_JSON),
+        f("parse-xml", "1", FN_PARSE_XML),
+        f("parse-xml-fragment", "1", FN_PARSE_XML_FRAGMENT),
+        f("path", "01", FN_PATH),
+        f("position", "0", FN_POSITION),
+        f("prefix-from-QName", "1", FN_PREFIX_FROM_QNAME),
+        f("QName", "2", FN_QNAME),
+        f("random-number-generator", "01", FN_RANDOM_NUMBER_GENERATOR),
+        f("remove", "2", FN_REMOVE),
+        f("replace", "34", FN_REPLACE),
+        f("resolve-QName", "2", FN_RESOLVE_QNAME),
+        f("resolve-uri", "12", FN_RESOLVE_URI),
+        f("reverse", "1", FN_REVERSE),
+        f("root", "01", FN_ROOT),
+        f("round", "12", FN_ROUND),
+        f("round-half-to-even", "12", FN_ROUND_HALF_TO_EVEN),
+        f("seconds-from-dateTime", "1", FN_SECONDS_FROM_DATETIME),
+        f("seconds-from-duration", "1", FN_SECONDS_FROM_DURATION),
+        f("seconds-from-time", "1", FN_SECONDS_FROM_TIME),
+        f("serialize", "12", FN_SERIALIZE),
+        f("sort", "123", FN_SORT),
+        f("starts-with", "23", FN_STARTS_WITH),
+        f("static-base-uri", "0", FN_STATIC_BASE_URI),
+        f("string", "01", FN_STRING),
+        f("string-join", "12", FN_STRING_JOIN),
+        f("string-length", "01", FN_STRING_LENGTH),
+        f("string-to-codepoints", "1", FN_STRING_TO_CODEPOINTS),
+        f("subsequence", "23", FN_SUBSEQUENCE),
+        f("substring", "23", FN_SUBSTRING),
+        f("substring-after", "23", FN_SUBSTRING_AFTER),
+        f("substring-before", "23", FN_SUBSTRING_BEFORE),
+        f("sum", "12", FN_SUM),
+        f("tail", "1", FN_TAIL),
+        f("timezone-from-date", "1", FN_TIMEZONE_FROM_DATE),
+        f("timezone-from-dateTime", "1", FN_TIMEZONE_FROM_DATETIME),
+        f("timezone-from-time", "1", FN_TIMEZONE_FROM_TIME),
+        f("tokenize", "123", FN_TOKENIZE),
+        f("trace", "12", FN_TRACE),
+        f("transform", "1", FN_TRANSFORM),
+        f("translate", "3", FN_TRANSLATE),
+        f("true", "0", FN_TRUE),
+        f("unordered", "1", FN_UNORDERED),
+        f("unparsed-text", "12", FN_UNPARSED_TEXT),
+        f("unparsed-text-available", "12", FN_UNPARSED_TEXT_AVAILABLE),
+        f("unparsed-text-lines", "12", FN_UNPARSED_TEXT_LINES),
+        f("upper-case", "1", FN_UPPER_CASE),
+        f("uri-collection", "01", FN_URI_COLLECTION),
+        f("xml-to-json", "12", FN_XML_TO_JSON),
+        f("year-from-date", "1", FN_YEAR_FROM_DATE),
+        f("year-from-dateTime", "1", FN_YEAR_FROM_DATETIME),
+        f("years-from-duration", "1", FN_YEARS_FROM_DURATION),
+        f("zero-or-one", "1", FN_ZERO_OR_ONE),
+    };
+
+    // xp3_math_functions
+    private static final FunctionInfo[] MATH_FUNCTIONS =
+    {
+        f("acos", "1", FN_MATH_ACOS),
+        f("asin", "1", FN_MATH_ASIN),
+        f("atan", "1", FN_MATH_ATAN),
+        f("atan2", "2", FN_MATH_ATAN2),
+        f("cos", "1", FN_MATH_COS),
+        f("exp", "1", FN_MATH_EXP),
+        f("exp10", "1", FN_MATH_EXP10),
+        f("log", "1", FN_MATH_LOG),
+        f("log10", "1", FN_MATH_LOG10),
+        f("pi", "0", FN_MATH_PI),
+        f("pow", "2", FN_MATH_POW),
+        f("sin", "1", FN_MATH_SIN),
+        f("sqrt", "1", FN_MATH_SQRT),
+        f("tan", "1", FN_MATH_TAN),
+    };
+
+    // xp3_map_functions
+    private static final FunctionInfo[] MAP_FUNCTIONS =
+    {
+        f("contains", "2", FN_MAP_CONTAINS),
+        f("entry", "2", FN_MAP_ENTRY),
+        f("find", "2", FN_MAP_FIND),
+        f("for-each", "2", FN_MAP_FOR_EACH),
+        f("get", "2", FN_MAP_GET),
+        f("keys", "1", FN_MAP_KEYS),
+        f("merge", "12", FN_MAP_MERGE),
+        f("put", "3", FN_MAP_PUT),
+        f("remove", "2", FN_MAP_REMOVE),
+        f("size", "1", FN_MAP_SIZE),
+    };
+
+    // xp3_array_functions
+    private static final FunctionInfo[] ARRAY_FUNCTIONS =
+    {
+        f("append", "2", FN_ARRAY_APPEND),
+        f("filter", "2", FN_ARRAY_FILTER),
+        f("flatten", "1", FN_ARRAY_FLATTEN),
+        f("fold-left", "3", FN_ARRAY_FOLD_LEFT),
+        f("fold-right", "3", FN_ARRAY_FOLD_RIGHT),
+        f("for-each", "2", FN_ARRAY_FOR_EACH),
+        f("for-each-pair", "3", FN_ARRAY_FOR_EACH_PAIR),
+        f("get", "2", FN_ARRAY_GET),
+        f("head", "1", FN_ARRAY_HEAD),
+        f("insert-before", "3", FN_ARRAY_INSERT_BEFORE),
+        f("join", "1", FN_ARRAY_JOIN),
+        f("put", "3", FN_ARRAY_PUT),
+        f("remove", "2", FN_ARRAY_REMOVE),
+        f("reverse", "1", FN_ARRAY_REVERSE),
+        f("size", "1", FN_ARRAY_SIZE),
+        f("sort", "123", FN_ARRAY_SORT),
+        f("subarray", "23", FN_ARRAY_SUBARRAY),
+        f("tail", "1", FN_ARRAY_TAIL),
+    };
+
+    // The deepest nesting of the syntax tree and of the evaluation.
+    static final int MAX_DEPTH = 1000;
+    // The largest arity of a function reference, eg concat#1000000.
+    static final int MAX_ARITY = 1000000;
+
+    static final String FN_NS = "http://www.w3.org/2005/xpath-functions";
+    static final String MATH_NS = "http://www.w3.org/2005/xpath-functions/math";
+    static final String MAP_NS = "http://www.w3.org/2005/xpath-functions/map";
+    static final String ARRAY_NS = "http://www.w3.org/2005/xpath-functions/array";
+    static final String XS_NS = "http://www.w3.org/2001/XMLSchema";
+
+    // The settings ///////////////////////////////////////////////////////////////////////////
+
+    /** An external variable (Xp3Variable): its value is the node when it is not null, else the
+        value of the expression select, which sees no other variables and has no context item. */
+    static final class Variable
+    {
+        String uri;     // null for no namespace.
+        String local;
+        String select;
+        XmlNode node;
+    }
+
+    /** A decimal format of the static context (Xp3NamedDecimalFormat), local null for the unnamed one. */
+    static final class NamedDecimalFormat
+    {
+        String uri;
+        String local;
+        DecimalFormat format = new DecimalFormat();
+    }
+
+    /** A resource (Xp3Resource): the URI uri is read from the local file. */
+    static final class Resource
+    {
+        String uri;
+        String file;
+    }
+
+    /** A collection (Xp3Collection), the uri is "" for the default collection. */
+    static final class Collection
+    {
+        String uri;
+        final List<Resource> items = new ArrayList<>();
+    }
+
+    /** What an expression is compiled and evaluated with (Xp3Settings). */
+    static final class Settings
+    {
+        /** Prefix and uri pairs that may be used in addition to the predeclared ones. */
+        String[][] namespaces = new String[0][];
+        final List<Variable> variables = new ArrayList<>();
+        final List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
+        final List<Resource> resources = new ArrayList<>();
+        final List<Collection> collections = new ArrayList<>();
+        /** The static base URI, an absolute URI, or null for none. */
+        String baseUri;
+        /** The default collation, an absolute collation URI (or an alias), null for the codepoint collation. */
+        String defaultCollation;
+        /** Pairs of a collation URI of the host and the collation URI that it means. */
+        String[][] collationAliases = new String[0][];
+        /** The default element/type namespace, null or "" for no namespace. */
+        String defaultElementNamespace;
+        /** Only the prefix xml is predeclared, as in a stylesheet. */
+        boolean noPredeclared;
+        /** The variables and functions of the host, null for none. */
+        Names names;
+    }
+
+    /** A function of the host (Xp3HostFunction). */
+    static final class HostFunction
+    {
+        /** The id that the host gets when it is called. */
+        int id;
+        /** The types of the parameters (compileType), null is item()*, for all of them or for one. */
+        Expr[] paramTypes;
+        /** The type of the result, null for item()*. */
+        Expr resultType;
+    }
+
+    /** The variables and functions that the host adds to the static context (Xp3Names). */
+    interface Names
+    {
+        /** The id of the variable, uri is null for no namespace, -1 when there is none. */
+        int findVariable(String uri, String local);
+
+        /** The function, or null. It is called for the functions that are not built in. */
+        HostFunction findFunction(String uri, String local, int arity);
+    }
+
+    // The syntax tree //////////////////////////////////////////////////////////////////////////
+
+    /** A sequence type (Xp3SeqType). */
+    static final class SeqType
+    {
+        int kind;            // ST_ITEM...
+        int atomic;          // The type of ST_ATOMIC, the key type of a typed map test.
+        Ast test;            // The step of ST_NODE, on the self axis.
+        char occurrence;     // 0 for exactly one, or ? * +.
+        // Function, map and array tests: any is function(*), map(*) or array(*). A typed
+        // function test has params and the result type ret, a typed map test the value type
+        // ret, a typed array test the member type ret.
+        boolean any;
+        final List<SeqType> params = new ArrayList<>();
+        SeqType ret;
+    }
+
+    /** A node of the syntax tree (Xp3Ast). */
+    static final class Ast
+    {
+        int kind;             // XA_SEQUENCE...
+        int op;               // OP_ADD..., the axis of a step or the function of a call.
+        final List<Ast> kids = new ArrayList<>(2);
+        String str;           // A string literal, the source of a number, what is not implemented.
+        Dec dec;              // An integer or decimal literal.
+        double d;
+        int test;             // TEST_NAME...
+        boolean wildcardUri;    // *:local
+        boolean wildcardLocal;  // prefix:* or Q{uri}*
+        String uri;           // The namespace of a name test, null for no namespace.
+        String local;
+        boolean never;        // A kind test with a type name that no node of an untyped tree has.
+        Ast elementTest;      // The element test of document-node(element(...)).
+        int type;             // The type of a cast.
+        boolean optional;     // A cast that accepts the empty sequence.
+        boolean list;         // A cast to the list type local, type is its item type.
+        SeqType seqtype;      // The sequence type of instance of and treat as.
+        int slot;             // The variable of XA_VAR, XA_FOR, XA_LET, XA_SOME and XA_EVERY.
+        boolean captured;     // XA_VAR: slot is in the closure of the inline function.
+        Ast call;             // XA_FUNCTION_REF: the call or cast to copy.
+        HostFunction host;    // XA_HOST_CALL
+        int arity;            // XA_FUNCTION_REF
+        String prefix;        // The prefix of the library of a call, for messages.
+        // XA_INLINE: the parameter types (null for item()*), the slots of the frame, and the
+        // variables of enclosing frames it uses, as expressions in the enclosing frame.
+        List<SeqType> paramTypes;
+        int numSlots;
+        List<Ast> captures;
+        List<VarName> captureNames;
+        // For patterns: the expression was in parentheses, a step was written without its axis
+        // and a kind test has a type name.
+        boolean inParentheses, abbreviated, hasTypeName;
+
+        Ast(int kind)
+        {
+            this.kind = kind;
+        }
+    }
+
+    /** The name of a variable (Xp3VarName), uri is null for no namespace. */
+    static final class VarName
+    {
+        final String uri;
+        final String local;
+
+        VarName(String uri, String local)
+        {
+            this.uri = uri;
+            this.local = local;
+        }
+
+        boolean is(String uri, String local)
+        {
+            return sameUri(this.uri, uri) && this.local.equals(local);
+        }
+    }
+
+    /** A compiled expression, or a compiled sequence type (Xp3Expr), then type is set and there is no ast. */
+    static final class Expr
+    {
+        Static st;
+        Ast ast;
+        int numSlots;   // The variables of the expression itself.
+        SeqType type;
+    }
+
+    /** A function body while it is built (Xp3BuildFrame): its variables start at base in the scope. */
+    private static final class BuildFrame
+    {
+        final int base;
+        final Ast fn;
+
+        BuildFrame(int base, Ast fn)
+        {
+            this.base = base;
+            this.fn = fn;
+        }
+    }
+
+    /** The building of a syntax tree and the evaluation (Xp3Ctx). */
+    static final class Ctx
+    {
+        Static st;
+        int depth;
+        // The variables in scope while building, the slot of a variable is its index. The
+        // scopes nest like a stack, so a slot is free again when its scope ends.
+        final List<VarName> scope = new ArrayList<>();
+        int numSlots;   // The most variables in scope at the same time.
+        // The inline functions being built, innermost last.
+        final List<BuildFrame> frames = new ArrayList<>();
     }
 
     // xp3_predeclared
@@ -1181,5 +1801,1274 @@ public final class XPath31
     static double untypedToDouble(Static st, String s)
     {
         return castOrRaise(st, stringItem(UNTYPED, s), DOUBLE).d;
+    }
+
+    // Building the syntax tree ////////////////////////////////////////////////////////////
+
+    // xp3_not_implemented
+    static XPath31Error notImplemented(String what)
+    {
+        throw new XPath31Error("", what, true);
+    }
+
+    // xp3_elem_text
+    private static String elemText(XmlNode n)
+    {
+        return stringValue(n);
+    }
+
+    // xp3_named
+    private static boolean named(XmlNode n, String name)
+    {
+        return XmlDomApi.nodeKind(n) == XmlDomApi.ELEMENT && XmlDomApi.nodeName(n).equals(name);
+    }
+
+    // xp3_first_element
+    private static XmlNode firstElement(XmlNode n)
+    {
+        for (XmlNode c = XmlDomApi.nodeFirstChild(n); c != null; c = XmlDomApi.nodeNext(c))
+        {
+            if (XmlDomApi.nodeKind(c) == XmlDomApi.ELEMENT) return c;
+        }
+        return null;
+    }
+
+    // xp3_next_element
+    private static XmlNode nextElement(XmlNode n)
+    {
+        for (XmlNode c = XmlDomApi.nodeNext(n); c != null; c = XmlDomApi.nodeNext(c))
+        {
+            if (XmlDomApi.nodeKind(c) == XmlDomApi.ELEMENT) return c;
+        }
+        return null;
+    }
+
+    // xp3_num_elements
+    private static int numElements(XmlNode n)
+    {
+        int k = 0;
+        for (XmlNode c = firstElement(n); c != null; c = nextElement(c)) k++;
+        return k;
+    }
+
+    // xp3_binary
+    private static Ast binary(int kind, int op, Ast l, Ast r)
+    {
+        Ast a = new Ast(kind);
+        a.op = op;
+        a.kids.add(l);
+        a.kids.add(r);
+        return a;
+    }
+
+    // xp3_not_implemented_ast
+    private static Ast notImplementedAst(String what)
+    {
+        Ast a = new Ast(XA_NOT_IMPLEMENTED);
+        a.str = what;
+        return a;
+    }
+
+    // xp3_lookup_prefix
+    private static String lookupPrefix(Ctx c, String prefix)
+    {
+        String uri = findPrefix(c.st, prefix);
+        if (uri == null) throw raise("XPST0081", "the prefix " + prefix + " is not declared");
+        return uri;
+    }
+
+    /** Resolve a QName or URIQualifiedName element, an unprefixed name gets default_uri. */
+    // xp3_resolve_name
+    private static VarName resolveName(Ctx c, XmlNode n, String defaultUri)
+    {
+        String t = elemText(n);
+        if (named(n, "URIQualifiedName"))
+        {
+            // Q{uri}local
+            int end = t.indexOf('}');
+            String u = t.substring(2, end);
+            return new VarName(u.isEmpty() ? null : u, t.substring(end + 1));
+        }
+        int colon = t.indexOf(':');
+        if (colon >= 0) return new VarName(lookupPrefix(c, t.substring(0, colon)), t.substring(colon + 1));
+        return new VarName(defaultUri, t);
+    }
+
+    private static final Set<String> LEVELS = new HashSet<>(Arrays.asList(
+        "XPath", "Expr", "OrExpr", "AndExpr", "ComparisonExpr", "StringConcatExpr", "RangeExpr",
+        "AdditiveExpr", "MultiplicativeExpr", "UnionExpr", "IntersectExceptExpr",
+        "InstanceofExpr", "TreatExpr", "CastableExpr", "CastExpr", "ArrowExpr", "UnaryExpr",
+        "SimpleMapExpr", "PathExpr", "RelativePathExpr", "PostfixExpr"));
+
+    // xp3_is_level
+    private static boolean isLevel(XmlNode n)
+    {
+        return LEVELS.contains(XmlDomApi.nodeName(n));
+    }
+
+    /** Build the children of n, which are operands, into a left associative chain of kind. */
+    // xp3_build_chain
+    private static Ast buildChain(Ctx c, XmlNode n, int kind)
+    {
+        XmlNode e = firstElement(n);
+        Ast left = build(c, e);
+        for (e = nextElement(e); e != null; e = nextElement(e))
+        {
+            left = binary(kind, 0, left, build(c, e));
+        }
+        return left;
+    }
+
+    /** Build operand (op operand)* where op is an op element. */
+    // xp3_build_ops
+    private static Ast buildOps(Ctx c, XmlNode n)
+    {
+        XmlNode e = firstElement(n);
+        Ast left = build(c, e);
+        for (e = nextElement(e); e != null; e = nextElement(e))
+        {
+            String op = elemText(e);
+            XmlNode r = nextElement(e);
+            Ast right = build(c, r);
+            switch (op)
+            {
+                case "+": left = binary(XA_ARITH, OP_ADD, left, right); break;
+                case "-": left = binary(XA_ARITH, OP_SUB, left, right); break;
+                case "*": left = binary(XA_ARITH, OP_MUL, left, right); break;
+                case "div": left = binary(XA_ARITH, OP_DIV, left, right); break;
+                case "idiv": left = binary(XA_ARITH, OP_IDIV, left, right); break;
+                case "mod": left = binary(XA_ARITH, OP_MOD, left, right); break;
+                case "intersect": left = binary(XA_INTERSECT, 0, left, right); break;
+                default: left = binary(XA_EXCEPT, 0, left, right); break;
+            }
+            e = r;
+        }
+        return left;
+    }
+
+    // The results of lookupType that are not a type.
+    static final int TYPE_UNKNOWN = -1;
+    static final int TYPE_NOT_ATOMIC = -2;  // xs:anyType, xs:untyped, xs:anySimpleType.
+    static final int TYPE_LIST = -3;        // xs:NMTOKENS, xs:IDREFS, xs:ENTITIES.
+
+    /** The type with the expanded name, or one of the TYPE_ results. */
+    // xp3_lookup_type
+    static int lookupType(String uri, String local)
+    {
+        if (uri == null || !uri.equals(XS_NS)) return TYPE_UNKNOWN;
+        for (int t = NODE + 1; t < NUM_TYPES; t++)
+        {
+            if (TYPES[t].name.equals(local)) return t;
+        }
+        if (local.equals("anyType") || local.equals("untyped") || local.equals("anySimpleType")) return TYPE_NOT_ATOMIC;
+        if (local.equals("NMTOKENS") || local.equals("IDREFS") || local.equals("ENTITIES")) return TYPE_LIST;
+        return TYPE_UNKNOWN;
+    }
+
+    /** The item type of the built-in list type xs:local (TYPE_LIST). */
+    // xp3_list_item_type
+    private static int listItemType(String local)
+    {
+        if (local.equals("NMTOKENS")) return NMTOKEN;
+        if (local.equals("IDREFS")) return IDREF;
+        return ENTITY;
+    }
+
+    // xp3_new_step
+    private static Ast newStep(int axis, int test)
+    {
+        Ast a = new Ast(XA_STEP);
+        a.op = axis;
+        a.test = test;
+        return a;
+    }
+
+    private static void setName(Ast a, VarName name)
+    {
+        a.uri = name.uri;
+        a.local = name.local;
+    }
+
+    /** Fill in the test of a step from a NameTest or kind test element. */
+    // xp3_build_node_test
+    private static void buildNodeTest(Ctx c, Ast step, XmlNode t)
+    {
+        String name = XmlDomApi.nodeName(t);
+        if (name.equals("NameTest"))
+        {
+            step.test = TEST_NAME;
+            XmlNode q = firstElement(t);
+            if (named(q, "Wildcard"))
+            {
+                XmlNode w = firstElement(q);
+                if (w == null)
+                {
+                    step.wildcardUri = true;
+                    step.wildcardLocal = true;
+                }
+                else if (named(w, "prefix"))
+                {
+                    step.uri = lookupPrefix(c, elemText(w));
+                    step.wildcardLocal = true;
+                }
+                else if (named(w, "local"))
+                {
+                    step.wildcardUri = true;
+                    step.local = elemText(w);
+                }
+                else
+                {
+                    String u = elemText(w);
+                    step.uri = u.isEmpty() ? null : u;
+                    step.wildcardLocal = true;
+                }
+                return;
+            }
+            // The default element namespace applies to the names of elements, not attributes.
+            setName(step, resolveName(c, q, step.op == AXIS_ATTRIBUTE ? null : c.st.defaultElementNamespace));
+            return;
+        }
+        if (name.equals("AnyKindTest")) { step.test = TEST_NODE; return; }
+        if (name.equals("TextTest")) { step.test = TEST_TEXT; return; }
+        if (name.equals("CommentTest")) { step.test = TEST_COMMENT; return; }
+        if (name.equals("NamespaceNodeTest")) { step.test = TEST_NAMESPACE_NODE; return; }
+        if (name.equals("PITest"))
+        {
+            step.test = TEST_PI;
+            XmlNode a = firstElement(t);
+            if (a != null) step.local = trim(elemText(a));
+            return;
+        }
+        if (name.equals("ElementTest") || name.equals("AttributeTest"))
+        {
+            boolean element = name.equals("ElementTest");
+            step.test = element ? TEST_ELEMENT : TEST_ATTRIBUTE;
+            XmlNode a = firstElement(t);
+            if (a == null || named(a, "Wildcard"))
+            {
+                step.wildcardUri = true;
+                step.wildcardLocal = true;
+            }
+            else
+            {
+                setName(step, resolveName(c, a, element ? c.st.defaultElementNamespace : null));
+            }
+            XmlNode tn = a != null ? nextElement(a) : null;
+            if (tn != null && named(tn, "TypeName"))
+            {
+                step.hasTypeName = true;
+                // Without a schema an element is annotated xs:untyped and an attribute
+                // xs:untypedAtomic: the test only matches a type they derive from.
+                VarName type = resolveName(c, firstElement(tn), c.st.defaultElementNamespace);
+                String local = type.local;
+                boolean xs = XS_NS.equals(type.uri);
+                boolean matches = xs && (local.equals("anyType") ||
+                                         (element ? local.equals("untyped") :
+                                          (local.equals("untypedAtomic") || local.equals("anySimpleType") ||
+                                           local.equals("anyAtomicType"))));
+                if (!matches)
+                {
+                    int known = lookupType(type.uri, local);
+                    if (known == TYPE_UNKNOWN && !(xs && local.equals("untyped")))
+                    {
+                        throw raise("XPST0008", "the type " + local + " is not defined");
+                    }
+                    step.never = true;
+                }
+            }
+            return;
+        }
+        if (name.equals("DocumentTest"))
+        {
+            step.test = TEST_DOCUMENT;
+            XmlNode e = firstElement(t);
+            if (e != null)
+            {
+                step.elementTest = newStep(AXIS_SELF, TEST_ELEMENT);
+                buildNodeTest(c, step.elementTest, e);
+                if (step.elementTest.kind == XA_NOT_IMPLEMENTED)
+                {
+                    step.kind = XA_NOT_IMPLEMENTED;
+                    step.str = step.elementTest.str;
+                }
+            }
+            return;
+        }
+        if (name.equals("SchemaElementTest") || name.equals("SchemaAttributeTest"))
+        {
+            throw raise("XPST0008", (name.equals("SchemaElementTest") ? "schema-element()" : "schema-attribute()") +
+                        ": there are no schema declarations");
+        }
+        step.kind = XA_NOT_IMPLEMENTED;
+        step.str = "this node test";
+    }
+
+    private static final List<String> AXES = Arrays.asList(
+        "child", "descendant", "attribute", "self", "descendant-or-self", "following-sibling",
+        "following", "parent", "ancestor", "preceding-sibling", "preceding", "ancestor-or-self");
+
+    // xp3_build_axis_step
+    private static Ast buildAxisStep(Ctx c, XmlNode n)
+    {
+        Ast step = newStep(AXIS_CHILD, TEST_NODE);
+        XmlNode e = firstElement(n);
+        if (named(e, "ForwardAxis") || named(e, "ReverseAxis"))
+        {
+            String axis = trim(elemText(e));
+            if (axis.equals("namespace")) return notImplementedAst("the namespace axis");
+            step.op = AXES.indexOf(axis);
+            e = nextElement(e);
+            buildNodeTest(c, step, e);
+        }
+        else if (named(e, "AbbrevReverseStep"))
+        {
+            step.op = AXIS_PARENT;
+            step.test = TEST_NODE;
+        }
+        else
+        {
+            // AbbrevForwardStep: @ is the attribute axis, so is attribute(), the others child.
+            step.abbreviated = true;
+            XmlNode t = firstElement(e);
+            if (named(t, "AbbrevAttribute"))
+            {
+                step.op = AXIS_ATTRIBUTE;
+                t = nextElement(t);
+            }
+            else if (named(t, "AttributeTest"))
+            {
+                step.op = AXIS_ATTRIBUTE;
+            }
+            buildNodeTest(c, step, t);
+        }
+        // The predicates.
+        for (e = nextElement(e); e != null; e = nextElement(e))
+        {
+            step.kids.add(build(c, firstElement(e)));
+        }
+        return step;
+    }
+
+    /** E1 op E2, where op is / or //. */
+    // xp3_path
+    private static Ast path(Ast left, String op, Ast right)
+    {
+        if (op.equals("//")) left = binary(XA_PATH, 0, left, newStep(AXIS_DESCENDANT_OR_SELF, TEST_NODE));
+        return binary(XA_PATH, 0, left, right);
+    }
+
+    // xp3_build_relative_path
+    private static Ast buildRelativePath(Ctx c, XmlNode n, Ast left, String op)
+    {
+        if (!named(n, "RelativePathExpr"))
+        {
+            Ast r = build(c, n);
+            return left != null ? path(left, op, r) : r;
+        }
+        XmlNode e = firstElement(n);
+        Ast path = build(c, e);
+        if (left != null) path = path(left, op, path);
+        for (e = nextElement(e); e != null; e = nextElement(e))
+        {
+            String sep = elemText(e);
+            e = nextElement(e);
+            path = path(path, sep, build(c, e));
+        }
+        return path;
+    }
+
+    // xp3_build_path
+    private static Ast buildPath(Ctx c, XmlNode n)
+    {
+        XmlNode e = firstElement(n);
+        if (!named(e, "op")) return buildRelativePath(c, e, null, null);
+        String op = elemText(e);
+        Ast root = new Ast(XA_ROOT);
+        XmlNode rel = nextElement(e);
+        if (rel == null) return root;
+        return buildRelativePath(c, rel, root, op);
+    }
+
+    // xp3_arity_allowed
+    private static boolean arityAllowed(String arities, int n)
+    {
+        for (int i = 0; i < arities.length(); i++)
+        {
+            int a = arities.charAt(i) - '0';
+            if (i + 1 < arities.length() && arities.charAt(i + 1) == '+')
+            {
+                if (n >= a) return true;
+                i++;
+            }
+            else if (n == a) return true;
+        }
+        return false;
+    }
+
+    /** Make the call a call of a function of the host, null when it has no such function. */
+    // xp3_host_call
+    private static Ast hostCall(Ctx c, Ast call, int arity)
+    {
+        if (c.st.names == null) return null;
+        HostFunction hf = c.st.names.findFunction(call.uri, call.local, arity);
+        if (hf == null) return null;
+        call.kind = XA_HOST_CALL;
+        call.host = hf;
+        return call;
+    }
+
+    private static final Object[][] FUNCTION_LIBRARIES =
+    {
+        { FN_NS, "fn", FN_FUNCTIONS },
+        { MATH_NS, "math", MATH_FUNCTIONS },
+        { MAP_NS, "map", MAP_FUNCTIONS },
+        { ARRAY_NS, "array", ARRAY_FUNCTIONS },
+    };
+
+    /** Find the function of the call (uri, local and the kids set) in the libraries and then
+        the host: returns the call, the cast of a constructor function, or a not implemented
+        node. Raises XPST0017 for an unknown function, or, when quiet, returns null. The kids of
+        a function reference are not set, only their number, arity, counts. */
+    // xp3_resolve_call
+    private static Ast resolveCall(Ctx c, Ast call, int arity, boolean quiet)
+    {
+        String uri = call.uri, local = call.local;
+        for (Object[] library : FUNCTION_LIBRARIES)
+        {
+            if (!library[0].equals(uri)) continue;
+            String prefix = (String)library[1];
+            for (FunctionInfo fi : (FunctionInfo[])library[2])
+            {
+                if (!fi.name.equals(local)) continue;
+                if (!arityAllowed(fi.arities, arity))
+                {
+                    if (hostCall(c, call, arity) != null) return call;
+                    if (quiet) return null;
+                    throw raise("XPST0017", prefix + ":" + local + " does not take " + arity + " argument" + (arity == 1 ? "" : "s"));
+                }
+                if (fi.fn == FN_NONE)
+                {
+                    if (hostCall(c, call, arity) != null) return call;
+                    return notImplementedAst("the function " + prefix + ":" + local + "#" + arity);
+                }
+                call.op = fi.fn;
+                call.prefix = prefix;
+                return call;
+            }
+            if (hostCall(c, call, arity) != null) return call;
+            if (quiet) return null;
+            throw raise("XPST0017", "there is no function " + prefix + ":" + local);
+        }
+        if (XS_NS.equals(uri))
+        {
+            // The constructor function of an atomic or list type, xs:T($arg) is ($arg cast as xs:T?).
+            int type = lookupType(uri, local);
+            boolean list = type == TYPE_LIST;
+            if (!list && (type < 0 || type == ANY_ATOMIC || type == NOTATION || type > NUMERIC))
+            {
+                if (quiet) return null;
+                throw raise("XPST0017", "there is no constructor function xs:" + local);
+            }
+            if (arity != 1)
+            {
+                if (quiet) return null;
+                throw raise("XPST0017", "xs:" + local + " takes one argument, not " + arity);
+            }
+            Ast cast = new Ast(XA_CAST);
+            cast.type = list ? listItemType(local) : type;
+            cast.list = list;
+            cast.optional = true;
+            cast.prefix = "xs";
+            cast.uri = uri;
+            cast.local = local;
+            if (!call.kids.isEmpty()) cast.kids.add(call.kids.get(0));
+            return cast;
+        }
+        if (hostCall(c, call, arity) != null) return call;
+        if (quiet) return null;
+        throw raise("XPST0017", "unknown function Q{" + (uri != null ? uri : "") + "}" + local + "#" + arity);
+    }
+
+    /** A reference f#arity to a known function, null when quiet and there is none. */
+    // xp3_function_ref
+    private static Ast functionRef(Ctx c, String uri, String local, int arity, boolean quiet)
+    {
+        Ast call = new Ast(XA_CALL);
+        call.uri = uri;
+        call.local = local;
+        // A call of the reference copies the call with its own arguments. C fills the kids with a
+        // placeholder, here there are none.
+        Ast def = resolveCall(c, call, arity, quiet);
+        if (def == null || def.kind == XA_NOT_IMPLEMENTED) return def;
+        Ast ref = new Ast(XA_FUNCTION_REF);
+        ref.call = def;
+        ref.arity = arity;
+        ref.uri = uri;
+        ref.local = local;
+        ref.prefix = def.prefix;
+        return ref;
+    }
+
+    /** A call of the function uri:local, with first as the first argument (of an arrow) if
+        not null and the arguments of the ArgumentList args. With a placeholder ? it is a
+        partial application: a dynamic call of a reference to the function. */
+    // xp3_make_call
+    private static Ast makeCall(Ctx c, VarName name, Ast first, XmlNode args)
+    {
+        Ast call = new Ast(XA_CALL);
+        setName(call, name);
+        boolean partial = false;
+        if (first != null) call.kids.add(first);
+        for (XmlNode a = firstElement(args); a != null; a = nextElement(a))
+        {
+            if (named(a, "ArgumentPlaceholder"))
+            {
+                partial = true;
+                call.kids.add(new Ast(XA_PLACEHOLDER));
+            }
+            else call.kids.add(build(c, a));
+        }
+        if (!partial) return resolveCall(c, call, call.kids.size(), false);
+        Ast ref = functionRef(c, name.uri, name.local, call.kids.size(), false);
+        if (ref.kind == XA_NOT_IMPLEMENTED) return ref;
+        Ast dyn = new Ast(XA_DYNAMIC_CALL);
+        dyn.kids.add(ref);
+        dyn.kids.addAll(call.kids);
+        return dyn;
+    }
+
+    // xp3_build_call
+    private static Ast buildCall(Ctx c, XmlNode n)
+    {
+        XmlNode name = firstElement(n);
+        return makeCall(c, resolveName(c, name, FN_NS), null, nextElement(name));
+    }
+
+    /** A dynamic call of the function expression fn, with first as the first argument if not
+        null and the arguments of the ArgumentList args. */
+    // xp3_make_dynamic_call
+    private static Ast makeDynamicCall(Ctx c, Ast fn, Ast first, XmlNode args)
+    {
+        Ast dyn = new Ast(XA_DYNAMIC_CALL);
+        dyn.kids.add(fn);
+        if (first != null) dyn.kids.add(first);
+        for (XmlNode a = firstElement(args); a != null; a = nextElement(a))
+        {
+            dyn.kids.add(named(a, "ArgumentPlaceholder") ? new Ast(XA_PLACEHOLDER) : build(c, a));
+        }
+        return dyn;
+    }
+
+    // xp3_same_uri
+    static boolean sameUri(String a, String b)
+    {
+        return (a != null ? a : "").equals(b != null ? b : "");
+    }
+
+    /** Bring a variable into scope, returns its slot. */
+    // xp3_push_var
+    private static int pushVar(Ctx c, VarName name)
+    {
+        c.scope.add(name);
+        // The slots are counted from the start of the frame of the innermost inline function.
+        int base = c.frames.isEmpty() ? 0 : c.frames.get(c.frames.size() - 1).base;
+        int used = c.scope.size() - base;
+        if (used > c.numSlots) c.numSlots = used;
+        return used - 1;
+    }
+
+    /** A reference to the variable as seen from the frame level (0 is the expression, level
+        k the k:th inline function). A variable of an enclosing frame is captured: it becomes
+        part of the closure of the inline function, evaluated when the function item is made. */
+    // xp3_var_ref
+    private static Ast varRef(Ctx c, VarName name, int level)
+    {
+        int base = level > 0 ? c.frames.get(level - 1).base : 0;
+        int top = level < c.frames.size() ? c.frames.get(level).base : c.scope.size();
+        for (int i = top; i > base; i--)
+        {
+            if (c.scope.get(i - 1).is(name.uri, name.local))
+            {
+                Ast a = new Ast(XA_VAR);
+                a.slot = i - 1 - base;
+                return a;
+            }
+        }
+        if (level == 0)
+        {
+            int id = c.st.names != null ? c.st.names.findVariable(name.uri, name.local) : -1;
+            if (id >= 0)
+            {
+                Ast a = new Ast(XA_HOST_VAR);
+                a.slot = id;
+                return a;
+            }
+            throw raise("XPST0008", "the variable $" + (name.uri != null ? "Q{" + name.uri + "}" : "") + name.local + " is not declared");
+        }
+        Ast fn = c.frames.get(level - 1).fn;
+        int k = 0;
+        for (; k < fn.captures.size(); k++)
+        {
+            if (fn.captureNames.get(k).is(name.uri, name.local)) break;
+        }
+        if (k == fn.captures.size())
+        {
+            fn.captures.add(varRef(c, name, level - 1));
+            fn.captureNames.add(name);
+        }
+        Ast a = new Ast(XA_VAR);
+        a.slot = k;
+        a.captured = true;
+        return a;
+    }
+
+    // C counts the nesting in the same places, with the same limit.
+    private static void deeper(Ctx c)
+    {
+        if (++c.depth > MAX_DEPTH) throw raise("XPDY0130", "the expression nests too deeply");
+    }
+
+    /** The bindings of for, let, some and every, starting with the binding element b. They
+        are followed by the return or satisfies expression. Several bindings nest: for $x in
+        A, $y in B return R is for $x in A return for $y in B return R. The expression of a
+        binding sees the variables before it, but not its own. */
+    // xp3_build_bindings
+    private static Ast buildBindings(Ctx c, XmlNode b, int kind)
+    {
+        deeper(c);
+        XmlNode name = firstElement(b);
+        VarName var = resolveName(c, name, null);
+        Ast a = new Ast(kind);
+        a.kids.add(build(c, nextElement(name)));
+        a.slot = pushVar(c, var);
+        XmlNode next = nextElement(b);
+        boolean more = named(next, XmlDomApi.nodeName(b));
+        a.kids.add(more ? buildBindings(c, next, kind) : build(c, next));
+        c.scope.remove(c.scope.size() - 1);
+        c.depth--;
+        return a;
+    }
+
+    /** The lookup ?K on base (null for the unary lookup), k is the KeySpecifier. */
+    // xp3_build_lookup
+    private static Ast buildLookup(Ctx c, Ast base, XmlNode k)
+    {
+        Ast a = new Ast(XA_LOOKUP);
+        a.kids.add(base);
+        XmlNode key = firstElement(k);
+        if (named(key, "Wildcard")) a.wildcardLocal = true;
+        else if (named(key, "NCName"))
+        {
+            Ast s = new Ast(XA_STRING);
+            s.str = trim(elemText(key));
+            a.kids.add(s);
+        }
+        else a.kids.add(build(c, key));
+        return a;
+    }
+
+    // xp3_build_postfix
+    private static Ast buildPostfix(Ctx c, XmlNode n)
+    {
+        XmlNode e = firstElement(n);
+        Ast cur = build(c, e);
+        Ast filter = null; // The filter made by the last predicates, more are added to it.
+        for (e = nextElement(e); e != null; e = nextElement(e))
+        {
+            if (named(e, "ArgumentList"))
+            {
+                cur = makeDynamicCall(c, cur, null, e);
+                filter = null;
+            }
+            else if (named(e, "Lookup"))
+            {
+                cur = buildLookup(c, cur, firstElement(e));
+                filter = null;
+            }
+            else
+            {
+                if (filter == null)
+                {
+                    filter = new Ast(XA_FILTER);
+                    filter.kids.add(cur);
+                    cur = filter;
+                }
+                filter.kids.add(build(c, firstElement(e)));
+            }
+        }
+        return cur;
+    }
+
+    /** E =&gt; f(args) =&gt; $g(args)... */
+    // xp3_build_arrow
+    private static Ast buildArrow(Ctx c, XmlNode n)
+    {
+        XmlNode e = firstElement(n);
+        Ast cur = build(c, e);
+        for (XmlNode spec = nextElement(e); spec != null; spec = nextElement(nextElement(spec)))
+        {
+            XmlNode target = firstElement(spec);
+            XmlNode args = nextElement(spec);
+            if (named(target, "VarRef") || named(target, "ParenthesizedExpr"))
+            {
+                cur = makeDynamicCall(c, build(c, target), cur, args);
+            }
+            else
+            {
+                cur = makeCall(c, resolveName(c, target, FN_NS), cur, args);
+            }
+        }
+        return cur;
+    }
+
+    /** function ($p as T, ...) as R { body } */
+    // xp3_build_inline
+    private static Ast buildInline(Ctx c, XmlNode n)
+    {
+        Ast a = new Ast(XA_INLINE);
+        a.paramTypes = new ArrayList<>();
+        a.captures = new ArrayList<>();
+        a.captureNames = new ArrayList<>();
+        int base = c.scope.size();
+        c.frames.add(new BuildFrame(base, a));
+        int savedSlots = c.numSlots;
+        c.numSlots = 0;
+        String later = null;
+        String[] l = new String[1];
+        Ast body = null;
+        for (XmlNode e = firstElement(n); e != null; e = nextElement(e))
+        {
+            if (named(e, "Param"))
+            {
+                XmlNode name = firstElement(e);
+                VarName var = resolveName(c, name, null);
+                for (int i = base; i < c.scope.size(); i++)
+                {
+                    if (c.scope.get(i).is(var.uri, var.local))
+                    {
+                        throw raise("XQST0039", "the parameter $" + var.local + " is declared twice");
+                    }
+                }
+                XmlNode td = nextElement(name);
+                l[0] = null;
+                a.paramTypes.add(td != null ? buildSeqtype(c, firstElement(td), l) : null);
+                if (l[0] != null) later = l[0];
+                pushVar(c, var);
+            }
+            else if (named(e, "SequenceType"))
+            {
+                a.seqtype = buildSeqtype(c, e, l);
+                if (l[0] != null) later = l[0];
+            }
+            else if (named(e, "FunctionBody"))
+            {
+                XmlNode b = firstElement(e);
+                body = b != null ? build(c, b) : new Ast(XA_SEQUENCE);
+            }
+        }
+        a.kids.add(body);
+        a.numSlots = c.numSlots;
+        c.numSlots = savedSlots;
+        while (c.scope.size() > base) c.scope.remove(c.scope.size() - 1);
+        c.frames.remove(c.frames.size() - 1);
+        if (later != null) return notImplementedAst(later);
+        return a;
+    }
+
+    // xp3_build_number
+    private static Ast buildNumber(XmlNode n, String name)
+    {
+        String t = trim(elemText(n));
+        Ast a;
+        if (name.equals("DoubleLiteral"))
+        {
+            a = new Ast(XA_DOUBLE);
+            a.d = Double.parseDouble(t);
+            a.str = t;
+            return a;
+        }
+        boolean integer = name.equals("IntegerLiteral");
+        a = new Ast(integer ? XA_INTEGER : XA_DECIMAL);
+        a.str = t;
+        Dec[] dec = new Dec[1];
+        if (XPath31Decimal.parse(t, integer, dec) != XPath31Decimal.DEC_OK)
+        {
+            throw raise("FOAR0002", "the number " + t + " is too large, the limit is 38 digits");
+        }
+        a.dec = dec[0];
+        return a;
+    }
+
+    /** The type of a cast (SingleType) or of an AtomicOrUnionType, raises the static errors. */
+    // xp3_build_type_name
+    private static int buildTypeName(Ctx c, XmlNode name, boolean cast)
+    {
+        VarName q = resolveName(c, name, c.st.defaultElementNamespace);
+        int type = lookupType(q.uri, q.local);
+        // A list type can be the target of a cast (the caller handles it), but it is not an
+        // item type of a sequence type.
+        if (type == TYPE_LIST)
+        {
+            if (cast) return type;
+            throw raise("XPST0051", "xs:" + q.local + " is a list type, not an atomic type");
+        }
+        if (cast && (type == ANY_ATOMIC || type == NOTATION ||
+                     (type == TYPE_NOT_ATOMIC && q.local.equals("anySimpleType"))))
+        {
+            throw raise("XPST0080", "cannot cast to xs:" + q.local);
+        }
+        // An unknown or non atomic type is XQST0052 in a cast (XPath 3.1 3.14.2), XPST0051 in a
+        // sequence type.
+        if (type < 0) throw raise(cast ? "XQST0052" : "XPST0051", (XS_NS.equals(q.uri) ? "xs:" : "") + q.local + " is not an atomic type");
+        return type;
+    }
+
+    /** E cast as T, E castable as T. */
+    // xp3_build_cast
+    private static Ast buildCast(Ctx c, XmlNode n, int kind)
+    {
+        XmlNode e = firstElement(n);
+        XmlNode single = nextElement(e);
+        XmlNode name = firstElement(single);
+        int type = buildTypeName(c, name, true);
+        Ast a = new Ast(kind);
+        if (type == TYPE_LIST)
+        {
+            a.local = resolveName(c, name, c.st.defaultElementNamespace).local;
+            a.type = listItemType(a.local);
+            a.list = true;
+        }
+        else
+        {
+            a.type = type;
+        }
+        a.optional = nextElement(name) != null;
+        a.kids.add(build(c, e));
+        return a;
+    }
+
+    /** Build the sequence type, later[0] is set to what is not implemented in it, or null. */
+    // xp3_build_seqtype
+    private static SeqType buildSeqtype(Ctx c, XmlNode n, String[] later)
+    {
+        SeqType st = new SeqType();
+        later[0] = null;
+        XmlNode e = firstElement(n);
+        if (named(e, "EmptySequenceTest"))
+        {
+            st.kind = ST_EMPTY;
+            return st;
+        }
+        XmlNode occ = nextElement(e);
+        if (occ != null && named(occ, "OccurrenceIndicator")) st.occurrence = trim(elemText(occ)).charAt(0);
+        while (named(e, "ParenthesizedItemType")) e = firstElement(e);
+        String[] l = new String[1];
+        switch (XmlDomApi.nodeName(e))
+        {
+            case "AnyItemTest":
+                st.kind = ST_ITEM;
+                break;
+            case "AtomicOrUnionType":
+                st.kind = ST_ATOMIC;
+                st.atomic = buildTypeName(c, firstElement(e), false);
+                break;
+            case "AnyFunctionTest":
+                st.kind = ST_FUNCTION;
+                st.any = true;
+                break;
+            case "AnyMapTest":
+                st.kind = ST_MAP;
+                st.any = true;
+                break;
+            case "AnyArrayTest":
+                st.kind = ST_ARRAY;
+                st.any = true;
+                break;
+            case "TypedFunctionTest":
+                st.kind = ST_FUNCTION;
+                for (XmlNode t = firstElement(e); t != null; t = nextElement(t))
+                {
+                    SeqType pt = buildSeqtype(c, t, l);
+                    if (l[0] != null) later[0] = l[0];
+                    if (nextElement(t) != null) st.params.add(pt);
+                    else st.ret = pt;
+                }
+                break;
+            case "TypedMapTest":
+            {
+                st.kind = ST_MAP;
+                XmlNode k = firstElement(e);
+                st.atomic = buildTypeName(c, firstElement(k), false);
+                st.ret = buildSeqtype(c, nextElement(k), l);
+                if (l[0] != null) later[0] = l[0];
+                break;
+            }
+            case "TypedArrayTest":
+                st.kind = ST_ARRAY;
+                st.ret = buildSeqtype(c, firstElement(e), l);
+                if (l[0] != null) later[0] = l[0];
+                break;
+            default:
+                st.kind = ST_NODE;
+                st.test = newStep(AXIS_SELF, TEST_NODE);
+                buildNodeTest(c, st.test, e);
+                if (st.test.kind == XA_NOT_IMPLEMENTED) later[0] = st.test.str;
+                break;
+        }
+        return st;
+    }
+
+    /** E instance of T, E treat as T. */
+    // xp3_build_seqtype_expr
+    private static Ast buildSeqtypeExpr(Ctx c, XmlNode n, int kind)
+    {
+        XmlNode e = firstElement(n);
+        String[] later = new String[1];
+        SeqType st = buildSeqtype(c, nextElement(e), later);
+        if (later[0] != null) return notImplementedAst(later[0]);
+        Ast a = new Ast(kind);
+        a.seqtype = st;
+        a.kids.add(build(c, e));
+        return a;
+    }
+
+    /** A node of the kind with every child element of n as a kid. */
+    private static Ast buildKids(Ctx c, XmlNode n, int kind)
+    {
+        Ast a = new Ast(kind);
+        for (XmlNode e = firstElement(n); e != null; e = nextElement(e)) a.kids.add(build(c, e));
+        return a;
+    }
+
+    private static Ast buildComparison(Ctx c, XmlNode n)
+    {
+        XmlNode l = firstElement(n);
+        XmlNode op = nextElement(l);
+        XmlNode r = nextElement(op);
+        int kind = named(op, "GeneralComp") ? XA_GENERAL_COMP : named(op, "ValueComp") ? XA_VALUE_COMP : XA_NODE_COMP;
+        int code = OP_EQ;
+        switch (trim(elemText(op)))
+        {
+            case "!=": case "ne": code = OP_NE; break;
+            case "<": case "lt": code = OP_LT; break;
+            case "<=": case "le": code = OP_LE; break;
+            case ">": case "gt": code = OP_GT; break;
+            case ">=": case "ge": code = OP_GE; break;
+            case "is": code = OP_IS; break;
+            case "<<": code = OP_PRECEDES; break;
+            case ">>": code = OP_FOLLOWS; break;
+            default: break;
+        }
+        // The left operand first, its static error is the one that is reported.
+        Ast left = build(c, l);
+        return binary(kind, code, left, build(c, r));
+    }
+
+    private static Ast buildUnary(Ctx c, XmlNode n)
+    {
+        boolean negate = false;
+        XmlNode e = firstElement(n);
+        for (; e != null && named(e, "op"); e = nextElement(e))
+        {
+            if (trim(elemText(e)).equals("-")) negate = !negate;
+        }
+        Ast a = new Ast(XA_UNARY);
+        a.op = negate ? OP_SUB : OP_ADD;
+        a.kids.add(build(c, e));
+        return a;
+    }
+
+    private static Ast buildNamedFunctionRef(Ctx c, XmlNode n)
+    {
+        XmlNode qn = firstElement(n);
+        VarName q = resolveName(c, qn, FN_NS);
+        String digits = trim(elemText(nextElement(qn)));
+        Dec[] d = new Dec[1];
+        Long arity = XPath31Decimal.parse(digits, true, d) == XPath31Decimal.DEC_OK ? XPath31Decimal.toInt64(d[0]) : null;
+        if (arity == null || arity > MAX_ARITY)
+        {
+            throw raise("FOAR0002", "there are no functions of " + digits + " arguments");
+        }
+        return functionRef(c, q.uri, q.local, arity.intValue(), false);
+    }
+
+    // xp3_build
+    private static Ast build(Ctx c, XmlNode n)
+    {
+        // Pass the precedence levels that have a single operand and no operator.
+        while (isLevel(n) && numElements(n) == 1)
+        {
+            XmlNode only = firstElement(n);
+            if (named(only, "op")) break;
+            n = only;
+        }
+        deeper(c);
+        Ast a;
+        String name = XmlDomApi.nodeName(n);
+        switch (name)
+        {
+            case "Expr": a = buildKids(c, n, XA_SEQUENCE); break;
+            case "ParenthesizedExpr":
+            {
+                XmlNode e = firstElement(n);
+                a = e != null ? build(c, e) : new Ast(XA_SEQUENCE);
+                a.inParentheses = true;
+                break;
+            }
+            case "OrExpr": a = buildChain(c, n, XA_OR); break;
+            case "AndExpr": a = buildChain(c, n, XA_AND); break;
+            case "StringConcatExpr": a = buildChain(c, n, XA_CONCAT); break;
+            case "UnionExpr": a = buildChain(c, n, XA_UNION); break;
+            case "SimpleMapExpr": a = buildChain(c, n, XA_MAP); break;
+            case "RangeExpr": a = buildChain(c, n, XA_RANGE); break;
+            case "AdditiveExpr":
+            case "MultiplicativeExpr":
+            case "IntersectExceptExpr": a = buildOps(c, n); break;
+            case "ComparisonExpr": a = buildComparison(c, n); break;
+            case "UnaryExpr": a = buildUnary(c, n); break;
+            case "PathExpr": a = buildPath(c, n); break;
+            case "RelativePathExpr": a = buildRelativePath(c, n, null, null); break;
+            case "AxisStep": a = buildAxisStep(c, n); break;
+            case "PostfixExpr": a = buildPostfix(c, n); break;
+            case "IntegerLiteral":
+            case "DecimalLiteral":
+            case "DoubleLiteral": a = buildNumber(n, name); break;
+            case "StringLiteral":
+                a = new Ast(XA_STRING);
+                a.str = elemText(n);
+                break;
+            case "ContextItemExpr": a = new Ast(XA_CONTEXT); break;
+            case "FunctionCall": a = buildCall(c, n); break;
+            case "VarRef": a = varRef(c, resolveName(c, firstElement(n), null), c.frames.size()); break;
+            case "ForExpr": a = buildBindings(c, firstElement(n), XA_FOR); break;
+            case "LetExpr": a = buildBindings(c, firstElement(n), XA_LET); break;
+            case "QuantifiedExpr":
+            {
+                XmlNode q = firstElement(n);
+                a = buildBindings(c, nextElement(q), trim(elemText(q)).equals("some") ? XA_SOME : XA_EVERY);
+                break;
+            }
+            case "IfExpr": a = buildKids(c, n, XA_IF); break;
+            case "InstanceofExpr": a = buildSeqtypeExpr(c, n, XA_INSTANCE_OF); break;
+            case "TreatExpr": a = buildSeqtypeExpr(c, n, XA_TREAT); break;
+            case "CastableExpr": a = buildCast(c, n, XA_CASTABLE); break;
+            case "CastExpr": a = buildCast(c, n, XA_CAST); break;
+            case "ArrowExpr": a = buildArrow(c, n); break;
+            case "NamedFunctionRef": a = buildNamedFunctionRef(c, n); break;
+            case "InlineFunctionExpr": a = buildInline(c, n); break;
+            case "MapConstructor":
+                a = new Ast(XA_MAP_CONSTRUCTOR);
+                for (XmlNode e = firstElement(n); e != null; e = nextElement(e))
+                {
+                    XmlNode k = firstElement(e);
+                    a.kids.add(build(c, k));
+                    a.kids.add(build(c, nextElement(k)));
+                }
+                break;
+            case "SquareArrayConstructor": a = buildKids(c, n, XA_SQUARE_ARRAY); break;
+            case "CurlyArrayConstructor":
+            {
+                a = new Ast(XA_CURLY_ARRAY);
+                XmlNode e = firstElement(n);
+                a.kids.add(e != null ? build(c, e) : new Ast(XA_SEQUENCE));
+                break;
+            }
+            case "UnaryLookup": a = buildLookup(c, null, firstElement(n)); break;
+            default: a = notImplementedAst(name); break;
+        }
+        c.depth--;
+        return a;
+    }
+
+    // The compiled expression ///////////////////////////////////////////////////////////////
+
+    // xp3_find_collation, null for the codepoint collation.
+    static XPath31Collation findCollation(Static st, String uri)
+    {
+        for (String[] alias : st.collationAliases)
+        {
+            if (alias[0].equals(uri))
+            {
+                uri = alias[1];
+                break;
+            }
+        }
+        XPath31Collation coll = XPath31Collation.parse(uri);
+        return coll.kind == XPath31Collation.KIND_CODEPOINT ? null : coll;
+    }
+
+    /** The checks of the decimal formats of the static context (XQuery 3.1 4.10). */
+    // xp3_check_decimal_formats
+    private static void checkDecimalFormats(Static st)
+    {
+        for (int i = 0; i < st.decimalFormats.size(); i++)
+        {
+            NamedDecimalFormat d = st.decimalFormats.get(i);
+            String name = d.local != null ? d.local : "(unnamed)";
+            for (int k = 0; k < i; k++)
+            {
+                NamedDecimalFormat o = st.decimalFormats.get(k);
+                if ((d.local == null && o.local == null) || (d.local != null && d.local.equals(o.local) && sameUri(d.uri, o.uri)))
+                {
+                    throw raise("XQST0111", "the decimal format " + name + " is declared twice");
+                }
+            }
+            DecimalFormat df = d.format;
+            if (XPath31Format.digitZero(df.zeroDigit) != df.zeroDigit)
+            {
+                throw raise("XQST0097", "the zero-digit of the decimal format " + name + " is not a zero digit");
+            }
+            int[] chars =
+            {
+                df.decimalSeparator, df.groupingSeparator, df.exponentSeparator, df.percent,
+                df.perMille, df.digit, df.patternSeparator,
+            };
+            for (int a = 0; a < chars.length; a++)
+            {
+                boolean clash = chars[a] >= df.zeroDigit && chars[a] <= df.zeroDigit + 9;
+                for (int b = a + 1; b < chars.length && !clash; b++) clash = chars[a] == chars[b];
+                if (clash) throw raise("XQST0098", "two properties of the decimal format " + name + " have the same character");
+            }
+        }
+    }
+
+    // xp3_set_static
+    private static Static setStatic(Settings settings)
+    {
+        Static st = new Static();
+        if (settings == null) return st;
+        st.namespaces = settings.namespaces;
+        st.decimalFormats = settings.decimalFormats;
+        st.baseUri = settings.baseUri;
+        st.defaultCollationUri = settings.defaultCollation;
+        st.collationAliases = settings.collationAliases;
+        String den = settings.defaultElementNamespace;
+        st.defaultElementNamespace = den != null && !den.isEmpty() ? den : null;
+        st.noPredeclared = settings.noPredeclared;
+        st.names = settings.names;
+        return st;
+    }
+
+    /** Build the parse tree, an expression or (when type) the sequence type of "() instance of T". */
+    // xp3_compile_tree
+    private static Expr compileTree(XmlDocument tree, boolean type, Settings settings)
+    {
+        Expr e = new Expr();
+        e.st = setStatic(settings);
+        Ctx c = new Ctx();
+        c.st = e.st;
+        checkDecimalFormats(e.st);
+        if (e.st.defaultCollationUri != null) e.st.defaultCollation = findCollation(e.st, e.st.defaultCollationUri);
+        XmlNode root = XmlDomApi.domRootElement(tree);
+        try
+        {
+            if (!type)
+            {
+                e.ast = build(c, root);
+                e.numSlots = c.numSlots;
+                return e;
+            }
+            // The text is one sequence type when the whole expression is the instance of.
+            while (!named(root, "InstanceofExpr") && numElements(root) == 1) root = firstElement(root);
+            if (!named(root, "InstanceofExpr")) throw raise("XPST0003", "the text is not a sequence type");
+            String[] later = new String[1];
+            e.type = buildSeqtype(c, nextElement(firstElement(root)), later);
+            if (later[0] != null) throw notImplemented(later[0]);
+            return e;
+        }
+        catch (StackOverflowError s)
+        {
+            // The stack of the thread is smaller than what the limit needs.
+            throw raise("XPDY0130", "the expression nests too deeply");
+        }
+    }
+
+    /** Compile the expression, throws XPath31Error. */
+    // xp3_compile
+    static Expr compile(String expr, Settings settings)
+    {
+        XmlDocument tree;
+        try
+        {
+            tree = XPath31Parser.parse(expr);
+        }
+        catch (XPath31Parser.ParseError p)
+        {
+            throw new XPath31Error("XPST0003", p.getMessage(), false, p.line, p.col);
+        }
+        return compileTree(tree, false, settings);
+    }
+
+    /** Compile a sequence type, eg element(a)*. */
+    // xp3_compile_type
+    static Expr compileType(String type, Settings settings)
+    {
+        String before = "() instance of ";
+        XmlDocument tree;
+        try
+        {
+            tree = XPath31Parser.parse(before + type);
+        }
+        catch (XPath31Parser.ParseError p)
+        {
+            int col = p.line == 1 && p.col > before.length() ? p.col - before.length() : p.col;
+            throw new XPath31Error("XPST0003", p.getMessage(), false, p.line, col);
+        }
+        return compileTree(tree, true, settings);
+    }
+
+    // Evaluation ///////////////////////////////////////////////////////////////////////////
+
+    /** The external variables of the settings (Xp3Externals), the id of a variable is its index. */
+    private static final class Externals implements Names
+    {
+        private final Settings settings;
+
+        Externals(Settings settings)
+        {
+            this.settings = settings;
+        }
+
+        // xp3_external_find
+        @Override
+        public int findVariable(String uri, String local)
+        {
+            for (int i = settings.variables.size() - 1; i >= 0; i--)
+            {
+                Variable v = settings.variables.get(i);
+                if (sameUri(v.uri, uri) && v.local.equals(local)) return i;
+            }
+            return -1;
+        }
+
+        @Override
+        public HostFunction findFunction(String uri, String local, int arity)
+        {
+            return null;
+        }
+    }
+
+    /** Compile the expression with the external variables of the settings in scope, as evaluate does. */
+    static Expr compileWithVariables(String expr, Settings settings)
+    {
+        Names before = settings.names;
+        settings.names = new Externals(settings);
+        try
+        {
+            return compile(expr, settings);
+        }
+        finally
+        {
+            settings.names = before;
+        }
+    }
+
+    /** Evaluate the expression with the context node as context item (null for none). So far it is
+        only compiled: the static errors are raised, everything else is not implemented. */
+    // xp3_evaluate
+    static Seq evaluate(String expr, XmlNode context, Settings settings)
+    {
+        compileWithVariables(expr, settings != null ? settings : new Settings());
+        throw notImplemented("the evaluation");
     }
 }
