@@ -1622,6 +1622,7 @@ final class Xslt30Run
         public Seq call(int id, Seq[] args, Focus context)
         {
             Saved saved = new Saved(r);
+            Xslt30Group.KeyIndex indexes = r.indexes;
             try
             {
                 if (id >= Xslt30.FIRST_FUNCTION)
@@ -1646,6 +1647,8 @@ final class Xslt30Run
             }
             catch (Xslt30Error e)
             {
+                // An index that was being built is not complete.
+                r.indexes = indexes;
                 throw caught(e);
             }
             finally

@@ -723,6 +723,9 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - A parameter `NAME@=FILE` is the expression `document('FILE')`, which only XSLT 1.0 has in a parameter. In `xmq` and
   `xmqj`, with a 3.0 stylesheet `t.xslq` that uses `$d`: `xmq in.xml :transform t.xslq d@=in.xml` is the error XPST0017
   "there is no function fn:document". `doc('FILE')` would not read a file in xmq or json, which `document()` does.
+- Deep recursion stops at 2500 calls, but `xmq` can stop before that at its stack of 8 MB, where `xmqj` goes on. The code is XPDY0130 in
+  both, the message is not the same. `f:s(2400)` with `if ($i le 0) then 0 else 1 + f:s($i - 1)` is 2400 in `xmqj` and
+  "the evaluation nests too deeply" in `xmq`, with `ulimit -s 32768` it is 2400 there too.
 - `fn:transform` in `:transform` or the C API cannot find a package by `package-name`: the packages of
   `--package` and `XMQXsltSettings.packages` are only kept during the compile. In `:select3` there are no packages
   at all. Repro, with `p.xslq` a package named `urn:p`:

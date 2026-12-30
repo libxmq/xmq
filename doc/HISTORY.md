@@ -937,3 +937,8 @@ share the stack limit in C. `tests/xslt30/run.txt` got 136 new cases.
 
 `xmqj :transform` runs stylesheets of version 2.0 and later (`Xslt30Command.java`), with `--package`, `--output-dir`, the
 messages and `xslt30` in `--features`. `make testcj` runs them too, with the command lines of `tests/xslt30_commands`.
+
+## 2026-12-30 Fuzz inputs and speed of XSLT 3.0 in Java
+
+42462 fuzz inputs through `xmq` and `xmqj`: they found one bug, an error while a key was built spoiled the key in `xmqj` (fixed). On documents of 16 and
+48 MB `xmqj` takes 1.3 to 2.6 times the time of `xmq`, and the time of both grows with the size.
