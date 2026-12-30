@@ -105,7 +105,8 @@ final class Chooser
         order = new int[size];
         low = new int[size];
         loop_of = new int[size];
-        visit(forest.root);
+        chooseUnambiguous();
+        if (order[forest.root] == 0) visit(forest.root);
         order = low = loop_of = null;
     }
 
@@ -140,7 +141,34 @@ final class Chooser
         return ambiguous[node];
     }
 
-    /** Do all nodes that can be reached from the root, children first. The nodes that can reach
+    /** Do the nodes without any ambiguity inside them, which are most of them. Their children
+     * have lower numbers, so they can be done in order. */
+    private void chooseUnambiguous()
+    {
+        for (int node = 0, size = forest.size(); node < size; node++)
+        {
+            if (forest.nextAlternative(node) >= 0) continue;
+            int p = forest.production(node), n = calls[p], sum = rule_cost[p];
+            boolean done = true;
+            int last_cost = 0;
+            for (int i = 0; i < n && done; i++)
+            {
+                int child = forest.child(node, i);
+                done = child < node && order[child] == DONE;
+                if (done) sum += last_cost = cost[child];
+            }
+            if (!done) continue;
+            int repeats = forest.repeats(node, n);
+            // The rounds cost the same. Each has the first child of the next one inside it.
+            if (repeats > 1) sum += (repeats - 1) * (rule_cost[p] + (n > 1 ? last_cost : 0));
+            order[node] = DONE;
+            cost[node] = sum;
+            first[node] = node;
+            next[node] = -1;
+        }
+    }
+
+    /** Do the other nodes that can be reached from the root, children first. The nodes that can reach
      * each other, a loop, are found with Tarjan's algorithm and are done together. It has a stack
      * of its own since the forest is as deep as the input is long. */
     private void visit(int root)
@@ -227,13 +255,15 @@ final class Chooser
         boolean with_loop = false;
         for (int a = node; a >= 0; a = forest.nextAlternative(a))
         {
-            int p = forest.production(a), sum = rule_cost[p];
+            int p = forest.production(a), sum = rule_cost[p], repeats = forest.repeats(a, calls[p]);
             for (int i = calls[p] - 1; i >= 0; i--)
             {
                 int child = forest.child(a, i);
                 with_loop |= loop[child];
                 sum = add(sum, cost[child]);
             }
+            // As in chooseUnambiguous. The repeated child is a character, it can not be dead.
+            if (repeats > 1) sum = add(sum, (repeats - 1) * (rule_cost[p] + (calls[p] > 1 ? cost[forest.child(a, 1)] : 0)));
             addToList(a, sum);
         }
         keepBest(node, with_loop);

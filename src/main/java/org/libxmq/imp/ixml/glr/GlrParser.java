@@ -23,6 +23,8 @@ import java.util.Arrays;
  *   several edges. It does all the reductions before the character, also those that parseOne
  *   had done. When all but one of the readings have ended, parseOne takes over.
  *
+ * parseOne reads a run of characters of a repetition, eg a comment, in a loop of its own, readRun.
+ *
  * A production can end over an edge that is added later at the same position, when rules match
  * the empty input. Then its reduction is done again for the paths with the new edge, as
  * shown by Nozohoor-Farshi (1991).
@@ -30,7 +32,7 @@ import java.util.Arrays;
 final class GlrParser
 {
     /** The nodes, complete if the input was accepted. */
-    final Forest forest = new Forest();
+    final Forest forest;
     /** The code point position where the input was rejected, or where it is not valid UTF-8. */
     int position;
     /** The byte offset of position. */
@@ -45,6 +47,7 @@ final class GlrParser
     private final Tables tables;
     private final int[] action, conflicts, length, left;
     private final int columns;
+    private final Tables.Run[] runs;
     private final byte[] buf;
     private final int start, stop;
     /** The class of the character at the offset, and the number of bytes of the character. */
@@ -100,6 +103,7 @@ final class GlrParser
     GlrParser(Tables tables, byte[] buf, int start, int stop)
     {
         this.tables = tables;
+        forest = new Forest(stop - start);
         this.buf = buf;
         this.start = start;
         this.stop = stop;
@@ -108,6 +112,7 @@ final class GlrParser
         length = tables.length;
         left = tables.left;
         columns = tables.classes.count;
+        runs = tables.runs;
         top_of_state = new int[tables.num_states];
         stamp_of_state = new int[tables.num_states];
     }
@@ -181,6 +186,8 @@ final class GlrParser
                 int value = a >> 2;
                 if ((a & 3) == Tables.SHIFT)
                 {
+                    Tables.Run run = runs[state[node]];
+                    if (run != null && run.shift == a && more[node] < 0) node = readRun(run, node);
                     offset += look_bytes;
                     position++;
                     num_nodes = Math.max(num_kept, node + 1);
@@ -220,6 +227,55 @@ final class GlrParser
         }
     }
 
+    /** Read the characters of a run, all but the last. For each of them the parser would go round and
+     * come back to the same state, with one more node in the forest. Here they get a single
+     * node, with the number of characters. The last one can be followed by something else, so it
+     * is left to parseOne.
+     * @param run the run of the state of the node
+     * @param node the top of the stack, the character at the offset is of the run
+     * @return the top of the stack before the last character, look is that character */
+    private int readRun(Tables.Run run, int node)
+    {
+        boolean[] stays = run.stays;
+        CharClasses classes = tables.classes;
+        int from = offset, count = 0;
+        while (true)
+        {
+            int next = offset + look_bytes;
+            if (next >= stop) break;
+            int b = buf[next], c, length = 1;
+            if (b >= 0)
+            {
+                c = classes.classOf(b);
+            }
+            else
+            {
+                int d = Utf8.decode(buf, next, stop);
+                // parseOne finds the error again.
+                if (d < 0) break;
+                c = classes.classOf(Utf8.codepoint(d));
+                length = Utf8.length(d);
+            }
+            if (!stays[c]) break;
+            offset = next;
+            look = c;
+            look_bytes = length;
+            count++;
+        }
+        if (count == 0) return node;
+        position += count;
+
+        int down = below[node];
+        // The characters of a rule all have the same node, only its production matters.
+        int item = run.item >= 0 ? forest.add(run.item, from) : -1;
+        int s = forest.add(run.production, level[down]);
+        forest.addChild(symbol[node]);
+        if (item >= 0) forest.addChild(item);
+        if (count > 1) forest.addChild(count);
+        num_nodes = Math.max(num_kept, node);
+        return newNode(state[node], down, s);
+    }
+
     /** Forget the reductions at this position.
      * @param first the top of the stack before them
      * @param forest_mark the size of the forest before them
@@ -247,11 +303,15 @@ final class GlrParser
         return only;
     }
 
-    /** Is the production a not with several characters, and are they here? */
+    /** Is the production for nots with several characters, and are the characters of one of them here? */
     private boolean isForbidden(int production)
     {
-        return production > tables.accept_production && tables.checks[production] != null
-            && startsWith(tables.checks[production]);
+        if (production <= tables.accept_production || tables.checks[production] == null) return false;
+        for (long[][] sequence : tables.checks[production])
+        {
+            if ((sequence[0][look >> 6] >>> look & 1) != 0 && startsWith(sequence)) return true;
+        }
+        return false;
     }
 
     /** Add a production that ends at the offset, its symbols are in path_symbol.

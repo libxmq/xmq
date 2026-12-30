@@ -520,15 +520,37 @@ public final class IXMLGrammar {
     private BitSet category(String code) {
         String valid = "L Lu Ll Lt Lm Lo LC M Mn Mc Me N Nd Nl No P Pc Pd Ps Pe Pi Pf Po S Sm Sc Sk So Z Zs Zl Zp C Cc Cf Cs Co Cn";
         if (!Arrays.asList(valid.split(" ")).contains(code)) throw error("unknown Unicode category: " + code);
-        String[] categories = {"Cn", "Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Me", "Mc", "Nd",
-            "Nl", "No", "Zs", "Zl", "Zp", "Cc", "Cf", "", "Co", "Cs", "Pd", "Ps", "Pe", "Pc",
-            "Po", "Sm", "Sc", "Sk", "So", "Pi", "Pf"};
         BitSet b = new BitSet();
-        for (int cp = 0; cp < EOF; cp++) {
-            String actual = categories[Character.getType(cp)];
-            if (!(cp >= 0xd800 && cp <= 0xdfff) &&
-                (actual.equals(code) || (code.equals("LC") && (actual.equals("Lu") || actual.equals("Ll") || actual.equals("Lt"))) || (code.length() == 1 && actual.startsWith(code)))) b.set(cp);
+        for (int type = 0; type < Categories.NAMES.length; type++) {
+            String actual = Categories.NAMES[type];
+            if (actual.equals(code) || (code.equals("LC") && (actual.equals("Lu") || actual.equals("Ll") || actual.equals("Lt"))) || (code.length() == 1 && actual.startsWith(code))) b.or(Categories.CODE_POINTS[type]);
         }
         return b;
+    }
+
+    /** The code points of each Unicode category, found once, the first time a grammar has a category. */
+    private static final class Categories
+    {
+        /** The names, in the order of the numbers from Character.getType. */
+        static final String[] NAMES = {"Cn", "Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Me", "Mc", "Nd",
+            "Nl", "No", "Zs", "Zl", "Zp", "Cc", "Cf", "", "Co", "Cs", "Pd", "Ps", "Pe", "Pc",
+            "Po", "Sm", "Sc", "Sk", "So", "Pi", "Pf"};
+        /** For each category its code points, without the surrogates. */
+        static final BitSet[] CODE_POINTS = new BitSet[NAMES.length];
+
+        static
+        {
+            for (int i = 0; i < NAMES.length; i++) CODE_POINTS[i] = new BitSet();
+            int start = 0, type = Character.getType(0);
+            for (int cp = 1; cp <= EOF; cp++)
+            {
+                int t = cp < EOF ? Character.getType(cp) : -1;
+                if (t == type) continue;
+                CODE_POINTS[type].set(start, cp);
+                start = cp;
+                type = t;
+            }
+            for (BitSet b : CODE_POINTS) b.clear(0xd800, 0xe000);
+        }
     }
 }

@@ -9,6 +9,9 @@
 #   SAME_BUT_AMBIGUOUS  both mark the result as ambiguous, with another tree. Only when the grammar
 #                       has no cost and no priority, so that nothing tells which tree to choose. What
 #                       a =* in such a grammar gives is only compared when nothing else is ambiguous.
+#   SAME_OTHER_ORDER    the same alternatives, written in another order. Only the order of the
+#                       alternatives of the same rule position (xmq:position), different ways to split
+#                       the input, may differ.
 #   POSITION            both reject the input, but at another position. Reported, not a failure.
 #   REFUSED             xmqj refuses a grammar that xmq uses.
 #   REJECT              only one of them accepts the input.
@@ -22,11 +25,12 @@ import re
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ElementTree
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BAD = ('REFUSED', 'REJECT', 'DIFF', 'TIMEOUT')
-ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'POSITION') + BAD
+ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'SAME_OTHER_ORDER', 'POSITION') + BAD
 
 xmq, xmqj, out_dir, jobs, timeout = sys.argv[1:]
 jobs = int(jobs) or os.cpu_count()
@@ -75,6 +79,26 @@ def has_choice(grammar):
     return p.returncode != 0 or p.stdout.strip() != b'0'
 
 
+XMQ = '{https://libxmq.org/ns}'
+
+
+def in_order(out):
+    """The result with the alternatives next to each other that have the same name and position sorted."""
+    def show(e):
+        children = [(c.tag + ' ' + c.get(XMQ + 'position', ''), show(c) + repr(c.tail or '')) for c in e]
+        if e.get(XMQ + 'ambiguous') is not None:
+            start = 0
+            for i in range(1, len(children) + 1):
+                if i == len(children) or children[i][0] != children[start][0]:
+                    children[start:i] = sorted(children[start:i])
+                    start = i
+        return f'<{e.tag} {sorted(e.attrib.items())}>{(e.text or "")!r}' + ''.join(c[1] for c in children) + '</>'
+    try:
+        return show(ElementTree.fromstring(out))
+    except (ElementTree.ParseError, RecursionError):
+        return out
+
+
 def classify(case, c, j):
     """The class of a case and a note, from the results of xmq and xmqj."""
     if c[0] is None or j[0] is None:
@@ -104,6 +128,8 @@ def classify(case, c, j):
         return 'DIFF', 'only ' + ('xmq' if c_ambiguous else 'xmqj') + ' says ambiguous'
     if c_ambiguous and '--ixml-all-parses' not in case[3] and not has_choice(case[1]):
         return 'SAME_BUT_AMBIGUOUS', ''
+    if c_ambiguous and in_order(c[1]) == in_order(j[1]):
+        return 'SAME_OTHER_ORDER', ''
     return 'DIFF', 'other tree'
 
 

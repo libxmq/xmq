@@ -2,7 +2,6 @@
 package org.libxmq.imp.ixml.glr;
 
 import java.util.Arrays;
-import java.util.List;
 
 import org.libxmq.imp.ixml.IXMLGrammar;
 import org.libxmq.imp.ixml.glr.Grammar.Call;
@@ -54,6 +53,8 @@ final class TreeWriter
     private static final byte NOTHING = 0, END_ELEMENT = 1, END_ATTRIBUTE = 2, ALTERNATIVES = 3;
 
     private final Grammar grammar;
+    /** The symbols of each production. */
+    private final Symbol[][] symbols_of;
     private final Forest forest;
     /** The input, read from start to end as the characters of the tree are found. */
     private final byte[] buf;
@@ -78,6 +79,8 @@ final class TreeWriter
     /** The nodes being written: the node, the next symbol of its production, the next child,
      * and what to do when it is done. */
     private int[] node_stack = new int[256], symbol_stack = new int[256], child_stack = new int[256];
+    /** How many more times to write the last symbol of the node, -1 before that is known. */
+    private int[] repeat_stack = new int[256];
     private byte[] end_stack = new byte[256];
     private int top = -1;
     /** The call that gives the attribute being written. */
@@ -87,6 +90,7 @@ final class TreeWriter
     {
         this.chooser = chooser;
         this.grammar = grammar;
+        symbols_of = grammar.productions.stream().map(p -> p.symbols.toArray(new Symbol[0])).toArray(Symbol[][]::new);
         this.forest = forest;
         this.buf = buf;
         this.at = start;
@@ -142,15 +146,16 @@ final class TreeWriter
                 enterAlternative(a);
                 continue;
             }
-            List<Symbol> symbols = grammar.productions.get(forest.production(node_stack[top])).symbols;
+            Symbol[] symbols = symbols_of[forest.production(node_stack[top])];
             int i = symbol_stack[top];
-            if (i == symbols.size())
+            if (i == symbols.length)
             {
+                if (isRepeated(i)) continue;
                 leave();
                 continue;
             }
             symbol_stack[top] = i + 1;
-            Symbol s = symbols.get(i);
+            Symbol s = symbols[i];
             if (s instanceof Call call)
             {
                 enter(call, forest.child(node_stack[top], child_stack[top]++));
@@ -178,6 +183,21 @@ final class TreeWriter
             // A not gives nothing.
         }
         flushText();
+    }
+
+    /** At the end of the node on top: if its last symbol is to be written again, go back to it.
+     * @param size the number of symbols
+     * @return true if it is */
+    private boolean isRepeated(int size)
+    {
+        int left = repeat_stack[top];
+        if (left < 0) left = forest.repeats(node_stack[top], child_stack[top]);
+        if (left <= 1) return false;
+        repeat_stack[top] = left - 1;
+        symbol_stack[top] = size - 1;
+        // The first symbol is a call, the last one can be another.
+        child_stack[top] = 1;
+        return true;
     }
 
     /** Start with the node of a call. */
@@ -227,10 +247,12 @@ final class TreeWriter
             symbol_stack = Arrays.copyOf(symbol_stack, top * 2);
             child_stack = Arrays.copyOf(child_stack, top * 2);
             end_stack = Arrays.copyOf(end_stack, top * 2);
+            repeat_stack = Arrays.copyOf(repeat_stack, top * 2);
         }
         node_stack[top] = node;
         symbol_stack[top] = 0;
         child_stack[top] = 0;
+        repeat_stack[top] = -1;
         end_stack[top] = end;
     }
 

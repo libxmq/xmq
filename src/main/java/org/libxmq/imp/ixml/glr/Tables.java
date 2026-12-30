@@ -6,8 +6,10 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.libxmq.imp.ixml.glr.Grammar.Call;
 import org.libxmq.imp.ixml.glr.Grammar.Chars;
@@ -29,7 +31,8 @@ import org.libxmq.imp.ixml.glr.Grammar.Symbol;
  * An insertion +'text' reads nothing and decides nothing, it is left out here. The production
  * tells where it is when the tree is written.
  *
- * A not !'x' is a rule of its own that matches the empty input. For a single character
+ * A not !'x' is a rule of its own that matches the empty input. Several nots after each other are
+ * a single rule, a name that is not a keyword can have a hundred of them. For a single character
  * (or set) the tables have no action for it when the next character is forbidden, so
  * nothing remains to check when parsing. That is also used for the lookahead of what comes
  * before it: in name = [L]+, ![L]. the repetition can not end before a letter, so there is no
@@ -66,18 +69,24 @@ public final class Tables
     final int[] conflicts;
 
     /** The productions, the first ones are those of the grammar, with the same numbers. Then
-     * comes the accept production, and then an empty production for each different not. */
+     * comes the accept production, and then an empty production for each different group of nots. */
     final int accept_production;
     /** The number of symbols of each production that are on the stack, all but the insertions. */
     final int[] length;
     /** The left hand side of each production, as a number, see goTo. */
     final int[] left;
-    /** For the productions of a not with several characters: the forbidden sequence, each a set
-     * of classes. Null for the others, they need no check. */
-    final long[][][] checks;
+    /** For the productions of the nots with several characters: the forbidden sequences, each
+     * character a set of classes. Null for the others, they need no check. */
+    final long[][][][] checks;
+
+    /** For each state the run of characters that can be read there in one go, or null. */
+    final Run[] runs;
 
     /** The gotos: those of state s are goto_start[s] to goto_start[s+1]-1, sorted by goto_left. */
     private int[] goto_start, goto_left, goto_state;
+    /** The gotos as a table, goto_table[state * num_left + left], or null if that would be large. */
+    private int[] goto_table;
+    private static final int MAX_GOTO_TABLE = 1 << 20;
 
     // The rest is only used to build and to print the tables.
 
@@ -87,7 +96,7 @@ public final class Tables
     /** The reachable rules, by their numbers. The nots follow, and then the accept rule. */
     private final List<Rule> rules = new ArrayList<>();
     private final Map<Rule, Integer> rule_numbers = new HashMap<>();
-    private final Map<List<BitSet>, Integer> not_numbers = new LinkedHashMap<>();
+    private final Map<Set<List<BitSet>>, Integer> not_numbers = new LinkedHashMap<>();
     private final Map<BitSet, Integer> set_numbers = new LinkedHashMap<>();
     private final int num_productions, num_left;
     /** The items of production p start at item_start[p], one for each place of the dot. */
@@ -111,7 +120,7 @@ public final class Tables
         num_left = num_rules + num_nots + 1;
         length = new int[num_productions];
         left = new int[num_productions];
-        checks = new long[num_productions][][];
+        checks = new long[num_productions][][][];
         productions_of = new int[num_left][];
         classes = new CharClasses(new ArrayList<>(set_numbers.keySet()));
 
@@ -124,9 +133,8 @@ public final class Tables
             // A rule that is never used has no items.
             left[p.number] = rule == null ? -1 : rule;
             if (rule == null) continue;
-            for (Symbol s : p.symbols)
+            for (Object s : stackSymbols(p))
             {
-                if (s instanceof Insertion) continue;
                 symbols.add(symbolNumber(s));
                 productions.add(p.number);
                 length[p.number]++;
@@ -141,7 +149,7 @@ public final class Tables
         symbols.add(END);
         productions.add(accept_production);
         productions.add(accept_production);
-        for (Map.Entry<List<BitSet>, Integer> e : not_numbers.entrySet())
+        for (Map.Entry<Set<List<BitSet>>, Integer> e : not_numbers.entrySet())
         {
             int p = accept_production + 1 + e.getValue();
             item_start[p] = symbols.size;
@@ -149,11 +157,12 @@ public final class Tables
             symbols.add(END);
             productions.add(p);
             productions_of[left[p]] = new int[] { p };
-            if (e.getKey().size() < 2) continue;
-            checks[p] = new long[e.getKey().size()][];
+            List<List<BitSet>> longer = e.getKey().stream().filter(f -> f.size() > 1).toList();
+            if (longer.isEmpty()) continue;
+            checks[p] = new long[longer.size()][][];
             for (int i = 0; i < checks[p].length; i++)
             {
-                checks[p][i] = classes.classesOfSet(set_numbers.get(e.getKey().get(i)));
+                checks[p][i] = longer.get(i).stream().map(b -> classes.classesOfSet(set_numbers.get(b))).toArray(long[][]::new);
             }
         }
         item_start[num_productions] = symbols.size;
@@ -200,6 +209,104 @@ public final class Tables
         }
         num_conflicts = found;
         conflicts = lists.toArray();
+        runs = findRuns();
+        makeGotoTable();
+    }
+
+    /**
+     * A state that comes back to itself for each character of a set, like the state inside a
+     * comment or a name. It has an item r → r · x, where x is a character set, or a rule that is
+     * only a character set: name = name, idchar. idchar = ['a'-'z'].
+     *
+     * A character is then a shift, the reduction of x if it is a rule, and the reduction of r,
+     * which gives this state again. When the next character is also of the run, nothing else can
+     * happen in between.
+     */
+    static final class Run
+    {
+        /** The shift that reads the character, as in action. */
+        int shift;
+        /** The production r → r x. */
+        int production;
+        /** The production of the rule x, or -1 if x is a character set. */
+        int item = -1;
+        /** For each class: is a character of the run followed by it a complete round, and is the
+         * character of this class read by the same shift? */
+        boolean[] stays;
+    }
+
+    /** The production that ends in a state where nothing else can happen, or -1. */
+    private int onlyReduction(int state)
+    {
+        int[] kernel = kernels[state];
+        return kernel.length == 1 && item_symbol[kernel[0]] == END ? item_production[kernel[0]] : -1;
+    }
+
+    /** Is it a production r → r x with a hidden r? If r was an element, each round would be an
+     * element inside the next. */
+    private boolean isRepetition(int production)
+    {
+        if (production >= accept_production) return false;
+        Production p = grammar.productions.get(production);
+        return p.symbols.size() == 2 && p.symbols.get(0) instanceof Call c && c.rule() == p.rule && c.effectiveMark() == '-'
+            && !(p.symbols.get(1) instanceof Insertion);
+    }
+
+    private Run[] findRuns()
+    {
+        Run[] found = new Run[num_states];
+        int columns = classes.count;
+        for (int s = 0; s < num_states; s++)
+        {
+            boolean repeats = false;
+            for (int item : kernels[s]) repeats |= item == item_start[item_production[item]] + 1 && isRepetition(item_production[item]);
+            if (!repeats) continue;
+            // The state can have several shifts that are runs, use the one with the most classes.
+            int most = 0;
+            Map<Integer, Run> tried = new HashMap<>();
+            for (int c = 0; c < columns; c++)
+            {
+                int a = action[s * columns + c];
+                if ((a & 3) != SHIFT || tried.containsKey(a)) continue;
+                Run r = findRun(s, a);
+                tried.put(a, r);
+                if (r == null) continue;
+                int count = 0;
+                for (boolean b : r.stays) count += b ? 1 : 0;
+                if (count <= most) continue;
+                most = count;
+                found[s] = r;
+            }
+        }
+        return found;
+    }
+
+    /** The run of a state with a shift, or null. */
+    private Run findRun(int state, int shift)
+    {
+        Run r = new Run();
+        r.shift = shift;
+        int read = shift >> 2, after = read;
+        int p = onlyReduction(read);
+        if (p < 0 || p >= accept_production) return null;
+        if (!isRepetition(p))
+        {
+            List<Symbol> symbols = grammar.productions.get(p).symbols;
+            if (symbols.size() != 1 || !(symbols.get(0) instanceof Chars)) return null;
+            r.item = p;
+            after = goTo(state, left[p]);
+            p = onlyReduction(after);
+            if (p < 0 || !isRepetition(p)) return null;
+        }
+        r.production = p;
+        int columns = classes.count;
+        r.stays = new boolean[columns];
+        for (int c = 0; c < columns; c++)
+        {
+            r.stays[c] = action[state * columns + c] == shift && action[after * columns + c] == (p << 2 | REDUCE)
+                && (r.item < 0 || action[read * columns + c] == (r.item << 2 | REDUCE));
+        }
+        return r;
     }
 
     /** The state after a production has been reduced.
@@ -208,7 +315,18 @@ public final class Tables
      * @return the state */
     int goTo(int state, int left)
     {
-        return goto_state[findGoto(state, left)];
+        return goto_table != null ? goto_table[state * num_left + left] : goto_state[findGoto(state, left)];
+    }
+
+    private void makeGotoTable()
+    {
+        if ((long)num_states * num_left > MAX_GOTO_TABLE) return;
+        int[] table = new int[num_states * num_left];
+        for (int s = 0; s < num_states; s++)
+        {
+            for (int g = goto_start[s]; g < goto_start[s + 1]; g++) table[s * num_left + goto_left[g]] = goto_state[g];
+        }
+        goto_table = table;
     }
 
     /** The index in the goto lists, the goto must exist. */
@@ -226,25 +344,52 @@ public final class Tables
         {
             for (Production p : rules.get(i).productions)
             {
-                for (Symbol s : p.symbols)
+                for (Object s : stackSymbols(p))
                 {
                     if (s instanceof Call c && rule_numbers.putIfAbsent(c.rule(), rules.size()) == null) rules.add(c.rule());
                     if (s instanceof Chars c) set_numbers.putIfAbsent(c.set(), set_numbers.size());
-                    if (s instanceof Not n)
+                    if (s instanceof Nots n)
                     {
                         not_numbers.putIfAbsent(n.forbidden(), not_numbers.size());
-                        for (BitSet b : n.forbidden()) set_numbers.putIfAbsent(b, set_numbers.size());
+                        for (List<BitSet> f : n.forbidden())
+                        {
+                            for (BitSet b : f) set_numbers.putIfAbsent(b, set_numbers.size());
+                        }
                     }
                 }
             }
         }
     }
 
-    private int symbolNumber(Symbol s)
+    /** The nots that come after each other in a production, each forbids a sequence. */
+    private record Nots(Set<List<BitSet>> forbidden)
+    {
+    }
+
+    /** The symbols of a production that are on the stack: the calls, the characters, and a Nots for
+     * the nots that have nothing but insertions between them. */
+    private static List<Object> stackSymbols(Production p)
+    {
+        List<Object> symbols = new ArrayList<>();
+        for (Symbol s : p.symbols)
+        {
+            if (s instanceof Insertion) continue;
+            if (!(s instanceof Not n))
+            {
+                symbols.add(s);
+                continue;
+            }
+            if (symbols.isEmpty() || !(symbols.get(symbols.size() - 1) instanceof Nots)) symbols.add(new Nots(new LinkedHashSet<>()));
+            ((Nots)symbols.get(symbols.size() - 1)).forbidden().add(n.forbidden());
+        }
+        return symbols;
+    }
+
+    private int symbolNumber(Object s)
     {
         if (s instanceof Call c) return rule_numbers.get(c.rule());
         if (s instanceof Chars c) return ~set_numbers.get(c.set());
-        return rules.size() + not_numbers.get(((Not)s).forbidden());
+        return rules.size() + not_numbers.get(((Nots)s).forbidden());
     }
 
     /** A growing array of ints. */
@@ -496,13 +641,16 @@ public final class Tables
          * those of any of its productions. Repeat until nothing changes. */
         private void computePasses()
         {
-            for (Map.Entry<List<BitSet>, Integer> e : not_numbers.entrySet())
+            for (Map.Entry<Set<List<BitSet>>, Integer> e : not_numbers.entrySet())
             {
                 long[] pass = passes[rules.size() + e.getValue()] = allClasses();
-                // The parser checks a longer not.
-                if (e.getKey().size() != 1) continue;
-                long[] forbidden = classes.classesOfSet(set_numbers.get(e.getKey().get(0)));
-                for (int w = 0; w < words; w++) pass[w] &= ~forbidden[w];
+                for (List<BitSet> f : e.getKey())
+                {
+                    // The parser checks a longer not.
+                    if (f.size() != 1) continue;
+                    long[] forbidden = classes.classesOfSet(set_numbers.get(f.get(0)));
+                    for (int w = 0; w < words; w++) pass[w] &= ~forbidden[w];
+                }
             }
             for (boolean changed = true; changed; )
             {
@@ -814,12 +962,18 @@ public final class Tables
     {
         int p = item_production[item], dot = item - item_start[p];
         if (p == accept_production) return "accept → " + (dot == 0 ? "· " : "") + grammar.start + (dot == 1 ? " ·" : "");
-        // The dot counts the symbols that are not insertions.
+        // The dot counts the symbols on the stack, see stackSymbols.
         List<Symbol> symbols = grammar.productions.get(p).symbols;
         int i = 0;
-        for (int seen = 0; seen < dot; i++)
+        boolean in_nots = false;
+        for (int seen = 0; i < symbols.size(); i++)
         {
-            if (!(symbols.get(i) instanceof Insertion)) seen++;
+            Symbol s = symbols.get(i);
+            if (s instanceof Insertion && seen < dot) continue;
+            if (s instanceof Not && in_nots) continue;
+            if (seen == dot) break;
+            in_nots = s instanceof Not;
+            seen++;
         }
         return Grammar.show(grammar.productions.get(p), i);
     }
@@ -827,9 +981,10 @@ public final class Tables
     private String describeLeft(int l)
     {
         if (l < rules.size()) return rules.get(l).name;
-        for (Map.Entry<List<BitSet>, Integer> e : not_numbers.entrySet())
+        for (Map.Entry<Set<List<BitSet>>, Integer> e : not_numbers.entrySet())
         {
-            if (rules.size() + e.getValue() == l) return Grammar.show(new Not(e.getKey()));
+            if (rules.size() + e.getValue() != l) continue;
+            return String.join(" ", e.getKey().stream().map(f -> Grammar.show(new Not(f))).toList());
         }
         return "accept";
     }

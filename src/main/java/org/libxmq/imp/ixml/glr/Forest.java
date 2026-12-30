@@ -18,6 +18,9 @@ import java.util.Arrays;
  * order of the tree. The nots and insertions are not stored either, the production tells
  * where they are.
  *
+ * A repetition of characters, name = name, [L]. gives a single node for many characters and not one
+ * for each: its last symbol is repeated, see repeats. Its first child is what comes before them.
+ *
  * The children of a first alternative always have lower numbers than the node, since they
  * were found before it. So the tree of all first alternatives has an end, also when the
  * grammar has a loop, a = a | 'x'. The other alternatives can lead back to the node itself.
@@ -25,19 +28,31 @@ import java.util.Arrays;
 final class Forest
 {
     /** The production of each alternative, a number in the grammar. */
-    private int[] production = new int[256];
+    private int[] production;
     /** The byte offset where the alternative starts. */
-    private int[] from = new int[256];
+    private int[] from;
     /** The next alternative of the same node, or -1. */
-    private int[] next = new int[256];
+    private int[] next;
     /** The children of alternative n start at children[first_child[n]]. */
-    private int[] first_child = new int[256];
-    private int[] children = new int[256];
+    private int[] first_child;
+    private int[] children;
     private int size, num_children;
     /** The node of the start rule. */
     int root = -1;
     /** Some node has several alternatives. */
     boolean has_alternatives;
+
+    /** Create an empty forest.
+     * @param input_length the length of the input, to start with arrays of about the right size */
+    Forest(int input_length)
+    {
+        int n = Math.max(256, Math.min(input_length / 2, 1 << 24));
+        production = new int[n];
+        from = new int[n];
+        next = new int[n];
+        first_child = new int[n];
+        children = new int[n];
+    }
 
     /** Add a node with one alternative. Its children are added after it with addChild.
      * @param p the production
@@ -149,6 +164,17 @@ final class Forest
     int child(int alternative, int i)
     {
         return children[first_child[alternative] + i];
+    }
+
+    /** How many times the last symbol of an alternative is repeated. The number is stored after its
+     * children, when it is not 1.
+     * @param alternative the alternative
+     * @param calls the number of calls in its production
+     * @return the number, 1 if it is not repeated */
+    int repeats(int alternative, int calls)
+    {
+        int begin = first_child[alternative], end = alternative + 1 < size ? first_child[alternative + 1] : num_children;
+        return end - begin > calls ? children[begin + calls] : 1;
     }
 
     int size()

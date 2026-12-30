@@ -87,6 +87,32 @@ public class IxmlParserTest
         assertEquals("<s>a--</s>", text(IxmlParser.compile("s = 'a', !'--b', ~[]*.").parseInputOrFailure(buf, 0, 3, false)));
     }
 
+    /** Characters of a repetition get a single node in the forest, the result must not show it. */
+    @Test public void runs()
+    {
+        assertEquals("<s>abcde</s>", parse("s = ['a'-'z']*.", "abcde"));
+        assertEquals("<s><n>abc</n><n>de</n></s>", parse("s = n++-' '. n = ['a'-'z']+.", "abc de"));
+        assertEquals("<s>a</s>", parse("s = 'a', -['b'-'z']*.", "abcde"));
+        assertEquals("<s>aåäöb</s>", parse("s = ['a'; 'b'; 'å'; 'ä'; 'ö']+.", "aåäöb"));
+        // A rule for each character, visible, hidden, renamed, or with something else in it.
+        assertEquals("<s><c>a</c><c>b</c><c>c</c></s>", parse("s = c*. c = ['a'-'z'].", "abc"));
+        assertEquals("<s>abcd</s>", parse("s = c*. -c = ['a'-'z'].", "abcd"));
+        assertEquals("<s><d>a</d><d>b</d><d>c</d></s>", parse("s = c>d*. c = ['a'-'z'].", "abc"));
+        assertEquals("<s x=\"abc-d\"/>", parse("s = x. @x = (c | esc)*. c = ['a'-'z']. esc = -'\\', ['-'].", "abc\\-d"));
+        assertEquals("<s>a.b.c.</s>", parse("s = (['a'-'z'], +'.')*.", "abc"));
+        assertTrue(parse("s = c*. @c = ['a'-'z'].", "abc").contains("D02"));
+        // The rounds are inside each other when the rule is an element.
+        assertEquals("<s><s><s><s>a</s>b</s>c</s>d</s>", parse("s = s, ['a'-'z'] | ['a'-'z'].", "abcd"));
+        assertEquals("<r>abcd</r>", parse("r = s. -s = s, ['a'-'z'] | ['a'-'z'].", "abcd"));
+        // What ends a run: a string that starts like the characters, a not, the end, an error.
+        assertEquals("<s>xx<e>end</e></s>", parse("s = ['a'-'z']*, e. e = 'end'.", "xxend"));
+        assertEquals("<s><n>abc</n>1</s>", parse("s = n, ['0'-'9']. n = ['a'-'c']+, !['a'-'c'].", "abc1"));
+        assertTrue(error("s = ['a'-'z']*.", "abcd1").contains("syntax error"));
+        // A cost for each round.
+        assertEquals("<s><b>xxxx</b></s>", parse("s = a | b. a = c*. c =< 'x'. b =<<< 'x'*.", "xxxx"));
+        assertEquals("<s><a><c>x</c><c>x</c></a></s>", parse("s = a | b. a = c*. c =< 'x'. b =<<< 'x'*.", "xx"));
+    }
+
     private static final String AMBIGUOUS = " xmlns:ixml=\"http://invisiblexml.org/NS\" ixml:state=\"ambiguous\"";
 
     @Test public void conflicts()
@@ -159,6 +185,17 @@ public class IxmlParserTest
     private static String all(String grammar, String input)
     {
         return text(IxmlParser.compile(grammar, true).parseInputOrFailure(input, false));
+    }
+
+    /** Nots after each other are checked together. */
+    @Test public void severalNots()
+    {
+        String g = "s = (k | n), 'z'?. k = 'if' | 'in'. n = !'if', !'in', +'!', !['0'-'9'; 'z'], ['a'-'y'; '0'-'9']+.";
+        assertEquals("<s><k>if</k></s>", parse(g, "if"));
+        assertEquals("<s><n>!id</n>z</s>", parse(g, "idz"));
+        assertEquals("<s><n>!i</n></s>", parse(g, "i"));
+        assertTrue(error(g, "1a").contains("syntax error"));
+        assertTrue(error(g, "ink").contains("syntax error"));
     }
 
     @Test public void costs()

@@ -4,6 +4,7 @@ package org.libxmq.imp.ixml.glr;
 import static org.junit.Assert.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
@@ -188,7 +189,7 @@ public class TablesTest
         boolean cut = false;
         for (int at = 0; at <= input.length(); at++)
         {
-            int c = at < input.length() ? t.classes.classOf(input.charAt(at)) : t.classes.end_of_input;
+            int here = at, c = at < input.length() ? t.classes.classOf(input.charAt(at)) : t.classes.end_of_input;
             Set<List<Integer>> next = new HashSet<>();
             List<List<Integer>> todo = new ArrayList<>(stacks);
             for (int i = 0; i < todo.size(); i++)
@@ -215,7 +216,7 @@ public class TablesTest
                     }
                     int p = one >> 2;
                     if (p == t.accept_production) return true;
-                    if (t.checks[p] != null && forbids(t, t.checks[p], input, at)) continue;
+                    if (t.checks[p] != null && Arrays.stream(t.checks[p]).anyMatch(f -> forbids(t, f, input, here))) continue;
                     List<Integer> s = new ArrayList<>(stack.subList(0, stack.size() - t.length[p]));
                     s.add(t.goTo(s.get(s.size() - 1), t.left[p]));
                     if (s.size() > 14 || todo.size() > 400) cut = true;
