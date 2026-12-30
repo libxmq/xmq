@@ -102915,7 +102915,8 @@ static Xp3Seq xp3_eval_map_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     case XP3_FN_MAP_ENTRY:
     {
         Xp3Map *r = xp3_map_new(c);
-        xp3_map_set(c, r, xp3_single_key(c, xp3_eval(c, a->kids[0], f), "key"), xp3_eval(c, a->kids[1], f));
+        Xp3Item key = xp3_single_key(c, xp3_eval(c, a->kids[0], f), "key");
+        xp3_map_set(c, r, key, xp3_eval(c, a->kids[1], f));
         return xp3_seq1(c, xp3_map_item(r));
     }
     case XP3_FN_MAP_FIND:
