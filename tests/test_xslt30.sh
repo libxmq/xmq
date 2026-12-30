@@ -29,17 +29,13 @@ then
     exit 0
 fi
 
-export TZ=UTC
-# A crash is reported by the runner, no core dump is needed.
-ulimit -c 0
+. tests/xslt30/engine_c.sh
+
 mkdir -p "$OUTPUT/jobs" "$OUTPUT/out"
-for p in xslt30_suite xslt30_run
-do
-    cc -O1 -Wall -Isrc/main/c -o "$OUTPUT/$p" tests/xslt30/$p.c $(./tests/xmq_link_libs.sh "$BUILD") || exit 1
-done
+build_xslt30 xslt30_suite xslt30_run || exit 1
 
 "$OUTPUT/xslt30_suite" jobs "$SUITE" "$OUTPUT/jobs" || exit 1
-timeout 3600 "$OUTPUT/xslt30_run" "$OUTPUT/jobs" "$OUTPUT/out" 2> "$OUTPUT/engine.log" || { printERROR "xslt30_run failed, see $OUTPUT/engine.log"; exit 1; }
+run_xslt30_c "$OUTPUT/jobs" "$OUTPUT/out" "$OUTPUT/engine.log" || { printERROR "xslt30_run failed, see $OUTPUT/engine.log"; exit 1; }
 "$OUTPUT/xslt30_suite" check "$SUITE" "$OUTPUT/out" tests/xslt30/test_sets.txt tests/xslt30/known_failures.txt \
                        tests/xslt30/whitespace.txt "$OUTPUT/xslt30_results.txt" 2> "$OUTPUT/check.log"
 RC=$?

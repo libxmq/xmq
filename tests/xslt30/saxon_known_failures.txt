@@ -162,3 +162,6 @@ si-element si-element-258
 si-on-non-empty si-on-non-empty-044
 si-LRE si-lre-258
 su-shallow-descent su-shallow-descent-901
+
+# The case expects that 2026-12-23 is in the future, and Saxon runs with the real clock.
+date date-018

@@ -44,6 +44,7 @@ qt3                        | test_qt3                       |    |      | 3rdpar
 qt3j                       | test_qt3j                      |    |      | 3rdparty/qt3tests java                                       | XPath 3.1, the W3C QT3 suite with xmqj, compared with xmq.
 qt3_xmqj                   | test_qt3_xmqj                  |    |      | 3rdparty/qt3tests java                                       | XPath 3.1, the W3C QT3 suite with only xmqj.
 xslt30                     | test_xslt30                    |    |      | 3rdparty/xslt30tests                                         | XSLT 3.0, the W3C suite.
+xslt30j                    | test_xslt30j                   |    |      | 3rdparty/xslt30tests java                                    | XSLT 3.0, the W3C suite with xmqj, compared with xmq.
 saxon                      | test_saxon                     |    |      | java ~/.m2/repository/net/sf/saxon/Saxon-HE                  | select3 against Saxon-HE.
 saxon_xslt                 | test_saxon_xslt                |    |      | java 3rdparty/xslt30tests ~/.m2/repository/net/sf/saxon/Saxon-HE | The W3C XSLT 3.0 suite with Saxon-HE.
 normalization              | test_normalization             |    |      | 3rdparty/ucd                                                 | The Unicode normalization forms.

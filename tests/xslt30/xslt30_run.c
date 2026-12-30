@@ -46,6 +46,18 @@ typedef struct
     size_t n, cap;
 } Job;
 
+/** Used by the library instead of the function of the C library: the current time is XSLT30_NOW when
+    it is set, since the suite has cases that expect a date to be in the future. */
+time_t time(time_t *t)
+{
+    const char *fixed = getenv("XSLT30_NOW");
+    struct timespec now = { 0, 0 };
+    if (fixed) now.tv_sec = (time_t)atoll(fixed);
+    else clock_gettime(CLOCK_REALTIME, &now);
+    if (t) *t = now.tv_sec;
+    return now.tv_sec;
+}
+
 static void unescape(char *s)
 {
     char *to = s;

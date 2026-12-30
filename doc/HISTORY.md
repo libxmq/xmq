@@ -887,3 +887,8 @@ memory is the error XPDY0130. The messages of xmq are cut at a whole character, 
 
 The help of `:select3` and `doc/README_XPATH3.md` say what does not work, and what differs in `xmqj`. This ends the port of XPath 3.1 to
 java. `fn:transform` in `xmqj` waits for XSLT 3.0.
+
+## 2026-12-30 The W3C XSLT 3.0 suite for xmqj
+
+`make test_xslt30j` runs the suite with xmqj and compares every case with xmq, the engine itself is not ported yet. The suite has a fixed
+clock, since `date-018` expects that 2026-12-23 is in the future, and runs the cases at the same time: 17 s instead of 4 minutes.

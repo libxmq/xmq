@@ -842,3 +842,8 @@ parse gives the failure document. A grammar that shall accept broken text has a 
 
 Our own code in `imp/ixml/glr` replaces the LL(*) interpreter and the Earley parser. The document must be the same as from
 `xmq`, except which tree is given when nothing decides an ambiguity. `:generate-parser` stays LL(*). No `--traceixml` in xmqj.
+
+## D165 2026-12-30 The Java port of XSLT 3.0
+
+The package is `org.libxmq.imp.xml.xslt30`, one class per C part, compared with C by the W3C suite. The element table is written by a script
+from `xml_xslt30.h`. The same limit of 2500 calls as in C, XPDY0130 when the stack ends before. No public Java api yet.
