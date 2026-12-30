@@ -563,6 +563,8 @@ public final class Xslt30
         String outputUri;          // Of the xsl:result-document around, null for the base output URI.
         Seq group, groupKey;       // Of xsl:for-each-group, null when they are absent.
         Seq captured;              // The strings of regex-group(0), regex-group(1)...
+        Xslt30Merge.Group merge;   // Of xsl:merge-action, null when it is absent.
+        Xslt30Control.Iteration iteration;    // Of the xsl:iterate around.
         boolean copyAccumulators;  // The copies being made are added to Run.copied.
 
         /** The temporary output state, where xsl:result-document is an error. */
@@ -604,9 +606,18 @@ public final class Xslt30
         boolean[] evaluating;      // The global variables that are being evaluated.
         /** The calls of the functions that are remembered, by their hash. */
         final java.util.Map<Long, List<Call>> calls = new java.util.HashMap<>();
+        Xslt30Group.KeyIndex indexes;          // The nodes of fn:key by their key values, for every document.
+        final java.util.Map<Instr, java.util.Map<XmlNode, Long>> counts = new java.util.IdentityHashMap<>();   // The numbers that xsl:number has given nodes.
+        String nameText;           // The last name given to fn:key or an accumulator function,
+        Static nameSt;             // where it was,
+        Name name;                 // and what it means.
+        final java.util.Map<XmlNode, Xslt30Accumulator.Tree> trees = new java.util.IdentityHashMap<>();   // The accumulators of a tree, by its root.
         final java.util.Map<XmlNode, XmlNode> copied = new java.util.IdentityHashMap<>();    // A copied node with the node whose accumulators it has.
         final java.util.Map<XmlNode, Attr> applicable = new java.util.IdentityHashMap<>();   // A document with its attribute use-accumulators.
         boolean hasAccumulators;
+        Xslt30Control.Reading readings;        // The documents of xsl:source-document and xsl:merge-source.
+        Expr stringType;           // xs:string? and
+        Expr stringsType;          // xs:string*, when they have been used.
         Result results;            // While it runs those of xsl:result-document, the last one first.
         // The tail call that the running template is to make next (Instr.isTail), with its arguments
         // and the dynamic context to call it in.

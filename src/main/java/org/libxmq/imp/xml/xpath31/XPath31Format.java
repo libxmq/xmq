@@ -64,7 +64,7 @@ public final class XPath31Format
     /** Whether the code point is a letter or a number (Nd Nl No Lu Ll Lt Lm Lo), which a
         grouping separator of format-integer is not. */
     // xp3_fmt_is_alnum
-    private static boolean isAlnum(int cp)
+    public static boolean isAlnum(int cp)
     {
         if (cp < 0x80) return (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z');
         for (int[] part : XPath31Unicode.categoryParts("L")) if (XPath31Tables.inRanges(part, cp)) return true;
@@ -524,7 +524,7 @@ public final class XPath31Format
 
     /** fn:format-integer of an integer value (scale 0). */
     // xp3_format_integer
-    static String formatInteger(Dec value, String picture)
+    public static String formatInteger(Dec value, String picture)
     {
         int[] c = picture.codePoints().toArray();
         int len = c.length;

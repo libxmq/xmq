@@ -7348,7 +7348,7 @@ public final class XPath31
 
     /** The groups of the next match at or after start, null when there is none. */
     // xp3_regex_next
-    private static int[] regexNext(XPath31Regex re, String s, int start)
+    static int[] regexNext(XPath31Regex re, String s, int start)
     {
         try
         {

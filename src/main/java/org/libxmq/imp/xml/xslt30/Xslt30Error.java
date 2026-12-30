@@ -37,4 +37,12 @@ public final class Xslt30Error extends RuntimeException
         this.line = line;
         this.info = info;
     }
+
+    /** The same error, to be raised again. */
+    Xslt30Error copy()
+    {
+        Xslt30Error e = new Xslt30Error(code, text, notImplemented, uri, line, info);
+        e.isGlobal = isGlobal;
+        return e;
+    }
 }

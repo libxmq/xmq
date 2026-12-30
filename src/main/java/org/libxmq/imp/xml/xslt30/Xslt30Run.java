@@ -493,6 +493,7 @@ final class Xslt30Run
         r.d.group = null;
         r.d.groupKey = null;
         r.d.captured = null;
+        r.d.merge = null;
     }
 
     /** The number of the first rule for the context item from rule number i of the mode with a precedence
@@ -917,6 +918,7 @@ final class Xslt30Run
                     State before = r.save();
                     newFrame(r, k);
                     r.d.tunnel = null;
+                    r.d.merge = null;
                     attributeSets(r, Xslt30Compile.attr(k.decl, "use-attribute-sets"), o, inner);
                     sequence(r, k.decl.first, o);
                     r.d = before;
@@ -1103,6 +1105,7 @@ final class Xslt30Run
     // x30_before_template
     private static void beforeTemplate(Run r, Instr i)
     {
+        r.d.merge = null;
         if ((r.d.group == null && r.d.groupKey == null) || !isStreamed(r, i)) return;
         r.d.group = null;
         r.d.groupKey = null;
@@ -1241,10 +1244,43 @@ final class Xslt30Run
         case Xslt30Tables.FOR_EACH:
             forEach(r, i, o);
             return;
-        case Xslt30Tables.FOR_EACH_GROUP: case Xslt30Tables.ANALYZE_STRING: case Xslt30Tables.NUMBER: case Xslt30Tables.ITERATE:
-        case Xslt30Tables.BREAK: case Xslt30Tables.NEXT_ITERATION: case Xslt30Tables.TRY: case Xslt30Tables.WHERE_POPULATED:
-        case Xslt30Tables.MAP: case Xslt30Tables.MAP_ENTRY: case Xslt30Tables.SOURCE_DOCUMENT:
-        case Xslt30Tables.MERGE: case Xslt30Tables.EVALUATE:
+        case Xslt30Tables.FOR_EACH_GROUP:
+            Xslt30Group.forEachGroup(r, i, o);
+            return;
+        case Xslt30Tables.ANALYZE_STRING:
+            Xslt30Group.analyzeString(r, i, o);
+            return;
+        case Xslt30Tables.NUMBER:
+            Xslt30Number.number(r, i, o);
+            return;
+        case Xslt30Tables.ITERATE:
+            Xslt30Control.iterate(r, i, o);
+            return;
+        case Xslt30Tables.BREAK:
+            Xslt30Control.breakLoop(r, i, o);
+            return;
+        case Xslt30Tables.NEXT_ITERATION:
+            Xslt30Control.nextIteration(r, i);
+            return;
+        case Xslt30Tables.TRY:
+            Xslt30Control.tryCatch(r, i, o);
+            return;
+        case Xslt30Tables.WHERE_POPULATED:
+            Xslt30Control.wherePopulated(r, i, o);
+            return;
+        case Xslt30Tables.MAP:
+            Xslt30Control.map(r, i, o);
+            return;
+        case Xslt30Tables.MAP_ENTRY:
+            Xslt30Control.mapEntry(r, i, o);
+            return;
+        case Xslt30Tables.SOURCE_DOCUMENT:
+            Xslt30Control.sourceDocument(r, i, o);
+            return;
+        case Xslt30Tables.MERGE:
+            Xslt30Merge.merge(r, i, o);
+            return;
+        case Xslt30Tables.EVALUATE:
             throw notPorted(r);
         case Xslt30Tables.RESULT_DOCUMENT:
             Xslt30Output.resultDocument(r, i);
@@ -1330,9 +1366,8 @@ final class Xslt30Run
     // xml_xslt30_sequence
     static void sequence(Run r, Instr first, Out o)
     {
-        // xml_xslt30_conditional is not ported yet.
-        if (first != null && first.parent != null && first.parent.isConditional) throw notPorted(r);
-        for (Instr i = first; i != null; i = i.next) instruction(r, i, o);
+        if (first != null && first.parent != null && first.parent.isConditional) Xslt30Control.conditional(r, first, o);
+        else for (Instr i = first; i != null; i = i.next) instruction(r, i, o);
     }
 
     // Functions //////////////////////////////////////////////////////////////////////////////
@@ -1513,8 +1548,14 @@ final class Xslt30Run
         }
         case "copy-of": case "snapshot":
             return copies(r, name, args);
-        case "key": case "accumulator-before": case "accumulator-after": case "current-merge-group": case "current-merge-key":
-            throw notPorted(r);
+        case "key":
+            return Xslt30Group.key(r, args[0], args[1], args.length > 2 ? XPath31Host.node(args[2], 0) : r.current != null ? XPath31Host.node(r.current.item) : null, args.length > 2);
+        case "accumulator-before": case "accumulator-after":
+            return Xslt30Accumulator.accumulator(r, args[0], name.equals("accumulator-after"), r.current);
+        case "current-merge-group":
+            return Xslt30Merge.mergeGroup(r, args.length > 0 ? args[0] : null);
+        case "current-merge-key":
+            return Xslt30Merge.mergeKey(r);
         case "stream-available":
         {
             boolean found = false;

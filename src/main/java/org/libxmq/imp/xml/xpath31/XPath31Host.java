@@ -185,6 +185,14 @@ public final class XPath31Host
         return XPath31.regex(c, pattern, flags);
     }
 
+    /** The first match in s at or after start, null when there is none: the start and the end of group k are
+        the numbers 2 * k and 2 * k + 1, group 0 is the match, -1 for a group that did not take part. */
+    // xp3_regex_search
+    public static int[] regexSearch(XPath31Regex re, String s, int start)
+    {
+        return XPath31.regexNext(re, s, start);
+    }
+
     /** The base URI of a node, null for none. */
     // xp3_ctx_base_uri
     public static String baseUri(Ctx c, XmlNode n)

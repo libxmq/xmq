@@ -921,3 +921,8 @@ runs the own cases of `tests/xslt30/run.txt` too, which got 85 new ones.
 
 `xsl:result-document`, parameter documents and encodings run in Java. `make test_xslt30j`: 7053 cases give the same as
 `xmq`, 3589 wait for the parts that are left, none differ. `tests/xslt30/run.txt` got 101 new cases, also of encodings.
+
+## 2026-12-30 The other instructions of XSLT 3.0 in Java
+
+Groups, keys, `xsl:number`, `xsl:iterate`, `xsl:try`, maps, `xsl:source-document`, `xsl:merge` and accumulators run in Java. `make
+test_xslt30j`: 10579 cases give the same as `xmq`, 63 wait for the parts that are left, none differ. `tests/xslt30/run.txt` got 161 new cases.

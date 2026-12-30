@@ -39,6 +39,12 @@ public final class XPath31Decimal
         }
     }
 
+    /** Whether the value is below zero. */
+    public static boolean isNegative(Dec d)
+    {
+        return d.neg;
+    }
+
     // Xp3DecStatus.
     public static final int DEC_OK = 0;
     static final int DEC_OVERFLOW = 1;   // The integer part does not fit in 128 bits.
@@ -394,7 +400,7 @@ public final class XPath31Decimal
     }
 
     // xp3_dec_from_int64
-    static Dec fromInt64(long i)
+    public static Dec fromInt64(long i)
     {
         // The magnitude of INT64_MIN does not fit in an int64.
         long mag = i < 0 ? (-(i + 1)) + 1 : i;
@@ -587,7 +593,7 @@ public final class XPath31Decimal
     }
 
     // xp3_dec_add
-    static int add(Dec a, Dec b, Dec[] out)
+    public static int add(Dec a, Dec b, Dec[] out)
     {
         Big x = new Big(), y = new Big(), r = new Big();
         int scale = align(a, b, x, y);
