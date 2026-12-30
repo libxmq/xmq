@@ -22,6 +22,16 @@ matches("a", "\p{Foo}")
 => ERROR XPath error : FORX0002 invalid regular expression "\p{Foo}": unknown character category Foo at offset 7
 matches(string-join((1 to 30) ! "a"), "^(a*)*b$")
 => ERROR XPath error : XPDY0130 the regular expression needs more than 50000000 steps of backtracking
+# Too many nested groups or class subtractions is an error, not a stack overflow.
+matches("a", string-join(((1 to 100000) ! "(", "a", (1 to 100000) ! ")")))
+=> ERROR XPath error : XPDY0130 the regular expression nests too deeply at offset 1001
+matches("a", string-join((1 to 100000) ! "[a-"))
+=> ERROR XPath error : XPDY0130 the regular expression nests too deeply at offset 3004
+# The messages show the whole character.
+matches("a", "\é")
+=> ERROR XPath error : FORX0002 invalid regular expression "\é": invalid escape \é at offset 1
+matches("a", "a", "é")
+=> ERROR XPath error : FORX0001 invalid flag é
 # fn:replace.
 replace("The cat sat", "at", "og"), replace("abc", "(a)(b)", "$2$1"), replace("aaa", "a+?", "-"), replace("abcd", "(?:b)(c)", "[$1]")
 => 'The cog sog bac --- a[c]d'

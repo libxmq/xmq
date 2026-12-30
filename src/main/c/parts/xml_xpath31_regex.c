@@ -22,6 +22,8 @@
 #define XP3_RE_MAX_COPIES 16
 // The most category tables of an item: \w is P, Z and C, that is 15 categories.
 #define XP3_RE_MAX_PARTS 16
+// The deepest nesting of groups and of class subtractions, the parser is recursive.
+#define XP3_RE_MAX_DEPTH 1000
 
 // Memory //////////////////////////////////////////////////////////////////////////////
 
@@ -568,6 +570,7 @@ typedef struct
     size_t error_size;
     size_t loop_regs;
     size_t current_group; // The innermost capturing group being parsed.
+    int depth;            // The groups and class subtractions being parsed.
 } Xp3ReParser;
 
 static void *xp3_re_alloc(Xp3Regex *re, size_t size)
@@ -774,6 +777,13 @@ static uint32_t xp3_re_next_char(Xp3ReParser *ps)
 
 static Xp3ReNode *xp3_re_parse_alt(Xp3ReParser *ps);
 
+/** Enter a group or a class subtraction, false when they are nested too deep. */
+static bool xp3_re_enter(Xp3ReParser *ps)
+{
+    if (++ps->depth <= XP3_RE_MAX_DEPTH) return true;
+    return xp3_re_fail(ps, XP3_RE_LIMIT, "the regular expression nests too deeply%s", NULL);
+}
+
 /** \p{..} or \P{..} after the p or P, into the item. */
 static bool xp3_re_parse_property(Xp3ReParser *ps, Xp3ReItem *it)
 {
@@ -878,8 +888,12 @@ static bool xp3_re_parse_escape(Xp3ReParser *ps, bool *single, uint32_t *cp, Xp3
         break;
     default:
     {
-        char s[2] = { (char)c, 0 };
+        // The whole character, not the first byte of it.
         ps->pos--;
+        uint32_t ch;
+        size_t n = xp3_re_decode(ps->p + ps->pos, ps->p + ps->len, &ch);
+        char s[5] = { 0 };
+        memcpy(s, ps->p + ps->pos, n);
         return xp3_re_fail(ps, XP3_RE_SYNTAX, "invalid escape \\%s", s);
     }
     }
@@ -944,7 +958,9 @@ static Xp3ReSet *xp3_re_parse_class(Xp3ReParser *ps)
                 return NULL;
             }
             ps->pos += 2;
+            if (!xp3_re_enter(ps)) return NULL;
             set->sub = xp3_re_parse_class(ps);
+            ps->depth--;
             if (!set->sub) return NULL;
             if (xp3_re_peek(ps) != ']')
             {
@@ -1068,7 +1084,9 @@ static Xp3ReNode *xp3_re_parse_piece(Xp3ReParser *ps)
         }
         size_t outer = ps->current_group;
         if (group) ps->current_group = (size_t)group;
+        if (!xp3_re_enter(ps)) return NULL;
         Xp3ReNode *inner = xp3_re_parse_alt(ps);
+        ps->depth--;
         ps->current_group = outer;
         if (!inner) return NULL;
         if (xp3_re_peek(ps) != ')')
@@ -1481,7 +1499,12 @@ Xp3Regex *xp3_regex_compile(const char *pattern, const char *flags, int mode, Xp
         case 'q': literal = true; break;
         default:
             *status = XP3_RE_BAD_FLAGS;
-            if (error && error_size) snprintf(error, error_size, "invalid flag %c", *f);
+            if (error && error_size)
+            {
+                uint32_t ch;
+                size_t n = xp3_re_decode(f, f + strlen(f), &ch);
+                snprintf(error, error_size, "invalid flag %.*s", (int)n, f);
+            }
             return NULL;
         }
     }
@@ -1835,5 +1858,6 @@ bool xp3_regex_matches_empty(Xp3Regex *re, Xp3RegexStatus *status)
 #undef XP3_RE_MAX_PROGRAM
 #undef XP3_RE_MAX_COPIES
 #undef XP3_RE_MAX_PARTS
+#undef XP3_RE_MAX_DEPTH
 
 #endif // XML_XPATH31_REGEX_MODULE
