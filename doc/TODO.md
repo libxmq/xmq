@@ -588,6 +588,9 @@ XPath error : XPDY0130 out of memory
 A fix would free the values of a finished iteration (eg a region per call of a function
 item), or limit the memory of an evaluation with a clear error instead of waiting for malloc.
 
+`xmqj` frees them, but an `Item` of `XPath31.java` has a field for each kind of value, so a sequence of many values that is kept
+takes much memory (`count((1 to 10000000)[. mod 7 = 0])` used 6 GB with a large heap). A subclass for each kind would be smaller.
+
 ## The regular expressions of select3 give up after 50 million steps
 
 `xml_xpath31_regex` is a backtracking matcher. An expression with nested loops over the

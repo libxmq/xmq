@@ -87,7 +87,8 @@ or not yet implemented features.
   `library/lang/xpath31.ixml`) are committed generated files; regenerate with
   `make generate_parsers`.
   `src/main/java/org/libxmq/`: Java port; `imp/ixml/` LL(*) analyzer + parser generators,
-  `imp/ixml/glr/` the ixml engine of `xmqj` (LALR+GLR, start with `IxmlParser.java`).
+  `imp/ixml/glr/` the ixml engine of `xmqj` (LALR+GLR, start with `IxmlParser.java`),
+  `imp/xml/xpath31/` XPath 3.1, one class per C part (`make test_qt3j` compares it with C).
 - `library/<category>/`: grammars (`*.ixml`, `*.xslq`, `test-*/`).
   `library/core/xmq.ixml` + `xmq.xslq` define xmq itself.
 - `tests/`: `*.test` files (sections `START`/`INPUT`, `IXML`, `ARGS`, `CMDS`,

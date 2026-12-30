@@ -157,23 +157,15 @@ check "syntax error on the second line" 1 'XPath error : XPST0003 expected EOF i
 check "help" 0 'Usage: xmq <input> :select3 <xpath> [NAME=VALUE|NAME:=VALUE|NAME@=FILE ...]
 Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the
 document. The result is copied like for :select, an atomic value becomes a text and adjacent
-atomic values are separated by a space. Not finished: paths, sequences, arithmetic,
-comparisons, ! || to, the atomic types, cast, castable, instance of, treat, the xs:
-constructor functions, for, let, some, every and if work, with the F&O 3.1 functions on
-sequences, strings (with regex), numbers, math, aggregates, QNames, nodes, dates, times and
-durations, and format-number, format-integer and format-date/time (English).
-Inline functions, function references, partial application, =>, maps, arrays, the lookup ?
-and the map, array and higher order functions work. A map or an array in the result becomes
-elements as when json is read (a map is _ with an element per key, an array _(A)), so
-to-json prints it as json; a function is an error.
-Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection, unparsed-text,
-parse-xml, the uri functions, the environment variables and random-number-generator work;
-documents and texts are read from local files, the static base URI is the current
-directory. Normalize-unicode works (NFC, NFD, NFKC and NFKD), the collations are codepoint,
-html-ascii-case-insensitive and UCA (DUCET of UCA 15.1 with all its parameters, no
-tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which has no
-xslt30); load-xquery-module gives "select3 does not implement ... yet". An xs:decimal has at
-most 38 digits, years at most nine digits and seconds at most nine fraction digits. The
+atomic values are separated by a space. A map or an array becomes elements as when json is
+read (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a
+function is an error.
+The whole language works, with the functions of F&O 3.1, except the namespace axis, schema
+types and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.
+Documents and texts are read from local files, the static base URI is the current
+directory. The collations are codepoint, html-ascii-case-insensitive and UCA, without
+tailorings for languages, and dates and numbers are formatted in English. An xs:decimal has
+at most 38 digits, years at most nine digits and seconds at most nine fraction digits. The
 implicit timezone is the local timezone, set by the environment variable TZ.
 The parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,
 NAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in

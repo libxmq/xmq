@@ -882,3 +882,8 @@ longer crashes on a `${name}` when the element has a text, nor `:delete3` on nod
 
 About 300000 fuzz inputs give the same result in xmq and xmqj. A range like `1 to 10000000` needs no memory in xmqj, and running out of
 memory is the error XPDY0130. The messages of xmq are cut at a whole character, no longer inside one.
+
+## 2026-12-30 XPath 3.1 in xmqj is documented
+
+The help of `:select3` and `doc/README_XPATH3.md` say what does not work, and what differs in `xmqj`. This ends the port of XPath 3.1 to
+java. `fn:transform` in `xmqj` waits for XSLT 3.0.

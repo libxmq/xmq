@@ -3,7 +3,8 @@
 `xmq file :select3 'expression'` evaluates an [XPath 3.1](https://www.w3.org/TR/xpath-31/)
 expression with the document as the context item, using the functions of
 [XPath and XQuery Functions and Operators 3.1](https://www.w3.org/TR/xpath-functions-31/)
-(F&O). The older `select` command uses XPath 1.0.
+(F&O). The older `select` command uses XPath 1.0. Every example gives the same output with
+`xmqj`, the Java version of xmq.
 
 The examples below use this document, `books.xmq`:
 
@@ -286,7 +287,8 @@ XPath error : FORG0001 cannot cast xs:string "2024-02-30" to xs:date
 ```
 
 select3 is checked against the W3C test suite [QT3](https://github.com/w3c/qt3tests)
-(`make test_qt3`) and against Saxon (`make test_saxon`). `fn:transform` runs a stylesheet
-with the XSLT 3.0 engine. It does not implement `fn:load-xquery-module`, a schema-aware type system, or the static
-typing feature. An `xs:decimal` has at most 38 digits. The known limitations are listed
+(`make test_qt3`, with xmqj `make test_qt3_xmqj`) and against Saxon (`make test_saxon`).
+`fn:transform` runs a stylesheet with the XSLT 3.0 engine, which xmqj does not have: there it
+is the error FOXT0004. select3 does not implement the namespace axis, `fn:load-xquery-module`,
+a schema-aware type system, or the static typing feature. An `xs:decimal` has at most 38 digits. The known limitations are listed
 in [TODO.md](TODO.md), and `xmq :help select3` gives a summary.

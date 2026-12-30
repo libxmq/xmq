@@ -429,7 +429,7 @@ final class XMQCliCommands
                 new Example("Set the version of every dependency to 1.2.", "xmq pom.xml :replace '//dependency/version=1.2' :to-xml", true),
             }),
         new Command("select3", null, "xpath", false, false, false, "Select with an XPath 3.1 expression.",
-            "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. The result is copied like for :select, an atomic value becomes a text and adjacent\natomic values are separated by a space. Not finished: paths, sequences, arithmetic,\ncomparisons, ! || to, the atomic types, cast, castable, instance of, treat, the xs:\nconstructor functions, for, let, some, every and if work, with the F&O 3.1 functions on\nsequences, strings (with regex), numbers, math, aggregates, QNames, nodes, dates, times and\ndurations, and format-number, format-integer and format-date/time (English).\nInline functions, function references, partial application, =>, maps, arrays, the lookup ?\nand the map, array and higher order functions work. A map or an array in the result becomes\nelements as when json is read (a map is _ with an element per key, an array _(A)), so\nto-json prints it as json; a function is an error.\nParse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection, unparsed-text,\nparse-xml, the uri functions, the environment variables and random-number-generator work;\ndocuments and texts are read from local files, the static base URI is the current\ndirectory. Normalize-unicode works (NFC, NFD, NFKC and NFKD), the collations are codepoint,\nhtml-ascii-case-insensitive and UCA (DUCET of UCA 15.1 with all its parameters, no\ntailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which has no\nxslt30); load-xquery-module gives \"select3 does not implement ... yet\". An xs:decimal has at\nmost 38 digits, years at most nine digits and seconds at most nine fraction digits. The\nimplicit timezone is the local timezone, set by the environment variable TZ.\nThe parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\nNAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\nFILE (xml, xmq, json...). NAME can have a prefix declared on the root element. The prefixes\ndeclared on the root element are in scope, and its default namespace is the default element\nnamespace (see --default-element-namespace).",
+            "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. The result is copied like for :select, an atomic value becomes a text and adjacent\natomic values are separated by a space. A map or an array becomes elements as when json is\nread (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a\nfunction is an error.\nThe whole language works, with the functions of F&O 3.1, except the namespace axis, schema\ntypes and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.\nDocuments and texts are read from local files, the static base URI is the current\ndirectory. The collations are codepoint, html-ascii-case-insensitive and UCA, without\ntailorings for languages, and dates and numbers are formatted in English. An xs:decimal has\nat most 38 digits, years at most nine digits and seconds at most nine fraction digits. The\nimplicit timezone is the local timezone, set by the environment variable TZ.\nThe parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\nNAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\nFILE (xml, xmq, json...). NAME can have a prefix declared on the root element. The prefixes\ndeclared on the root element are in scope, and its default namespace is the default element\nnamespace (see --default-element-namespace).",
             new Argument[] { new Argument("xpath", "xpath", false), },
             new Option[] {
             },
@@ -1217,23 +1217,15 @@ final class XMQCliCommands
         + "    command(name=select3 category=xpath help='Select with an XPath 3.1 expression.') {\n"
         + "        text = '''Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\n"
         + "                  document. The result is copied like for :select, an atomic value becomes a text and adjacent\n"
-        + "                  atomic values are separated by a space. Not finished: paths, sequences, arithmetic,\n"
-        + "                  comparisons, ! || to, the atomic types, cast, castable, instance of, treat, the xs:\n"
-        + "                  constructor functions, for, let, some, every and if work, with the F&O 3.1 functions on\n"
-        + "                  sequences, strings (with regex), numbers, math, aggregates, QNames, nodes, dates, times and\n"
-        + "                  durations, and format-number, format-integer and format-date/time (English).\n"
-        + "                  Inline functions, function references, partial application, =>, maps, arrays, the lookup ?\n"
-        + "                  and the map, array and higher order functions work. A map or an array in the result becomes\n"
-        + "                  elements as when json is read (a map is _ with an element per key, an array _(A)), so\n"
-        + "                  to-json prints it as json; a function is an error.\n"
-        + "                  Parse-json, json-doc, json-to-xml, xml-to-json, serialize, doc, collection, unparsed-text,\n"
-        + "                  parse-xml, the uri functions, the environment variables and random-number-generator work;\n"
-        + "                  documents and texts are read from local files, the static base URI is the current\n"
-        + "                  directory. Normalize-unicode works (NFC, NFD, NFKC and NFKD), the collations are codepoint,\n"
-        + "                  html-ascii-case-insensitive and UCA (DUCET of UCA 15.1 with all its parameters, no\n"
-        + "                  tailorings). Transform runs XSLT 3.0 stylesheets (not in the java version, which has no\n"
-        + "                  xslt30); load-xquery-module gives \"select3 does not implement ... yet\". An xs:decimal has at\n"
-        + "                  most 38 digits, years at most nine digits and seconds at most nine fraction digits. The\n"
+        + "                  atomic values are separated by a space. A map or an array becomes elements as when json is\n"
+        + "                  read (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a\n"
+        + "                  function is an error.\n"
+        + "                  The whole language works, with the functions of F&O 3.1, except the namespace axis, schema\n"
+        + "                  types and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.\n"
+        + "                  Documents and texts are read from local files, the static base URI is the current\n"
+        + "                  directory. The collations are codepoint, html-ascii-case-insensitive and UCA, without\n"
+        + "                  tailorings for languages, and dates and numbers are formatted in English. An xs:decimal has\n"
+        + "                  at most 38 digits, years at most nine digits and seconds at most nine fraction digits. The\n"
         + "                  implicit timezone is the local timezone, set by the environment variable TZ.\n"
         + "                  The parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\n"
         + "                  NAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\n"
