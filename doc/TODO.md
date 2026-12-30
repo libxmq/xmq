@@ -434,6 +434,27 @@ xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
 xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
 ```
 
+## A public api for XPath 3.1 in C and Java
+
+XPath 3.1 can only be used through the commands `:select3`, `:delete3`, `:replace3` and `:for-each3`. The public apis have only
+XPath 1.0: `xmqSelect` and the getters (`xmqGetString`...) in `xmq.h`, `Query.select` and the getters in Java. In C (Java throws `BadXPathException` for the same):
+
+```
+xmqSelect(doc, "for $x in //a return $x", &sel)   # XMQ_ERROR_XPATH, XPath error : Invalid expression
+xmqSelect(doc, "sort(//a)", &sel)                 # XMQ_ERROR_XPATH, XPath error : Unregistered function: sort
+```
+
+The evaluators exist but are internal: `xp3_evaluate` in `parts/xml_xpath31.h` (the command line includes that header) and
+`XPath31Query` in `org.libxmq.imp.xml.xpath31`. Add the same public api to both, C first. To decide:
+
+- The names, and whether it is new functions or a setting of the query. XPath 1.0 must stay the default, since
+  some expressions give another result in 3.1.
+- The result: a sequence of nodes and atomic values with their types, not only nodes as in `XMQSelection`. What maps, arrays and
+  functions become (see the next entry).
+- What of the settings is public: parameters, namespaces, the default element namespace, the default collation, the base URI and
+  whether `doc` and `unparsed-text` may read files. The codes of the errors, eg XPTY0004.
+- With `XMQ_NO_XPATH31` the functions should give a clear error.
+
 ## Keep the types of an XPath 3.1 result in the DOM
 
 `select3` (XPath 3.1) puts its result into the DOM, where every value becomes
