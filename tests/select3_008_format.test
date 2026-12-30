@@ -49,3 +49,8 @@ format-date(xs:date("2002-12-31"), "[Y,0]")
 => ERROR XPath error : FOFD1340 the picture "[Y,0]" has an invalid width modifier
 format-date(xs:date("2002-12-31"), "[Y]", (), "XX", ())
 => ERROR XPath error : FOFD1340 the calendar XX is not known
+# The ordinal words start after the text before them, and a component is an ASCII letter.
+format-date(xs:date("2020-01-01"), "day[Dwo]"), format-date(xs:date("2020-01-20"), "x[Dwo]"), format-date(xs:date("2020-01-21"), "a-[DWwo]")
+=> 'dayfirst xtwentieth a-Twenty-First'
+format-date(xs:date("2020-01-01"), "[é1]")
+=> ERROR XPath error : FOFD1340 the picture "[é1]" has an unknown component

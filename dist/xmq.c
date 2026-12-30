@@ -93054,11 +93054,11 @@ static bool xp3_fmt_words(Xp3FmtBuf *b, const char *ds)
     return true;
 }
 
-/** Turn the last word of the cardinal words into an ordinal. */
-static void xp3_fmt_ordinal_words(Xp3FmtBuf *b)
+/** Turn the last word of the cardinal words from the position from into an ordinal. */
+static void xp3_fmt_ordinal_words(Xp3FmtBuf *b, size_t from)
 {
     size_t start = b->n;
-    while (start > 0 && b->s[start - 1] != ' ' && b->s[start - 1] != '-') start--;
+    while (start > from && b->s[start - 1] != ' ' && b->s[start - 1] != '-') start--;
     const char *w = b->s + start;
     static const char *irregular[][2] =
     {
@@ -93156,7 +93156,7 @@ static void xp3_fmt_put_integer(Xp3FmtBuf *b, const char *ds, const Xp3FmtToken 
         size_t start = b->n;
         if (xp3_fmt_words(b, ds))
         {
-            if (t->ordinal && !b->oom) xp3_fmt_ordinal_words(b);
+            if (t->ordinal && !b->oom) xp3_fmt_ordinal_words(b, start);
             if (!b->oom) xp3_fmt_apply_case(b, start, t->lcase);
             return;
         }
@@ -93803,7 +93803,8 @@ static bool xp3_fmt_parse_marker(const uint32_t *c, size_t n, Xp3FmtMarker *m, X
     m->max_width = -1;
     if (n == 0) return xp3_fmt_error(e, XP3_FMT_PICTURE, "the picture \"%s\" has an empty variable marker", picture);
     m->component = c[0];
-    if (!strchr("YMDdFWwHhPmsfZzCE", (int)(m->component < 128 ? m->component : 0)) || m->component == 0)
+    // strchr finds the terminating nul too, so a component that is not ASCII is tested first.
+    if (m->component == 0 || m->component >= 128 || !strchr("YMDdFWwHhPmsfZzCE", (int)m->component))
     {
         return xp3_fmt_error(e, XP3_FMT_PICTURE, "the picture \"%s\" has an unknown component", picture);
     }
